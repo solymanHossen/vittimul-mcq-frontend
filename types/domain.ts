@@ -275,6 +275,7 @@ export interface QuestionReport {
 export interface QuestionBankPaper {
   id: string
   folderId: string
+  examId?: string | null
   title: string
   subtitle: string
   unitCode: string
@@ -283,16 +284,37 @@ export interface QuestionBankPaper {
   durationMin: number
   sourceTag: string
   subjectIds: string[]
+  isPracticeExam?: boolean
+}
+
+export interface QuestionBankBreadcrumb {
+  id: string
+  name: string
+  shortCode: string
+  slug?: string
 }
 
 export interface QuestionBankFolder {
   id: string
+  parentId?: string | null
+  slug?: string
   name: string
   shortCode: string
-  category: "ADMISSION" | "BCS" | "MEDICAL" | "BANK"
+  category: "ADMISSION" | "BCS" | "MEDICAL" | "BANK" | "ENGINEERING"
   subtitle: string
+  path?: string
+  depth?: number
+  childFolderCount?: number
   paperCount: number
   totalQuestions: number
+  papers: QuestionBankPaper[]
+  children?: QuestionBankFolder[]
+}
+
+export interface QuestionBankFolderView {
+  folder: QuestionBankFolder
+  breadcrumbs: QuestionBankBreadcrumb[]
+  childFolders: QuestionBankFolder[]
   papers: QuestionBankPaper[]
 }
 

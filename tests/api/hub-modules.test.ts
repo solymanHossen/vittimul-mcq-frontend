@@ -5,7 +5,10 @@ import { POST as otpRequestPost } from "@/app/api/v1/auth/otp/request/route"
 import { POST as otpVerifyPost } from "@/app/api/v1/auth/otp/verify/route"
 import { POST as examsPost } from "@/app/api/v1/exams/route"
 import { GET as summaryGet } from "@/app/api/v1/workspace/summary/route"
-import { GET as questionBankGet } from "@/app/api/v1/question-bank/route"
+import {
+  GET as questionBankGet,
+  POST as questionBankPost,
+} from "@/app/api/v1/question-bank/route"
 import { GET as battlesGet, POST as battlesPost } from "@/app/api/v1/battles/route"
 import { GET as aiTutorGet, POST as aiTutorPost } from "@/app/api/v1/ai-tutor/route"
 import {
@@ -113,6 +116,67 @@ describe("Unified Hub Modules & Mobile OTP API Suite", () => {
     expect(customExamRes.status).toBe(201)
     expect((await customExamRes.json()).data.exam.title).toBe(
       "Constitution Rapid Sprint"
+    )
+  })
+
+  it("supports nested Question Bank folder hierarchy, breadcrumbs, and reusable canonical paper exams", async () => {
+    const medRes = await questionBankGet(
+      new NextRequest(
+        "http://localhost:3006/api/v1/question-bank?folderId=qb_medical",
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+    )
+    expect(medRes.status).toBe(200)
+    const medView = (await medRes.json()).data.folderView
+    expect(medView.folder.id).toBe("qb_medical")
+    expect(medView.childFolders.some((c: { id: string }) => c.id === "qb_dental")).toBe(true)
+
+    const dentalRes = await questionBankGet(
+      new NextRequest(
+        "http://localhost:3006/api/v1/question-bank?folderId=qb_dental",
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+    )
+    expect(dentalRes.status).toBe(200)
+    const dentalView = (await dentalRes.json()).data.folderView
+    expect(dentalView.breadcrumbs.map((b: { id: string }) => b.id)).toEqual([
+      "qb_medical",
+      "qb_dental",
+    ])
+    expect(dentalView.papers.length).toBeGreaterThanOrEqual(4)
+    expect(dentalView.papers[0].examId).toBeTruthy()
+
+    const firstPaperId = dentalView.papers[0].id as string
+    const ensure1 = await questionBankPost(
+      new NextRequest("http://localhost:3006/api/v1/question-bank", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: "ENSURE_PAPER_EXAM",
+          paperId: firstPaperId,
+        }),
+      })
+    )
+    const ensure2 = await questionBankPost(
+      new NextRequest("http://localhost:3006/api/v1/question-bank", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: "ENSURE_PAPER_EXAM",
+          paperId: firstPaperId,
+        }),
+      })
+    )
+    expect(ensure1.status).toBe(200)
+    expect(ensure2.status).toBe(200)
+    expect((await ensure1.json()).data.examId).toBe(
+      (await ensure2.json()).data.examId
     )
   })
 

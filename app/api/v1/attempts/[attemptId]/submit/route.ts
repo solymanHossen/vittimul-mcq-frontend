@@ -42,13 +42,36 @@ export async function POST(request: NextRequest, context: RouteContext) {
   }
 
   const { graded, questionsById } = result
+  const explanations: Record<
+    string,
+    {
+      statement: string
+      explanation: string
+      correctOptionKey: string
+      options: Array<{ optionKey: string; label: string; isCorrect: boolean }>
+    }
+  > = {}
+
   const enrichedReview = graded.gradedQuestions.map((gq) => {
     const q = questionsById.get(gq.questionId)
+    const statement = q?.statement ?? ""
+    const explanation = q?.explanation ?? ""
+    const options = q?.options ?? []
+    explanations[gq.questionId] = {
+      statement,
+      explanation,
+      correctOptionKey: gq.correctOptionKey,
+      options: options.map((o) => ({
+        optionKey: o.optionKey,
+        label: o.label,
+        isCorrect: o.isCorrect,
+      })),
+    }
     return {
       ...gq,
-      statement: q?.statement ?? "",
-      explanation: q?.explanation ?? "",
-      options: q?.options ?? [],
+      statement,
+      explanation,
+      options,
       examSourceNames: q?.examSourceNames ?? [],
     }
   })
@@ -57,9 +80,17 @@ export async function POST(request: NextRequest, context: RouteContext) {
     {
       attempt: {
         id: graded.id,
+        userId: graded.userId,
         examId: graded.examId,
         examTitle: graded.examTitle,
+        examType: graded.examType,
+        examRevisionVersion: graded.examRevisionVersion,
         status: graded.status,
+        marksPerCorrectCenti: graded.marksPerCorrectCenti,
+        negativeMarkCenti: graded.negativeMarkCenti,
+        startedAtMs: graded.startedAtMs,
+        expiresAtMs: graded.expiresAtMs,
+        submittedAtMs: graded.submittedAtMs,
         durationSec: graded.durationSec,
         totalCorrect: graded.totalCorrect,
         totalWrong: graded.totalWrong,
@@ -68,8 +99,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
         whatIfNoGuessScoreCenti: graded.whatIfNoGuessScoreCenti,
         secondThoughtLossCenti: graded.secondThoughtLossCenti,
         tabSwitchCount: graded.tabSwitchCount,
+        gradedQuestions: graded.gradedQuestions,
         review: enrichedReview,
       },
+      explanations,
     },
     "Attempt graded and submitted."
   )

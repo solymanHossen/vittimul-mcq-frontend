@@ -235,7 +235,11 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   const unreadCount = notifications.filter((n) => !n.read).length
   const pageTitle =
     PAGE_TITLES[pathname] ??
-    (pathname.startsWith("/exams/") ? "Exam Room" : "Workspace")
+    (pathname.startsWith("/exams/")
+      ? "Exam Room"
+      : pathname.startsWith("/question-bank/")
+        ? "Question Bank"
+        : "Workspace")
 
   const renderSidebarNav = (onNavigate?: () => void) => (
     <ScrollArea className="flex-1">

@@ -1,32 +1,39 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import api, { ApiError } from "@/lib/api"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import type {
-  Exam,
+  QuestionBankBreadcrumb,
   QuestionBankFolder,
+  QuestionBankFolderView,
   QuestionBankPaper,
   QuestionOption,
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
+import { Separator } from "@/components/ui/separator"
 import {
   ArrowLeft,
-  ArrowRight,
+  BookOpen,
   ChevronRight,
+  Clock,
   Database,
   Eye,
   EyeOff,
   FileText,
   Folder,
+  FolderOpen,
+  HelpCircle,
   Home,
+  Play,
   Search,
-  Timer,
 } from "lucide-react"
 
 interface PaperQuestionItem {
@@ -40,30 +47,58 @@ interface PaperQuestionItem {
   options: QuestionOption[]
 }
 
-export function QuestionBankClient() {
+interface QuestionBankClientProps {
+  folderId?: string
+  initialPaperId?: string
+}
+
+export function QuestionBankClient({
+  folderId,
+  initialPaperId,
+}: QuestionBankClientProps) {
   const router = useRouter()
   const [folders, setFolders] = useState<QuestionBankFolder[]>([])
+  const [folderView, setFolderView] = useState<QuestionBankFolderView | null>(
+    null
+  )
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
   const [search, setSearch] = useState("")
   const [itemFilter, setItemFilter] = useState("")
-  const [selectedFolder, setSelectedFolder] =
-    useState<QuestionBankFolder | null>(null)
+
+  // Study Reader State (inline study mode with full question list & answer toggle)
   const [activePaper, setActivePaper] = useState<QuestionBankPaper | null>(null)
+  const [paperBreadcrumbs, setPaperBreadcrumbs] = useState<
+    QuestionBankBreadcrumb[]
+  >([])
   const [paperQuestions, setPaperQuestions] = useState<PaperQuestionItem[]>([])
   const [loadingPaper, setLoadingPaper] = useState(false)
   const [revealedIds, setRevealedIds] = useState<string[]>([])
-  const [launchingExam, setLaunchingExam] = useState(false)
+  const [revealAll, setRevealAll] = useState(false)
+  const [launchingPaperId, setLaunchingPaperId] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
     async function load() {
       try {
+        setLoading(true)
         setLoadError("")
-        const res = await api.get<{ folders: QuestionBankFolder[] }>(
-          "/question-bank"
-        )
-        if (active) setFolders(res.data.folders ?? [])
+        if (folderId) {
+          const res = await api.get<{
+            folders: QuestionBankFolder[]
+            folderView?: QuestionBankFolderView
+          }>(`/question-bank?folderId=${encodeURIComponent(folderId)}`)
+          if (!active) return
+          setFolderView(res.data.folderView ?? null)
+          setFolders(res.data.folders ?? [])
+        } else {
+          const res = await api.get<{ folders: QuestionBankFolder[] }>(
+            "/question-bank"
+          )
+          if (!active) return
+          setFolderView(null)
+          setFolders(res.data.folders ?? [])
+        }
       } catch (err) {
         if (active) {
           setLoadError(
@@ -80,9 +115,46 @@ export function QuestionBankClient() {
     return () => {
       active = false
     }
-  }, [])
+  }, [folderId])
 
-  const filteredFolders = useMemo(() => {
+  // Support deep-link ?paper=<paperId> for study mode
+  useEffect(() => {
+    if (!initialPaperId) return
+    let active = true
+    async function loadInitialPaper() {
+      setLoadingPaper(true)
+      setLoadError("")
+      setRevealedIds([])
+      setRevealAll(false)
+      try {
+        const res = await api.get<{
+          paper: QuestionBankPaper
+          breadcrumbs?: QuestionBankBreadcrumb[]
+          questions: PaperQuestionItem[]
+        }>(`/question-bank?paperId=${encodeURIComponent(initialPaperId!)}`)
+        if (!active) return
+        setActivePaper(res.data.paper)
+        setPaperBreadcrumbs(res.data.breadcrumbs ?? [])
+        setPaperQuestions(res.data.questions ?? [])
+      } catch (err) {
+        if (active) {
+          setLoadError(
+            err instanceof ApiError
+              ? err.message
+              : "Failed to load paper questions."
+          )
+        }
+      } finally {
+        if (active) setLoadingPaper(false)
+      }
+    }
+    void loadInitialPaper()
+    return () => {
+      active = false
+    }
+  }, [initialPaperId])
+
+  const filteredRootFolders = useMemo(() => {
     const q = search.trim().toLowerCase()
     if (!q) return folders
     return folders.filter(
@@ -93,31 +165,51 @@ export function QuestionBankClient() {
     )
   }, [folders, search])
 
-  const filteredPapers = useMemo(() => {
-    if (!selectedFolder) return []
+  const filteredChildFolders = useMemo(() => {
+    if (!folderView) return []
     const q = itemFilter.trim().toLowerCase()
-    if (!q) return selectedFolder.papers
-    return selectedFolder.papers.filter(
+    if (!q) return folderView.childFolders
+    return folderView.childFolders.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.shortCode.toLowerCase().includes(q) ||
+        c.subtitle.toLowerCase().includes(q)
+    )
+  }, [folderView, itemFilter])
+
+  const filteredPapers = useMemo(() => {
+    if (!folderView) return []
+    const q = itemFilter.trim().toLowerCase()
+    if (!q) return folderView.papers
+    return folderView.papers.filter(
       (p) =>
         p.title.toLowerCase().includes(q) ||
         p.unitCode.toLowerCase().includes(q) ||
+        p.year.toLowerCase().includes(q) ||
         p.subtitle.toLowerCase().includes(q)
     )
-  }, [selectedFolder, itemFilter])
+  }, [folderView, itemFilter])
 
-  const openPaper = async (paper: QuestionBankPaper) => {
+  const openPaperStudy = async (paper: QuestionBankPaper) => {
     setActivePaper(paper)
     setLoadingPaper(true)
     setLoadError("")
     setRevealedIds([])
+    setRevealAll(false)
     try {
-      const res = await api.get<{ questions: PaperQuestionItem[] }>(
-        `/question-bank?paperId=${encodeURIComponent(paper.id)}`
-      )
+      const res = await api.get<{
+        paper: QuestionBankPaper
+        breadcrumbs?: QuestionBankBreadcrumb[]
+        questions: PaperQuestionItem[]
+      }>(`/question-bank?paperId=${encodeURIComponent(paper.id)}`)
+      setActivePaper(res.data.paper)
+      setPaperBreadcrumbs(res.data.breadcrumbs ?? folderView?.breadcrumbs ?? [])
       setPaperQuestions(res.data.questions ?? [])
     } catch (err) {
       setLoadError(
-        err instanceof ApiError ? err.message : "Failed to load paper questions."
+        err instanceof ApiError
+          ? err.message
+          : "Failed to load paper questions."
       )
     } finally {
       setLoadingPaper(false)
@@ -130,110 +222,186 @@ export function QuestionBankClient() {
     )
   }
 
-  const launchPaperAsExam = async (paper: QuestionBankPaper) => {
-    setLaunchingExam(true)
+  const handleToggleRevealAll = () => {
+    if (revealAll) {
+      setRevealAll(false)
+      setRevealedIds([])
+    } else {
+      setRevealAll(true)
+      setRevealedIds(paperQuestions.map((q) => q.id))
+    }
+  }
+
+  /**
+   * Launches the canonical reusable Exam directly (zero duplicate DB exam creation!).
+   * If a paper already has a linked canonical examId (99.9% of papers), navigates immediately.
+   * Only falls back to idempotent ENSURE_PAPER_EXAM once for unlinked legacy papers.
+   */
+  const handleStartPaperExam = async (paper: QuestionBankPaper) => {
+    if (paper.examId) {
+      router.push(`/exams/${paper.examId}`)
+      return
+    }
+    setLaunchingPaperId(paper.id)
+    setLoadError("")
     try {
-      const res = await api.post<{ exam: Exam }>("/exams", {
-        mode: "CUSTOM_PRACTICE",
-        subjectId: paper.subjectIds[0],
-        maxQuestions: Math.min(25, paper.questionCount),
-        title: `${paper.title} — Past Paper Mock`,
-        durationMin: Math.min(30, paper.durationMin),
+      const res = await api.post<{ examId: string }>("/question-bank", {
+        action: "ENSURE_PAPER_EXAM",
+        paperId: paper.id,
       })
-      router.push(`/exams/${res.data.exam.id}`)
+      router.push(`/exams/${res.data.examId}`)
+    } catch (err) {
+      setLoadError(
+        err instanceof ApiError ? err.message : "Failed to start practice exam."
+      )
     } finally {
-      setLaunchingExam(false)
+      setLaunchingPaperId(null)
     }
   }
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-        {Array.from({ length: 10 }).map((_, i) => (
-          <Skeleton key={i} className="h-52 w-full rounded-3xl" />
-        ))}
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-72 rounded-full" />
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 9 }).map((_, i) => (
+            <Skeleton key={i} className="h-44 w-full rounded-2xl" />
+          ))}
+        </div>
       </div>
     )
   }
 
-  /* Level 3: Paper Study & Timed Exam Reader */
-  if (selectedFolder && activePaper) {
+  if (loadError && !folderView && folders.length === 0) {
+    return (
+      <div className="space-y-4">
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{loadError}</AlertDescription>
+        </Alert>
+        <Button asChild variant="outline" className="rounded-full">
+          <Link href="/question-bank">
+            <ArrowLeft className="size-4" />
+            Back to Question Bank
+          </Link>
+        </Button>
+      </div>
+    )
+  }
+
+  /* Study Mode: Full-List Paper Reader (zero pagination!) */
+  if (activePaper) {
+    const activeCrumbs =
+      paperBreadcrumbs.length > 0
+        ? paperBreadcrumbs
+        : (folderView?.breadcrumbs ?? [])
+
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+          >
             <Button
               type="button"
               variant="outline"
               size="icon"
-              className="h-8 w-8 rounded-full"
+              className="size-8 rounded-full"
               aria-label="Back to folder"
               onClick={() => setActivePaper(null)}
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="size-4" />
             </Button>
-            <button
-              type="button"
-              onClick={() => {
-                setActivePaper(null)
-                setSelectedFolder(null)
-              }}
-              className="inline-flex items-center gap-1 hover:text-foreground"
+            <Link
+              href="/question-bank"
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:text-foreground"
             >
-              <Home className="h-3.5 w-3.5" />
+              <Home className="size-3.5" />
               Question Bank
-            </button>
-            <ChevronRight className="h-3.5 w-3.5" />
-            <button
-              type="button"
-              onClick={() => setActivePaper(null)}
-              className="hover:text-foreground"
-            >
-              {selectedFolder.name}
-            </button>
-            <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+            {activeCrumbs.map((crumb) => (
+              <span key={crumb.id} className="inline-flex items-center gap-1.5">
+                <ChevronRight className="size-3.5" />
+                <Link
+                  href={`/question-bank/${crumb.id}`}
+                  onClick={() => setActivePaper(null)}
+                  className="rounded-md px-1 py-1 transition-colors hover:text-foreground"
+                >
+                  {crumb.name}
+                </Link>
+              </span>
+            ))}
+            <ChevronRight className="size-3.5" />
             <span className="font-semibold text-foreground">
               {activePaper.title}
             </span>
-          </div>
+          </nav>
 
-          <Button
-            type="button"
-            className="rounded-full"
-            disabled={launchingExam}
-            onClick={() => void launchPaperAsExam(activePaper)}
-          >
-            <Timer className="h-4 w-4" />
-            {launchingExam ? "Launching Exam..." : "Take as Timed Exam"}
-            <ArrowRight className="h-4 w-4" />
-          </Button>
-        </div>
-
-        <div className="rounded-3xl border border-border bg-card p-6">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="rounded-full">
-              {activePaper.unitCode}
-            </Badge>
-            <Badge variant="outline" className="rounded-full">
-              {activePaper.year}
-            </Badge>
-            <Badge variant="outline" className="rounded-full">
-              {activePaper.durationMin} mins
-            </Badge>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="rounded-full"
+              onClick={handleToggleRevealAll}
+            >
+              {revealAll ? (
+                <>
+                  <EyeOff className="size-3.5" />
+                  Hide All Answers
+                </>
+              ) : (
+                <>
+                  <Eye className="size-3.5" />
+                  Reveal All Answers
+                </>
+              )}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="rounded-full"
+              disabled={launchingPaperId === activePaper.id}
+              onClick={() => void handleStartPaperExam(activePaper)}
+            >
+              <Play className="size-3.5 fill-current" />
+              {launchingPaperId === activePaper.id
+                ? "Starting..."
+                : "Start Timed Exam"}
+            </Button>
           </div>
-          <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground">
-            {activePaper.title}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {activePaper.subtitle} · Study mode with instant answer &amp;
-            explanation toggle.
-          </p>
         </div>
+
+        <Card className="rounded-2xl">
+          <CardContent className="p-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="secondary" className="rounded-full text-[11px]">
+                STUDY READER
+              </Badge>
+              <Badge variant="outline" className="rounded-full text-[11px]">
+                {activePaper.unitCode}
+              </Badge>
+              <Badge variant="outline" className="rounded-full text-[11px]">
+                {activePaper.year}
+              </Badge>
+              <Badge variant="outline" className="rounded-full text-[11px]">
+                {activePaper.durationMin} mins · {paperQuestions.length} Qs
+              </Badge>
+            </div>
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground">
+              {activePaper.title}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {activePaper.subtitle} · Full list view (no pagination) with
+              instant answer &amp; explanation toggle.
+            </p>
+          </CardContent>
+        </Card>
 
         {loadingPaper ? (
           <div className="space-y-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-44 w-full rounded-3xl" />
+              <Skeleton key={i} className="h-44 w-full rounded-2xl" />
             ))}
           </div>
         ) : (
@@ -241,71 +409,73 @@ export function QuestionBankClient() {
             {paperQuestions.map((q, index) => {
               const revealed = revealedIds.includes(q.id)
               return (
-                <div
-                  key={q.id}
-                  className="space-y-4 rounded-3xl border border-border bg-card p-6"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="secondary" className="rounded-full">
-                        Q{index + 1}
-                      </Badge>
-                      <Badge variant="outline" className="rounded-full text-xs">
-                        {q.topicName}
-                      </Badge>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="rounded-full text-xs"
-                      onClick={() => toggleReveal(q.id)}
-                    >
-                      {revealed ? (
-                        <>
-                          <EyeOff className="h-3.5 w-3.5" />
-                          Hide Answer
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="h-3.5 w-3.5" />
-                          Show Answer
-                        </>
-                      )}
-                    </Button>
-                  </div>
-
-                  <p className="text-base font-medium leading-relaxed text-foreground">
-                    {q.statement}
-                  </p>
-
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {q.options.map((opt) => (
-                      <div
-                        key={opt.optionKey}
-                        className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm ${
-                          revealed && opt.isCorrect
-                            ? "border-primary bg-primary text-primary-foreground font-medium"
-                            : "border-border bg-secondary/40 text-foreground"
-                        }`}
-                      >
-                        <span className="font-mono text-xs font-semibold">
-                          {opt.optionKey}.
-                        </span>
-                        <span>{opt.label}</span>
+                <Card key={q.id} className="rounded-2xl">
+                  <CardContent className="space-y-4 p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="secondary" className="rounded-full">
+                          Q{index + 1}
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className="rounded-full text-xs"
+                        >
+                          {q.topicName}
+                        </Badge>
                       </div>
-                    ))}
-                  </div>
-
-                  {revealed && (
-                    <div className="rounded-2xl border border-border bg-secondary/60 p-4 text-sm leading-relaxed text-muted-foreground">
-                      <span className="font-semibold text-foreground">
-                        Explanation:{" "}
-                      </span>
-                      {q.explanation}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="rounded-full text-xs"
+                        onClick={() => toggleReveal(q.id)}
+                      >
+                        {revealed ? (
+                          <>
+                            <EyeOff className="size-3.5" />
+                            Hide Answer
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="size-3.5" />
+                            Show Answer
+                          </>
+                        )}
+                      </Button>
                     </div>
-                  )}
-                </div>
+
+                    <p className="text-base leading-relaxed font-medium text-foreground">
+                      {q.statement}
+                    </p>
+
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      {q.options.map((opt) => (
+                        <div
+                          key={opt.optionKey}
+                          className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm ${
+                            revealed && opt.isCorrect
+                              ? "border-primary bg-primary font-medium text-primary-foreground"
+                              : "border-border bg-secondary/40 text-foreground"
+                          }`}
+                        >
+                          <span className="font-mono text-xs font-semibold">
+                            {opt.optionKey}.
+                          </span>
+                          <span>{opt.label}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {revealed && (
+                      <div className="rounded-xl border border-border bg-secondary/60 p-4 text-sm leading-relaxed text-muted-foreground">
+                        <span className="font-semibold text-foreground">
+                          Explanation:{" "}
+                        </span>
+                        {q.explanation}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
               )
             })}
           </div>
@@ -314,107 +484,280 @@ export function QuestionBankClient() {
     )
   }
 
-  /* Level 2: Folder Drill-Down (Screenshot #8 Business Logic) */
-  if (selectedFolder) {
+  /* Nested Route Folder View (/question-bank/[folderId]) */
+  if (folderId && folderView) {
+    const parentCrumb =
+      folderView.breadcrumbs.length >= 2
+        ? folderView.breadcrumbs[folderView.breadcrumbs.length - 2]
+        : null
+    const backHref = parentCrumb
+      ? `/question-bank/${parentCrumb.id}`
+      : "/question-bank"
+
     return (
       <div className="space-y-6">
+        {loadError && (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription>{loadError}</AlertDescription>
+          </Alert>
+        )}
+
+        {/* Top Breadcrumb + Inline Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+          >
             <Button
-              type="button"
+              asChild
               variant="outline"
               size="icon"
-              className="h-8 w-8 rounded-full"
-              aria-label="Back to question bank"
-              onClick={() => {
-                setSelectedFolder(null)
-                setItemFilter("")
-              }}
+              className="size-8 rounded-full"
+              aria-label="Go back"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <Link href={backHref}>
+                <ArrowLeft className="size-4" />
+              </Link>
             </Button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedFolder(null)
-                setItemFilter("")
-              }}
-              className="inline-flex items-center gap-1 hover:text-foreground"
+
+            <Link
+              href="/question-bank"
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:text-foreground"
             >
-              <Home className="h-3.5 w-3.5" />
+              <Home className="size-3.5" />
               Question Bank
-            </button>
-            <ChevronRight className="h-3.5 w-3.5" />
-            <span>প্রশ্নব্যাংক</span>
-            <ChevronRight className="h-3.5 w-3.5" />
-            <span className="font-semibold text-foreground">
-              {selectedFolder.name}
-            </span>
-          </div>
+            </Link>
+
+            {folderView.breadcrumbs.map((crumb, idx) => {
+              const isLast = idx === folderView.breadcrumbs.length - 1
+              return (
+                <span
+                  key={crumb.id}
+                  className="inline-flex items-center gap-1.5"
+                >
+                  <ChevronRight className="size-3.5" />
+                  {isLast ? (
+                    <span className="font-semibold text-foreground">
+                      {crumb.name}
+                    </span>
+                  ) : (
+                    <Link
+                      href={`/question-bank/${crumb.id}`}
+                      className="rounded-md px-1 py-1 transition-colors hover:text-foreground"
+                    >
+                      {crumb.name}
+                    </Link>
+                  )}
+                </span>
+              )
+            })}
+          </nav>
 
           <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={itemFilter}
               onChange={(e) => setItemFilter(e.target.value)}
-              placeholder="Filter items..."
+              placeholder="Filter sets or folders..."
               aria-label="Filter items"
-              className="h-10 rounded-full pl-11"
+              className="h-10 rounded-full pl-10"
             />
           </div>
         </div>
 
-        <div className="space-y-1">
-          <Badge variant="secondary" className="rounded-full text-[10px] uppercase">
-            Folder
-          </Badge>
-          <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-            {selectedFolder.name}
-          </h2>
+        {/* Folder Header */}
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            <Database className="size-3.5" />
+            {folderView.childFolders.length > 0 &&
+            folderView.papers.length === 0
+              ? "COLLECTION / SUB-FOLDERS"
+              : "FILE / TEST SET"}
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            {folderView.folder.name}
+          </h1>
           <p className="text-sm text-muted-foreground">
-            {selectedFolder.subtitle}
+            {folderView.folder.subtitle}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {filteredPapers.map((paper) => (
-            <button
-              key={paper.id}
-              type="button"
-              onClick={() => void openPaper(paper)}
-              className="group flex flex-col justify-between rounded-3xl border border-border bg-card p-5 text-left transition-all hover:border-foreground/30 hover:shadow-sm"
-            >
-              <div className="flex h-32 flex-col justify-between rounded-2xl border border-border bg-secondary/60 p-4 transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] font-semibold uppercase opacity-75">
-                    {paper.year}
-                  </span>
-                  <FileText className="h-4 w-4 opacity-75" />
-                </div>
-                <div>
-                  <p className="text-xl font-bold tracking-tight">
-                    {selectedFolder.shortCode} {paper.unitCode}
-                  </p>
-                  <p className="text-[11px] opacity-80">Question Bank</p>
-                </div>
-              </div>
+        {/* Nested Sub-Folders Section */}
+        {filteredChildFolders.length > 0 && (
+          <section className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                Sub-Folders ({filteredChildFolders.length})
+              </h2>
+            </div>
 
-              <div className="mt-4 space-y-1">
-                <p className="text-sm font-semibold text-foreground">
-                  {paper.title}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  File · {paper.questionCount} Qs · {paper.durationMin}m
-                </p>
-              </div>
-            </button>
-          ))}
-        </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {filteredChildFolders.map((child) => (
+                <Link
+                  key={child.id}
+                  href={`/question-bank/${child.id}`}
+                  className="group block rounded-2xl border border-border bg-card p-5 transition-all hover:border-foreground/30 hover:shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex size-11 items-center justify-center rounded-xl border border-border bg-secondary text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                      <FolderOpen className="size-5" />
+                    </div>
+                    <Badge
+                      variant="secondary"
+                      className="rounded-full font-mono text-[10px]"
+                    >
+                      {child.shortCode}
+                    </Badge>
+                  </div>
+
+                  <h3 className="mt-4 text-base font-semibold tracking-tight text-foreground">
+                    {child.name}
+                  </h3>
+                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                    {child.subtitle}
+                  </p>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
+                    <span>
+                      {child.paperCount} test{" "}
+                      {child.paperCount === 1 ? "set" : "sets"}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                      Open <ChevronRight className="size-3.5" />
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {filteredChildFolders.length > 0 && filteredPapers.length > 0 && (
+          <Separator />
+        )}
+
+        {/* Practice Exam / Test Sets Grid (Screenshot Business Logic in Neutral shadcn Theme) */}
+        {filteredPapers.length > 0 && (
+          <section className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                Practice Test Sets ({filteredPapers.length})
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {filteredPapers.map((paper) => {
+                const isLaunching = launchingPaperId === paper.id
+                return (
+                  <Card
+                    key={paper.id}
+                    className="flex flex-col justify-between rounded-2xl border-border bg-card transition-all hover:border-foreground/25 hover:shadow-sm"
+                  >
+                    <CardContent className="flex h-full flex-col justify-between gap-5 p-5">
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex size-9 items-center justify-center rounded-xl border border-border bg-secondary/70 text-foreground">
+                            <FileText className="size-4" />
+                          </div>
+                          <Badge
+                            variant="secondary"
+                            className="rounded-full text-[10px] font-semibold tracking-wider uppercase"
+                          >
+                            PRACTICE EXAM
+                          </Badge>
+                        </div>
+
+                        <div>
+                          <h3 className="text-base font-semibold tracking-tight text-foreground">
+                            {paper.title}
+                          </h3>
+                          <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
+                            {paper.subtitle}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-muted-foreground">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="size-3.5" />
+                            {paper.durationMin} MINS
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <HelpCircle className="size-3.5" />
+                            {paper.questionCount} QS
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-1">
+                        {paper.examId ? (
+                          <Button
+                            asChild
+                            className="h-10 flex-1 rounded-full font-medium"
+                          >
+                            <Link href={`/exams/${paper.examId}`}>
+                              <Play className="size-3.5 fill-current" />
+                              Start Exam
+                            </Link>
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            className="h-10 flex-1 rounded-full font-medium"
+                            disabled={isLaunching}
+                            onClick={() => void handleStartPaperExam(paper)}
+                          >
+                            <Play className="size-3.5 fill-current" />
+                            {isLaunching ? "Preparing..." : "Start Exam"}
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-10 rounded-full px-3.5"
+                          title="Read questions in study mode"
+                          onClick={() => void openPaperStudy(paper)}
+                        >
+                          <BookOpen className="size-3.5" />
+                          Study
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
+        {filteredChildFolders.length === 0 && filteredPapers.length === 0 && (
+          <EmptyState
+            icon={<FileText className="size-6" />}
+            title="No matching items found"
+            description="Try clearing your filter or return to the parent question bank folder."
+            action={
+              itemFilter ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="rounded-full"
+                  onClick={() => setItemFilter("")}
+                >
+                  Clear Filter
+                </Button>
+              ) : (
+                <Button asChild variant="outline" className="rounded-full">
+                  <Link href={backHref}>Back to Parent Folder</Link>
+                </Button>
+              )
+            }
+          />
+        )}
       </div>
     )
   }
 
-  /* Level 1: Vault Folder Grid (Screenshot #7 Business Logic in Neutral Theme) */
+  /* Root Vault Grid (/question-bank) */
   return (
     <div className="space-y-6">
       {loadError && (
@@ -422,82 +765,92 @@ export function QuestionBankClient() {
           <AlertDescription>{loadError}</AlertDescription>
         </Alert>
       )}
+
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <p className="text-sm font-medium text-muted-foreground">
-          Explore the Resource Vault
-        </p>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Database className="size-4 text-foreground" />
+          <span>
+            Browse hierarchical university, medical, BCS &amp; bank question
+            archives
+          </span>
+        </div>
+
         <div className="relative w-full sm:w-80">
-          <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search question banks..."
             aria-label="Search question banks"
-            className="h-11 rounded-full pl-11"
+            className="h-10 rounded-full pl-11"
           />
         </div>
       </div>
 
-      <div className="space-y-5 rounded-3xl border border-border bg-card/50 p-5 sm:p-6">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-secondary text-foreground">
-            <Database className="h-5 w-5" />
-          </span>
-          <div>
-            <h2 className="text-base font-semibold text-foreground">
-              প্রশ্নব্যাংক (Past Paper Archive)
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              বিগত বছরের ভর্তি ও নিয়োগ পরীক্ষার প্রশ্ন ও ব্যাখ্যা
-            </p>
-          </div>
+      {filteredRootFolders.length === 0 ? (
+        <EmptyState
+          icon={<Database className="size-6" />}
+          title="No question banks match your search"
+          description="Try searching for Medical, Dental, BCS, DU, GST, BUP, KU, RU, JU, or Bank."
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => setSearch("")}
+            >
+              Reset Search
+            </Button>
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {filteredRootFolders.map((folder) => (
+            <Link
+              key={folder.id}
+              href={`/question-bank/${folder.id}`}
+              className="group flex flex-col justify-between rounded-2xl border border-border bg-card p-5 text-left transition-all hover:border-foreground/30 hover:shadow-sm"
+            >
+              <div className="flex h-28 flex-col justify-between rounded-xl border border-border bg-secondary/60 p-4 transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                <div className="flex items-center justify-between">
+                  <Folder className="size-5" />
+                  <span className="font-mono text-[11px] font-semibold uppercase opacity-80">
+                    {folder.shortCode}
+                  </span>
+                </div>
+                <p className="text-lg font-bold tracking-tight">
+                  {folder.shortCode} Bank
+                </p>
+              </div>
+
+              <div className="mt-4 space-y-1.5">
+                <h3 className="text-sm font-semibold text-foreground">
+                  {folder.name}
+                </h3>
+                <p className="line-clamp-2 text-xs text-muted-foreground">
+                  {folder.subtitle}
+                </p>
+                <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                  {(folder.childFolderCount ?? 0) > 0 && (
+                    <Badge
+                      variant="secondary"
+                      className="rounded-full text-[10px]"
+                    >
+                      {folder.childFolderCount} folders
+                    </Badge>
+                  )}
+                  <Badge variant="outline" className="rounded-full text-[10px]">
+                    {folder.paperCount} sets
+                  </Badge>
+                  <Badge variant="outline" className="rounded-full text-[10px]">
+                    {folder.totalQuestions}+ Qs
+                  </Badge>
+                </div>
+              </div>
+            </Link>
+          ))}
         </div>
-
-        {filteredFolders.length === 0 ? (
-          <EmptyState
-            icon={<Folder className="h-5 w-5" />}
-            title="No question bank folders found"
-            description="Try clearing your search query."
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {filteredFolders.map((folder) => (
-              <button
-                key={folder.id}
-                type="button"
-                onClick={() => setSelectedFolder(folder)}
-                className="group flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md"
-              >
-                <div className="flex h-32 flex-col justify-between rounded-xl border border-border/80 bg-secondary/50 p-4 transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-md border border-current/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase">
-                      {folder.category}
-                    </span>
-                    <Folder className="h-4 w-4 opacity-70" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold tracking-tight">
-                      {folder.shortCode}
-                    </p>
-                    <p className="text-[11px] font-medium opacity-80">
-                      Question Bank
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-3 px-0.5">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {folder.name}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Folder · {folder.paperCount} sets
-                  </p>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      )}
     </div>
   )
 }

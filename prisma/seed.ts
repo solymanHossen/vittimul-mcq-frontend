@@ -746,60 +746,473 @@ async function main() {
     })
   }
 
-  // 11. Question Bank Folders & Past Papers (Updated with Physics/Chemistry/Biology subjectIds!)
+  // 11. Hierarchical Question Bank Folders & Reusable Canonical Past Papers
+  // Every paper links to ONE canonical reusable PUBLISHED Exam (zero duplicate exams across 10M+ users!)
   const scienceIds = ["sub_phys", "sub_chem", "sub_bio", "sub_math"]
-  for (let i = 0; i < hub.questionBankFolders.length; i++) {
-    const folder = hub.questionBankFolders[i]!
-    await prisma.questionBankFolder.upsert({
+  const topicToSubject = new Map(BANGLA_EXTRA_TOPICS.map((t) => [t.id, t.subjectId]))
+  const publishedPool = allQuestionsToSeed.filter((q) => q.status === "PUBLISHED")
+
+  type SeedFolderDef = {
+    id: string
+    parentId: string | null
+    slug: string
+    name: string
+    shortCode: string
+    category: string
+    subtitle: string
+    totalQuestions: number
+    papers: Array<{
+      id: string
+      title: string
+      subtitle: string
+      unitCode: string
+      year: string
+      durationMin: number
+      sourceTag: string
+      subjectIds: string[]
+    }>
+  }
+
+  const extraNestedFolders: SeedFolderDef[] = [
+    {
+      id: "qb_bcs_subject",
+      parentId: "qb_bcs",
+      slug: "bcs-subject-wise",
+      name: "Subject-Wise BCS Archive",
+      shortCode: "BCS-SUB",
+      category: "BCS",
+      subtitle: "বাংলা, ইংরেজি, সংবিধান ও গণিত অধ্যায়ভিত্তিক বিসিএস প্রশ্নব্যাংক",
+      totalQuestions: 480,
+      papers: [
+        {
+          id: "paper_bcs_sub_bn",
+          title: "BCS বাংলা ভাষা ও সাহিত্য",
+          subtitle: "১০ম–৪৬তম বিসিএস বাছাইকৃত বাংলা প্রশ্নসেট",
+          unitCode: "বাংলা",
+          year: "10th-46th",
+          durationMin: 30,
+          sourceTag: "BCS Bangla",
+          subjectIds: ["sub_bn"],
+        },
+        {
+          id: "paper_bcs_sub_bd",
+          title: "BCS বাংলাদেশ বিষয়াবলি ও সংবিধান",
+          subtitle: "সংবিধান, মুক্তিযুদ্ধ ও ইতিহাস গুরুত্বপূর্ণ সেট",
+          unitCode: "বাংলাদেশ",
+          year: "10th-46th",
+          durationMin: 30,
+          sourceTag: "BCS Bangladesh",
+          subjectIds: ["sub_bd"],
+        },
+        {
+          id: "paper_bcs_sub_en",
+          title: "BCS English Grammar & Usage",
+          subtitle: "Voice, Idioms, Preposition ও Correction",
+          unitCode: "English",
+          year: "10th-46th",
+          durationMin: 30,
+          sourceTag: "BCS English",
+          subjectIds: ["sub_en"],
+        },
+        {
+          id: "paper_bcs_sub_math",
+          title: "BCS গণিত ও মানসিক দক্ষতা",
+          subtitle: "পাটিগণিত, বীজগণিত ও জ্যামিতি শর্টকাট সেট",
+          unitCode: "গণিত",
+          year: "10th-46th",
+          durationMin: 40,
+          sourceTag: "BCS Math",
+          subjectIds: ["sub_math", "sub_econ"],
+        },
+      ],
+    },
+    {
+      id: "qb_du_a",
+      parentId: "qb_du",
+      slug: "du-unit-a-science",
+      name: "DU Unit A (Science)",
+      shortCode: "DU-A",
+      category: "ADMISSION",
+      subtitle: "ঢাকা বিশ্ববিদ্যালয় 'ক' ইউনিট (বিজ্ঞান) বিগত বছরের প্রশ্ন",
+      totalQuestions: 300,
+      papers: [
+        {
+          id: "paper_du_a_24_25",
+          title: "DU Unit A 2024-25",
+          subtitle: "পদার্থবিজ্ঞান, রসায়ন, জীববিজ্ঞান ও উচ্চতর গণিত",
+          unitCode: "Unit A",
+          year: "2024-25",
+          durationMin: 45,
+          sourceTag: "DU Unit A",
+          subjectIds: scienceIds,
+        },
+        {
+          id: "paper_du_a_23_24",
+          title: "DU Unit A 2023-24",
+          subtitle: "বিজ্ঞান অনুষদ অফিশিয়াল প্রশ্নপত্র",
+          unitCode: "Unit A",
+          year: "2023-24",
+          durationMin: 45,
+          sourceTag: "DU Unit A",
+          subjectIds: scienceIds,
+        },
+        {
+          id: "paper_du_a_22_23",
+          title: "DU Unit A 2022-23",
+          subtitle: "বিজ্ঞান অনুষদ সলভড MCQ সেট",
+          unitCode: "Unit A",
+          year: "2022-23",
+          durationMin: 45,
+          sourceTag: "DU Unit A",
+          subjectIds: scienceIds,
+        },
+      ],
+    },
+    {
+      id: "qb_du_b",
+      parentId: "qb_du",
+      slug: "du-unit-b-arts",
+      name: "DU Unit B (Arts & Law)",
+      shortCode: "DU-B",
+      category: "ADMISSION",
+      subtitle: "ঢাকা বিশ্ববিদ্যালয় 'খ' ইউনিট (কলা, আইন ও সামাজিক বিজ্ঞান)",
+      totalQuestions: 240,
+      papers: [
+        {
+          id: "paper_du_b_24_25",
+          title: "DU Unit B 2024-25",
+          subtitle: "বাংলা, ইংরেজি ও সাধারণ জ্ঞান",
+          unitCode: "Unit B",
+          year: "2024-25",
+          durationMin: 45,
+          sourceTag: "DU Unit B",
+          subjectIds: ["sub_bn", "sub_en", "sub_bd"],
+        },
+        {
+          id: "paper_du_b_23_24",
+          title: "DU Unit B 2023-24",
+          subtitle: "কলা ও আইন অনুষদ বিগত প্রশ্ন",
+          unitCode: "Unit B",
+          year: "2023-24",
+          durationMin: 45,
+          sourceTag: "DU Unit B",
+          subjectIds: ["sub_bn", "sub_en", "sub_bd"],
+        },
+      ],
+    },
+    {
+      id: "qb_du_c",
+      parentId: "qb_du",
+      slug: "du-unit-c-business",
+      name: "DU Unit C (Business)",
+      shortCode: "DU-C",
+      category: "ADMISSION",
+      subtitle: "ঢাকা বিশ্ববিদ্যালয় 'গ' ইউনিট (ব্যবসায় শিক্ষা)",
+      totalQuestions: 240,
+      papers: [
+        {
+          id: "paper_du_c_24_25",
+          title: "DU Unit C 2024-25",
+          subtitle: "বাংলা, ইংরেজি, ব্যাংকিং ও অর্থনীতি",
+          unitCode: "Unit C",
+          year: "2024-25",
+          durationMin: 45,
+          sourceTag: "DU Unit C",
+          subjectIds: ["sub_econ", "sub_en", "sub_bn"],
+        },
+        {
+          id: "paper_du_c_23_24",
+          title: "DU Unit C 2023-24",
+          subtitle: "ব্যবসায় শিক্ষা অনুষদ বিগত প্রশ্ন",
+          unitCode: "Unit C",
+          year: "2023-24",
+          durationMin: 45,
+          sourceTag: "DU Unit C",
+          subjectIds: ["sub_econ", "sub_en", "sub_bn"],
+        },
+      ],
+    },
+  ]
+
+  const extraDentalYears = [
+    "2020-21",
+    "2019-20",
+    "2018-19",
+    "2017-18",
+    "2016-17",
+  ]
+
+  const allFolderDefs: SeedFolderDef[] = [
+    ...hub.questionBankFolders.map((f) => {
+      const slug =
+        f.slug ??
+        f.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "")
+      const extraPapers =
+        f.id === "qb_dental"
+          ? extraDentalYears.map((yr) => ({
+              id: `paper_dental_${yr.replace("-", "_")}`,
+              title: `Dental ${yr}`,
+              subtitle: `BDS ডেন্টাল ভর্তি পরীক্ষা ${yr} — জীববিজ্ঞান, রসায়ন, পদার্থবিজ্ঞান ও ইংরেজি`,
+              unitCode: "BDS",
+              year: yr,
+              durationMin: 60,
+              sourceTag: "Dental",
+              subjectIds: scienceIds,
+            }))
+          : []
+      return {
+        id: f.id,
+        parentId: f.parentId ?? null,
+        slug,
+        name: f.name,
+        shortCode: f.shortCode,
+        category: f.category,
+        subtitle: f.subtitle,
+        totalQuestions: f.totalQuestions,
+        papers: [
+          ...f.papers.map((p) => ({
+            id: p.id,
+            title: p.title,
+            subtitle: p.subtitle,
+            unitCode: p.unitCode,
+            year: p.year,
+            durationMin: p.durationMin,
+            sourceTag: p.sourceTag,
+            subjectIds:
+              f.category === "MEDICAL" ||
+              p.title.includes("Science") ||
+              p.unitCode === "Unit A"
+                ? scienceIds
+                : p.subjectIds,
+          })),
+          ...extraPapers,
+        ],
+      }
+    }),
+    ...extraNestedFolders,
+  ]
+
+  // Sort parent folders first (depth 0 -> depth 1) so FK parentId always resolves cleanly
+  const folderDefById = new Map(allFolderDefs.map((f) => [f.id, f]))
+  const computeMeta = (f: SeedFolderDef): { path: string; depth: number } => {
+    const chain: string[] = []
+    let cursor: SeedFolderDef | undefined = f
+    while (cursor) {
+      chain.unshift(cursor.id)
+      cursor = cursor.parentId ? folderDefById.get(cursor.parentId) : undefined
+    }
+    return {
+      path: `/${chain.join("/")}/`,
+      depth: Math.max(0, chain.length - 1),
+    }
+  }
+
+  const orderedFolderDefs = [...allFolderDefs].sort(
+    (a, b) => computeMeta(a).depth - computeMeta(b).depth
+  )
+
+  const pickReusableQuestionsForPaper = (
+    subjectIds: string[],
+    paperSeedIdx: number,
+    targetCount = 12
+  ) => {
+    const subjectSet = new Set(subjectIds)
+    const primary = publishedPool.filter((q) => {
+      const sid = topicToSubject.get(q.topicId)
+      return sid ? subjectSet.has(sid) : false
+    })
+    const secondary = publishedPool.filter((q) => !primary.includes(q))
+    const combined = [...primary, ...secondary]
+    if (combined.length === 0) return []
+    const count = Math.min(targetCount, combined.length)
+    const offset = (paperSeedIdx * 3) % combined.length
+    const selected: typeof publishedPool = []
+    for (let k = 0; k < count; k++) {
+      selected.push(combined[(offset + k) % combined.length]!)
+    }
+    return selected
+  }
+
+  const folderIdMap = new Map<string, string>()
+  let paperGlobalIdx = 0
+
+  for (let i = 0; i < orderedFolderDefs.length; i++) {
+    const folder = orderedFolderDefs[i]!
+    const meta = computeMeta(folder)
+    const resolvedParentId = folder.parentId
+      ? (folderIdMap.get(folder.parentId) ?? folder.parentId)
+      : null
+    const childCount = allFolderDefs.filter(
+      (c) => c.parentId === folder.id
+    ).length
+
+    const upsertedFolder = await prisma.questionBankFolder.upsert({
       where: { shortCode: folder.shortCode },
       update: {
+        parentId: resolvedParentId,
+        slug: folder.slug,
         name: folder.name,
         category: folder.category,
         subtitle: folder.subtitle,
+        path: meta.path,
+        depth: meta.depth,
+        childFolderCount: childCount,
+        paperCount: folder.papers.length,
         totalQuestions: folder.totalQuestions,
         order: i + 1,
+        deletedAt: null,
       },
       create: {
         id: folder.id,
+        parentId: resolvedParentId,
+        slug: folder.slug,
         name: folder.name,
         shortCode: folder.shortCode,
         category: folder.category,
         subtitle: folder.subtitle,
+        path: meta.path,
+        depth: meta.depth,
+        childFolderCount: childCount,
+        paperCount: folder.papers.length,
         totalQuestions: folder.totalQuestions,
         order: i + 1,
       },
     })
+    folderIdMap.set(folder.id, upsertedFolder.id)
 
     for (let j = 0; j < folder.papers.length; j++) {
       const p = folder.papers[j]!
-      const enrichedSubjectIds =
-        folder.category === "MEDICAL" || p.title.includes("Science") || p.unitCode === "Unit A"
-          ? scienceIds
-          : p.subjectIds
+      paperGlobalIdx += 1
+      const paperQuestions = pickReusableQuestionsForPaper(
+        p.subjectIds,
+        paperGlobalIdx,
+        12
+      )
+      const canonicalExamId = `exam_qb_${p.id}`
+      const canonicalSlug = `qb-${p.id}`
+      const track: TargetTrack =
+        folder.category === "BCS"
+          ? "BCS"
+          : folder.category === "BANK"
+            ? "BANK"
+            : "GENERAL"
+
+      const canonicalExam = await prisma.exam.upsert({
+        where: { id: canonicalExamId },
+        update: {
+          title: p.title,
+          type: "PRACTICE",
+          visibility: "PUBLIC",
+          targetTrack: track,
+          status: "PUBLISHED",
+          durationMin: p.durationMin,
+          marksPerCorrectCenti: 100,
+          negativeMarkCenti: folder.category === "BCS" ? 50 : 25,
+          deletedAt: null,
+        },
+        create: {
+          id: canonicalExamId,
+          title: p.title,
+          slug: canonicalSlug,
+          type: "PRACTICE",
+          visibility: "PUBLIC",
+          targetTrack: track,
+          status: "PUBLISHED",
+          latestVersion: 1,
+          durationMin: p.durationMin,
+          marksPerCorrectCenti: 100,
+          negativeMarkCenti: folder.category === "BCS" ? 50 : 25,
+          shuffleQuestions: true,
+          shuffleOptions: true,
+          createdById: admin.id,
+        },
+      })
+
+      for (let qIdx = 0; qIdx < paperQuestions.length; qIdx++) {
+        const q = paperQuestions[qIdx]!
+        await prisma.examQuestion.upsert({
+          where: {
+            examId_questionId: {
+              examId: canonicalExam.id,
+              questionId: q.id,
+            },
+          },
+          update: { order: qIdx + 1 },
+          create: {
+            examId: canonicalExam.id,
+            questionId: q.id,
+            order: qIdx + 1,
+          },
+        })
+      }
+
+      const rev = await prisma.examRevision.upsert({
+        where: { examId_version: { examId: canonicalExam.id, version: 1 } },
+        update: { title: p.title, durationMin: p.durationMin },
+        create: {
+          examId: canonicalExam.id,
+          version: 1,
+          title: p.title,
+          durationMin: p.durationMin,
+          marksPerCorrectCenti: 100,
+          negativeMarkCenti: folder.category === "BCS" ? 50 : 25,
+          shuffleQuestions: true,
+          shuffleOptions: true,
+        },
+      })
+
+      for (let qIdx = 0; qIdx < paperQuestions.length; qIdx++) {
+        const qrId = questionRevisionIds.get(paperQuestions[qIdx]!.id)
+        if (!qrId) continue
+        await prisma.examRevisionQuestion.upsert({
+          where: {
+            examRevisionId_questionRevisionId: {
+              examRevisionId: rev.id,
+              questionRevisionId: qrId,
+            },
+          },
+          update: { position: qIdx + 1 },
+          create: {
+            examRevisionId: rev.id,
+            questionRevisionId: qrId,
+            position: qIdx + 1,
+          },
+        })
+      }
+
       await prisma.questionBankPaper.upsert({
         where: { id: p.id },
         update: {
+          folderId: upsertedFolder.id,
+          examId: canonicalExam.id,
           title: p.title,
           subtitle: p.subtitle,
           unitCode: p.unitCode,
           year: p.year,
-          questionCount: p.questionCount,
+          questionCount: paperQuestions.length,
           durationMin: p.durationMin,
           sourceTag: p.sourceTag,
-          subjectIds: enrichedSubjectIds,
+          subjectIds: p.subjectIds,
+          isPracticeExam: true,
           order: j + 1,
+          deletedAt: null,
         },
         create: {
           id: p.id,
-          folderId: folder.id,
+          folderId: upsertedFolder.id,
+          examId: canonicalExam.id,
           title: p.title,
           subtitle: p.subtitle,
           unitCode: p.unitCode,
           year: p.year,
-          questionCount: p.questionCount,
+          questionCount: paperQuestions.length,
           durationMin: p.durationMin,
           sourceTag: p.sourceTag,
-          subjectIds: enrichedSubjectIds,
+          subjectIds: p.subjectIds,
+          isPracticeExam: true,
           order: j + 1,
         },
       })

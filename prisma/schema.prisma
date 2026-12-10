@@ -454,6 +454,7 @@ model Exam {
   revisions            ExamRevision[]
   attempts             ExamAttempt[]
   challenges           FriendChallenge[]
+  questionBankPapers   QuestionBankPaper[]
 
   @@unique([slug, activeMarker])
   @@index([type, status, deletedAt, startsAt])
@@ -578,6 +579,7 @@ model ExamAttempt {
   questions               AttemptQuestion[]
 
   @@unique([userId, examId, attemptNumber])
+  @@index([userId, examId, status, expiresAt])
   @@index([examId, status, isRanked, finalScoreCenti(sort: Desc), durationSec(sort: Asc)])
   @@index([challengeId, status, finalScoreCenti(sort: Desc), durationSec(sort: Asc)])
   @@index([userId, startedAt(sort: Desc)])
@@ -793,37 +795,54 @@ model AuditEvent {
 }
 
 model QuestionBankFolder {
-  id             String              @id @default(cuid()) @db.VarChar(30)
-  name           String              @db.VarChar(160)
-  shortCode      String              @unique @db.VarChar(20)
-  category       String              @db.VarChar(32)
-  subtitle       String              @db.VarChar(255)
-  totalQuestions Int                 @default(0)
-  order          Int                 @default(0) @db.SmallInt
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
-  papers         QuestionBankPaper[]
+  id               String               @id @default(cuid()) @db.VarChar(30)
+  parentId         String?              @db.VarChar(30)
+  name             String               @db.VarChar(160)
+  slug             String?              @db.VarChar(160)
+  shortCode        String               @unique @db.VarChar(20)
+  category         String               @db.VarChar(32)
+  subtitle         String               @db.VarChar(255)
+  path             String               @default("/") @db.VarChar(512)
+  depth            Int                  @default(0) @db.TinyInt
+  childFolderCount Int                  @default(0) @db.SmallInt
+  paperCount       Int                  @default(0) @db.SmallInt
+  totalQuestions   Int                  @default(0)
+  order            Int                  @default(0) @db.SmallInt
+  deletedAt        DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  parent           QuestionBankFolder?  @relation("QuestionBankFolderTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children         QuestionBankFolder[] @relation("QuestionBankFolderTree")
+  papers           QuestionBankPaper[]
 
-  @@index([category, order])
+  @@index([parentId, deletedAt, order])
+  @@index([category, parentId, order])
+  @@index([slug])
+  @@index([path])
   @@map("question_bank_folders")
 }
 
 model QuestionBankPaper {
-  id            String             @id @default(cuid()) @db.VarChar(30)
-  folderId      String             @db.VarChar(30)
-  title         String             @db.VarChar(200)
-  subtitle      String             @db.VarChar(255)
-  unitCode      String             @db.VarChar(32)
-  year          String             @db.VarChar(16)
-  questionCount Int                @default(60) @db.SmallInt
-  durationMin   Int                @default(60) @db.SmallInt
-  sourceTag     String             @db.VarChar(120)
-  subjectIds    Json
-  order         Int                @default(0) @db.SmallInt
-  createdAt     DateTime           @default(now())
-  folder        QuestionBankFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  id             String             @id @default(cuid()) @db.VarChar(30)
+  folderId       String             @db.VarChar(30)
+  examId         String?            @db.VarChar(30)
+  title          String             @db.VarChar(200)
+  subtitle       String             @db.VarChar(255)
+  unitCode       String             @db.VarChar(32)
+  year           String             @db.VarChar(16)
+  questionCount  Int                @default(60) @db.SmallInt
+  durationMin    Int                @default(60) @db.SmallInt
+  sourceTag      String             @db.VarChar(120)
+  subjectIds     Json
+  isPracticeExam Boolean            @default(true)
+  order          Int                @default(0) @db.SmallInt
+  deletedAt      DateTime?
+  createdAt      DateTime           @default(now())
+  folder         QuestionBankFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  exam           Exam?              @relation(fields: [examId], references: [id], onDelete: SetNull)
 
-  @@index([folderId, order])
+  @@index([folderId, deletedAt, order])
+  @@index([examId])
   @@index([sourceTag])
   @@map("question_bank_papers")
 }

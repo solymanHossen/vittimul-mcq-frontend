@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import api, { ApiError } from "@/lib/api"
 import {
@@ -9,6 +9,7 @@ import {
 } from "@/lib/engine/scoring"
 import type {
   ExamAttempt,
+  GradedAttemptQuestion,
   LiveAttemptQuestion,
   OptionKey,
 } from "@/types/domain"
@@ -18,6 +19,16 @@ import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { StatCard } from "@/components/ui/stat-card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Separator } from "@/components/ui/separator"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   Card,
   CardContent,
@@ -31,9 +42,14 @@ import {
   XCircle,
   ArrowLeft,
   EyeOff,
-  ChevronLeft,
-  ChevronRight,
   HelpCircle,
+  Maximize2,
+  Minimize2,
+  ListChecks,
+  RotateCcw,
+  Flag,
+  Send,
+  Database,
 } from "lucide-react"
 
 interface StartAttemptResponse {
@@ -49,15 +65,36 @@ interface StartAttemptResponse {
   }
 }
 
+interface ReviewOptionItem {
+  optionKey: string
+  label: string
+  isCorrect: boolean
+}
+
+interface ReviewQuestionItem extends GradedAttemptQuestion {
+  statement?: string
+  explanation?: string
+  options?: ReviewOptionItem[]
+}
+
 interface SubmitAttemptResponse {
-  attempt: ExamAttempt
-  explanations: Record<
+  attempt: ExamAttempt & {
+    gradedQuestions?: GradedAttemptQuestion[]
+    review?: ReviewQuestionItem[]
+  }
+  explanations?: Record<
     string,
-    { statement: string; explanation: string; correctOptionKey: string }
+    {
+      statement: string
+      explanation: string
+      correctOptionKey: string
+      options?: ReviewOptionItem[]
+    }
   >
 }
 
 type ResultFilter = "ALL" | "CORRECT" | "WRONG" | "SKIPPED"
+type QuestionFilter = "ALL" | "UNANSWERED" | "ANSWERED" | "GUESSED"
 
 export function ExamRoomClient({
   examId,
@@ -68,15 +105,21 @@ export function ExamRoomClient({
 }) {
   const [attemptId, setAttemptId] = useState<string | null>(null)
   const [examTitle, setExamTitle] = useState("")
+  const [marksPerCorrectCenti, setMarksPerCorrectCenti] = useState(100)
+  const [negativeMarkCenti, setNegativeMarkCenti] = useState(25)
   const [questions, setQuestions] = useState<LiveAttemptQuestion[]>([])
-  const [currentIdx, setCurrentIdx] = useState(0)
+  const [activeIdx, setActiveIdx] = useState(0)
   const [remainingSec, setRemainingSec] = useState(0)
   const [tabSwitches, setTabSwitches] = useState(0)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [questionFilter, setQuestionFilter] = useState<QuestionFilter>("ALL")
   const [error, setError] = useState("")
   const [result, setResult] = useState<SubmitAttemptResponse | null>(null)
   const [resultFilter, setResultFilter] = useState<ResultFilter>("ALL")
+  const autoSubmittedRef = useRef(false)
 
   useEffect(() => {
     let active = true
@@ -89,6 +132,8 @@ export function ExamRoomClient({
         if (!active) return
         setAttemptId(data.attempt.id)
         setExamTitle(data.attempt.examTitle)
+        setMarksPerCorrectCenti(data.attempt.marksPerCorrectCenti)
+        setNegativeMarkCenti(data.attempt.negativeMarkCenti)
         setQuestions(data.attempt.questions)
         setRemainingSec(
           Math.max(
@@ -112,6 +157,7 @@ export function ExamRoomClient({
     }
   }, [examId, challengeId])
 
+  // Track visibility / tab switches during live exam
   useEffect(() => {
     if (!attemptId || result) return
     const onVisibility = () => {
@@ -123,117 +169,225 @@ export function ExamRoomClient({
     return () => document.removeEventListener("visibilitychange", onVisibility)
   }, [attemptId, result])
 
+  // Sync native browser fullscreen exits (e.g. pressing Esc)
   useEffect(() => {
-    if (!attemptId || result || remainingSec <= 0) return
+    const onFullscreenChange = () => {
+      const nativeActive = Boolean(document.fullscreenElement)
+      if (!nativeActive) {
+        setIsFullscreen(false)
+      }
+    }
+    document.addEventListener("fullscreenchange", onFullscreenChange)
+    return () => {
+      document.removeEventListener("fullscreenchange", onFullscreenChange)
+    }
+  }, [])
+
+  // Lock body scroll while immersive fullscreen overlay is active
+  useEffect(() => {
+    if (!isFullscreen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [isFullscreen])
+
+  const exitNativeFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen()
+      }
+    } catch {
+      // ignore if browser blocks or unsupported
+    }
+  }, [])
+
+  const toggleFullscreen = useCallback(async () => {
+    if (isFullscreen) {
+      setIsFullscreen(false)
+      await exitNativeFullscreen()
+      return
+    }
+    setIsFullscreen(true)
+    try {
+      const el = document.documentElement
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        await el.requestFullscreen()
+      }
+    } catch {
+      // Immersive CSS fullscreen overlay remains active even if native API is restricted
+    }
+  }, [isFullscreen, exitNativeFullscreen])
+
+  const performSubmit = useCallback(
+    async (status: "SUBMITTED" | "AUTO_SUBMITTED" = "SUBMITTED") => {
+      if (!attemptId || submitting) return
+      setSubmitting(true)
+      setConfirmOpen(false)
+      setError("")
+      try {
+        const { data } = await api.post<SubmitAttemptResponse>(
+          `/attempts/${attemptId}/submit`,
+          {
+            status,
+            tabSwitchCount: tabSwitches,
+            answers: questions.map((q) => ({
+              questionId: q.questionId,
+              selectedOptionKey: q.selectedOptionKey,
+              firstSelectedOptionKey: q.firstSelectedOptionKey,
+              eliminatedOptionKeys: q.eliminatedOptionKeys,
+              confidence: q.confidence,
+              timeSpentSec: q.timeSpentSec,
+              changedCount: q.changedCount,
+            })),
+          }
+        )
+        setIsFullscreen(false)
+        await exitNativeFullscreen()
+        setResult(data)
+      } catch (err) {
+        setError(
+          err instanceof ApiError ? err.message : "Failed to submit exam."
+        )
+      } finally {
+        setSubmitting(false)
+      }
+    },
+    [attemptId, submitting, tabSwitches, questions, exitNativeFullscreen]
+  )
+
+  // Countdown timer + per-question time spent tracker + auto-submit on timeout
+  useEffect(() => {
+    if (!attemptId || result) return
+    if (remainingSec <= 0) {
+      if (!autoSubmittedRef.current && questions.length > 0) {
+        autoSubmittedRef.current = true
+        void performSubmit("AUTO_SUBMITTED")
+      }
+      return
+    }
     const timer = setInterval(() => {
       setRemainingSec((s) => Math.max(0, s - 1))
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [attemptId, result, remainingSec])
-
-  const selectOption = useCallback(
-    (key: OptionKey) => {
       setQuestions((prev) =>
         prev.map((q, idx) =>
-          idx === currentIdx ? recordOptionSelection(q, key) : q
+          idx === activeIdx ? { ...q, timeSpentSec: q.timeSpentSec + 1 } : q
+        )
+      )
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [attemptId, result, remainingSec, activeIdx, questions.length, performSubmit])
+
+  const selectOptionForQuestion = useCallback(
+    (qIndex: number, key: OptionKey) => {
+      setActiveIdx(qIndex)
+      setQuestions((prev) =>
+        prev.map((q, idx) =>
+          idx === qIndex ? recordOptionSelection(q, key) : q
         )
       )
     },
-    [currentIdx]
+    []
   )
 
-  const toggleConfidence = useCallback(() => {
+  const clearSelectionForQuestion = useCallback((qIndex: number) => {
+    setActiveIdx(qIndex)
     setQuestions((prev) =>
       prev.map((q, idx) =>
-        idx === currentIdx
+        idx === qIndex ? { ...q, selectedOptionKey: null } : q
+      )
+    )
+  }, [])
+
+  const toggleConfidenceForQuestion = useCallback((qIndex: number) => {
+    setActiveIdx(qIndex)
+    setQuestions((prev) =>
+      prev.map((q, idx) =>
+        idx === qIndex
           ? { ...q, confidence: q.confidence === "SURE" ? "GUESSED" : "SURE" }
           : q
       )
     )
-  }, [currentIdx])
+  }, [])
 
-  const toggleEliminate = (key: OptionKey) => {
-    setQuestions((prev) =>
-      prev.map((q, idx) => {
-        if (idx !== currentIdx) return q
-        const exists = q.eliminatedOptionKeys.includes(key)
-        return {
-          ...q,
-          eliminatedOptionKeys: exists
-            ? q.eliminatedOptionKeys.filter((k) => k !== key)
-            : [...q.eliminatedOptionKeys, key],
-        }
-      })
-    )
-  }
+  const toggleEliminateForQuestion = useCallback(
+    (qIndex: number, key: OptionKey) => {
+      setActiveIdx(qIndex)
+      setQuestions((prev) =>
+        prev.map((q, idx) => {
+          if (idx !== qIndex) return q
+          const exists = q.eliminatedOptionKeys.includes(key)
+          return {
+            ...q,
+            eliminatedOptionKeys: exists
+              ? q.eliminatedOptionKeys.filter((k) => k !== key)
+              : [...q.eliminatedOptionKeys, key],
+          }
+        })
+      )
+    },
+    []
+  )
 
-  useEffect(() => {
-    if (!attemptId || result || questions.length === 0) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
-        return
-      }
-      if (e.key === "ArrowRight") {
-        setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))
-      } else if (e.key === "ArrowLeft") {
-        setCurrentIdx((i) => Math.max(0, i - 1))
-      } else if (e.key.toLowerCase() === "g") {
-        toggleConfidence()
-      } else if (["1", "2", "3", "4"].includes(e.key)) {
-        const option = questions[currentIdx]?.optionOrder[Number(e.key) - 1]
-        if (option) selectOption(option.optionKey)
-      }
+  const jumpToQuestion = useCallback((idx: number) => {
+    setActiveIdx(idx)
+    const el = document.getElementById(`exam-question-${idx}`)
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "center" })
     }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [attemptId, result, questions, currentIdx, selectOption, toggleConfidence])
+  }, [])
 
   const answeredCount = useMemo(
     () => questions.filter((q) => q.selectedOptionKey !== null).length,
     [questions]
   )
+  const guessedCount = useMemo(
+    () => questions.filter((q) => q.confidence === "GUESSED").length,
+    [questions]
+  )
+  const unansweredCount = Math.max(0, questions.length - answeredCount)
 
-  const handleSubmit = async () => {
-    if (!attemptId) return
-    setSubmitting(true)
-    setError("")
-    try {
-      const { data } = await api.post<SubmitAttemptResponse>(
-        `/attempts/${attemptId}/submit`,
-        {
-          status: "SUBMITTED",
-          tabSwitchCount: tabSwitches,
-          answers: questions.map((q) => ({
-            questionId: q.questionId,
-            selectedOptionKey: q.selectedOptionKey,
-            firstSelectedOptionKey: q.firstSelectedOptionKey,
-            eliminatedOptionKeys: q.eliminatedOptionKeys,
-            confidence: q.confidence,
-            timeSpentSec: q.timeSpentSec,
-            changedCount: q.changedCount,
-          })),
-        }
-      )
-      setResult(data)
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Failed to submit exam."
-      )
-    } finally {
-      setSubmitting(false)
+  const visibleQuestionEntries = useMemo(
+    () =>
+      questions
+        .map((q, idx) => ({ q, idx }))
+        .filter(({ q }) => {
+          if (questionFilter === "ANSWERED") return q.selectedOptionKey !== null
+          if (questionFilter === "UNANSWERED")
+            return q.selectedOptionKey === null
+          if (questionFilter === "GUESSED") return q.confidence === "GUESSED"
+          return true
+        }),
+    [questions, questionFilter]
+  )
+
+  const handleRequestSubmit = () => {
+    if (unansweredCount === 0) {
+      void performSubmit("SUBMITTED")
+      return
+    }
+    setConfirmOpen(true)
+  }
+
+  const jumpToFirstUnanswered = () => {
+    setConfirmOpen(false)
+    setQuestionFilter("ALL")
+    const firstIdx = questions.findIndex((q) => q.selectedOptionKey === null)
+    if (firstIdx >= 0) {
+      setTimeout(() => jumpToQuestion(firstIdx), 50)
     }
   }
 
   if (loading) {
     return (
       <div className="space-y-6" aria-label="Loading exam">
-        <Skeleton className="h-24 w-full rounded-3xl" />
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <Skeleton className="h-96 rounded-3xl lg:col-span-2" />
-          <Skeleton className="h-72 rounded-3xl" />
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-9">
+            <Skeleton className="h-64 rounded-2xl" />
+            <Skeleton className="h-64 rounded-2xl" />
+          </div>
+          <Skeleton className="h-72 rounded-2xl lg:col-span-3" />
         </div>
       </div>
     )
@@ -241,21 +395,36 @@ export function ExamRoomClient({
 
   if (error && !attemptId) {
     return (
-      <Alert variant="destructive" role="alert">
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
+      <div className="space-y-4">
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+        <Button asChild variant="outline" className="rounded-full">
+          <Link href="/exams">
+            <ArrowLeft className="size-4" />
+            Back to Exams
+          </Link>
+        </Button>
+      </div>
     )
   }
 
+  /* Graded Result Summary View */
   if (result) {
-    const { attempt, explanations } = result
+    const { attempt, explanations = {} } = result
+    const gradedList: ReviewQuestionItem[] =
+      Array.isArray(attempt.review) && attempt.review.length > 0
+        ? attempt.review
+        : Array.isArray(attempt.gradedQuestions)
+          ? attempt.gradedQuestions
+          : []
     const totalAnswered = attempt.totalCorrect + attempt.totalWrong
     const accuracyPct =
       totalAnswered > 0
         ? Math.round((attempt.totalCorrect / totalAnswered) * 100)
         : 0
 
-    const filteredGraded = attempt.gradedQuestions.filter((gq) => {
+    const filteredGraded = gradedList.filter((gq) => {
       if (resultFilter === "CORRECT") return gq.isCorrect === true
       if (resultFilter === "WRONG") return gq.isCorrect === false
       if (resultFilter === "SKIPPED") return gq.isCorrect === null
@@ -266,8 +435,10 @@ export function ExamRoomClient({
       <div className="space-y-8">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="default">Result</Badge>
-            <Badge variant="outline">
+            <Badge variant="default" className="rounded-full">
+              Result
+            </Badge>
+            <Badge variant="outline" className="rounded-full">
               Tab Switches: {attempt.tabSwitchCount}
             </Badge>
           </div>
@@ -275,7 +446,8 @@ export function ExamRoomClient({
             {attempt.examTitle}
           </h1>
           <p className="text-base text-muted-foreground">
-            Summary of your score and answers.
+            Complete score breakdown, what-if analytics, and detailed
+            explanations for every question.
           </p>
         </div>
 
@@ -308,63 +480,126 @@ export function ExamRoomClient({
           >
             {(
               [
-                { key: "ALL", label: `All (${attempt.gradedQuestions.length})` },
-                { key: "CORRECT", label: `Correct (${attempt.totalCorrect})` },
+                {
+                  key: "ALL",
+                  label: `All (${gradedList.length})`,
+                },
+                {
+                  key: "CORRECT",
+                  label: `Correct (${attempt.totalCorrect})`,
+                },
                 { key: "WRONG", label: `Wrong (${attempt.totalWrong})` },
-                { key: "SKIPPED", label: `Skipped (${attempt.totalSkipped})` },
+                {
+                  key: "SKIPPED",
+                  label: `Skipped (${attempt.totalSkipped})`,
+                },
               ] as const
             ).map((tab) => (
-              <button
+              <Button
                 key={tab.key}
                 type="button"
+                variant={resultFilter === tab.key ? "default" : "secondary"}
+                size="sm"
+                className="rounded-full px-4"
                 onClick={() => setResultFilter(tab.key)}
-                className={`rounded-full px-5 py-2 text-sm font-medium transition-colors ${
-                  resultFilter === tab.key
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-secondary text-secondary-foreground hover:bg-accent"
-                }`}
               >
                 {tab.label}
-              </button>
+              </Button>
             ))}
           </div>
 
-          <Link href="/exams">
-            <Button variant="outline">
-              <ArrowLeft className="h-4 w-4" /> Back to Exams
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" className="rounded-full">
+              <Link href="/question-bank">
+                <Database className="size-4" />
+                Question Bank
+              </Link>
             </Button>
-          </Link>
+            <Button asChild variant="outline" className="rounded-full">
+              <Link href="/exams">
+                <ArrowLeft className="size-4" />
+                Back to Exams
+              </Link>
+            </Button>
+          </div>
         </div>
 
         <div className="space-y-4">
           {filteredGraded.map((gq) => {
             const exp = explanations[gq.questionId]
+            const statement = gq.statement || exp?.statement || ""
+            const explanation = gq.explanation || exp?.explanation || ""
+            const options = gq.options ?? exp?.options ?? []
             return (
-              <Card key={gq.questionId}>
+              <Card key={gq.questionId} className="rounded-2xl">
                 <CardHeader className="pb-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline">Q{gq.position}</Badge>
-                      <Badge variant="secondary">{gq.confidence}</Badge>
+                      <Badge variant="outline" className="rounded-full">
+                        Q{gq.position}
+                      </Badge>
+                      <Badge variant="secondary" className="rounded-full">
+                        {gq.confidence}
+                      </Badge>
                     </div>
                     <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
                       {gq.isCorrect === true && (
-                        <CheckCircle2 className="h-4 w-4 text-foreground" />
+                        <CheckCircle2 className="size-4 text-foreground" />
                       )}
                       {gq.isCorrect === false && (
-                        <XCircle className="h-4 w-4 text-destructive" />
+                        <XCircle className="size-4 text-destructive" />
                       )}
                       {gq.isCorrect === null && (
-                        <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                        <HelpCircle className="size-4 text-muted-foreground" />
                       )}
                       {formatCentiMarks(gq.awardedMarksCenti)} pts
                     </span>
                   </div>
                   <CardTitle className="pt-2 text-lg leading-relaxed">
-                    {exp?.statement}
+                    {statement}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
+                  {options.length > 0 && (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {options.map((opt) => {
+                        const isSelected =
+                          gq.selectedOptionKey === opt.optionKey
+                        const isRight =
+                          opt.isCorrect ||
+                          opt.optionKey === gq.correctOptionKey
+                        return (
+                          <div
+                            key={opt.optionKey}
+                            className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-sm ${
+                              isRight
+                                ? "border-primary bg-primary font-medium text-primary-foreground"
+                                : isSelected && !isRight
+                                  ? "border-destructive bg-destructive/10 text-destructive"
+                                  : "border-border bg-secondary/40 text-foreground"
+                            }`}
+                          >
+                            <span className="flex items-center gap-2">
+                              <span className="font-mono text-xs font-semibold">
+                                {opt.optionKey}.
+                              </span>
+                              <span>{opt.label}</span>
+                            </span>
+                            {isRight && (
+                              <span className="text-[11px] font-semibold">
+                                Correct
+                              </span>
+                            )}
+                            {isSelected && !isRight && (
+                              <span className="text-[11px] font-semibold">
+                                Your pick
+                              </span>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
                   <p className="text-muted-foreground">
                     Your choice:{" "}
                     <span className="font-semibold text-foreground">
@@ -375,9 +610,9 @@ export function ExamRoomClient({
                       {gq.correctOptionKey}
                     </span>
                   </p>
-                  {exp?.explanation && (
-                    <div className="rounded-2xl border border-border bg-secondary/40 p-4 leading-relaxed text-foreground">
-                      {exp.explanation}
+                  {explanation && (
+                    <div className="rounded-xl border border-border bg-secondary/40 p-4 leading-relaxed text-foreground">
+                      {explanation}
                     </div>
                   )}
                 </CardContent>
@@ -389,206 +624,514 @@ export function ExamRoomClient({
     )
   }
 
-  const currentQuestion = questions[currentIdx]
   const mins = String(Math.floor(remainingSec / 60)).padStart(2, "0")
   const secs = String(remainingSec % 60).padStart(2, "0")
+  const progressPct = Math.round(
+    (answeredCount / Math.max(1, questions.length)) * 100
+  )
 
   return (
-    <div className="space-y-8">
-      <div className="rounded-3xl border border-border bg-card p-6 sm:p-7">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">Live Exam</Badge>
-              <Badge variant="outline">Tab Switches: {tabSwitches}</Badge>
+    <div
+      data-fullscreen={isFullscreen ? "true" : "false"}
+      className={
+        isFullscreen
+          ? "fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background"
+          : "space-y-6"
+      }
+    >
+      {/* Sticky Exam Header Bar */}
+      <div
+        className={
+          isFullscreen
+            ? "sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-md"
+            : "sticky top-16 z-20 rounded-2xl border border-border bg-card/95 shadow-xs backdrop-blur-md"
+        }
+      >
+        <div
+          className={
+            isFullscreen
+              ? "mx-auto w-full max-w-[1440px] px-4 py-4 sm:px-6 lg:px-8"
+              : "p-4 sm:p-5"
+          }
+        >
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="default" className="rounded-full text-[11px]">
+                  Live Exam
+                </Badge>
+                <Badge
+                  variant="secondary"
+                  className="rounded-full text-[11px]"
+                >
+                  <ListChecks className="mr-1 size-3" />
+                  All {questions.length} Questions
+                </Badge>
+                <Badge variant="outline" className="rounded-full text-[11px]">
+                  +{formatCentiMarks(marksPerCorrectCenti)} / -
+                  {formatCentiMarks(negativeMarkCenti)}
+                </Badge>
+                <Badge variant="outline" className="rounded-full text-[11px]">
+                  Tab Switches: {tabSwitches}
+                </Badge>
+              </div>
+              <h1 className="truncate text-lg font-semibold tracking-tight sm:text-xl">
+                {examTitle}
+              </h1>
             </div>
-            <h1 className="text-xl font-semibold tracking-tight">
-              {examTitle}
-            </h1>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span
+                aria-label="Remaining time"
+                className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 font-mono text-sm font-semibold sm:text-base ${
+                  remainingSec <= 60
+                    ? "border-destructive bg-destructive/10 text-destructive"
+                    : "border-border bg-secondary text-foreground"
+                }`}
+              >
+                <Timer className="size-4" />
+                {mins}:{secs}
+              </span>
+
+              <Button
+                type="button"
+                variant={isFullscreen ? "secondary" : "outline"}
+                className="rounded-full"
+                onClick={() => void toggleFullscreen()}
+                aria-pressed={isFullscreen}
+              >
+                {isFullscreen ? (
+                  <>
+                    <Minimize2 className="size-4" />
+                    Exit Fullscreen
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="size-4" />
+                    Fullscreen
+                  </>
+                )}
+              </Button>
+
+              <Button
+                type="button"
+                size="default"
+                className="rounded-full px-5"
+                onClick={handleRequestSubmit}
+                disabled={submitting}
+              >
+                <Send className="size-4" />
+                {submitting ? "Submitting..." : "Submit Exam"}
+              </Button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span
-              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 font-mono text-base font-semibold ${
-                remainingSec <= 30
-                  ? "border-destructive text-destructive"
-                  : "border-border bg-secondary text-foreground"
-              }`}
-            >
-              <Timer className="h-4 w-4" />
-              {mins}:{secs}
-            </span>
-            <Button
-              size="lg"
-              onClick={() => void handleSubmit()}
-              disabled={submitting}
-            >
-              {submitting ? "Submitting..." : "Submit Exam"}
-            </Button>
+          <div className="mt-4 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+              <span>
+                Answered {answeredCount} of {questions.length} ({progressPct}%)
+                {guessedCount > 0 ? ` · ${guessedCount} guessed` : ""}
+              </span>
+              <span>{unansweredCount} remaining</span>
+            </div>
+            <Progress
+              value={answeredCount}
+              max={Math.max(1, questions.length)}
+              label="Exam progress"
+            />
           </div>
-        </div>
-
-        <div className="mt-5 space-y-2">
-          <div className="flex justify-between text-xs font-medium text-muted-foreground">
-            <span>
-              Answered {answeredCount} of {questions.length}
-            </span>
-            <span>
-              {Math.round(
-                (answeredCount / Math.max(1, questions.length)) * 100
-              )}
-              %
-            </span>
-          </div>
-          <Progress
-            value={answeredCount}
-            max={Math.max(1, questions.length)}
-            label="Exam progress"
-          />
         </div>
       </div>
 
-      {error && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      {/* Main Content Area: Full Vertical Question List (NO Pagination!) + Sticky OMR Navigator */}
+      <div
+        className={
+          isFullscreen
+            ? "mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8"
+            : ""
+        }
+      >
+        {error && (
+          <Alert variant="destructive" role="alert" className="mb-5">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {currentQuestion && (
-          <Card className="lg:col-span-2">
-            <CardHeader className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <Badge variant="default">
-                    Question {currentIdx + 1} / {questions.length}
-                  </Badge>
-                  <Badge variant="outline">
-                    Difficulty {currentQuestion.difficulty}/5
-                  </Badge>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Left / Main: ALL Questions Displayed Together as a Full Vertical List */}
+          <div className="space-y-5 lg:col-span-8 xl:col-span-9">
+            {/* Quick View Filter Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { key: "ALL", label: `All (${questions.length})` },
+                    {
+                      key: "UNANSWERED",
+                      label: `Unanswered (${unansweredCount})`,
+                    },
+                    { key: "ANSWERED", label: `Answered (${answeredCount})` },
+                    { key: "GUESSED", label: `Guessed (${guessedCount})` },
+                  ] as const
+                ).map((item) => (
+                  <Button
+                    key={item.key}
+                    type="button"
+                    size="sm"
+                    variant={
+                      questionFilter === item.key ? "default" : "ghost"
+                    }
+                    className="h-8 rounded-full px-3 text-xs"
+                    onClick={() => setQuestionFilter(item.key)}
+                  >
+                    {item.label}
+                  </Button>
+                ))}
+              </div>
+
+              {!isFullscreen && (
+                <button
+                  type="button"
+                  onClick={() => void toggleFullscreen()}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <Maximize2 className="size-3.5" />
+                  Focus in Fullscreen
+                </button>
+              )}
+            </div>
+
+            {/* All Questions Full Vertical List (Zero Pagination) */}
+            {visibleQuestionEntries.length === 0 ? (
+              <Card className="rounded-2xl">
+                <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+                  <p className="text-sm font-medium text-foreground">
+                    No questions match this filter.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="rounded-full"
+                    onClick={() => setQuestionFilter("ALL")}
+                  >
+                    Show All Questions
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : (
+              visibleQuestionEntries.map(({ q, idx }) => {
+                const isAnswered = q.selectedOptionKey !== null
+                const isFocused = idx === activeIdx
+                return (
+                  <Card
+                    key={q.questionId}
+                    id={`exam-question-${idx}`}
+                    onClick={() => setActiveIdx(idx)}
+                    className={`scroll-mt-40 rounded-2xl transition-all ${
+                      isFocused
+                        ? "border-foreground/30 shadow-xs"
+                        : "border-border"
+                    }`}
+                  >
+                    <CardHeader className="space-y-3 pb-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge
+                            variant={isAnswered ? "default" : "secondary"}
+                            className="rounded-full font-mono text-xs"
+                          >
+                            Q{idx + 1} / {questions.length}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className="rounded-full text-[11px]"
+                          >
+                            Difficulty {q.difficulty}/5
+                          </Badge>
+                          {q.examSourceNames[0] && (
+                            <Badge
+                              variant="outline"
+                              className="hidden rounded-full text-[11px] sm:inline-flex"
+                            >
+                              {q.examSourceNames[0]}
+                            </Badge>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {isAnswered && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-8 rounded-full px-2.5 text-xs text-muted-foreground"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                clearSelectionForQuestion(idx)
+                              }}
+                            >
+                              <RotateCcw className="size-3.5" />
+                              Clear
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="h-8 rounded-full text-xs"
+                            variant={
+                              q.confidence === "GUESSED"
+                                ? "destructive"
+                                : "outline"
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              toggleConfidenceForQuestion(idx)
+                            }}
+                          >
+                            <Flag className="size-3" />
+                            Confidence: {q.confidence}
+                          </Button>
+                        </div>
+                      </div>
+
+                      <CardTitle className="text-base leading-relaxed font-semibold sm:text-lg">
+                        {q.statement}
+                      </CardTitle>
+                    </CardHeader>
+
+                    <CardContent className="space-y-2.5">
+                      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                        {q.optionOrder.map((opt, optIdx) => {
+                          const selected = q.selectedOptionKey === opt.optionKey
+                          const eliminated = q.eliminatedOptionKeys.includes(
+                            opt.optionKey
+                          )
+                          return (
+                            <div
+                              key={opt.optionKey}
+                              className="flex items-center gap-1.5"
+                            >
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  selectOptionForQuestion(idx, opt.optionKey)
+                                }}
+                                aria-pressed={selected}
+                                className={`flex flex-1 items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-sm transition-colors sm:text-base ${
+                                  selected
+                                    ? "border-primary bg-secondary font-semibold text-foreground"
+                                    : "border-border bg-background hover:bg-secondary/50"
+                                } ${eliminated ? "line-through opacity-45" : ""}`}
+                              >
+                                <span
+                                  className={`flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${
+                                    selected
+                                      ? "border-primary bg-primary text-primary-foreground"
+                                      : "border-border bg-secondary text-secondary-foreground"
+                                  }`}
+                                >
+                                  {opt.optionKey}
+                                </span>
+                                <span className="flex-1 leading-snug">
+                                  {opt.label}
+                                </span>
+                                <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
+                                  [{optIdx + 1}]
+                                </span>
+                              </button>
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="size-9 shrink-0 rounded-full"
+                                title={`Eliminate option ${opt.optionKey}`}
+                                aria-label={`Eliminate option ${opt.optionKey}`}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  toggleEliminateForQuestion(idx, opt.optionKey)
+                                }}
+                              >
+                                <EyeOff className="size-4 text-muted-foreground" />
+                              </Button>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })
+            )}
+
+            {/* Bottom Submit Strip after completing the full list */}
+            <Card className="rounded-2xl border-border bg-card">
+              <CardContent className="flex flex-col items-start justify-between gap-4 p-5 sm:flex-row sm:items-center">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">
+                    Finished reviewing all {questions.length} questions?
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {answeredCount} answered · {unansweredCount} unanswered ·{" "}
+                    {guessedCount} marked as guessed
+                  </p>
                 </div>
                 <Button
                   type="button"
-                  size="sm"
-                  variant={
-                    currentQuestion.confidence === "GUESSED"
-                      ? "destructive"
-                      : "outline"
-                  }
-                  onClick={toggleConfidence}
+                  size="lg"
+                  className="rounded-full px-6"
+                  onClick={handleRequestSubmit}
+                  disabled={submitting}
                 >
-                  Confidence: {currentQuestion.confidence}
+                  <Send className="size-4" />
+                  {submitting ? "Submitting..." : "Finish & Submit Exam"}
                 </Button>
-              </div>
-              <CardTitle className="text-xl leading-relaxed font-semibold">
-                {currentQuestion.statement}
-              </CardTitle>
-            </CardHeader>
+              </CardContent>
+            </Card>
+          </div>
 
-            <CardContent className="space-y-3">
-              {currentQuestion.optionOrder.map((opt, optIdx) => {
-                const selected =
-                  currentQuestion.selectedOptionKey === opt.optionKey
-                const eliminated =
-                  currentQuestion.eliminatedOptionKeys.includes(opt.optionKey)
-                return (
-                  <div key={opt.optionKey} className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => selectOption(opt.optionKey)}
-                      aria-pressed={selected}
-                      className={`flex flex-1 items-center gap-3.5 rounded-2xl border p-4 text-left text-base transition-colors ${
-                        selected
-                          ? "border-primary bg-secondary font-semibold text-foreground"
-                          : "border-border bg-background hover:bg-secondary/50"
-                      } ${eliminated ? "line-through opacity-45" : ""}`}
-                    >
-                      <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm font-semibold ${
-                          selected
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-secondary text-secondary-foreground"
-                        }`}
-                      >
-                        {opt.optionKey}
-                      </span>
-                      <span className="flex-1">{opt.label}</span>
-                      <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
-                        [{optIdx + 1}]
-                      </span>
-                    </button>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      title={`Eliminate option ${opt.optionKey}`}
-                      aria-label={`Eliminate option ${opt.optionKey}`}
-                      onClick={() => toggleEliminate(opt.optionKey)}
-                    >
-                      <EyeOff className="h-4 w-4 text-muted-foreground" />
-                    </Button>
+          {/* Right Sticky OMR / Quick Jump Navigator */}
+          <div className="lg:col-span-4 xl:col-span-3">
+            <Card
+              className={`rounded-2xl lg:sticky ${
+                isFullscreen ? "lg:top-36" : "lg:top-52"
+              }`}
+            >
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">OMR Navigator</CardTitle>
+                <CardDescription className="text-xs">
+                  Tap any number to scroll directly to that question.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <ScrollArea className="max-h-80 pr-2">
+                  <div className="grid grid-cols-5 gap-2">
+                    {questions.map((q, idx) => {
+                      const isCurrent = idx === activeIdx
+                      const isAnswered = q.selectedOptionKey !== null
+                      const isGuessed = q.confidence === "GUESSED"
+                      return (
+                        <button
+                          key={q.questionId}
+                          type="button"
+                          aria-label={`Jump to question ${idx + 1}`}
+                          onClick={() => jumpToQuestion(idx)}
+                          className={`relative flex h-10 items-center justify-center rounded-xl text-sm font-semibold transition-colors ${
+                            isAnswered
+                              ? "bg-primary text-primary-foreground"
+                              : isCurrent
+                                ? "border-2 border-primary bg-secondary text-foreground"
+                                : "bg-muted text-muted-foreground hover:bg-accent"
+                          }`}
+                        >
+                          {idx + 1}
+                          {isGuessed && (
+                            <span
+                              className="absolute top-1 right-1 size-1.5 rounded-full bg-destructive"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      )
+                    })}
                   </div>
-                )
-              })}
+                </ScrollArea>
 
-              <div className="flex items-center justify-between pt-6">
+                <Separator />
+
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-2.5 rounded-full bg-primary" />
+                    Answered ({answeredCount})
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-2.5 rounded-full bg-muted-foreground/30" />
+                    Skipped ({unansweredCount})
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-2.5 rounded-full bg-destructive" />
+                    Guessed ({guessedCount})
+                  </span>
+                </div>
+
                 <Button
                   type="button"
-                  size="lg"
                   variant="outline"
-                  disabled={currentIdx === 0}
-                  onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+                  className="w-full rounded-full"
+                  onClick={() => void toggleFullscreen()}
                 >
-                  <ChevronLeft className="h-4 w-4" /> Previous
+                  {isFullscreen ? (
+                    <>
+                      <Minimize2 className="size-4" />
+                      Exit Fullscreen
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="size-4" />
+                      Switch to Fullscreen
+                    </>
+                  )}
                 </Button>
-                <Button
-                  type="button"
-                  size="lg"
-                  variant="outline"
-                  disabled={currentIdx === questions.length - 1}
-                  onClick={() =>
-                    setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))
-                  }
-                >
-                  Next <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle>Questions</CardTitle>
-            <CardDescription>Select a number to jump directly.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-5 gap-2">
-              {questions.map((q, idx) => {
-                const isCurrent = idx === currentIdx
-                const isAnswered = q.selectedOptionKey !== null
-                return (
-                  <button
-                    key={q.questionId}
-                    type="button"
-                    aria-label={`Jump to question ${idx + 1}`}
-                    onClick={() => setCurrentIdx(idx)}
-                    className={`h-10 rounded-xl text-sm font-semibold transition-colors ${
-                      isCurrent
-                        ? "bg-primary text-primary-foreground"
-                        : isAnswered
-                          ? "border border-primary/40 bg-secondary text-foreground"
-                          : "bg-muted text-muted-foreground hover:bg-accent"
-                    }`}
-                  >
-                    {idx + 1}
-                  </button>
-                )
-              })}
-            </div>
-          </CardContent>
-        </Card>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       </div>
+
+      {/* Unanswered Questions Confirmation Dialog */}
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="rounded-2xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Submit exam with unanswered questions?</DialogTitle>
+            <DialogDescription>
+              You have answered {answeredCount} of {questions.length} questions
+              ({unansweredCount} still unanswered). Once submitted, your answers
+              are locked and graded immediately.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid grid-cols-3 gap-2 py-2 text-center">
+            <div className="rounded-xl border border-border bg-secondary/40 p-3">
+              <p className="text-lg font-semibold text-foreground">
+                {answeredCount}
+              </p>
+              <p className="text-[11px] text-muted-foreground">Answered</p>
+            </div>
+            <div className="rounded-xl border border-border bg-secondary/40 p-3">
+              <p className="text-lg font-semibold text-foreground">
+                {unansweredCount}
+              </p>
+              <p className="text-[11px] text-muted-foreground">Unanswered</p>
+            </div>
+            <div className="rounded-xl border border-border bg-secondary/40 p-3">
+              <p className="text-lg font-semibold text-foreground">
+                {guessedCount}
+              </p>
+              <p className="text-[11px] text-muted-foreground">Guessed</p>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-full"
+              onClick={jumpToFirstUnanswered}
+            >
+              Review Unanswered
+            </Button>
+            <Button
+              type="button"
+              className="rounded-full"
+              disabled={submitting}
+              onClick={() => void performSubmit("SUBMITTED")}
+            >
+              {submitting ? "Submitting..." : "Confirm & Submit"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -121,7 +121,11 @@ describe("Platform REST API Positive & Negative Security Suite", () => {
       { params: Promise.resolve({ attemptId }) }
     )
     expect(submitRes.status).toBe(200)
-    expect((await submitRes.json()).data.attempt.status).toBe("SUBMITTED")
+    const submitBody = await submitRes.json()
+    expect(submitBody.data.attempt.status).toBe("SUBMITTED")
+    expect(Array.isArray(submitBody.data.attempt.gradedQuestions)).toBe(true)
+    expect(Array.isArray(submitBody.data.attempt.review)).toBe(true)
+    expect(submitBody.data.explanations[firstQId]).toBeTruthy()
 
     // Negative: re-submitting a terminal SUBMITTED attempt is blocked (409)
     const tamperRes = await submitAttemptPost(

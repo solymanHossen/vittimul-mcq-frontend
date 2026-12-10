@@ -1,7 +1,7 @@
 import { PrismaMariaDb } from "@prisma/adapter-mariadb"
 import { PrismaClient } from "@/lib/generated/prisma/client"
 
-const PRISMA_CLIENT_REVISION = "v2_hub_full_mysql"
+const PRISMA_CLIENT_REVISION = "v3_hierarchical_qb_normalized_attempts"
 
 const globalForPrisma = globalThis as unknown as {
   __vittimulPrisma?: PrismaClient

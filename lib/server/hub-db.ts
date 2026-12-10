@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import type { Prisma } from "@/lib/generated/prisma/client"
 import { prisma } from "@/lib/server/prisma"
 import { getPlatformState, getUserProgressMap } from "@/lib/server/platform-store"
 import {
@@ -29,9 +30,12 @@ import type {
   Exam,
   ExamAttempt,
   LeaderboardEntry,
+  LiveAttemptQuestion,
   OptionKey,
   Question,
+  QuestionBankBreadcrumb,
   QuestionBankFolder,
+  QuestionBankFolderView,
   QuestionBankPaper,
   QuestionOption,
   RisingStar,
@@ -141,16 +145,21 @@ async function ensureStarterNotificationsPrisma(
 }
 
 async function loadPrismaQuestionsWithOptions(filter?: {
+  ids?: string[]
   topicId?: string
   subjectId?: string
   difficulty?: number
   sourceTag?: string
   subjectIds?: string[]
+  limit?: number
 }): Promise<Question[]> {
+  if (filter?.ids && filter.ids.length === 0) return []
+
   const rows = await prisma.question.findMany({
     where: {
       status: "PUBLISHED",
       deletedAt: null,
+      ...(filter?.ids ? { id: { in: filter.ids } } : {}),
       ...(filter?.topicId ? { topicId: filter.topicId } : {}),
       ...(filter?.difficulty ? { difficulty: filter.difficulty } : {}),
       ...(filter?.subjectId
@@ -166,6 +175,7 @@ async function loadPrismaQuestionsWithOptions(filter?: {
       stats: true,
     },
     orderBy: { createdAt: "asc" },
+    ...(filter?.limit ? { take: filter.limit } : {}),
   })
 
   return rows.map((q) => ({
@@ -202,6 +212,189 @@ async function loadPrismaQuestionsWithOptions(filter?: {
           : 30,
     },
   }))
+}
+
+async function ensureExamRevisionQuestionsPrisma(
+  examRevisionId: string,
+  orderedQuestions: Question[]
+): Promise<Map<string, string>> {
+  const existing = await prisma.examRevisionQuestion.findMany({
+    where: { examRevisionId },
+    select: {
+      id: true,
+      questionRevision: { select: { questionId: true } },
+    },
+    orderBy: { position: "asc" },
+  })
+
+  const revQByQuestionId = new Map<string, string>()
+  for (const row of existing) {
+    revQByQuestionId.set(row.questionRevision.questionId, row.id)
+  }
+
+  const missingQuestions = orderedQuestions.filter(
+    (q) => !revQByQuestionId.has(q.id)
+  )
+  if (missingQuestions.length === 0) {
+    return revQByQuestionId
+  }
+
+  const missingIds = missingQuestions.map((q) => q.id)
+  const existingQRevs = await prisma.questionRevision.findMany({
+    where: { questionId: { in: missingIds } },
+    orderBy: { version: "desc" },
+    select: { id: true, questionId: true },
+  })
+  const latestQRevByQ = new Map<string, string>()
+  for (const qr of existingQRevs) {
+    if (!latestQRevByQ.has(qr.questionId)) {
+      latestQRevByQ.set(qr.questionId, qr.id)
+    }
+  }
+
+  for (const q of missingQuestions) {
+    if (!latestQRevByQ.has(q.id)) {
+      const createdQr = await prisma.questionRevision.upsert({
+        where: {
+          questionId_version: {
+            questionId: q.id,
+            version: Math.max(1, q.latestVersion || 1),
+          },
+        },
+        update: {},
+        create: {
+          questionId: q.id,
+          version: Math.max(1, q.latestVersion || 1),
+          statement: q.statement,
+          explanation: q.explanation,
+          options: q.options as unknown as object,
+          metadata: { difficulty: q.difficulty, topicId: q.topicId },
+        },
+        select: { id: true },
+      })
+      latestQRevByQ.set(q.id, createdQr.id)
+    }
+  }
+
+  const nextPosBase = existing.length
+  let offset = 1
+  for (const q of missingQuestions) {
+    const qrId = latestQRevByQ.get(q.id)
+    if (!qrId) continue
+    try {
+      const created = await prisma.examRevisionQuestion.upsert({
+        where: {
+          examRevisionId_questionRevisionId: {
+            examRevisionId,
+            questionRevisionId: qrId,
+          },
+        },
+        update: {},
+        create: {
+          examRevisionId,
+          questionRevisionId: qrId,
+          position: nextPosBase + offset,
+        },
+        select: { id: true },
+      })
+      revQByQuestionId.set(q.id, created.id)
+      offset += 1
+    } catch {
+      const found = await prisma.examRevisionQuestion.findFirst({
+        where: { examRevisionId, questionRevisionId: qrId },
+        select: { id: true },
+      })
+      if (found) revQByQuestionId.set(q.id, found.id)
+    }
+  }
+
+  return revQByQuestionId
+}
+
+function reconstructLiveQuestionsFromRows(
+  rows: Array<{
+    position: number
+    optionOrder: unknown
+    selectedOptionKey: string | null
+    firstSelectedOptionKey: string | null
+    eliminatedOptionKeys: unknown
+    confidence: "SURE" | "GUESSED"
+    timeSpentSec: number
+    changedCount: number
+    revisionQuestion: {
+      questionRevision: { questionId: string }
+    }
+  }>,
+  questionsById: Map<string, Question>
+): LiveAttemptQuestion[] {
+  const result: LiveAttemptQuestion[] = []
+  for (const row of rows) {
+    const qid = row.revisionQuestion.questionRevision.questionId
+    const q = questionsById.get(qid)
+    if (!q) continue
+
+    const storedKeys = asStringArray(row.optionOrder)
+    const optionMap = new Map(q.options.map((o) => [o.optionKey, o]))
+    const orderedOptions =
+      storedKeys.length > 0
+        ? storedKeys
+            .map((k) => optionMap.get(k as OptionKey))
+            .filter((o): o is QuestionOption => Boolean(o))
+        : q.options
+
+    result.push({
+      position: row.position,
+      questionId: q.id,
+      statement: q.statement,
+      topicId: q.topicId,
+      difficulty: q.difficulty,
+      examSourceNames: q.examSourceNames,
+      optionOrder: orderedOptions.map((o) => ({
+        optionKey: o.optionKey,
+        label: o.label,
+        order: o.order,
+      })),
+      selectedOptionKey: (row.selectedOptionKey as OptionKey | null) ?? null,
+      firstSelectedOptionKey:
+        (row.firstSelectedOptionKey as OptionKey | null) ?? null,
+      eliminatedOptionKeys: asStringArray(
+        row.eliminatedOptionKeys
+      ) as OptionKey[],
+      confidence: row.confidence,
+      timeSpentSec: row.timeSpentSec,
+      changedCount: row.changedCount,
+    })
+  }
+  return result
+}
+
+async function buildBreadcrumbsFromPathPrisma(
+  folderId: string,
+  path: string
+): Promise<QuestionBankBreadcrumb[]> {
+  const ancestorIds = path
+    .split("/")
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (!ancestorIds.includes(folderId)) {
+    ancestorIds.push(folderId)
+  }
+
+  const rows = await prisma.questionBankFolder.findMany({
+    where: { id: { in: ancestorIds }, deletedAt: null },
+    select: { id: true, name: true, shortCode: true, slug: true },
+  })
+  const byId = new Map(rows.map((r) => [r.id, r]))
+
+  return ancestorIds
+    .map((id) => byId.get(id))
+    .filter((r): r is NonNullable<typeof r> => Boolean(r))
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      shortCode: r.shortCode,
+      slug: r.slug ?? undefined,
+    }))
 }
 
 export const hubDb = {
@@ -350,6 +543,7 @@ export const hubDb = {
         where: {
           status: "PUBLISHED",
           deletedAt: null,
+          questionBankPapers: { none: {} },
           OR: [
             { visibility: "PUBLIC" },
             ...(userId ? [{ createdById: userId }] : []),
@@ -363,6 +557,7 @@ export const hubDb = {
           draftQuestions: { orderBy: { order: "asc" } },
         },
         orderBy: { createdAt: "desc" },
+        take: 60,
       })
 
       return rows.map((e) => ({
@@ -469,30 +664,6 @@ export const hubDb = {
         return exam
       }
 
-      const [allPublished, progressRows] = await Promise.all([
-        loadPrismaQuestionsWithOptions(),
-        prisma.userQuestionProgress.findMany({ where: { userId } }),
-      ])
-      if (allPublished.length === 0) return null
-
-      const progressMap: Record<string, UserQuestionProgress> = {}
-      for (const p of progressRows) {
-        progressMap[p.questionId] = {
-          questionId: p.questionId,
-          schedulerVersion: p.schedulerVersion,
-          repetitions: p.repetitions,
-          intervalDays: p.intervalDays,
-          easeFactor: p.easeFactor,
-          stability: p.stability,
-          difficulty: p.difficulty,
-          mistakeCount: p.mistakeCount,
-          isBookmarked: p.isBookmarked,
-          personalNote: p.personalNote ?? "",
-          nextReviewAtMs: p.nextReviewAt.getTime(),
-          lastReviewedAtMs: p.lastReviewedAt ? p.lastReviewedAt.getTime() : null,
-        }
-      }
-
       let questionIds: string[] = []
       let title = ""
       let examType: Exam["type"] = "PRACTICE"
@@ -502,29 +673,68 @@ export const hubDb = {
           topicId: input.topicId,
           subjectId: input.subjectId,
           difficulty: input.difficulty,
+          limit: Math.max(input.maxQuestions * 2, 50),
         })
-        if (pool.length === 0) pool = allPublished
+        if (pool.length === 0) {
+          pool = await loadPrismaQuestionsWithOptions({
+            limit: Math.max(input.maxQuestions * 2, 50),
+          })
+        }
         questionIds = pool.slice(0, input.maxQuestions).map((q) => q.id)
         title =
           input.title ?? `Custom Practice Session (${questionIds.length} Qs)`
         examType = "PRACTICE"
-      } else if (input.mode === "FIX_IT_CUSTOM") {
-        questionIds = selectFixItQuestionIds(
-          progressMap,
-          allPublished,
-          input.maxQuestions
-        )
-        title = `Fix-It Weak-Area Drill (${questionIds.length} Qs)`
-        examType = "FIX_IT_CUSTOM"
       } else {
-        questionIds = selectDueMicroDrillIds(
-          progressMap,
-          allPublished,
-          Date.now(),
-          input.maxQuestions
-        )
-        title = `FSRS Due Micro-Drill (${questionIds.length} Qs)`
-        examType = "MICRO_DRILL"
+        const [candidateQuestions, progressRows] = await Promise.all([
+          loadPrismaQuestionsWithOptions({
+            limit: Math.max(input.maxQuestions * 6, 200),
+          }),
+          prisma.userQuestionProgress.findMany({
+            where: { userId },
+            orderBy: { mistakeCount: "desc" },
+            take: 250,
+          }),
+        ])
+        if (candidateQuestions.length === 0) return null
+
+        const progressMap: Record<string, UserQuestionProgress> = {}
+        for (const p of progressRows) {
+          progressMap[p.questionId] = {
+            questionId: p.questionId,
+            schedulerVersion: p.schedulerVersion,
+            repetitions: p.repetitions,
+            intervalDays: p.intervalDays,
+            easeFactor: p.easeFactor,
+            stability: p.stability,
+            difficulty: p.difficulty,
+            mistakeCount: p.mistakeCount,
+            isBookmarked: p.isBookmarked,
+            personalNote: p.personalNote ?? "",
+            nextReviewAtMs: p.nextReviewAt.getTime(),
+            lastReviewedAtMs: p.lastReviewedAt
+              ? p.lastReviewedAt.getTime()
+              : null,
+          }
+        }
+
+        if (input.mode === "FIX_IT_CUSTOM") {
+          questionIds = selectFixItQuestionIds(
+            progressMap,
+            candidateQuestions,
+            input.maxQuestions
+          )
+          title = `Fix-It Weak-Area Drill (${questionIds.length} Qs)`
+          examType = "FIX_IT_CUSTOM"
+        } else {
+          questionIds = selectDueMicroDrillIds(
+            progressMap,
+            candidateQuestions,
+            Date.now(),
+            input.maxQuestions
+          )
+          title = `FSRS Due Micro-Drill (${questionIds.length} Qs)`
+          examType = "MICRO_DRILL"
+        }
       }
 
       if (questionIds.length === 0) return null
@@ -811,14 +1021,35 @@ export const hubDb = {
         revisionId = rev.id
       }
 
-      const questions = await loadPrismaQuestionsWithOptions()
+      // Scoped primary-key lookup: NEVER scan the full questions table!
+      const questions = await loadPrismaQuestionsWithOptions({
+        ids: exam.questionIds,
+      })
+      const questionsById = new Map(questions.map((q) => [q.id, q]))
+      const orderedQuestions = exam.questionIds
+        .map((qid) => questionsById.get(qid))
+        .filter((q): q is Question => Boolean(q))
+
       const now = Date.now()
       const seed = (now ^ (userId.length * 2654435761)) >>> 0
       const freshLiveQuestions = buildLiveAttemptQuestions(
         exam,
-        questions,
+        orderedQuestions,
         seed
       )
+
+      const attemptQuestionInclude = {
+        questions: {
+          orderBy: { position: "asc" as const },
+          include: {
+            revisionQuestion: {
+              select: {
+                questionRevision: { select: { questionId: true } },
+              },
+            },
+          },
+        },
+      }
 
       const mapDbInProgressAttempt = (
         row: {
@@ -827,12 +1058,36 @@ export const hubDb = {
           expiresAt: Date
           proctoringEvents: unknown
           challengeId: string | null
+          questions?: Array<{
+            position: number
+            optionOrder: unknown
+            selectedOptionKey: string | null
+            firstSelectedOptionKey: string | null
+            eliminatedOptionKeys: unknown
+            confidence: "SURE" | "GUESSED"
+            timeSpentSec: number
+            changedCount: number
+            revisionQuestion: {
+              questionRevision: { questionId: string }
+            }
+          }>
         },
         fallbackLive: ExamAttempt["liveQuestions"]
       ): ExamAttempt => {
-        const meta = row.proctoringEvents as
+        const reconstructed =
+          row.questions && row.questions.length > 0
+            ? reconstructLiveQuestionsFromRows(row.questions, questionsById)
+            : []
+        const legacyMeta = row.proctoringEvents as
           | { liveQuestions?: ExamAttempt["liveQuestions"] }
           | null
+        const liveQuestions =
+          reconstructed.length > 0
+            ? reconstructed
+            : legacyMeta?.liveQuestions && legacyMeta.liveQuestions.length > 0
+              ? legacyMeta.liveQuestions
+              : fallbackLive
+
         return {
           id: row.id,
           userId,
@@ -855,15 +1110,12 @@ export const hubDb = {
           whatIfNoGuessScoreCenti: 0,
           secondThoughtLossCenti: 0,
           tabSwitchCount: 0,
-          liveQuestions:
-            meta?.liveQuestions && meta.liveQuestions.length > 0
-              ? meta.liveQuestions
-              : fallbackLive,
+          liveQuestions,
           gradedQuestions: [],
         }
       }
 
-      // 1. Idempotently resume an existing active IN_PROGRESS attempt (handles React StrictMode double-mount & page refresh)
+      // 1. Idempotently resume an existing active IN_PROGRESS attempt using covering index
       const activeExisting = await prisma.examAttempt.findFirst({
         where: {
           userId,
@@ -871,6 +1123,7 @@ export const hubDb = {
           status: "IN_PROGRESS",
           expiresAt: { gt: new Date(now) },
         },
+        include: attemptQuestionInclude,
         orderBy: { startedAt: "desc" },
       })
 
@@ -896,7 +1149,13 @@ export const hubDb = {
         if (ch) validChallengeId = ch.id
       }
 
-      // 3. Create new attempt with P2002 race-condition recovery
+      // 3. Ensure reusable ExamRevisionQuestion links exist once per exam revision
+      const revQByQuestionId = await ensureExamRevisionQuestionsPrisma(
+        revisionId,
+        orderedQuestions
+      )
+
+      // 4. Create lightweight ExamAttempt + compact normalized AttemptQuestion rows
       const latestAttempt = await prisma.examAttempt.findFirst({
         where: { userId, examId: dbExam.id },
         orderBy: { attemptNumber: "desc" },
@@ -916,10 +1175,32 @@ export const hubDb = {
             startedAt: new Date(now),
             expiresAt: new Date(now + dbExam.durationMin * 60 * 1000),
             proctoringEvents: {
-              liveQuestions: freshLiveQuestions,
+              seed,
+              schema: "normalized-v1",
             } as unknown as object,
           },
         })
+
+        const attemptQuestionRows = freshLiveQuestions
+          .map((lq) => {
+            const revisionQuestionId = revQByQuestionId.get(lq.questionId)
+            if (!revisionQuestionId) return null
+            return {
+              attemptId: created.id,
+              revisionQuestionId,
+              position: lq.position,
+              optionOrder: lq.optionOrder.map((o) => o.optionKey),
+              confidence: "SURE" as const,
+            }
+          })
+          .filter((r): r is NonNullable<typeof r> => r !== null)
+
+        if (attemptQuestionRows.length > 0) {
+          await prisma.attemptQuestion.createMany({
+            data: attemptQuestionRows,
+            skipDuplicates: true,
+          })
+        }
 
         return {
           ok: true,
@@ -935,6 +1216,7 @@ export const hubDb = {
               examId: dbExam.id,
               status: "IN_PROGRESS",
             },
+            include: attemptQuestionInclude,
             orderBy: { startedAt: "desc" },
           })
           if (raced) {
@@ -1089,6 +1371,16 @@ export const hubDb = {
         where: { id: attemptId },
         include: {
           exam: { include: { draftQuestions: { orderBy: { order: "asc" } } } },
+          questions: {
+            orderBy: { position: "asc" },
+            include: {
+              revisionQuestion: {
+                select: {
+                  questionRevision: { select: { questionId: true } },
+                },
+              },
+            },
+          },
         },
       })
       if (!dbAttempt) {
@@ -1134,13 +1426,25 @@ export const hubDb = {
         questionIds: dbAttempt.exam.draftQuestions.map((dq) => dq.questionId),
       }
 
-      const questions = await loadPrismaQuestionsWithOptions()
+      // Scoped primary-key lookup ONLY for this exam's questions (zero full-table scan)
+      const questions = await loadPrismaQuestionsWithOptions({
+        ids: exam.questionIds,
+      })
+      const questionsById = new Map(questions.map((q) => [q.id, q]))
+
+      const reconstructedLive =
+        dbAttempt.questions.length > 0
+          ? reconstructLiveQuestionsFromRows(dbAttempt.questions, questionsById)
+          : []
       const storedMeta = dbAttempt.proctoringEvents as
         | { liveQuestions?: ExamAttempt["liveQuestions"] }
         | null
       const baseLive =
-        storedMeta?.liveQuestions ??
-        buildLiveAttemptQuestions(exam, questions, 1)
+        reconstructedLive.length > 0
+          ? reconstructedLive
+          : storedMeta?.liveQuestions && storedMeta.liveQuestions.length > 0
+            ? storedMeta.liveQuestions
+            : buildLiveAttemptQuestions(exam, questions, 1)
 
       const answerByQid = new Map(payload.answers.map((a) => [a.questionId, a]))
       const mergedLive = baseLive.map((lq) => {
@@ -1163,28 +1467,78 @@ export const hubDb = {
         challengeId: dbAttempt.challengeId,
       })
 
-      await prisma.examAttempt.update({
-        where: { id: dbAttempt.id },
-        data: {
-          status: graded.status,
-          submittedAt: new Date(submittedAtMs),
-          durationSec: graded.durationSec,
-          totalCorrect: graded.totalCorrect,
-          totalWrong: graded.totalWrong,
-          totalSkipped: graded.totalSkipped,
-          finalScoreCenti: graded.finalScoreCenti,
-          whatIfNoGuessScoreCenti: graded.whatIfNoGuessScoreCenti,
-          secondThoughtLossCenti: graded.secondThoughtLossCenti,
-          tabSwitchCount: graded.tabSwitchCount,
-        },
-      })
+      // Map existing AttemptQuestion row IDs by questionId for fast normalized persistence
+      const attemptQIdByQuestionId = new Map<string, bigint>()
+      for (const aq of dbAttempt.questions) {
+        attemptQIdByQuestionId.set(
+          aq.revisionQuestion.questionRevision.questionId,
+          aq.id
+        )
+      }
 
-      // Update FSRS UserQuestionProgress in MySQL
+      // Single batched read for existing FSRS UserQuestionProgress (eliminates N+1 queries)
+      const answeredGraded = graded.gradedQuestions.filter(
+        (gq) => gq.isCorrect !== null
+      )
+      const answeredIds = answeredGraded.map((gq) => gq.questionId)
+      const existingProgressRows =
+        answeredIds.length > 0
+          ? await prisma.userQuestionProgress.findMany({
+              where: { userId, questionId: { in: answeredIds } },
+            })
+          : []
+      const prevProgressByQid = new Map(
+        existingProgressRows.map((p) => [p.questionId, p])
+      )
+
+      const txOps: Array<Prisma.PrismaPromise<unknown>> = [
+        prisma.examAttempt.update({
+          where: { id: dbAttempt.id },
+          data: {
+            status: graded.status,
+            submittedAt: new Date(submittedAtMs),
+            durationSec: graded.durationSec,
+            totalCorrect: graded.totalCorrect,
+            totalWrong: graded.totalWrong,
+            totalSkipped: graded.totalSkipped,
+            finalScoreCenti: graded.finalScoreCenti,
+            whatIfNoGuessScoreCenti: graded.whatIfNoGuessScoreCenti,
+            secondThoughtLossCenti: graded.secondThoughtLossCenti,
+            tabSwitchCount: graded.tabSwitchCount,
+          },
+        }),
+      ]
+
+      // Persist every normalized AttemptQuestion answer + marks
       for (const gq of graded.gradedQuestions) {
-        if (gq.isCorrect === null) continue
-        const prev = await prisma.userQuestionProgress.findUnique({
-          where: { userId_questionId: { userId, questionId: gq.questionId } },
-        })
+        const aqId = attemptQIdByQuestionId.get(gq.questionId)
+        if (!aqId) continue
+        const ans = answerByQid.get(gq.questionId)
+        txOps.push(
+          prisma.attemptQuestion.update({
+            where: { id: aqId },
+            data: {
+              selectedOptionKey: gq.selectedOptionKey,
+              firstSelectedOptionKey: gq.firstSelectedOptionKey,
+              eliminatedOptionKeys: ans?.eliminatedOptionKeys ?? [],
+              confidence: gq.confidence,
+              isCorrect: gq.isCorrect,
+              awardedMarksCenti: gq.awardedMarksCenti,
+              timeSpentSec: gq.timeSpentSec,
+              changedCount: gq.changedCount,
+            },
+          })
+        )
+      }
+
+      // Batch-upsert FSRS progress & reusable QuestionStats counters
+      const topicAgg = new Map<
+        string,
+        { answered: number; correct: number; timeSec: number }
+      >()
+
+      for (const gq of answeredGraded) {
+        const prev = prevProgressByQid.get(gq.questionId)
         const currentProgress: UserQuestionProgress = prev
           ? {
               questionId: prev.questionId,
@@ -1207,34 +1561,110 @@ export const hubDb = {
         const rating = gq.isCorrect ? (gq.confidence === "SURE" ? 3 : 2) : 1
         const next = scheduleFsrsReview(currentProgress, rating, submittedAtMs)
 
-        await prisma.userQuestionProgress.upsert({
-          where: { userId_questionId: { userId, questionId: gq.questionId } },
-          create: {
-            userId,
-            questionId: gq.questionId,
-            schedulerVersion: next.schedulerVersion,
-            repetitions: next.repetitions,
-            intervalDays: next.intervalDays,
-            easeFactor: next.easeFactor,
-            stability: next.stability,
-            difficulty: next.difficulty,
-            mistakeCount: next.mistakeCount,
-            isBookmarked: next.isBookmarked,
-            personalNote: next.personalNote,
-            nextReviewAt: new Date(next.nextReviewAtMs),
-            lastReviewedAt: new Date(submittedAtMs),
-          },
-          update: {
-            repetitions: next.repetitions,
-            intervalDays: next.intervalDays,
-            easeFactor: next.easeFactor,
-            stability: next.stability,
-            difficulty: next.difficulty,
-            mistakeCount: next.mistakeCount,
-            nextReviewAt: new Date(next.nextReviewAtMs),
-            lastReviewedAt: new Date(submittedAtMs),
-          },
+        txOps.push(
+          prisma.userQuestionProgress.upsert({
+            where: { userId_questionId: { userId, questionId: gq.questionId } },
+            create: {
+              userId,
+              questionId: gq.questionId,
+              schedulerVersion: next.schedulerVersion,
+              repetitions: next.repetitions,
+              intervalDays: next.intervalDays,
+              easeFactor: next.easeFactor,
+              stability: next.stability,
+              difficulty: next.difficulty,
+              mistakeCount: next.mistakeCount,
+              isBookmarked: next.isBookmarked,
+              personalNote: next.personalNote,
+              nextReviewAt: new Date(next.nextReviewAtMs),
+              lastReviewedAt: new Date(submittedAtMs),
+            },
+            update: {
+              repetitions: next.repetitions,
+              intervalDays: next.intervalDays,
+              easeFactor: next.easeFactor,
+              stability: next.stability,
+              difficulty: next.difficulty,
+              mistakeCount: next.mistakeCount,
+              nextReviewAt: new Date(next.nextReviewAtMs),
+              lastReviewedAt: new Date(submittedAtMs),
+            },
+          })
+        )
+
+        txOps.push(
+          prisma.questionStats.upsert({
+            where: { questionId: gq.questionId },
+            create: {
+              questionId: gq.questionId,
+              totalAttempts: 1,
+              totalCorrect: gq.isCorrect ? 1 : 0,
+              totalTimeSec: BigInt(Math.max(1, gq.timeSpentSec)),
+            },
+            update: {
+              totalAttempts: { increment: 1 },
+              totalCorrect: { increment: gq.isCorrect ? 1 : 0 },
+              totalTimeSec: { increment: BigInt(Math.max(1, gq.timeSpentSec)) },
+            },
+          })
+        )
+
+        const qObj = questionsById.get(gq.questionId)
+        if (qObj) {
+          const curr = topicAgg.get(qObj.topicId) ?? {
+            answered: 0,
+            correct: 0,
+            timeSec: 0,
+          }
+          curr.answered += 1
+          curr.correct += gq.isCorrect ? 1 : 0
+          curr.timeSec += Math.max(1, gq.timeSpentSec)
+          topicAgg.set(qObj.topicId, curr)
+        }
+      }
+
+      await prisma.$transaction(txOps)
+
+      // Update aggregated UserTopicMastery in one batched pass per affected topic
+      const affectedTopicIds = Array.from(topicAgg.keys())
+      if (affectedTopicIds.length > 0) {
+        const existingMastery = await prisma.userTopicMastery.findMany({
+          where: { userId, topicId: { in: affectedTopicIds } },
         })
+        const masteryByTopic = new Map(
+          existingMastery.map((m) => [m.topicId, m])
+        )
+        await prisma.$transaction(
+          affectedTopicIds.map((topicId) => {
+            const delta = topicAgg.get(topicId)!
+            const prev = masteryByTopic.get(topicId)
+            const nextAnswered = (prev?.totalAnswered ?? 0) + delta.answered
+            const nextCorrect = (prev?.totalCorrect ?? 0) + delta.correct
+            const nextTime = (prev?.totalTimeSec ?? 0) + delta.timeSec
+            const score =
+              nextAnswered > 0
+                ? Math.round((nextCorrect / nextAnswered) * 100)
+                : 0
+            return prisma.userTopicMastery.upsert({
+              where: { userId_topicId: { userId, topicId } },
+              create: {
+                userId,
+                topicId,
+                totalAnswered: nextAnswered,
+                totalCorrect: nextCorrect,
+                totalTimeSec: nextTime,
+                masteryScore: score,
+              },
+              update: {
+                totalAnswered: nextAnswered,
+                totalCorrect: nextCorrect,
+                totalTimeSec: nextTime,
+                masteryScore: score,
+                calculatedAt: new Date(),
+              },
+            })
+          })
+        )
       }
 
       const xpEarned = Math.max(5, Math.round(graded.finalScoreCenti / 10))
@@ -1265,7 +1695,7 @@ export const hubDb = {
       return {
         ok: true,
         graded,
-        questionsById: new Map(questions.map((q) => [q.id, q])),
+        questionsById,
       }
     },
   },
@@ -1273,25 +1703,43 @@ export const hubDb = {
   questionBank: {
     async listFolders(q?: string, folderId?: string): Promise<{
       folders: QuestionBankFolder[]
+      folderView?: QuestionBankFolderView
       totalVaultQuestions: number
     }> {
-      if (isMemoryTestMode()) {
-        const hub = getHubState()
-        let folders = hub.questionBankFolders
-        if (folderId) folders = folders.filter((f) => f.id === folderId)
-        if (q) {
-          const lower = q.toLowerCase()
-          folders = folders.filter(
-            (f) =>
-              f.name.toLowerCase().includes(lower) ||
-              f.shortCode.toLowerCase().includes(lower) ||
-              f.subtitle.toLowerCase().includes(lower) ||
-              f.papers.some((p) => p.title.toLowerCase().includes(lower))
-          )
+      if (folderId) {
+        const view = await hubDb.questionBank.getFolderView(folderId, q)
+        if (!view) {
+          return { folders: [], totalVaultQuestions: 0 }
         }
         return {
-          folders,
-          totalVaultQuestions: hub.questionBankFolders.reduce(
+          folders: [view.folder],
+          folderView: view,
+          totalVaultQuestions: view.folder.totalQuestions,
+        }
+      }
+
+      if (isMemoryTestMode()) {
+        const hub = getHubState()
+        const allFolders = hub.questionBankFolders
+        const rootFolders = allFolders.filter((f) => !f.parentId)
+        const pool = q ? allFolders : rootFolders
+        const lower = q?.toLowerCase() ?? ""
+        const filtered = lower
+          ? pool.filter(
+              (f) =>
+                f.name.toLowerCase().includes(lower) ||
+                f.shortCode.toLowerCase().includes(lower) ||
+                f.subtitle.toLowerCase().includes(lower) ||
+                f.papers.some((p) => p.title.toLowerCase().includes(lower))
+            )
+          : pool
+        return {
+          folders: filtered.map((f) => ({
+            ...f,
+            childFolderCount: allFolders.filter((c) => c.parentId === f.id)
+              .length,
+          })),
+          totalVaultQuestions: rootFolders.reduce(
             (sum, f) => sum + f.totalQuestions,
             0
           ),
@@ -1299,30 +1747,62 @@ export const hubDb = {
       }
 
       const rows = await prisma.questionBankFolder.findMany({
-        where: folderId ? { id: folderId } : undefined,
-        include: { papers: { orderBy: { order: "asc" } } },
-        orderBy: { order: "asc" },
+        where: {
+          deletedAt: null,
+          ...(q ? {} : { parentId: null }),
+        },
+        include: {
+          papers: {
+            where: { deletedAt: null },
+            orderBy: { order: "asc" },
+            include: {
+              exam: {
+                select: {
+                  id: true,
+                  _count: { select: { draftQuestions: true } },
+                },
+              },
+            },
+          },
+          _count: {
+            select: {
+              children: { where: { deletedAt: null } },
+              papers: { where: { deletedAt: null } },
+            },
+          },
+        },
+        orderBy: [{ depth: "asc" }, { order: "asc" }],
       })
 
       const mapped: QuestionBankFolder[] = rows.map((f) => ({
         id: f.id,
+        parentId: f.parentId,
+        slug: f.slug ?? undefined,
         name: f.name,
         shortCode: f.shortCode,
         category: f.category as QuestionBankFolder["category"],
         subtitle: f.subtitle,
-        paperCount: f.papers.length,
+        path: f.path,
+        depth: f.depth,
+        childFolderCount: Math.max(f.childFolderCount, f._count.children),
+        paperCount: Math.max(f.paperCount, f._count.papers),
         totalQuestions: f.totalQuestions,
         papers: f.papers.map((p) => ({
           id: p.id,
           folderId: p.folderId,
+          examId: p.examId,
           title: p.title,
           subtitle: p.subtitle,
           unitCode: p.unitCode,
           year: p.year,
-          questionCount: p.questionCount,
+          questionCount:
+            p.exam && p.exam._count.draftQuestions > 0
+              ? p.exam._count.draftQuestions
+              : p.questionCount,
           durationMin: p.durationMin,
           sourceTag: p.sourceTag,
           subjectIds: asStringArray(p.subjectIds),
+          isPracticeExam: p.isPracticeExam,
         })),
       }))
 
@@ -1338,17 +1818,327 @@ export const hubDb = {
           })
         : mapped
 
+      const rootTotal = mapped
+        .filter((f) => !f.parentId)
+        .reduce((sum, f) => sum + f.totalQuestions, 0)
+
       return {
         folders: filtered,
-        totalVaultQuestions: mapped.reduce(
-          (sum, f) => sum + f.totalQuestions,
-          0
-        ),
+        totalVaultQuestions: rootTotal,
+      }
+    },
+
+    async getFolderView(
+      folderIdOrSlug: string,
+      q?: string
+    ): Promise<QuestionBankFolderView | null> {
+      const lower = q?.trim().toLowerCase() ?? ""
+
+      if (isMemoryTestMode()) {
+        const hub = getHubState()
+        const all = hub.questionBankFolders
+        const target = all.find(
+          (f) => f.id === folderIdOrSlug || f.slug === folderIdOrSlug
+        )
+        if (!target) return null
+
+        const breadcrumbs: QuestionBankBreadcrumb[] = []
+        let cursor: QuestionBankFolder | undefined = target
+        while (cursor) {
+          breadcrumbs.unshift({
+            id: cursor.id,
+            name: cursor.name,
+            shortCode: cursor.shortCode,
+            slug: cursor.slug,
+          })
+          cursor = cursor.parentId
+            ? all.find((f) => f.id === cursor?.parentId)
+            : undefined
+        }
+
+        let childFolders = all.filter((f) => f.parentId === target.id)
+        let papers = target.papers
+
+        if (lower) {
+          childFolders = childFolders.filter(
+            (c) =>
+              c.name.toLowerCase().includes(lower) ||
+              c.shortCode.toLowerCase().includes(lower) ||
+              c.subtitle.toLowerCase().includes(lower)
+          )
+          papers = papers.filter(
+            (p) =>
+              p.title.toLowerCase().includes(lower) ||
+              p.unitCode.toLowerCase().includes(lower) ||
+              p.year.toLowerCase().includes(lower) ||
+              p.subtitle.toLowerCase().includes(lower)
+          )
+        }
+
+        return {
+          folder: {
+            ...target,
+            childFolderCount: all.filter((c) => c.parentId === target.id)
+              .length,
+          },
+          breadcrumbs,
+          childFolders,
+          papers,
+        }
+      }
+
+      const dbFolder = await prisma.questionBankFolder.findFirst({
+        where: {
+          deletedAt: null,
+          OR: [{ id: folderIdOrSlug }, { slug: folderIdOrSlug }],
+        },
+        include: {
+          children: {
+            where: { deletedAt: null },
+            orderBy: { order: "asc" },
+            include: {
+              _count: {
+                select: {
+                  children: { where: { deletedAt: null } },
+                  papers: { where: { deletedAt: null } },
+                },
+              },
+            },
+          },
+          papers: {
+            where: { deletedAt: null },
+            orderBy: { order: "asc" },
+            include: {
+              exam: {
+                select: {
+                  id: true,
+                  _count: { select: { draftQuestions: true } },
+                },
+              },
+            },
+          },
+        },
+      })
+
+      if (!dbFolder) return null
+
+      const breadcrumbs = await buildBreadcrumbsFromPathPrisma(
+        dbFolder.id,
+        dbFolder.path
+      )
+
+      const mappedPapers: QuestionBankPaper[] = dbFolder.papers.map((p) => ({
+        id: p.id,
+        folderId: p.folderId,
+        examId: p.examId,
+        title: p.title,
+        subtitle: p.subtitle,
+        unitCode: p.unitCode,
+        year: p.year,
+        questionCount:
+          p.exam && p.exam._count.draftQuestions > 0
+            ? p.exam._count.draftQuestions
+            : p.questionCount,
+        durationMin: p.durationMin,
+        sourceTag: p.sourceTag,
+        subjectIds: asStringArray(p.subjectIds),
+        isPracticeExam: p.isPracticeExam,
+      }))
+
+      const mappedChildren: QuestionBankFolder[] = dbFolder.children.map(
+        (c) => ({
+          id: c.id,
+          parentId: c.parentId,
+          slug: c.slug ?? undefined,
+          name: c.name,
+          shortCode: c.shortCode,
+          category: c.category as QuestionBankFolder["category"],
+          subtitle: c.subtitle,
+          path: c.path,
+          depth: c.depth,
+          childFolderCount: Math.max(c.childFolderCount, c._count.children),
+          paperCount: Math.max(c.paperCount, c._count.papers),
+          totalQuestions: c.totalQuestions,
+          papers: [],
+        })
+      )
+
+      const folder: QuestionBankFolder = {
+        id: dbFolder.id,
+        parentId: dbFolder.parentId,
+        slug: dbFolder.slug ?? undefined,
+        name: dbFolder.name,
+        shortCode: dbFolder.shortCode,
+        category: dbFolder.category as QuestionBankFolder["category"],
+        subtitle: dbFolder.subtitle,
+        path: dbFolder.path,
+        depth: dbFolder.depth,
+        childFolderCount: mappedChildren.length,
+        paperCount: mappedPapers.length,
+        totalQuestions: dbFolder.totalQuestions,
+        papers: mappedPapers,
+      }
+
+      const filteredChildren = lower
+        ? mappedChildren.filter(
+            (c) =>
+              c.name.toLowerCase().includes(lower) ||
+              c.shortCode.toLowerCase().includes(lower) ||
+              c.subtitle.toLowerCase().includes(lower)
+          )
+        : mappedChildren
+
+      const filteredPapers = lower
+        ? mappedPapers.filter(
+            (p) =>
+              p.title.toLowerCase().includes(lower) ||
+              p.unitCode.toLowerCase().includes(lower) ||
+              p.year.toLowerCase().includes(lower) ||
+              p.subtitle.toLowerCase().includes(lower)
+          )
+        : mappedPapers
+
+      return {
+        folder,
+        breadcrumbs,
+        childFolders: filteredChildren,
+        papers: filteredPapers,
+      }
+    },
+
+    async ensurePaperExam(
+      paperId: string,
+      actorUserId: string
+    ): Promise<{ examId: string; paper: QuestionBankPaper } | null> {
+      if (isMemoryTestMode()) {
+        const hub = getHubState()
+        const folder = hub.questionBankFolders.find((f) =>
+          f.papers.some((p) => p.id === paperId)
+        )
+        const paper = folder?.papers.find((p) => p.id === paperId)
+        if (!paper) return null
+        if (paper.examId) {
+          return { examId: paper.examId, paper }
+        }
+        const created = await hubDb.exams.createCustom(actorUserId, {
+          mode: "CUSTOM_PRACTICE",
+          subjectId: paper.subjectIds[0],
+          maxQuestions: Math.min(25, paper.questionCount),
+          title: paper.title,
+          durationMin: paper.durationMin,
+        })
+        if (!created) return null
+        paper.examId = created.id
+        return { examId: created.id, paper }
+      }
+
+      const dbPaper = await prisma.questionBankPaper.findFirst({
+        where: { id: paperId, deletedAt: null },
+      })
+      if (!dbPaper) return null
+
+      const subjectIds = asStringArray(dbPaper.subjectIds)
+
+      if (dbPaper.examId) {
+        return {
+          examId: dbPaper.examId,
+          paper: {
+            id: dbPaper.id,
+            folderId: dbPaper.folderId,
+            examId: dbPaper.examId,
+            title: dbPaper.title,
+            subtitle: dbPaper.subtitle,
+            unitCode: dbPaper.unitCode,
+            year: dbPaper.year,
+            questionCount: dbPaper.questionCount,
+            durationMin: dbPaper.durationMin,
+            sourceTag: dbPaper.sourceTag,
+            subjectIds,
+            isPracticeExam: dbPaper.isPracticeExam,
+          },
+        }
+      }
+
+      // Create ONE reusable canonical PUBLIC exam once and link it permanently to this paper
+      let pool = await loadPrismaQuestionsWithOptions({
+        subjectIds,
+        limit: Math.max(10, Math.min(60, dbPaper.questionCount)),
+      })
+      if (pool.length === 0) {
+        pool = await loadPrismaQuestionsWithOptions({ limit: 15 })
+      }
+      if (pool.length === 0) return null
+
+      const slug = `qb-paper-${dbPaper.id}`
+      const canonicalExam = await prisma.exam.upsert({
+        where: { slug_activeMarker: { slug, activeMarker: true } },
+        update: {},
+        create: {
+          title: dbPaper.title,
+          slug,
+          type: "PRACTICE",
+          visibility: "PUBLIC",
+          targetTrack: "GENERAL",
+          status: "PUBLISHED",
+          latestVersion: 1,
+          durationMin: dbPaper.durationMin,
+          marksPerCorrectCenti: 100,
+          negativeMarkCenti: 25,
+          shuffleQuestions: true,
+          shuffleOptions: true,
+          createdById: actorUserId,
+          draftQuestions: {
+            create: pool.map((q, idx) => ({
+              questionId: q.id,
+              order: idx + 1,
+            })),
+          },
+        },
+      })
+
+      const rev = await prisma.examRevision.upsert({
+        where: { examId_version: { examId: canonicalExam.id, version: 1 } },
+        update: {},
+        create: {
+          examId: canonicalExam.id,
+          version: 1,
+          title: canonicalExam.title,
+          durationMin: canonicalExam.durationMin,
+          marksPerCorrectCenti: canonicalExam.marksPerCorrectCenti,
+          negativeMarkCenti: canonicalExam.negativeMarkCenti,
+          shuffleQuestions: canonicalExam.shuffleQuestions,
+          shuffleOptions: canonicalExam.shuffleOptions,
+        },
+      })
+      await ensureExamRevisionQuestionsPrisma(rev.id, pool)
+
+      await prisma.questionBankPaper.update({
+        where: { id: dbPaper.id },
+        data: { examId: canonicalExam.id, questionCount: pool.length },
+      })
+
+      return {
+        examId: canonicalExam.id,
+        paper: {
+          id: dbPaper.id,
+          folderId: dbPaper.folderId,
+          examId: canonicalExam.id,
+          title: dbPaper.title,
+          subtitle: dbPaper.subtitle,
+          unitCode: dbPaper.unitCode,
+          year: dbPaper.year,
+          questionCount: pool.length,
+          durationMin: dbPaper.durationMin,
+          sourceTag: dbPaper.sourceTag,
+          subjectIds,
+          isPracticeExam: dbPaper.isPracticeExam,
+        },
       }
     },
 
     async getPaperWithQuestions(paperId: string): Promise<{
       folder: QuestionBankFolder
+      breadcrumbs: QuestionBankBreadcrumb[]
       paper: QuestionBankPaper
       questions: Array<{
         id: string
@@ -1373,6 +2163,20 @@ export const hubDb = {
         const paper = folder?.papers.find((p) => p.id === paperId)
         if (!folder || !paper) return null
 
+        const breadcrumbs: QuestionBankBreadcrumb[] = []
+        let cursor: QuestionBankFolder | undefined = folder
+        while (cursor) {
+          breadcrumbs.unshift({
+            id: cursor.id,
+            name: cursor.name,
+            shortCode: cursor.shortCode,
+            slug: cursor.slug,
+          })
+          cursor = cursor.parentId
+            ? hub.questionBankFolders.find((f) => f.id === cursor?.parentId)
+            : undefined
+        }
+
         const topicIdsBySubject = new Set(
           platform.topics
             .filter((t) => paper.subjectIds.includes(t.subjectId))
@@ -1387,6 +2191,7 @@ export const hubDb = {
         const list = matched.length > 0 ? matched : published
         return {
           folder,
+          breadcrumbs,
           paper,
           questions: list.map((item) => {
             const topic = platform.topics.find((t) => t.id === item.topicId)
@@ -1407,30 +2212,65 @@ export const hubDb = {
         }
       }
 
-      const dbPaper = await prisma.questionBankPaper.findUnique({
-        where: { id: paperId },
+      const dbPaper = await prisma.questionBankPaper.findFirst({
+        where: { id: paperId, deletedAt: null },
         include: {
-          folder: { include: { papers: { orderBy: { order: "asc" } } } },
+          folder: {
+            include: {
+              papers: { where: { deletedAt: null }, orderBy: { order: "asc" } },
+            },
+          },
+          exam: {
+            include: {
+              draftQuestions: {
+                orderBy: { order: "asc" },
+                include: {
+                  question: {
+                    include: {
+                      options: { orderBy: { order: "asc" } },
+                      topic: { include: { subject: true } },
+                      examSources: { include: { examSource: true } },
+                    },
+                  },
+                },
+              },
+            },
+          },
         },
       })
       if (!dbPaper) return null
 
+      const breadcrumbs = await buildBreadcrumbsFromPathPrisma(
+        dbPaper.folder.id,
+        dbPaper.folder.path
+      )
+
       const subjectIds = asStringArray(dbPaper.subjectIds)
-      let dbQuestions = await prisma.question.findMany({
-        where: {
-          status: "PUBLISHED",
-          deletedAt: null,
-          ...(subjectIds.length > 0
-            ? { topic: { subjectId: { in: subjectIds } } }
-            : {}),
-        },
-        include: {
-          options: { orderBy: { order: "asc" } },
-          topic: { include: { subject: true } },
-          examSources: { include: { examSource: true } },
-        },
-        orderBy: { createdAt: "asc" },
-      })
+
+      // Prefer canonical reusable exam questions (normalized many-to-many join, zero duplication)
+      let dbQuestions =
+        dbPaper.exam?.draftQuestions
+          .map((dq) => dq.question)
+          .filter((q) => q.status === "PUBLISHED" && q.deletedAt === null) ?? []
+
+      if (dbQuestions.length === 0) {
+        dbQuestions = await prisma.question.findMany({
+          where: {
+            status: "PUBLISHED",
+            deletedAt: null,
+            ...(subjectIds.length > 0
+              ? { topic: { subjectId: { in: subjectIds } } }
+              : {}),
+          },
+          include: {
+            options: { orderBy: { order: "asc" } },
+            topic: { include: { subject: true } },
+            examSources: { include: { examSource: true } },
+          },
+          orderBy: { createdAt: "asc" },
+          take: 25,
+        })
+      }
 
       if (dbQuestions.length === 0) {
         dbQuestions = await prisma.question.findMany({
@@ -1447,15 +2287,20 @@ export const hubDb = {
 
       const folder: QuestionBankFolder = {
         id: dbPaper.folder.id,
+        parentId: dbPaper.folder.parentId,
+        slug: dbPaper.folder.slug ?? undefined,
         name: dbPaper.folder.name,
         shortCode: dbPaper.folder.shortCode,
         category: dbPaper.folder.category as QuestionBankFolder["category"],
         subtitle: dbPaper.folder.subtitle,
+        path: dbPaper.folder.path,
+        depth: dbPaper.folder.depth,
         paperCount: dbPaper.folder.papers.length,
         totalQuestions: dbPaper.folder.totalQuestions,
         papers: dbPaper.folder.papers.map((p) => ({
           id: p.id,
           folderId: p.folderId,
+          examId: p.examId,
           title: p.title,
           subtitle: p.subtitle,
           unitCode: p.unitCode,
@@ -1464,24 +2309,29 @@ export const hubDb = {
           durationMin: p.durationMin,
           sourceTag: p.sourceTag,
           subjectIds: asStringArray(p.subjectIds),
+          isPracticeExam: p.isPracticeExam,
         })),
       }
 
       const paper: QuestionBankPaper = {
         id: dbPaper.id,
         folderId: dbPaper.folderId,
+        examId: dbPaper.examId,
         title: dbPaper.title,
         subtitle: dbPaper.subtitle,
         unitCode: dbPaper.unitCode,
         year: dbPaper.year,
-        questionCount: dbPaper.questionCount,
+        questionCount:
+          dbQuestions.length > 0 ? dbQuestions.length : dbPaper.questionCount,
         durationMin: dbPaper.durationMin,
         sourceTag: dbPaper.sourceTag,
         subjectIds,
+        isPracticeExam: dbPaper.isPracticeExam,
       }
 
       return {
         folder,
+        breadcrumbs,
         paper,
         questions: dbQuestions.map((q) => ({
           id: q.id,
@@ -2760,6 +3610,7 @@ export const hubDb = {
           where: { status: "PUBLISHED", deletedAt: null },
         }),
         prisma.questionBankFolder.aggregate({
+          where: { parentId: null, deletedAt: null },
           _sum: { totalQuestions: true },
         }),
         prisma.examAttempt.findMany({

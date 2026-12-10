@@ -246,11 +246,88 @@ describe("Platform Interactive UI Views", () => {
     ).toBeInTheDocument()
 
     // Submit exam and verify graded result dashboard
-    await user.click(screen.getByRole("button", { name: /submit exam/i }))
+    await user.click(screen.getByRole("button", { name: /^submit exam$/i }))
     expect(
       await screen.findByText("Article 7 declares constitutional supremacy.")
     ).toBeInTheDocument()
     expect(screen.getAllByText("1.00 pts").length).toBeGreaterThanOrEqual(1)
+  })
+
+  it("ExamRoomClient renders all questions together without pagination and supports fullscreen mode", async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      jsonRes(
+        {
+          attempt: {
+            id: "att_full_list",
+            examId: "exam_dental",
+            examTitle: "Dental 2024-25",
+            durationMin: 60,
+            marksPerCorrectCenti: 100,
+            negativeMarkCenti: 25,
+            expiresAtMs: Date.now() + 3_600_000,
+            questions: [
+              {
+                position: 1,
+                questionId: "q_1",
+                statement: "First question visible immediately?",
+                topicId: "top_1",
+                difficulty: 2,
+                examSourceNames: ["Dental 2024-25"],
+                optionOrder: [
+                  { optionKey: "A", label: "Opt 1A", order: 1 },
+                  { optionKey: "B", label: "Opt 1B", order: 2 },
+                ],
+                selectedOptionKey: null,
+                firstSelectedOptionKey: null,
+                eliminatedOptionKeys: [],
+                confidence: "SURE",
+                timeSpentSec: 0,
+                changedCount: 0,
+              },
+              {
+                position: 2,
+                questionId: "q_2",
+                statement: "Second question also visible with zero pagination?",
+                topicId: "top_1",
+                difficulty: 3,
+                examSourceNames: ["Dental 2024-25"],
+                optionOrder: [
+                  { optionKey: "A", label: "Opt 2A", order: 1 },
+                  { optionKey: "B", label: "Opt 2B", order: 2 },
+                ],
+                selectedOptionKey: null,
+                firstSelectedOptionKey: null,
+                eliminatedOptionKeys: [],
+                confidence: "SURE",
+                timeSpentSec: 0,
+                changedCount: 0,
+              },
+            ],
+          },
+        },
+        201
+      )
+    )
+
+    const { container } = render(<ExamRoomClient examId="exam_dental" />)
+
+    expect(
+      await screen.findByText("First question visible immediately?")
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText("Second question also visible with zero pagination?")
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^next$/i })).not.toBeInTheDocument()
+
+    // Toggle fullscreen mode on and off
+    await user.click(screen.getByRole("button", { name: /^fullscreen$/i }))
+    expect(
+      container.querySelector('[data-fullscreen="true"]')
+    ).toBeInTheDocument()
+    expect(
+      screen.getAllByRole("button", { name: /exit fullscreen/i }).length
+    ).toBeGreaterThanOrEqual(1)
   })
 
   it("FsrsDeckClient reveals answer, submits Good rating, and reaches completion state", async () => {
