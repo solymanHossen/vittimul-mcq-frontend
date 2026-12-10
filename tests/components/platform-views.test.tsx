@@ -1,0 +1,399 @@
+// @vitest-environment happy-dom
+import { describe, it, expect, vi, beforeEach } from "vitest"
+import { render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { DashboardHubClient } from "@/components/platform/dashboard-hub-client"
+import { ExamRoomClient } from "@/components/platform/exam-room-client"
+import { FsrsDeckClient } from "@/components/platform/fsrs-deck-client"
+import { ChallengesClient } from "@/components/platform/challenges-client"
+import { AdminStudioClient } from "@/components/platform/admin-studio-client"
+
+const mockPush = vi.fn()
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mockPush, refresh: vi.fn() }),
+  usePathname: () => "/dashboard",
+}))
+
+function jsonRes(data: unknown, status = 200) {
+  return new Response(JSON.stringify({ success: true, message: "OK", data }), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  })
+}
+
+describe("Platform Interactive UI Views", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    mockPush.mockClear()
+  })
+
+  it("DashboardHubClient renders KPIs, filters by track/search, and launches Fix-It Drill", async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith("/api/v1/exams")) {
+        return jsonRes({
+          exams: [
+            {
+              id: "exam_bcs",
+              title: "47th BCS Central Model Test",
+              type: "LIVE_MODEL_TEST",
+              targetTrack: "BCS",
+              visibility: "PUBLIC",
+              status: "PUBLISHED",
+              latestVersion: 1,
+              durationMin: 15,
+              marksPerCorrectCenti: 100,
+              negativeMarkCenti: 50,
+              shuffleQuestions: true,
+              shuffleOptions: true,
+              questionIds: ["q1", "q2"],
+            },
+            {
+              id: "exam_bank",
+              title: "Bangladesh Bank AD Sprint",
+              type: "PRACTICE",
+              targetTrack: "BANK",
+              visibility: "PUBLIC",
+              status: "PUBLISHED",
+              latestVersion: 1,
+              durationMin: 10,
+              marksPerCorrectCenti: 100,
+              negativeMarkCenti: 25,
+              shuffleQuestions: true,
+              shuffleOptions: true,
+              questionIds: ["q3"],
+            },
+          ],
+          exam: { id: "exam_fixit_1" },
+        })
+      }
+      if (url.endsWith("/api/v1/attempts")) {
+        return jsonRes({
+          attempts: [
+            {
+              id: "att_1",
+              examTitle: "47th BCS Central Model Test",
+              finalScoreCenti: 150,
+              whatIfNoGuessScoreCenti: 200,
+              secondThoughtLossCenti: 0,
+              totalCorrect: 2,
+              totalWrong: 1,
+              totalSkipped: 0,
+            },
+          ],
+        })
+      }
+      if (url.endsWith("/api/v1/curriculum")) {
+        return jsonRes({
+          topicMastery: [
+            {
+              topicId: "top_1",
+              topicName: "Constitution of Bangladesh",
+              subjectName: "Bangladesh Affairs",
+              totalAnswered: 10,
+              totalCorrect: 8,
+              masteryScore: 80,
+            },
+          ],
+          confusionGroups: [
+            {
+              id: "cg_1",
+              title: "Article 7 vs 7A",
+              comparisonNote: "7 = Supremacy, 7A = Abolition offense",
+              questionIds: ["q1"],
+            },
+          ],
+        })
+      }
+      if (url.endsWith("/api/v1/reviews")) {
+        return jsonRes({ dueCount: 3, cards: [] })
+      }
+      return jsonRes({})
+    })
+
+    render(<DashboardHubClient />)
+
+    expect(
+      await screen.findByText("47th BCS Central Model Test")
+    ).toBeInTheDocument()
+    expect(screen.getByText("Bangladesh Bank AD Sprint")).toBeInTheDocument()
+
+    // Track filter hides BCS exam when BANK is selected
+    await user.click(screen.getByRole("button", { name: "BANK" }))
+    expect(
+      screen.queryByText("47th BCS Central Model Test")
+    ).not.toBeInTheDocument()
+    expect(screen.getByText("Bangladesh Bank AD Sprint")).toBeInTheDocument()
+
+    // Search with no match shows EmptyState and Reset Filters restores list
+    await user.type(screen.getByLabelText(/search exams/i), "nonexistent")
+    expect(screen.getByText(/no matching exams found/i)).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: /reset filters/i }))
+    expect(
+      screen.getByText("47th BCS Central Model Test")
+    ).toBeInTheDocument()
+
+    // Launching Fix-It Drill redirects to new custom exam room
+    await user.click(
+      screen.getByRole("button", { name: /launch fix-it drill/i })
+    )
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith("/exams/exam_fixit_1")
+    })
+  })
+
+  it("ExamRoomClient supports option selection, confidence toggle, submission, and graded result filtering", async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        jsonRes(
+          {
+            attempt: {
+              id: "att_live_1",
+              examId: "exam_bcs",
+              examTitle: "47th BCS Live Test",
+              durationMin: 15,
+              marksPerCorrectCenti: 100,
+              negativeMarkCenti: 50,
+              expiresAtMs: Date.now() + 900_000,
+              questions: [
+                {
+                  position: 1,
+                  questionId: "q1",
+                  statement: "Which article covers supremacy?",
+                  topicId: "top_1",
+                  difficulty: 3,
+                  examSourceNames: ["44th BCS"],
+                  optionOrder: [
+                    { optionKey: "A", label: "Article 7", order: 1 },
+                    { optionKey: "B", label: "Article 7A", order: 2 },
+                  ],
+                  selectedOptionKey: null,
+                  firstSelectedOptionKey: null,
+                  eliminatedOptionKeys: [],
+                  confidence: "SURE",
+                  timeSpentSec: 0,
+                  changedCount: 0,
+                },
+              ],
+            },
+          },
+          201
+        )
+      )
+      .mockResolvedValueOnce(
+        jsonRes({
+          attempt: {
+            id: "att_live_1",
+            userId: "u1",
+            examId: "exam_bcs",
+            examTitle: "47th BCS Live Test",
+            examType: "LIVE_MODEL_TEST",
+            examRevisionVersion: 1,
+            status: "SUBMITTED",
+            marksPerCorrectCenti: 100,
+            negativeMarkCenti: 50,
+            startedAtMs: Date.now() - 30_000,
+            expiresAtMs: Date.now() + 870_000,
+            submittedAtMs: Date.now(),
+            durationSec: 30,
+            totalCorrect: 1,
+            totalWrong: 0,
+            totalSkipped: 0,
+            finalScoreCenti: 100,
+            whatIfNoGuessScoreCenti: 0,
+            secondThoughtLossCenti: 0,
+            tabSwitchCount: 0,
+            gradedQuestions: [
+              {
+                position: 1,
+                questionId: "q1",
+                selectedOptionKey: "A",
+                firstSelectedOptionKey: "A",
+                correctOptionKey: "A",
+                confidence: "GUESSED",
+                isCorrect: true,
+                awardedMarksCenti: 100,
+                secondThoughtDeltaCenti: 0,
+                timeSpentSec: 12,
+                changedCount: 0,
+              },
+            ],
+          },
+          explanations: {
+            q1: {
+              statement: "Which article covers supremacy?",
+              explanation: "Article 7 declares constitutional supremacy.",
+              correctOptionKey: "A",
+            },
+          },
+        })
+      )
+
+    render(<ExamRoomClient examId="exam_bcs" />)
+
+    expect(
+      await screen.findByText("Which article covers supremacy?")
+    ).toBeInTheDocument()
+
+    // Select option A and toggle confidence to GUESSED
+    await user.click(screen.getByRole("button", { name: /A\s*Article 7\s*\[1\]/i }))
+    await user.click(screen.getByRole("button", { name: /confidence: sure/i }))
+    expect(
+      screen.getByRole("button", { name: /confidence: guessed/i })
+    ).toBeInTheDocument()
+
+    // Submit exam and verify graded result dashboard
+    await user.click(screen.getByRole("button", { name: /submit exam/i }))
+    expect(
+      await screen.findByText("Article 7 declares constitutional supremacy.")
+    ).toBeInTheDocument()
+    expect(screen.getAllByText("1.00 pts").length).toBeGreaterThanOrEqual(1)
+  })
+
+  it("FsrsDeckClient reveals answer, submits Good rating, and reaches completion state", async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        jsonRes({
+          dueCount: 1,
+          cards: [
+            {
+              question: {
+                id: "q1",
+                statement: "What does ACID D stand for?",
+                explanation: "Durability guarantees crash persistence.",
+                difficulty: 2,
+                examSourceNames: ["46th BCS ICT"],
+                options: [
+                  { optionKey: "A", label: "Durability", isCorrect: true, order: 1 },
+                  { optionKey: "B", label: "Density", isCorrect: false, order: 2 },
+                ],
+              },
+              intervalPreviews: {
+                1: "10 min",
+                2: "1 day",
+                3: "3 days",
+                4: "5 days",
+              },
+            },
+          ],
+        })
+      )
+      .mockResolvedValueOnce(jsonRes({ deduplicated: false }, 201))
+
+    render(<FsrsDeckClient />)
+
+    expect(
+      await screen.findByText("What does ACID D stand for?")
+    ).toBeInTheDocument()
+    await user.click(
+      screen.getByRole("button", { name: /reveal answer & explanation/i })
+    )
+    expect(
+      screen.getByText("Durability guarantees crash persistence.")
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: /\[3\] good/i }))
+    expect(
+      await screen.findByText(/all due cards reviewed!/i)
+    ).toBeInTheDocument()
+  })
+
+  it("ChallengesClient joins room by invite code and AdminStudioClient switches tabs & filters audit severity", async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes("/challenges/BCS47LIVE/join")) {
+        return jsonRes({
+          challenge: {
+            id: "c1",
+            examTitle: "47th BCS Live",
+          },
+        })
+      }
+      if (url.endsWith("/api/v1/challenges")) {
+        return jsonRes({ challenges: [] })
+      }
+      if (url.endsWith("/api/v1/mnemonics")) {
+        return jsonRes({ mnemonics: [] })
+      }
+      if (url.endsWith("/api/v1/exams")) {
+        return jsonRes({ exams: [] })
+      }
+      if (url.endsWith("/api/v1/admin/questions")) {
+        return jsonRes({
+          questions: [
+            {
+              id: "q_draft_1",
+              topicId: "top_1",
+              statement: "Draft question?",
+              explanation: "Exp",
+              difficulty: 2,
+              isVideoCheckpoint: false,
+              contentHash: "h",
+              status: "IN_REVIEW",
+              latestVersion: 0,
+              createdById: "teacher_1",
+              examSourceNames: [],
+              options: [],
+              revisions: [],
+              stats: { totalAttempts: 0, totalCorrect: 0, avgTimeSec: 0 },
+            },
+          ],
+        })
+      }
+      if (url.endsWith("/api/v1/reports")) {
+        return jsonRes({ reports: [] })
+      }
+      if (url.includes("/api/v1/audit-logs")) {
+        return jsonRes({
+          items: [
+            {
+              id: "a1",
+              timestamp: new Date().toISOString(),
+              action: "AUTH_LOGIN_SUCCESS",
+              severity: "INFO",
+              actorEmail: "student@vittimul.com",
+              ip: "127.0.0.1",
+            },
+            {
+              id: "a2",
+              timestamp: new Date().toISOString(),
+              action: "AUTH_FORBIDDEN_ACCESS",
+              severity: "CRITICAL",
+              actorEmail: "attacker@evil.com",
+              ip: "10.0.0.5",
+            },
+          ],
+        })
+      }
+      return jsonRes({})
+    })
+
+    const { unmount } = render(<ChallengesClient />)
+    await screen.findByLabelText(/challenge invite code/i)
+    await user.type(screen.getByLabelText(/challenge invite code/i), "BCS47LIVE")
+    await user.click(screen.getByRole("button", { name: /join room/i }))
+    expect(
+      await screen.findByText(/joined challenge: 47th bcs live/i)
+    ).toBeInTheDocument()
+    unmount()
+
+    render(<AdminStudioClient />)
+    expect(await screen.findByText("Draft question?")).toBeInTheDocument()
+
+    // Switch to Security Audit Trail tab and filter by CRITICAL
+    await user.click(
+      screen.getByRole("tab", { name: /security audit trail/i })
+    )
+    expect(screen.getByText("AUTH_LOGIN_SUCCESS")).toBeInTheDocument()
+    expect(screen.getByText("AUTH_FORBIDDEN_ACCESS")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "CRITICAL" }))
+    expect(screen.queryByText("AUTH_LOGIN_SUCCESS")).not.toBeInTheDocument()
+    expect(screen.getByText("AUTH_FORBIDDEN_ACCESS")).toBeInTheDocument()
+  })
+})
