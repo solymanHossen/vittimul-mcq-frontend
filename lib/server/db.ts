@@ -18,6 +18,9 @@ export type AuditAction =
   | "AUTH_EMAIL_VERIFIED"
   | "AUTH_EMAIL_VERIFY_FAILED"
   | "AUTH_OTP_RESENT"
+  | "AUTH_MOBILE_OTP_REQUESTED"
+  | "AUTH_MOBILE_OTP_SUCCESS"
+  | "AUTH_MOBILE_OTP_FAILED"
   | "AUTH_PASSWORD_RESET_REQUESTED"
   | "AUTH_PASSWORD_RESET_SUCCESS"
   | "AUTH_PASSWORD_RESET_FAILED"
@@ -43,6 +46,7 @@ export interface StoredAuditLog {
 export interface StoredUser {
   id: string
   email: string
+  phone?: string | null
   name: string | null
   passwordHash: string
   role: UserRole
@@ -84,10 +88,21 @@ export interface StoredPasswordResetToken {
   createdAt: string
 }
 
+export interface StoredMobileLoginOtp {
+  id: string
+  userId: string
+  otpHash: string
+  expiresAt: string
+  consumedAt: string | null
+  failedAttempts: number
+  createdAt: string
+}
+
 interface MemoryState {
   users: StoredUser[]
   refreshTokens: StoredRefreshToken[]
   verificationOtps: StoredVerificationOtp[]
+  mobileLoginOtps: StoredMobileLoginOtp[]
   passwordResetTokens: StoredPasswordResetToken[]
   auditLogs: StoredAuditLog[]
 }
@@ -111,6 +126,7 @@ function createEmptyMemoryState(): MemoryState {
     users: [],
     refreshTokens: [],
     verificationOtps: [],
+    mobileLoginOtps: [],
     passwordResetTokens: [],
     auditLogs: [],
   }
@@ -128,6 +144,7 @@ async function seedMemoryUsers(state: MemoryState): Promise<void> {
     {
       id: "usr_demo_student",
       email: "student@vittimul.com",
+      phone: "+8801700000001",
       name: "Demo Aspirant",
       passwordHash: studentHash,
       role: "STUDENT",
@@ -142,6 +159,7 @@ async function seedMemoryUsers(state: MemoryState): Promise<void> {
     {
       id: "usr_demo_admin",
       email: "admin@vittimul.com",
+      phone: "+8801700000002",
       name: "System Administrator",
       passwordHash: adminHash,
       role: "ADMIN",
@@ -171,6 +189,7 @@ async function ensureMemory(): Promise<MemoryState> {
 function mapPrismaUser(u: {
   id: string
   email: string
+  phone?: string | null
   name: string | null
   passwordHash: string
   role: UserRole
@@ -185,6 +204,7 @@ function mapPrismaUser(u: {
   return {
     id: u.id,
     email: u.email,
+    phone: u.phone ?? null,
     name: u.name,
     passwordHash: u.passwordHash,
     role: u.role,
@@ -244,6 +264,16 @@ export const db = {
       return user ? mapPrismaUser(user) : null
     },
 
+    async findByPhone(phone: string): Promise<StoredUser | null> {
+      const normalized = phone.trim()
+      if (isMemoryTestMode()) {
+        const state = await ensureMemory()
+        return state.users.find((u) => u.phone === normalized) ?? null
+      }
+      const user = await prisma.user.findUnique({ where: { phone: normalized } })
+      return user ? mapPrismaUser(user) : null
+    },
+
     async findById(id: string): Promise<StoredUser | null> {
       if (isMemoryTestMode()) {
         const state = await ensureMemory()
@@ -255,6 +285,7 @@ export const db = {
 
     async create(input: {
       email: string
+      phone?: string | null
       name: string | null
       passwordHash: string
       role?: UserRole
@@ -268,6 +299,7 @@ export const db = {
         const user: StoredUser = {
           id: `usr_${randomUUID()}`,
           email: normalized,
+          phone: input.phone ?? null,
           name: input.name,
           passwordHash: input.passwordHash,
           role: input.role ?? "STUDENT",
@@ -286,6 +318,7 @@ export const db = {
       const created = await prisma.user.create({
         data: {
           email: normalized,
+          phone: input.phone ?? null,
           name: input.name,
           passwordHash: input.passwordHash,
           role: input.role ?? "STUDENT",
@@ -593,6 +626,117 @@ export const db = {
       await prisma.verificationOtp.updateMany({
         where: { id, usedAt: null },
         data: { usedAt: new Date() },
+      })
+    },
+  },
+
+  mobileLoginOtps: {
+    async create(input: {
+      userId: string
+      otpHash: string
+      expiresAt: Date
+    }): Promise<StoredMobileLoginOtp> {
+      if (isMemoryTestMode()) {
+        const state = await ensureMemory()
+        const now = new Date().toISOString()
+        for (const otp of state.mobileLoginOtps) {
+          if (otp.userId === input.userId && !otp.consumedAt) {
+            otp.consumedAt = now
+          }
+        }
+        const record: StoredMobileLoginOtp = {
+          id: `motp_${randomUUID()}`,
+          userId: input.userId,
+          otpHash: input.otpHash,
+          expiresAt: input.expiresAt.toISOString(),
+          consumedAt: null,
+          failedAttempts: 0,
+          createdAt: now,
+        }
+        state.mobileLoginOtps.push(record)
+        return record
+      }
+
+      await prisma.authChallenge.updateMany({
+        where: { userId: input.userId, purpose: "LOGIN_OTP", consumedAt: null },
+        data: { consumedAt: new Date() },
+      })
+
+      const created = await prisma.authChallenge.create({
+        data: {
+          userId: input.userId,
+          purpose: "LOGIN_OTP",
+          secretHash: input.otpHash,
+          expiresAt: input.expiresAt,
+        },
+      })
+
+      return {
+        id: created.id,
+        userId: created.userId,
+        otpHash: created.secretHash,
+        expiresAt: created.expiresAt.toISOString(),
+        consumedAt: created.consumedAt ? created.consumedAt.toISOString() : null,
+        failedAttempts: created.failedAttempts,
+        createdAt: created.createdAt.toISOString(),
+      }
+    },
+
+    async findLatestActive(userId: string): Promise<StoredMobileLoginOtp | null> {
+      if (isMemoryTestMode()) {
+        const state = await ensureMemory()
+        const matches = state.mobileLoginOtps.filter(
+          (o) => o.userId === userId && !o.consumedAt
+        )
+        return matches[matches.length - 1] ?? null
+      }
+
+      const found = await prisma.authChallenge.findFirst({
+        where: { userId, purpose: "LOGIN_OTP", consumedAt: null },
+        orderBy: { createdAt: "desc" },
+      })
+      if (!found) return null
+      return {
+        id: found.id,
+        userId: found.userId,
+        otpHash: found.secretHash,
+        expiresAt: found.expiresAt.toISOString(),
+        consumedAt: found.consumedAt ? found.consumedAt.toISOString() : null,
+        failedAttempts: found.failedAttempts,
+        createdAt: found.createdAt.toISOString(),
+      }
+    },
+
+    async incrementAttempts(id: string): Promise<number> {
+      if (isMemoryTestMode()) {
+        const state = await ensureMemory()
+        const record = state.mobileLoginOtps.find((o) => o.id === id)
+        if (!record) return 0
+        record.failedAttempts += 1
+        return record.failedAttempts
+      }
+
+      const updated = await prisma.authChallenge.update({
+        where: { id },
+        data: { failedAttempts: { increment: 1 } },
+        select: { failedAttempts: true },
+      })
+      return updated.failedAttempts
+    },
+
+    async markUsed(id: string): Promise<void> {
+      if (isMemoryTestMode()) {
+        const state = await ensureMemory()
+        const record = state.mobileLoginOtps.find((o) => o.id === id)
+        if (record && !record.consumedAt) {
+          record.consumedAt = new Date().toISOString()
+        }
+        return
+      }
+
+      await prisma.authChallenge.updateMany({
+        where: { id, consumedAt: null },
+        data: { consumedAt: new Date() },
       })
     },
   },

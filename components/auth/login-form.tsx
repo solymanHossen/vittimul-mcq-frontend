@@ -6,7 +6,14 @@ import Link from "next/link"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import api, { ApiError } from "@/lib/api"
-import { loginSchema, type LoginInput } from "@/lib/validators"
+import {
+  loginSchema,
+  mobileOtpRequestSchema,
+  mobileOtpVerifySchema,
+  type LoginInput,
+  type MobileOtpRequestInput,
+  type MobileOtpVerifyInput,
+} from "@/lib/validators"
 import { sanitizeCallbackUrl } from "@/lib/security"
 import { useAuth } from "@/components/auth-provider"
 import type { SafeUser } from "@/types/auth"
@@ -22,19 +29,67 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Eye, EyeOff, Lock, Mail, ArrowRight, CheckCircle2 } from "lucide-react"
+import {
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  Phone,
+  KeyRound,
+  ArrowRight,
+  CheckCircle2,
+} from "lucide-react"
 
 interface LoginResponse {
   user: SafeUser
   accessToken: string
 }
 
+interface OtpRequestResponse {
+  phone: string
+  expiresInSeconds: number
+  devOtp?: string
+}
+
+type AuthTab = "mobile" | "password"
+
+function GoogleIcon() {
+  return (
+    <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+        fill="#4285F4"
+      />
+      <path
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+        fill="#34A853"
+      />
+      <path
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+        fill="#FBBC05"
+      />
+      <path
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+        fill="#EA4335"
+      />
+    </svg>
+  )
+}
+
 export function LoginForm() {
   const router = useRouter()
   const params = useSearchParams()
   const { setUser } = useAuth()
+  const [activeTab, setActiveTab] = useState<AuthTab>("mobile")
   const [serverError, setServerError] = useState("")
+  const [oauthNotice, setOauthNotice] = useState("")
   const [showPassword, setShowPassword] = useState(false)
+
+  // Mobile OTP state
+  const [otpStep, setOtpStep] = useState<"phone" | "otp">("phone")
+  const [verifiedPhone, setVerifiedPhone] = useState("")
+  const [devOtp, setDevOtp] = useState("")
+  const [resendingOtp, setResendingOtp] = useState(false)
 
   const isRegistered = params.get("registered") === "true"
   const isVerified = params.get("verified") === "true"
@@ -45,11 +100,7 @@ export function LoginForm() {
     "/dashboard"
   )
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<LoginInput>({
+  const passwordForm = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
       email: prefilledEmail,
@@ -57,8 +108,24 @@ export function LoginForm() {
     },
   })
 
-  const onSubmit = async (values: LoginInput) => {
+  const phoneForm = useForm<MobileOtpRequestInput>({
+    resolver: zodResolver(mobileOtpRequestSchema),
+    defaultValues: {
+      phone: "",
+    },
+  })
+
+  const otpForm = useForm<MobileOtpVerifyInput>({
+    resolver: zodResolver(mobileOtpVerifySchema),
+    defaultValues: {
+      phone: "",
+      otp: "",
+    },
+  })
+
+  const onPasswordSubmit = async (values: LoginInput) => {
     setServerError("")
+    setOauthNotice("")
     try {
       const { data } = await api.post<LoginResponse>("/auth/login", values)
       setUser(data.user)
@@ -73,142 +140,437 @@ export function LoginForm() {
     }
   }
 
+  const onRequestOtp = async (values: MobileOtpRequestInput) => {
+    setServerError("")
+    setOauthNotice("")
+    try {
+      const { data } = await api.post<OtpRequestResponse>(
+        "/auth/otp/request",
+        values
+      )
+      setVerifiedPhone(data.phone)
+      setDevOtp(data.devOtp ?? "")
+      otpForm.setValue("phone", data.phone)
+      otpForm.setValue("otp", "")
+      setOtpStep("otp")
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setServerError(error.message)
+      } else {
+        setServerError("Unable to send OTP right now. Please try again.")
+      }
+    }
+  }
+
+  const onVerifyOtp = async (values: MobileOtpVerifyInput) => {
+    setServerError("")
+    setOauthNotice("")
+    try {
+      const { data } = await api.post<LoginResponse>("/auth/otp/verify", values)
+      setUser(data.user)
+      router.push(callbackUrl)
+      router.refresh()
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setServerError(error.message)
+      } else {
+        setServerError("Unable to verify OTP right now. Please try again.")
+      }
+    }
+  }
+
+  const handleResendOtp = async () => {
+    if (!verifiedPhone || resendingOtp) return
+    setServerError("")
+    setResendingOtp(true)
+    try {
+      const { data } = await api.post<OtpRequestResponse>("/auth/otp/request", {
+        phone: verifiedPhone,
+      })
+      setDevOtp(data.devOtp ?? "")
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setServerError(error.message)
+      } else {
+        setServerError("Unable to resend OTP right now.")
+      }
+    } finally {
+      setResendingOtp(false)
+    }
+  }
+
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader className="text-center">
-        <CardTitle className="text-2xl font-semibold tracking-tight">
-          Sign in to your account
+    <Card className="w-full max-w-md border-border/80 shadow-sm">
+      <CardHeader className="space-y-1.5 px-6 pt-7 pb-4 text-center sm:px-8">
+        <CardTitle className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">
+          Welcome to Vittimul
         </CardTitle>
-        <CardDescription>
-          Enter your email and password to continue.
+        <CardDescription className="text-sm">
+          Sign in and join thousands of aspirants
         </CardDescription>
       </CardHeader>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
-        <CardContent className="space-y-5">
-          {isRegistered && (
-            <Alert className="border-border bg-secondary text-foreground">
-              <CheckCircle2 className="h-4 w-4" />
-              <AlertDescription className="text-sm font-medium">
-                Account created successfully! You can now log in.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {isVerified && (
-            <Alert className="border-border bg-secondary text-foreground">
-              <CheckCircle2 className="h-4 w-4" />
-              <AlertDescription className="text-sm font-medium">
-                Email verified successfully! Sign in to access your dashboard.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {isReset && (
-            <Alert className="border-border bg-secondary text-foreground">
-              <CheckCircle2 className="h-4 w-4" />
-              <AlertDescription className="text-sm font-medium">
-                Password reset successfully! Please sign in with your new
-                password.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {serverError && (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>{serverError}</AlertDescription>
-            </Alert>
-          )}
-
-          <div className="space-y-2">
-            <Label htmlFor="email" className="text-sm font-medium">
-              Email Address
-            </Label>
-            <div className="relative">
-              <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="email"
-                type="email"
-                placeholder="aspirant@example.com"
-                autoComplete="email"
-                className="pl-10"
-                aria-invalid={Boolean(errors.email)}
-                {...register("email")}
-              />
-            </div>
-            {errors.email && (
-              <p className="text-xs text-destructive" role="alert">
-                {errors.email.message}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="password" className="text-sm font-medium">
-                Password
-              </Label>
-              <Link
-                href="/forgot-password"
-                className="text-sm font-medium text-muted-foreground hover:text-foreground hover:underline"
-              >
-                Forgot password?
-              </Link>
-            </div>
-            <div className="relative">
-              <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                placeholder="••••••••"
-                autoComplete="current-password"
-                className="pr-10 pl-10"
-                aria-invalid={Boolean(errors.password)}
-                {...register("password")}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute top-1/2 right-3.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-            {errors.password && (
-              <p className="text-xs text-destructive" role="alert">
-                {errors.password.message}
-              </p>
-            )}
-          </div>
-        </CardContent>
-
-        <CardFooter className="flex-col gap-4 pt-6">
-          <Button
-            type="submit"
-            size="lg"
-            className="w-full"
-            disabled={isSubmitting}
+      <CardContent className="space-y-5 px-6 sm:px-8">
+        {/* Segmented Pill Toggle */}
+        <div
+          role="tablist"
+          aria-label="Sign in method"
+          className="grid grid-cols-2 rounded-full bg-muted p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "mobile"}
+            onClick={() => {
+              setActiveTab("mobile")
+              setServerError("")
+              setOauthNotice("")
+            }}
+            className={`rounded-full py-2.5 text-sm font-semibold transition-all ${
+              activeTab === "mobile"
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
           >
-            {isSubmitting ? "Signing in..." : "Sign In"}
-            {!isSubmitting && <ArrowRight className="h-4 w-4" />}
-          </Button>
+            Mobile OTP
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "password"}
+            onClick={() => {
+              setActiveTab("password")
+              setServerError("")
+              setOauthNotice("")
+            }}
+            className={`rounded-full py-2.5 text-sm font-semibold transition-all ${
+              activeTab === "password"
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Password
+          </button>
+        </div>
 
-          <p className="text-center text-sm text-muted-foreground">
-            Don&apos;t have an account yet?{" "}
-            <Link
-              href="/register"
-              className="font-medium text-foreground underline underline-offset-4"
+        {/* Status & Error Alerts */}
+        {isRegistered && (
+          <Alert className="border-border bg-secondary text-foreground">
+            <CheckCircle2 className="h-4 w-4" />
+            <AlertDescription className="text-sm font-medium">
+              Account created successfully! You can now log in.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {isVerified && (
+          <Alert className="border-border bg-secondary text-foreground">
+            <CheckCircle2 className="h-4 w-4" />
+            <AlertDescription className="text-sm font-medium">
+              Email verified successfully! Sign in to access your dashboard.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {isReset && (
+          <Alert className="border-border bg-secondary text-foreground">
+            <CheckCircle2 className="h-4 w-4" />
+            <AlertDescription className="text-sm font-medium">
+              Password reset successfully! Please sign in with your new
+              password.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {serverError && (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription>{serverError}</AlertDescription>
+          </Alert>
+        )}
+
+        {oauthNotice && (
+          <Alert className="border-border bg-secondary text-foreground">
+            <AlertDescription className="text-xs leading-relaxed">
+              {oauthNotice}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {activeTab === "mobile" ? (
+          otpStep === "phone" ? (
+            <form
+              onSubmit={phoneForm.handleSubmit(onRequestOtp)}
+              noValidate
+              className="space-y-5"
             >
-              Register now
-            </Link>
-          </p>
-        </CardFooter>
-      </form>
+              <div className="space-y-2">
+                <Label htmlFor="phone" className="pl-1 text-sm font-medium">
+                  Mobile Number
+                </Label>
+                <div className="relative">
+                  <Phone className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="phone"
+                    type="tel"
+                    placeholder="01700000001"
+                    autoComplete="tel"
+                    className="h-12 rounded-full bg-muted/50 pr-4 pl-11 text-base sm:text-sm"
+                    aria-invalid={Boolean(phoneForm.formState.errors.phone)}
+                    {...phoneForm.register("phone")}
+                  />
+                </div>
+                {phoneForm.formState.errors.phone && (
+                  <p className="pl-2 text-xs text-destructive" role="alert">
+                    {phoneForm.formState.errors.phone.message}
+                  </p>
+                )}
+              </div>
+
+              <Button
+                type="submit"
+                size="lg"
+                className="h-12 w-full rounded-full text-sm font-semibold"
+                disabled={phoneForm.formState.isSubmitting}
+              >
+                {phoneForm.formState.isSubmitting ? "Sending OTP..." : "Login"}
+                {!phoneForm.formState.isSubmitting && (
+                  <ArrowRight className="h-4 w-4" />
+                )}
+              </Button>
+            </form>
+          ) : (
+            <form
+              onSubmit={otpForm.handleSubmit(onVerifyOtp)}
+              noValidate
+              className="space-y-5"
+            >
+              <div className="flex items-center justify-between rounded-2xl bg-muted/60 px-4 py-2.5 text-xs">
+                <span className="text-muted-foreground">
+                  OTP sent to{" "}
+                  <strong className="font-semibold text-foreground">
+                    {verifiedPhone}
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpStep("phone")
+                    setServerError("")
+                    setDevOtp("")
+                  }}
+                  className="font-semibold text-foreground underline underline-offset-4"
+                >
+                  Change
+                </button>
+              </div>
+
+              {devOtp && (
+                <div className="flex items-center justify-between rounded-2xl border border-border bg-secondary px-4 py-2 text-xs">
+                  <span>
+                    Dev OTP:{" "}
+                    <strong className="font-mono font-semibold">{devOtp}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      otpForm.setValue("otp", devOtp, { shouldValidate: true })
+                    }
+                    className="font-semibold text-foreground underline underline-offset-4"
+                  >
+                    Fill OTP
+                  </button>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <Label htmlFor="otp" className="text-sm font-medium">
+                    6-Digit OTP
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={handleResendOtp}
+                    disabled={resendingOtp}
+                    className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline disabled:opacity-50"
+                  >
+                    {resendingOtp ? "Resending..." : "Resend OTP"}
+                  </button>
+                </div>
+                <div className="relative">
+                  <KeyRound className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="otp"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="••••••"
+                    autoComplete="one-time-code"
+                    className="h-12 rounded-full bg-muted/50 pr-4 pl-11 text-base font-semibold tracking-[0.35em]"
+                    aria-invalid={Boolean(otpForm.formState.errors.otp)}
+                    {...otpForm.register("otp")}
+                  />
+                </div>
+                {otpForm.formState.errors.otp && (
+                  <p className="pl-2 text-xs text-destructive" role="alert">
+                    {otpForm.formState.errors.otp.message}
+                  </p>
+                )}
+              </div>
+
+              <Button
+                type="submit"
+                size="lg"
+                className="h-12 w-full rounded-full text-sm font-semibold"
+                disabled={otpForm.formState.isSubmitting}
+              >
+                {otpForm.formState.isSubmitting
+                  ? "Verifying..."
+                  : "Verify & Sign In"}
+                {!otpForm.formState.isSubmitting && (
+                  <ArrowRight className="h-4 w-4" />
+                )}
+              </Button>
+            </form>
+          )
+        ) : (
+          <form
+            onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}
+            noValidate
+            className="space-y-4"
+          >
+            <div className="space-y-2">
+              <Label htmlFor="email" className="pl-1 text-sm font-medium">
+                Email Address
+              </Label>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="student@vittimul.com"
+                  autoComplete="email"
+                  className="h-12 rounded-full bg-muted/50 pr-4 pl-11 text-sm"
+                  aria-invalid={Boolean(passwordForm.formState.errors.email)}
+                  {...passwordForm.register("email")}
+                />
+              </div>
+              {passwordForm.formState.errors.email && (
+                <p className="pl-2 text-xs text-destructive" role="alert">
+                  {passwordForm.formState.errors.email.message}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between px-1">
+                <Label htmlFor="password" className="text-sm font-medium">
+                  Password
+                </Label>
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  className="h-12 rounded-full bg-muted/50 pr-11 pl-11 text-sm"
+                  aria-invalid={Boolean(passwordForm.formState.errors.password)}
+                  {...passwordForm.register("password")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute top-1/2 right-4 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+              {passwordForm.formState.errors.password && (
+                <p className="pl-2 text-xs text-destructive" role="alert">
+                  {passwordForm.formState.errors.password.message}
+                </p>
+              )}
+            </div>
+
+            <Button
+              type="submit"
+              size="lg"
+              className="mt-1 h-12 w-full rounded-full text-sm font-semibold"
+              disabled={passwordForm.formState.isSubmitting}
+            >
+              {passwordForm.formState.isSubmitting ? "Signing in..." : "Sign In"}
+              {!passwordForm.formState.isSubmitting && (
+                <ArrowRight className="h-4 w-4" />
+              )}
+            </Button>
+          </form>
+        )}
+
+        {/* Other Options Divider */}
+        <div className="relative flex items-center py-1">
+          <div className="flex-grow border-t border-border" />
+          <span className="mx-3 shrink-0 text-xs font-medium text-muted-foreground">
+            Other Options
+          </span>
+          <div className="flex-grow border-t border-border" />
+        </div>
+
+        {/* Google Login Pill */}
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          onClick={() =>
+            setOauthNotice(
+              "Google sign-in is not configured in this environment yet. Please use Mobile OTP or Email & Password."
+            )
+          }
+          className="h-12 w-full rounded-full text-sm font-semibold"
+        >
+          <GoogleIcon />
+          Login with Google
+        </Button>
+      </CardContent>
+
+      <CardFooter className="flex-col gap-3 px-6 pt-1 pb-7 text-center sm:px-8">
+        <p className="text-sm text-muted-foreground">
+          Don&apos;t have an account yet?{" "}
+          <Link
+            href="/register"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Register now
+          </Link>
+        </p>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">
+          By logging in, you agree to Vittimul&apos;s{" "}
+          <Link
+            href="/#features"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Terms of Service
+          </Link>{" "}
+          &amp;{" "}
+          <Link
+            href="/#features"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Privacy Policy
+          </Link>
+        </p>
+      </CardFooter>
     </Card>
   )
 }

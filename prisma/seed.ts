@@ -10,9 +10,10 @@ async function main() {
 
   await prisma.user.upsert({
     where: { email: "student@vittimul.com" },
-    update: {},
+    update: { phone: "+8801700000001" },
     create: {
       email: "student@vittimul.com",
+      phone: "+8801700000001",
       name: "Demo Aspirant",
       passwordHash: studentHash,
       role: "STUDENT",
@@ -23,9 +24,10 @@ async function main() {
 
   await prisma.user.upsert({
     where: { email: "admin@vittimul.com" },
-    update: {},
+    update: { phone: "+8801700000002" },
     create: {
       email: "admin@vittimul.com",
+      phone: "+8801700000002",
       name: "System Administrator",
       passwordHash: adminHash,
       role: "ADMIN",

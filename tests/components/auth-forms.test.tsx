@@ -65,7 +65,8 @@ describe("React Hook Form Auth Components", () => {
 
     render(<LoginForm />)
 
-    // Submitting empty form triggers Zod validation errors
+    // Switch to Password tab and submit empty form to trigger Zod validation
+    await user.click(screen.getByRole("tab", { name: /password/i }))
     await user.click(screen.getByRole("button", { name: /sign in/i }))
     expect(
       await screen.findByText(/email address is required/i)
@@ -79,6 +80,63 @@ describe("React Hook Form Auth Components", () => {
     )
     await user.type(screen.getByLabelText(/^password$/i), "Student123!")
     await user.click(screen.getByRole("button", { name: /sign in/i }))
+
+    await waitFor(() => {
+      expect(mockSetUser).toHaveBeenCalledWith(
+        expect.objectContaining({ email: "student@vittimul.com" })
+      )
+      expect(mockPush).toHaveBeenCalledWith("/dashboard")
+    })
+  })
+
+  it("LoginForm supports Mobile OTP request and verification flow", async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: true,
+            message: "OTP sent",
+            data: {
+              phone: "+8801700000001",
+              expiresInSeconds: 300,
+              devOtp: "654321",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: true,
+            message: "Signed in",
+            data: {
+              user: {
+                id: "usr_1",
+                email: "student@vittimul.com",
+                name: "Demo Aspirant",
+                role: "STUDENT",
+                isActive: true,
+                emailVerified: true,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+              accessToken: "token_otp",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+
+    render(<LoginForm />)
+
+    await user.type(screen.getByLabelText(/mobile number/i), "01700000001")
+    await user.click(screen.getByRole("button", { name: /^login$/i }))
+
+    expect(await screen.findByText(/654321/)).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: /fill otp/i }))
+    await user.click(screen.getByRole("button", { name: /verify & sign in/i }))
 
     await waitFor(() => {
       expect(mockSetUser).toHaveBeenCalledWith(
