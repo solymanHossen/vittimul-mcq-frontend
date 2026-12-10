@@ -60,6 +60,8 @@ export function AnalyticsClient() {
         setMastery(curRes.data.topicMastery ?? [])
         setDueCount(revRes.data.dueCount ?? 0)
         setDailyOutput(sumRes.data.dailyOutput ?? [])
+      } catch {
+        if (active) setAttempts([])
       } finally {
         if (active) setLoading(false)
       }

@@ -126,6 +126,8 @@ export function DashboardHubClient() {
         setConfusionGroups(curriculumRes.data.confusionGroups ?? [])
         setDueCount(reviewsRes.data.dueCount ?? 0)
         setSummary(summaryRes.data ?? {})
+      } catch {
+        // fail gracefully without crashing client render
       } finally {
         if (active) setLoading(false)
       }

@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import api from "@/lib/api"
+import api, { ApiError } from "@/lib/api"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import type {
   Exam,
   QuestionBankFolder,
@@ -43,6 +44,7 @@ export function QuestionBankClient() {
   const router = useRouter()
   const [folders, setFolders] = useState<QuestionBankFolder[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState("")
   const [search, setSearch] = useState("")
   const [itemFilter, setItemFilter] = useState("")
   const [selectedFolder, setSelectedFolder] =
@@ -57,10 +59,19 @@ export function QuestionBankClient() {
     let active = true
     async function load() {
       try {
+        setLoadError("")
         const res = await api.get<{ folders: QuestionBankFolder[] }>(
           "/question-bank"
         )
         if (active) setFolders(res.data.folders ?? [])
+      } catch (err) {
+        if (active) {
+          setLoadError(
+            err instanceof ApiError
+              ? err.message
+              : "Failed to load question bank. Please refresh."
+          )
+        }
       } finally {
         if (active) setLoading(false)
       }
@@ -97,12 +108,17 @@ export function QuestionBankClient() {
   const openPaper = async (paper: QuestionBankPaper) => {
     setActivePaper(paper)
     setLoadingPaper(true)
+    setLoadError("")
     setRevealedIds([])
     try {
       const res = await api.get<{ questions: PaperQuestionItem[] }>(
         `/question-bank?paperId=${encodeURIComponent(paper.id)}`
       )
       setPaperQuestions(res.data.questions ?? [])
+    } catch (err) {
+      setLoadError(
+        err instanceof ApiError ? err.message : "Failed to load paper questions."
+      )
     } finally {
       setLoadingPaper(false)
     }
@@ -401,6 +417,11 @@ export function QuestionBankClient() {
   /* Level 1: Vault Folder Grid (Screenshot #7 Business Logic in Neutral Theme) */
   return (
     <div className="space-y-6">
+      {loadError && (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{loadError}</AlertDescription>
+        </Alert>
+      )}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <p className="text-sm font-medium text-muted-foreground">
           Explore the Resource Vault

@@ -82,6 +82,8 @@ export function CommunityClient({
     async function init() {
       try {
         await loadFeed(activeTag || undefined)
+      } catch {
+        if (active) setPosts([])
       } finally {
         if (active) setLoading(false)
       }

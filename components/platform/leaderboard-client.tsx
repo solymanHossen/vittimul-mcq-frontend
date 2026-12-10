@@ -73,6 +73,8 @@ export function LeaderboardClient() {
         setTotalLearners(res.data.totalLearners ?? 1008)
         setCurrentUserRank(res.data.currentUserRank ?? 1)
         setCurrentUserEntry(res.data.currentUserEntry ?? null)
+      } catch {
+        if (active) setEntries([])
       } finally {
         if (active) setLoading(false)
       }

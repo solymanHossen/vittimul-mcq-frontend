@@ -112,6 +112,8 @@ export function QuickPracticeClient() {
       try {
         const res = await api.get<CurriculumPayload>("/curriculum")
         if (active) setData(res.data)
+      } catch {
+        if (active) setData(null)
       } finally {
         if (active) setLoading(false)
       }

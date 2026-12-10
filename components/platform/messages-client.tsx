@@ -48,6 +48,8 @@ export function MessagesClient({
         setThreads(msgRes.data.threads ?? [])
         setRisingStars(comRes.data.risingStars ?? [])
         setTrendingTags(comRes.data.trendingTags ?? [])
+      } catch {
+        if (active) setThreads([])
       } finally {
         if (active) setLoading(false)
       }

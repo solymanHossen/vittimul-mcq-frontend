@@ -53,6 +53,8 @@ export function AiTutorClient() {
         setActiveSessionId(res.data.sessions?.[0]?.id ?? "")
         setUsageCount(res.data.usageCount ?? 0)
         setDailyLimit(res.data.dailyLimit ?? 50)
+      } catch {
+        if (active) setSessions([])
       } finally {
         if (active) setLoading(false)
       }
