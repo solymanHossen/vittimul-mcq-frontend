@@ -7,6 +7,7 @@ import {
   REFRESH_TOKEN_COOKIE,
   setAuthCookies,
 } from "@/lib/server/cookies"
+import { recordAuditEvent } from "@/lib/server/audit"
 import { apiError, apiSuccess } from "@/lib/server/response"
 
 export async function POST(request: NextRequest) {
@@ -36,6 +37,13 @@ export async function POST(request: NextRequest) {
   // Reuse detection: if an already-revoked token is replayed, revoke the entire token family
   if (stored.revokedAt) {
     await db.refreshTokens.revokeFamily(stored.familyId)
+    await recordAuditEvent({
+      request,
+      action: "AUTH_REFRESH_REUSE_DETECTED",
+      severity: "CRITICAL",
+      actorUserId: stored.userId,
+      metadata: { familyId: stored.familyId },
+    })
     const res = apiError(
       "Refresh token reuse detected. Session revoked.",
       401,
@@ -53,9 +61,9 @@ export async function POST(request: NextRequest) {
   }
 
   const user = await db.users.findById(stored.userId)
-  if (!user || !user.isActive) {
+  if (!user || !user.isActive || payload.tv !== user.tokenVersion) {
     await db.refreshTokens.revokeFamily(stored.familyId)
-    const res = apiError("Account is unavailable.", 403, "ACCOUNT_INACTIVE")
+    const res = apiError("Session is no longer valid.", 401, "SESSION_REVOKED")
     clearAuthCookies(res)
     return res
   }
@@ -63,6 +71,14 @@ export async function POST(request: NextRequest) {
   // Rotate refresh token within the same family
   await db.refreshTokens.revokeByJti(stored.jti)
   const tokens = await issueTokenPair(user, stored.familyId)
+
+  await recordAuditEvent({
+    request,
+    action: "AUTH_REFRESH_SUCCESS",
+    severity: "INFO",
+    actorUserId: user.id,
+    actorEmail: user.email,
+  })
 
   const response = apiSuccess(
     {

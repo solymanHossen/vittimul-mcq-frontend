@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+const NO_CONTROL_CHARS = /^[^\u0000-\u001f\u007f]+$/
+
 export const passwordPolicySchema = z
   .string()
   .min(8, "Password must be at least 8 characters")
@@ -13,21 +15,29 @@ export const emailSchema = z
   .string()
   .trim()
   .min(1, "Email address is required")
+  .max(254, "Email address is too long")
+  .regex(NO_CONTROL_CHARS, "Email contains invalid characters")
   .email("Enter a valid email address")
   .transform((value) => value.toLowerCase())
 
+export const nameSchema = z
+  .string()
+  .trim()
+  .min(2, "Name must be at least 2 characters")
+  .max(100, "Name cannot exceed 100 characters")
+  .regex(NO_CONTROL_CHARS, "Name contains invalid characters")
+
 export const loginSchema = z.object({
   email: emailSchema,
-  password: z.string().min(1, "Password is required"),
+  password: z
+    .string()
+    .min(1, "Password is required")
+    .max(72, "Password cannot exceed 72 characters"),
 })
 
 export const registerSchema = z
   .object({
-    name: z
-      .string()
-      .trim()
-      .min(2, "Name must be at least 2 characters")
-      .max(100, "Name cannot exceed 100 characters"),
+    name: nameSchema,
     email: emailSchema,
     password: passwordPolicySchema,
     confirmPassword: z.string().min(1, "Please confirm your password"),
@@ -39,13 +49,7 @@ export const registerSchema = z
 
 /** Backend registration payload (confirmPassword optional for direct REST API clients) */
 export const registerApiSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, "Name must be at least 2 characters")
-    .max(100, "Name cannot exceed 100 characters")
-    .optional()
-    .or(z.literal("")),
+  name: nameSchema.optional().or(z.literal("")),
   email: emailSchema,
   password: passwordPolicySchema,
 })
@@ -56,7 +60,11 @@ export const forgotPasswordSchema = z.object({
 
 export const resetPasswordSchema = z
   .object({
-    token: z.string().trim().min(1, "Reset token is required"),
+    token: z
+      .string()
+      .trim()
+      .min(1, "Reset token is required")
+      .max(256, "Invalid reset token"),
     password: passwordPolicySchema,
     confirmPassword: z.string().min(1, "Please confirm your password"),
   })
@@ -67,7 +75,11 @@ export const resetPasswordSchema = z
 
 /** Backend reset payload (confirmPassword optional for direct REST API clients) */
 export const resetPasswordApiSchema = z.object({
-  token: z.string().trim().min(1, "Reset token is required"),
+  token: z
+    .string()
+    .trim()
+    .min(1, "Reset token is required")
+    .max(256, "Invalid reset token"),
   password: passwordPolicySchema,
 })
 
@@ -82,7 +94,10 @@ export const resendVerificationSchema = z.object({
 
 export const changePasswordSchema = z
   .object({
-    currentPassword: z.string().min(1, "Current password is required"),
+    currentPassword: z
+      .string()
+      .min(1, "Current password is required")
+      .max(72, "Password cannot exceed 72 characters"),
     newPassword: passwordPolicySchema,
     confirmNewPassword: z.string().min(1, "Please confirm your new password"),
   })
@@ -90,18 +105,35 @@ export const changePasswordSchema = z
     message: "New passwords do not match",
     path: ["confirmNewPassword"],
   })
+  .refine((values) => values.newPassword !== values.currentPassword, {
+    message: "New password must be different from your current password",
+    path: ["newPassword"],
+  })
 
-export const changePasswordApiSchema = z.object({
-  currentPassword: z.string().min(1, "Current password is required"),
-  newPassword: passwordPolicySchema,
-})
+export const changePasswordApiSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(1, "Current password is required")
+      .max(72, "Password cannot exceed 72 characters"),
+    newPassword: passwordPolicySchema,
+  })
+  .refine((values) => values.newPassword !== values.currentPassword, {
+    message: "New password must be different from your current password",
+    path: ["newPassword"],
+  })
 
 export const updateProfileSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, "Name must be at least 2 characters")
-    .max(100, "Name cannot exceed 100 characters"),
+  name: nameSchema,
+})
+
+export const auditLogQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  action: z.string().trim().optional(),
+  severity: z.enum(["INFO", "WARN", "CRITICAL"]).optional(),
+  userId: z.string().trim().optional(),
+  email: z.string().trim().toLowerCase().optional(),
 })
 
 export type LoginInput = z.infer<typeof loginSchema>
@@ -114,3 +146,4 @@ export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>
 export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
+export type AuditLogQueryInput = z.infer<typeof auditLogQuerySchema>

@@ -7,7 +7,7 @@ import type { AuthSession } from "@/types/auth"
 /**
  * Server Component / Server-side session helper.
  * Reads the HttpOnly JWT cookie via Next.js 16 async `cookies()` API,
- * verifies its signature, and returns the live user record from the store.
+ * verifies its signature + tokenVersion, and returns the live user record.
  */
 export async function auth(): Promise<AuthSession | null> {
   const cookieStore = await cookies()
@@ -19,6 +19,7 @@ export async function auth(): Promise<AuthSession | null> {
 
   const user = await db.users.findById(payload.sub)
   if (!user || !user.isActive) return null
+  if (payload.tv !== user.tokenVersion) return null
 
   return {
     user: toSafeUser(user),

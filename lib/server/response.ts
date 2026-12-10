@@ -1,20 +1,54 @@
+import { randomUUID } from "node:crypto"
 import { NextResponse } from "next/server"
 import type { ZodError } from "zod"
 import type { ApiErrorResponse, ApiSuccessResponse } from "@/types/auth"
 
+const MAX_JSON_BYTES = 64 * 1024 // 64 KB cap for auth/API payloads
+
+const SECURITY_HEADERS: Record<string, string> = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, private",
+  Pragma: "no-cache",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+}
+
+function withSecurityHeaders<T>(
+  response: NextResponse<T>,
+  extraHeaders?: HeadersInit
+): NextResponse<T> {
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+    if (!response.headers.has(key)) {
+      response.headers.set(key, value)
+    }
+  }
+  if (!response.headers.has("X-Request-Id")) {
+    response.headers.set("X-Request-Id", randomUUID())
+  }
+  if (extraHeaders) {
+    const normalized = new Headers(extraHeaders)
+    normalized.forEach((value, key) => {
+      response.headers.set(key, value)
+    })
+  }
+  return response
+}
+
 export function apiSuccess<T>(
   data: T,
   message = "Success",
-  status = 200
+  status = 200,
+  headers?: HeadersInit
 ): NextResponse<ApiSuccessResponse<T>> {
-  return NextResponse.json(
+  const response = NextResponse.json(
     {
-      success: true,
+      success: true as const,
       message,
       data,
     },
     { status }
   )
+  return withSecurityHeaders(response, headers)
 }
 
 export function apiError(
@@ -24,15 +58,16 @@ export function apiError(
   errors?: Record<string, string[]>,
   headers?: HeadersInit
 ): NextResponse<ApiErrorResponse> {
-  return NextResponse.json(
+  const response = NextResponse.json(
     {
-      success: false,
+      success: false as const,
       message,
       code,
       ...(errors ? { errors } : {}),
     },
-    { status, headers }
+    { status }
   )
+  return withSecurityHeaders(response, headers)
 }
 
 export function apiValidationError(
@@ -54,11 +89,21 @@ export function apiValidationError(
 
 export async function parseJsonBody(
   request: Request
-): Promise<{ ok: true; data: unknown } | { ok: false }> {
+): Promise<
+  | { ok: true; data: Record<string, unknown> }
+  | { ok: false; reason: "PAYLOAD_TOO_LARGE" | "INVALID_JSON" }
+> {
   try {
-    const data = await request.json()
-    return { ok: true, data }
+    const text = await request.text()
+    if (Buffer.byteLength(text, "utf8") > MAX_JSON_BYTES) {
+      return { ok: false, reason: "PAYLOAD_TOO_LARGE" }
+    }
+    const parsed: unknown = JSON.parse(text)
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ok: false, reason: "INVALID_JSON" }
+    }
+    return { ok: true, data: parsed as Record<string, unknown> }
   } catch {
-    return { ok: false }
+    return { ok: false, reason: "INVALID_JSON" }
   }
 }

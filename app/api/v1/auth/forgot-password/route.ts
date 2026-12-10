@@ -3,6 +3,7 @@ import { forgotPasswordSchema } from "@/lib/validators"
 import { db } from "@/lib/server/db"
 import { generateSecureToken, sha256 } from "@/lib/server/crypto"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
   apiSuccess,
@@ -19,6 +20,12 @@ export async function POST(request: NextRequest) {
     windowMs: 15 * 60 * 1000,
   })
   if (!limit.allowed) {
+    await recordAuditEvent({
+      request,
+      action: "AUTH_RATE_LIMITED",
+      severity: "WARN",
+      metadata: { endpoint: "/api/v1/auth/forgot-password" },
+    })
     return apiError(
       "Too many password reset requests. Please try again later.",
       429,
@@ -30,7 +37,9 @@ export async function POST(request: NextRequest) {
 
   const body = await parseJsonBody(request)
   if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
+    return body.reason === "PAYLOAD_TOO_LARGE"
+      ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
+      : apiError("Invalid JSON request body", 400, "INVALID_JSON")
   }
 
   const parsed = forgotPasswordSchema.safeParse(body.data)
@@ -48,6 +57,14 @@ export async function POST(request: NextRequest) {
       userId: user.id,
       tokenHash: sha256(rawToken),
       expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
+    })
+
+    await recordAuditEvent({
+      request,
+      action: "AUTH_PASSWORD_RESET_REQUESTED",
+      severity: "INFO",
+      actorUserId: user.id,
+      actorEmail: user.email,
     })
 
     if (process.env.NODE_ENV !== "production") {

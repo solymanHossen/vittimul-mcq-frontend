@@ -14,6 +14,7 @@ export interface AccessTokenPayload extends JWTPayload {
   role: UserRole
   isActive: boolean
   emailVerified: boolean
+  tv: number
   type: "access"
 }
 
@@ -21,6 +22,7 @@ export interface RefreshTokenPayload extends JWTPayload {
   sub: string
   jti: string
   familyId: string
+  tv: number
   type: "refresh"
 }
 
@@ -47,6 +49,7 @@ export async function signAccessToken(payload: {
   role: UserRole
   isActive: boolean
   emailVerified: boolean
+  tokenVersion?: number
 }): Promise<string> {
   return new SignJWT({
     email: payload.email,
@@ -54,9 +57,10 @@ export async function signAccessToken(payload: {
     role: payload.role,
     isActive: payload.isActive,
     emailVerified: payload.emailVerified,
+    tv: payload.tokenVersion ?? 0,
     type: "access",
   })
-    .setProtectedHeader({ alg: "HS256" })
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setSubject(payload.userId)
     .setIssuer(ISSUER)
     .setAudience(AUDIENCE)
@@ -72,9 +76,15 @@ export async function verifyAccessToken(
     const { payload } = await jwtVerify(token, getAccessSecret(), {
       issuer: ISSUER,
       audience: AUDIENCE,
+      algorithms: ["HS256"],
+      requiredClaims: ["sub", "exp", "iat"],
     })
 
-    if (payload.type !== "access" || typeof payload.sub !== "string") {
+    if (
+      payload.type !== "access" ||
+      typeof payload.sub !== "string" ||
+      typeof payload.tv !== "number"
+    ) {
       return null
     }
 
@@ -88,12 +98,14 @@ export async function signRefreshToken(payload: {
   userId: string
   jti: string
   familyId: string
+  tokenVersion?: number
 }): Promise<string> {
   return new SignJWT({
     familyId: payload.familyId,
+    tv: payload.tokenVersion ?? 0,
     type: "refresh",
   })
-    .setProtectedHeader({ alg: "HS256" })
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setSubject(payload.userId)
     .setJti(payload.jti)
     .setIssuer(ISSUER)
@@ -110,13 +122,16 @@ export async function verifyRefreshToken(
     const { payload } = await jwtVerify(token, getRefreshSecret(), {
       issuer: ISSUER,
       audience: AUDIENCE,
+      algorithms: ["HS256"],
+      requiredClaims: ["sub", "jti", "exp", "iat"],
     })
 
     if (
       payload.type !== "refresh" ||
       typeof payload.sub !== "string" ||
       typeof payload.jti !== "string" ||
-      typeof payload.familyId !== "string"
+      typeof payload.familyId !== "string" ||
+      typeof payload.tv !== "number"
     ) {
       return null
     }

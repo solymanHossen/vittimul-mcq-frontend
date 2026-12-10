@@ -11,6 +11,14 @@ const scrypt = promisify(scryptCallback)
 const KEY_LENGTH = 64
 
 /**
+ * Precomputed dummy scrypt hash used when a user email is not found during login,
+ * ensuring constant-time execution to prevent timing-based email enumeration.
+ */
+export const DUMMY_PASSWORD_HASH =
+  "0123456789abcdef0123456789abcdef:" +
+  "a".repeat(KEY_LENGTH * 2)
+
+/**
  * Hashes a plaintext password using Node's native scrypt with a random 16-byte salt.
  * Output format: `<saltHex>:<derivedKeyHex>`
  */
@@ -39,6 +47,16 @@ export async function verifyPassword(
     const derivedKey = (await scrypt(password, salt, KEY_LENGTH)) as Buffer
     if (storedKey.length !== derivedKey.length) return false
     return timingSafeEqual(storedKey, derivedKey)
+  } catch {
+    return false
+  }
+}
+
+/** Constant-time string comparison for hex hashes (OTP/token verification). */
+export function safeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  try {
+    return timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"))
   } catch {
     return false
   }

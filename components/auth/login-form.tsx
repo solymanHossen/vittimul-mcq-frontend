@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import api, { ApiError } from "@/lib/api"
 import { loginSchema, type LoginInput } from "@/lib/validators"
+import { sanitizeCallbackUrl } from "@/lib/security"
 import { useAuth } from "@/components/auth-provider"
 import type { SafeUser } from "@/types/auth"
 import { Button } from "@/components/ui/button"
@@ -47,10 +48,7 @@ export function LoginForm() {
   const isVerified = params.get("verified") === "true"
   const isReset = params.get("reset") === "true"
   const prefilledEmail = params.get("email") ?? ""
-  const rawCallbackUrl = params.get("callbackUrl") || "/dashboard"
-  const callbackUrl = rawCallbackUrl.startsWith("/")
-    ? rawCallbackUrl
-    : "/dashboard"
+  const callbackUrl = sanitizeCallbackUrl(params.get("callbackUrl"), "/dashboard")
 
   const {
     register,

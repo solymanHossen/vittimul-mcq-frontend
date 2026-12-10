@@ -1,7 +1,9 @@
 import type { NextRequest } from "next/server"
 import { verifyEmailSchema } from "@/lib/validators"
 import { db, toSafeUser } from "@/lib/server/db"
-import { sha256 } from "@/lib/server/crypto"
+import { safeEqualHex, sha256 } from "@/lib/server/crypto"
+import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
   apiSuccess,
@@ -12,9 +14,32 @@ import {
 const MAX_OTP_ATTEMPTS = 5
 
 export async function POST(request: NextRequest) {
+  const ip = getClientIp(request)
+  const limit = checkRateLimit(`verify-email:${ip}`, {
+    limit: 20,
+    windowMs: 15 * 60 * 1000,
+  })
+  if (!limit.allowed) {
+    await recordAuditEvent({
+      request,
+      action: "AUTH_RATE_LIMITED",
+      severity: "WARN",
+      metadata: { endpoint: "/api/v1/auth/verify-email" },
+    })
+    return apiError(
+      "Too many verification attempts. Please try again later.",
+      429,
+      "RATE_LIMITED",
+      undefined,
+      { "Retry-After": String(limit.retryAfterSeconds) }
+    )
+  }
+
   const body = await parseJsonBody(request)
   if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
+    return body.reason === "PAYLOAD_TOO_LARGE"
+      ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
+      : apiError("Invalid JSON request body", 400, "INVALID_JSON")
   }
 
   const parsed = verifyEmailSchema.safeParse(body.data)
@@ -25,6 +50,13 @@ export async function POST(request: NextRequest) {
   const { email, otp } = parsed.data
   const user = await db.users.findByEmail(email)
   if (!user) {
+    await recordAuditEvent({
+      request,
+      action: "AUTH_EMAIL_VERIFY_FAILED",
+      severity: "WARN",
+      actorEmail: email,
+      metadata: { reason: "INVALID_VERIFICATION" },
+    })
     return apiError(
       "Invalid verification code or email.",
       400,
@@ -50,6 +82,14 @@ export async function POST(request: NextRequest) {
 
   if (new Date(record.expiresAt).getTime() <= Date.now()) {
     await db.verificationOtps.markUsed(record.id)
+    await recordAuditEvent({
+      request,
+      action: "AUTH_EMAIL_VERIFY_FAILED",
+      severity: "WARN",
+      actorUserId: user.id,
+      actorEmail: user.email,
+      metadata: { reason: "OTP_EXPIRED" },
+    })
     return apiError(
       "Verification code has expired. Please request a new code.",
       400,
@@ -59,6 +99,14 @@ export async function POST(request: NextRequest) {
 
   if (record.attempts >= MAX_OTP_ATTEMPTS) {
     await db.verificationOtps.markUsed(record.id)
+    await recordAuditEvent({
+      request,
+      action: "AUTH_EMAIL_VERIFY_FAILED",
+      severity: "CRITICAL",
+      actorUserId: user.id,
+      actorEmail: user.email,
+      metadata: { reason: "OTP_MAX_ATTEMPTS" },
+    })
     return apiError(
       "Too many invalid attempts. Please request a new verification code.",
       429,
@@ -66,8 +114,16 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  if (sha256(otp) !== record.otpHash) {
-    await db.verificationOtps.incrementAttempts(record.id)
+  if (!safeEqualHex(sha256(otp), record.otpHash)) {
+    const attempts = await db.verificationOtps.incrementAttempts(record.id)
+    await recordAuditEvent({
+      request,
+      action: "AUTH_EMAIL_VERIFY_FAILED",
+      severity: "WARN",
+      actorUserId: user.id,
+      actorEmail: user.email,
+      metadata: { reason: "INVALID_OTP", attempts },
+    })
     return apiError(
       "Invalid verification code. Please check and try again.",
       400,
@@ -77,6 +133,14 @@ export async function POST(request: NextRequest) {
 
   await db.verificationOtps.markUsed(record.id)
   const updated = await db.users.update(user.id, { emailVerified: true })
+
+  await recordAuditEvent({
+    request,
+    action: "AUTH_EMAIL_VERIFIED",
+    severity: "INFO",
+    actorUserId: user.id,
+    actorEmail: user.email,
+  })
 
   return apiSuccess(
     { user: toSafeUser(updated ?? user), alreadyVerified: false },

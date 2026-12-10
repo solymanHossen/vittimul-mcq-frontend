@@ -1,16 +1,20 @@
 import type { NextRequest } from "next/server"
 import { loginSchema } from "@/lib/validators"
 import { db, toSafeUser } from "@/lib/server/db"
-import { verifyPassword } from "@/lib/server/crypto"
+import { DUMMY_PASSWORD_HASH, verifyPassword } from "@/lib/server/crypto"
 import { issueTokenPair } from "@/lib/server/auth-service"
 import { setAuthCookies } from "@/lib/server/cookies"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
   apiSuccess,
   apiValidationError,
   parseJsonBody,
 } from "@/lib/server/response"
+
+const MAX_FAILED_LOGIN_ATTEMPTS = 5
+const ACCOUNT_LOCKOUT_MS = 15 * 60 * 1000 // 15 minutes
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request)
@@ -19,6 +23,12 @@ export async function POST(request: NextRequest) {
     windowMs: 15 * 60 * 1000,
   })
   if (!limit.allowed) {
+    await recordAuditEvent({
+      request,
+      action: "AUTH_RATE_LIMITED",
+      severity: "WARN",
+      metadata: { endpoint: "/api/v1/auth/login" },
+    })
     return apiError(
       "Too many login attempts. Please try again later.",
       429,
@@ -30,7 +40,9 @@ export async function POST(request: NextRequest) {
 
   const body = await parseJsonBody(request)
   if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
+    return body.reason === "PAYLOAD_TOO_LARGE"
+      ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
+      : apiError("Invalid JSON request body", 400, "INVALID_JSON")
   }
 
   const parsed = loginSchema.safeParse(body.data)
@@ -42,23 +54,85 @@ export async function POST(request: NextRequest) {
   const user = await db.users.findByEmail(email)
 
   if (!user) {
+    // Constant-time mitigation: run scrypt against dummy hash to prevent timing-based email enumeration
+    await verifyPassword(password, DUMMY_PASSWORD_HASH)
+    await recordAuditEvent({
+      request,
+      action: "AUTH_LOGIN_FAILED",
+      severity: "WARN",
+      actorEmail: email,
+      metadata: { reason: "INVALID_CREDENTIALS" },
+    })
+    return apiError("Invalid email or password.", 401, "INVALID_CREDENTIALS")
+  }
+
+  // Check active brute-force account lockout
+  if (user.lockedUntil && new Date(user.lockedUntil).getTime() > Date.now()) {
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((new Date(user.lockedUntil).getTime() - Date.now()) / 1000)
+    )
+    await recordAuditEvent({
+      request,
+      action: "AUTH_LOGIN_LOCKED",
+      severity: "CRITICAL",
+      actorUserId: user.id,
+      actorEmail: user.email,
+      metadata: { retryAfterSeconds },
+    })
     return apiError(
-      "Invalid email or password.",
-      401,
-      "INVALID_CREDENTIALS"
+      "Account is temporarily locked due to too many failed login attempts. Please try again later or reset your password.",
+      423,
+      "ACCOUNT_LOCKED",
+      undefined,
+      { "Retry-After": String(retryAfterSeconds) }
     )
   }
 
   const isPasswordValid = await verifyPassword(password, user.passwordHash)
   if (!isPasswordValid) {
-    return apiError(
-      "Invalid email or password.",
-      401,
-      "INVALID_CREDENTIALS"
-    )
+    const nextAttempts = user.failedLoginAttempts + 1
+    const shouldLock = nextAttempts >= MAX_FAILED_LOGIN_ATTEMPTS
+    const lockedUntil = shouldLock
+      ? new Date(Date.now() + ACCOUNT_LOCKOUT_MS).toISOString()
+      : null
+
+    await db.users.update(user.id, {
+      failedLoginAttempts: nextAttempts,
+      lockedUntil,
+    })
+
+    await recordAuditEvent({
+      request,
+      action: shouldLock ? "AUTH_LOGIN_LOCKED" : "AUTH_LOGIN_FAILED",
+      severity: shouldLock ? "CRITICAL" : "WARN",
+      actorUserId: user.id,
+      actorEmail: user.email,
+      metadata: { failedAttempts: nextAttempts, locked: shouldLock },
+    })
+
+    if (shouldLock) {
+      return apiError(
+        "Account is temporarily locked due to too many failed login attempts. Please try again later or reset your password.",
+        423,
+        "ACCOUNT_LOCKED",
+        undefined,
+        { "Retry-After": String(Math.ceil(ACCOUNT_LOCKOUT_MS / 1000)) }
+      )
+    }
+
+    return apiError("Invalid email or password.", 401, "INVALID_CREDENTIALS")
   }
 
   if (!user.isActive) {
+    await recordAuditEvent({
+      request,
+      action: "AUTH_LOGIN_FAILED",
+      severity: "WARN",
+      actorUserId: user.id,
+      actorEmail: user.email,
+      metadata: { reason: "ACCOUNT_INACTIVE" },
+    })
     return apiError(
       "This account has been deactivated. Please contact support.",
       403,
@@ -66,7 +140,24 @@ export async function POST(request: NextRequest) {
     )
   }
 
+  // Reset failed attempt counter upon successful authentication
+  if (user.failedLoginAttempts > 0 || user.lockedUntil) {
+    await db.users.update(user.id, {
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+    })
+  }
+
   const tokens = await issueTokenPair(user)
+  await recordAuditEvent({
+    request,
+    action: "AUTH_LOGIN_SUCCESS",
+    severity: "INFO",
+    actorUserId: user.id,
+    actorEmail: user.email,
+    metadata: { role: user.role },
+  })
+
   const response = apiSuccess(
     {
       user: toSafeUser(user),

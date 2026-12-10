@@ -3,6 +3,7 @@ import { resendVerificationSchema } from "@/lib/validators"
 import { db } from "@/lib/server/db"
 import { generateOtp, sha256 } from "@/lib/server/crypto"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
   apiSuccess,
@@ -19,6 +20,12 @@ export async function POST(request: NextRequest) {
     windowMs: 5 * 60 * 1000,
   })
   if (!limit.allowed) {
+    await recordAuditEvent({
+      request,
+      action: "AUTH_RATE_LIMITED",
+      severity: "WARN",
+      metadata: { endpoint: "/api/v1/auth/resend-verification" },
+    })
     return apiError(
       "Please wait before requesting another verification code.",
       429,
@@ -30,7 +37,9 @@ export async function POST(request: NextRequest) {
 
   const body = await parseJsonBody(request)
   if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
+    return body.reason === "PAYLOAD_TOO_LARGE"
+      ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
+      : apiError("Invalid JSON request body", 400, "INVALID_JSON")
   }
 
   const parsed = resendVerificationSchema.safeParse(body.data)
@@ -48,6 +57,13 @@ export async function POST(request: NextRequest) {
       email: user.email,
       otpHash: sha256(otp),
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
+    })
+    await recordAuditEvent({
+      request,
+      action: "AUTH_OTP_RESENT",
+      severity: "INFO",
+      actorUserId: user.id,
+      actorEmail: user.email,
     })
     if (process.env.NODE_ENV !== "production") {
       devVerificationOtp = otp

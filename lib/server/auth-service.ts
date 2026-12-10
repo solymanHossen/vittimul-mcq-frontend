@@ -24,11 +24,13 @@ export async function issueTokenPair(
       role: user.role,
       isActive: user.isActive,
       emailVerified: user.emailVerified,
+      tokenVersion: user.tokenVersion,
     }),
     signRefreshToken({
       userId: user.id,
       jti,
       familyId,
+      tokenVersion: user.tokenVersion,
     }),
   ])
 
@@ -64,6 +66,9 @@ export async function authenticateRequest(
 
   const user = await db.users.findById(payload.sub)
   if (!user || !user.isActive) return null
+
+  // Enforce instantaneous revocation via tokenVersion
+  if (payload.tv !== user.tokenVersion) return null
 
   return { user, accessToken: token }
 }
