@@ -814,53 +814,139 @@ export const hubDb = {
       const questions = await loadPrismaQuestionsWithOptions()
       const now = Date.now()
       const seed = (now ^ (userId.length * 2654435761)) >>> 0
-      const liveQuestions = buildLiveAttemptQuestions(exam, questions, seed)
+      const freshLiveQuestions = buildLiveAttemptQuestions(
+        exam,
+        questions,
+        seed
+      )
 
-      const existingCount = await prisma.examAttempt.count({
-        where: { userId, examId: dbExam.id },
-      })
-
-      const created = await prisma.examAttempt.create({
-        data: {
-          userId,
-          examId: dbExam.id,
-          examRevisionId: revisionId,
-          challengeId: null,
-          attemptNumber: existingCount + 1,
-          status: "IN_PROGRESS",
-          startedAt: new Date(now),
-          expiresAt: new Date(now + dbExam.durationMin * 60 * 1000),
-          proctoringEvents: { liveQuestions } as unknown as object,
+      const mapDbInProgressAttempt = (
+        row: {
+          id: string
+          startedAt: Date
+          expiresAt: Date
+          proctoringEvents: unknown
+          challengeId: string | null
         },
-      })
-
-      const attempt: ExamAttempt = {
-        id: created.id,
-        userId,
-        examId: exam.id,
-        examTitle: exam.title,
-        examType: exam.type,
-        examRevisionVersion: exam.latestVersion,
-        challengeId,
-        status: "IN_PROGRESS",
-        marksPerCorrectCenti: exam.marksPerCorrectCenti,
-        negativeMarkCenti: exam.negativeMarkCenti,
-        startedAtMs: created.startedAt.getTime(),
-        expiresAtMs: created.expiresAt.getTime(),
-        submittedAtMs: null,
-        durationSec: 0,
-        totalCorrect: 0,
-        totalWrong: 0,
-        totalSkipped: 0,
-        finalScoreCenti: 0,
-        whatIfNoGuessScoreCenti: 0,
-        secondThoughtLossCenti: 0,
-        tabSwitchCount: 0,
-        liveQuestions,
-        gradedQuestions: [],
+        fallbackLive: ExamAttempt["liveQuestions"]
+      ): ExamAttempt => {
+        const meta = row.proctoringEvents as
+          | { liveQuestions?: ExamAttempt["liveQuestions"] }
+          | null
+        return {
+          id: row.id,
+          userId,
+          examId: exam.id,
+          examTitle: exam.title,
+          examType: exam.type,
+          examRevisionVersion: exam.latestVersion,
+          challengeId: row.challengeId ?? challengeId,
+          status: "IN_PROGRESS",
+          marksPerCorrectCenti: exam.marksPerCorrectCenti,
+          negativeMarkCenti: exam.negativeMarkCenti,
+          startedAtMs: row.startedAt.getTime(),
+          expiresAtMs: row.expiresAt.getTime(),
+          submittedAtMs: null,
+          durationSec: 0,
+          totalCorrect: 0,
+          totalWrong: 0,
+          totalSkipped: 0,
+          finalScoreCenti: 0,
+          whatIfNoGuessScoreCenti: 0,
+          secondThoughtLossCenti: 0,
+          tabSwitchCount: 0,
+          liveQuestions:
+            meta?.liveQuestions && meta.liveQuestions.length > 0
+              ? meta.liveQuestions
+              : fallbackLive,
+          gradedQuestions: [],
+        }
       }
 
-      return { ok: true, attempt, exam }
+      // 1. Idempotently resume an existing active IN_PROGRESS attempt (handles React StrictMode double-mount & page refresh)
+      const activeExisting = await prisma.examAttempt.findFirst({
+        where: {
+          userId,
+          examId: dbExam.id,
+          status: "IN_PROGRESS",
+          expiresAt: { gt: new Date(now) },
+        },
+        orderBy: { startedAt: "desc" },
+      })
+
+      if (activeExisting) {
+        return {
+          ok: true,
+          attempt: mapDbInProgressAttempt(activeExisting, freshLiveQuestions),
+          exam,
+        }
+      }
+
+      // 2. Validate optional challengeId before linking
+      let validChallengeId: string | null = null
+      if (challengeId) {
+        const ch = await prisma.friendChallenge.findFirst({
+          where: {
+            id: challengeId,
+            status: "OPEN",
+            expiresAt: { gt: new Date(now) },
+          },
+          select: { id: true },
+        })
+        if (ch) validChallengeId = ch.id
+      }
+
+      // 3. Create new attempt with P2002 race-condition recovery
+      const latestAttempt = await prisma.examAttempt.findFirst({
+        where: { userId, examId: dbExam.id },
+        orderBy: { attemptNumber: "desc" },
+        select: { attemptNumber: true },
+      })
+      const nextAttemptNumber = (latestAttempt?.attemptNumber ?? 0) + 1
+
+      try {
+        const created = await prisma.examAttempt.create({
+          data: {
+            userId,
+            examId: dbExam.id,
+            examRevisionId: revisionId,
+            challengeId: validChallengeId,
+            attemptNumber: nextAttemptNumber,
+            status: "IN_PROGRESS",
+            startedAt: new Date(now),
+            expiresAt: new Date(now + dbExam.durationMin * 60 * 1000),
+            proctoringEvents: {
+              liveQuestions: freshLiveQuestions,
+            } as unknown as object,
+          },
+        })
+
+        return {
+          ok: true,
+          attempt: mapDbInProgressAttempt(created, freshLiveQuestions),
+          exam,
+        }
+      } catch (err) {
+        const prismaErr = err as { code?: string }
+        if (prismaErr?.code === "P2002") {
+          const raced = await prisma.examAttempt.findFirst({
+            where: {
+              userId,
+              examId: dbExam.id,
+              status: "IN_PROGRESS",
+            },
+            orderBy: { startedAt: "desc" },
+          })
+          if (raced) {
+            return {
+              ok: true,
+              attempt: mapDbInProgressAttempt(raced, freshLiveQuestions),
+              exam,
+            }
+          }
+        }
+        throw err
+      }
     },
 
     async submitAttempt(
