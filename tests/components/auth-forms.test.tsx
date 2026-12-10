@@ -1,0 +1,229 @@
+// @vitest-environment happy-dom
+import { describe, it, expect, vi, beforeEach } from "vitest"
+import { render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { LoginForm } from "@/components/auth/login-form"
+import { RegisterForm } from "@/components/auth/register-form"
+import { ForgotPasswordForm } from "@/components/auth/forgot-password-form"
+import { ResetPasswordForm } from "@/components/auth/reset-password-form"
+import { VerifyEmailForm } from "@/components/auth/verify-email-form"
+
+const mockPush = vi.fn()
+const mockRefresh = vi.fn()
+const mockSetUser = vi.fn()
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: mockPush,
+    refresh: mockRefresh,
+  }),
+  useSearchParams: () => new URLSearchParams(),
+}))
+
+vi.mock("@/components/auth-provider", () => ({
+  useAuth: () => ({
+    user: null,
+    status: "unauthenticated",
+    setUser: mockSetUser,
+    refreshSession: vi.fn(),
+    logout: vi.fn(),
+  }),
+}))
+
+describe("React Hook Form Auth Components", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    mockPush.mockClear()
+    mockRefresh.mockClear()
+    mockSetUser.mockClear()
+  })
+
+  it("LoginForm validates fields via React Hook Form + Zod and submits to REST API", async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          message: "Signed in",
+          data: {
+            user: {
+              id: "usr_1",
+              email: "student@vittimul.com",
+              name: "Demo Aspirant",
+              role: "STUDENT",
+              isActive: true,
+              emailVerified: true,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            },
+            accessToken: "token_123",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    )
+
+    render(<LoginForm />)
+
+    // Submitting empty form triggers Zod validation errors
+    await user.click(screen.getByRole("button", { name: /sign in/i }))
+    expect(
+      await screen.findByText(/email address is required/i)
+    ).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    // Filling valid credentials submits to /api/v1/auth/login
+    await user.type(
+      screen.getByLabelText(/email address/i),
+      "student@vittimul.com"
+    )
+    await user.type(screen.getByLabelText(/^password$/i), "Student123!")
+    await user.click(screen.getByRole("button", { name: /sign in/i }))
+
+    await waitFor(() => {
+      expect(mockSetUser).toHaveBeenCalledWith(
+        expect.objectContaining({ email: "student@vittimul.com" })
+      )
+      expect(mockPush).toHaveBeenCalledWith("/dashboard")
+    })
+  })
+
+  it("RegisterForm validates password confirmation mismatch and submits valid registration", async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          message: "Account created",
+          data: {
+            user: {
+              id: "usr_2",
+              email: "new@vittimul.com",
+              name: "Solyman",
+              role: "STUDENT",
+              isActive: true,
+              emailVerified: false,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            },
+            requiresEmailVerification: true,
+            devVerificationOtp: "123456",
+          },
+        }),
+        { status: 201, headers: { "Content-Type": "application/json" } }
+      )
+    )
+
+    render(<RegisterForm />)
+
+    await user.type(screen.getByLabelText(/full name/i), "Solyman")
+    await user.type(screen.getByLabelText(/email address/i), "new@vittimul.com")
+    await user.type(screen.getByLabelText(/^password$/i), "StrongPass1")
+    await user.type(screen.getByLabelText(/confirm password/i), "Mismatch1")
+
+    await user.click(
+      screen.getByRole("button", { name: /create aspirant account/i })
+    )
+    expect(
+      await screen.findByText(/passwords do not match/i)
+    ).toBeInTheDocument()
+
+    // Fix confirmPassword and submit
+    const confirmInput = screen.getByLabelText(/confirm password/i)
+    await user.clear(confirmInput)
+    await user.type(confirmInput, "StrongPass1")
+    await user.click(
+      screen.getByRole("button", { name: /create aspirant account/i })
+    )
+
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith(
+        "/verify-email?email=new%40vittimul.com&devOtp=123456"
+      )
+    })
+  })
+
+  it("ForgotPasswordForm submits email and shows confirmation message", async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          message: "Reset link sent!",
+          data: { sent: true, devResetUrl: "/reset-password/tok123" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    )
+
+    render(<ForgotPasswordForm />)
+
+    await user.type(
+      screen.getByLabelText(/registered email/i),
+      "student@vittimul.com"
+    )
+    await user.click(
+      screen.getByRole("button", { name: /send password reset link/i })
+    )
+
+    expect(await screen.findByText(/reset link sent!/i)).toBeInTheDocument()
+  })
+
+  it("ResetPasswordForm handles missing token and submits valid password reset", async () => {
+    const { rerender } = render(<ResetPasswordForm token="" />)
+    expect(screen.getByText(/invalid reset link/i)).toBeInTheDocument()
+
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          message: "Password reset",
+          data: { reset: true },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    )
+
+    rerender(<ResetPasswordForm token="valid-token-123" />)
+    await user.type(screen.getByLabelText(/^new password$/i), "UpdatedPass1")
+    await user.type(
+      screen.getByLabelText(/confirm new password/i),
+      "UpdatedPass1"
+    )
+    await user.click(
+      screen.getByRole("button", { name: /save & set new password/i })
+    )
+
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith("/login?reset=true")
+    })
+  })
+
+  it("VerifyEmailForm validates OTP and triggers resend verification", async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          success: true,
+          message: "Fresh OTP sent!",
+          data: { sent: true, devVerificationOtp: "654321" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    )
+
+    render(<VerifyEmailForm />)
+
+    await user.type(
+      screen.getByLabelText(/email address/i),
+      "student@vittimul.com"
+    )
+    await user.click(
+      screen.getByRole("button", { name: /resend verification code/i })
+    )
+
+    expect(await screen.findByText(/fresh otp sent!/i)).toBeInTheDocument()
+    expect(screen.getByText("654321")).toBeInTheDocument()
+  })
+})

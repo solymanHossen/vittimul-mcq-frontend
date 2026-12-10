@@ -1,14 +1,24 @@
 export class ApiError extends Error {
   statusCode: number
+  code?: string
+  errors?: Record<string, string[]>
   response?: {
     data?: unknown
     status: number
   }
 
-  constructor(message: string, statusCode: number, data?: unknown) {
+  constructor(
+    message: string,
+    statusCode: number,
+    data?: unknown,
+    code?: string,
+    errors?: Record<string, string[]>
+  ) {
     super(message)
     this.name = "ApiError"
     this.statusCode = statusCode
+    this.code = code
+    this.errors = errors
     this.response = {
       data,
       status: statusCode,
@@ -17,41 +27,43 @@ export class ApiError extends Error {
 }
 
 function resolveApiUrl(path: string): string {
-  const envUrl =
-    process.env.NEXT_PUBLIC_API_URL ??
-    process.env.API_URL ??
-    "http://localhost:3000/api/v1"
-  let baseUrl = envUrl.trim().replace(/\/+$/, "")
-
-  // If the user specified http://localhost:3000 without /api or /api/v1, ensure /api/v1 is included
-  if (!baseUrl.includes("/api/v1") && !baseUrl.endsWith("/api")) {
-    baseUrl = `${baseUrl}/api/v1`
-  } else if (baseUrl.endsWith("/api")) {
-    baseUrl = `${baseUrl}/v1`
-  }
-
   const cleanPath = path.startsWith("/") ? path : `/${path}`
-  return `${baseUrl}${cleanPath}`
+  // Browser calls hit same-origin Next.js REST API routes directly
+  if (typeof window !== "undefined") {
+    return `/api/v1${cleanPath}`
+  }
+  const baseUrl = (
+    process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
+  )
+    .trim()
+    .replace(/\/+$/, "")
+  return `${baseUrl}/api/v1${cleanPath}`
 }
 
-function extractErrorMessage(data: unknown, fallback: string): string {
-  if (!data || typeof data !== "object") return fallback
+function extractErrorDetails(
+  data: unknown,
+  fallback: string
+): { message: string; code?: string; errors?: Record<string, string[]> } {
+  if (!data || typeof data !== "object") return { message: fallback }
 
   const record = data as Record<string, unknown>
+  let message = fallback
 
   if (typeof record.message === "string" && record.message.trim().length > 0) {
-    return record.message
+    message = record.message
+  } else if (Array.isArray(record.message) && record.message.length > 0) {
+    message = record.message.filter(Boolean).join(". ")
+  } else if (typeof record.error === "string") {
+    message = record.error
   }
 
-  if (Array.isArray(record.message) && record.message.length > 0) {
-    return record.message.filter(Boolean).join(". ")
-  }
+  const code = typeof record.code === "string" ? record.code : undefined
+  const errors =
+    record.errors && typeof record.errors === "object"
+      ? (record.errors as Record<string, string[]>)
+      : undefined
 
-  if (typeof record.error === "string") {
-    return record.error
-  }
-
-  return fallback
+  return { message, code, errors }
 }
 
 interface RequestOptions extends RequestInit {
@@ -87,11 +99,16 @@ async function request<T>(
   const json = await response.json().catch(() => null)
 
   if (!response.ok) {
-    const errorMsg = extractErrorMessage(json, `HTTP Error ${response.status}`)
-    throw new ApiError(errorMsg, response.status, json)
+    const details = extractErrorDetails(json, `HTTP Error ${response.status}`)
+    throw new ApiError(
+      details.message,
+      response.status,
+      json,
+      details.code,
+      details.errors
+    )
   }
 
-  // Handle NestJS TransformInterceptor envelope: { success: true, message: string, data: T }
   if (json && typeof json === "object" && "data" in json) {
     return {
       data: json.data as T,

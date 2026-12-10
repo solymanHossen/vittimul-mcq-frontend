@@ -1,9 +1,10 @@
 "use client"
 
-import { signOut } from "next-auth/react"
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { useAuth } from "@/components/auth-provider"
 import { Button, type buttonVariants } from "@/components/ui/button"
 import { LogOut } from "lucide-react"
-import { useState } from "react"
 import type { VariantProps } from "class-variance-authority"
 
 interface SignOutButtonProps extends VariantProps<typeof buttonVariants> {
@@ -16,14 +17,23 @@ export function SignOutButton({
   size = "sm",
 }: SignOutButtonProps) {
   const [loading, setLoading] = useState(false)
+  const { logout } = useAuth()
+  const router = useRouter()
 
   const handleSignOut = async () => {
     setLoading(true)
-    await signOut({ callbackUrl: "/login" })
+    try {
+      await logout()
+      router.push("/login")
+      router.refresh()
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
     <Button
+      type="button"
       variant={variant}
       size={size}
       onClick={handleSignOut}

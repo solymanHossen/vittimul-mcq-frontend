@@ -1,28 +1,27 @@
 import { NextResponse, type NextRequest } from "next/server"
-import { getToken } from "next-auth/jwt"
 import {
   authConfig,
   isAdminRoute,
   isAuthRoute,
   isProtectedRoute,
 } from "./auth.config"
+import { ACCESS_TOKEN_COOKIE } from "@/lib/server/cookies"
+import { verifyAccessToken } from "@/lib/server/jwt"
 
 export async function proxy(request: NextRequest) {
-  const token = await getToken({
-    req: request,
-    secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
-  })
+  const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value
+  const payload = accessToken ? await verifyAccessToken(accessToken) : null
 
   const { pathname } = request.nextUrl
 
   // 1. Authenticated users visiting guest auth routes (/login, /register, etc.) are redirected to dashboard
-  if (isAuthRoute(pathname) && token) {
+  if (isAuthRoute(pathname) && payload) {
     return NextResponse.redirect(new URL("/dashboard", request.url))
   }
 
   // 2. Admin routes require an authenticated user with ADMIN or SUPER_ADMIN role
   if (isAdminRoute(pathname)) {
-    if (!token) {
+    if (!payload) {
       const signInUrl = new URL(authConfig.pages.signIn, request.url)
       signInUrl.searchParams.set(
         "callbackUrl",
@@ -31,13 +30,13 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(signInUrl)
     }
 
-    if (token.role !== "ADMIN" && token.role !== "SUPER_ADMIN") {
+    if (payload.role !== "ADMIN" && payload.role !== "SUPER_ADMIN") {
       return NextResponse.redirect(new URL("/dashboard", request.url))
     }
   }
 
   // 3. Protected user routes (/dashboard, /exams, /profile, etc.) require active session
-  if (isProtectedRoute(pathname) && !token) {
+  if (isProtectedRoute(pathname) && !payload) {
     const signInUrl = new URL(authConfig.pages.signIn, request.url)
     signInUrl.searchParams.set(
       "callbackUrl",

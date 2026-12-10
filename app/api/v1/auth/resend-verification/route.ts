@@ -1,0 +1,64 @@
+import type { NextRequest } from "next/server"
+import { resendVerificationSchema } from "@/lib/validators"
+import { db } from "@/lib/server/db"
+import { generateOtp, sha256 } from "@/lib/server/crypto"
+import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import {
+  apiError,
+  apiSuccess,
+  apiValidationError,
+  parseJsonBody,
+} from "@/lib/server/response"
+
+const OTP_TTL_MS = 10 * 60 * 1000 // 10 minutes
+
+export async function POST(request: NextRequest) {
+  const ip = getClientIp(request)
+  const limit = checkRateLimit(`resend-otp:${ip}`, {
+    limit: 5,
+    windowMs: 5 * 60 * 1000,
+  })
+  if (!limit.allowed) {
+    return apiError(
+      "Please wait before requesting another verification code.",
+      429,
+      "RATE_LIMITED",
+      undefined,
+      { "Retry-After": String(limit.retryAfterSeconds) }
+    )
+  }
+
+  const body = await parseJsonBody(request)
+  if (!body.ok) {
+    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
+  }
+
+  const parsed = resendVerificationSchema.safeParse(body.data)
+  if (!parsed.success) {
+    return apiValidationError(parsed.error)
+  }
+
+  const { email } = parsed.data
+  const user = await db.users.findByEmail(email)
+
+  let devVerificationOtp: string | undefined
+  if (user && !user.emailVerified) {
+    const otp = generateOtp()
+    await db.verificationOtps.create({
+      email: user.email,
+      otpHash: sha256(otp),
+      expiresAt: new Date(Date.now() + OTP_TTL_MS),
+    })
+    if (process.env.NODE_ENV !== "production") {
+      devVerificationOtp = otp
+    }
+  }
+
+  return apiSuccess(
+    {
+      sent: true,
+      ...(devVerificationOtp ? { devVerificationOtp } : {}),
+    },
+    "If an unverified account exists for that email, a new 6-digit OTP has been sent."
+  )
+}

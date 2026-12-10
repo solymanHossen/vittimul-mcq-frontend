@@ -4,7 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
-import { useSession } from "next-auth/react"
+import { useAuth } from "@/components/auth-provider"
 import { useSyncExternalStore } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -93,7 +93,7 @@ function useScrollSpy(enabled: boolean) {
 
 export function Navbar() {
   const { resolvedTheme, setTheme } = useTheme()
-  const { data: session, status } = useSession()
+  const { user, status } = useAuth()
   const pathname = usePathname()
   const router = useRouter()
 
@@ -103,7 +103,7 @@ export function Navbar() {
     () => false
   )
 
-  const isAuthenticated = status === "authenticated" && Boolean(session?.user)
+  const isAuthenticated = status === "authenticated" && Boolean(user)
   const isHome = pathname === "/"
   const activeSection = useScrollSpy(isHome)
 

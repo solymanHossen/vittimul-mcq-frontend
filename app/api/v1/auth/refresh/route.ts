@@ -1,0 +1,81 @@
+import type { NextRequest } from "next/server"
+import { db, toSafeUser } from "@/lib/server/db"
+import { verifyRefreshToken } from "@/lib/server/jwt"
+import { issueTokenPair } from "@/lib/server/auth-service"
+import {
+  clearAuthCookies,
+  REFRESH_TOKEN_COOKIE,
+  setAuthCookies,
+} from "@/lib/server/cookies"
+import { apiError, apiSuccess } from "@/lib/server/response"
+
+export async function POST(request: NextRequest) {
+  const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value
+  if (!refreshToken) {
+    return apiError("Refresh token is missing.", 401, "MISSING_REFRESH_TOKEN")
+  }
+
+  const payload = await verifyRefreshToken(refreshToken)
+  if (!payload) {
+    const res = apiError(
+      "Invalid or expired refresh token.",
+      401,
+      "INVALID_REFRESH_TOKEN"
+    )
+    clearAuthCookies(res)
+    return res
+  }
+
+  const stored = await db.refreshTokens.findByJti(payload.jti)
+  if (!stored) {
+    const res = apiError("Refresh session not found.", 401, "SESSION_NOT_FOUND")
+    clearAuthCookies(res)
+    return res
+  }
+
+  // Reuse detection: if an already-revoked token is replayed, revoke the entire token family
+  if (stored.revokedAt) {
+    await db.refreshTokens.revokeFamily(stored.familyId)
+    const res = apiError(
+      "Refresh token reuse detected. Session revoked.",
+      401,
+      "TOKEN_REUSE_DETECTED"
+    )
+    clearAuthCookies(res)
+    return res
+  }
+
+  if (new Date(stored.expiresAt).getTime() <= Date.now()) {
+    await db.refreshTokens.revokeByJti(stored.jti)
+    const res = apiError("Refresh token has expired.", 401, "TOKEN_EXPIRED")
+    clearAuthCookies(res)
+    return res
+  }
+
+  const user = await db.users.findById(stored.userId)
+  if (!user || !user.isActive) {
+    await db.refreshTokens.revokeFamily(stored.familyId)
+    const res = apiError("Account is unavailable.", 403, "ACCOUNT_INACTIVE")
+    clearAuthCookies(res)
+    return res
+  }
+
+  // Rotate refresh token within the same family
+  await db.refreshTokens.revokeByJti(stored.jti)
+  const tokens = await issueTokenPair(user, stored.familyId)
+
+  const response = apiSuccess(
+    {
+      user: toSafeUser(user),
+      accessToken: tokens.accessToken,
+    },
+    "Session refreshed successfully."
+  )
+
+  setAuthCookies(response, {
+    accessToken: tokens.accessToken,
+    refreshToken: tokens.refreshToken,
+  })
+
+  return response
+}
