@@ -283,9 +283,9 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   )
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="flex min-h-screen bg-secondary/30 text-foreground dark:bg-background">
       {/* Persistent Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-card/40 lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border/80 bg-card lg:flex">
         <div className="flex h-16 items-center justify-between border-b border-border px-5">
           <Link
             href="/dashboard"
@@ -305,7 +305,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Utility Header */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border/80 bg-card/85 px-5 backdrop-blur-md sm:px-7 lg:px-9">
           <div className="flex items-center gap-3">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
@@ -522,7 +522,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 space-y-8 px-4 py-7 sm:px-6 lg:px-8">
+        <main className="w-full max-w-[1600px] flex-1 space-y-7 px-5 py-6 sm:px-7 lg:px-9">
           {children}
         </main>
       </div>

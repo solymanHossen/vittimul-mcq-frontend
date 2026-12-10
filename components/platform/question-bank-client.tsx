@@ -439,13 +439,13 @@ export function QuestionBankClient() {
             description="Try clearing your search query."
           />
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {filteredFolders.map((folder) => (
               <button
                 key={folder.id}
                 type="button"
                 onClick={() => setSelectedFolder(folder)}
-                className="group flex flex-col justify-between rounded-2xl border border-border bg-card p-3.5 text-left transition-all hover:border-foreground/30 hover:shadow-sm"
+                className="group flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md"
               >
                 <div className="flex h-32 flex-col justify-between rounded-xl border border-border/80 bg-secondary/50 p-4 transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                   <div className="flex items-center justify-between">

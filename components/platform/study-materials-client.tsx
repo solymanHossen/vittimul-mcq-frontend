@@ -338,17 +338,17 @@ export function StudyMaterialsClient() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {subjects.map((subject) => (
             <button
               key={subject.id}
               type="button"
               onClick={() => setSelectedSubjectId(subject.id)}
-              className="group flex flex-col justify-between rounded-3xl border border-border bg-card p-6 text-left transition-all hover:border-foreground/30 hover:shadow-sm"
+              className="group flex flex-col justify-between rounded-3xl border border-border/80 bg-card p-6 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
                     <BookOpen className="h-5 w-5" />
                   </span>
                   {subject.videoCount > 0 && (
@@ -359,11 +359,13 @@ export function StudyMaterialsClient() {
                 </div>
 
                 <div>
-                  <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                  <h2 className="text-base font-semibold tracking-tight text-foreground">
                     {subject.name}
                   </h2>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {subject.topics.length} Topics · Structured Notes &amp; MCQs
+                    {subject.topics.length}{" "}
+                    {subject.topics.length === 1 ? "Topic" : "Topics"} ·
+                    Structured Notes &amp; MCQs
                   </p>
                 </div>
               </div>

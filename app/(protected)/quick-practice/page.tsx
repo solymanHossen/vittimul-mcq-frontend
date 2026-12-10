@@ -9,11 +9,6 @@ export default async function QuickPracticePage() {
 
   return (
     <WorkspaceShell user={session.user}>
-      <div className="space-y-1.5">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Quick Practice
-        </h1>
-      </div>
       <QuickPracticeClient />
     </WorkspaceShell>
   )
