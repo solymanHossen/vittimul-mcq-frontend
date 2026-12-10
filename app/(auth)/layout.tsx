@@ -1,16 +1,23 @@
+import Link from "next/link"
+
 export default function AuthLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background p-4">
-      {/* Background ambient rose/peach & forest glows from palette */}
-      <div className="pointer-events-none absolute -top-40 -right-40 h-[450px] w-[450px] rounded-full bg-[#E8CCA4]/30 opacity-70 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-40 -left-40 h-[450px] w-[450px] rounded-full bg-[#84966F]/20 opacity-70 blur-3xl" />
-      <div className="relative z-10 flex w-full max-w-md justify-center">
-        {children}
-      </div>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-12">
+      <Link
+        href="/"
+        className="mb-8 flex items-center gap-1 text-2xl font-normal tracking-tight"
+      >
+        <span className="font-semibold text-primary">Vittimul</span>
+        <span className="text-muted-foreground">MCQ</span>
+      </Link>
+      <div className="flex w-full max-w-md justify-center">{children}</div>
+      <p className="mt-8 text-center text-xs text-muted-foreground">
+        Secure Next.js REST Auth · Prisma MySQL · Vittimul MCQ
+      </p>
     </main>
   )
 }

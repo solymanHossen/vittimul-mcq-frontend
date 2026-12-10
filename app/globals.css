@@ -27,16 +27,14 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* Curated Palette Tokens from Rose & ExamPro Palettes */
-  --color-forest: #17382b;
-  --color-forest-dark: #0f271e;
-  --color-moss: #3e522d;
-  --color-sage: #84966f;
-  --color-terracotta: #c85b28;
-  --color-apricot: #de9e66;
-  --color-peach-cream: #e8cca4;
-  --color-warm-cream: #faf8f5;
-  --color-teal-accent: #00a884;
+  /* Google Material You & Brand Accent Tokens */
+  --color-google-blue: #1a73e8;
+  --color-google-blue-soft: #4285f4;
+  --color-google-green: #188038;
+  --color-google-yellow: #f9ab00;
+  --color-google-red: #d93025;
+  --color-google-surface: #f3f4f2;
+  --color-teal-accent: #188038;
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -48,82 +46,82 @@
 }
 
 :root {
-  /* Warm cream background from the peach rose palette */
-  --background: #faf8f5;
-  --foreground: #1c271e;
+  /* Pure crisp white Google canvas */
+  --background: #ffffff;
+  --foreground: #202124;
 
-  /* Card is crisp white with subtle warm tint */
-  --card: #ffffff;
-  --card-foreground: #1c271e;
+  /* Soft Google One warm-stone tonal card surface */
+  --card: #f3f4f2;
+  --card-foreground: #202124;
   --popover: #ffffff;
-  --popover-foreground: #1c271e;
+  --popover-foreground: #202124;
 
-  /* Deep Forest Green from Image 1 & 2 */
-  --primary: #17382b;
+  /* Signature Google Blue */
+  --primary: #1a73e8;
   --primary-foreground: #ffffff;
 
-  /* Warm buff & terracotta secondary */
-  --secondary: #f4ede4;
-  --secondary-foreground: #17382b;
+  /* Tonal Google surfaces */
+  --secondary: #f1f3f4;
+  --secondary-foreground: #202124;
 
-  --muted: #f0ebe1;
-  --muted-foreground: #5e6b5d;
+  --muted: #f1f3f4;
+  --muted-foreground: #5f6368;
 
-  --accent: #e8cca4;
-  --accent-foreground: #17382b;
+  --accent: #e8f0fe;
+  --accent-foreground: #1967d2;
 
-  --destructive: #c85b28;
-  --border: #e8e2d8;
-  --input: #e8e2d8;
-  --ring: #84966f;
+  --destructive: #d93025;
+  --border: #e8eaed;
+  --input: #dadce0;
+  --ring: #1a73e8;
 
-  --radius: 0.75rem;
+  --radius: 1rem;
 
   --sidebar: #ffffff;
-  --sidebar-foreground: #1c271e;
-  --sidebar-primary: #17382b;
+  --sidebar-foreground: #202124;
+  --sidebar-primary: #1a73e8;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f4ede4;
-  --sidebar-accent-foreground: #17382b;
-  --sidebar-border: #e8e2d8;
-  --sidebar-ring: #84966f;
+  --sidebar-accent: #e8f0fe;
+  --sidebar-accent-foreground: #1967d2;
+  --sidebar-border: #e8eaed;
+  --sidebar-ring: #1a73e8;
 }
 
 .dark {
-  /* Deep moss / forest dark mode */
-  --background: #0d1a13;
-  --foreground: #f4f6f4;
+  /* Clean Google Material Dark */
+  --background: #131314;
+  --foreground: #e8eaed;
 
-  --card: #13241b;
-  --card-foreground: #f4f6f4;
-  --popover: #13241b;
-  --popover-foreground: #f4f6f4;
+  --card: #1e1f20;
+  --card-foreground: #e8eaed;
+  --popover: #1e1f20;
+  --popover-foreground: #e8eaed;
 
-  --primary: #235441;
-  --primary-foreground: #ffffff;
+  --primary: #8ab4f8;
+  --primary-foreground: #0b192c;
 
-  --secondary: #1a3325;
-  --secondary-foreground: #e8cca4;
+  --secondary: #282a2c;
+  --secondary-foreground: #e8eaed;
 
-  --muted: #182e22;
-  --muted-foreground: #9caea0;
+  --muted: #282a2c;
+  --muted-foreground: #9aa0a6;
 
-  --accent: #2e4434;
-  --accent-foreground: #e8cca4;
+  --accent: #1e3a5f;
+  --accent-foreground: #8ab4f8;
 
-  --destructive: #df6d38;
+  --destructive: #f28b82;
   --border: rgba(255, 255, 255, 0.1);
-  --input: rgba(255, 255, 255, 0.12);
-  --ring: #84966f;
+  --input: rgba(255, 255, 255, 0.14);
+  --ring: #8ab4f8;
 
-  --sidebar: #13241b;
-  --sidebar-foreground: #f4f6f4;
-  --sidebar-primary: #235441;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1a3325;
-  --sidebar-accent-foreground: #e8cca4;
+  --sidebar: #131314;
+  --sidebar-foreground: #e8eaed;
+  --sidebar-primary: #8ab4f8;
+  --sidebar-primary-foreground: #0b192c;
+  --sidebar-accent: #282a2c;
+  --sidebar-accent-foreground: #e8eaed;
   --sidebar-border: rgba(255, 255, 255, 0.1);
-  --sidebar-ring: #84966f;
+  --sidebar-ring: #8ab4f8;
 }
 
 @layer base {
@@ -132,7 +130,7 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
   }
 
   html {
@@ -141,7 +139,6 @@
   }
 }
 
-/* Keep anchor-nav targets clear of the sticky header */
 #live-demo,
 #categories,
 #upcoming-exams,
