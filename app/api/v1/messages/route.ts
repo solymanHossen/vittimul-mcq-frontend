@@ -1,8 +1,7 @@
-import { randomUUID } from "node:crypto"
 import type { NextRequest } from "next/server"
 import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
-import { getUserChatThreads } from "@/lib/server/hub-store"
+import { hubDb } from "@/lib/server/hub-db"
 import {
   apiError,
   apiSuccess,
@@ -21,17 +20,9 @@ export async function GET(request: NextRequest) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
   }
 
-  const q = (request.nextUrl.searchParams.get("q") ?? "").trim().toLowerCase()
-  const threads = getUserChatThreads(auth.user.id)
-  const filtered = q
-    ? threads.filter(
-        (t) =>
-          t.participantName.toLowerCase().includes(q) ||
-          t.participantHandle.toLowerCase().includes(q)
-      )
-    : threads
-
-  return apiSuccess({ threads: filtered }, "Chat threads retrieved.")
+  const q = (request.nextUrl.searchParams.get("q") ?? "").trim() || undefined
+  const threads = await hubDb.messages.listThreads(auth.user.id, q)
+  return apiSuccess({ threads }, "Chat threads retrieved.")
 }
 
 export async function POST(request: NextRequest) {
@@ -50,24 +41,16 @@ export async function POST(request: NextRequest) {
     return apiValidationError(parsed.error)
   }
 
-  const threads = getUserChatThreads(auth.user.id)
-  const thread = threads.find((t) => t.id === parsed.data.threadId)
-  if (!thread) {
+  const senderName = auth.user.name || auth.user.email.split("@")[0] || "You"
+  const result = await hubDb.messages.sendMessage(
+    auth.user.id,
+    senderName,
+    parsed.data.threadId,
+    parsed.data.content
+  )
+  if (!result) {
     return apiError("Conversation not found.", 404, "THREAD_NOT_FOUND")
   }
 
-  const senderName = auth.user.name || auth.user.email.split("@")[0] || "You"
-  const message = {
-    id: `msg_${randomUUID().slice(0, 10)}`,
-    senderId: auth.user.id,
-    senderName,
-    content: parsed.data.content,
-    createdAtMs: Date.now(),
-  }
-
-  thread.messages.push(message)
-  thread.lastMessagePreview = parsed.data.content
-  thread.unreadCount = 0
-
-  return apiSuccess({ thread, message }, "Message sent.", 201)
+  return apiSuccess(result, "Message sent.", 201)
 }

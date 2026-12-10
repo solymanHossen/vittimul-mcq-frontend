@@ -93,7 +93,7 @@ model User {
   id                   String                  @id @default(cuid()) @db.VarChar(30)
   name                 String?                 @db.VarChar(120)
   email                String                  @unique @db.VarChar(191)
-  phone                String?                 @unique @db.VarChar(24)
+  phone                String?                 @db.VarChar(24)
   activeMarker         Boolean?                @default(true)
   passwordHash         String                  @db.VarChar(255)
   role                 UserRole                @default(STUDENT)
@@ -134,8 +134,20 @@ model User {
   notifications        Notification[]
   auditLogs            AuditLog[]
   auditEvents          AuditEvent[]
+  battleMatches        BattleMatch[]
+  aiTutorSessions      AiTutorSession[]
+  communityPosts       CommunityPost[]
+  communityComments    CommunityComment[]
+  communityPostLikes   CommunityPostLike[]
+  communityBookmarks   CommunityPostBookmark[]
+  studyReels           StudyReel[]
+  following            UserFollow[]            @relation("UserFollowing")
+  followers            UserFollow[]            @relation("UserFollowers")
+  chatThreads          ChatThread[]
+  chatMessages         ChatMessage[]
 
   @@unique([email, activeMarker])
+  @@index([phone])
   @@index([role, deletedAt])
   @@index([targetTrack, deletedAt])
   @@map("users")
@@ -777,4 +789,197 @@ model AuditEvent {
   @@index([actorId, createdAt])
   @@index([createdAt])
   @@map("audit_events")
+}
+
+model QuestionBankFolder {
+  id             String              @id @default(cuid()) @db.VarChar(30)
+  name           String              @db.VarChar(160)
+  shortCode      String              @unique @db.VarChar(20)
+  category       String              @db.VarChar(32)
+  subtitle       String              @db.VarChar(255)
+  totalQuestions Int                 @default(0)
+  order          Int                 @default(0) @db.SmallInt
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  papers         QuestionBankPaper[]
+
+  @@index([category, order])
+  @@map("question_bank_folders")
+}
+
+model QuestionBankPaper {
+  id            String             @id @default(cuid()) @db.VarChar(30)
+  folderId      String             @db.VarChar(30)
+  title         String             @db.VarChar(200)
+  subtitle      String             @db.VarChar(255)
+  unitCode      String             @db.VarChar(32)
+  year          String             @db.VarChar(16)
+  questionCount Int                @default(60) @db.SmallInt
+  durationMin   Int                @default(60) @db.SmallInt
+  sourceTag     String             @db.VarChar(120)
+  subjectIds    Json
+  order         Int                @default(0) @db.SmallInt
+  createdAt     DateTime           @default(now())
+  folder        QuestionBankFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+
+  @@index([folderId, order])
+  @@map("question_bank_papers")
+}
+
+model BattleMatch {
+  id             String   @id @default(cuid()) @db.VarChar(30)
+  userId         String   @db.VarChar(30)
+  opponentName   String   @db.VarChar(120)
+  opponentHandle String   @db.VarChar(64)
+  subjectName    String   @db.VarChar(120)
+  topicName      String   @db.VarChar(160)
+  questionCount  Int      @db.SmallInt
+  userScore      Int      @db.SmallInt
+  opponentScore  Int      @db.SmallInt
+  outcome        String   @db.VarChar(16)
+  xpEarned       Int      @default(0)
+  playedAt       DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, playedAt(sort: Desc)])
+  @@map("battle_matches")
+}
+
+model AiTutorSession {
+  id        String           @id @default(cuid()) @db.VarChar(30)
+  userId    String           @db.VarChar(30)
+  title     String           @db.VarChar(160)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  AiTutorMessage[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("ai_tutor_sessions")
+}
+
+model AiTutorMessage {
+  id           String         @id @default(cuid()) @db.VarChar(30)
+  sessionId    String         @db.VarChar(30)
+  role         String         @db.VarChar(16)
+  content      String         @db.Text
+  relatedTopic String?        @db.VarChar(160)
+  createdAt    DateTime       @default(now())
+  session      AiTutorSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("ai_tutor_messages")
+}
+
+model CommunityPost {
+  id          String                  @id @default(cuid()) @db.VarChar(30)
+  authorId    String                  @db.VarChar(30)
+  authorBadge String                  @default("Aspirant") @db.VarChar(64)
+  content     String                  @db.Text
+  tags        Json
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+  author      User                    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments    CommunityComment[]
+  likes       CommunityPostLike[]
+  bookmarks   CommunityPostBookmark[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId])
+  @@map("community_posts")
+}
+
+model CommunityComment {
+  id        String        @id @default(cuid()) @db.VarChar(30)
+  postId    String        @db.VarChar(30)
+  authorId  String        @db.VarChar(30)
+  content   String        @db.Text
+  createdAt DateTime      @default(now())
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@map("community_comments")
+}
+
+model CommunityPostLike {
+  postId    String        @db.VarChar(30)
+  userId    String        @db.VarChar(30)
+  createdAt DateTime      @default(now())
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@map("community_post_likes")
+}
+
+model CommunityPostBookmark {
+  postId    String        @db.VarChar(30)
+  userId    String        @db.VarChar(30)
+  createdAt DateTime      @default(now())
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@map("community_post_bookmarks")
+}
+
+model StudyReel {
+  id            String   @id @default(cuid()) @db.VarChar(30)
+  authorId      String   @db.VarChar(30)
+  subject       String   @db.VarChar(80)
+  title         String   @db.VarChar(160)
+  tip           String   @db.Text
+  durationLabel String   @default("30s read") @db.VarChar(32)
+  views         Int      @default(0)
+  createdAt     DateTime @default(now())
+  author        User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt(sort: Desc)])
+  @@map("study_reels")
+}
+
+model UserFollow {
+  followerId  String   @db.VarChar(30)
+  followingId String   @db.VarChar(30)
+  createdAt   DateTime @default(now())
+  follower    User     @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followingId])
+  @@map("user_follows")
+}
+
+model ChatThread {
+  id                 String        @id @default(cuid()) @db.VarChar(30)
+  ownerId            String        @db.VarChar(30)
+  participantName    String        @db.VarChar(120)
+  participantHandle  String        @db.VarChar(64)
+  participantBadge   String        @db.VarChar(80)
+  online             Boolean       @default(true)
+  isGroup            Boolean       @default(false)
+  lastMessagePreview String        @default("") @db.VarChar(255)
+  unreadCount        Int           @default(0) @db.SmallInt
+  updatedAt          DateTime      @updatedAt
+  createdAt          DateTime      @default(now())
+  owner              User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  messages           ChatMessage[]
+
+  @@index([ownerId, updatedAt(sort: Desc)])
+  @@map("chat_threads")
+}
+
+model ChatMessage {
+  id         String     @id @default(cuid()) @db.VarChar(30)
+  threadId   String     @db.VarChar(30)
+  senderId   String?    @db.VarChar(30)
+  senderName String     @db.VarChar(120)
+  content    String     @db.Text
+  createdAt  DateTime   @default(now())
+  thread     ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender     User?      @relation(fields: [senderId], references: [id], onDelete: SetNull)
+
+  @@index([threadId, createdAt])
+  @@map("chat_messages")
 }

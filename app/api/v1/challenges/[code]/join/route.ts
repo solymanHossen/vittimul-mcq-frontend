@@ -1,5 +1,7 @@
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
+import { prisma } from "@/lib/server/prisma"
+import { isMemoryTestMode } from "@/lib/server/hub-db"
 import { getPlatformState } from "@/lib/server/platform-store"
 import { apiError, apiSuccess } from "@/lib/server/response"
 
@@ -15,10 +17,40 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const { code } = await context.params
   const normalized = code.trim().toUpperCase()
-  const state = getPlatformState()
 
-  const challenge = state.challenges.find((c) => c.inviteCode === normalized)
-  if (!challenge) {
+  if (isMemoryTestMode()) {
+    const state = getPlatformState()
+    const challenge = state.challenges.find((c) => c.inviteCode === normalized)
+    if (!challenge) {
+      return apiError(
+        "Challenge room not found for that invite code.",
+        404,
+        "CHALLENGE_NOT_FOUND"
+      )
+    }
+    if (challenge.status !== "OPEN" || challenge.expiresAtMs <= Date.now()) {
+      return apiError(
+        "This challenge is closed or has expired.",
+        400,
+        "CHALLENGE_CLOSED"
+      )
+    }
+    if (!challenge.participantIds.includes(auth.user.id)) {
+      challenge.participantIds.push(auth.user.id)
+    }
+    return apiSuccess({ challenge }, "Joined challenge room.")
+  }
+
+  const dbChallenge = await prisma.friendChallenge.findUnique({
+    where: { inviteCode: normalized },
+    include: {
+      host: { select: { name: true, email: true } },
+      exam: { select: { title: true, latestVersion: true } },
+      participants: { select: { userId: true } },
+    },
+  })
+
+  if (!dbChallenge) {
     return apiError(
       "Challenge room not found for that invite code.",
       404,
@@ -26,7 +58,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
     )
   }
 
-  if (challenge.status !== "OPEN" || challenge.expiresAtMs <= Date.now()) {
+  if (
+    dbChallenge.status !== "OPEN" ||
+    dbChallenge.expiresAt.getTime() <= Date.now()
+  ) {
     return apiError(
       "This challenge is closed or has expired.",
       400,
@@ -34,9 +69,39 @@ export async function POST(request: NextRequest, context: RouteContext) {
     )
   }
 
-  if (!challenge.participantIds.includes(auth.user.id)) {
-    challenge.participantIds.push(auth.user.id)
-  }
+  await prisma.challengeParticipant.upsert({
+    where: {
+      challengeId_userId: {
+        challengeId: dbChallenge.id,
+        userId: auth.user.id,
+      },
+    },
+    create: { challengeId: dbChallenge.id, userId: auth.user.id },
+    update: {},
+  })
 
-  return apiSuccess({ challenge }, "Joined challenge room.")
+  return apiSuccess(
+    {
+      challenge: {
+        id: dbChallenge.id,
+        hostId: dbChallenge.hostId,
+        hostName: dbChallenge.host.name || dbChallenge.host.email,
+        examId: dbChallenge.examId,
+        examTitle: dbChallenge.exam.title,
+        examRevisionVersion: dbChallenge.exam.latestVersion,
+        inviteCode: dbChallenge.inviteCode,
+        status: dbChallenge.status,
+        expiresAtMs: dbChallenge.expiresAt.getTime(),
+        createdAtMs: dbChallenge.createdAt.getTime(),
+        participantIds: Array.from(
+          new Set([
+            ...dbChallenge.participants.map((p) => p.userId),
+            auth.user.id,
+          ])
+        ),
+        entries: [],
+      },
+    },
+    "Joined challenge room."
+  )
 }

@@ -270,7 +270,7 @@ export const db = {
         const state = await ensureMemory()
         return state.users.find((u) => u.phone === normalized) ?? null
       }
-      const user = await prisma.user.findUnique({ where: { phone: normalized } })
+      const user = await prisma.user.findFirst({ where: { phone: normalized } })
       return user ? mapPrismaUser(user) : null
     },
 
