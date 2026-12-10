@@ -3,8 +3,13 @@ import { z } from "zod"
 const SAFE_ID = /^[a-zA-Z0-9_-]{1,64}$/
 
 export const createCustomExamSchema = z.object({
-  mode: z.enum(["FIX_IT_CUSTOM", "MICRO_DRILL"]),
-  maxQuestions: z.number().int().min(1).max(25).default(6),
+  mode: z.enum(["FIX_IT_CUSTOM", "MICRO_DRILL", "CUSTOM_PRACTICE"]),
+  maxQuestions: z.number().int().min(1).max(100).default(6),
+  subjectId: z.string().regex(SAFE_ID).optional(),
+  topicId: z.string().regex(SAFE_ID).optional(),
+  difficulty: z.number().int().min(1).max(5).optional(),
+  title: z.string().trim().min(2).max(160).optional(),
+  durationMin: z.number().int().min(2).max(180).optional(),
 })
 
 export const startAttemptSchema = z.object({

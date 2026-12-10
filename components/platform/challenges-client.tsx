@@ -1,15 +1,24 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import api, { ApiError } from "@/lib/api"
 import { formatCentiMarks } from "@/lib/engine/scoring"
-import type { Exam, FriendChallenge } from "@/types/domain"
+import type {
+  BattleMatch,
+  Exam,
+  FriendChallenge,
+  QuestionOption,
+  Subject,
+  Topic,
+} from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Progress } from "@/components/ui/progress"
 import {
   Card,
   CardContent,
@@ -17,7 +26,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { ThumbsUp, Copy, Check } from "lucide-react"
+import { ThumbsUp, Copy, Check, Swords, Trophy, User, X } from "lucide-react"
 
 interface MnemonicItem {
   id: string
@@ -29,10 +38,40 @@ interface MnemonicItem {
   status: string
 }
 
-export function ChallengesClient() {
+interface ActiveBattleQuestion {
+  id: string
+  statement: string
+  explanation: string
+  options: QuestionOption[]
+}
+
+interface ActiveBattleState {
+  battleId: string
+  opponent: { name: string; handle: string }
+  subjectName: string
+  topicName: string
+  questions: ActiveBattleQuestion[]
+  currentIndex: number
+  userScore: number
+  opponentScore: number
+  selectedKey: string | null
+  finished: boolean
+  recordedMatch?: BattleMatch
+}
+
+interface ChallengesClientProps {
+  currentUserName?: string
+}
+
+export function ChallengesClient({
+  currentUserName = "You",
+}: ChallengesClientProps) {
   const [challenges, setChallenges] = useState<FriendChallenge[]>([])
   const [exams, setExams] = useState<Exam[]>([])
   const [mnemonics, setMnemonics] = useState<MnemonicItem[]>([])
+  const [matches, setMatches] = useState<BattleMatch[]>([])
+  const [subjects, setSubjects] = useState<Subject[]>([])
+  const [topics, setTopics] = useState<Topic[]>([])
   const [inviteCode, setInviteCode] = useState("")
   const [selectedExamId, setSelectedExamId] = useState("")
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
@@ -41,16 +80,31 @@ export function ChallengesClient() {
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
 
+  // Battle Matchmaking Modal State (Screenshots #10 & #11)
+  const [setupOpen, setSetupOpen] = useState(false)
+  const [battleSubjectId, setBattleSubjectId] = useState("")
+  const [battlePart, setBattlePart] = useState("All Parts")
+  const [battleTopicId, setBattleTopicId] = useState("")
+  const [battleQuestionCount, setBattleQuestionCount] = useState(15)
+  const [matching, setMatching] = useState(false)
+  const [activeBattle, setActiveBattle] = useState<ActiveBattleState | null>(
+    null
+  )
+
   const reload = async () => {
-    const [chRes, mnRes, exRes] = await Promise.all([
+    const [chRes, mnRes, exRes, batRes] = await Promise.all([
       api.get<{ challenges: FriendChallenge[] }>("/challenges"),
       api.get<{ mnemonics: MnemonicItem[] }>("/mnemonics"),
       api.get<{ exams: Exam[] }>("/exams"),
+      api
+        .get<{ matches: BattleMatch[] }>("/battles")
+        .catch(() => ({ data: { matches: [] as BattleMatch[] } })),
     ])
-    setChallenges(chRes.data.challenges)
-    setMnemonics(mnRes.data.mnemonics)
-    setExams(exRes.data.exams)
-    if (!selectedExamId && exRes.data.exams[0]) {
+    setChallenges(chRes.data.challenges ?? [])
+    setMnemonics(mnRes.data.mnemonics ?? [])
+    setExams(exRes.data.exams ?? [])
+    setMatches(batRes.data.matches ?? [])
+    if (!selectedExamId && exRes.data.exams?.[0]) {
       setSelectedExamId(exRes.data.exams[0].id)
     }
   }
@@ -59,16 +113,27 @@ export function ChallengesClient() {
     let active = true
     async function init() {
       try {
-        const [chRes, mnRes, exRes] = await Promise.all([
+        const [chRes, mnRes, exRes, batRes, curRes] = await Promise.all([
           api.get<{ challenges: FriendChallenge[] }>("/challenges"),
           api.get<{ mnemonics: MnemonicItem[] }>("/mnemonics"),
           api.get<{ exams: Exam[] }>("/exams"),
+          api
+            .get<{ matches: BattleMatch[] }>("/battles")
+            .catch(() => ({ data: { matches: [] as BattleMatch[] } })),
+          api
+            .get<{ subjects: Subject[]; topics: Topic[] }>("/curriculum")
+            .catch(() => ({
+              data: { subjects: [] as Subject[], topics: [] as Topic[] },
+            })),
         ])
         if (!active) return
-        setChallenges(chRes.data.challenges)
-        setMnemonics(mnRes.data.mnemonics)
-        setExams(exRes.data.exams)
-        if (exRes.data.exams[0]) setSelectedExamId(exRes.data.exams[0].id)
+        setChallenges(chRes.data.challenges ?? [])
+        setMnemonics(mnRes.data.mnemonics ?? [])
+        setExams(exRes.data.exams ?? [])
+        setMatches(batRes.data.matches ?? [])
+        setSubjects(curRes.data.subjects ?? [])
+        setTopics(curRes.data.topics ?? [])
+        if (exRes.data.exams?.[0]) setSelectedExamId(exRes.data.exams[0].id)
       } finally {
         if (active) setLoading(false)
       }
@@ -78,6 +143,112 @@ export function ChallengesClient() {
       active = false
     }
   }, [])
+
+  const filteredBattleTopics = useMemo(() => {
+    if (!battleSubjectId) return topics
+    return topics.filter((t) => t.subjectId === battleSubjectId)
+  }, [topics, battleSubjectId])
+
+  const startMatchmaking = async () => {
+    setMatching(true)
+    setError("")
+    try {
+      const { data } = await api.post<{
+        battleId: string
+        opponent: { name: string; handle: string }
+        subjectName: string
+        topicName: string
+        questions: ActiveBattleQuestion[]
+      }>("/battles", {
+        action: "START",
+        subjectId: battleSubjectId || undefined,
+        topicId: battleTopicId || undefined,
+        questionCount: battleQuestionCount,
+      })
+      setSetupOpen(false)
+      setActiveBattle({
+        battleId: data.battleId,
+        opponent: data.opponent,
+        subjectName: data.subjectName,
+        topicName: data.topicName,
+        questions: data.questions,
+        currentIndex: 0,
+        userScore: 0,
+        opponentScore: 0,
+        selectedKey: null,
+        finished: false,
+      })
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Unable to start matchmaking right now."
+      )
+    } finally {
+      setMatching(false)
+    }
+  }
+
+  const answerBattleQuestion = async (optionKey: string) => {
+    if (!activeBattle || activeBattle.selectedKey || activeBattle.finished) {
+      return
+    }
+    const q = activeBattle.questions[activeBattle.currentIndex]
+    if (!q) return
+
+    const correctOpt = q.options.find((o) => o.isCorrect)
+    const userGotIt = correctOpt?.optionKey === optionKey
+    const seed =
+      (q.id.charCodeAt(q.id.length - 1) ?? 1) +
+      (activeBattle.battleId.charCodeAt(activeBattle.battleId.length - 1) ?? 2) +
+      activeBattle.currentIndex
+    const opponentGotIt = seed % 3 !== 0
+
+    const nextUserScore = activeBattle.userScore + (userGotIt ? 1 : 0)
+    const nextOpponentScore =
+      activeBattle.opponentScore + (opponentGotIt ? 1 : 0)
+    const isLast = activeBattle.currentIndex >= activeBattle.questions.length - 1
+
+    setActiveBattle({
+      ...activeBattle,
+      selectedKey: optionKey,
+      userScore: nextUserScore,
+      opponentScore: nextOpponentScore,
+    })
+
+    if (isLast) {
+      try {
+        const { data } = await api.post<{ match: BattleMatch }>("/battles", {
+          action: "COMPLETE",
+          opponentName: activeBattle.opponent.name,
+          opponentHandle: activeBattle.opponent.handle,
+          subjectName: activeBattle.subjectName,
+          topicName: activeBattle.topicName,
+          questionCount: activeBattle.questions.length,
+          userScore: nextUserScore,
+          opponentScore: nextOpponentScore,
+        })
+        setActiveBattle((prev) =>
+          prev ? { ...prev, finished: true, recordedMatch: data.match } : null
+        )
+        setMatches((prev) => [data.match, ...prev])
+      } catch {
+        setActiveBattle((prev) => (prev ? { ...prev, finished: true } : null))
+      }
+    }
+  }
+
+  const nextBattleQuestion = () => {
+    setActiveBattle((prev) =>
+      prev
+        ? {
+            ...prev,
+            currentIndex: prev.currentIndex + 1,
+            selectedKey: null,
+          }
+        : null
+    )
+  }
 
   const createChallenge = async () => {
     if (!selectedExamId) return
@@ -134,8 +305,8 @@ export function ChallengesClient() {
   if (loading) {
     return (
       <div className="space-y-6" aria-label="Loading challenges">
-        <Skeleton className="h-44 w-full rounded-3xl" />
         <Skeleton className="h-56 w-full rounded-3xl" />
+        <Skeleton className="h-44 w-full rounded-3xl" />
       </div>
     )
   }
@@ -153,8 +324,234 @@ export function ChallengesClient() {
         </Alert>
       )}
 
+      {/* 1v1 Live Battle Arena Stage + Recent Matches (Screenshot #10) */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <Card className="rounded-3xl lg:col-span-8">
+          <CardContent className="p-6 sm:p-8">
+            {activeBattle ? (
+              activeBattle.finished ? (
+                <div className="space-y-6 py-4 text-center">
+                  <Badge variant="default" className="rounded-full px-4 py-1 text-xs">
+                    {activeBattle.userScore > activeBattle.opponentScore
+                      ? "VICTORY"
+                      : activeBattle.userScore < activeBattle.opponentScore
+                        ? "DEFEAT"
+                        : "DRAW"}
+                  </Badge>
+                  <h2 className="text-2xl font-bold tracking-tight">
+                    {activeBattle.userScore} — {activeBattle.opponentScore}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    {currentUserName} vs {activeBattle.opponent.name} ·{" "}
+                    {activeBattle.subjectName}
+                    {activeBattle.recordedMatch
+                      ? ` · +${activeBattle.recordedMatch.xpEarned} XP earned`
+                      : ""}
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-3">
+                    <Button
+                      className="rounded-full"
+                      onClick={() => {
+                        setActiveBattle(null)
+                        setSetupOpen(true)
+                      }}
+                    >
+                      Play Again
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="rounded-full"
+                      onClick={() => setActiveBattle(null)}
+                    >
+                      Back to Arena
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                /* Live 1v1 Question Duel */
+                (() => {
+                  const q = activeBattle.questions[activeBattle.currentIndex]
+                  if (!q) return null
+                  const progressPct = Math.round(
+                    ((activeBattle.currentIndex + 1) /
+                      activeBattle.questions.length) *
+                      100
+                  )
+                  return (
+                    <div className="space-y-5">
+                      <div className="flex items-center justify-between gap-4 rounded-2xl bg-secondary/50 px-4 py-3 text-sm">
+                        <div>
+                          <p className="font-semibold text-foreground">
+                            {currentUserName}
+                          </p>
+                          <p className="font-mono text-xs text-muted-foreground">
+                            Score: {activeBattle.userScore}
+                          </p>
+                        </div>
+                        <Badge variant="outline" className="rounded-full font-mono">
+                          Q{activeBattle.currentIndex + 1}/
+                          {activeBattle.questions.length}
+                        </Badge>
+                        <div className="text-right">
+                          <p className="font-semibold text-foreground">
+                            {activeBattle.opponent.name}
+                          </p>
+                          <p className="font-mono text-xs text-muted-foreground">
+                            Score: {activeBattle.opponentScore}
+                          </p>
+                        </div>
+                      </div>
+
+                      <Progress value={progressPct} label="Battle progress" />
+
+                      <p className="text-base font-semibold leading-relaxed text-foreground">
+                        {q.statement}
+                      </p>
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        {q.options.map((opt) => {
+                          const isSelected =
+                            activeBattle.selectedKey === opt.optionKey
+                          const revealed = Boolean(activeBattle.selectedKey)
+                          return (
+                            <button
+                              key={opt.optionKey}
+                              type="button"
+                              disabled={revealed}
+                              onClick={() =>
+                                void answerBattleQuestion(opt.optionKey)
+                              }
+                              className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-left text-sm transition-colors ${
+                                revealed && opt.isCorrect
+                                  ? "border-primary bg-primary text-primary-foreground font-medium"
+                                  : isSelected
+                                    ? "border-destructive bg-destructive/10 text-foreground"
+                                    : "border-border bg-secondary/40 hover:bg-secondary"
+                              }`}
+                            >
+                              <span className="font-mono text-xs font-bold">
+                                {opt.optionKey}.
+                              </span>
+                              <span>{opt.label}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+
+                      {activeBattle.selectedKey && (
+                        <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-border bg-secondary/40 p-4 sm:flex-row sm:items-center">
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            {q.explanation}
+                          </p>
+                          <Button
+                            size="sm"
+                            className="shrink-0 rounded-full"
+                            onClick={nextBattleQuestion}
+                          >
+                            Next Question
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })()
+              )
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-7 py-6 text-center">
+                <div className="flex items-center gap-8 sm:gap-12">
+                  <div className="flex flex-col items-center gap-2">
+                    <span className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-border bg-primary text-xl font-bold text-primary-foreground">
+                      {currentUserName.slice(0, 2).toUpperCase()}
+                    </span>
+                    <span className="text-sm font-semibold text-foreground">
+                      {currentUserName}
+                    </span>
+                  </div>
+
+                  <span className="text-2xl font-black tracking-tight text-foreground">
+                    VS
+                  </span>
+
+                  <div className="flex flex-col items-center gap-2">
+                    <span className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-dashed border-muted-foreground/50 bg-secondary/40 text-muted-foreground">
+                      <User className="h-8 w-8" />
+                    </span>
+                    <span className="text-sm font-semibold text-muted-foreground">
+                      Unknown
+                    </span>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  size="lg"
+                  className="h-12 rounded-full px-10 font-semibold"
+                  onClick={() => setSetupOpen(true)}
+                >
+                  <Swords className="h-4 w-4" />
+                  Start Matchmaking
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Recent Matches Card */}
+        <Card className="rounded-3xl lg:col-span-4">
+          <CardHeader>
+            <CardTitle className="text-base font-semibold">
+              Recent Matches
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Your latest 1v1 arena outcomes
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {matches.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-8 text-center">
+                <Trophy className="mb-2 h-6 w-6 text-muted-foreground" />
+                <p className="text-sm font-medium text-foreground">
+                  No recent matches
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Start matchmaking to battle!
+                </p>
+              </div>
+            ) : (
+              matches.slice(0, 5).map((m) => (
+                <div
+                  key={m.id}
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-secondary/40 px-3.5 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-foreground">
+                      vs {m.opponentName}
+                    </p>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {m.subjectName} · {m.userScore}-{m.opponentScore}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Badge
+                      variant={m.outcome === "WIN" ? "default" : "outline"}
+                      className="rounded-full text-[10px]"
+                    >
+                      {m.outcome}
+                    </Badge>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      +{m.xpEarned}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Friend Challenge Rooms (Preserves Existing Invite Code System) */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <Card>
+        <Card className="rounded-3xl">
           <CardHeader>
             <CardTitle>Join by Invite Code</CardTitle>
             <CardDescription>
@@ -165,19 +562,20 @@ export function ChallengesClient() {
             <Input
               placeholder="e.g. BCS47LIVE"
               aria-label="Challenge invite code"
+              className="rounded-full"
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value)}
             />
             <Button
               onClick={() => void joinChallenge()}
-              className="w-full sm:w-auto"
+              className="w-full rounded-full sm:w-auto"
             >
               Join Room
             </Button>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-3xl">
           <CardHeader>
             <CardTitle>Create Challenge Room</CardTitle>
             <CardDescription>
@@ -189,7 +587,7 @@ export function ChallengesClient() {
               aria-label="Select exam for challenge"
               value={selectedExamId}
               onChange={(e) => setSelectedExamId(e.target.value)}
-              className="h-11 w-full min-w-0 flex-1 rounded-xl border border-input bg-background px-4 pr-9 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+              className="h-11 w-full min-w-0 flex-1 rounded-full border border-input bg-background px-4 pr-9 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
             >
               {exams.map((exam) => (
                 <option key={exam.id} value={exam.id}>
@@ -200,7 +598,7 @@ export function ChallengesClient() {
             <Button
               onClick={() => void createChallenge()}
               disabled={creating || !selectedExamId}
-              className="w-full sm:w-auto"
+              className="w-full rounded-full sm:w-auto"
             >
               {creating ? "Creating..." : "Create"}
             </Button>
@@ -208,64 +606,73 @@ export function ChallengesClient() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        {challenges.map((c) => (
-          <Card key={c.id}>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Badge variant="default" className="font-mono">
-                    {c.inviteCode}
-                  </Badge>
-                  <button
-                    type="button"
-                    onClick={() => void copyCode(c.inviteCode)}
-                    aria-label={`Copy invite code ${c.inviteCode}`}
-                    className="rounded-full p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"
+      {challenges.length > 0 && (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          {challenges.map((c) => (
+            <Card key={c.id} className="rounded-3xl">
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="default" className="rounded-full font-mono">
+                      {c.inviteCode}
+                    </Badge>
+                    <button
+                      type="button"
+                      onClick={() => void copyCode(c.inviteCode)}
+                      aria-label={`Copy invite code ${c.inviteCode}`}
+                      className="rounded-full p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    >
+                      {copiedCode === c.inviteCode ? (
+                        <Check className="h-4 w-4 text-foreground" />
+                      ) : (
+                        <Copy className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                  <Badge
+                    variant={c.status === "OPEN" ? "secondary" : "outline"}
+                    className="rounded-full"
                   >
-                    {copiedCode === c.inviteCode ? (
-                      <Check className="h-4 w-4 text-foreground" />
-                    ) : (
-                      <Copy className="h-4 w-4" />
-                    )}
-                  </button>
+                    {c.status}
+                  </Badge>
                 </div>
-                <Badge variant={c.status === "OPEN" ? "secondary" : "outline"}>
-                  {c.status}
-                </Badge>
-              </div>
-              <CardTitle className="pt-2">{c.examTitle}</CardTitle>
-              <CardDescription>
-                Host: {c.hostName} · {c.entries.length} submitted
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {c.entries.slice(0, 3).map((e, idx) => (
-                <div
-                  key={e.userId}
-                  className="flex items-center justify-between rounded-xl bg-secondary/60 px-4 py-2.5 text-sm"
-                >
-                  <span className="font-medium">
-                    #{idx + 1} {e.displayName}
-                  </span>
-                  <span className="font-mono font-semibold text-foreground">
-                    {formatCentiMarks(e.finalScoreCenti)} pts
-                  </span>
-                </div>
-              ))}
-              {c.status === "OPEN" && (
-                <Link href={`/exams/${c.examId}?challengeId=${c.id}`} className="block pt-2">
-                  <Button size="lg" className="w-full">
-                    Compete Now
-                  </Button>
-                </Link>
-              )}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+                <CardTitle className="pt-2">{c.examTitle}</CardTitle>
+                <CardDescription>
+                  Host: {c.hostName} · {c.entries.length} submitted
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {c.entries.slice(0, 3).map((e, idx) => (
+                  <div
+                    key={e.userId}
+                    className="flex items-center justify-between rounded-xl bg-secondary/60 px-4 py-2.5 text-sm"
+                  >
+                    <span className="font-medium">
+                      #{idx + 1} {e.displayName}
+                    </span>
+                    <span className="font-mono font-semibold text-foreground">
+                      {formatCentiMarks(e.finalScoreCenti)} pts
+                    </span>
+                  </div>
+                ))}
+                {c.status === "OPEN" && (
+                  <Link
+                    href={`/exams/${c.examId}?challengeId=${c.id}`}
+                    className="block pt-2"
+                  >
+                    <Button size="lg" className="w-full rounded-full">
+                      Compete Now
+                    </Button>
+                  </Link>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
 
-      <Card>
+      {/* Community Mnemonics Vault */}
+      <Card className="rounded-3xl">
         <CardHeader>
           <CardTitle>Community Mnemonics</CardTitle>
           <CardDescription>
@@ -291,7 +698,7 @@ export function ChallengesClient() {
                 variant={m.upvotedByMe ? "default" : "outline"}
                 aria-label={`Upvote mnemonic by ${m.authorName}`}
                 onClick={() => void toggleVote(m.id)}
-                className="shrink-0"
+                className="shrink-0 rounded-full"
               >
                 <ThumbsUp className="h-4 w-4" />
                 {m.upvotesCount}
@@ -300,6 +707,145 @@ export function ChallengesClient() {
           ))}
         </CardContent>
       </Card>
+
+      {/* Battle Configuration Modal (Screenshot #11 Business Logic) */}
+      {setupOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Matchmaking setup"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
+        >
+          <div className="relative w-full max-w-md rounded-3xl border border-border bg-card p-7 shadow-xl">
+            <button
+              type="button"
+              aria-label="Close matchmaking modal"
+              onClick={() => setSetupOpen(false)}
+              className="absolute top-5 right-5 rounded-full p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="mb-6 flex items-center justify-center gap-6 pt-1">
+              <div className="flex flex-col items-center gap-1.5">
+                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary text-base font-bold text-primary-foreground">
+                  {currentUserName.slice(0, 2).toUpperCase()}
+                </span>
+                <span className="text-xs font-semibold text-foreground">
+                  {currentUserName}
+                </span>
+              </div>
+              <span className="text-xl font-black text-foreground">VS</span>
+              <div className="flex flex-col items-center gap-1.5">
+                <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-dashed border-muted-foreground/50 bg-secondary/40 text-muted-foreground">
+                  <User className="h-6 w-6" />
+                </span>
+                <span className="text-xs font-semibold text-muted-foreground">
+                  Unknown
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="battle-subject" className="text-xs">
+                    Subject Selection
+                  </Label>
+                  <select
+                    id="battle-subject"
+                    value={battleSubjectId}
+                    onChange={(e) => {
+                      setBattleSubjectId(e.target.value)
+                      setBattleTopicId("")
+                    }}
+                    className="h-11 w-full rounded-full border border-input bg-background px-3.5 text-xs text-foreground"
+                  >
+                    <option value="">All Subjects</option>
+                    {subjects.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="battle-part" className="text-xs">
+                    Subject Part
+                  </Label>
+                  <select
+                    id="battle-part"
+                    value={battlePart}
+                    onChange={(e) => setBattlePart(e.target.value)}
+                    className="h-11 w-full rounded-full border border-input bg-background px-3.5 text-xs text-foreground"
+                  >
+                    <option value="All Parts">All Parts</option>
+                    <option value="1st Paper">1st Paper</option>
+                    <option value="2nd Paper">2nd Paper</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="battle-topic" className="text-xs">
+                  Chapter / Topic
+                </Label>
+                <select
+                  id="battle-topic"
+                  value={battleTopicId}
+                  onChange={(e) => setBattleTopicId(e.target.value)}
+                  className="h-11 w-full rounded-full border border-input bg-background px-3.5 text-xs text-foreground"
+                >
+                  <option value="">All Chapters</option>
+                  {filteredBattleTopics.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between text-xs">
+                  <Label htmlFor="battle-q-count" className="text-xs">
+                    Number of Questions
+                  </Label>
+                  <span className="font-mono text-base font-bold text-foreground">
+                    {battleQuestionCount}
+                  </span>
+                </div>
+                <input
+                  id="battle-q-count"
+                  type="range"
+                  min={5}
+                  max={100}
+                  step={5}
+                  value={battleQuestionCount}
+                  onChange={(e) =>
+                    setBattleQuestionCount(Number(e.target.value))
+                  }
+                  className="w-full accent-primary"
+                />
+                <div className="flex justify-between text-[11px] text-muted-foreground">
+                  <span>5</span>
+                  <span>100</span>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                size="lg"
+                className="mt-2 h-12 w-full rounded-full font-semibold"
+                disabled={matching}
+                onClick={() => void startMatchmaking()}
+              >
+                {matching ? "Finding Opponent..." : "Start Matchmaking"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -271,3 +271,151 @@ export interface QuestionReport {
   createdAtMs: number
   resolvedAtMs?: number | null
 }
+
+export interface QuestionBankPaper {
+  id: string
+  folderId: string
+  title: string
+  subtitle: string
+  unitCode: string
+  year: string
+  questionCount: number
+  durationMin: number
+  sourceTag: string
+  subjectIds: string[]
+}
+
+export interface QuestionBankFolder {
+  id: string
+  name: string
+  shortCode: string
+  category: "ADMISSION" | "BCS" | "MEDICAL" | "BANK"
+  subtitle: string
+  paperCount: number
+  totalQuestions: number
+  papers: QuestionBankPaper[]
+}
+
+export interface BattleMatch {
+  id: string
+  userId: string
+  userName: string
+  opponentName: string
+  opponentHandle: string
+  subjectName: string
+  topicName: string
+  questionCount: number
+  userScore: number
+  opponentScore: number
+  outcome: "WIN" | "LOSS" | "DRAW"
+  xpEarned: number
+  playedAtMs: number
+}
+
+export interface AiTutorMessage {
+  id: string
+  role: "user" | "assistant"
+  content: string
+  createdAtMs: number
+  relatedTopic?: string
+}
+
+export interface AiTutorSession {
+  id: string
+  userId: string
+  title: string
+  messages: AiTutorMessage[]
+  createdAtMs: number
+  updatedAtMs: number
+}
+
+export interface CommunityComment {
+  id: string
+  authorId: string
+  authorName: string
+  content: string
+  createdAtMs: number
+}
+
+export interface CommunityPost {
+  id: string
+  authorId: string
+  authorName: string
+  authorHandle: string
+  authorBadge: string
+  content: string
+  tags: string[]
+  likedBy: string[]
+  bookmarkedBy: string[]
+  comments: CommunityComment[]
+  createdAtMs: number
+}
+
+export interface StudyReel {
+  id: string
+  authorName: string
+  subject: string
+  title: string
+  tip: string
+  durationLabel: string
+  views: number
+  createdAtMs: number
+}
+
+export interface RisingStar {
+  id: string
+  name: string
+  handle: string
+  badge: string
+  points: number
+  track: string
+}
+
+export interface ChatMessage {
+  id: string
+  senderId: string
+  senderName: string
+  content: string
+  createdAtMs: number
+}
+
+export interface ChatThread {
+  id: string
+  participantName: string
+  participantHandle: string
+  participantBadge: string
+  online: boolean
+  isGroup?: boolean
+  lastMessagePreview: string
+  unreadCount: number
+  messages: ChatMessage[]
+}
+
+export interface LeaderboardEntry {
+  userId: string
+  name: string
+  handle: string
+  track: string
+  points: number
+  accuracy: number
+  examsTaken: number
+  battlesWon: number
+  streakDays: number
+}
+
+export interface DailyOutputPoint {
+  dayLabel: string
+  dateIso: string
+  questionsSolved: number
+  accuracy: number
+  minutesStudied: number
+}
+
+export interface WorkspaceNotification {
+  id: string
+  title: string
+  body: string
+  href: string
+  read: boolean
+  createdAtMs: number
+}

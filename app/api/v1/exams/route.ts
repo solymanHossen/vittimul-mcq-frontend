@@ -60,15 +60,51 @@ export async function POST(request: NextRequest) {
   const progressMap = getUserProgressMap(auth.user.id)
   const published = state.questions.filter((q) => q.status === "PUBLISHED")
 
-  const questionIds =
-    parsed.data.mode === "FIX_IT_CUSTOM"
-      ? selectFixItQuestionIds(progressMap, published, parsed.data.maxQuestions)
-      : selectDueMicroDrillIds(
-          progressMap,
-          published,
-          Date.now(),
-          parsed.data.maxQuestions
-        )
+  let questionIds: string[] = []
+  let title = ""
+  let examType: Exam["type"] = "PRACTICE"
+
+  if (parsed.data.mode === "CUSTOM_PRACTICE") {
+    let pool = published
+    if (parsed.data.topicId) {
+      const byTopic = pool.filter((q) => q.topicId === parsed.data.topicId)
+      if (byTopic.length > 0) pool = byTopic
+    } else if (parsed.data.subjectId) {
+      const topicIds = new Set(
+        state.topics
+          .filter((t) => t.subjectId === parsed.data.subjectId)
+          .map((t) => t.id)
+      )
+      const bySubject = pool.filter((q) => topicIds.has(q.topicId))
+      if (bySubject.length > 0) pool = bySubject
+    }
+    if (parsed.data.difficulty) {
+      const byDiff = pool.filter((q) => q.difficulty === parsed.data.difficulty)
+      if (byDiff.length > 0) pool = byDiff
+    }
+    questionIds = pool.slice(0, parsed.data.maxQuestions).map((q) => q.id)
+    title =
+      parsed.data.title ??
+      `Custom Practice Session (${questionIds.length} Qs)`
+    examType = "PRACTICE"
+  } else if (parsed.data.mode === "FIX_IT_CUSTOM") {
+    questionIds = selectFixItQuestionIds(
+      progressMap,
+      published,
+      parsed.data.maxQuestions
+    )
+    title = `Fix-It Weak-Area Drill (${questionIds.length} Qs)`
+    examType = "FIX_IT_CUSTOM"
+  } else {
+    questionIds = selectDueMicroDrillIds(
+      progressMap,
+      published,
+      Date.now(),
+      parsed.data.maxQuestions
+    )
+    title = `FSRS Due Micro-Drill (${questionIds.length} Qs)`
+    examType = "MICRO_DRILL"
+  }
 
   if (questionIds.length === 0) {
     return apiError("No published questions available.", 400, "NO_QUESTIONS")
@@ -76,18 +112,15 @@ export async function POST(request: NextRequest) {
 
   const exam: Exam = {
     id: `exam_${randomUUID().slice(0, 12)}`,
-    title:
-      parsed.data.mode === "FIX_IT_CUSTOM"
-        ? `Fix-It Weak-Area Drill (${questionIds.length} Qs)`
-        : `FSRS Due Micro-Drill (${questionIds.length} Qs)`,
+    title,
     slug: null,
-    type: parsed.data.mode,
+    type: examType,
     targetTrack: "BCS",
     visibility: "PRIVATE",
     ownerId: auth.user.id,
     status: "PUBLISHED",
     latestVersion: 1,
-    durationMin: Math.max(5, questionIds.length * 2),
+    durationMin: parsed.data.durationMin ?? Math.max(5, questionIds.length * 2),
     marksPerCorrectCenti: 100,
     negativeMarkCenti: 50,
     shuffleQuestions: true,
