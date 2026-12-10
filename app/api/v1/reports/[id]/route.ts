@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
-import { getPlatformState } from "@/lib/server/platform-store"
+import { adminDb } from "@/lib/server/admin-db"
 import { resolveReportSchema } from "@/lib/validators/platform"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
@@ -40,21 +40,6 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     )
   }
 
-  const { id } = await context.params
-  const state = getPlatformState()
-  const report = state.reports.find((r) => r.id === id)
-  if (!report) {
-    return apiError("Report not found.", 404, "REPORT_NOT_FOUND")
-  }
-
-  if (report.status !== "PENDING") {
-    return apiError(
-      "This report is already in a terminal state.",
-      409,
-      "REPORT_ALREADY_RESOLVED"
-    )
-  }
-
   const body = await parseJsonBody(request)
   if (!body.ok) {
     return apiError("Invalid JSON request body", 400, "INVALID_JSON")
@@ -65,10 +50,11 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     return apiValidationError(parsed.error)
   }
 
-  report.status = parsed.data.status
-  report.resolutionNote = parsed.data.resolutionNote
-  report.resolvedById = auth.user.id
-  report.resolvedAtMs = Date.now()
+  const { id } = await context.params
+  const res = await adminDb.reports.resolve(id, auth.user.id, parsed.data)
+  if (!res.ok) {
+    return apiError(res.message, res.status, res.code)
+  }
 
-  return apiSuccess({ report }, "Report updated.")
+  return apiSuccess({ report: res.report }, "Report updated.")
 }

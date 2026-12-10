@@ -34,7 +34,7 @@ import {
 import api from "@/lib/api"
 import { cn } from "@/lib/utils"
 import type { SafeUser } from "@/types/auth"
-import type { WorkspaceNotification } from "@/types/domain"
+import type { ExamCategory, WorkspaceNotification } from "@/types/domain"
 import {
   LayoutDashboard,
   BookOpen,
@@ -84,16 +84,6 @@ function getTrackSnapshot(): string {
   }
 }
 
-const TRACK_OPTIONS = [
-  "BCS",
-  "DU Science",
-  "DU Arts",
-  "DU Commerce",
-  "Medical",
-  "Bank",
-  "NTRCA",
-] as const
-
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/study-materials": "Study Materials",
@@ -126,6 +116,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   const [notifOpen, setNotifOpen] = useState(false)
   const [xp, setXp] = useState<number>(0)
   const [streakDays, setStreakDays] = useState<number>(1)
+  const [categories, setCategories] = useState<ExamCategory[]>([])
   const [notifications, setNotifications] = useState<WorkspaceNotification[]>(
     []
   )
@@ -146,26 +137,42 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
     let active = true
     async function loadHeaderMetrics() {
       try {
-        const res = await api.get<{
-          xp: number
-          streakDays: number
-          notifications: WorkspaceNotification[]
-        }>("/workspace/summary")
-        if (!active || !res.data) return
-        if (typeof res.data.xp === "number") setXp(res.data.xp)
-        if (typeof res.data.streakDays === "number") {
-          setStreakDays(res.data.streakDays)
+        const [summaryRes, catRes] = await Promise.all([
+          api.get<{
+            xp: number
+            streakDays: number
+            notifications: WorkspaceNotification[]
+          }>("/workspace/summary"),
+          api.get<{ categories: ExamCategory[] }>("/categories"),
+        ])
+        if (!active) return
+        if (summaryRes.data) {
+          if (typeof summaryRes.data.xp === "number") setXp(summaryRes.data.xp)
+          if (typeof summaryRes.data.streakDays === "number") {
+            setStreakDays(summaryRes.data.streakDays)
+          }
+          if (Array.isArray(summaryRes.data.notifications)) {
+            setNotifications(summaryRes.data.notifications)
+          }
         }
-        if (Array.isArray(res.data.notifications)) {
-          setNotifications(res.data.notifications)
+        if (Array.isArray(catRes.data?.categories)) {
+          setCategories(catRes.data.categories)
         }
       } catch {
         // non-blocking header load
       }
     }
     void loadHeaderMetrics()
+    const onCategoriesUpdated = () => {
+      void loadHeaderMetrics()
+    }
+    window.addEventListener("vittimul:categories-updated", onCategoriesUpdated)
     return () => {
       active = false
+      window.removeEventListener(
+        "vittimul:categories-updated",
+        onCategoriesUpdated
+      )
     }
   }, [pathname])
 
@@ -388,22 +395,31 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   <ChevronDown className="size-3.5 text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuContent align="end" className="w-52">
                 <DropdownMenuLabel className="text-xs">
-                  Target Track
+                  Exam Category / Track
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                  {TRACK_OPTIONS.map((track) => (
-                    <DropdownMenuItem
-                      key={track}
-                      onClick={() => handleTrackChange(track)}
-                      className="flex items-center justify-between text-xs"
-                    >
-                      <span>{track}</span>
-                      {selectedTrack === track && <Check className="size-3.5" />}
+                  {categories.length === 0 ? (
+                    <DropdownMenuItem disabled className="text-xs">
+                      Loading categories...
                     </DropdownMenuItem>
-                  ))}
+                  ) : (
+                    categories.map((cat) => (
+                      <DropdownMenuItem
+                        key={cat.id}
+                        onClick={() => handleTrackChange(cat.name)}
+                        className="flex items-center justify-between text-xs"
+                      >
+                        <span className="truncate">{cat.name}</span>
+                        {(selectedTrack === cat.name ||
+                          selectedTrack === cat.code) && (
+                          <Check className="size-3.5 shrink-0" />
+                        )}
+                      </DropdownMenuItem>
+                    ))
+                  )}
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>

@@ -113,12 +113,27 @@ export interface Question {
   }
 }
 
+export interface ExamCategory {
+  id: string
+  name: string
+  slug: string
+  code: string
+  description: string
+  order: number
+  isActive: boolean
+  folderCount?: number
+  examCount?: number
+}
+
 export interface Exam {
   id: string
   title: string
   slug?: string | null
   type: ExamType
   targetTrack: TargetTrack
+  categoryId?: string | null
+  categoryCode?: string
+  categoryName?: string
   visibility: ExamVisibility
   ownerId?: string | null
   status: ContentStatus
@@ -128,6 +143,8 @@ export interface Exam {
   negativeMarkCenti: number
   shuffleQuestions: boolean
   shuffleOptions: boolean
+  startsAtMs?: number | null
+  endsAtMs?: number | null
   questionIds: string[]
 }
 
@@ -297,10 +314,12 @@ export interface QuestionBankBreadcrumb {
 export interface QuestionBankFolder {
   id: string
   parentId?: string | null
+  categoryId?: string | null
+  categoryName?: string
   slug?: string
   name: string
   shortCode: string
-  category: "ADMISSION" | "BCS" | "MEDICAL" | "BANK" | "ENGINEERING"
+  category: string
   subtitle: string
   path?: string
   depth?: number

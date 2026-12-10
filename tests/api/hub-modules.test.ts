@@ -9,6 +9,16 @@ import {
   GET as questionBankGet,
   POST as questionBankPost,
 } from "@/app/api/v1/question-bank/route"
+import { GET as publicCategoriesGet } from "@/app/api/v1/categories/route"
+import {
+  GET as adminCategoriesGet,
+  POST as adminCategoriesPost,
+} from "@/app/api/v1/admin/categories/route"
+import {
+  PATCH as adminCategoryPatch,
+  DELETE as adminCategoryDelete,
+} from "@/app/api/v1/admin/categories/[id]/route"
+import { POST as adminQbPost } from "@/app/api/v1/admin/question-bank/route"
 import { GET as battlesGet, POST as battlesPost } from "@/app/api/v1/battles/route"
 import { GET as aiTutorGet, POST as aiTutorPost } from "@/app/api/v1/ai-tutor/route"
 import {
@@ -178,6 +188,111 @@ describe("Unified Hub Modules & Mobile OTP API Suite", () => {
     expect((await ensure1.json()).data.examId).toBe(
       (await ensure2.json()).data.examId
     )
+  })
+
+  it("manages 100% dynamic categories via Admin API and links nested Question Bank folders to newly created categories", async () => {
+    const adminToken = await loginAs("admin@vittimul.com", "Admin123!")
+
+    // Student cannot create categories (403)
+    const studentBlocked = await adminCategoriesPost(
+      new NextRequest("http://localhost:3006/api/v1/admin/categories", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ name: "Unauthorized Cat", code: "NOPE" }),
+      })
+    )
+    expect(studentBlocked.status).toBe(403)
+
+    // Admin creates a brand-new dynamic category (not in any hardcoded enum!)
+    const createdRes = await adminCategoriesPost(
+      new NextRequest("http://localhost:3006/api/v1/admin/categories", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          name: "HSC Science Board",
+          code: "HSC_SCI",
+          description: "Dynamic HSC board prep category",
+        }),
+      })
+    )
+    expect(createdRes.status).toBe(201)
+    const createdCat = (await createdRes.json()).data.category
+    expect(createdCat.code).toBe("HSC_SCI")
+
+    // Public dynamic categories endpoint immediately exposes the new category
+    const pubRes = await publicCategoriesGet()
+    expect(pubRes.status).toBe(200)
+    const pubCats = (await pubRes.json()).data.categories as Array<{
+      id: string
+      code: string
+    }>
+    expect(pubCats.some((c) => c.id === createdCat.id && c.code === "HSC_SCI")).toBe(true)
+
+    // Admin creates a Question Bank folder under the newly created dynamic category
+    const folderRes = await adminQbPost(
+      new NextRequest("http://localhost:3006/api/v1/admin/question-bank", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          entity: "FOLDER",
+          name: "Dhaka Board HSC",
+          shortCode: "DHB-HSC",
+          subtitle: "Board past papers",
+          categoryId: createdCat.id,
+          parentId: null,
+        }),
+      })
+    )
+    expect(folderRes.status).toBe(201)
+    expect((await folderRes.json()).data.folder.category).toBe("HSC_SCI")
+
+    // Admin updates and deletes the dynamic category cleanly
+    const patchRes = await adminCategoryPatch(
+      new NextRequest(
+        `http://localhost:3006/api/v1/admin/categories/${createdCat.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify({ name: "HSC Science & Math" }),
+        }
+      ),
+      { params: Promise.resolve({ id: createdCat.id }) }
+    )
+    expect(patchRes.status).toBe(200)
+    expect((await patchRes.json()).data.category.name).toBe(
+      "HSC Science & Math"
+    )
+
+    const listRes = await adminCategoriesGet(
+      new NextRequest("http://localhost:3006/api/v1/admin/categories", {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      })
+    )
+    expect(listRes.status).toBe(200)
+
+    const delRes = await adminCategoryDelete(
+      new NextRequest(
+        `http://localhost:3006/api/v1/admin/categories/${createdCat.id}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${adminToken}` },
+        }
+      ),
+      { params: Promise.resolve({ id: createdCat.id }) }
+    )
+    expect(delRes.status).toBe(200)
   })
 
   it("supports Battle Arena matchmaking, AI Tutor chat, Community, Messages, Leaderboard & Summary", async () => {

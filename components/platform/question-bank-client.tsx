@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import api, { ApiError } from "@/lib/api"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import type {
+  ExamCategory,
   QuestionBankBreadcrumb,
   QuestionBankFolder,
   QuestionBankFolderView,
@@ -58,6 +59,8 @@ export function QuestionBankClient({
 }: QuestionBankClientProps) {
   const router = useRouter()
   const [folders, setFolders] = useState<QuestionBankFolder[]>([])
+  const [categories, setCategories] = useState<ExamCategory[]>([])
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL")
   const [folderView, setFolderView] = useState<QuestionBankFolderView | null>(
     null
   )
@@ -92,12 +95,14 @@ export function QuestionBankClient({
           setFolderView(res.data.folderView ?? null)
           setFolders(res.data.folders ?? [])
         } else {
-          const res = await api.get<{ folders: QuestionBankFolder[] }>(
-            "/question-bank"
-          )
+          const [res, catRes] = await Promise.all([
+            api.get<{ folders: QuestionBankFolder[] }>("/question-bank"),
+            api.get<{ categories: ExamCategory[] }>("/categories"),
+          ])
           if (!active) return
           setFolderView(null)
           setFolders(res.data.folders ?? [])
+          setCategories(catRes.data.categories ?? [])
         }
       } catch (err) {
         if (active) {
@@ -156,14 +161,21 @@ export function QuestionBankClient({
 
   const filteredRootFolders = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return folders
-    return folders.filter(
-      (f) =>
+    return folders.filter((f) => {
+      const catMatch =
+        selectedCategory === "ALL" ||
+        f.categoryId === selectedCategory ||
+        f.category === selectedCategory
+      if (!catMatch) return false
+      if (!q) return true
+      return (
         f.name.toLowerCase().includes(q) ||
         f.shortCode.toLowerCase().includes(q) ||
-        f.subtitle.toLowerCase().includes(q)
-    )
-  }, [folders, search])
+        f.subtitle.toLowerCase().includes(q) ||
+        (f.categoryName ?? "").toLowerCase().includes(q)
+      )
+    })
+  }, [folders, search, selectedCategory])
 
   const filteredChildFolders = useMemo(() => {
     if (!folderView) return []
@@ -787,6 +799,40 @@ export function QuestionBankClient({
         </div>
       </div>
 
+      {categories.length > 0 && (
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Filter question banks by dynamic category"
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant={selectedCategory === "ALL" ? "default" : "outline"}
+            className="h-8 rounded-full px-3.5 text-xs"
+            onClick={() => setSelectedCategory("ALL")}
+          >
+            All Categories
+          </Button>
+          {categories.map((cat) => (
+            <Button
+              key={cat.id}
+              type="button"
+              size="sm"
+              variant={
+                selectedCategory === cat.id || selectedCategory === cat.code
+                  ? "default"
+                  : "outline"
+              }
+              className="h-8 rounded-full px-3.5 text-xs"
+              onClick={() => setSelectedCategory(cat.id)}
+            >
+              {cat.name}
+            </Button>
+          ))}
+        </div>
+      )}
+
       {filteredRootFolders.length === 0 ? (
         <EmptyState
           icon={<Database className="size-6" />}
@@ -831,6 +877,14 @@ export function QuestionBankClient({
                   {folder.subtitle}
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                  {folder.categoryName && (
+                    <Badge
+                      variant="secondary"
+                      className="rounded-full text-[10px]"
+                    >
+                      {folder.categoryName}
+                    </Badge>
+                  )}
                   {(folder.childFolderCount ?? 0) > 0 && (
                     <Badge
                       variant="secondary"
@@ -841,9 +895,6 @@ export function QuestionBankClient({
                   )}
                   <Badge variant="outline" className="rounded-full text-[10px]">
                     {folder.paperCount} sets
-                  </Badge>
-                  <Badge variant="outline" className="rounded-full text-[10px]">
-                    {folder.totalQuestions}+ Qs
                   </Badge>
                 </div>
               </div>

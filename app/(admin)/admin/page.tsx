@@ -9,12 +9,14 @@ export default async function AdminPage() {
 
   return (
     <WorkspaceShell user={session.user}>
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Admin
+          Admin Studio
         </h1>
-        <p className="text-base text-muted-foreground">
-          Manage questions, review student reports, and inspect security logs.
+        <p className="text-sm text-muted-foreground sm:text-base">
+          Manage dynamic exam categories, curriculum, reusable questions,
+          hierarchical question banks, live exams, users, reports, and security
+          audit trails.
         </p>
       </div>
       <AdminStudioClient />

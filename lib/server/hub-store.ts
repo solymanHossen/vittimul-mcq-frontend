@@ -6,6 +6,7 @@ import type {
   ChatThread,
   CommunityPost,
   DailyOutputPoint,
+  ExamCategory,
   LeaderboardEntry,
   QuestionBankFolder,
   RisingStar,
@@ -14,6 +15,7 @@ import type {
 } from "@/types/domain"
 
 export interface HubState {
+  categories: ExamCategory[]
   questionBankFolders: QuestionBankFolder[]
   battleMatches: BattleMatch[]
   aiSessions: AiTutorSession[]
@@ -25,6 +27,83 @@ export interface HubState {
   leaderboardBase: LeaderboardEntry[]
   notificationsByUser: Record<string, WorkspaceNotification[]>
   xpBonusByUser: Record<string, number>
+}
+
+function createInitialCategories(): ExamCategory[] {
+  return [
+    {
+      id: "cat_bcs",
+      name: "BCS",
+      slug: "bcs",
+      code: "BCS",
+      description: "বাংলাদেশ সিভিল সার্ভিস প্রিলিমিনারি ও বিষয়ভিত্তিক প্রস্তুতি",
+      order: 1,
+      isActive: true,
+    },
+    {
+      id: "cat_medical",
+      name: "Medical & Dental",
+      slug: "medical-dental",
+      code: "MEDICAL",
+      description: "MBBS ও BDS ডেন্টাল ভর্তি প্রস্তুতি ও প্রশ্নব্যাংক",
+      order: 2,
+      isActive: true,
+    },
+    {
+      id: "cat_admission",
+      name: "University Admission",
+      slug: "university-admission",
+      code: "ADMISSION",
+      description: "ঢাবি, জাবি, রাবি, চবি, খুবি, গুচ্ছ ও বিইউপি ভর্তি প্রস্তুতি",
+      order: 3,
+      isActive: true,
+    },
+    {
+      id: "cat_engineering",
+      name: "Engineering",
+      slug: "engineering",
+      code: "ENGINEERING",
+      description: "BUET, CKRUET ও প্রকৌশল বিশ্ববিদ্যালয় ভর্তি প্রস্তুতি",
+      order: 4,
+      isActive: true,
+    },
+    {
+      id: "cat_bank",
+      name: "Bank & Financial",
+      slug: "bank-financial",
+      code: "BANK",
+      description: "বাংলাদেশ ব্যাংক AD ও সমন্বিত ব্যাংক নিয়োগ প্রস্তুতি",
+      order: 5,
+      isActive: true,
+    },
+    {
+      id: "cat_ntrca",
+      name: "NTRCA",
+      slug: "ntrca",
+      code: "NTRCA",
+      description: "বেসরকারি শিক্ষক নিবন্ধন (স্কুল ও কলেজ পর্যায়)",
+      order: 6,
+      isActive: true,
+    },
+    {
+      id: "cat_primary",
+      name: "Primary & Govt Job",
+      slug: "primary-govt",
+      code: "PRIMARY",
+      description: "প্রাথমিক সহকারী শিক্ষক ও সরকারি চাকরি প্রস্তুতি",
+      order: 7,
+      isActive: true,
+    },
+    {
+      id: "cat_general",
+      name: "General & Foundation",
+      slug: "general-foundation",
+      code: "GENERAL",
+      description: "সমন্বিত প্রতিযোগিতামূলক ফাউন্ডেশন প্রস্তুতি",
+      order: 8,
+      isActive: true,
+    },
+  ]
 }
 
 function createInitialQuestionBankFolders(): QuestionBankFolder[] {
@@ -713,6 +792,7 @@ function createInitialQuestionBankFolders(): QuestionBankFolder[] {
 function createInitialHubState(): HubState {
   const now = Date.now()
   return {
+    categories: createInitialCategories(),
     questionBankFolders: createInitialQuestionBankFolders(),
     battleMatches: [
       {

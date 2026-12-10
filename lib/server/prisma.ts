@@ -1,7 +1,7 @@
 import { PrismaMariaDb } from "@prisma/adapter-mariadb"
 import { PrismaClient } from "@/lib/generated/prisma/client"
 
-const PRISMA_CLIENT_REVISION = "v3_hierarchical_qb_normalized_attempts"
+const PRISMA_CLIENT_REVISION = "v4_dynamic_categories_admin_studio"
 
 const globalForPrisma = globalThis as unknown as {
   __vittimulPrisma?: PrismaClient
@@ -36,7 +36,8 @@ function isFreshClient(client: PrismaClient | undefined): boolean {
   }
   const c = client as unknown as Record<string, unknown>
   return Boolean(
-    c.questionBankFolder &&
+    c.examCategory &&
+      c.questionBankFolder &&
       c.questionBankPaper &&
       c.battleMatch &&
       c.aiTutorSession &&

@@ -1,0 +1,2002 @@
+import { randomUUID } from "node:crypto"
+import { prisma } from "@/lib/server/prisma"
+import { isMemoryTestMode } from "@/lib/server/hub-db"
+import { getHubState } from "@/lib/server/hub-store"
+import { getPlatformState } from "@/lib/server/platform-store"
+import {
+  computeContentHash,
+  publishQuestionImmutable,
+  validateQuestionPublish,
+} from "@/lib/engine/curriculum"
+import type {
+  ContentStatus,
+  Exam,
+  ExamCategory,
+  OptionKey,
+  Question,
+  QuestionBankFolder,
+  QuestionReport,
+  Subject,
+  TargetTrack,
+  Topic,
+} from "@/types/domain"
+import type { UserRole } from "@/lib/generated/prisma/client"
+
+function slugify(value: string): string {
+  const cleaned = value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\u0980-\u09ff]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+  return cleaned || `item-${randomUUID().slice(0, 6)}`
+}
+
+function normalizeCode(value: string): string {
+  const cleaned = value
+    .toUpperCase()
+    .trim()
+    .replace(/[^A-Z0-9_-]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 32)
+  return cleaned || `CAT_${randomUUID().slice(0, 4).toUpperCase()}`
+}
+
+function mapCategoryCodeToTrack(code: string): TargetTrack {
+  const upper = code.toUpperCase()
+  if (upper === "BCS") return "BCS"
+  if (upper === "BANK") return "BANK"
+  if (upper === "NTRCA") return "NTRCA"
+  if (upper === "PRIMARY") return "PRIMARY"
+  return "GENERAL"
+}
+
+export interface AdminUserSummary {
+  id: string
+  name: string | null
+  email: string
+  phone: string | null
+  role: string
+  isActive: boolean
+  targetTrack: string
+  categoryId: string | null
+  categoryName: string | null
+  contributorPoints: number
+  streakDays: number
+  attemptCount: number
+  createdAtMs: number
+}
+
+export interface AdminOverviewStats {
+  totalUsers: number
+  activeCategories: number
+  totalSubjects: number
+  totalTopics: number
+  publishedQuestions: number
+  draftQuestions: number
+  totalFolders: number
+  totalTestSets: number
+  liveExams: number
+  totalAttempts: number
+  pendingReports: number
+}
+
+export const adminDb = {
+  /* ======================================================================== */
+  /* 1. Dynamic Exam Categories (Zero Hardcoded Categories!)                  */
+  /* ======================================================================== */
+  categories: {
+    async list(includeInactive = false): Promise<ExamCategory[]> {
+      if (isMemoryTestMode()) {
+        const hub = getHubState()
+        return hub.categories
+          .filter((c) => includeInactive || c.isActive)
+          .sort((a, b) => a.order - b.order)
+          .map((c) => ({
+            ...c,
+            folderCount: hub.questionBankFolders.filter(
+              (f) => f.category === c.code || f.categoryId === c.id
+            ).length,
+            examCount: getPlatformState().exams.filter(
+              (e) => e.categoryId === c.id || e.targetTrack === c.code
+            ).length,
+          }))
+      }
+
+      const rows = await prisma.examCategory.findMany({
+        where: {
+          deletedAt: null,
+          ...(includeInactive ? {} : { isActive: true }),
+        },
+        include: {
+          _count: {
+            select: {
+              folders: { where: { deletedAt: null } },
+              exams: { where: { deletedAt: null } },
+            },
+          },
+        },
+        orderBy: [{ order: "asc" }, { name: "asc" }],
+      })
+
+      return rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        slug: r.slug,
+        code: r.code,
+        description: r.description ?? "",
+        order: r.order,
+        isActive: r.isActive,
+        folderCount: r._count.folders,
+        examCount: r._count.exams,
+      }))
+    },
+
+    async create(input: {
+      name: string
+      code?: string
+      description?: string
+      order?: number
+      isActive?: boolean
+    }): Promise<ExamCategory> {
+      const code = normalizeCode(input.code || input.name)
+      const slug = slugify(input.name)
+
+      if (isMemoryTestMode()) {
+        const hub = getHubState()
+        const created: ExamCategory = {
+          id: `cat_${randomUUID().slice(0, 8)}`,
+          name: input.name.trim(),
+          slug,
+          code,
+          description: (input.description ?? "").trim(),
+          order: input.order ?? hub.categories.length + 1,
+          isActive: input.isActive ?? true,
+          folderCount: 0,
+          examCount: 0,
+        }
+        hub.categories.push(created)
+        return created
+      }
+
+      const [count, slugExists, codeExists] = await Promise.all([
+        prisma.examCategory.count({ where: { deletedAt: null } }),
+        prisma.examCategory.findUnique({ where: { slug }, select: { id: true } }),
+        prisma.examCategory.findUnique({ where: { code }, select: { id: true } }),
+      ])
+      const uniqueSlug = slugExists
+        ? `${slug}-${randomUUID().slice(0, 4)}`
+        : slug
+      const uniqueCode = codeExists
+        ? `${code.slice(0, 27)}_${randomUUID().slice(0, 4).toUpperCase()}`
+        : code
+      const created = await prisma.examCategory.create({
+        data: {
+          name: input.name.trim(),
+          slug: uniqueSlug,
+          code: uniqueCode,
+          description: (input.description ?? "").trim() || null,
+          order: input.order ?? count + 1,
+          isActive: input.isActive ?? true,
+        },
+      })
+
+      return {
+        id: created.id,
+        name: created.name,
+        slug: created.slug,
+        code: created.code,
+        description: created.description ?? "",
+        order: created.order,
+        isActive: created.isActive,
+        folderCount: 0,
+        examCount: 0,
+      }
+    },
+
+    async update(
+      id: string,
+      input: {
+        name?: string
+        code?: string
+        description?: string
+        order?: number
+        isActive?: boolean
+      }
+    ): Promise<ExamCategory | null> {
+      if (isMemoryTestMode()) {
+        const hub = getHubState()
+        const cat = hub.categories.find((c) => c.id === id)
+        if (!cat) return null
+        if (input.name !== undefined) {
+          cat.name = input.name.trim()
+          cat.slug = slugify(input.name)
+        }
+        if (input.code !== undefined) cat.code = normalizeCode(input.code)
+        if (input.description !== undefined)
+          cat.description = input.description.trim()
+        if (input.order !== undefined) cat.order = input.order
+        if (input.isActive !== undefined) cat.isActive = input.isActive
+        return cat
+      }
+
+      const existing = await prisma.examCategory.findFirst({
+        where: { id, deletedAt: null },
+      })
+      if (!existing) return null
+
+      const nextCode =
+        input.code !== undefined ? normalizeCode(input.code) : existing.code
+      const updated = await prisma.examCategory.update({
+        where: { id },
+        data: {
+          ...(input.name !== undefined
+            ? { name: input.name.trim(), slug: slugify(input.name) }
+            : {}),
+          ...(input.code !== undefined ? { code: nextCode } : {}),
+          ...(input.description !== undefined
+            ? { description: input.description.trim() || null }
+            : {}),
+          ...(input.order !== undefined ? { order: input.order } : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        },
+        include: {
+          _count: {
+            select: {
+              folders: { where: { deletedAt: null } },
+              exams: { where: { deletedAt: null } },
+            },
+          },
+        },
+      })
+
+      if (input.code !== undefined && nextCode !== existing.code) {
+        await prisma.questionBankFolder.updateMany({
+          where: { categoryId: id },
+          data: { category: nextCode },
+        })
+      }
+
+      return {
+        id: updated.id,
+        name: updated.name,
+        slug: updated.slug,
+        code: updated.code,
+        description: updated.description ?? "",
+        order: updated.order,
+        isActive: updated.isActive,
+        folderCount: updated._count.folders,
+        examCount: updated._count.exams,
+      }
+    },
+
+    async remove(id: string): Promise<boolean> {
+      if (isMemoryTestMode()) {
+        const hub = getHubState()
+        const idx = hub.categories.findIndex((c) => c.id === id)
+        if (idx === -1) return false
+        hub.categories.splice(idx, 1)
+        return true
+      }
+
+      const existing = await prisma.examCategory.findFirst({
+        where: { id, deletedAt: null },
+      })
+      if (!existing) return false
+
+      await prisma.examCategory.update({
+        where: { id },
+        data: {
+          isActive: false,
+          deletedAt: new Date(),
+          slug: `${existing.slug}-del-${randomUUID().slice(0, 4)}`,
+          code: `${existing.code}_D${randomUUID().slice(0, 3).toUpperCase()}`.slice(0, 32),
+        },
+      })
+      return true
+    },
+  },
+
+  /* ======================================================================== */
+  /* 2. Dynamic Curriculum (Subjects & Topics CRUD)                           */
+  /* ======================================================================== */
+  curriculum: {
+    async list(): Promise<{
+      subjects: Array<Subject & { topicCount: number }>
+      topics: Array<Topic & { subjectName: string; questionCount: number }>
+    }> {
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        const subMap = new Map(state.subjects.map((s) => [s.id, s.name]))
+        return {
+          subjects: state.subjects.map((s) => ({
+            ...s,
+            topicCount: state.topics.filter((t) => t.subjectId === s.id).length,
+          })),
+          topics: state.topics.map((t) => ({
+            ...t,
+            subjectName: subMap.get(t.subjectId) ?? "General",
+            questionCount: state.questions.filter((q) => q.topicId === t.id)
+              .length,
+          })),
+        }
+      }
+
+      const [subjects, topics] = await Promise.all([
+        prisma.subject.findMany({
+          where: { deletedAt: null },
+          include: {
+            _count: { select: { topics: { where: { deletedAt: null } } } },
+          },
+          orderBy: { order: "asc" },
+        }),
+        prisma.topic.findMany({
+          where: { deletedAt: null },
+          include: {
+            subject: { select: { name: true } },
+            _count: { select: { questions: { where: { deletedAt: null } } } },
+          },
+          orderBy: [{ subjectId: "asc" }, { order: "asc" }],
+        }),
+      ])
+
+      return {
+        subjects: subjects.map((s) => ({
+          id: s.id,
+          name: s.name,
+          slug: s.slug,
+          order: s.order,
+          topicCount: s._count.topics,
+        })),
+        topics: topics.map((t) => ({
+          id: t.id,
+          subjectId: t.subjectId,
+          parentId: t.parentId,
+          name: t.name,
+          slug: t.slug,
+          description: t.description ?? "",
+          order: t.order,
+          subjectName: t.subject.name,
+          questionCount: t._count.questions,
+        })),
+      }
+    },
+
+    async createSubject(input: { name: string; order?: number }): Promise<Subject> {
+      const slug = `${slugify(input.name)}-${randomUUID().slice(0, 4)}`
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        const sub: Subject = {
+          id: `sub_${randomUUID().slice(0, 8)}`,
+          name: input.name.trim(),
+          slug,
+          order: input.order ?? state.subjects.length + 1,
+        }
+        state.subjects.push(sub)
+        return sub
+      }
+
+      const count = await prisma.subject.count({ where: { deletedAt: null } })
+      const created = await prisma.subject.create({
+        data: {
+          name: input.name.trim(),
+          slug,
+          order: input.order ?? count + 1,
+        },
+      })
+      return {
+        id: created.id,
+        name: created.name,
+        slug: created.slug,
+        order: created.order,
+      }
+    },
+
+    async deleteSubject(id: string): Promise<boolean> {
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        const idx = state.subjects.findIndex((s) => s.id === id)
+        if (idx === -1) return false
+        state.subjects.splice(idx, 1)
+        return true
+      }
+
+      const existing = await prisma.subject.findFirst({
+        where: { id, deletedAt: null },
+      })
+      if (!existing) return false
+
+      await prisma.subject.update({
+        where: { id },
+        data: { deletedAt: new Date(), activeMarker: null },
+      })
+      return true
+    },
+
+    async createTopic(input: {
+      subjectId: string
+      name: string
+      description?: string
+      order?: number
+    }): Promise<Topic | null> {
+      const slug = `${slugify(input.name)}-${randomUUID().slice(0, 4)}`
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        if (!state.subjects.some((s) => s.id === input.subjectId)) return null
+        const top: Topic = {
+          id: `top_${randomUUID().slice(0, 8)}`,
+          subjectId: input.subjectId,
+          parentId: null,
+          name: input.name.trim(),
+          slug,
+          description: (input.description ?? "").trim(),
+          order: input.order ?? state.topics.length + 1,
+        }
+        state.topics.push(top)
+        return top
+      }
+
+      const sub = await prisma.subject.findFirst({
+        where: { id: input.subjectId, deletedAt: null },
+      })
+      if (!sub) return null
+
+      const count = await prisma.topic.count({
+        where: { subjectId: input.subjectId, deletedAt: null },
+      })
+      const created = await prisma.topic.create({
+        data: {
+          subjectId: input.subjectId,
+          name: input.name.trim(),
+          slug,
+          description: (input.description ?? "").trim() || null,
+          order: input.order ?? count + 1,
+        },
+      })
+      return {
+        id: created.id,
+        subjectId: created.subjectId,
+        parentId: created.parentId,
+        name: created.name,
+        slug: created.slug,
+        description: created.description ?? "",
+        order: created.order,
+      }
+    },
+
+    async deleteTopic(id: string): Promise<boolean> {
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        const idx = state.topics.findIndex((t) => t.id === id)
+        if (idx === -1) return false
+        state.topics.splice(idx, 1)
+        return true
+      }
+
+      const existing = await prisma.topic.findFirst({
+        where: { id, deletedAt: null },
+      })
+      if (!existing) return false
+
+      await prisma.topic.update({
+        where: { id },
+        data: { deletedAt: new Date(), activeMarker: null },
+      })
+      return true
+    },
+  },
+
+  /* ======================================================================== */
+  /* 3. Questions Management (Prisma MySQL + Immutable Revisions)             */
+  /* ======================================================================== */
+  questions: {
+    async list(): Promise<Question[]> {
+      if (isMemoryTestMode()) {
+        return getPlatformState().questions
+      }
+
+      const rows = await prisma.question.findMany({
+        where: { deletedAt: null },
+        include: {
+          options: { orderBy: { order: "asc" } },
+          examSources: { include: { examSource: true } },
+          stats: true,
+        },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      })
+
+      return rows.map((q) => ({
+        id: q.id,
+        topicId: q.topicId,
+        videoId: q.videoId,
+        videoStartSec: q.videoStartSec,
+        videoEndSec: q.videoEndSec,
+        isVideoCheckpoint: q.isVideoCheckpoint,
+        confusionGroupId: q.confusionGroupId,
+        statement: q.statement,
+        explanation: q.explanation ?? "",
+        difficulty: q.difficulty,
+        contentHash: q.contentHash ?? "",
+        status: q.status,
+        latestVersion: q.latestVersion,
+        createdById: q.createdById ?? "usr_author",
+        reviewedById: q.reviewedById,
+        examSourceNames: q.examSources.map((es) => es.examSource.name),
+        options: q.options.map((o) => ({
+          optionKey: o.optionKey as OptionKey,
+          label: o.label,
+          explanation: o.explanation ?? undefined,
+          isCorrect: o.isCorrect,
+          order: o.order,
+        })),
+        revisions: [],
+        stats: {
+          totalAttempts: q.stats?.totalAttempts ?? 0,
+          totalCorrect: q.stats?.totalCorrect ?? 0,
+          avgTimeSec:
+            q.stats && q.stats.totalAttempts > 0
+              ? Math.round(Number(q.stats.totalTimeSec) / q.stats.totalAttempts)
+              : 0,
+        },
+      }))
+    },
+
+    async create(
+      actorId: string,
+      input: {
+        topicId: string
+        statement: string
+        explanation: string
+        difficulty: number
+        examSourceNames: string[]
+        options: Array<{
+          optionKey: OptionKey
+          label: string
+          isCorrect: boolean
+        }>
+        publishImmediately?: boolean
+      }
+    ): Promise<
+      | { ok: true; question: Question }
+      | { ok: false; status: number; code: string; message: string }
+    > {
+      const contentHash = computeContentHash(
+        input.statement,
+        input.options.map((o) => o.label)
+      )
+
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        if (!state.topics.some((t) => t.id === input.topicId)) {
+          return {
+            ok: false,
+            status: 404,
+            code: "TOPIC_NOT_FOUND",
+            message: "Topic not found.",
+          }
+        }
+        const status: ContentStatus = input.publishImmediately
+          ? "PUBLISHED"
+          : "IN_REVIEW"
+        const question: Question = {
+          id: `q_${randomUUID().slice(0, 12)}`,
+          topicId: input.topicId,
+          statement: input.statement,
+          explanation: input.explanation,
+          difficulty: input.difficulty,
+          isVideoCheckpoint: false,
+          contentHash,
+          status,
+          latestVersion: input.publishImmediately ? 1 : 0,
+          createdById: actorId,
+          reviewedById: input.publishImmediately ? actorId : null,
+          examSourceNames: input.examSourceNames,
+          options: input.options.map((o, idx) => ({
+            optionKey: o.optionKey,
+            label: o.label,
+            isCorrect: o.isCorrect,
+            order: idx + 1,
+          })),
+          revisions: [],
+          stats: { totalAttempts: 0, totalCorrect: 0, avgTimeSec: 0 },
+        }
+        state.questions.unshift(question)
+        return { ok: true, question }
+      }
+
+      const topic = await prisma.topic.findFirst({
+        where: { id: input.topicId, deletedAt: null },
+      })
+      if (!topic) {
+        return {
+          ok: false,
+          status: 404,
+          code: "TOPIC_NOT_FOUND",
+          message: "Topic not found.",
+        }
+      }
+
+      const duplicate = await prisma.question.findFirst({
+        where: { contentHash, deletedAt: null },
+        select: { id: true },
+      })
+      if (duplicate) {
+        return {
+          ok: false,
+          status: 409,
+          code: "DUPLICATE_QUESTION",
+          message: "An identical question already exists in the bank.",
+        }
+      }
+
+      const publishNow = Boolean(input.publishImmediately)
+      const created = await prisma.question.create({
+        data: {
+          topicId: input.topicId,
+          statement: input.statement,
+          explanation: input.explanation,
+          difficulty: input.difficulty,
+          contentHash,
+          status: publishNow ? "PUBLISHED" : "IN_REVIEW",
+          latestVersion: publishNow ? 1 : 0,
+          createdById: actorId,
+          reviewedById: publishNow ? actorId : null,
+          reviewedAt: publishNow ? new Date() : null,
+          options: {
+            create: input.options.map((o, idx) => ({
+              optionKey: o.optionKey,
+              label: o.label,
+              isCorrect: o.isCorrect,
+              order: idx + 1,
+            })),
+          },
+          stats: { create: {} },
+        },
+        include: { options: { orderBy: { order: "asc" } } },
+      })
+
+      for (const sourceName of input.examSourceNames) {
+        const clean = sourceName.trim()
+        if (!clean) continue
+        const src = await prisma.examSource.upsert({
+          where: { name: clean },
+          update: {},
+          create: { name: clean, track: "GENERAL" },
+        })
+        await prisma.questionExamSource.upsert({
+          where: {
+            questionId_examSourceId: {
+              questionId: created.id,
+              examSourceId: src.id,
+            },
+          },
+          update: {},
+          create: { questionId: created.id, examSourceId: src.id },
+        })
+      }
+
+      if (publishNow) {
+        await prisma.questionRevision.create({
+          data: {
+            questionId: created.id,
+            version: 1,
+            statement: created.statement,
+            explanation: created.explanation,
+            options: created.options as unknown as object,
+            metadata: { difficulty: created.difficulty, topicId: created.topicId },
+          },
+        })
+      }
+
+      return {
+        ok: true,
+        question: {
+          id: created.id,
+          topicId: created.topicId,
+          statement: created.statement,
+          explanation: created.explanation ?? "",
+          difficulty: created.difficulty,
+          isVideoCheckpoint: false,
+          contentHash: created.contentHash ?? "",
+          status: created.status,
+          latestVersion: created.latestVersion,
+          createdById: created.createdById ?? actorId,
+          reviewedById: created.reviewedById,
+          examSourceNames: input.examSourceNames,
+          options: created.options.map((o) => ({
+            optionKey: o.optionKey as OptionKey,
+            label: o.label,
+            isCorrect: o.isCorrect,
+            order: o.order,
+          })),
+          revisions: [],
+          stats: { totalAttempts: 0, totalCorrect: 0, avgTimeSec: 0 },
+        },
+      }
+    },
+
+    async publish(
+      id: string,
+      reviewerId: string
+    ): Promise<
+      | { ok: true; question: Question; revision: { version: number } }
+      | { ok: false; status: number; code: string; message: string }
+    > {
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        const idx = state.questions.findIndex((q) => q.id === id)
+        if (idx === -1) {
+          return {
+            ok: false,
+            status: 404,
+            code: "QUESTION_NOT_FOUND",
+            message: "Question not found.",
+          }
+        }
+        const question = state.questions[idx]!
+        const check = validateQuestionPublish({
+          question,
+          reviewerId,
+          allQuestions: state.questions,
+        })
+        if (!check.ok) {
+          return {
+            ok: false,
+            status: check.errorCode === "SELF_APPROVAL_FORBIDDEN" ? 403 : 400,
+            code: check.errorCode ?? "PUBLISH_FAILED",
+            message: check.message ?? "Question publish validation failed.",
+          }
+        }
+        const published = publishQuestionImmutable(
+          question,
+          reviewerId,
+          new Date().toISOString()
+        )
+        state.questions[idx] = published
+        return {
+          ok: true,
+          question: published,
+          revision: published.revisions[published.revisions.length - 1]!,
+        }
+      }
+
+      const dbQ = await prisma.question.findFirst({
+        where: { id, deletedAt: null },
+        include: {
+          options: { orderBy: { order: "asc" } },
+          examSources: { include: { examSource: true } },
+        },
+      })
+      if (!dbQ) {
+        return {
+          ok: false,
+          status: 404,
+          code: "QUESTION_NOT_FOUND",
+          message: "Question not found.",
+        }
+      }
+
+      if (dbQ.createdById && dbQ.createdById === reviewerId) {
+        return {
+          ok: false,
+          status: 403,
+          code: "SELF_APPROVAL_FORBIDDEN",
+          message: "Authors cannot self-approve their own draft questions.",
+        }
+      }
+
+      const correctCount = dbQ.options.filter((o) => o.isCorrect).length
+      if (dbQ.options.length < 2 || correctCount !== 1) {
+        return {
+          ok: false,
+          status: 400,
+          code: "INVALID_OPTIONS",
+          message: "Question must have at least 2 options and exactly 1 correct option.",
+        }
+      }
+
+      const nextVersion = dbQ.latestVersion + 1
+      const [updated, revision] = await prisma.$transaction([
+        prisma.question.update({
+          where: { id: dbQ.id },
+          data: {
+            status: "PUBLISHED",
+            latestVersion: nextVersion,
+            reviewedById: reviewerId,
+            reviewedAt: new Date(),
+          },
+          include: { options: { orderBy: { order: "asc" } } },
+        }),
+        prisma.questionRevision.create({
+          data: {
+            questionId: dbQ.id,
+            version: nextVersion,
+            statement: dbQ.statement,
+            explanation: dbQ.explanation,
+            options: dbQ.options as unknown as object,
+            metadata: { difficulty: dbQ.difficulty, topicId: dbQ.topicId },
+          },
+        }),
+      ])
+
+      return {
+        ok: true,
+        question: {
+          id: updated.id,
+          topicId: updated.topicId,
+          statement: updated.statement,
+          explanation: updated.explanation ?? "",
+          difficulty: updated.difficulty,
+          isVideoCheckpoint: updated.isVideoCheckpoint,
+          contentHash: updated.contentHash ?? "",
+          status: updated.status,
+          latestVersion: updated.latestVersion,
+          createdById: updated.createdById ?? "usr_author",
+          reviewedById: updated.reviewedById,
+          examSourceNames: dbQ.examSources.map((es) => es.examSource.name),
+          options: updated.options.map((o) => ({
+            optionKey: o.optionKey as OptionKey,
+            label: o.label,
+            isCorrect: o.isCorrect,
+            order: o.order,
+          })),
+          revisions: [],
+          stats: { totalAttempts: 0, totalCorrect: 0, avgTimeSec: 0 },
+        },
+        revision: { version: revision.version },
+      }
+    },
+
+    async archive(id: string): Promise<boolean> {
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        const q = state.questions.find((item) => item.id === id)
+        if (!q) return false
+        q.status = "ARCHIVED"
+        return true
+      }
+
+      const existing = await prisma.question.findFirst({
+        where: { id, deletedAt: null },
+      })
+      if (!existing) return false
+
+      await prisma.question.update({
+        where: { id },
+        data: { status: "ARCHIVED", deletedAt: new Date(), activeMarker: null },
+      })
+      return true
+    },
+  },
+
+  /* ======================================================================== */
+  /* 4. Dynamic Hierarchical Question Bank (Folders + Reusable Test Sets)     */
+  /* ======================================================================== */
+  questionBank: {
+    async listTree(): Promise<{
+      folders: Array<
+        QuestionBankFolder & {
+          parentName: string | null
+        }
+      >
+    }> {
+      if (isMemoryTestMode()) {
+        const hub = getHubState()
+        const byId = new Map(hub.questionBankFolders.map((f) => [f.id, f.name]))
+        return {
+          folders: hub.questionBankFolders.map((f) => ({
+            ...f,
+            parentName: f.parentId ? (byId.get(f.parentId) ?? null) : null,
+          })),
+        }
+      }
+
+      const rows = await prisma.questionBankFolder.findMany({
+        where: { deletedAt: null },
+        include: {
+          parent: { select: { name: true } },
+          categoryRef: { select: { id: true, name: true, code: true } },
+          papers: {
+            where: { deletedAt: null },
+            orderBy: { order: "asc" },
+            include: {
+              exam: {
+                select: {
+                  id: true,
+                  _count: { select: { draftQuestions: true } },
+                },
+              },
+            },
+          },
+          _count: {
+            select: {
+              children: { where: { deletedAt: null } },
+              papers: { where: { deletedAt: null } },
+            },
+          },
+        },
+        orderBy: [{ path: "asc" }, { order: "asc" }],
+      })
+
+      return {
+        folders: rows.map((f) => ({
+          id: f.id,
+          parentId: f.parentId,
+          parentName: f.parent?.name ?? null,
+          categoryId: f.categoryId,
+          categoryName: f.categoryRef?.name ?? f.category,
+          slug: f.slug ?? undefined,
+          name: f.name,
+          shortCode: f.shortCode,
+          category: f.categoryRef?.code ?? f.category,
+          subtitle: f.subtitle,
+          path: f.path,
+          depth: f.depth,
+          childFolderCount: f._count.children,
+          paperCount: f._count.papers,
+          totalQuestions: f.totalQuestions,
+          papers: f.papers.map((p) => ({
+            id: p.id,
+            folderId: p.folderId,
+            examId: p.examId,
+            title: p.title,
+            subtitle: p.subtitle,
+            unitCode: p.unitCode,
+            year: p.year,
+            questionCount:
+              p.exam && p.exam._count.draftQuestions > 0
+                ? p.exam._count.draftQuestions
+                : p.questionCount,
+            durationMin: p.durationMin,
+            sourceTag: p.sourceTag,
+            subjectIds: Array.isArray(p.subjectIds)
+              ? p.subjectIds.filter((s): s is string => typeof s === "string")
+              : [],
+            isPracticeExam: p.isPracticeExam,
+          })),
+        })),
+      }
+    },
+
+    async createFolder(input: {
+      name: string
+      shortCode: string
+      subtitle: string
+      categoryId: string
+      parentId?: string | null
+    }): Promise<
+      | { ok: true; folder: QuestionBankFolder }
+      | { ok: false; status: number; code: string; message: string }
+    > {
+      const shortCode = normalizeCode(input.shortCode).slice(0, 20)
+      const slug = `${slugify(input.name)}-${randomUUID().slice(0, 4)}`
+
+      if (isMemoryTestMode()) {
+        const hub = getHubState()
+        const cat = hub.categories.find(
+          (c) => c.id === input.categoryId || c.code === input.categoryId
+        )
+        if (!cat) {
+          return {
+            ok: false,
+            status: 404,
+            code: "CATEGORY_NOT_FOUND",
+            message: "Category not found.",
+          }
+        }
+        const parent = input.parentId
+          ? hub.questionBankFolders.find((f) => f.id === input.parentId)
+          : null
+        const id = `qb_${randomUUID().slice(0, 8)}`
+        const folder: QuestionBankFolder = {
+          id,
+          parentId: parent?.id ?? null,
+          categoryId: cat.id,
+          categoryName: cat.name,
+          slug,
+          name: input.name.trim(),
+          shortCode,
+          category: cat.code,
+          subtitle: input.subtitle.trim(),
+          path: parent ? `${parent.path ?? `/${parent.id}/`}${id}/` : `/${id}/`,
+          depth: parent ? (parent.depth ?? 0) + 1 : 0,
+          childFolderCount: 0,
+          paperCount: 0,
+          totalQuestions: 0,
+          papers: [],
+        }
+        hub.questionBankFolders.push(folder)
+        if (parent) {
+          parent.childFolderCount = (parent.childFolderCount ?? 0) + 1
+        }
+        return { ok: true, folder }
+      }
+
+      const category = await prisma.examCategory.findFirst({
+        where: {
+          deletedAt: null,
+          OR: [{ id: input.categoryId }, { code: input.categoryId }],
+        },
+      })
+      if (!category) {
+        return {
+          ok: false,
+          status: 404,
+          code: "CATEGORY_NOT_FOUND",
+          message: "Category not found.",
+        }
+      }
+
+      const parent = input.parentId
+        ? await prisma.questionBankFolder.findFirst({
+            where: { id: input.parentId, deletedAt: null },
+          })
+        : null
+      if (input.parentId && !parent) {
+        return {
+          ok: false,
+          status: 404,
+          code: "PARENT_NOT_FOUND",
+          message: "Parent folder not found.",
+        }
+      }
+
+      const id = `qb_${randomUUID().slice(0, 10)}`
+      const path = parent ? `${parent.path}${id}/` : `/${id}/`
+      const depth = parent ? parent.depth + 1 : 0
+      const siblingCount = await prisma.questionBankFolder.count({
+        where: { parentId: parent?.id ?? null, deletedAt: null },
+      })
+
+      const created = await prisma.questionBankFolder.create({
+        data: {
+          id,
+          parentId: parent?.id ?? null,
+          categoryId: category.id,
+          name: input.name.trim(),
+          slug,
+          shortCode,
+          category: category.code,
+          subtitle: input.subtitle.trim(),
+          path,
+          depth,
+          order: siblingCount + 1,
+        },
+      })
+
+      if (parent) {
+        await prisma.questionBankFolder.update({
+          where: { id: parent.id },
+          data: { childFolderCount: { increment: 1 } },
+        })
+      }
+
+      return {
+        ok: true,
+        folder: {
+          id: created.id,
+          parentId: created.parentId,
+          categoryId: created.categoryId,
+          categoryName: category.name,
+          slug: created.slug ?? undefined,
+          name: created.name,
+          shortCode: created.shortCode,
+          category: category.code,
+          subtitle: created.subtitle,
+          path: created.path,
+          depth: created.depth,
+          childFolderCount: 0,
+          paperCount: 0,
+          totalQuestions: 0,
+          papers: [],
+        },
+      }
+    },
+
+    async deleteFolder(id: string): Promise<boolean> {
+      if (isMemoryTestMode()) {
+        const hub = getHubState()
+        const idx = hub.questionBankFolders.findIndex((f) => f.id === id)
+        if (idx === -1) return false
+        hub.questionBankFolders.splice(idx, 1)
+        return true
+      }
+
+      const existing = await prisma.questionBankFolder.findFirst({
+        where: { id, deletedAt: null },
+      })
+      if (!existing) return false
+
+      await prisma.questionBankFolder.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+      })
+      if (existing.parentId) {
+        await prisma.questionBankFolder.updateMany({
+          where: { id: existing.parentId, childFolderCount: { gt: 0 } },
+          data: { childFolderCount: { decrement: 1 } },
+        })
+      }
+      return true
+    },
+
+    async createPaper(
+      actorId: string,
+      input: {
+        folderId: string
+        title: string
+        subtitle: string
+        unitCode: string
+        year: string
+        durationMin: number
+        negativeMarkCenti: number
+        questionIds: string[]
+      }
+    ): Promise<
+      | { ok: true; paperId: string; examId: string; questionCount: number }
+      | { ok: false; status: number; code: string; message: string }
+    > {
+      if (isMemoryTestMode()) {
+        const hub = getHubState()
+        const folder = hub.questionBankFolders.find(
+          (f) => f.id === input.folderId
+        )
+        if (!folder) {
+          return {
+            ok: false,
+            status: 404,
+            code: "FOLDER_NOT_FOUND",
+            message: "Folder not found.",
+          }
+        }
+        const paperId = `paper_${randomUUID().slice(0, 8)}`
+        const examId = `exam_qb_${paperId}`
+        const qIds =
+          input.questionIds.length > 0
+            ? input.questionIds
+            : getPlatformState().questions.slice(0, 5).map((q) => q.id)
+        getPlatformState().exams.unshift({
+          id: examId,
+          title: input.title.trim(),
+          slug: `qb-${paperId}`,
+          type: "PRACTICE",
+          targetTrack: mapCategoryCodeToTrack(folder.category),
+          categoryId: folder.categoryId,
+          visibility: "PUBLIC",
+          ownerId: actorId,
+          status: "PUBLISHED",
+          latestVersion: 1,
+          durationMin: input.durationMin,
+          marksPerCorrectCenti: 100,
+          negativeMarkCenti: input.negativeMarkCenti,
+          shuffleQuestions: true,
+          shuffleOptions: true,
+          questionIds: qIds,
+        })
+        folder.papers.unshift({
+          id: paperId,
+          folderId: folder.id,
+          examId,
+          title: input.title.trim(),
+          subtitle: input.subtitle.trim(),
+          unitCode: input.unitCode.trim(),
+          year: input.year.trim(),
+          questionCount: qIds.length,
+          durationMin: input.durationMin,
+          sourceTag: input.title.trim(),
+          subjectIds: [],
+          isPracticeExam: true,
+        })
+        folder.paperCount = folder.papers.length
+        return { ok: true, paperId, examId, questionCount: qIds.length }
+      }
+
+      const folder = await prisma.questionBankFolder.findFirst({
+        where: { id: input.folderId, deletedAt: null },
+      })
+      if (!folder) {
+        return {
+          ok: false,
+          status: 404,
+          code: "FOLDER_NOT_FOUND",
+          message: "Folder not found.",
+        }
+      }
+
+      // Resolve reusable published questions
+      let selectedQuestions =
+        input.questionIds.length > 0
+          ? await prisma.question.findMany({
+              where: {
+                id: { in: input.questionIds },
+                status: "PUBLISHED",
+                deletedAt: null,
+              },
+              include: { options: { orderBy: { order: "asc" } } },
+            })
+          : []
+
+      if (selectedQuestions.length === 0) {
+        selectedQuestions = await prisma.question.findMany({
+          where: { status: "PUBLISHED", deletedAt: null },
+          include: { options: { orderBy: { order: "asc" } } },
+          orderBy: { createdAt: "desc" },
+          take: 10,
+        })
+      }
+
+      if (selectedQuestions.length === 0) {
+        return {
+          ok: false,
+          status: 400,
+          code: "NO_PUBLISHED_QUESTIONS",
+          message: "Publish at least one question before creating a test set.",
+        }
+      }
+
+      const paperId = `paper_${randomUUID().slice(0, 10)}`
+      const examSlug = `qb-${paperId}`
+
+      // Create ONE reusable canonical PUBLIC Exam shared by all users
+      const canonicalExam = await prisma.exam.create({
+        data: {
+          title: input.title.trim(),
+          slug: examSlug,
+          type: "PRACTICE",
+          visibility: "PUBLIC",
+          targetTrack: mapCategoryCodeToTrack(folder.category),
+          categoryId: folder.categoryId,
+          status: "PUBLISHED",
+          latestVersion: 1,
+          durationMin: input.durationMin,
+          marksPerCorrectCenti: 100,
+          negativeMarkCenti: input.negativeMarkCenti,
+          shuffleQuestions: true,
+          shuffleOptions: true,
+          createdById: actorId,
+          draftQuestions: {
+            create: selectedQuestions.map((q, idx) => ({
+              questionId: q.id,
+              order: idx + 1,
+            })),
+          },
+        },
+      })
+
+      const rev = await prisma.examRevision.create({
+        data: {
+          examId: canonicalExam.id,
+          version: 1,
+          title: canonicalExam.title,
+          durationMin: canonicalExam.durationMin,
+          marksPerCorrectCenti: canonicalExam.marksPerCorrectCenti,
+          negativeMarkCenti: canonicalExam.negativeMarkCenti,
+          shuffleQuestions: true,
+          shuffleOptions: true,
+        },
+      })
+
+      // Ensure QuestionRevisions & link ExamRevisionQuestion rows
+      const qRevs = await prisma.questionRevision.findMany({
+        where: { questionId: { in: selectedQuestions.map((q) => q.id) } },
+        orderBy: { version: "desc" },
+      })
+      const qRevMap = new Map<string, string>()
+      for (const qr of qRevs) {
+        if (!qRevMap.has(qr.questionId)) qRevMap.set(qr.questionId, qr.id)
+      }
+      for (let i = 0; i < selectedQuestions.length; i++) {
+        const q = selectedQuestions[i]!
+        let qrId = qRevMap.get(q.id)
+        if (!qrId) {
+          const createdQr = await prisma.questionRevision.create({
+            data: {
+              questionId: q.id,
+              version: Math.max(1, q.latestVersion || 1),
+              statement: q.statement,
+              explanation: q.explanation,
+              options: q.options as unknown as object,
+              metadata: { difficulty: q.difficulty, topicId: q.topicId },
+            },
+          })
+          qrId = createdQr.id
+        }
+        await prisma.examRevisionQuestion.create({
+          data: {
+            examRevisionId: rev.id,
+            questionRevisionId: qrId,
+            position: i + 1,
+          },
+        })
+      }
+
+      const paperCount = await prisma.questionBankPaper.count({
+        where: { folderId: folder.id, deletedAt: null },
+      })
+      await prisma.questionBankPaper.create({
+        data: {
+          id: paperId,
+          folderId: folder.id,
+          examId: canonicalExam.id,
+          title: input.title.trim(),
+          subtitle: input.subtitle.trim() || `${input.unitCode} · ${input.year}`,
+          unitCode: input.unitCode.trim(),
+          year: input.year.trim(),
+          questionCount: selectedQuestions.length,
+          durationMin: input.durationMin,
+          sourceTag: input.title.trim(),
+          subjectIds: [],
+          isPracticeExam: true,
+          order: paperCount + 1,
+        },
+      })
+
+      await prisma.questionBankFolder.update({
+        where: { id: folder.id },
+        data: {
+          paperCount: { increment: 1 },
+          totalQuestions: { increment: selectedQuestions.length },
+        },
+      })
+
+      return {
+        ok: true,
+        paperId,
+        examId: canonicalExam.id,
+        questionCount: selectedQuestions.length,
+      }
+    },
+
+    async deletePaper(id: string): Promise<boolean> {
+      if (isMemoryTestMode()) {
+        const hub = getHubState()
+        for (const f of hub.questionBankFolders) {
+          const idx = f.papers.findIndex((p) => p.id === id)
+          if (idx !== -1) {
+            f.papers.splice(idx, 1)
+            f.paperCount = f.papers.length
+            return true
+          }
+        }
+        return false
+      }
+
+      const paper = await prisma.questionBankPaper.findFirst({
+        where: { id, deletedAt: null },
+      })
+      if (!paper) return false
+
+      await prisma.questionBankPaper.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+      })
+      await prisma.questionBankFolder.updateMany({
+        where: { id: paper.folderId, paperCount: { gt: 0 } },
+        data: { paperCount: { decrement: 1 } },
+      })
+      return true
+    },
+  },
+
+  /* ======================================================================== */
+  /* 5. Live & Practice Exams Management                                      */
+  /* ======================================================================== */
+  exams: {
+    async listAll(): Promise<
+      Array<Exam & { attemptCount: number; isArchivePaper: boolean }>
+    > {
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        return state.exams.map((e) => ({
+          ...e,
+          attemptCount: state.attempts.filter((a) => a.examId === e.id).length,
+          isArchivePaper: false,
+        }))
+      }
+
+      const rows = await prisma.exam.findMany({
+        where: { deletedAt: null },
+        include: {
+          categoryRef: { select: { id: true, code: true, name: true } },
+          draftQuestions: { orderBy: { order: "asc" }, select: { questionId: true } },
+          _count: {
+            select: { attempts: true, questionBankPapers: true },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      })
+
+      return rows.map((e) => ({
+        id: e.id,
+        title: e.title,
+        slug: e.slug,
+        type: e.type,
+        targetTrack: e.targetTrack,
+        categoryId: e.categoryId,
+        categoryCode: e.categoryRef?.code ?? e.targetTrack,
+        categoryName: e.categoryRef?.name ?? e.targetTrack,
+        visibility: e.visibility,
+        ownerId: e.createdById,
+        status: e.status,
+        latestVersion: e.latestVersion,
+        durationMin: e.durationMin,
+        marksPerCorrectCenti: e.marksPerCorrectCenti,
+        negativeMarkCenti: e.negativeMarkCenti,
+        shuffleQuestions: e.shuffleQuestions,
+        shuffleOptions: e.shuffleOptions,
+        startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
+        endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
+        questionIds: e.draftQuestions.map((dq) => dq.questionId),
+        attemptCount: e._count.attempts,
+        isArchivePaper: e._count.questionBankPapers > 0,
+      }))
+    },
+
+    async create(
+      actorId: string,
+      input: {
+        title: string
+        type: "LIVE_MODEL_TEST" | "PRACTICE"
+        categoryId: string
+        durationMin: number
+        marksPerCorrectCenti: number
+        negativeMarkCenti: number
+        startsAtIso?: string | null
+        questionIds: string[]
+      }
+    ): Promise<
+      | { ok: true; exam: Exam }
+      | { ok: false; status: number; code: string; message: string }
+    > {
+      const startsAt = input.startsAtIso ? new Date(input.startsAtIso) : null
+      const validStartsAt =
+        startsAt && !Number.isNaN(startsAt.getTime()) ? startsAt : null
+
+      if (isMemoryTestMode()) {
+        const hub = getHubState()
+        const cat = hub.categories.find(
+          (c) => c.id === input.categoryId || c.code === input.categoryId
+        )
+        const qIds =
+          input.questionIds.length > 0
+            ? input.questionIds
+            : getPlatformState().questions.slice(0, 6).map((q) => q.id)
+        const exam: Exam = {
+          id: `exam_${randomUUID().slice(0, 10)}`,
+          title: input.title.trim(),
+          slug: `${slugify(input.title)}-${randomUUID().slice(0, 4)}`,
+          type: input.type,
+          targetTrack: mapCategoryCodeToTrack(cat?.code ?? "GENERAL"),
+          categoryId: cat?.id ?? null,
+          categoryCode: cat?.code ?? "GENERAL",
+          categoryName: cat?.name ?? "General",
+          visibility: "PUBLIC",
+          ownerId: actorId,
+          status: "PUBLISHED",
+          latestVersion: 1,
+          durationMin: input.durationMin,
+          marksPerCorrectCenti: input.marksPerCorrectCenti,
+          negativeMarkCenti: input.negativeMarkCenti,
+          shuffleQuestions: true,
+          shuffleOptions: true,
+          startsAtMs: validStartsAt ? validStartsAt.getTime() : null,
+          questionIds: qIds,
+        }
+        getPlatformState().exams.unshift(exam)
+        return { ok: true, exam }
+      }
+
+      const category = await prisma.examCategory.findFirst({
+        where: {
+          deletedAt: null,
+          OR: [{ id: input.categoryId }, { code: input.categoryId }],
+        },
+      })
+      if (!category) {
+        return {
+          ok: false,
+          status: 404,
+          code: "CATEGORY_NOT_FOUND",
+          message: "Category not found.",
+        }
+      }
+
+      let selectedQuestions =
+        input.questionIds.length > 0
+          ? await prisma.question.findMany({
+              where: {
+                id: { in: input.questionIds },
+                status: "PUBLISHED",
+                deletedAt: null,
+              },
+              include: { options: { orderBy: { order: "asc" } } },
+            })
+          : []
+      if (selectedQuestions.length === 0) {
+        selectedQuestions = await prisma.question.findMany({
+          where: { status: "PUBLISHED", deletedAt: null },
+          include: { options: { orderBy: { order: "asc" } } },
+          orderBy: { createdAt: "desc" },
+          take: 10,
+        })
+      }
+      if (selectedQuestions.length === 0) {
+        return {
+          ok: false,
+          status: 400,
+          code: "NO_PUBLISHED_QUESTIONS",
+          message: "Publish at least one question before creating an exam.",
+        }
+      }
+
+      const created = await prisma.exam.create({
+        data: {
+          title: input.title.trim(),
+          slug: `${slugify(input.title)}-${randomUUID().slice(0, 6)}`,
+          type: input.type,
+          visibility: "PUBLIC",
+          targetTrack: mapCategoryCodeToTrack(category.code),
+          categoryId: category.id,
+          status: "PUBLISHED",
+          latestVersion: 1,
+          durationMin: input.durationMin,
+          marksPerCorrectCenti: input.marksPerCorrectCenti,
+          negativeMarkCenti: input.negativeMarkCenti,
+          startsAt: validStartsAt,
+          shuffleQuestions: true,
+          shuffleOptions: true,
+          createdById: actorId,
+          draftQuestions: {
+            create: selectedQuestions.map((q, idx) => ({
+              questionId: q.id,
+              order: idx + 1,
+            })),
+          },
+        },
+        include: { draftQuestions: { orderBy: { order: "asc" } } },
+      })
+
+      const rev = await prisma.examRevision.create({
+        data: {
+          examId: created.id,
+          version: 1,
+          title: created.title,
+          durationMin: created.durationMin,
+          marksPerCorrectCenti: created.marksPerCorrectCenti,
+          negativeMarkCenti: created.negativeMarkCenti,
+          startsAt: created.startsAt,
+          shuffleQuestions: true,
+          shuffleOptions: true,
+        },
+      })
+
+      const qRevs = await prisma.questionRevision.findMany({
+        where: { questionId: { in: selectedQuestions.map((q) => q.id) } },
+        orderBy: { version: "desc" },
+      })
+      const qRevMap = new Map<string, string>()
+      for (const qr of qRevs) {
+        if (!qRevMap.has(qr.questionId)) qRevMap.set(qr.questionId, qr.id)
+      }
+      for (let i = 0; i < selectedQuestions.length; i++) {
+        const q = selectedQuestions[i]!
+        let qrId = qRevMap.get(q.id)
+        if (!qrId) {
+          const createdQr = await prisma.questionRevision.create({
+            data: {
+              questionId: q.id,
+              version: Math.max(1, q.latestVersion || 1),
+              statement: q.statement,
+              explanation: q.explanation,
+              options: q.options as unknown as object,
+              metadata: { difficulty: q.difficulty, topicId: q.topicId },
+            },
+          })
+          qrId = createdQr.id
+        }
+        await prisma.examRevisionQuestion.create({
+          data: {
+            examRevisionId: rev.id,
+            questionRevisionId: qrId,
+            position: i + 1,
+          },
+        })
+      }
+
+      return {
+        ok: true,
+        exam: {
+          id: created.id,
+          title: created.title,
+          slug: created.slug,
+          type: created.type,
+          targetTrack: created.targetTrack,
+          categoryId: created.categoryId,
+          categoryCode: category.code,
+          categoryName: category.name,
+          visibility: created.visibility,
+          ownerId: created.createdById,
+          status: created.status,
+          latestVersion: created.latestVersion,
+          durationMin: created.durationMin,
+          marksPerCorrectCenti: created.marksPerCorrectCenti,
+          negativeMarkCenti: created.negativeMarkCenti,
+          shuffleQuestions: created.shuffleQuestions,
+          shuffleOptions: created.shuffleOptions,
+          startsAtMs: created.startsAt ? created.startsAt.getTime() : null,
+          questionIds: created.draftQuestions.map((dq) => dq.questionId),
+        },
+      }
+    },
+
+    async updateStatus(id: string, status: ContentStatus): Promise<boolean> {
+      if (isMemoryTestMode()) {
+        const exam = getPlatformState().exams.find((e) => e.id === id)
+        if (!exam) return false
+        exam.status = status
+        return true
+      }
+
+      const existing = await prisma.exam.findFirst({
+        where: { id, deletedAt: null },
+      })
+      if (!existing) return false
+
+      await prisma.exam.update({ where: { id }, data: { status } })
+      return true
+    },
+  },
+
+  /* ======================================================================== */
+  /* 6. Users & RBAC Management                                               */
+  /* ======================================================================== */
+  users: {
+    async list(q?: string): Promise<AdminUserSummary[]> {
+      if (isMemoryTestMode()) {
+        return []
+      }
+
+      const rows = await prisma.user.findMany({
+        where: {
+          deletedAt: null,
+          ...(q
+            ? {
+                OR: [
+                  { name: { contains: q } },
+                  { email: { contains: q } },
+                  { phone: { contains: q } },
+                ],
+              }
+            : {}),
+        },
+        include: {
+          categoryRef: { select: { name: true } },
+          _count: { select: { attempts: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      })
+
+      return rows.map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        phone: u.phone,
+        role: u.role,
+        isActive: u.isActive,
+        targetTrack: u.targetTrack,
+        categoryId: u.categoryId,
+        categoryName: u.categoryRef?.name ?? u.targetTrack,
+        contributorPoints: u.contributorPoints,
+        streakDays: u.streakDays,
+        attemptCount: u._count.attempts,
+        createdAtMs: u.createdAt.getTime(),
+      }))
+    },
+
+    async update(
+      id: string,
+      input: { role?: UserRole; isActive?: boolean }
+    ): Promise<AdminUserSummary | null> {
+      if (isMemoryTestMode()) return null
+
+      const existing = await prisma.user.findFirst({
+        where: { id, deletedAt: null },
+      })
+      if (!existing) return null
+
+      const updated = await prisma.user.update({
+        where: { id },
+        data: {
+          ...(input.role !== undefined ? { role: input.role } : {}),
+          ...(input.isActive !== undefined
+            ? {
+                isActive: input.isActive,
+                disabledAt: input.isActive ? null : new Date(),
+              }
+            : {}),
+        },
+        include: {
+          categoryRef: { select: { name: true } },
+          _count: { select: { attempts: true } },
+        },
+      })
+
+      return {
+        id: updated.id,
+        name: updated.name,
+        email: updated.email,
+        phone: updated.phone,
+        role: updated.role,
+        isActive: updated.isActive,
+        targetTrack: updated.targetTrack,
+        categoryId: updated.categoryId,
+        categoryName: updated.categoryRef?.name ?? updated.targetTrack,
+        contributorPoints: updated.contributorPoints,
+        streakDays: updated.streakDays,
+        attemptCount: updated._count.attempts,
+        createdAtMs: updated.createdAt.getTime(),
+      }
+    },
+  },
+
+  /* ======================================================================== */
+  /* 7. Student Reports (Upgraded to Prisma MySQL)                            */
+  /* ======================================================================== */
+  reports: {
+    async list(userId: string, isStaff: boolean): Promise<QuestionReport[]> {
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        return isStaff
+          ? state.reports
+          : state.reports.filter((r) => r.reportedById === userId)
+      }
+
+      const rows = await prisma.questionReport.findMany({
+        where: isStaff ? undefined : { reportedById: userId },
+        include: {
+          reportedBy: { select: { name: true, email: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      })
+
+      return rows.map((r) => ({
+        id: r.id,
+        questionId: r.questionId,
+        reportedById: r.reportedById,
+        reportedByName: r.reportedBy.name || r.reportedBy.email,
+        resolvedById: r.resolvedById,
+        reason: r.reason,
+        details: r.details ?? "",
+        status: r.status,
+        resolutionNote: r.resolutionNote ?? "",
+        createdAtMs: r.createdAt.getTime(),
+        resolvedAtMs: r.resolvedAt ? r.resolvedAt.getTime() : null,
+      }))
+    },
+
+    async create(
+      userId: string,
+      userName: string,
+      input: {
+        questionId: string
+        reason: QuestionReport["reason"]
+        details: string
+      }
+    ): Promise<QuestionReport | null> {
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        const q = state.questions.find((item) => item.id === input.questionId)
+        if (!q) return null
+        const report: QuestionReport = {
+          id: `rep_${randomUUID().slice(0, 12)}`,
+          questionId: q.id,
+          reportedById: userId,
+          reportedByName: userName,
+          resolvedById: null,
+          reason: input.reason,
+          details: input.details,
+          status: "PENDING",
+          resolutionNote: "",
+          createdAtMs: Date.now(),
+          resolvedAtMs: null,
+        }
+        state.reports.unshift(report)
+        return report
+      }
+
+      const q = await prisma.question.findFirst({
+        where: { id: input.questionId, deletedAt: null },
+        select: { id: true },
+      })
+      if (!q) return null
+
+      const created = await prisma.questionReport.create({
+        data: {
+          questionId: q.id,
+          reportedById: userId,
+          reason: input.reason,
+          details: input.details,
+          status: "PENDING",
+        },
+      })
+
+      return {
+        id: created.id,
+        questionId: created.questionId,
+        reportedById: created.reportedById,
+        reportedByName: userName,
+        resolvedById: null,
+        reason: created.reason,
+        details: created.details ?? "",
+        status: created.status,
+        resolutionNote: "",
+        createdAtMs: created.createdAt.getTime(),
+        resolvedAtMs: null,
+      }
+    },
+
+    async resolve(
+      id: string,
+      actorId: string,
+      input: { status: "RESOLVED" | "REJECTED"; resolutionNote: string }
+    ): Promise<
+      | { ok: true; report: QuestionReport }
+      | { ok: false; status: number; code: string; message: string }
+    > {
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        const report = state.reports.find((r) => r.id === id)
+        if (!report) {
+          return {
+            ok: false,
+            status: 404,
+            code: "REPORT_NOT_FOUND",
+            message: "Report not found.",
+          }
+        }
+        if (report.status !== "PENDING") {
+          return {
+            ok: false,
+            status: 409,
+            code: "REPORT_ALREADY_RESOLVED",
+            message: "This report is already in a terminal state.",
+          }
+        }
+        report.status = input.status
+        report.resolutionNote = input.resolutionNote
+        report.resolvedById = actorId
+        report.resolvedAtMs = Date.now()
+        return { ok: true, report }
+      }
+
+      const existing = await prisma.questionReport.findUnique({
+        where: { id },
+        include: { reportedBy: { select: { name: true, email: true } } },
+      })
+      if (!existing) {
+        return {
+          ok: false,
+          status: 404,
+          code: "REPORT_NOT_FOUND",
+          message: "Report not found.",
+        }
+      }
+      if (existing.status !== "PENDING") {
+        return {
+          ok: false,
+          status: 409,
+          code: "REPORT_ALREADY_RESOLVED",
+          message: "This report is already in a terminal state.",
+        }
+      }
+
+      const updated = await prisma.questionReport.update({
+        where: { id },
+        data: {
+          status: input.status,
+          resolutionNote: input.resolutionNote,
+          resolvedById: actorId,
+          resolvedAt: new Date(),
+        },
+      })
+
+      return {
+        ok: true,
+        report: {
+          id: updated.id,
+          questionId: updated.questionId,
+          reportedById: updated.reportedById,
+          reportedByName: existing.reportedBy.name || existing.reportedBy.email,
+          resolvedById: updated.resolvedById,
+          reason: updated.reason,
+          details: updated.details ?? "",
+          status: updated.status,
+          resolutionNote: updated.resolutionNote ?? "",
+          createdAtMs: updated.createdAt.getTime(),
+          resolvedAtMs: updated.resolvedAt ? updated.resolvedAt.getTime() : null,
+        },
+      }
+    },
+  },
+
+  /* ======================================================================== */
+  /* 8. Real-Time Admin Studio Overview KPIs                                  */
+  /* ======================================================================== */
+  async getOverview(): Promise<AdminOverviewStats> {
+    if (isMemoryTestMode()) {
+      const state = getPlatformState()
+      const hub = getHubState()
+      return {
+        totalUsers: 10,
+        activeCategories: hub.categories.filter((c) => c.isActive).length,
+        totalSubjects: state.subjects.length,
+        totalTopics: state.topics.length,
+        publishedQuestions: state.questions.filter(
+          (q) => q.status === "PUBLISHED"
+        ).length,
+        draftQuestions: state.questions.filter((q) => q.status !== "PUBLISHED")
+          .length,
+        totalFolders: hub.questionBankFolders.length,
+        totalTestSets: hub.questionBankFolders.reduce(
+          (sum, f) => sum + f.papers.length,
+          0
+        ),
+        liveExams: state.exams.filter((e) => e.status === "PUBLISHED").length,
+        totalAttempts: state.attempts.length,
+        pendingReports: state.reports.filter((r) => r.status === "PENDING")
+          .length,
+      }
+    }
+
+    const [
+      totalUsers,
+      activeCategories,
+      totalSubjects,
+      totalTopics,
+      publishedQuestions,
+      draftQuestions,
+      totalFolders,
+      totalTestSets,
+      liveExams,
+      totalAttempts,
+      pendingReports,
+    ] = await Promise.all([
+      prisma.user.count({ where: { deletedAt: null } }),
+      prisma.examCategory.count({ where: { isActive: true, deletedAt: null } }),
+      prisma.subject.count({ where: { deletedAt: null } }),
+      prisma.topic.count({ where: { deletedAt: null } }),
+      prisma.question.count({ where: { status: "PUBLISHED", deletedAt: null } }),
+      prisma.question.count({
+        where: { status: { not: "PUBLISHED" }, deletedAt: null },
+      }),
+      prisma.questionBankFolder.count({ where: { deletedAt: null } }),
+      prisma.questionBankPaper.count({ where: { deletedAt: null } }),
+      prisma.exam.count({
+        where: {
+          status: "PUBLISHED",
+          deletedAt: null,
+          questionBankPapers: { none: {} },
+        },
+      }),
+      prisma.examAttempt.count(),
+      prisma.questionReport.count({ where: { status: "PENDING" } }),
+    ])
+
+    return {
+      totalUsers,
+      activeCategories,
+      totalSubjects,
+      totalTopics,
+      publishedQuestions,
+      draftQuestions,
+      totalFolders,
+      totalTestSets,
+      liveExams,
+      totalAttempts,
+      pendingReports,
+    }
+  },
+}

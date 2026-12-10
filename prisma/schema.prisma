@@ -104,6 +104,7 @@ model User {
   failedLoginAttempts  Int                     @default(0)
   lockedUntil          DateTime?
   targetTrack          TargetTrack             @default(BCS)
+  categoryId           String?                 @db.VarChar(30)
   dailyGoalMin         Int                     @default(30) @db.SmallInt
   streakDays           Int                     @default(0) @db.SmallInt
   contributorPoints    Int                     @default(0)
@@ -145,11 +146,13 @@ model User {
   followers            UserFollow[]            @relation("UserFollowers")
   chatThreads          ChatThread[]
   chatMessages         ChatMessage[]
+  categoryRef          ExamCategory?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@unique([email, activeMarker])
   @@index([phone])
   @@index([role, deletedAt])
   @@index([targetTrack, deletedAt])
+  @@index([categoryId, deletedAt])
   @@index([isActive, deletedAt, contributorPoints(sort: Desc)])
   @@map("users")
 }
@@ -435,6 +438,7 @@ model Exam {
   type                 ExamType          @default(PRACTICE)
   visibility           ExamVisibility    @default(PUBLIC)
   targetTrack          TargetTrack       @default(BCS)
+  categoryId           String?           @db.VarChar(30)
   status               ContentStatus     @default(DRAFT)
   latestVersion        Int               @default(0)
   durationMin          Int               @db.SmallInt
@@ -450,6 +454,7 @@ model Exam {
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
   createdBy            User?             @relation("ExamCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  categoryRef          ExamCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   draftQuestions       ExamQuestion[]
   revisions            ExamRevision[]
   attempts             ExamAttempt[]
@@ -459,6 +464,7 @@ model Exam {
   @@unique([slug, activeMarker])
   @@index([type, status, deletedAt, startsAt])
   @@index([targetTrack, status, deletedAt])
+  @@index([categoryId, status, deletedAt])
   @@index([createdById])
   @@map("exams")
 }
@@ -794,13 +800,33 @@ model AuditEvent {
   @@map("audit_events")
 }
 
+model ExamCategory {
+  id          String               @id @default(cuid()) @db.VarChar(30)
+  name        String               @db.VarChar(120)
+  slug        String               @unique @db.VarChar(120)
+  code        String               @unique @db.VarChar(32)
+  description String?              @db.VarChar(255)
+  order       Int                  @default(0) @db.SmallInt
+  isActive    Boolean              @default(true)
+  deletedAt   DateTime?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  folders     QuestionBankFolder[]
+  exams       Exam[]
+  users       User[]
+
+  @@index([isActive, deletedAt, order])
+  @@map("exam_categories")
+}
+
 model QuestionBankFolder {
   id               String               @id @default(cuid()) @db.VarChar(30)
   parentId         String?              @db.VarChar(30)
+  categoryId       String?              @db.VarChar(30)
   name             String               @db.VarChar(160)
   slug             String?              @db.VarChar(160)
   shortCode        String               @unique @db.VarChar(20)
-  category         String               @db.VarChar(32)
+  category         String               @db.VarChar(64)
   subtitle         String               @db.VarChar(255)
   path             String               @default("/") @db.VarChar(512)
   depth            Int                  @default(0) @db.TinyInt
@@ -813,9 +839,11 @@ model QuestionBankFolder {
   updatedAt        DateTime             @updatedAt
   parent           QuestionBankFolder?  @relation("QuestionBankFolderTree", fields: [parentId], references: [id], onDelete: SetNull)
   children         QuestionBankFolder[] @relation("QuestionBankFolderTree")
+  categoryRef      ExamCategory?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   papers           QuestionBankPaper[]
 
   @@index([parentId, deletedAt, order])
+  @@index([categoryId, parentId, deletedAt, order])
   @@index([category, parentId, order])
   @@index([slug])
   @@index([path])

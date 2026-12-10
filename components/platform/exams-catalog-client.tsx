@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { formatCentiMarks } from "@/lib/engine/scoring"
-import type { Exam, TargetTrack } from "@/types/domain"
+import type { Exam } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -25,58 +25,43 @@ interface ExamsCatalogClientProps {
 
 type ExamTab = "LIVE" | "UPCOMING" | "ALL"
 
-const UPCOMING_SCHEDULE = [
-  {
-    id: "up_1",
-    title: "৪৮তম বিসিএস প্রিলিমিনারি — গ্র্যান্ড লাইভ মডেল টেস্ট #০২",
-    track: "BCS" as TargetTrack,
-    startsIn: "Tomorrow · 9:00 PM",
-    questionCount: 200,
-    durationMin: 120,
-    negativeMark: "0.50",
-  },
-  {
-    id: "up_2",
-    title: "ঢাবি 'ক' ইউনিট বিজ্ঞান — সাপ্তাহিক মেরিট স্প্রিন্ট",
-    track: "GENERAL" as TargetTrack,
-    startsIn: "Friday · 8:00 PM",
-    questionCount: 60,
-    durationMin: 45,
-    negativeMark: "0.25",
-  },
-] as const
-
 export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
   const [tab, setTab] = useState<ExamTab>("LIVE")
   const [search, setSearch] = useState("")
   const [remindedIds, setRemindedIds] = useState<string[]>([])
+  const [nowMs] = useState(() => Date.now())
+
+  const upcomingExams = useMemo(
+    () =>
+      exams.filter(
+        (e) => typeof e.startsAtMs === "number" && e.startsAtMs > nowMs
+      ),
+    [exams, nowMs]
+  )
 
   const liveExams = useMemo(
-    () => exams.filter((e) => e.type === "LIVE_MODEL_TEST"),
-    [exams]
+    () =>
+      exams.filter(
+        (e) =>
+          e.type === "LIVE_MODEL_TEST" &&
+          !(typeof e.startsAtMs === "number" && e.startsAtMs > nowMs)
+      ),
+    [exams, nowMs]
   )
 
   const displayedExams = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const base = tab === "LIVE" ? liveExams : exams
+    const base =
+      tab === "LIVE" ? liveExams : tab === "UPCOMING" ? upcomingExams : exams
     return base.filter(
       (e) =>
         !q ||
         e.title.toLowerCase().includes(q) ||
         e.targetTrack.toLowerCase().includes(q) ||
+        (e.categoryName ?? "").toLowerCase().includes(q) ||
         e.type.toLowerCase().includes(q)
     )
-  }, [exams, liveExams, tab, search])
-
-  const filteredUpcoming = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return UPCOMING_SCHEDULE.filter(
-      (item) =>
-        !q ||
-        item.title.toLowerCase().includes(q) ||
-        item.track.toLowerCase().includes(q)
-    )
-  }, [search])
+  }, [exams, liveExams, upcomingExams, tab, search])
 
   const toggleReminder = (id: string) => {
     setRemindedIds((prev) =>
@@ -89,22 +74,40 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <Tabs value={tab} onValueChange={(v) => setTab(v as ExamTab)}>
           <TabsList className="h-11 rounded-full p-1">
-            <TabsTrigger value="LIVE" className="gap-2 rounded-full px-4 text-xs font-semibold">
+            <TabsTrigger
+              value="LIVE"
+              className="gap-2 rounded-full px-4 text-xs font-semibold"
+            >
               <span className="size-1.5 rounded-full bg-current" />
               Live exams
-              <Badge variant="secondary" className="rounded-full px-1.5 py-0 text-[10px]">
+              <Badge
+                variant="secondary"
+                className="rounded-full px-1.5 py-0 text-[10px]"
+              >
                 {liveExams.length}
               </Badge>
             </TabsTrigger>
-            <TabsTrigger value="UPCOMING" className="gap-2 rounded-full px-4 text-xs font-semibold">
+            <TabsTrigger
+              value="UPCOMING"
+              className="gap-2 rounded-full px-4 text-xs font-semibold"
+            >
               Upcoming
-              <Badge variant="secondary" className="rounded-full px-1.5 py-0 text-[10px]">
-                {UPCOMING_SCHEDULE.length}
+              <Badge
+                variant="secondary"
+                className="rounded-full px-1.5 py-0 text-[10px]"
+              >
+                {upcomingExams.length}
               </Badge>
             </TabsTrigger>
-            <TabsTrigger value="ALL" className="gap-2 rounded-full px-4 text-xs font-semibold">
+            <TabsTrigger
+              value="ALL"
+              className="gap-2 rounded-full px-4 text-xs font-semibold"
+            >
               All modules
-              <Badge variant="secondary" className="rounded-full px-1.5 py-0 text-[10px]">
+              <Badge
+                variant="secondary"
+                className="rounded-full px-1.5 py-0 text-[10px]"
+              >
                 {exams.length}
               </Badge>
             </TabsTrigger>
@@ -116,108 +119,104 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search exams..."
+            placeholder="Search exams or categories..."
             aria-label="Search live exams"
             className="h-11 rounded-full bg-card pl-11"
           />
         </div>
       </div>
 
-      {tab === "UPCOMING" ? (
-        filteredUpcoming.length === 0 ? (
-          <EmptyState
-            icon={<Calendar className="size-5" />}
-            title="No upcoming exams match your search"
-            description="Clear your search to see scheduled live tests."
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {filteredUpcoming.map((item) => {
-              const reminded = remindedIds.includes(item.id)
-              return (
-                <Card key={item.id} className="flex flex-col justify-between rounded-3xl">
-                  <CardHeader>
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge variant="outline" className="rounded-full">
-                        {item.track}
-                      </Badge>
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                        <Clock className="size-3.5" />
-                        {item.startsIn}
-                      </span>
-                    </div>
-                    <CardTitle className="pt-2 text-lg">{item.title}</CardTitle>
-                    <CardDescription>
-                      {item.questionCount} Questions · {item.durationMin} mins ·
-                      -{item.negativeMark} negative marking
-                    </CardDescription>
-                  </CardHeader>
-                  <CardFooter>
-                    <Button
-                      type="button"
-                      variant={reminded ? "secondary" : "outline"}
-                      className="w-full rounded-full"
-                      onClick={() => toggleReminder(item.id)}
-                    >
-                      {reminded ? "Reminder Set" : "Notify Me When Live"}
-                    </Button>
-                  </CardFooter>
-                </Card>
-              )
-            })}
-          </div>
-        )
-      ) : displayedExams.length === 0 ? (
+      {displayedExams.length === 0 ? (
         <EmptyState
-          icon={<Radio className="size-5" />}
-          title="No live exams at the moment."
-          description="Check the upcoming tab for scheduled exams or switch to All modules."
-          action={
-            <Button
-              variant="outline"
-              className="rounded-full"
-              onClick={() => {
-                setTab("ALL")
-                setSearch("")
-              }}
-            >
-              Browse All Modules
-            </Button>
+          icon={
+            tab === "UPCOMING" ? (
+              <Calendar className="size-5" />
+            ) : (
+              <Radio className="size-5" />
+            )
+          }
+          title={
+            tab === "UPCOMING"
+              ? "No upcoming exams scheduled"
+              : "No exams match your search"
+          }
+          description={
+            tab === "UPCOMING"
+              ? "Admins can schedule new upcoming live tests from Admin Studio."
+              : "Try clearing your search or switching tabs to explore all available modules."
           }
         />
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {displayedExams.map((exam) => (
-            <Card
-              key={exam.id}
-              className="flex flex-col justify-between rounded-3xl transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md"
-            >
-              <CardHeader>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="secondary" className="rounded-full">
-                    {exam.type.replaceAll("_", " ")}
-                  </Badge>
-                  <Badge variant="outline" className="rounded-full">
-                    {exam.targetTrack}
-                  </Badge>
-                </div>
-                <CardTitle className="pt-2 text-lg">{exam.title}</CardTitle>
-                <CardDescription>
-                  {exam.questionIds.length} Questions · {exam.durationMin} mins ·
-                  +{formatCentiMarks(exam.marksPerCorrectCenti)} / -
-                  {formatCentiMarks(exam.negativeMarkCenti)}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="pt-0">
-                <Button asChild size="lg" className="w-full rounded-full">
-                  <Link href={`/exams/${exam.id}`}>
-                    Start Exam
-                    <ArrowRight data-icon="inline-end" />
-                  </Link>
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
+          {displayedExams.map((exam) => {
+            const isUpcoming =
+              typeof exam.startsAtMs === "number" && exam.startsAtMs > nowMs
+            const reminded = remindedIds.includes(exam.id)
+            const categoryLabel = exam.categoryName ?? exam.targetTrack
+            return (
+              <Card
+                key={exam.id}
+                className="flex flex-col justify-between rounded-2xl"
+              >
+                <CardHeader>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline" className="rounded-full text-xs">
+                        {categoryLabel}
+                      </Badge>
+                      <Badge
+                        variant={isUpcoming ? "secondary" : "default"}
+                        className="rounded-full text-[10px]"
+                      >
+                        {isUpcoming
+                          ? "Upcoming"
+                          : exam.type === "LIVE_MODEL_TEST"
+                            ? "Live"
+                            : "Practice"}
+                      </Badge>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                      <Clock className="size-3.5" />
+                      {exam.durationMin} min
+                    </span>
+                  </div>
+                  <CardTitle className="pt-2 text-lg leading-snug">
+                    {exam.title}
+                  </CardTitle>
+                  <CardDescription>
+                    {exam.questionIds.length} Questions · +
+                    {formatCentiMarks(exam.marksPerCorrectCenti)} / -
+                    {formatCentiMarks(exam.negativeMarkCenti)} marking
+                    {isUpcoming && exam.startsAtMs
+                      ? ` · Starts ${new Date(exam.startsAtMs).toLocaleString()}`
+                      : ""}
+                  </CardDescription>
+                </CardHeader>
+
+                <CardContent className="pt-0" />
+
+                <CardFooter>
+                  {isUpcoming ? (
+                    <Button
+                      type="button"
+                      variant={reminded ? "secondary" : "outline"}
+                      className="w-full rounded-full"
+                      onClick={() => toggleReminder(exam.id)}
+                    >
+                      <Calendar className="size-4" />
+                      {reminded ? "Reminder Set" : "Notify Me When Live"}
+                    </Button>
+                  ) : (
+                    <Button asChild className="w-full rounded-full">
+                      <Link href={`/exams/${exam.id}`}>
+                        Start Exam <ArrowRight className="size-4" />
+                      </Link>
+                    </Button>
+                  )}
+                </CardFooter>
+              </Card>
+            )
+          })}
         </div>
       )}
     </div>

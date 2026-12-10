@@ -1,9 +1,7 @@
-import { randomUUID } from "node:crypto"
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
-import { getPlatformState } from "@/lib/server/platform-store"
+import { adminDb } from "@/lib/server/admin-db"
 import { createQuestionSchema } from "@/lib/validators/platform"
-import { computeContentHash } from "@/lib/engine/curriculum"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
@@ -11,7 +9,6 @@ import {
   apiValidationError,
   parseJsonBody,
 } from "@/lib/server/response"
-import type { Question } from "@/types/domain"
 
 function isStaff(role: string): boolean {
   return role === "ADMIN" || role === "SUPER_ADMIN" || role === "TEACHER"
@@ -34,11 +31,8 @@ export async function GET(request: NextRequest) {
     return apiError("Staff privileges required.", 403, "FORBIDDEN")
   }
 
-  const state = getPlatformState()
-  return apiSuccess(
-    { questions: state.questions },
-    "Studio questions retrieved."
-  )
+  const questions = await adminDb.questions.list()
+  return apiSuccess({ questions }, "Studio questions retrieved.")
 }
 
 export async function POST(request: NextRequest) {
@@ -68,43 +62,64 @@ export async function POST(request: NextRequest) {
     return apiValidationError(parsed.error)
   }
 
-  const state = getPlatformState()
-  if (!state.topics.some((t) => t.id === parsed.data.topicId)) {
-    return apiError("Topic not found.", 404, "TOPIC_NOT_FOUND")
+  const rawBody = body.data as Record<string, unknown>
+  const publishImmediately =
+    rawBody.publishImmediately === true &&
+    (auth.user.role === "ADMIN" || auth.user.role === "SUPER_ADMIN")
+
+  const created = await adminDb.questions.create(auth.user.id, {
+    ...parsed.data,
+    publishImmediately,
+  })
+  if (!created.ok) {
+    return apiError(created.message, created.status, created.code)
   }
 
-  const contentHash = computeContentHash(
-    parsed.data.statement,
-    parsed.data.options.map((o) => o.label)
+  await recordAuditEvent({
+    request,
+    action: publishImmediately
+      ? "ADMIN_QUESTION_PUBLISHED"
+      : "ADMIN_QUESTION_DRAFT_CREATED",
+    severity: "INFO",
+    actorUserId: auth.user.id,
+    actorEmail: auth.user.email,
+    metadata: { questionId: created.question.id },
+  })
+
+  return apiSuccess(
+    { question: created.question },
+    publishImmediately ? "Question created and published." : "Question draft created.",
+    201
   )
+}
 
-  const question: Question = {
-    id: `q_${randomUUID().slice(0, 12)}`,
-    topicId: parsed.data.topicId,
-    statement: parsed.data.statement,
-    explanation: parsed.data.explanation,
-    difficulty: parsed.data.difficulty,
-    isVideoCheckpoint: false,
-    contentHash,
-    status: "IN_REVIEW",
-    latestVersion: 0,
-    createdById: auth.user.id,
-    reviewedById: null,
-    examSourceNames: parsed.data.examSourceNames,
-    options: parsed.data.options.map((o, idx) => ({
-      optionKey: o.optionKey,
-      label: o.label,
-      isCorrect: o.isCorrect,
-      order: idx + 1,
-    })),
-    revisions: [],
-    stats: {
-      totalAttempts: 0,
-      totalCorrect: 0,
-      avgTimeSec: 0,
-    },
+export async function DELETE(request: NextRequest) {
+  const auth = await authenticateRequest(request)
+  if (!auth) {
+    return apiError("Authentication required.", 401, "UNAUTHORIZED")
+  }
+  if (auth.user.role !== "ADMIN" && auth.user.role !== "SUPER_ADMIN") {
+    return apiError("Admin privileges required.", 403, "FORBIDDEN")
   }
 
-  state.questions.unshift(question)
-  return apiSuccess({ question }, "Question draft created.", 201)
+  const id = request.nextUrl.searchParams.get("id")
+  if (!id) {
+    return apiError("Question id required.", 400, "INVALID_PARAMS")
+  }
+
+  const ok = await adminDb.questions.archive(id)
+  if (!ok) {
+    return apiError("Question not found.", 404, "QUESTION_NOT_FOUND")
+  }
+
+  await recordAuditEvent({
+    request,
+    action: "ADMIN_QUESTION_ARCHIVED",
+    severity: "WARN",
+    actorUserId: auth.user.id,
+    actorEmail: auth.user.email,
+    metadata: { questionId: id },
+  })
+
+  return apiSuccess({ archived: true, id }, "Question archived.")
 }

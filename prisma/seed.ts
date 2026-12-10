@@ -173,6 +173,41 @@ async function main() {
   const platform = getPlatformState()
   const hub = getHubState()
 
+  // 1b. Dynamic Exam Categories (100% DB-driven, editable in Admin Studio)
+  const categoryIdByCode = new Map<string, string>()
+  for (const cat of hub.categories) {
+    const upsertedCat = await prisma.examCategory.upsert({
+      where: { code: cat.code },
+      update: {
+        name: cat.name,
+        slug: cat.slug,
+        description: cat.description,
+        order: cat.order,
+        isActive: cat.isActive,
+        deletedAt: null,
+      },
+      create: {
+        id: cat.id,
+        name: cat.name,
+        slug: cat.slug,
+        code: cat.code,
+        description: cat.description,
+        order: cat.order,
+        isActive: cat.isActive,
+      },
+    })
+    categoryIdByCode.set(cat.code, upsertedCat.id)
+  }
+
+  // Link demo student & admin default dynamic categoryId
+  const bcsCategoryId = categoryIdByCode.get("BCS") ?? null
+  if (bcsCategoryId) {
+    await prisma.user.updateMany({
+      where: { id: { in: [student.id, admin.id] }, categoryId: null },
+      data: { categoryId: bcsCategoryId },
+    })
+  }
+
   // 2. Subjects (All 8 Bangla & Bilingual Subjects)
   for (const sub of BANGLA_EXTRA_SUBJECTS) {
     await prisma.subject.upsert({
@@ -533,11 +568,76 @@ async function main() {
         "q_bn_real_17",
       ],
     },
+    {
+      id: "exam_bcs_48_upcoming",
+      title: "৪৮তম বিসিএস প্রিলিমিনারি — গ্র্যান্ড লাইভ মডেল টেস্ট #০২",
+      slug: "bcs-48-grand-live-upcoming-02",
+      type: "LIVE_MODEL_TEST" as const,
+      targetTrack: "BCS" as const,
+      categoryCode: "BCS",
+      visibility: "PUBLIC" as const,
+      status: "PUBLISHED" as const,
+      latestVersion: 1,
+      durationMin: 60,
+      marksPerCorrectCenti: 100,
+      negativeMarkCenti: 50,
+      shuffleQuestions: true,
+      shuffleOptions: true,
+      startsAt: new Date(Date.now() + 24 * 3600_000),
+      questionIds: [
+        "q_bn_real_01",
+        "q_bn_real_02",
+        "q_bn_real_03",
+        "q_bn_real_05",
+        "q_bn_real_06",
+        "q_bn_real_09",
+        "q_bn_real_11",
+        "q_bn_real_14",
+      ],
+    },
+    {
+      id: "exam_du_a_upcoming",
+      title: "ঢাবি 'ক' ইউনিট বিজ্ঞান — সাপ্তাহিক মেরিট স্প্রিন্ট",
+      slug: "du-unit-a-weekly-merit-sprint-upcoming",
+      type: "LIVE_MODEL_TEST" as const,
+      targetTrack: "GENERAL" as const,
+      categoryCode: "ADMISSION",
+      visibility: "PUBLIC" as const,
+      status: "PUBLISHED" as const,
+      latestVersion: 1,
+      durationMin: 45,
+      marksPerCorrectCenti: 100,
+      negativeMarkCenti: 25,
+      shuffleQuestions: true,
+      shuffleOptions: true,
+      startsAt: new Date(Date.now() + 72 * 3600_000),
+      questionIds: [
+        "q_bn_real_20",
+        "q_bn_real_21",
+        "q_bn_real_24",
+        "q_bn_real_25",
+        "q_bn_real_27",
+        "q_bn_real_28",
+      ],
+    },
   ]
 
   const examRevisionIds = new Map<string, string>()
   for (const ex of extraExams) {
     const slug = ex.slug || ex.id
+    const exWithMeta = ex as typeof ex & {
+      categoryCode?: string
+      startsAt?: Date
+    }
+    const resolvedCategoryId =
+      categoryIdByCode.get(
+        exWithMeta.categoryCode ??
+          (ex.id.includes("medical")
+            ? "MEDICAL"
+            : ex.id.includes("du_")
+              ? "ADMISSION"
+              : ex.targetTrack)
+      ) ?? null
     await prisma.exam.upsert({
       where: { id: ex.id },
       update: {
@@ -545,10 +645,12 @@ async function main() {
         type: ex.type,
         visibility: ex.visibility,
         targetTrack: ex.targetTrack,
+        categoryId: resolvedCategoryId,
         status: ex.status,
         durationMin: ex.durationMin,
         marksPerCorrectCenti: ex.marksPerCorrectCenti,
         negativeMarkCenti: ex.negativeMarkCenti,
+        startsAt: exWithMeta.startsAt ?? null,
       },
       create: {
         id: ex.id,
@@ -557,6 +659,7 @@ async function main() {
         type: ex.type,
         visibility: ex.visibility,
         targetTrack: ex.targetTrack,
+        categoryId: resolvedCategoryId,
         status: ex.status,
         latestVersion: Math.max(1, ex.latestVersion),
         durationMin: ex.durationMin,
@@ -564,6 +667,7 @@ async function main() {
         negativeMarkCenti: ex.negativeMarkCenti,
         shuffleQuestions: ex.shuffleQuestions,
         shuffleOptions: ex.shuffleOptions,
+        startsAt: exWithMeta.startsAt ?? null,
         createdById: admin.id,
       },
     })
@@ -1049,10 +1153,16 @@ async function main() {
       (c) => c.parentId === folder.id
     ).length
 
+    const resolvedFolderCategoryId =
+      categoryIdByCode.get(folder.category) ??
+      categoryIdByCode.get("GENERAL") ??
+      null
+
     const upsertedFolder = await prisma.questionBankFolder.upsert({
       where: { shortCode: folder.shortCode },
       update: {
         parentId: resolvedParentId,
+        categoryId: resolvedFolderCategoryId,
         slug: folder.slug,
         name: folder.name,
         category: folder.category,
@@ -1068,6 +1178,7 @@ async function main() {
       create: {
         id: folder.id,
         parentId: resolvedParentId,
+        categoryId: resolvedFolderCategoryId,
         slug: folder.slug,
         name: folder.name,
         shortCode: folder.shortCode,
@@ -1107,6 +1218,7 @@ async function main() {
           type: "PRACTICE",
           visibility: "PUBLIC",
           targetTrack: track,
+          categoryId: resolvedFolderCategoryId,
           status: "PUBLISHED",
           durationMin: p.durationMin,
           marksPerCorrectCenti: 100,
@@ -1120,6 +1232,7 @@ async function main() {
           type: "PRACTICE",
           visibility: "PUBLIC",
           targetTrack: track,
+          categoryId: resolvedFolderCategoryId,
           status: "PUBLISHED",
           latestVersion: 1,
           durationMin: p.durationMin,

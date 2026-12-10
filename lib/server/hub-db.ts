@@ -554,6 +554,7 @@ export const hubDb = {
           ...(filters?.type ? { type: filters.type as Exam["type"] } : {}),
         },
         include: {
+          categoryRef: { select: { id: true, code: true, name: true } },
           draftQuestions: { orderBy: { order: "asc" } },
         },
         orderBy: { createdAt: "desc" },
@@ -566,6 +567,9 @@ export const hubDb = {
         slug: e.slug,
         type: e.type,
         targetTrack: e.targetTrack,
+        categoryId: e.categoryId,
+        categoryCode: e.categoryRef?.code ?? e.targetTrack,
+        categoryName: e.categoryRef?.name ?? e.targetTrack,
         visibility: e.visibility,
         ownerId: e.createdById,
         status: e.status,
@@ -575,6 +579,8 @@ export const hubDb = {
         negativeMarkCenti: e.negativeMarkCenti,
         shuffleQuestions: e.shuffleQuestions,
         shuffleOptions: e.shuffleOptions,
+        startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
+        endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
         questionIds: e.draftQuestions.map((dq) => dq.questionId),
       }))
     },
@@ -1752,6 +1758,7 @@ export const hubDb = {
           ...(q ? {} : { parentId: null }),
         },
         include: {
+          categoryRef: { select: { id: true, code: true, name: true } },
           papers: {
             where: { deletedAt: null },
             orderBy: { order: "asc" },
@@ -1777,10 +1784,12 @@ export const hubDb = {
       const mapped: QuestionBankFolder[] = rows.map((f) => ({
         id: f.id,
         parentId: f.parentId,
+        categoryId: f.categoryId,
+        categoryName: f.categoryRef?.name ?? f.category,
         slug: f.slug ?? undefined,
         name: f.name,
         shortCode: f.shortCode,
-        category: f.category as QuestionBankFolder["category"],
+        category: f.categoryRef?.code ?? f.category,
         subtitle: f.subtitle,
         path: f.path,
         depth: f.depth,
@@ -1893,10 +1902,12 @@ export const hubDb = {
           OR: [{ id: folderIdOrSlug }, { slug: folderIdOrSlug }],
         },
         include: {
+          categoryRef: { select: { id: true, code: true, name: true } },
           children: {
             where: { deletedAt: null },
             orderBy: { order: "asc" },
             include: {
+              categoryRef: { select: { id: true, code: true, name: true } },
               _count: {
                 select: {
                   children: { where: { deletedAt: null } },
@@ -1949,10 +1960,12 @@ export const hubDb = {
         (c) => ({
           id: c.id,
           parentId: c.parentId,
+          categoryId: c.categoryId,
+          categoryName: c.categoryRef?.name ?? c.category,
           slug: c.slug ?? undefined,
           name: c.name,
           shortCode: c.shortCode,
-          category: c.category as QuestionBankFolder["category"],
+          category: c.categoryRef?.code ?? c.category,
           subtitle: c.subtitle,
           path: c.path,
           depth: c.depth,
@@ -1966,10 +1979,12 @@ export const hubDb = {
       const folder: QuestionBankFolder = {
         id: dbFolder.id,
         parentId: dbFolder.parentId,
+        categoryId: dbFolder.categoryId,
+        categoryName: dbFolder.categoryRef?.name ?? dbFolder.category,
         slug: dbFolder.slug ?? undefined,
         name: dbFolder.name,
         shortCode: dbFolder.shortCode,
-        category: dbFolder.category as QuestionBankFolder["category"],
+        category: dbFolder.categoryRef?.code ?? dbFolder.category,
         subtitle: dbFolder.subtitle,
         path: dbFolder.path,
         depth: dbFolder.depth,

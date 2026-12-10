@@ -1,10 +1,6 @@
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
-import { getPlatformState } from "@/lib/server/platform-store"
-import {
-  publishQuestionImmutable,
-  validateQuestionPublish,
-} from "@/lib/engine/curriculum"
+import { adminDb } from "@/lib/server/admin-db"
 import { recordAuditEvent } from "@/lib/server/audit"
 import { apiError, apiSuccess } from "@/lib/server/response"
 
@@ -30,39 +26,24 @@ export async function POST(request: NextRequest, context: RouteContext) {
   }
 
   const { id } = await context.params
-  const state = getPlatformState()
-  const idx = state.questions.findIndex((q) => q.id === id)
-  if (idx === -1) {
-    return apiError("Question not found.", 404, "QUESTION_NOT_FOUND")
+  const result = await adminDb.questions.publish(id, auth.user.id)
+  if (!result.ok) {
+    return apiError(result.message, result.status, result.code)
   }
 
-  const question = state.questions[idx]!
-  const check = validateQuestionPublish({
-    question,
-    reviewerId: auth.user.id,
-    allQuestions: state.questions,
+  await recordAuditEvent({
+    request,
+    action: "ADMIN_QUESTION_PUBLISHED",
+    severity: "INFO",
+    actorUserId: auth.user.id,
+    actorEmail: auth.user.email,
+    metadata: { questionId: id, version: result.revision.version },
   })
-
-  if (!check.ok) {
-    const status = check.errorCode === "SELF_APPROVAL_FORBIDDEN" ? 403 : 400
-    return apiError(
-      check.message ?? "Question publish validation failed.",
-      status,
-      check.errorCode ?? "PUBLISH_FAILED"
-    )
-  }
-
-  const published = publishQuestionImmutable(
-    question,
-    auth.user.id,
-    new Date().toISOString()
-  )
-  state.questions[idx] = published
 
   return apiSuccess(
     {
-      question: published,
-      revision: published.revisions[published.revisions.length - 1],
+      question: result.question,
+      revision: result.revision,
     },
     "Question published and immutable revision minted."
   )
