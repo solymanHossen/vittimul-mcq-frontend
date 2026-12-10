@@ -8,10 +8,12 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/ui/empty-state"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -26,7 +28,7 @@ type ExamTab = "LIVE" | "UPCOMING" | "ALL"
 const UPCOMING_SCHEDULE = [
   {
     id: "up_1",
-    title: "48th BCS Full-Length Grand Model Test #02",
+    title: "৪৮তম বিসিএস প্রিলিমিনারি — গ্র্যান্ড লাইভ মডেল টেস্ট #০২",
     track: "BCS" as TargetTrack,
     startsIn: "Tomorrow · 9:00 PM",
     questionCount: 200,
@@ -35,7 +37,7 @@ const UPCOMING_SCHEDULE = [
   },
   {
     id: "up_2",
-    title: "DU Science Unit-A Weekly Merit Sprint",
+    title: "ঢাবি 'ক' ইউনিট বিজ্ঞান — সাপ্তাহিক মেরিট স্প্রিন্ট",
     track: "GENERAL" as TargetTrack,
     startsIn: "Friday · 8:00 PM",
     questionCount: 60,
@@ -83,75 +85,40 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        {/* Segmented Pill Tabs matching screenshot #3 business logic */}
-        <div
-          role="tablist"
-          aria-label="Exam status filter"
-          className="inline-flex w-fit items-center gap-1 rounded-full border border-border bg-secondary/60 p-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "LIVE"}
-            onClick={() => setTab("LIVE")}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-              tab === "LIVE"
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-current" />
-            Live exams
-            <span className="rounded-full bg-background/20 px-1.5 py-0.5 text-[10px]">
-              {liveExams.length}
-            </span>
-          </button>
+        <Tabs value={tab} onValueChange={(v) => setTab(v as ExamTab)}>
+          <TabsList className="h-11 rounded-full p-1">
+            <TabsTrigger value="LIVE" className="gap-2 rounded-full px-4 text-xs font-semibold">
+              <span className="size-1.5 rounded-full bg-current" />
+              Live exams
+              <Badge variant="secondary" className="rounded-full px-1.5 py-0 text-[10px]">
+                {liveExams.length}
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger value="UPCOMING" className="gap-2 rounded-full px-4 text-xs font-semibold">
+              Upcoming
+              <Badge variant="secondary" className="rounded-full px-1.5 py-0 text-[10px]">
+                {UPCOMING_SCHEDULE.length}
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger value="ALL" className="gap-2 rounded-full px-4 text-xs font-semibold">
+              All modules
+              <Badge variant="secondary" className="rounded-full px-1.5 py-0 text-[10px]">
+                {exams.length}
+              </Badge>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "UPCOMING"}
-            onClick={() => setTab("UPCOMING")}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-              tab === "UPCOMING"
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Upcoming exams
-            <span className="rounded-full bg-background/20 px-1.5 py-0.5 text-[10px]">
-              {UPCOMING_SCHEDULE.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "ALL"}
-            onClick={() => setTab("ALL")}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-              tab === "ALL"
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            All modules
-            <span className="rounded-full bg-background/20 px-1.5 py-0.5 text-[10px]">
-              {exams.length}
-            </span>
-          </button>
-        </div>
-
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="relative w-full sm:w-80">
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search exams..."
             aria-label="Search live exams"
-            className="h-10 rounded-full pl-11"
+            className="h-11 rounded-full bg-card pl-11"
           />
         </div>
       </div>
@@ -159,33 +126,33 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
       {tab === "UPCOMING" ? (
         filteredUpcoming.length === 0 ? (
           <EmptyState
-            icon={<Calendar className="h-5 w-5" />}
+            icon={<Calendar className="size-5" />}
             title="No upcoming exams match your search"
             description="Clear your search to see scheduled live tests."
           />
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {filteredUpcoming.map((item) => {
               const reminded = remindedIds.includes(item.id)
               return (
-                <Card key={item.id} className="rounded-3xl">
+                <Card key={item.id} className="flex flex-col justify-between rounded-3xl">
                   <CardHeader>
                     <div className="flex items-center justify-between gap-2">
                       <Badge variant="outline" className="rounded-full">
                         {item.track}
                       </Badge>
                       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                        <Clock className="h-3.5 w-3.5" />
+                        <Clock className="size-3.5" />
                         {item.startsIn}
                       </span>
                     </div>
                     <CardTitle className="pt-2 text-lg">{item.title}</CardTitle>
                     <CardDescription>
                       {item.questionCount} Questions · {item.durationMin} mins ·
-                      - {item.negativeMark} negative marking
+                      -{item.negativeMark} negative marking
                     </CardDescription>
                   </CardHeader>
-                  <CardContent>
+                  <CardFooter>
                     <Button
                       type="button"
                       variant={reminded ? "secondary" : "outline"}
@@ -194,7 +161,7 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
                     >
                       {reminded ? "Reminder Set" : "Notify Me When Live"}
                     </Button>
-                  </CardContent>
+                  </CardFooter>
                 </Card>
               )
             })}
@@ -202,7 +169,7 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
         )
       ) : displayedExams.length === 0 ? (
         <EmptyState
-          icon={<Radio className="h-5 w-5" />}
+          icon={<Radio className="size-5" />}
           title="No live exams at the moment."
           description="Check the upcoming tab for scheduled exams or switch to All modules."
           action={
@@ -219,9 +186,12 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {displayedExams.map((exam) => (
-            <Card key={exam.id} className="flex flex-col justify-between rounded-3xl">
+            <Card
+              key={exam.id}
+              className="flex flex-col justify-between rounded-3xl transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md"
+            >
               <CardHeader>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="secondary" className="rounded-full">
@@ -238,13 +208,13 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
                   {formatCentiMarks(exam.negativeMarkCenti)}
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <Link href={`/exams/${exam.id}`}>
-                  <Button size="lg" className="w-full rounded-full">
+              <CardContent className="pt-0">
+                <Button asChild size="lg" className="w-full rounded-full">
+                  <Link href={`/exams/${exam.id}`}>
                     Start Exam
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
+                    <ArrowRight data-icon="inline-end" />
+                  </Link>
+                </Button>
               </CardContent>
             </Card>
           ))}

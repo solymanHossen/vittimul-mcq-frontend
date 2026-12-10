@@ -7,6 +7,23 @@ import { useTheme } from "next-themes"
 import { SignOutButton } from "@/components/sign-out-button"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Separator } from "@/components/ui/separator"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import {
   Sheet,
   SheetContent,
@@ -48,7 +65,6 @@ interface WorkspaceShellProps {
 }
 
 const emptySubscribe = () => () => {}
-
 const TRACK_STORAGE_KEY = "vittimul:selectedTrack"
 
 function subscribeTrack(callback: () => void) {
@@ -107,7 +123,6 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   const pathname = usePathname()
   const { resolvedTheme, setTheme } = useTheme()
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [trackMenuOpen, setTrackMenuOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [xp, setXp] = useState<number>(0)
   const [streakDays, setStreakDays] = useState<number>(1)
@@ -145,7 +160,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           setNotifications(res.data.notifications)
         }
       } catch {
-        // non-blocking header metric load
+        // non-blocking header load
       }
     }
     void loadHeaderMetrics()
@@ -155,7 +170,6 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   }, [pathname])
 
   const handleTrackChange = (track: string) => {
-    setTrackMenuOpen(false)
     try {
       window.localStorage.setItem(TRACK_STORAGE_KEY, track)
       window.dispatchEvent(
@@ -224,76 +238,80 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
     (pathname.startsWith("/exams/") ? "Exam Room" : "Workspace")
 
   const renderSidebarNav = (onNavigate?: () => void) => (
-    <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
-      {navGroups.map((group) => (
-        <div key={group.label} className="space-y-1">
-          <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            {group.label}
-          </p>
-          {group.items.map((item) => {
-            const Icon = item.icon
-            const active =
-              pathname === item.href ||
-              (item.href !== "/dashboard" &&
-                pathname.startsWith(`${item.href}/`))
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onNavigate}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </Link>
-            )
-          })}
-        </div>
-      ))}
+    <ScrollArea className="flex-1">
+      <div className="flex flex-col gap-5 px-3 py-4">
+        {navGroups.map((group) => (
+          <div key={group.label} className="flex flex-col gap-1">
+            <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+              {group.label}
+            </p>
+            {group.items.map((item) => {
+              const Icon = item.icon
+              const active =
+                pathname === item.href ||
+                (item.href !== "/dashboard" &&
+                  pathname.startsWith(`${item.href}/`))
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onNavigate}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+                    active
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  )}
+                >
+                  <Icon className="size-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              )
+            })}
+          </div>
+        ))}
 
-      <div className="mt-auto pt-2">
-        <div className="rounded-2xl border border-border bg-secondary/50 p-4">
+        <Separator />
+
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-secondary/50 p-4">
           <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-            <Sparkles className="h-3.5 w-3.5" />
+            <Sparkles className="size-3.5" />
             <span>Daily Study Streak</span>
           </div>
-          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-            {streakDays} day active streak. Keep completing daily reviews and
-            quick drills to climb the rankings.
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {streakDays} day active streak. Complete daily reviews and quick
+            drills to climb the rankings.
           </p>
-          <Link href="/analytics" onClick={onNavigate} className="mt-3 block">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-full rounded-full text-xs"
-            >
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="w-full rounded-full text-xs"
+          >
+            <Link href="/analytics" onClick={onNavigate}>
               View Progress
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
       </div>
-    </div>
+    </ScrollArea>
   )
 
   return (
-    <div className="flex min-h-screen bg-secondary/30 text-foreground dark:bg-background">
+    <div className="flex min-h-screen bg-secondary/30 text-foreground">
       {/* Persistent Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border/80 bg-card lg:flex">
-        <div className="flex h-16 items-center justify-between border-b border-border px-5">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-card lg:flex">
+        <div className="flex h-16 items-center border-b border-border px-5">
           <Link
             href="/dashboard"
             className="flex items-center gap-2.5 text-base font-semibold tracking-tight text-foreground"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-xs font-bold text-primary-foreground">
-              VM
-            </span>
+            <Avatar className="size-8 rounded-xl">
+              <AvatarFallback className="rounded-xl bg-primary text-xs font-bold text-primary-foreground">
+                VM
+              </AvatarFallback>
+            </Avatar>
             <span>Vittimul MCQ</span>
           </Link>
         </div>
@@ -304,8 +322,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Utility Header */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border/80 bg-card/85 px-5 backdrop-blur-md sm:px-7 lg:px-9">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card/85 px-5 backdrop-blur-md sm:px-7 lg:px-9">
           <div className="flex items-center gap-3">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
@@ -316,7 +333,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   className="lg:hidden"
                   aria-label="Open workspace menu"
                 >
-                  <Menu className="h-5 w-5" />
+                  <Menu className="size-5" />
                 </Button>
               </SheetTrigger>
               <SheetContent
@@ -325,9 +342,11 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               >
                 <SheetHeader className="border-b border-border px-5 py-4 text-left">
                   <SheetTitle className="flex items-center gap-2.5 text-base font-semibold">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-xs font-bold text-primary-foreground">
-                      VM
-                    </span>
+                    <Avatar className="size-8 rounded-xl">
+                      <AvatarFallback className="rounded-xl bg-primary text-xs font-bold text-primary-foreground">
+                        VM
+                      </AvatarFallback>
+                    </Avatar>
                     <span>Vittimul MCQ</span>
                   </SheetTitle>
                 </SheetHeader>
@@ -343,102 +362,97 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               </SheetContent>
             </Sheet>
 
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-base">
-                {pageTitle}
-              </p>
-            </div>
+            <p className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-base">
+              {pageTitle}
+            </p>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
-            {/* Track Switcher */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setTrackMenuOpen((prev) => !prev)
-                  setNotifOpen(false)
-                }}
-                aria-expanded={trackMenuOpen}
-                aria-label="Select target track"
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-3 text-xs font-medium text-foreground transition-colors hover:bg-secondary sm:px-3.5"
-              >
-                <span className="max-w-[90px] truncate sm:max-w-none">
-                  {selectedTrack}
-                </span>
-                <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-              </button>
-
-              {trackMenuOpen && (
-                <div className="absolute right-0 mt-2 w-44 rounded-2xl border border-border bg-popover p-1.5 shadow-lg">
+            {/* Official shadcn DropdownMenu for Target Track */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label="Select target track"
+                  className="h-9 gap-1.5 rounded-full bg-secondary/50 px-3.5 text-xs font-medium"
+                >
+                  <span className="max-w-[90px] truncate sm:max-w-none">
+                    {selectedTrack}
+                  </span>
+                  <ChevronDown className="size-3.5 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuLabel className="text-xs">
+                  Target Track
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
                   {TRACK_OPTIONS.map((track) => (
-                    <button
+                    <DropdownMenuItem
                       key={track}
-                      type="button"
                       onClick={() => handleTrackChange(track)}
-                      className={cn(
-                        "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors",
-                        selectedTrack === track
-                          ? "bg-secondary text-foreground"
-                          : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
-                      )}
+                      className="flex items-center justify-between text-xs"
                     >
                       <span>{track}</span>
-                      {selectedTrack === track && (
-                        <Check className="h-3.5 w-3.5" />
-                      )}
-                    </button>
+                      {selectedTrack === track && <Check className="size-3.5" />}
+                    </DropdownMenuItem>
                   ))}
-                </div>
-              )}
-            </div>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             {/* XP Pill */}
-            <Link
-              href="/leaderboard"
-              className="hidden h-9 items-center gap-1.5 rounded-full border border-border bg-secondary/60 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary sm:inline-flex"
-              title="Total XP Points"
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="hidden h-9 rounded-full bg-secondary/50 px-3 text-xs font-semibold sm:inline-flex"
             >
-              <Flame className="h-3.5 w-3.5" />
-              <span>{xp} XP</span>
-            </Link>
+              <Link href="/leaderboard" title="Total XP Points">
+                <Flame className="size-3.5" />
+                <span>{xp} XP</span>
+              </Link>
+            </Button>
 
-            {/* Notifications Bell */}
-            <div className="relative">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Notifications"
-                onClick={() => {
-                  setNotifOpen((prev) => !prev)
-                  setTrackMenuOpen(false)
-                }}
-                className="relative h-9 w-9 rounded-full border border-border/70 bg-background text-muted-foreground hover:text-foreground"
-              >
-                <Bell className="h-4 w-4" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary" />
-                )}
-              </Button>
-
-              {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-border bg-popover p-3 shadow-lg">
-                  <div className="mb-2 flex items-center justify-between px-1">
-                    <span className="text-xs font-semibold text-foreground">
-                      Notifications
-                    </span>
-                    {unreadCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => void handleMarkAllRead()}
-                        className="text-[11px] font-medium text-muted-foreground hover:text-foreground hover:underline"
-                      >
-                        Mark all read
-                      </button>
-                    )}
-                  </div>
-                  <div className="max-h-72 space-y-1.5 overflow-y-auto">
+            {/* Official shadcn Popover for Notifications */}
+            <Popover open={notifOpen} onOpenChange={setNotifOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Notifications"
+                  className="relative size-9 rounded-full"
+                >
+                  <Bell className="size-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80 p-3">
+                <div className="mb-2 flex items-center justify-between px-1">
+                  <span className="text-xs font-semibold text-foreground">
+                    Notifications
+                  </span>
+                  {unreadCount > 0 && (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      onClick={() => void handleMarkAllRead()}
+                      className="h-auto p-0 text-[11px]"
+                    >
+                      Mark all read
+                    </Button>
+                  )}
+                </div>
+                <Separator className="mb-2" />
+                <ScrollArea className="max-h-72">
+                  <div className="flex flex-col gap-1.5">
                     {notifications.length === 0 ? (
                       <p className="py-6 text-center text-xs text-muted-foreground">
                         You are all caught up.
@@ -450,9 +464,9 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                           href={n.href}
                           onClick={() => setNotifOpen(false)}
                           className={cn(
-                            "block rounded-xl border p-2.5 transition-colors hover:bg-secondary/70",
+                            "flex flex-col gap-1 rounded-xl border p-2.5 transition-colors hover:bg-secondary/70",
                             n.read
-                              ? "border-transparent bg-transparent"
+                              ? "border-transparent"
                               : "border-border bg-secondary/40"
                           )}
                         >
@@ -469,48 +483,50 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                               </Badge>
                             )}
                           </div>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             {n.body}
                           </p>
                         </Link>
                       ))
                     )}
                   </div>
-                </div>
-              )}
-            </div>
+                </ScrollArea>
+              </PopoverContent>
+            </Popover>
 
             {/* Theme Toggle */}
             {mounted && (
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="icon"
-                className="h-9 w-9 rounded-full border border-border/70 text-muted-foreground hover:text-foreground"
+                className="size-9 rounded-full"
                 aria-label="Toggle theme"
                 onClick={() =>
                   setTheme(resolvedTheme === "dark" ? "light" : "dark")
                 }
               >
                 {resolvedTheme === "dark" ? (
-                  <Sun className="h-4 w-4" />
+                  <Sun className="size-4" />
                 ) : (
-                  <Moon className="h-4 w-4" />
+                  <Moon className="size-4" />
                 )}
               </Button>
             )}
 
-            {/* User Pill */}
-            <div className="hidden items-center gap-2 rounded-full border border-border bg-secondary/60 py-1 pr-3.5 pl-1 md:flex">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-                {initials}
-              </span>
+            {/* User Profile Pill with official shadcn Avatar */}
+            <div className="hidden items-center gap-2 rounded-full border border-border bg-secondary/50 py-1 pr-3.5 pl-1 md:flex">
+              <Avatar className="size-7">
+                <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
               <div className="flex flex-col leading-tight">
                 <span className="max-w-[120px] truncate text-xs font-semibold text-foreground">
                   {user.name || user.email}
                 </span>
                 <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                  <span className="h-1.5 w-1.5 rounded-full bg-foreground/70" />
+                  <span className="size-1.5 rounded-full bg-foreground/70" />
                   Online
                 </span>
               </div>
@@ -522,7 +538,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           </div>
         </header>
 
-        <main className="w-full max-w-[1600px] flex-1 space-y-7 px-5 py-6 sm:px-7 lg:px-9">
+        <main className="flex w-full max-w-[1600px] flex-1 flex-col gap-7 px-5 py-6 sm:px-7 lg:px-9">
           {children}
         </main>
       </div>

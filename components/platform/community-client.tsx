@@ -5,10 +5,21 @@ import api from "@/lib/api"
 import type { CommunityPost, RisingStar, StudyReel } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Separator } from "@/components/ui/separator"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   Bookmark,
   Heart,
@@ -17,7 +28,6 @@ import {
   Send,
   Sparkles,
   UserPlus,
-  X,
 } from "lucide-react"
 
 interface CommunityClientProps {
@@ -38,13 +48,11 @@ export function CommunityClient({
   const [activeTag, setActiveTag] = useState<string>("")
   const [loading, setLoading] = useState(true)
 
-  // Composer state
   const [postText, setPostText] = useState("")
   const [posting, setPosting] = useState(false)
   const [openCommentsId, setOpenCommentsId] = useState<string | null>(null)
   const [commentText, setCommentText] = useState("")
 
-  // Study Reel modal & viewer
   const [reelModalOpen, setReelModalOpen] = useState(false)
   const [activeReel, setActiveReel] = useState<StudyReel | null>(null)
   const [reelSubject, setReelSubject] = useState("")
@@ -163,11 +171,11 @@ export function CommunityClient({
   }
 
   const firstName = currentUserName.split(" ")[0] || "Aspirant"
+  const userInitials = currentUserName.slice(0, 2).toUpperCase()
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Main Feed Column (Screenshot #13 Business Logic) */}
-      <div className="space-y-6 lg:col-span-8">
+      <div className="flex flex-col gap-6 lg:col-span-8">
         {/* Post Composer */}
         <form
           onSubmit={(e) => {
@@ -176,9 +184,11 @@ export function CommunityClient({
           }}
           className="flex items-center gap-3 rounded-full border border-border bg-card p-2 pl-4 shadow-xs"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-            {currentUserName.slice(0, 2).toUpperCase()}
-          </span>
+          <Avatar className="size-9 shrink-0">
+            <AvatarFallback className="bg-primary text-xs font-bold text-primary-foreground">
+              {userInitials}
+            </AvatarFallback>
+          </Avatar>
           <Input
             value={postText}
             onChange={(e) => setPostText(e.target.value)}
@@ -191,9 +201,9 @@ export function CommunityClient({
             size="icon"
             disabled={posting || !postText.trim()}
             aria-label="Publish post"
-            className="h-10 w-10 shrink-0 rounded-full"
+            className="size-10 shrink-0 rounded-full"
           >
-            <Send className="h-4 w-4" />
+            <Send className="size-4" />
           </Button>
         </form>
 
@@ -204,8 +214,8 @@ export function CommunityClient({
             onClick={() => setReelModalOpen(true)}
             className="flex h-40 w-32 shrink-0 flex-col items-center justify-center gap-2 rounded-3xl bg-primary p-4 text-center text-primary-foreground transition-opacity hover:opacity-90"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full border border-primary-foreground/30">
-              <Plus className="h-5 w-5" />
+            <span className="flex size-10 items-center justify-center rounded-full border border-primary-foreground/30">
+              <Plus className="size-5" />
             </span>
             <span className="text-xs font-semibold leading-snug">
               Share a Study Reel
@@ -217,13 +227,13 @@ export function CommunityClient({
               key={reel.id}
               type="button"
               onClick={() => setActiveReel(reel)}
-              className="flex h-40 w-44 shrink-0 flex-col justify-between rounded-3xl border border-border bg-card p-4 text-left transition-all hover:border-foreground/30 hover:shadow-xs"
+              className="flex h-40 w-44 shrink-0 flex-col justify-between rounded-3xl border border-border bg-card p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/30 hover:shadow-md"
             >
               <div className="flex items-center justify-between gap-2">
                 <Badge variant="secondary" className="rounded-full text-[10px]">
                   {reel.subject}
                 </Badge>
-                <Sparkles className="h-3.5 w-3.5 text-muted-foreground" />
+                <Sparkles className="size-3.5 text-muted-foreground" />
               </div>
               <div>
                 <p className="line-clamp-2 text-xs font-semibold text-foreground">
@@ -237,37 +247,40 @@ export function CommunityClient({
           ))}
         </div>
 
-        {/* Active Tag Filter Pill */}
         {activeTag && (
           <div className="flex items-center gap-2 text-xs">
             <span className="text-muted-foreground">Filtering by tag:</span>
             <Badge variant="default" className="rounded-full">
               #{activeTag}
             </Badge>
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="sm"
               onClick={() => setActiveTag("")}
-              className="text-muted-foreground underline hover:text-foreground"
+              className="h-auto p-0 text-xs"
             >
               Clear
-            </button>
+            </Button>
           </div>
         )}
 
         {/* Posts Feed */}
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           {posts.map((post) => {
             const isLiked = post.likedBy.includes(currentUserId)
             const isBookmarked = post.bookmarkedBy.includes(currentUserId)
             const isFollowingAuthor = followingIds.includes(post.authorId)
             return (
               <Card key={post.id} className="rounded-3xl">
-                <CardContent className="space-y-4 p-6">
+                <CardContent className="flex flex-col gap-4 p-6">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-xs font-bold text-foreground">
-                        {post.authorName.slice(0, 2).toUpperCase()}
-                      </span>
+                      <Avatar className="size-10">
+                        <AvatarFallback className="bg-secondary text-xs font-bold text-foreground">
+                          {post.authorName.slice(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
                       <div>
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-semibold text-foreground">
@@ -295,7 +308,7 @@ export function CommunityClient({
                         className="rounded-full text-xs"
                         onClick={() => void toggleFollow(post.authorId)}
                       >
-                        <UserPlus className="h-3.5 w-3.5" />
+                        <UserPlus data-icon="inline-start" />
                         {isFollowingAuthor ? "Following" : "Follow"}
                       </Button>
                     )}
@@ -307,18 +320,22 @@ export function CommunityClient({
 
                   <div className="flex flex-wrap gap-1.5">
                     {post.tags.map((tag) => (
-                      <button
+                      <Button
                         key={tag}
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => setActiveTag(tag)}
-                        className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                        className="h-7 rounded-full px-3 text-xs"
                       >
                         #{tag}
-                      </button>
+                      </Button>
                     ))}
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-border pt-3">
+                  <Separator />
+
+                  <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Button
                         type="button"
@@ -328,7 +345,8 @@ export function CommunityClient({
                         onClick={() => void toggleLike(post.id)}
                       >
                         <Heart
-                          className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`}
+                          className={isLiked ? "fill-current" : ""}
+                          data-icon="inline-start"
                         />
                         {post.likedBy.length}
                       </Button>
@@ -344,7 +362,7 @@ export function CommunityClient({
                           )
                         }
                       >
-                        <MessageCircle className="h-4 w-4" />
+                        <MessageCircle data-icon="inline-start" />
                         {post.comments.length}
                       </Button>
                     </div>
@@ -358,13 +376,13 @@ export function CommunityClient({
                       onClick={() => void toggleBookmark(post.id)}
                     >
                       <Bookmark
-                        className={`h-4 w-4 ${isBookmarked ? "fill-current" : ""}`}
+                        className={`size-4 ${isBookmarked ? "fill-current" : ""}`}
                       />
                     </Button>
                   </div>
 
                   {openCommentsId === post.id && (
-                    <div className="space-y-3 border-t border-border pt-3">
+                    <div className="flex flex-col gap-3 border-t border-border pt-3">
                       {post.comments.map((c) => (
                         <div
                           key={c.id}
@@ -403,20 +421,23 @@ export function CommunityClient({
         </div>
       </div>
 
-      {/* Right Social Sidebar (Profile, Trending Tags, Rising Stars) */}
-      <aside className="space-y-5 lg:col-span-4">
+      {/* Right Social Sidebar */}
+      <aside className="flex flex-col gap-5 lg:col-span-4">
         <Card className="rounded-3xl text-center">
-          <CardContent className="space-y-4 p-6">
-            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary text-lg font-bold text-primary-foreground">
-              {currentUserName.slice(0, 2).toUpperCase()}
-            </span>
+          <CardContent className="flex flex-col items-center gap-4 p-6">
+            <Avatar className="size-16">
+              <AvatarFallback className="bg-primary text-lg font-bold text-primary-foreground">
+                {userInitials}
+              </AvatarFallback>
+            </Avatar>
             <div>
               <p className="text-base font-semibold text-foreground">
                 {currentUserName}
               </p>
               <p className="text-xs text-muted-foreground">Active Aspirant</p>
             </div>
-            <div className="grid grid-cols-2 border-t border-border pt-4 text-center">
+            <Separator />
+            <div className="grid w-full grid-cols-2 text-center">
               <div>
                 <p className="text-base font-bold text-foreground">
                   {followersCount}
@@ -441,18 +462,16 @@ export function CommunityClient({
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             {trendingTags.map((tag) => (
-              <button
+              <Button
                 key={tag}
                 type="button"
+                size="sm"
+                variant={activeTag === tag ? "default" : "secondary"}
                 onClick={() => setActiveTag(tag)}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                  activeTag === tag
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-secondary text-foreground hover:bg-accent"
-                }`}
+                className="h-8 rounded-full px-3 text-xs"
               >
                 #{tag}
-              </button>
+              </Button>
             ))}
           </CardContent>
         </Card>
@@ -461,7 +480,7 @@ export function CommunityClient({
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-semibold">Rising Stars</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="flex flex-col gap-3">
             {risingStars.map((star) => {
               const isFollowing = followingIds.includes(star.id)
               return (
@@ -469,10 +488,12 @@ export function CommunityClient({
                   key={star.id}
                   className="flex items-center justify-between gap-2"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-foreground">
-                      {star.name.slice(0, 2).toUpperCase()}
-                    </span>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Avatar className="size-9 shrink-0">
+                      <AvatarFallback className="bg-secondary text-xs font-bold text-foreground">
+                        {star.name.slice(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
                     <div className="min-w-0">
                       <p className="truncate text-xs font-semibold text-foreground">
                         {star.name}
@@ -498,59 +519,53 @@ export function CommunityClient({
         </Card>
       </aside>
 
-      {/* Share a Study Reel Modal */}
-      {reelModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Share a Study Reel"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
-        >
-          <div className="relative w-full max-w-md space-y-4 rounded-3xl border border-border bg-card p-6 shadow-xl">
-            <button
-              type="button"
-              aria-label="Close reel modal"
-              onClick={() => setReelModalOpen(false)}
-              className="absolute top-5 right-5 rounded-full p-1.5 text-muted-foreground hover:bg-secondary"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <h3 className="text-lg font-semibold">Share a Study Reel</h3>
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="reel-subject" className="text-xs">
-                  Subject
-                </Label>
-                <Input
-                  id="reel-subject"
-                  placeholder="e.g. English Grammar"
-                  value={reelSubject}
-                  onChange={(e) => setReelSubject(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="reel-title" className="text-xs">
-                  Title
-                </Label>
-                <Input
-                  id="reel-title"
-                  placeholder="e.g. Conditional Sentences in 20s"
-                  value={reelTitle}
-                  onChange={(e) => setReelTitle(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="reel-tip" className="text-xs">
-                  Quick Tip / Mnemonic
-                </Label>
-                <Input
-                  id="reel-tip"
-                  placeholder="Share a crisp high-yield shortcut..."
-                  value={reelTip}
-                  onChange={(e) => setReelTip(e.target.value)}
-                />
-              </div>
+      {/* Official shadcn Dialog: Share a Study Reel */}
+      <Dialog open={reelModalOpen} onOpenChange={setReelModalOpen}>
+        <DialogContent className="rounded-3xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Share a Study Reel</DialogTitle>
+            <DialogDescription className="text-xs">
+              Post a crisp 30-second memory trick or formula shortcut for fellow
+              aspirants.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3 py-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="reel-subject" className="text-xs">
+                Subject
+              </Label>
+              <Input
+                id="reel-subject"
+                placeholder="e.g. বাংলা ব্যাকরণ / English Grammar"
+                value={reelSubject}
+                onChange={(e) => setReelSubject(e.target.value)}
+              />
             </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="reel-title" className="text-xs">
+                Title
+              </Label>
+              <Input
+                id="reel-title"
+                placeholder="e.g. ৩০ সেকেন্ডে সমাস চেনার উপায়"
+                value={reelTitle}
+                onChange={(e) => setReelTitle(e.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="reel-tip" className="text-xs">
+                Quick Tip / Mnemonic
+              </Label>
+              <Textarea
+                id="reel-tip"
+                rows={4}
+                placeholder="Write a crisp high-yield shortcut..."
+                value={reelTip}
+                onChange={(e) => setReelTip(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
             <Button
               type="button"
               className="w-full rounded-full"
@@ -558,43 +573,40 @@ export function CommunityClient({
             >
               Publish Reel
             </Button>
-          </div>
-        </div>
-      )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      {/* Active Study Reel Viewer */}
-      {activeReel && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={activeReel.title}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
-        >
-          <div className="relative w-full max-w-md space-y-4 rounded-3xl border border-border bg-card p-7 shadow-xl">
-            <button
-              type="button"
-              aria-label="Close reel viewer"
-              onClick={() => setActiveReel(null)}
-              className="absolute top-5 right-5 rounded-full p-1.5 text-muted-foreground hover:bg-secondary"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <Badge variant="secondary" className="rounded-full">
-              {activeReel.subject}
-            </Badge>
-            <h3 className="text-xl font-bold tracking-tight">
-              {activeReel.title}
-            </h3>
-            <p className="rounded-2xl bg-secondary/60 p-4 text-sm leading-relaxed text-foreground">
-              {activeReel.tip}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              By {activeReel.authorName} · {activeReel.views.toLocaleString()}{" "}
-              views
-            </p>
-          </div>
-        </div>
-      )}
+      {/* Official shadcn Dialog: Study Reel Viewer */}
+      <Dialog
+        open={Boolean(activeReel)}
+        onOpenChange={(open) => {
+          if (!open) setActiveReel(null)
+        }}
+      >
+        <DialogContent className="rounded-3xl sm:max-w-md">
+          {activeReel && (
+            <>
+              <DialogHeader>
+                <Badge variant="secondary" className="w-fit rounded-full">
+                  {activeReel.subject}
+                </Badge>
+                <DialogTitle className="pt-1 text-xl">
+                  {activeReel.title}
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  By {activeReel.authorName} ·{" "}
+                  {activeReel.views.toLocaleString()} views ·{" "}
+                  {activeReel.durationLabel}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="rounded-2xl bg-secondary/60 p-4 text-sm leading-relaxed text-foreground">
+                {activeReel.tip}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

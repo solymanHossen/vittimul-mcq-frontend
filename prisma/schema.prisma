@@ -150,6 +150,7 @@ model User {
   @@index([phone])
   @@index([role, deletedAt])
   @@index([targetTrack, deletedAt])
+  @@index([isActive, deletedAt, contributorPoints(sort: Desc)])
   @@map("users")
 }
 
@@ -823,6 +824,7 @@ model QuestionBankPaper {
   folder        QuestionBankFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
 
   @@index([folderId, order])
+  @@index([sourceTag])
   @@map("question_bank_papers")
 }
 
@@ -842,6 +844,7 @@ model BattleMatch {
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, playedAt(sort: Desc)])
+  @@index([userId, outcome])
   @@map("battle_matches")
 }
 
@@ -885,7 +888,7 @@ model CommunityPost {
   bookmarks   CommunityPostBookmark[]
 
   @@index([createdAt(sort: Desc)])
-  @@index([authorId])
+  @@index([authorId, createdAt(sort: Desc)])
   @@map("community_posts")
 }
 
@@ -910,6 +913,7 @@ model CommunityPostLike {
   user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([postId, userId])
+  @@index([userId])
   @@map("community_post_likes")
 }
 
@@ -921,6 +925,7 @@ model CommunityPostBookmark {
   user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([postId, userId])
+  @@index([userId])
   @@map("community_post_bookmarks")
 }
 
@@ -936,6 +941,7 @@ model StudyReel {
   author        User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([createdAt(sort: Desc)])
+  @@index([subject, createdAt(sort: Desc)])
   @@map("study_reels")
 }
 

@@ -12,13 +12,40 @@ import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
 import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   ArrowLeft,
   ArrowRight,
+  Atom,
   BookOpen,
   BookText,
   Calculator,
   ChevronRight,
   Clock,
+  Dna,
+  FlaskConical,
   Globe2,
   Landmark,
   Languages,
@@ -54,6 +81,9 @@ function getSubjectIcon(slug: string) {
   if (s.includes("bank") || s.includes("econ") || s.includes("ict")) {
     return Landmark
   }
+  if (s.includes("phys")) return Atom
+  if (s.includes("chem")) return FlaskConical
+  if (s.includes("bio")) return Dna
   return BookOpen
 }
 
@@ -67,12 +97,11 @@ export function QuickPracticeClient() {
     null
   )
 
-  // Create Test Modal State
   const [modalTarget, setModalTarget] = useState<TestModalTarget | null>(null)
   const [questionCount, setQuestionCount] = useState<number>(15)
-  const [modalSubjectId, setModalSubjectId] = useState<string>("")
-  const [modalTopicId, setModalTopicId] = useState<string>("")
-  const [modalDifficulty, setModalDifficulty] = useState<string>("")
+  const [modalSubjectId, setModalSubjectId] = useState<string>("ALL")
+  const [modalTopicId, setModalTopicId] = useState<string>("ALL")
+  const [modalDifficulty, setModalDifficulty] = useState<string>("ALL")
   const [creating, setCreating] = useState(false)
   const [quickLaunchingId, setQuickLaunchingId] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState("")
@@ -119,11 +148,7 @@ export function QuickPracticeClient() {
                   masteryItems.length
               )
             : 0
-        return {
-          ...subject,
-          topics,
-          avgMastery,
-        }
+        return { ...subject, topics, avgMastery }
       })
       .filter(
         (s) =>
@@ -155,16 +180,16 @@ export function QuickPracticeClient() {
 
   const modalTopics = useMemo(() => {
     if (!data) return []
-    if (!modalSubjectId) return data.topics
+    if (modalSubjectId === "ALL") return data.topics
     return data.topics.filter((t) => t.subjectId === modalSubjectId)
   }, [data, modalSubjectId])
 
   const openModal = (target: TestModalTarget, defaultCount = 15) => {
     setErrorMsg("")
     setQuestionCount(defaultCount)
-    setModalSubjectId(target.subjectId ?? "")
-    setModalTopicId(target.topicId ?? "")
-    setModalDifficulty("")
+    setModalSubjectId(target.subjectId ?? "ALL")
+    setModalTopicId(target.topicId ?? "ALL")
+    setModalDifficulty("ALL")
     setModalTarget(target)
   }
 
@@ -192,12 +217,17 @@ export function QuickPracticeClient() {
     setCreating(true)
     setErrorMsg("")
     try {
+      const resolvedSubject =
+        modalSubjectId !== "ALL" ? modalSubjectId : modalTarget.subjectId
+      const resolvedTopic =
+        modalTopicId !== "ALL" ? modalTopicId : modalTarget.topicId
       const res = await api.post<{ exam: Exam }>("/exams", {
         mode: "CUSTOM_PRACTICE",
         maxQuestions: clamped,
-        subjectId: modalSubjectId || modalTarget.subjectId || undefined,
-        topicId: modalTopicId || modalTarget.topicId || undefined,
-        difficulty: modalDifficulty ? Number(modalDifficulty) : undefined,
+        subjectId: resolvedSubject || undefined,
+        topicId: resolvedTopic || undefined,
+        difficulty:
+          modalDifficulty !== "ALL" ? Number(modalDifficulty) : undefined,
         title: `${modalTarget.title} (${clamped} Qs)`,
       })
       setModalTarget(null)
@@ -211,7 +241,7 @@ export function QuickPracticeClient() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6">
         <div className="flex items-center justify-between gap-4">
           <Skeleton className="h-10 w-56 rounded-2xl" />
           <Skeleton className="h-11 w-72 rounded-full" />
@@ -232,12 +262,11 @@ export function QuickPracticeClient() {
   )
 
   return (
-    <div className="space-y-7">
+    <div className="flex flex-col gap-7">
       {selectedSubject ? (
-        /* Chapter Drill-Down View */
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <button
                   type="button"
@@ -249,7 +278,7 @@ export function QuickPracticeClient() {
                 >
                   Quick Practice
                 </button>
-                <ChevronRight className="h-3.5 w-3.5" />
+                <ChevronRight className="size-3.5" />
                 <span className="font-medium text-foreground">
                   {selectedSubject.name}
                 </span>
@@ -268,13 +297,13 @@ export function QuickPracticeClient() {
 
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative w-full sm:w-72">
-                <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={chapterSearch}
                   onChange={(e) => setChapterSearch(e.target.value)}
                   placeholder="Search chapters..."
                   aria-label="Search chapters"
-                  className="h-11 rounded-full bg-card pl-11 shadow-2xs"
+                  className="h-11 rounded-full bg-card pl-11"
                 />
               </div>
 
@@ -287,7 +316,7 @@ export function QuickPracticeClient() {
                   setChapterSearch("")
                 }}
               >
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft data-icon="inline-start" />
                 Back to Subjects
               </Button>
             </div>
@@ -295,7 +324,7 @@ export function QuickPracticeClient() {
 
           {filteredChapters.length === 0 ? (
             <EmptyState
-              icon={<Layers className="h-5 w-5" />}
+              icon={<Layers className="size-5" />}
               title="No matching chapters"
               description="Try clearing your search filter."
               action={
@@ -313,14 +342,14 @@ export function QuickPracticeClient() {
               {filteredChapters.map((topic) => {
                 const mastery = masteryByTopic.get(topic.id) ?? 0
                 return (
-                  <div
+                  <Card
                     key={topic.id}
-                    className="group flex flex-col justify-between gap-6 rounded-3xl border border-border/80 bg-card p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md"
+                    className="group flex flex-col justify-between rounded-3xl transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md"
                   >
-                    <div className="space-y-4">
+                    <CardHeader className="flex flex-col gap-3">
                       <div className="flex items-start justify-between gap-3">
-                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                          <Layers className="h-5 w-5" />
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                          <Layers className="size-5" />
                         </span>
                         <Badge
                           variant="secondary"
@@ -329,20 +358,20 @@ export function QuickPracticeClient() {
                           {mastery}% Mastered
                         </Badge>
                       </div>
-
-                      <div className="space-y-1.5">
-                        <h3 className="text-base font-semibold tracking-tight text-foreground">
-                          {topic.name}
-                        </h3>
-                        <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                      <div className="flex flex-col gap-1">
+                        <CardTitle className="text-base">{topic.name}</CardTitle>
+                        <CardDescription className="line-clamp-2 text-xs leading-relaxed">
                           {topic.description}
-                        </p>
+                        </CardDescription>
                       </div>
-
-                      <Progress value={mastery} label={`${topic.name} mastery`} />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
+                    </CardHeader>
+                    <CardContent>
+                      <Progress
+                        value={mastery}
+                        label={`${topic.name} mastery`}
+                      />
+                    </CardContent>
+                    <CardFooter className="grid grid-cols-2 gap-2.5">
                       <Button
                         type="button"
                         className="h-10 rounded-full text-xs font-semibold"
@@ -369,19 +398,17 @@ export function QuickPracticeClient() {
                       >
                         All Topics
                       </Button>
-                    </div>
-                  </div>
+                    </CardFooter>
+                  </Card>
                 )
               })}
             </div>
           )}
         </div>
       ) : (
-        /* Main Quick Practice Hub */
         <>
-          {/* Unified Header + Search Bar */}
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div className="space-y-1">
+            <div className="flex flex-col gap-1">
               <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 Quick Practice
               </h1>
@@ -392,44 +419,45 @@ export function QuickPracticeClient() {
             </div>
 
             <div className="relative w-full sm:w-80">
-              <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Find a subject or chapter..."
                 aria-label="Find a subject"
-                className="h-11 rounded-full bg-card pr-10 pl-11 shadow-2xs"
+                className="h-11 rounded-full bg-card pr-10 pl-11"
               />
               {search && (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   aria-label="Clear search"
                   onClick={() => setSearch("")}
-                  className="absolute top-1/2 right-3.5 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  className="absolute top-1/2 right-2 size-7 -translate-y-1/2 rounded-full"
                 >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+                  <X className="size-3.5" />
+                </Button>
               )}
             </div>
           </div>
 
-          {/* Featured Mode: Customized Mock Test + 1-Click Quick Sprint Presets */}
-          <section className="rounded-3xl border border-border/80 bg-card p-6 shadow-[0_1px_3px_rgba(0,0,0,0.03)] sm:p-7">
-            <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+          <Card className="rounded-3xl">
+            <CardContent className="flex flex-col justify-between gap-6 p-6 sm:p-7 lg:flex-row lg:items-center">
               <div className="flex items-start gap-4 sm:items-center">
-                <span className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
-                  <Target className="h-6 w-6" />
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
+                  <Target className="size-6" />
                 </span>
-                <div className="space-y-1">
+                <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2">
                     <Badge
                       variant="secondary"
-                      className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase"
+                      className="rounded-full text-[10px] font-semibold tracking-wider uppercase"
                     >
                       Featured Mode
                     </Badge>
                     <span className="hidden items-center gap-1 text-xs text-muted-foreground sm:inline-flex">
-                      <Sparkles className="h-3 w-3" />
+                      <Sparkles className="size-3" />
                       Adaptive Negative-Marking Engine
                     </span>
                   </div>
@@ -444,13 +472,15 @@ export function QuickPracticeClient() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5 lg:shrink-0">
-                <div className="flex items-center gap-1.5 rounded-full border border-border bg-secondary/50 p-1">
+                <div className="flex items-center gap-1 rounded-full border border-border bg-secondary/50 p-1">
                   {[5, 15, 25].map((count) => {
                     const key = `preset_${count}`
                     return (
-                      <button
+                      <Button
                         key={count}
                         type="button"
+                        variant="ghost"
+                        size="sm"
                         disabled={quickLaunchingId !== null}
                         onClick={() =>
                           void handleInstantLaunch(key, {
@@ -458,11 +488,11 @@ export function QuickPracticeClient() {
                             title: `Rapid ${count}-Question Sprint`,
                           })
                         }
-                        className="inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-card hover:shadow-2xs disabled:opacity-50"
+                        className="h-9 rounded-full px-3.5 text-xs font-semibold hover:bg-card"
                       >
-                        <Zap className="h-3 w-3 text-muted-foreground" />
+                        <Zap data-icon="inline-start" />
                         {quickLaunchingId === key ? "..." : `${count} Qs`}
-                      </button>
+                      </Button>
                     )
                   })}
                 </div>
@@ -470,7 +500,7 @@ export function QuickPracticeClient() {
                 <Button
                   type="button"
                   size="lg"
-                  className="h-11 rounded-full px-6 font-semibold shadow-xs"
+                  className="h-11 rounded-full px-6 font-semibold"
                   onClick={() =>
                     openModal({
                       title: "Customized Mock Test",
@@ -479,13 +509,12 @@ export function QuickPracticeClient() {
                   }
                 >
                   Create Test
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight data-icon="inline-end" />
                 </Button>
               </div>
-            </div>
-          </section>
+            </CardContent>
+          </Card>
 
-          {/* Subjects Grid Header */}
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold tracking-tight text-foreground">
               Browse by Subject
@@ -498,7 +527,7 @@ export function QuickPracticeClient() {
 
           {subjects.length === 0 ? (
             <EmptyState
-              icon={<Search className="h-5 w-5" />}
+              icon={<Search className="size-5" />}
               title="No matching subjects found"
               description="Try searching with a different keyword or clear the filter."
               action={
@@ -516,22 +545,25 @@ export function QuickPracticeClient() {
               {subjects.map((subject) => {
                 const Icon = getSubjectIcon(subject.slug)
                 const chapterLabel =
-                  subject.topics.length === 1 ? "1 Chapter" : `${subject.topics.length} Chapters`
+                  subject.topics.length === 1
+                    ? "1 Chapter"
+                    : `${subject.topics.length} Chapters`
                 const quickKey = `sub_${subject.id}`
 
                 return (
-                  <div
+                  <Card
                     key={subject.id}
-                    className="group relative flex flex-col justify-between rounded-3xl border border-border/80 bg-card p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md"
+                    className="group flex flex-col justify-between rounded-3xl transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md"
                   >
-                    <div className="space-y-4">
+                    <CardHeader className="flex flex-col gap-4">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
-                          <Icon className="h-5 w-5" />
+                        <span className="flex size-11 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
+                          <Icon className="size-5" />
                         </span>
-
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="sm"
                           title={`Instant practice in ${subject.name}`}
                           disabled={quickLaunchingId !== null}
                           onClick={() =>
@@ -541,47 +573,47 @@ export function QuickPracticeClient() {
                               title: `${subject.name} — Quick Drill`,
                             })
                           }
-                          className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-secondary/50 px-3 text-[11px] font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
+                          className="h-8 rounded-full px-3 text-[11px] font-semibold"
                         >
-                          <Zap className="h-3 w-3" />
+                          <Zap data-icon="inline-start" />
                           {quickLaunchingId === quickKey ? "..." : "Quick"}
-                        </button>
+                        </Button>
                       </div>
 
                       <button
                         type="button"
                         onClick={() => setSelectedSubjectId(subject.id)}
-                        className="block w-full text-left"
+                        className="flex flex-col gap-1 text-left"
                       >
-                        <h3 className="text-base font-semibold tracking-tight text-foreground">
+                        <CardTitle className="text-base">
                           {subject.name}
-                        </h3>
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        </CardTitle>
+                        <CardDescription className="text-xs">
                           {chapterLabel} · Rapid MCQ Drills
-                        </p>
+                        </CardDescription>
                       </button>
-                    </div>
+                    </CardHeader>
 
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSubjectId(subject.id)}
-                      className="mt-6 block w-full space-y-2.5 text-left"
-                    >
+                    <CardFooter className="flex-col items-stretch gap-2.5">
                       <Progress
                         value={subject.avgMastery}
                         label={`${subject.name} completion`}
                       />
-                      <div className="flex items-center justify-between text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSubjectId(subject.id)}
+                        className="flex items-center justify-between text-xs"
+                      >
                         <span className="font-medium text-muted-foreground">
                           {subject.avgMastery}% Completed
                         </span>
                         <span className="inline-flex items-center gap-1 font-semibold text-foreground transition-transform group-hover:translate-x-0.5">
                           Chapters
-                          <ArrowRight className="h-3.5 w-3.5" />
+                          <ArrowRight className="size-3.5" />
                         </span>
-                      </div>
-                    </button>
-                  </div>
+                      </button>
+                    </CardFooter>
+                  </Card>
                 )
               })}
             </div>
@@ -589,191 +621,180 @@ export function QuickPracticeClient() {
         </>
       )}
 
-      {/* Refined Create Test Modal */}
-      {modalTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="create-test-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-background/75 p-4 backdrop-blur-sm"
-        >
-          <div className="relative w-full max-w-md rounded-3xl border border-border bg-card p-7 shadow-2xl">
-            <button
-              type="button"
-              aria-label="Close modal"
-              onClick={() => setModalTarget(null)}
-              className="absolute top-5 right-5 rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
-
-            <div className="flex items-center gap-3.5">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-                <Target className="h-5 w-5" />
+      {/* Official shadcn Dialog + Select for Create Test */}
+      <Dialog
+        open={Boolean(modalTarget)}
+        onOpenChange={(open) => {
+          if (!open) setModalTarget(null)
+        }}
+      >
+        <DialogContent className="rounded-3xl sm:max-w-md">
+          <DialogHeader>
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
+                <Target className="size-5" />
               </span>
-              <div>
-                <h3
-                  id="create-test-title"
-                  className="text-lg font-semibold tracking-tight text-foreground"
-                >
-                  Create Test
-                </h3>
-                <p className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
-                  Session Parameters · {modalTarget.title}
-                </p>
+              <div className="flex flex-col gap-0.5 text-left">
+                <DialogTitle>Create Test</DialogTitle>
+                <DialogDescription className="text-xs uppercase">
+                  Session Parameters · {modalTarget?.title}
+                </DialogDescription>
               </div>
             </div>
+          </DialogHeader>
 
-            <div className="mt-6 space-y-4">
-              {modalTarget.showSelectors && data && (
-                <>
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="modal-subject"
-                      className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
-                    >
-                      Subject
-                    </Label>
-                    <select
-                      id="modal-subject"
-                      value={modalSubjectId}
-                      onChange={(e) => {
-                        setModalSubjectId(e.target.value)
-                        setModalTopicId("")
-                      }}
-                      className="h-11 w-full rounded-2xl border border-input bg-secondary/40 px-3.5 text-sm text-foreground outline-none focus:border-foreground"
-                    >
-                      <option value="">All Subjects</option>
-                      {data.subjects.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor="modal-topic"
-                        className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
-                      >
-                        Chapter
-                      </Label>
-                      <select
-                        id="modal-topic"
-                        value={modalTopicId}
-                        onChange={(e) => setModalTopicId(e.target.value)}
-                        className="h-11 w-full rounded-2xl border border-input bg-secondary/40 px-3 text-sm text-foreground outline-none focus:border-foreground"
-                      >
-                        <option value="">All Chapters</option>
-                        {modalTopics.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor="modal-difficulty"
-                        className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
-                      >
-                        Difficulty
-                      </Label>
-                      <select
-                        id="modal-difficulty"
-                        value={modalDifficulty}
-                        onChange={(e) => setModalDifficulty(e.target.value)}
-                        className="h-11 w-full rounded-2xl border border-input bg-secondary/40 px-3 text-sm text-foreground outline-none focus:border-foreground"
-                      >
-                        <option value="">Mixed</option>
-                        <option value="1">Easy (1)</option>
-                        <option value="2">Standard (2)</option>
-                        <option value="3">Medium (3)</option>
-                        <option value="4">Hard (4)</option>
-                      </select>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <Label
-                    htmlFor="question-count"
-                    className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
-                  >
-                    Question Count
+          <div className="flex flex-col gap-4 py-2">
+            {modalTarget?.showSelectors && data && (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                    Subject
                   </Label>
-                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                    <Clock className="h-3.5 w-3.5" />~{estimatedMinutes} mins
-                  </span>
+                  <Select
+                    value={modalSubjectId}
+                    onValueChange={(v) => {
+                      setModalSubjectId(v)
+                      setModalTopicId("ALL")
+                    }}
+                  >
+                    <SelectTrigger className="h-11 w-full rounded-2xl">
+                      <SelectValue placeholder="All Subjects" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="ALL">All Subjects</SelectItem>
+                        {data.subjects.map((s) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
                 </div>
 
-                {/* Quick Preset Chips */}
-                <div className="grid grid-cols-5 gap-2">
-                  {QUESTION_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setQuestionCount(preset)}
-                      className={`h-9 rounded-full text-xs font-semibold transition-colors ${
-                        questionCount === preset
-                          ? "bg-primary text-primary-foreground"
-                          : "border border-border bg-secondary/50 text-foreground hover:bg-secondary"
-                      }`}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <Label className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                      Chapter
+                    </Label>
+                    <Select
+                      value={modalTopicId}
+                      onValueChange={setModalTopicId}
                     >
-                      {preset}
-                    </button>
-                  ))}
+                      <SelectTrigger className="h-11 w-full rounded-2xl">
+                        <SelectValue placeholder="All Chapters" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">All Chapters</SelectItem>
+                          {modalTopics.map((t) => (
+                            <SelectItem key={t.id} value={t.id}>
+                              {t.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <Label className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                      Difficulty
+                    </Label>
+                    <Select
+                      value={modalDifficulty}
+                      onValueChange={setModalDifficulty}
+                    >
+                      <SelectTrigger className="h-11 w-full rounded-2xl">
+                        <SelectValue placeholder="Mixed" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">Mixed</SelectItem>
+                          <SelectItem value="1">Easy (1)</SelectItem>
+                          <SelectItem value="2">Standard (2)</SelectItem>
+                          <SelectItem value="3">Medium (3)</SelectItem>
+                          <SelectItem value="4">Hard (4)</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
+              </>
+            )}
 
-                <Input
-                  id="question-count"
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={questionCount}
-                  onChange={(e) => setQuestionCount(Number(e.target.value))}
-                  className="h-12 rounded-2xl bg-secondary/40 text-base font-semibold"
-                />
-                <p className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
-                  Range: 1 – 100 Questions · Negative Marking -0.50
-                </p>
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <Label
+                  htmlFor="question-count"
+                  className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+                >
+                  Question Count
+                </Label>
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <Clock className="size-3.5" />~{estimatedMinutes} mins
+                </span>
               </div>
 
-              {errorMsg && (
-                <p className="text-xs text-destructive" role="alert">
-                  {errorMsg}
-                </p>
-              )}
-
-              <div className="space-y-2 pt-2">
-                <Button
-                  type="button"
-                  size="lg"
-                  className="h-12 w-full rounded-full font-semibold"
-                  disabled={creating}
-                  onClick={() => void handleStartPractice()}
-                >
-                  {creating ? "Starting Practice..." : "Start Practice"}
-                  {!creating && <ArrowRight className="h-4 w-4" />}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="w-full rounded-full text-muted-foreground"
-                  onClick={() => setModalTarget(null)}
-                >
-                  Cancel
-                </Button>
+              <div className="grid grid-cols-5 gap-2">
+                {QUESTION_PRESETS.map((preset) => (
+                  <Button
+                    key={preset}
+                    type="button"
+                    size="sm"
+                    variant={questionCount === preset ? "default" : "outline"}
+                    className="rounded-full text-xs font-semibold"
+                    onClick={() => setQuestionCount(preset)}
+                  >
+                    {preset}
+                  </Button>
+                ))}
               </div>
+
+              <Input
+                id="question-count"
+                type="number"
+                min={1}
+                max={100}
+                value={questionCount}
+                onChange={(e) => setQuestionCount(Number(e.target.value))}
+                className="h-11 rounded-2xl text-base font-semibold"
+              />
+              <p className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+                Range: 1 – 100 Questions · Negative Marking -0.50
+              </p>
             </div>
+
+            {errorMsg && (
+              <p className="text-xs text-destructive" role="alert">
+                {errorMsg}
+              </p>
+            )}
           </div>
-        </div>
-      )}
+
+          <DialogFooter className="flex-col gap-2 sm:flex-col">
+            <Button
+              type="button"
+              size="lg"
+              className="h-11 w-full rounded-full font-semibold"
+              disabled={creating}
+              onClick={() => void handleStartPractice()}
+            >
+              {creating ? "Starting Practice..." : "Start Practice"}
+              {!creating && <ArrowRight data-icon="inline-end" />}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className="w-full rounded-full"
+              onClick={() => setModalTarget(null)}
+            >
+              Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { MessageSquare, Search, Send, User } from "lucide-react"
 
@@ -114,55 +116,61 @@ export function MessagesClient({
             </div>
           </div>
 
-          <div className="flex-1 divide-y divide-border/60 overflow-y-auto">
-            {filteredThreads.length === 0 ? (
-              <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
-                <MessageSquare className="mb-2 h-5 w-5 text-muted-foreground" />
-                <p className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
-                  Search for a friend or classmate above to start a discussion
-                </p>
-              </div>
-            ) : (
-              filteredThreads.map((thread) => {
-                const isSelected = thread.id === selectedThreadId
-                return (
-                  <button
-                    key={thread.id}
-                    type="button"
-                    onClick={() => setSelectedThreadId(thread.id)}
-                    className={`flex w-full items-start gap-3 p-3.5 text-left transition-colors ${
-                      isSelected ? "bg-secondary" : "hover:bg-secondary/50"
-                    }`}
-                  >
-                    <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-foreground">
-                      {thread.participantName.slice(0, 2).toUpperCase()}
-                      {thread.online && (
-                        <span className="absolute right-0 bottom-0 h-2.5 w-2.5 rounded-full border-2 border-card bg-foreground" />
-                      )}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-xs font-semibold text-foreground">
-                          {thread.participantName}
-                        </p>
-                        {thread.unreadCount > 0 && (
-                          <Badge
-                            variant="default"
-                            className="h-4 rounded-full px-1.5 text-[10px]"
-                          >
-                            {thread.unreadCount}
-                          </Badge>
+          <ScrollArea className="flex-1">
+            <div className="divide-y divide-border/60">
+              {filteredThreads.length === 0 ? (
+                <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
+                  <MessageSquare className="mb-2 size-5 text-muted-foreground" />
+                  <p className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+                    Search for a friend or classmate above to start a discussion
+                  </p>
+                </div>
+              ) : (
+                filteredThreads.map((thread) => {
+                  const isSelected = thread.id === selectedThreadId
+                  return (
+                    <button
+                      key={thread.id}
+                      type="button"
+                      onClick={() => setSelectedThreadId(thread.id)}
+                      className={`flex w-full items-start gap-3 p-3.5 text-left transition-colors ${
+                        isSelected ? "bg-secondary" : "hover:bg-secondary/50"
+                      }`}
+                    >
+                      <div className="relative shrink-0">
+                        <Avatar className="size-10">
+                          <AvatarFallback className="bg-primary/10 text-xs font-bold text-foreground">
+                            {thread.participantName.slice(0, 2).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        {thread.online && (
+                          <span className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-card bg-foreground" />
                         )}
                       </div>
-                      <p className="truncate text-[11px] text-muted-foreground">
-                        {thread.lastMessagePreview}
-                      </p>
-                    </div>
-                  </button>
-                )
-              })
-            )}
-          </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-xs font-semibold text-foreground">
+                            {thread.participantName}
+                          </p>
+                          {thread.unreadCount > 0 && (
+                            <Badge
+                              variant="default"
+                              className="h-4 rounded-full px-1.5 text-[10px]"
+                            >
+                              {thread.unreadCount}
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {thread.lastMessagePreview}
+                        </p>
+                      </div>
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </ScrollArea>
         </div>
 
         {/* Conversation Panel */}
@@ -256,10 +264,12 @@ export function MessagesClient({
       {/* Right Context Rail */}
       <aside className="space-y-4 lg:col-span-3">
         <Card className="rounded-3xl text-center">
-          <CardContent className="space-y-3 p-5">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
-              {currentUserName.slice(0, 2).toUpperCase()}
-            </span>
+          <CardContent className="flex flex-col items-center gap-3 p-5">
+            <Avatar className="size-14">
+              <AvatarFallback className="bg-primary text-sm font-bold text-primary-foreground">
+                {currentUserName.slice(0, 2).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
             <p className="text-sm font-semibold text-foreground">
               {currentUserName}
             </p>

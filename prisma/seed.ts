@@ -3,6 +3,12 @@ import { prisma } from "../lib/server/prisma"
 import { hashPassword } from "../lib/server/crypto"
 import { getPlatformState } from "../lib/server/platform-store"
 import { getHubState } from "../lib/server/hub-store"
+import {
+  BANGLA_EXTRA_SUBJECTS,
+  BANGLA_EXTRA_TOPICS,
+  BANGLA_REAL_QUESTIONS,
+  getSeedQuestionHash,
+} from "./seed-bangla-data"
 import type { TargetTrack, UserRole } from "../lib/generated/prisma/client"
 
 const PEER_SEEDS: Array<{
@@ -89,7 +95,7 @@ const PEER_SEEDS: Array<{
 ]
 
 async function main() {
-  console.log("Seeding Vittimul MCQ MySQL database via Prisma...")
+  console.log("Seeding full Vittimul MCQ MySQL database with real Bangla & BCS/Admission content...")
 
   const [studentHash, adminHash, peerHash] = await Promise.all([
     hashPassword("Student123!"),
@@ -100,7 +106,13 @@ async function main() {
   // 1. Core + Peer Users
   const student = await prisma.user.upsert({
     where: { email: "student@vittimul.com" },
-    update: { phone: "+8801700000001", isActive: true, emailVerified: true },
+    update: {
+      phone: "+8801700000001",
+      contributorPoints: 125,
+      streakDays: 5,
+      isActive: true,
+      emailVerified: true,
+    },
     create: {
       email: "student@vittimul.com",
       phone: "+8801700000001",
@@ -108,8 +120,8 @@ async function main() {
       passwordHash: studentHash,
       role: "STUDENT",
       targetTrack: "BCS",
-      contributorPoints: 65,
-      streakDays: 4,
+      contributorPoints: 125,
+      streakDays: 5,
       isActive: true,
       emailVerified: true,
     },
@@ -125,8 +137,8 @@ async function main() {
       passwordHash: adminHash,
       role: "ADMIN",
       targetTrack: "BCS",
-      contributorPoints: 250,
-      streakDays: 10,
+      contributorPoints: 280,
+      streakDays: 12,
       isActive: true,
       emailVerified: true,
     },
@@ -161,8 +173,8 @@ async function main() {
   const platform = getPlatformState()
   const hub = getHubState()
 
-  // 2. Subjects
-  for (const sub of platform.subjects) {
+  // 2. Subjects (All 8 Bangla & Bilingual Subjects)
+  for (const sub of BANGLA_EXTRA_SUBJECTS) {
     await prisma.subject.upsert({
       where: { id: sub.id },
       update: { name: sub.name, slug: sub.slug, order: sub.order },
@@ -175,8 +187,8 @@ async function main() {
     })
   }
 
-  // 3. Topics
-  for (const top of platform.topics) {
+  // 3. Topics (All 16 Structured Chapters)
+  for (const top of BANGLA_EXTRA_TOPICS) {
     await prisma.topic.upsert({
       where: { id: top.id },
       update: {
@@ -198,7 +210,14 @@ async function main() {
   }
 
   // 4. Prerequisites
-  for (const pre of platform.prerequisites) {
+  const extraPrereqs = [
+    ...platform.prerequisites,
+    { topicId: "top_bn_lit", prerequisiteId: "top_bn_gram" },
+    { topicId: "top_en_vocab", prerequisiteId: "top_en_gram" },
+    { topicId: "top_chem_org", prerequisiteId: "top_chem_bond" },
+    { topicId: "top_bio_human", prerequisiteId: "top_bio_cell" },
+  ]
+  for (const pre of extraPrereqs) {
     await prisma.topicPrerequisite.upsert({
       where: {
         topicId_prerequisiteId: {
@@ -215,7 +234,31 @@ async function main() {
   }
 
   // 5. Video Lessons
-  for (const vid of platform.videos) {
+  const videoSeeds = [
+    ...platform.videos,
+    {
+      id: "vid_bn_gram",
+      youtubeVideoId: "bnGramMaster01",
+      title: "সন্ধি ও সমাস চেনার সুপার শর্টকাট (বিসিএস ও ঢাবি স্পেশাল)",
+      durationSec: 1520,
+      topicId: "top_bn_gram",
+    },
+    {
+      id: "vid_phys_mech",
+      youtubeVideoId: "physMech01",
+      title: "নিউটনের গতিসূত্র ও মুক্তিবেগ — ২০টি বোর্ড MCQ সমাধান",
+      durationSec: 1680,
+      topicId: "top_phys_mech",
+    },
+    {
+      id: "vid_bio_cell",
+      youtubeVideoId: "bioCell01",
+      title: "কোষের অঙ্গাণু ও মাইটোকন্ড্রিয়া — মেডিকেল ভর্তি মাস্টারক্লাস",
+      durationSec: 1390,
+      topicId: "top_bio_cell",
+    },
+  ]
+  for (const vid of videoSeeds) {
     await prisma.videoLesson.upsert({
       where: { id: vid.id },
       update: {
@@ -234,7 +277,22 @@ async function main() {
   }
 
   // 6. Confusion Groups
-  for (const cg of platform.confusionGroups) {
+  const confusionSeeds = [
+    ...platform.confusionGroups,
+    {
+      id: "cg_bn_shondhi_shomash",
+      title: "অব্যয়ীভাব বনাম বহুব্রীহি সমাস",
+      comparisonNote:
+        "অব্যয়ীভাব সমাসে পূর্বপদে উপসর্গ/অব্যয় প্রধান থাকে (যেমন: উপকূল, প্রতিদিন)। বহুব্রীহি সমাসে পূর্বপদ ও পরপদ কোনোটির অর্থ না বুঝিয়ে তৃতীয় অর্থ প্রকাশ করে (যেমন: নীলকণ্ঠ, দশানন)।",
+    },
+    {
+      id: "cg_bio_mito_ribo",
+      title: "মাইটোকন্ড্রিয়া বনাম রাইবোজোম",
+      comparisonNote:
+        "মাইটোকন্ড্রিয়া = কোষের শক্তিঘর (ATP উৎপাদন, দ্বিস্তরী আবরণীযুক্ত)। রাইবোজোম = প্রোটিন তৈরির কারখানা (আবরণীবিহীন ক্ষুদ্র অঙ্গাণু)।",
+    },
+  ]
+  for (const cg of confusionSeeds) {
     await prisma.confusionGroup.upsert({
       where: { id: cg.id },
       update: { title: cg.title, comparisonNote: cg.comparisonNote },
@@ -246,19 +304,57 @@ async function main() {
     })
   }
 
-  // 7. Questions, Options, Revisions, Exam Sources & Stats
+  // 7. Questions (Platform core + 30 real Bangla/bilingual questions)
   const questionRevisionIds = new Map<string, string>()
 
-  for (const q of platform.questions) {
+  const allQuestionsToSeed = [
+    ...platform.questions.map((q) => ({
+      id: q.id,
+      topicId: q.topicId,
+      videoId: q.videoId ?? null,
+      videoStartSec: q.videoStartSec ?? null,
+      videoEndSec: q.videoEndSec ?? null,
+      isVideoCheckpoint: q.isVideoCheckpoint,
+      confusionGroupId: q.confusionGroupId ?? null,
+      statement: q.statement,
+      explanation: q.explanation,
+      difficulty: q.difficulty,
+      contentHash: q.contentHash,
+      status: q.status,
+      latestVersion: q.latestVersion,
+      examSourceNames: q.examSourceNames,
+      options: q.options,
+      totalAttempts: q.stats.totalAttempts,
+      totalCorrect: q.stats.totalCorrect,
+      avgTimeSec: q.stats.avgTimeSec,
+    })),
+    ...BANGLA_REAL_QUESTIONS.map((q) => ({
+      id: q.id,
+      topicId: q.topicId,
+      videoId: null as string | null,
+      videoStartSec: null as number | null,
+      videoEndSec: null as number | null,
+      isVideoCheckpoint: false,
+      confusionGroupId: q.confusionGroupId ?? null,
+      statement: q.statement,
+      explanation: q.explanation,
+      difficulty: q.difficulty,
+      contentHash: getSeedQuestionHash(q),
+      status: "PUBLISHED" as const,
+      latestVersion: 1,
+      examSourceNames: q.examSourceNames,
+      options: q.options,
+      totalAttempts: 185,
+      totalCorrect: 132,
+      avgTimeSec: 28,
+    })),
+  ]
+
+  for (const q of allQuestionsToSeed) {
     await prisma.question.upsert({
       where: { id: q.id },
       update: {
         topicId: q.topicId,
-        videoId: q.videoId ?? null,
-        videoStartSec: q.videoStartSec ?? null,
-        videoEndSec: q.videoEndSec ?? null,
-        isVideoCheckpoint: q.isVideoCheckpoint,
-        confusionGroupId: q.confusionGroupId ?? null,
         statement: q.statement,
         explanation: q.explanation,
         difficulty: q.difficulty,
@@ -268,11 +364,11 @@ async function main() {
       create: {
         id: q.id,
         topicId: q.topicId,
-        videoId: q.videoId ?? null,
-        videoStartSec: q.videoStartSec ?? null,
-        videoEndSec: q.videoEndSec ?? null,
+        videoId: q.videoId,
+        videoStartSec: q.videoStartSec,
+        videoEndSec: q.videoEndSec,
         isVideoCheckpoint: q.isVideoCheckpoint,
-        confusionGroupId: q.confusionGroupId ?? null,
+        confusionGroupId: q.confusionGroupId,
         statement: q.statement,
         explanation: q.explanation,
         difficulty: q.difficulty,
@@ -294,7 +390,6 @@ async function main() {
         },
         update: {
           label: opt.label,
-          explanation: opt.explanation ?? null,
           isCorrect: opt.isCorrect,
           order: opt.order,
         },
@@ -302,7 +397,6 @@ async function main() {
           questionId: q.id,
           optionKey: opt.optionKey,
           label: opt.label,
-          explanation: opt.explanation ?? null,
           isCorrect: opt.isCorrect,
           order: opt.order,
         },
@@ -312,14 +406,14 @@ async function main() {
     await prisma.questionStats.upsert({
       where: { questionId: q.id },
       update: {
-        totalAttempts: q.stats.totalAttempts,
-        totalCorrect: q.stats.totalCorrect,
+        totalAttempts: q.totalAttempts,
+        totalCorrect: q.totalCorrect,
       },
       create: {
         questionId: q.id,
-        totalAttempts: q.stats.totalAttempts,
-        totalCorrect: q.stats.totalCorrect,
-        totalTimeSec: BigInt(q.stats.totalAttempts * q.stats.avgTimeSec),
+        totalAttempts: q.totalAttempts,
+        totalCorrect: q.totalCorrect,
+        totalTimeSec: BigInt(q.totalAttempts * q.avgTimeSec),
       },
     })
 
@@ -361,9 +455,88 @@ async function main() {
     }
   }
 
-  // 8. Exams + ExamQuestions + ExamRevisions
+  // 8. Published Live & Practice Exams (5 Complete Multi-Track Exams)
+  const extraExams = [
+    ...platform.exams,
+    {
+      id: "exam_du_science_live",
+      title: "ঢাবি 'ক' ইউনিট (বিজ্ঞান) — লাইভ মডেল টেস্ট #০১",
+      slug: "du-science-unit-a-live-01",
+      type: "LIVE_MODEL_TEST" as const,
+      targetTrack: "GENERAL" as const,
+      visibility: "PUBLIC" as const,
+      status: "PUBLISHED" as const,
+      latestVersion: 1,
+      durationMin: 20,
+      marksPerCorrectCenti: 100,
+      negativeMarkCenti: 25,
+      shuffleQuestions: true,
+      shuffleOptions: true,
+      questionIds: [
+        "q_bn_real_20",
+        "q_bn_real_21",
+        "q_bn_real_22",
+        "q_bn_real_24",
+        "q_bn_real_25",
+        "q_bn_real_27",
+        "q_bn_real_28",
+        "q_bn_real_16",
+      ],
+    },
+    {
+      id: "exam_medical_live",
+      title: "মেডিকেল ভর্তি প্রস্তুতি — জীববিজ্ঞান ও রসায়ন লাইভ টেস্ট",
+      slug: "medical-admission-bio-chem-live",
+      type: "LIVE_MODEL_TEST" as const,
+      targetTrack: "GENERAL" as const,
+      visibility: "PUBLIC" as const,
+      status: "PUBLISHED" as const,
+      latestVersion: 1,
+      durationMin: 15,
+      marksPerCorrectCenti: 100,
+      negativeMarkCenti: 25,
+      shuffleQuestions: true,
+      shuffleOptions: true,
+      questionIds: [
+        "q_bn_real_27",
+        "q_bn_real_28",
+        "q_bn_real_29",
+        "q_bn_real_30",
+        "q_bn_real_24",
+        "q_bn_real_26",
+        "q_bn_real_11",
+        "q_bn_real_23",
+      ],
+    },
+    {
+      id: "exam_ntrca_18_practice",
+      title: "১৮তম এনটিআরসিএ প্রিলিমিনারি — বাংলা, ইংরেজি ও গণিত স্প্রিন্ট",
+      slug: "ntrca-18-preliminary-sprint",
+      type: "PRACTICE" as const,
+      targetTrack: "NTRCA" as const,
+      visibility: "PUBLIC" as const,
+      status: "PUBLISHED" as const,
+      latestVersion: 1,
+      durationMin: 15,
+      marksPerCorrectCenti: 100,
+      negativeMarkCenti: 50,
+      shuffleQuestions: true,
+      shuffleOptions: true,
+      questionIds: [
+        "q_bn_real_01",
+        "q_bn_real_02",
+        "q_bn_real_05",
+        "q_bn_real_06",
+        "q_bn_real_08",
+        "q_bn_real_10",
+        "q_bn_real_15",
+        "q_bn_real_17",
+      ],
+    },
+  ]
+
   const examRevisionIds = new Map<string, string>()
-  for (const ex of platform.exams) {
+  for (const ex of extraExams) {
     const slug = ex.slug || ex.id
     await prisma.exam.upsert({
       where: { id: ex.id },
@@ -440,9 +613,65 @@ async function main() {
     }
   }
 
-  // 9. Friend Challenges & Mnemonics
-  const bcsExam = platform.exams[0]
-  if (bcsExam && examRevisionIds.get(bcsExam.id)) {
+  // 9. Seeded Completed ExamAttempt + FSRS UserQuestionProgress (Real Non-Zero Analytics!)
+  const firstExam = extraExams[0]
+  if (firstExam && examRevisionIds.get(firstExam.id)) {
+    const existingAttempts = await prisma.examAttempt.count({
+      where: { userId: student.id },
+    })
+    if (existingAttempts === 0) {
+      await prisma.examAttempt.create({
+        data: {
+          userId: student.id,
+          examId: firstExam.id,
+          examRevisionId: examRevisionIds.get(firstExam.id)!,
+          attemptNumber: 1,
+          status: "SUBMITTED",
+          startedAt: new Date(Date.now() - 5 * 3600_000),
+          expiresAt: new Date(Date.now() - 4 * 3600_000),
+          submittedAt: new Date(Date.now() - 4.7 * 3600_000),
+          durationSec: 420,
+          totalCorrect: 5,
+          totalWrong: 1,
+          totalSkipped: 0,
+          finalScoreCenti: 450,
+          whatIfNoGuessScoreCenti: 500,
+          secondThoughtLossCenti: 50,
+          tabSwitchCount: 0,
+        },
+      })
+    }
+  }
+
+  const progressSeeds = [
+    { qId: "q_bn_real_01", reps: 3, mistakes: 0, daysAgo: -1 },
+    { qId: "q_bn_real_05", reps: 2, mistakes: 1, daysAgo: 0 },
+    { qId: "q_bn_real_10", reps: 1, mistakes: 2, daysAgo: 1 },
+    { qId: "q_bn_real_14", reps: 2, mistakes: 0, daysAgo: -2 },
+    { qId: "q_bn_real_20", reps: 1, mistakes: 1, daysAgo: 1 },
+    { qId: "q_bn_real_24", reps: 2, mistakes: 0, daysAgo: -1 },
+    { qId: "q_bn_real_27", reps: 4, mistakes: 0, daysAgo: -3 },
+  ]
+  for (const ps of progressSeeds) {
+    await prisma.userQuestionProgress.upsert({
+      where: {
+        userId_questionId: { userId: student.id, questionId: ps.qId },
+      },
+      update: {},
+      create: {
+        userId: student.id,
+        questionId: ps.qId,
+        repetitions: ps.reps,
+        intervalDays: Math.max(1, ps.reps * 2),
+        mistakeCount: ps.mistakes,
+        nextReviewAt: new Date(Date.now() - ps.daysAgo * 86_400_000),
+        lastReviewedAt: new Date(Date.now() - 86_400_000),
+      },
+    })
+  }
+
+  // 10. Friend Challenges, Mnemonics & Reports
+  if (firstExam && examRevisionIds.get(firstExam.id)) {
     const chl = await prisma.friendChallenge.upsert({
       where: { inviteCode: "BCS47LIVE" },
       update: {
@@ -451,8 +680,8 @@ async function main() {
       },
       create: {
         hostId: student.id,
-        examId: bcsExam.id,
-        examRevisionId: examRevisionIds.get(bcsExam.id)!,
+        examId: firstExam.id,
+        examRevisionId: examRevisionIds.get(firstExam.id)!,
         inviteCode: "BCS47LIVE",
         status: "OPEN",
         expiresAt: new Date(Date.now() + 7 * 24 * 3600_000),
@@ -467,7 +696,29 @@ async function main() {
     })
   }
 
-  for (const mn of platform.mnemonics) {
+  const mnemonicSeeds = [
+    ...platform.mnemonics.map((m) => ({
+      id: m.id,
+      questionId: m.questionId,
+      content: m.content,
+      upvotesCount: m.upvotesCount,
+    })),
+    {
+      id: "mne_bn_02",
+      questionId: "q_bn_real_07",
+      content:
+        "মুমূর্ষু ও পিপীলিকা বানান মনে রাখার সূত্র: 'হ্রস্ব–দীর্ঘ–হ্রস্ব' (ু - ূ - ু এবং ি - ী - ি)। মাঝখানেরটি সবসময় দীর্ঘ!",
+      upvotesCount: 38,
+    },
+    {
+      id: "mne_bn_03",
+      questionId: "q_bn_real_27",
+      content:
+        "কোষের অঙ্গাণু শর্টকাট: মাইটোকন্ড্রিয়া = পাওয়ার হাউস (শক্তিঘর), রাইবোজোম = প্রোটিন ফ্যাক্টরি, লাইসোজোম = সুইসাইডাল ব্যাগ।",
+      upvotesCount: 31,
+    },
+  ]
+  for (const mn of mnemonicSeeds) {
     await prisma.questionMnemonic.upsert({
       where: { id: mn.id },
       update: { content: mn.content, status: "PUBLISHED" },
@@ -482,7 +733,21 @@ async function main() {
     })
   }
 
-  // 10. Question Bank Folders & Past Papers
+  const existingReports = await prisma.questionReport.count()
+  if (existingReports === 0) {
+    await prisma.questionReport.create({
+      data: {
+        questionId: "q_bn_real_01",
+        reportedById: student.id,
+        reason: "UNCLEAR_EXPLANATION",
+        details: "অনুচ্ছেদ ২৭ ও ২৮ এর পাশাপাশি ২৯ নং অনুচ্ছেদের উল্লেখ থাকলে আরও ভালো হতো।",
+        status: "PENDING",
+      },
+    })
+  }
+
+  // 11. Question Bank Folders & Past Papers (Updated with Physics/Chemistry/Biology subjectIds!)
+  const scienceIds = ["sub_phys", "sub_chem", "sub_bio", "sub_math"]
   for (let i = 0; i < hub.questionBankFolders.length; i++) {
     const folder = hub.questionBankFolders[i]!
     await prisma.questionBankFolder.upsert({
@@ -507,6 +772,10 @@ async function main() {
 
     for (let j = 0; j < folder.papers.length; j++) {
       const p = folder.papers[j]!
+      const enrichedSubjectIds =
+        folder.category === "MEDICAL" || p.title.includes("Science") || p.unitCode === "Unit A"
+          ? scienceIds
+          : p.subjectIds
       await prisma.questionBankPaper.upsert({
         where: { id: p.id },
         update: {
@@ -517,7 +786,7 @@ async function main() {
           questionCount: p.questionCount,
           durationMin: p.durationMin,
           sourceTag: p.sourceTag,
-          subjectIds: p.subjectIds,
+          subjectIds: enrichedSubjectIds,
           order: j + 1,
         },
         create: {
@@ -530,14 +799,14 @@ async function main() {
           questionCount: p.questionCount,
           durationMin: p.durationMin,
           sourceTag: p.sourceTag,
-          subjectIds: p.subjectIds,
+          subjectIds: enrichedSubjectIds,
           order: j + 1,
         },
       })
     }
   }
 
-  // 11. Community Posts, Comments, Study Reels & Follows
+  // 12. Community Posts, Comments, Study Reels & Follows
   const baizidId = peerUsers.get("baizid@vittimul.com") ?? admin.id
   const safiId = peerUsers.get("safi@vittimul.com") ?? admin.id
   const habibaId = peerUsers.get("habiba@vittimul.com") ?? admin.id
@@ -574,8 +843,8 @@ async function main() {
         authorId: safiId,
         authorBadge: "DU Science",
         content:
-          "Quick Bank AD tip: When Repo Rate increases, commercial bank borrowing becomes costlier -> money supply tightens -> inflation slows down. Always pair Repo Rate with CRR/SLR during revision!",
-        tags: ["bank", "economy", "vittimul"],
+          "ঢাবি 'ক' ও মেডিকেল ভর্তি পরীক্ষায় রসায়নের pH অংক ২ সেকেন্ডে করার শর্টকাট: তীব্র মনবেসিক এসিড (HCl/HNO₃)-এর ঘনমাত্রা 10⁻ⁿ M হলে সরাসরি pH = n! যেমন 0.001 M HCl = 10⁻³ M ⇒ pH = 3।",
+        tags: ["du-science", "chemistry", "medical"],
       },
     })
 
@@ -584,8 +853,8 @@ async function main() {
         authorId: habibaId,
         authorBadge: "Explorer",
         content:
-          "Just finished a 15-question Fix-It Drill on English Conditionals & Prepositions and pushed my topic mastery from 62% to 88%. Never skip the What-If No-Guess score analysis!",
-        tags: ["english", "study-tips", "notes"],
+          "আজকে Quick Practice থেকে বাংলা ব্যাকরণ ও English Prepositions এর ১৫টি প্রশ্নের স্প্রিন্ট দিলাম। What-If No-Guess Analytics দেখে বুঝলাম আন্দাজে দাগানো কমালে স্কোর +২.৫০ বাড়ে!",
+        tags: ["english", "bangla", "notes"],
       },
     })
   }
@@ -596,35 +865,35 @@ async function main() {
       data: [
         {
           authorId: baizidId,
-          subject: "Constitution",
-          title: "Articles 7, 7A, 7B in 30s",
+          subject: "সংবিধান",
+          title: "৩০ সেকেন্ডে অনুচ্ছেদ ৭, ৭ক, ৭খ",
           tip: "৭ = প্রাধান্য, ৭ক = ক্যান্সেল অপরাধ, ৭খ = খতম করা যাবে না।",
           durationLabel: "30s read",
           views: 1420,
         },
         {
           authorId: safiId,
-          subject: "English",
-          title: "No sooner had... than",
-          tip: "Always pair 'No sooner had' with 'than', and 'Hardly/Scarcely had' with 'when'.",
+          subject: "জীববিজ্ঞান",
+          title: "মাইটোকন্ড্রিয়া বনাম রাইবোজোম",
+          tip: "মাইটোকন্ড্রিয়া = কোষের শক্তিঘর (ATP), রাইবোজোম = প্রোটিন ফ্যাক্টরি।",
           durationLabel: "25s read",
-          views: 980,
+          views: 1120,
         },
         {
           authorId: souravId,
-          subject: "Math Shortcut",
-          title: "Successive % Change",
-          tip: "Net change = a + b + (ab / 100). For +20% then -20%, net change = -4%.",
+          subject: "গণিত শর্টকাট",
+          title: "ক্রমিক শতকরা পরিবর্তন",
+          tip: "নীট পরিবর্তন = a + b + (ab / 100)। +২০% ও -২০% হলে নীট পরিবর্তন = -৪%।",
           durationLabel: "20s read",
-          views: 1185,
+          views: 1295,
         },
         {
           authorId: habibaId,
-          subject: "ICT & DB",
-          title: "ACID Properties Trick",
-          tip: "A-Atomicity, C-Consistency, I-Isolation, D-Durability (crash-safe storage).",
-          durationLabel: "35s read",
-          views: 760,
+          subject: "বাংলা বানান",
+          title: "মুমূর্ষু ও পিপীলিকা ট্রিক",
+          tip: "দুটিতেই 'হ্রস্ব–দীর্ঘ–হ্রস্ব' নিয়ম: মুমূর্ষু (ু–ূ–ু), পিপীলিকা (ি–ী–ি)।",
+          durationLabel: "20s read",
+          views: 940,
         },
       ],
     })
@@ -641,7 +910,34 @@ async function main() {
     create: { followerId: student.id, followingId: baizidId },
   })
 
-  // 12. Seed Battle Matches & Daily Learning Activity for Demo Student
+  // 13. Starter AI Tutor Session
+  const existingAi = await prisma.aiTutorSession.count({
+    where: { userId: student.id },
+  })
+  if (existingAi === 0) {
+    await prisma.aiTutorSession.create({
+      data: {
+        userId: student.id,
+        title: "অনুচ্ছেদ ২৭ বনাম ২৮ — সংবিধান নোট",
+        messages: {
+          create: [
+            {
+              role: "user",
+              content: "বাংলাদেশের সংবিধানের অনুচ্ছেদ ২৭ ও ২৮ এর মূল পার্থক্য কী?",
+            },
+            {
+              role: "assistant",
+              relatedTopic: "বাংলাদেশের সংবিধান ও অনুচ্ছেদ",
+              content:
+                "**অনুচ্ছেদ ২৭:** আইনের দৃষ্টিতে সমতা — সকল নাগরিক আইনের চোখে সমান ও সমান আশ্রয় লাভের অধিকারী।\n\n**অনুচ্ছেদ ২৮:** ধর্ম, গোষ্ঠী, বর্ণ, নারী-পুরুষভেদ বা জন্মস্থানের কারণে রাষ্ট্র কোনো নাগরিকের প্রতি বৈষম্য করবে না (এবং নারী-শিশু ও অনগ্রসর অংশের জন্য বিশেষ বিধানের সুযোগ থাকবে)।",
+            },
+          ],
+        },
+      },
+    })
+  }
+
+  // 14. Seed Battle Matches & Daily Learning Activity for Demo Student
   const existingBattles = await prisma.battleMatch.count({
     where: { userId: student.id },
   })
@@ -652,8 +948,8 @@ async function main() {
           userId: student.id,
           opponentName: "Baizid Hossen",
           opponentHandle: "@baizid",
-          subjectName: "Bangladesh Affairs",
-          topicName: "Constitution of Bangladesh",
+          subjectName: "বাংলাদেশ বিষয়াবলি",
+          topicName: "বাংলাদেশের সংবিধান ও অনুচ্ছেদ",
           questionCount: 10,
           userScore: 8,
           opponentScore: 7,
@@ -665,8 +961,8 @@ async function main() {
           userId: student.id,
           opponentName: "Sourav Sarkar",
           opponentHandle: "@sourav",
-          subjectName: "English Grammar & Usage",
-          topicName: "Clauses, Conditionals & Prepositions",
+          subjectName: "বাংলা ভাষা ও সাহিত্য",
+          topicName: "সন্ধি, সমাস, কারক ও বানান শুদ্ধি",
           questionCount: 10,
           userScore: 6,
           opponentScore: 7,
@@ -678,12 +974,12 @@ async function main() {
     })
   }
 
-  const dailyBaseline = [6, 10, 4, 14, 8, 12, 10]
+  const dailyBaseline = [8, 12, 6, 15, 10, 14, 12]
   for (let offset = 6; offset >= 0; offset--) {
     const day = new Date()
     day.setUTCHours(0, 0, 0, 0)
     day.setUTCDate(day.getUTCDate() - offset)
-    const count = dailyBaseline[6 - offset] ?? 5
+    const count = dailyBaseline[6 - offset] ?? 6
     await prisma.dailyLearningActivity.upsert({
       where: { userId_day: { userId: student.id, day } },
       update: {},
@@ -698,7 +994,7 @@ async function main() {
   }
 
   console.log(
-    "Seeded full Vittimul MCQ MySQL database (users, curriculum, questions, exams, question bank vault, battles, community, reels & daily activity)."
+    `Seeded complete Vittimul MCQ MySQL database (${allQuestionsToSeed.length} real questions across 8 subjects & 16 chapters, 5 exams, 10 question bank vaults, battles, community, reels, AI tutor & analytics).`
   )
 }
 
