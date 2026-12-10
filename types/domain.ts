@@ -1,0 +1,273 @@
+export type TargetTrack = "BCS" | "NTRCA" | "BANK" | "PRIMARY" | "GENERAL"
+export type ContentStatus =
+  | "DRAFT"
+  | "IN_REVIEW"
+  | "PUBLISHED"
+  | "REJECTED"
+  | "ARCHIVED"
+export type ExamType =
+  | "PRACTICE"
+  | "LIVE_MODEL_TEST"
+  | "FIX_IT_CUSTOM"
+  | "FRIEND_CHALLENGE"
+  | "MICRO_DRILL"
+export type ExamVisibility = "PUBLIC" | "PRIVATE"
+export type AttemptStatus = "IN_PROGRESS" | "SUBMITTED" | "AUTO_SUBMITTED"
+export type ConfidenceLevel = "SURE" | "GUESSED"
+export type ReportReason =
+  | "WRONG_ANSWER"
+  | "TYPO"
+  | "OUTDATED_INFO"
+  | "BROKEN_TIMESTAMP"
+  | "UNCLEAR_EXPLANATION"
+export type ReportStatus = "PENDING" | "RESOLVED" | "REJECTED"
+export type ChallengeStatus = "OPEN" | "CLOSED" | "CANCELLED"
+export type FsrsRating = 1 | 2 | 3 | 4 // 1=Again, 2=Hard, 3=Good, 4=Easy
+export type OptionKey = "A" | "B" | "C" | "D"
+
+export interface Subject {
+  id: string
+  name: string
+  slug: string
+  order: number
+}
+
+export interface Topic {
+  id: string
+  subjectId: string
+  parentId?: string | null
+  name: string
+  slug: string
+  description: string
+  order: number
+}
+
+export interface TopicPrerequisite {
+  topicId: string
+  prerequisiteId: string
+}
+
+export interface VideoLesson {
+  id: string
+  youtubeVideoId: string
+  title: string
+  durationSec: number
+  topicId: string
+}
+
+export interface ConfusionGroup {
+  id: string
+  title: string
+  comparisonNote: string
+  questionIds: string[]
+}
+
+export interface QuestionOption {
+  optionKey: OptionKey
+  label: string
+  explanation?: string
+  isCorrect: boolean
+  order: number
+}
+
+/** Anti-cheat DTO sent during IN_PROGRESS live exams (strips isCorrect & explanation). */
+export interface PublicQuestionOption {
+  optionKey: OptionKey
+  label: string
+  order: number
+}
+
+export interface QuestionRevision {
+  id: string
+  questionId: string
+  version: number
+  statement: string
+  explanation: string
+  options: QuestionOption[]
+  createdAt: string
+}
+
+export interface Question {
+  id: string
+  topicId: string
+  videoId?: string | null
+  videoStartSec?: number | null
+  videoEndSec?: number | null
+  isVideoCheckpoint: boolean
+  confusionGroupId?: string | null
+  statement: string
+  explanation: string
+  difficulty: number
+  contentHash: string
+  status: ContentStatus
+  latestVersion: number
+  createdById: string
+  reviewedById?: string | null
+  examSourceNames: string[]
+  options: QuestionOption[]
+  revisions: QuestionRevision[]
+  stats: {
+    totalAttempts: number
+    totalCorrect: number
+    avgTimeSec: number
+  }
+}
+
+export interface Exam {
+  id: string
+  title: string
+  slug?: string | null
+  type: ExamType
+  targetTrack: TargetTrack
+  visibility: ExamVisibility
+  ownerId?: string | null
+  status: ContentStatus
+  latestVersion: number
+  durationMin: number
+  marksPerCorrectCenti: number
+  negativeMarkCenti: number
+  shuffleQuestions: boolean
+  shuffleOptions: boolean
+  questionIds: string[]
+}
+
+export interface LiveAttemptQuestion {
+  position: number
+  questionId: string
+  statement: string
+  topicId: string
+  difficulty: number
+  examSourceNames: string[]
+  optionOrder: PublicQuestionOption[]
+  selectedOptionKey: OptionKey | null
+  firstSelectedOptionKey: OptionKey | null
+  eliminatedOptionKeys: OptionKey[]
+  confidence: ConfidenceLevel
+  timeSpentSec: number
+  changedCount: number
+}
+
+export interface GradedAttemptQuestion {
+  position: number
+  questionId: string
+  selectedOptionKey: OptionKey | null
+  firstSelectedOptionKey: OptionKey | null
+  correctOptionKey: OptionKey
+  confidence: ConfidenceLevel
+  isCorrect: boolean | null
+  awardedMarksCenti: number
+  secondThoughtDeltaCenti: number
+  timeSpentSec: number
+  changedCount: number
+}
+
+export interface ExamAttempt {
+  id: string
+  userId: string
+  examId: string
+  examTitle: string
+  examType: ExamType
+  examRevisionVersion: number
+  challengeId?: string | null
+  status: AttemptStatus
+  marksPerCorrectCenti: number
+  negativeMarkCenti: number
+  startedAtMs: number
+  expiresAtMs: number
+  submittedAtMs: number | null
+  durationSec: number
+  totalCorrect: number
+  totalWrong: number
+  totalSkipped: number
+  finalScoreCenti: number
+  whatIfNoGuessScoreCenti: number
+  secondThoughtLossCenti: number
+  tabSwitchCount: number
+  liveQuestions?: LiveAttemptQuestion[]
+  gradedQuestions: GradedAttemptQuestion[]
+}
+
+export interface UserQuestionProgress {
+  questionId: string
+  schedulerVersion: string
+  repetitions: number
+  intervalDays: number
+  easeFactor: number
+  stability: number
+  difficulty: number
+  mistakeCount: number
+  isBookmarked: boolean
+  personalNote: string
+  nextReviewAtMs: number
+  lastReviewedAtMs?: number | null
+}
+
+export interface ReviewEvent {
+  id: string
+  userId: string
+  eventKey: string
+  questionId: string
+  rating: FsrsRating
+  schedulerVersion: string
+  reviewedAtMs: number
+  beforeIntervalDays: number
+  afterIntervalDays: number
+}
+
+export interface TopicMastery {
+  topicId: string
+  topicName: string
+  subjectName: string
+  totalAnswered: number
+  totalCorrect: number
+  masteryScore: number
+}
+
+export interface FriendChallengeEntry {
+  userId: string
+  displayName: string
+  finalScoreCenti: number
+  durationSec: number
+  submittedAtMs: number
+}
+
+export interface FriendChallenge {
+  id: string
+  hostId: string
+  hostName: string
+  examId: string
+  examTitle: string
+  examRevisionVersion: number
+  inviteCode: string
+  status: ChallengeStatus
+  expiresAtMs: number
+  createdAtMs: number
+  participantIds: string[]
+  entries: FriendChallengeEntry[]
+}
+
+export interface QuestionMnemonic {
+  id: string
+  questionId: string
+  authorId: string
+  authorName: string
+  content: string
+  upvotesCount: number
+  voterIds: string[]
+  status: ContentStatus
+  createdAtMs: number
+}
+
+export interface QuestionReport {
+  id: string
+  questionId: string
+  reportedById: string
+  reportedByName: string
+  resolvedById?: string | null
+  reason: ReportReason
+  details: string
+  status: ReportStatus
+  resolutionNote: string
+  createdAtMs: number
+  resolvedAtMs?: number | null
+}

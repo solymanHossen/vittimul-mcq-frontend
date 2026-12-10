@@ -1,0 +1,113 @@
+import { z } from "zod"
+
+const SAFE_ID = /^[a-zA-Z0-9_-]{1,64}$/
+
+export const createCustomExamSchema = z.object({
+  mode: z.enum(["FIX_IT_CUSTOM", "MICRO_DRILL"]),
+  maxQuestions: z.number().int().min(1).max(25).default(6),
+})
+
+export const startAttemptSchema = z.object({
+  challengeId: z.string().regex(SAFE_ID).optional().nullable(),
+})
+
+export const submitAttemptSchema = z.object({
+  status: z.enum(["SUBMITTED", "AUTO_SUBMITTED"]).default("SUBMITTED"),
+  tabSwitchCount: z.number().int().min(0).max(1000).default(0),
+  answers: z
+    .array(
+      z.object({
+        questionId: z.string().regex(SAFE_ID),
+        selectedOptionKey: z.enum(["A", "B", "C", "D"]).nullable(),
+        firstSelectedOptionKey: z.enum(["A", "B", "C", "D"]).nullable(),
+        eliminatedOptionKeys: z
+          .array(z.enum(["A", "B", "C", "D"]))
+          .max(4)
+          .default([]),
+        confidence: z.enum(["SURE", "GUESSED"]).default("SURE"),
+        timeSpentSec: z.number().int().min(0).max(30000).default(0),
+        changedCount: z.number().int().min(0).max(500).default(0),
+      })
+    )
+    .min(1)
+    .max(200),
+})
+
+export const submitReviewSchema = z.object({
+  questionId: z.string().regex(SAFE_ID),
+  rating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+})
+
+export const createChallengeSchema = z.object({
+  examId: z.string().regex(SAFE_ID),
+  expiresInHours: z.number().int().min(1).max(168).default(48),
+})
+
+export const createMnemonicSchema = z.object({
+  questionId: z.string().regex(SAFE_ID),
+  content: z
+    .string()
+    .trim()
+    .min(10, "Mnemonic must be at least 10 characters")
+    .max(600, "Mnemonic cannot exceed 600 characters"),
+})
+
+export const createReportSchema = z.object({
+  questionId: z.string().regex(SAFE_ID),
+  reason: z.enum([
+    "WRONG_ANSWER",
+    "TYPO",
+    "OUTDATED_INFO",
+    "BROKEN_TIMESTAMP",
+    "UNCLEAR_EXPLANATION",
+  ]),
+  details: z
+    .string()
+    .trim()
+    .min(5, "Please provide at least 5 characters of detail")
+    .max(1000, "Details cannot exceed 1000 characters"),
+})
+
+export const resolveReportSchema = z.object({
+  status: z.enum(["RESOLVED", "REJECTED"]),
+  resolutionNote: z
+    .string()
+    .trim()
+    .min(3, "Resolution note is required")
+    .max(500),
+})
+
+export const addPrerequisiteSchema = z.object({
+  topicId: z.string().regex(SAFE_ID),
+  prerequisiteId: z.string().regex(SAFE_ID),
+})
+
+export const createQuestionSchema = z
+  .object({
+    topicId: z.string().regex(SAFE_ID),
+    statement: z
+      .string()
+      .trim()
+      .min(10, "Question statement must be at least 10 characters")
+      .max(2000),
+    explanation: z
+      .string()
+      .trim()
+      .min(5, "Explanation must be at least 5 characters")
+      .max(2000),
+    difficulty: z.coerce.number().int().min(1).max(5).default(2),
+    examSourceNames: z.array(z.string().trim().min(1).max(120)).default([]),
+    options: z
+      .array(
+        z.object({
+          optionKey: z.enum(["A", "B", "C", "D"]),
+          label: z.string().trim().min(1, "Option label is required").max(500),
+          isCorrect: z.boolean(),
+        })
+      )
+      .length(4, "Exactly 4 options (A, B, C, D) are required"),
+  })
+  .refine((v) => v.options.filter((o) => o.isCorrect).length === 1, {
+    message: "Exactly 1 option must be marked as correct",
+    path: ["options"],
+  })

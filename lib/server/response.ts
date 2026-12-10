@@ -34,6 +34,14 @@ function withSecurityHeaders<T>(
   return response
 }
 
+function normalizeBigInt<T>(value: T): T {
+  return JSON.parse(
+    JSON.stringify(value, (_key, v) =>
+      typeof v === "bigint" ? v.toString() : v
+    )
+  ) as T
+}
+
 export function apiSuccess<T>(
   data: T,
   message = "Success",
@@ -44,7 +52,7 @@ export function apiSuccess<T>(
     {
       success: true as const,
       message,
-      data,
+      data: normalizeBigInt(data),
     },
     { status }
   )

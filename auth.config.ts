@@ -19,6 +19,7 @@ export const protectedRoutes = [
   "/dashboard",
   "/exams",
   "/practice",
+  "/challenges",
   "/profile",
   "/settings",
 ] as const

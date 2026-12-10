@@ -10,10 +10,76 @@ datasource db {
 enum UserRole {
   USER
   STUDENT
+  TEACHER
   INSTRUCTOR
   MODERATOR
   ADMIN
   SUPER_ADMIN
+}
+
+enum TargetTrack {
+  BCS
+  NTRCA
+  BANK
+  PRIMARY
+  GENERAL
+}
+
+enum ContentStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  REJECTED
+  ARCHIVED
+}
+
+enum ExamType {
+  PRACTICE
+  LIVE_MODEL_TEST
+  FIX_IT_CUSTOM
+  FRIEND_CHALLENGE
+  MICRO_DRILL
+}
+
+enum ExamVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+}
+
+enum ConfidenceLevel {
+  SURE
+  GUESSED
+}
+
+enum ReportReason {
+  WRONG_ANSWER
+  TYPO
+  OUTDATED_INFO
+  BROKEN_TIMESTAMP
+  UNCLEAR_EXPLANATION
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  REJECTED
+}
+
+enum AuthChallengePurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+enum ChallengeStatus {
+  OPEN
+  CLOSED
+  CANCELLED
 }
 
 enum AuditSeverity {
@@ -23,33 +89,61 @@ enum AuditSeverity {
 }
 
 model User {
-  id                  String    @id @default(cuid())
-  email               String    @unique @db.VarChar(254)
-  name                String?   @db.VarChar(100)
-  passwordHash        String    @db.VarChar(255)
-  role                UserRole  @default(STUDENT)
-  isActive            Boolean   @default(true)
-  emailVerified       Boolean   @default(false)
-  tokenVersion        Int       @default(0)
-  failedLoginAttempts Int       @default(0)
-  lockedUntil         DateTime?
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  id                   String                  @id @default(cuid()) @db.VarChar(30)
+  name                 String?                 @db.VarChar(120)
+  email                String                  @unique @db.VarChar(191)
+  activeMarker         Boolean?                @default(true)
+  passwordHash         String                  @db.VarChar(255)
+  role                 UserRole                @default(STUDENT)
+  isActive             Boolean                 @default(true)
+  emailVerified        Boolean                 @default(false)
+  emailVerifiedAt      DateTime?
+  tokenVersion         Int                     @default(0)
+  failedLoginAttempts  Int                     @default(0)
+  lockedUntil          DateTime?
+  targetTrack          TargetTrack             @default(BCS)
+  dailyGoalMin         Int                     @default(30) @db.SmallInt
+  streakDays           Int                     @default(0) @db.SmallInt
+  contributorPoints    Int                     @default(0)
+  disabledAt           DateTime?
+  deletedAt            DateTime?
+  lastActiveAt         DateTime?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
 
-  refreshTokens       RefreshToken[]
-  passwordResetTokens PasswordResetToken[]
-  auditLogs           AuditLog[]
+  refreshTokens        RefreshToken[]
+  passwordResetTokens  PasswordResetToken[]
+  sessions             AuthSession[]
+  authChallenges       AuthChallenge[]
+  createdExams         Exam[]                  @relation("ExamCreator")
+  createdQuestions     Question[]              @relation("QuestionCreator")
+  reviewedQuestions    Question[]              @relation("QuestionReviewer")
+  attempts             ExamAttempt[]
+  questionProgress     UserQuestionProgress[]
+  reviewEvents         ReviewEvent[]
+  topicMastery         UserTopicMastery[]
+  dailyActivity        DailyLearningActivity[]
+  mnemonics            QuestionMnemonic[]
+  mnemonicVotes        QuestionMnemonicVote[]
+  reportsFiled         QuestionReport[]        @relation("ReportsFiled")
+  reportsResolved      QuestionReport[]        @relation("ReportsResolved")
+  hostedChallenges     FriendChallenge[]       @relation("ChallengeHost")
+  challengeMemberships ChallengeParticipant[]
+  notifications        Notification[]
+  auditLogs            AuditLog[]
+  auditEvents          AuditEvent[]
 
-  @@index([role])
-  @@index([isActive])
+  @@unique([email, activeMarker])
+  @@index([role, deletedAt])
+  @@index([targetTrack, deletedAt])
   @@map("users")
 }
 
 model RefreshToken {
-  id        String    @id @default(cuid())
+  id        String    @id @default(cuid()) @db.VarChar(30)
   jti       String    @unique @db.VarChar(128)
   familyId  String    @db.VarChar(128)
-  userId    String
+  userId    String    @db.VarChar(30)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   revokedAt DateTime?
@@ -62,8 +156,8 @@ model RefreshToken {
 }
 
 model VerificationOtp {
-  id        String    @id @default(cuid())
-  email     String    @db.VarChar(254)
+  id        String    @id @default(cuid()) @db.VarChar(30)
+  email     String    @db.VarChar(191)
   otpHash   String    @db.VarChar(64)
   expiresAt DateTime
   usedAt    DateTime?
@@ -76,8 +170,8 @@ model VerificationOtp {
 }
 
 model PasswordResetToken {
-  id        String    @id @default(cuid())
-  userId    String
+  id        String    @id @default(cuid()) @db.VarChar(30)
+  userId    String    @db.VarChar(30)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   tokenHash String    @unique @db.VarChar(64)
   expiresAt DateTime
@@ -89,14 +183,571 @@ model PasswordResetToken {
   @@map("password_reset_tokens")
 }
 
+model AuthSession {
+  id               String    @id @default(cuid()) @db.VarChar(30)
+  userId           String    @db.VarChar(30)
+  refreshTokenHash String    @unique @db.Char(64)
+  familyId         String    @db.VarChar(64)
+  userAgent        String?   @db.VarChar(255)
+  ipHash           String?   @db.Char(64)
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  replacedById     String?   @unique @db.VarChar(30)
+  lastUsedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("auth_sessions")
+}
+
+model AuthChallenge {
+  id             String               @id @default(cuid()) @db.VarChar(30)
+  userId         String               @db.VarChar(30)
+  purpose        AuthChallengePurpose
+  secretHash     String               @db.VarChar(255)
+  failedAttempts Int                  @default(0) @db.TinyInt
+  expiresAt      DateTime
+  consumedAt     DateTime?
+  createdAt      DateTime             @default(now())
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, expiresAt])
+  @@index([expiresAt])
+  @@map("auth_challenges")
+}
+
+model Subject {
+  id           String    @id @default(cuid()) @db.VarChar(30)
+  name         String    @db.VarChar(120)
+  slug         String    @db.VarChar(150)
+  activeMarker Boolean?  @default(true)
+  order        Int       @default(0) @db.SmallInt
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  topics       Topic[]
+
+  @@unique([name, activeMarker])
+  @@unique([slug, activeMarker])
+  @@index([deletedAt, order])
+  @@map("subjects")
+}
+
+model Topic {
+  id            String              @id @default(cuid()) @db.VarChar(30)
+  subjectId     String              @db.VarChar(30)
+  parentId      String?             @db.VarChar(30)
+  name          String              @db.VarChar(160)
+  slug          String              @db.VarChar(180)
+  activeMarker  Boolean?            @default(true)
+  description   String?             @db.Text
+  order         Int                 @default(0) @db.SmallInt
+  deletedAt     DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  subject       Subject             @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  parent        Topic?              @relation("TopicHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children      Topic[]             @relation("TopicHierarchy")
+  prerequisites TopicPrerequisite[] @relation("TopicPrereqs")
+  unlocks       TopicPrerequisite[] @relation("PrereqUnlocks")
+  videos        VideoLesson[]
+  questions     Question[]
+  mastery       UserTopicMastery[]
+
+  @@unique([slug, activeMarker])
+  @@index([subjectId, deletedAt, order])
+  @@index([parentId])
+  @@map("topics")
+}
+
+model TopicPrerequisite {
+  topicId        String @db.VarChar(30)
+  prerequisiteId String @db.VarChar(30)
+  topic          Topic  @relation("TopicPrereqs", fields: [topicId], references: [id], onDelete: Cascade)
+  prerequisite   Topic  @relation("PrereqUnlocks", fields: [prerequisiteId], references: [id], onDelete: Cascade)
+
+  @@id([topicId, prerequisiteId])
+  @@index([prerequisiteId])
+  @@map("topic_prerequisites")
+}
+
+model VideoLesson {
+  id             String     @id @default(cuid()) @db.VarChar(30)
+  youtubeVideoId String     @unique @db.VarChar(20)
+  title          String     @db.VarChar(255)
+  durationSec    Int        @default(0)
+  topicId        String?    @db.VarChar(30)
+  publishedAt    DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  topic          Topic?     @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  questions      Question[]
+
+  @@index([topicId])
+  @@map("video_lessons")
+}
+
+model ConfusionGroup {
+  id             String     @id @default(cuid()) @db.VarChar(30)
+  title          String     @db.VarChar(191)
+  comparisonNote String     @db.Text
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  questions      Question[]
+
+  @@map("confusion_groups")
+}
+
+model ExamSource {
+  id        String               @id @default(cuid()) @db.VarChar(30)
+  name      String               @unique @db.VarChar(120)
+  track     TargetTrack          @default(BCS)
+  year      Int?                 @db.SmallInt
+  questions QuestionExamSource[]
+
+  @@index([track, year])
+  @@map("exam_sources")
+}
+
+model Question {
+  id                String                 @id @default(cuid()) @db.VarChar(30)
+  topicId           String                 @db.VarChar(30)
+  videoId           String?                @db.VarChar(30)
+  videoStartSec     Int?
+  videoEndSec       Int?
+  isVideoCheckpoint Boolean                @default(false)
+  confusionGroupId  String?                @db.VarChar(30)
+  statement         String                 @db.Text
+  explanation       String?                @db.Text
+  difficulty        Int                    @default(2) @db.TinyInt
+  contentHash       String?                @db.Char(64)
+  activeMarker      Boolean?               @default(true)
+  status            ContentStatus          @default(DRAFT)
+  latestVersion     Int                    @default(0)
+  createdById       String?                @db.VarChar(30)
+  reviewedById      String?                @db.VarChar(30)
+  reviewedAt        DateTime?
+  deletedAt         DateTime?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  topic             Topic                  @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  video             VideoLesson?           @relation(fields: [videoId], references: [id], onDelete: SetNull)
+  confusionGroup    ConfusionGroup?        @relation(fields: [confusionGroupId], references: [id], onDelete: SetNull)
+  createdBy         User?                  @relation("QuestionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  reviewedBy        User?                  @relation("QuestionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  options           Option[]
+  stats             QuestionStats?
+  revisions         QuestionRevision[]
+  examSources       QuestionExamSource[]
+  examQuestions     ExamQuestion[]
+  userProgress      UserQuestionProgress[]
+  reviewEvents      ReviewEvent[]
+  mnemonics         QuestionMnemonic[]
+  reports           QuestionReport[]
+
+  @@unique([contentHash, activeMarker])
+  @@index([topicId, status, deletedAt, difficulty])
+  @@index([videoId, isVideoCheckpoint, videoStartSec])
+  @@index([confusionGroupId])
+  @@index([status, deletedAt])
+  @@index([createdById])
+  @@index([reviewedById])
+  @@fulltext([statement])
+  @@map("questions")
+}
+
+model QuestionStats {
+  questionId    String   @id @db.VarChar(30)
+  totalAttempts Int      @default(0)
+  totalCorrect  Int      @default(0)
+  totalTimeSec  BigInt   @default(0)
+  updatedAt     DateTime @updatedAt
+  question      Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("question_stats")
+}
+
+model Option {
+  id          String   @id @default(cuid()) @db.VarChar(30)
+  questionId  String   @db.VarChar(30)
+  optionKey   String   @db.VarChar(16)
+  label       String   @db.Text
+  explanation String?  @db.Text
+  isCorrect   Boolean  @default(false)
+  order       Int      @default(0) @db.TinyInt
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, optionKey])
+  @@index([questionId, order])
+  @@map("options")
+}
+
+model QuestionExamSource {
+  questionId   String     @db.VarChar(30)
+  examSourceId String     @db.VarChar(30)
+  question     Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  examSource   ExamSource @relation(fields: [examSourceId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, examSourceId])
+  @@index([examSourceId])
+  @@map("question_exam_sources")
+}
+
+model QuestionRevision {
+  id          String                 @id @default(cuid()) @db.VarChar(30)
+  questionId  String                 @db.VarChar(30)
+  version     Int
+  statement   String                 @db.Text
+  explanation String?                @db.Text
+  options     Json
+  metadata    Json
+  createdAt   DateTime               @default(now())
+  question    Question               @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  examItems   ExamRevisionQuestion[]
+
+  @@unique([questionId, version])
+  @@map("question_revisions")
+}
+
+model Exam {
+  id                   String            @id @default(cuid()) @db.VarChar(30)
+  title                String            @db.VarChar(200)
+  slug                 String            @db.VarChar(191)
+  activeMarker         Boolean?          @default(true)
+  type                 ExamType          @default(PRACTICE)
+  visibility           ExamVisibility    @default(PUBLIC)
+  targetTrack          TargetTrack       @default(BCS)
+  status               ContentStatus     @default(DRAFT)
+  latestVersion        Int               @default(0)
+  durationMin          Int               @db.SmallInt
+  marksPerCorrectCenti Int               @default(100)
+  negativeMarkCenti    Int               @default(50)
+  maxAttempts          Int?              @db.SmallInt
+  startsAt             DateTime?
+  endsAt               DateTime?
+  shuffleQuestions     Boolean           @default(true)
+  shuffleOptions       Boolean           @default(true)
+  createdById          String?           @db.VarChar(30)
+  deletedAt            DateTime?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  createdBy            User?             @relation("ExamCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  draftQuestions       ExamQuestion[]
+  revisions            ExamRevision[]
+  attempts             ExamAttempt[]
+  challenges           FriendChallenge[]
+
+  @@unique([slug, activeMarker])
+  @@index([type, status, deletedAt, startsAt])
+  @@index([targetTrack, status, deletedAt])
+  @@index([createdById])
+  @@map("exams")
+}
+
+model ExamQuestion {
+  examId     String   @db.VarChar(30)
+  questionId String   @db.VarChar(30)
+  order      Int      @default(0) @db.SmallInt
+  exam       Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([examId, questionId])
+  @@index([examId, order])
+  @@index([questionId])
+  @@map("exam_questions")
+}
+
+model ExamRevision {
+  id                   String                 @id @default(cuid()) @db.VarChar(30)
+  examId               String                 @db.VarChar(30)
+  version              Int
+  title                String                 @db.VarChar(200)
+  durationMin          Int                    @db.SmallInt
+  marksPerCorrectCenti Int
+  negativeMarkCenti    Int
+  shuffleQuestions     Boolean
+  shuffleOptions       Boolean
+  startsAt             DateTime?
+  endsAt               DateTime?
+  createdAt            DateTime               @default(now())
+  exam                 Exam                   @relation(fields: [examId], references: [id], onDelete: Restrict)
+  questions            ExamRevisionQuestion[]
+  attempts             ExamAttempt[]
+  challenges           FriendChallenge[]
+
+  @@unique([examId, version])
+  @@map("exam_revisions")
+}
+
+model ExamRevisionQuestion {
+  id                 String            @id @default(cuid()) @db.VarChar(30)
+  examRevisionId     String            @db.VarChar(30)
+  questionRevisionId String            @db.VarChar(30)
+  position           Int               @db.SmallInt
+  examRevision       ExamRevision      @relation(fields: [examRevisionId], references: [id], onDelete: Restrict)
+  questionRevision   QuestionRevision  @relation(fields: [questionRevisionId], references: [id], onDelete: Restrict)
+  attemptQuestions   AttemptQuestion[]
+
+  @@unique([examRevisionId, position])
+  @@unique([examRevisionId, questionRevisionId])
+  @@index([questionRevisionId])
+  @@map("exam_revision_questions")
+}
+
+model FriendChallenge {
+  id             String                 @id @default(cuid()) @db.VarChar(30)
+  hostId         String                 @db.VarChar(30)
+  examId         String                 @db.VarChar(30)
+  examRevisionId String                 @db.VarChar(30)
+  inviteCode     String                 @unique @db.VarChar(32)
+  status         ChallengeStatus        @default(OPEN)
+  expiresAt      DateTime
+  createdAt      DateTime               @default(now())
+  host           User                   @relation("ChallengeHost", fields: [hostId], references: [id], onDelete: Restrict)
+  exam           Exam                   @relation(fields: [examId], references: [id], onDelete: Restrict)
+  examRevision   ExamRevision           @relation(fields: [examRevisionId], references: [id], onDelete: Restrict)
+  participants   ChallengeParticipant[]
+  attempts       ExamAttempt[]
+
+  @@index([hostId, status])
+  @@index([examId])
+  @@index([examRevisionId])
+  @@index([status, expiresAt])
+  @@map("friend_challenges")
+}
+
+model ChallengeParticipant {
+  challengeId String          @db.VarChar(30)
+  userId      String          @db.VarChar(30)
+  joinedAt    DateTime        @default(now())
+  challenge   FriendChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  user        User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([challengeId, userId])
+  @@index([userId])
+  @@map("challenge_participants")
+}
+
+model ExamAttempt {
+  id                      String            @id @default(cuid()) @db.VarChar(30)
+  userId                  String            @db.VarChar(30)
+  examId                  String            @db.VarChar(30)
+  examRevisionId          String            @db.VarChar(30)
+  challengeId             String?           @db.VarChar(30)
+  attemptNumber           Int               @default(1) @db.SmallInt
+  isRanked                Boolean           @default(true)
+  activeSlot              String?           @unique @db.VarChar(64)
+  lockVersion             Int               @default(0)
+  scoringVersion          String            @default("v1") @db.VarChar(32)
+  status                  AttemptStatus     @default(IN_PROGRESS)
+  startedAt               DateTime          @default(now())
+  expiresAt               DateTime
+  submittedAt             DateTime?
+  durationSec             Int               @default(0)
+  totalCorrect            Int               @default(0) @db.SmallInt
+  totalWrong              Int               @default(0) @db.SmallInt
+  totalSkipped            Int               @default(0) @db.SmallInt
+  finalScoreCenti         Int               @default(0)
+  whatIfNoGuessScoreCenti Int               @default(0)
+  secondThoughtLossCenti  Int               @default(0)
+  tabSwitchCount          Int               @default(0) @db.SmallInt
+  proctoringEvents        Json?
+  updatedAt               DateTime          @updatedAt
+  user                    User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  exam                    Exam              @relation(fields: [examId], references: [id], onDelete: Restrict)
+  examRevision            ExamRevision      @relation(fields: [examRevisionId], references: [id], onDelete: Restrict)
+  challenge               FriendChallenge?  @relation(fields: [challengeId], references: [id], onDelete: Restrict)
+  questions               AttemptQuestion[]
+
+  @@unique([userId, examId, attemptNumber])
+  @@index([examId, status, isRanked, finalScoreCenti(sort: Desc), durationSec(sort: Asc)])
+  @@index([challengeId, status, finalScoreCenti(sort: Desc), durationSec(sort: Asc)])
+  @@index([userId, startedAt(sort: Desc)])
+  @@index([status, expiresAt])
+  @@index([examRevisionId])
+  @@map("exam_attempts")
+}
+
+model AttemptQuestion {
+  id                     BigInt               @id @default(autoincrement())
+  attemptId              String               @db.VarChar(30)
+  revisionQuestionId     String               @db.VarChar(30)
+  position               Int                  @db.SmallInt
+  optionOrder            Json
+  selectedOptionKey      String?              @db.VarChar(16)
+  firstSelectedOptionKey String?              @db.VarChar(16)
+  eliminatedOptionKeys   Json?
+  confidence             ConfidenceLevel      @default(SURE)
+  isCorrect              Boolean?
+  awardedMarksCenti      Int                  @default(0)
+  timeSpentSec           Int                  @default(0) @db.SmallInt
+  changedCount           Int                  @default(0) @db.SmallInt
+  updatedAt              DateTime             @updatedAt
+  attempt                ExamAttempt          @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  revisionQuestion       ExamRevisionQuestion @relation(fields: [revisionQuestionId], references: [id], onDelete: Restrict)
+  reviewEvent            ReviewEvent?
+
+  @@unique([attemptId, position])
+  @@unique([attemptId, revisionQuestionId])
+  @@index([revisionQuestionId])
+  @@map("attempt_questions")
+}
+
+model UserQuestionProgress {
+  id               BigInt    @id @default(autoincrement())
+  userId           String    @db.VarChar(30)
+  questionId       String    @db.VarChar(30)
+  schedulerVersion String    @default("fsrs-v1") @db.VarChar(32)
+  repetitions      Int       @default(0) @db.SmallInt
+  intervalDays     Int       @default(1) @db.SmallInt
+  easeFactor       Float     @default(2.5)
+  stability        Float     @default(0)
+  difficulty       Float     @default(5.0)
+  mistakeCount     Int       @default(0) @db.SmallInt
+  isBookmarked     Boolean   @default(false)
+  personalNote     String?   @db.Text
+  nextReviewAt     DateTime  @default(now())
+  lastReviewedAt   DateTime?
+  lastSeenAt       DateTime?
+  updatedAt        DateTime  @updatedAt
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question         Question  @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, questionId])
+  @@index([userId, nextReviewAt])
+  @@index([userId, mistakeCount(sort: Desc)])
+  @@index([userId, isBookmarked])
+  @@index([questionId])
+  @@map("user_question_progress")
+}
+
+model ReviewEvent {
+  id                      BigInt           @id @default(autoincrement())
+  userId                  String           @db.VarChar(30)
+  questionId              String           @db.VarChar(30)
+  sourceAttemptQuestionId BigInt?          @unique
+  eventKey                String           @unique @db.VarChar(64)
+  rating                  Int              @db.TinyInt
+  schedulerVersion        String           @db.VarChar(32)
+  beforeState             Json
+  afterState              Json
+  reviewedAt              DateTime         @default(now())
+  user                    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question                Question         @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  sourceAttemptQuestion   AttemptQuestion? @relation(fields: [sourceAttemptQuestionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, questionId, reviewedAt])
+  @@index([questionId])
+  @@map("review_events")
+}
+
+model UserTopicMastery {
+  userId        String   @db.VarChar(30)
+  topicId       String   @db.VarChar(30)
+  totalAnswered Int      @default(0)
+  totalCorrect  Int      @default(0)
+  totalTimeSec  Int      @default(0)
+  masteryScore  Float    @default(0)
+  calculatedAt  DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic         Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([userId, topicId])
+  @@index([userId, masteryScore(sort: Asc)])
+  @@index([topicId])
+  @@map("user_topic_mastery")
+}
+
+model DailyLearningActivity {
+  userId            String   @db.VarChar(30)
+  day               DateTime @db.Date
+  studySec          Int      @default(0)
+  questionsAnswered Int      @default(0) @db.SmallInt
+  reviewsCompleted  Int      @default(0) @db.SmallInt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("daily_learning_activity")
+}
+
+model QuestionMnemonic {
+  id           String                 @id @default(cuid()) @db.VarChar(30)
+  questionId   String                 @db.VarChar(30)
+  userId       String                 @db.VarChar(30)
+  content      String                 @db.Text
+  upvotesCount Int                    @default(0)
+  status       ContentStatus          @default(IN_REVIEW)
+  deletedAt    DateTime?
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+  question     Question               @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes        QuestionMnemonicVote[]
+
+  @@index([questionId, status, deletedAt, upvotesCount(sort: Desc)])
+  @@index([userId])
+  @@map("question_mnemonics")
+}
+
+model QuestionMnemonicVote {
+  mnemonicId String           @db.VarChar(30)
+  userId     String           @db.VarChar(30)
+  createdAt  DateTime         @default(now())
+  mnemonic   QuestionMnemonic @relation(fields: [mnemonicId], references: [id], onDelete: Cascade)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([mnemonicId, userId])
+  @@index([userId])
+  @@map("question_mnemonic_votes")
+}
+
+model QuestionReport {
+  id             String       @id @default(cuid()) @db.VarChar(30)
+  questionId     String       @db.VarChar(30)
+  reportedById   String       @db.VarChar(30)
+  resolvedById   String?      @db.VarChar(30)
+  reason         ReportReason
+  details        String?      @db.Text
+  status         ReportStatus @default(PENDING)
+  resolutionNote String?      @db.Text
+  createdAt      DateTime     @default(now())
+  resolvedAt     DateTime?
+  question       Question     @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  reportedBy     User         @relation("ReportsFiled", fields: [reportedById], references: [id], onDelete: Cascade)
+  resolvedBy     User?        @relation("ReportsResolved", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([questionId])
+  @@index([reportedById])
+  @@map("question_reports")
+}
+
+model Notification {
+  id        BigInt    @id @default(autoincrement())
+  userId    String    @db.VarChar(30)
+  type      String    @db.VarChar(64)
+  title     String    @db.VarChar(200)
+  body      String    @db.Text
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
 model AuditLog {
-  id          String        @id @default(cuid())
+  id          String        @id @default(cuid()) @db.VarChar(30)
   timestamp   DateTime      @default(now())
   action      String        @db.VarChar(64)
   severity    AuditSeverity @default(INFO)
-  actorUserId String?
+  actorUserId String?       @db.VarChar(30)
   actorUser   User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
-  actorEmail  String?       @db.VarChar(254)
+  actorEmail  String?       @db.VarChar(191)
   ip          String        @db.VarChar(64)
   userAgent   String        @db.VarChar(255)
   metadata    Json
@@ -107,4 +758,21 @@ model AuditLog {
   @@index([actorUserId])
   @@index([actorEmail])
   @@map("audit_logs")
+}
+
+model AuditEvent {
+  id         BigInt   @id @default(autoincrement())
+  actorId    String?  @db.VarChar(30)
+  action     String   @db.VarChar(80)
+  entityType String   @db.VarChar(80)
+  entityId   String?  @db.VarChar(64)
+  requestId  String?  @db.VarChar(64)
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+  @@map("audit_events")
 }

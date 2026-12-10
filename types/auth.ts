@@ -1,6 +1,7 @@
 export type UserRole =
   | "USER"
   | "STUDENT"
+  | "TEACHER"
   | "INSTRUCTOR"
   | "MODERATOR"
   | "ADMIN"
