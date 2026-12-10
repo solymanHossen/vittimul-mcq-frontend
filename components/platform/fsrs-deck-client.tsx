@@ -15,7 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { BrainCircuit, CheckCircle2, Eye, Sparkles } from "lucide-react"
+import { CheckCircle2, Eye } from "lucide-react"
 
 interface ReviewCard {
   question: {
@@ -88,9 +88,9 @@ export function FsrsDeckClient() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4" aria-label="Loading FSRS deck">
+      <div className="mx-auto max-w-3xl space-y-4" aria-label="Loading review deck">
         <Skeleton className="h-6 w-full" />
-        <Skeleton className="h-80 w-full" />
+        <Skeleton className="h-80 w-full rounded-3xl" />
       </div>
     )
   }
@@ -98,14 +98,12 @@ export function FsrsDeckClient() {
   if (!current) {
     return (
       <EmptyState
-        icon={<CheckCircle2 className="h-6 w-6 text-emerald-500" />}
+        icon={<CheckCircle2 className="h-6 w-6 text-foreground" />}
         title="All Due Cards Reviewed!"
-        description="Your FSRS memory stability and next review intervals are up to date. Great consistency!"
+        description="Your review schedule is up to date."
         action={
           <Link href="/dashboard">
-            <Button size="sm" className="gap-1.5 font-bold">
-              <Sparkles className="h-3.5 w-3.5" /> Return to Dashboard
-            </Button>
+            <Button size="lg">Return to Dashboard</Button>
           </Link>
         }
         className="mx-auto max-w-2xl"
@@ -116,57 +114,50 @@ export function FsrsDeckClient() {
   const correct = current.question.options.find((o) => o.isCorrect)
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+    <div className="mx-auto max-w-3xl space-y-5">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
           <span>
-            Reviewed {index} of {cards.length} cards
+            Reviewed {index} of {cards.length}
           </span>
-          <span>
-            {cards.length - index} remaining
-          </span>
+          <span>{cards.length - index} remaining</span>
         </div>
         <Progress
           value={index}
           max={Math.max(1, cards.length)}
-          label="FSRS review session progress"
+          label="Review progress"
         />
       </div>
 
-      <Card className="border-border/70 shadow-sm">
+      <Card>
         <CardHeader className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Badge variant="live" dot>
-              <BrainCircuit className="h-3 w-3" /> FSRS v1 Adaptive Card
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline">
+              Difficulty {current.question.difficulty}/5
             </Badge>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="outline">
-                Difficulty {current.question.difficulty}/5
+            {current.question.examSourceNames.slice(0, 2).map((src) => (
+              <Badge key={src} variant="secondary">
+                {src}
               </Badge>
-              {current.question.examSourceNames.slice(0, 2).map((src) => (
-                <Badge key={src} variant="secondary">
-                  {src}
-                </Badge>
-              ))}
-            </div>
+            ))}
           </div>
-          <CardTitle className="text-lg leading-relaxed font-bold">
+          <CardTitle className="text-xl leading-relaxed font-semibold">
             {current.question.statement}
           </CardTitle>
         </CardHeader>
 
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
+        <CardContent className="space-y-5">
+          <div className="space-y-2.5">
             {current.question.options.map((opt) => (
               <div
                 key={opt.optionKey}
-                className={`flex items-center gap-3 rounded-xl border p-3.5 text-sm transition-colors ${
+                className={`flex items-center gap-3 rounded-2xl border p-4 text-base ${
                   revealed && opt.isCorrect
-                    ? "border-emerald-500/50 bg-emerald-500/10 font-semibold text-foreground"
-                    : "border-border/70 bg-background/60"
+                    ? "border-primary bg-secondary font-semibold text-foreground"
+                    : "border-border bg-background"
                 }`}
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-secondary text-xs font-bold text-secondary-foreground">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
                   {opt.optionKey}
                 </span>
                 <span>{opt.label}</span>
@@ -177,26 +168,24 @@ export function FsrsDeckClient() {
           {!revealed ? (
             <Button
               type="button"
+              size="lg"
               onClick={() => setRevealed(true)}
-              className="w-full gap-2 py-5 font-bold shadow-xs"
+              className="w-full"
             >
-              <Eye className="h-4 w-4" /> Reveal Answer & Explanation
-              <span className="ml-1 hidden font-mono text-[11px] opacity-75 sm:inline">
-                (Space)
-              </span>
+              <Eye className="h-4 w-4" /> Reveal Answer &amp; Explanation
             </Button>
           ) : (
-            <div className="space-y-4">
-              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs leading-relaxed">
-                <p className="font-extrabold text-emerald-700 dark:text-emerald-400">
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-border bg-secondary/50 p-5 text-sm leading-relaxed">
+                <p className="font-semibold text-foreground">
                   Correct Answer: {correct?.optionKey} — {correct?.label}
                 </p>
-                <p className="mt-1.5 text-foreground">
+                <p className="mt-2 text-muted-foreground">
                   {current.question.explanation}
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {(
                   [
                     {
@@ -224,15 +213,16 @@ export function FsrsDeckClient() {
                   <Button
                     key={btn.rating}
                     type="button"
+                    size="lg"
                     variant={btn.variant}
                     disabled={submitting}
                     onClick={() => void rateCard(btn.rating)}
-                    className="h-auto flex-col gap-0.5 py-3 text-xs font-bold"
+                    className="h-auto flex-col gap-0.5 py-3.5 text-sm"
                   >
                     <span>
                       [{btn.rating}] {btn.label}
                     </span>
-                    <span className="text-[10px] font-medium opacity-80">
+                    <span className="text-xs opacity-80">
                       {current.intervalPreviews[btn.rating]}
                     </span>
                   </Button>

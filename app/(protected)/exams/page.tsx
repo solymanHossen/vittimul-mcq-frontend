@@ -5,6 +5,7 @@ import { WorkspaceShell } from "@/components/platform/workspace-shell"
 import { getPlatformState } from "@/lib/server/platform-store"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import {
   Card,
   CardContent,
@@ -12,7 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Timer, ArrowRight } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 
 export default async function ExamsPage() {
   const session = await auth()
@@ -27,27 +28,27 @@ export default async function ExamsPage() {
 
   return (
     <WorkspaceShell user={session.user}>
-      <div className="space-y-1">
-        <h1 className="text-2xl font-black tracking-tight">
-          Live & Practice Exam Catalog
+      <div className="space-y-2">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          Exams
         </h1>
-        <p className="text-xs text-muted-foreground">
-          Every attempt strips answer keys server-side and grades with exact
-          integer centi-marks.
+        <p className="text-base text-muted-foreground">
+          Choose a model test or practice exam to begin.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {exams.map((exam) => (
-          <Card key={exam.id} className="border-border/60">
+          <Card key={exam.id}>
             <CardHeader>
-              <span className="w-fit rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold text-primary">
-                {exam.targetTrack} · {exam.type}
-              </span>
-              <CardTitle className="pt-2 text-lg font-bold">
-                {exam.title}
-              </CardTitle>
-              <CardDescription className="text-xs">
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary">
+                  {exam.type.replaceAll("_", " ")}
+                </Badge>
+                <Badge variant="outline">{exam.targetTrack}</Badge>
+              </div>
+              <CardTitle className="pt-2 text-xl">{exam.title}</CardTitle>
+              <CardDescription>
                 {exam.questionIds.length} Questions · {exam.durationMin} mins ·
                 +{formatCentiMarks(exam.marksPerCorrectCenti)} / -
                 {formatCentiMarks(exam.negativeMarkCenti)}
@@ -55,8 +56,8 @@ export default async function ExamsPage() {
             </CardHeader>
             <CardContent>
               <Link href={`/exams/${exam.id}`}>
-                <Button className="w-full gap-2 font-bold">
-                  <Timer className="h-4 w-4" /> Start Anti-Cheat Exam
+                <Button size="lg" className="w-full">
+                  Start Exam
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>

@@ -97,7 +97,7 @@ export function LoginForm() {
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <CardContent className="space-y-4">
           {isRegistered && (
-            <Alert className="border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <Alert className="border-border bg-secondary text-foreground">
               <CheckCircle2 className="h-4 w-4" />
               <AlertDescription className="text-xs font-semibold">
                 Account created successfully! You can now log in.
@@ -106,7 +106,7 @@ export function LoginForm() {
           )}
 
           {isVerified && (
-            <Alert className="border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <Alert className="border-border bg-secondary text-foreground">
               <CheckCircle2 className="h-4 w-4" />
               <AlertDescription className="text-xs font-semibold">
                 Email verified successfully! Sign in to access your dashboard.
@@ -115,7 +115,7 @@ export function LoginForm() {
           )}
 
           {isReset && (
-            <Alert className="border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <Alert className="border-border bg-secondary text-foreground">
               <CheckCircle2 className="h-4 w-4" />
               <AlertDescription className="text-xs font-semibold">
                 Password reset successfully! Please sign in with your new

@@ -19,7 +19,7 @@ import type { SafeUser } from "@/types/auth"
 import {
   LayoutDashboard,
   Timer,
-  BrainCircuit,
+  BookOpen,
   Swords,
   Shield,
   Sun,
@@ -60,32 +60,28 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
 
   const navItems = [
     { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-    { href: "/exams", label: "Live Exams", icon: Timer },
-    { href: "/practice", label: "FSRS Review", icon: BrainCircuit },
+    { href: "/exams", label: "Exams", icon: Timer },
+    { href: "/practice", label: "Review", icon: BookOpen },
     { href: "/challenges", label: "Challenges", icon: Swords },
-    ...(isStaff
-      ? [{ href: "/admin", label: "Admin Studio", icon: Shield }]
-      : []),
+    ...(isStaff ? [{ href: "/admin", label: "Admin", icon: Shield }] : []),
   ]
 
   const initials = getInitials(user.name, user.email)
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {/* Google One style crisp white header with bottom-bar active indicator */}
       <header className="sticky top-0 z-40 w-full border-b border-border bg-background/95 backdrop-blur-md">
-        <div className="container mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
-          <div className="flex h-full items-center gap-8">
+        <div className="container mx-auto flex h-18 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+          <div className="flex h-full items-center gap-10">
             <Link
               href="/dashboard"
-              className="flex items-center gap-1 text-[1.25rem] font-normal tracking-tight"
+              className="text-xl font-semibold tracking-tight text-foreground"
             >
-              <span className="font-semibold text-primary">Vittimul</span>
-              <span className="text-muted-foreground">MCQ</span>
+              Vittimul MCQ
             </Link>
 
             <nav
-              className="hidden h-full items-center gap-6 md:flex"
+              className="hidden h-full items-center gap-7 md:flex"
               aria-label="Workspace"
             >
               {navItems.map((item) => {
@@ -98,9 +94,9 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "relative flex h-full items-center text-[13.5px] font-medium transition-colors",
+                      "relative flex h-full items-center text-sm font-medium transition-colors",
                       active
-                        ? "text-primary"
+                        ? "text-foreground"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -108,7 +104,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     {active && (
                       <span
                         aria-hidden
-                        className="absolute inset-x-0 bottom-0 h-[3px] rounded-t-full bg-primary"
+                        className="absolute inset-x-0 bottom-0 h-0.5 bg-primary"
                       />
                     )}
                   </Link>
@@ -117,7 +113,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             {mounted && (
               <Button
                 type="button"
@@ -137,11 +133,11 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               </Button>
             )}
 
-            <div className="hidden items-center gap-2 rounded-full bg-secondary py-1 pr-3.5 pl-1 sm:flex">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
+            <div className="hidden items-center gap-2.5 rounded-full border border-border bg-secondary py-1.5 pr-4 pl-1.5 sm:flex">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                 {initials}
               </span>
-              <span className="max-w-[140px] truncate text-xs font-medium text-foreground">
+              <span className="max-w-[140px] truncate text-sm font-medium text-foreground">
                 {user.name || user.email}
               </span>
             </div>
@@ -173,7 +169,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     </span>
                     <div className="flex flex-col">
                       <span>{user.name || user.email}</span>
-                      <Badge variant="secondary" className="mt-1 w-fit text-[10px]">
+                      <Badge variant="secondary" className="mt-1 w-fit">
                         {user.role}
                       </Badge>
                     </div>
@@ -181,7 +177,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 </SheetHeader>
                 <nav
                   aria-label="Mobile workspace"
-                  className="flex flex-1 flex-col gap-1 p-3"
+                  className="flex flex-1 flex-col gap-1.5 p-4"
                 >
                   {navItems.map((item) => {
                     const Icon = item.icon
@@ -194,9 +190,9 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                         href={item.href}
                         onClick={() => setMobileOpen(false)}
                         className={cn(
-                          "flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors",
+                          "flex items-center gap-3 rounded-full px-4 py-3 text-sm font-medium transition-colors",
                           active
-                            ? "bg-accent text-accent-foreground"
+                            ? "bg-primary text-primary-foreground"
                             : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                         )}
                       >
@@ -215,7 +211,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
         </div>
       </header>
 
-      <main className="container mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6 lg:px-8">
+      <main className="container mx-auto max-w-6xl space-y-12 px-4 py-12 sm:px-6 lg:px-8">
         {children}
       </main>
     </div>

@@ -94,7 +94,7 @@ export function ForgotPasswordForm() {
           )}
 
           {successMessage && (
-            <Alert className="border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <Alert className="border-border bg-secondary text-foreground">
               <CheckCircle2 className="h-4 w-4" />
               <AlertDescription className="space-y-1 text-xs font-semibold">
                 <p>{successMessage}</p>

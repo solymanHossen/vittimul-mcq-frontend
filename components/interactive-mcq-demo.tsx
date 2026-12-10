@@ -15,7 +15,6 @@ import {
   Timer,
   Award,
   RotateCcw,
-  Sparkles,
 } from "lucide-react"
 
 interface Question {
@@ -154,7 +153,7 @@ export function InteractiveMcqDemo() {
               00:{secondsLeft < 10 ? `0${secondsLeft}` : secondsLeft}
             </span>
           </div>
-          <div className="flex items-center gap-1 font-bold text-[#C85B28]">
+          <div className="flex items-center gap-1.5 font-semibold text-foreground">
             <Award className="h-4 w-4" />
             <span>Score: {score.toFixed(2)}</span>
           </div>
@@ -162,8 +161,7 @@ export function InteractiveMcqDemo() {
       </div>
 
       <CardHeader className="pt-6 pb-3">
-        <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#84966F]/30 bg-[#84966F]/10 px-3 py-0.5 text-xs font-bold text-[#17382B] dark:text-[#E8CCA4]">
-          <Sparkles className="h-3 w-3 text-[#DE9E66]" />
+        <div className="inline-flex w-fit items-center rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
           {q.category}
         </div>
         <CardTitle className="pt-2.5 text-lg leading-snug font-extrabold text-foreground md:text-xl">

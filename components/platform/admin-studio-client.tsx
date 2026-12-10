@@ -14,7 +14,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Shield, CheckCircle2, FileWarning, ScrollText } from "lucide-react"
 
 interface AuditItem {
   id: string
@@ -83,7 +82,7 @@ export function AdminStudioClient() {
     setInfo("")
     try {
       await api.post(`/admin/questions/${id}/publish`)
-      setInfo("Question published and immutable QuestionRevision minted!")
+      setInfo("Question published.")
       await reload()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Publish failed.")
@@ -96,7 +95,7 @@ export function AdminStudioClient() {
     try {
       await api.patch(`/reports/${id}`, {
         status,
-        resolutionNote: `Marked ${status} by Admin Studio`,
+        resolutionNote: `Marked ${status} by Admin`,
       })
       setInfo(`Report ${status.toLowerCase()}.`)
       await reload()
@@ -109,9 +108,9 @@ export function AdminStudioClient() {
 
   if (loading) {
     return (
-      <div className="space-y-4" aria-label="Loading Admin Studio">
-        <Skeleton className="h-12 w-80" />
-        <Skeleton className="h-72 w-full" />
+      <div className="space-y-4" aria-label="Loading Admin">
+        <Skeleton className="h-12 w-80 rounded-full" />
+        <Skeleton className="h-72 w-full rounded-3xl" />
       </div>
     )
   }
@@ -122,41 +121,37 @@ export function AdminStudioClient() {
   ).length
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {error && (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
       {info && (
-        <Alert className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-          <AlertDescription className="font-semibold">{info}</AlertDescription>
+        <Alert className="border-border bg-secondary text-foreground">
+          <AlertDescription className="font-medium">{info}</AlertDescription>
         </Alert>
       )}
 
-      {/* Segmented Tab Bar */}
       <div
         role="tablist"
-        aria-label="Admin Studio sections"
-        className="inline-flex flex-wrap gap-1 rounded-2xl border border-border/70 bg-secondary/50 p-1.5"
+        aria-label="Admin sections"
+        className="inline-flex flex-wrap gap-2 rounded-full border border-border bg-secondary p-1.5"
       >
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === "QUESTIONS"}
           onClick={() => setActiveTab("QUESTIONS")}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+          className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors ${
             activeTab === "QUESTIONS"
-              ? "bg-card text-foreground shadow-xs"
+              ? "bg-background text-foreground shadow-xs"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          <Shield className="h-3.5 w-3.5" />
-          Questions Studio
+          Questions
           {draftQuestions > 0 && (
-            <Badge variant="warning" className="px-1.5 py-0 text-[10px]">
-              {draftQuestions}
-            </Badge>
+            <Badge variant="secondary">{draftQuestions}</Badge>
           )}
         </button>
 
@@ -165,18 +160,15 @@ export function AdminStudioClient() {
           role="tab"
           aria-selected={activeTab === "REPORTS"}
           onClick={() => setActiveTab("REPORTS")}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+          className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors ${
             activeTab === "REPORTS"
-              ? "bg-card text-foreground shadow-xs"
+              ? "bg-background text-foreground shadow-xs"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          <FileWarning className="h-3.5 w-3.5" />
-          Report Queue
+          Reports
           {pendingReports > 0 && (
-            <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
-              {pendingReports}
-            </Badge>
+            <Badge variant="destructive">{pendingReports}</Badge>
           )}
         </button>
 
@@ -185,56 +177,48 @@ export function AdminStudioClient() {
           role="tab"
           aria-selected={activeTab === "AUDIT"}
           onClick={() => setActiveTab("AUDIT")}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+          className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors ${
             activeTab === "AUDIT"
-              ? "bg-card text-foreground shadow-xs"
+              ? "bg-background text-foreground shadow-xs"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          <ScrollText className="h-3.5 w-3.5" />
           Security Audit Trail
         </button>
       </div>
 
       {activeTab === "QUESTIONS" && (
-        <Card className="border-border/70 shadow-xs">
+        <Card>
           <CardHeader>
-            <CardTitle className="text-lg font-extrabold">
-              Question Review & Immutable Publish Studio
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Enforces Self-Approval Guard, 1-correct-option invariant, and
-              contentHash deduplication.
+            <CardTitle>Question Review</CardTitle>
+            <CardDescription>
+              Review and publish question drafts.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-4">
             {questions.map((q) => (
               <div
                 key={q.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-background/60 p-4"
+                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-secondary/30 p-5"
               >
-                <div className="max-w-2xl space-y-1.5">
+                <div className="max-w-2xl space-y-2">
                   <div className="flex items-center gap-2">
                     <Badge
                       variant={
-                        q.status === "PUBLISHED" ? "success" : "warning"
+                        q.status === "PUBLISHED" ? "secondary" : "default"
                       }
                     >
                       {q.status}
                     </Badge>
-                    <span className="font-mono text-[11px] text-muted-foreground">
+                    <span className="font-mono text-xs text-muted-foreground">
                       v{q.latestVersion} · {q.id}
                     </span>
                   </div>
-                  <p className="text-sm font-semibold">{q.statement}</p>
+                  <p className="text-base font-medium">{q.statement}</p>
                 </div>
                 {q.status !== "PUBLISHED" && (
-                  <Button
-                    size="sm"
-                    onClick={() => void publishQuestion(q.id)}
-                    className="gap-1.5 font-bold"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Publish Revision
+                  <Button onClick={() => void publishQuestion(q.id)}>
+                    Publish Revision
                   </Button>
                 )}
               </div>
@@ -244,32 +228,20 @@ export function AdminStudioClient() {
       )}
 
       {activeTab === "REPORTS" && (
-        <Card className="border-border/70 shadow-xs">
+        <Card>
           <CardHeader>
-            <CardTitle className="text-lg font-extrabold">
-              Student Report Moderation Queue
-            </CardTitle>
+            <CardTitle>Student Reports</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-4">
             {reports.map((r) => (
               <div
                 key={r.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-background/60 p-4"
+                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-secondary/30 p-5"
               >
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <div className="flex items-center gap-2">
-                    <Badge
-                      variant={
-                        r.status === "PENDING"
-                          ? "warning"
-                          : r.status === "RESOLVED"
-                            ? "success"
-                            : "outline"
-                      }
-                    >
-                      {r.status}
-                    </Badge>
-                    <span className="text-xs font-bold text-foreground">
+                    <Badge variant="outline">{r.status}</Badge>
+                    <span className="text-sm font-semibold text-foreground">
                       {r.reason}
                     </span>
                   </div>
@@ -280,14 +252,10 @@ export function AdminStudioClient() {
                 </div>
                 {r.status === "PENDING" && (
                   <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      onClick={() => void resolveReport(r.id, "RESOLVED")}
-                    >
+                    <Button onClick={() => void resolveReport(r.id, "RESOLVED")}>
                       Resolve
                     </Button>
                     <Button
-                      size="sm"
                       variant="outline"
                       onClick={() => void resolveReport(r.id, "REJECTED")}
                     >
@@ -302,14 +270,12 @@ export function AdminStudioClient() {
       )}
 
       {activeTab === "AUDIT" && (
-        <Card className="border-border/70 shadow-xs">
-          <CardHeader className="gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="text-lg font-extrabold">
-                Live Security Audit Trail
-              </CardTitle>
+        <Card>
+          <CardHeader className="gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <CardTitle>Security Audit Trail</CardTitle>
               <div
-                className="flex gap-1.5"
+                className="flex gap-2"
                 role="group"
                 aria-label="Filter audit severity"
               >
@@ -318,7 +284,7 @@ export function AdminStudioClient() {
                     key={sev}
                     type="button"
                     onClick={() => setSeverityFilter(sev)}
-                    className={`rounded-full px-3 py-1 text-[11px] font-bold transition-all ${
+                    className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
                       severityFilter === sev
                         ? "bg-primary text-primary-foreground"
                         : "bg-secondary text-secondary-foreground"
@@ -330,32 +296,28 @@ export function AdminStudioClient() {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="space-y-2.5">
             {filteredAuditLogs.map((log) => (
               <div
                 key={log.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/60 px-3.5 py-2.5 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/20 px-4 py-3 text-sm"
               >
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <Badge
                     variant={
-                      log.severity === "CRITICAL"
-                        ? "destructive"
-                        : log.severity === "WARN"
-                          ? "warning"
-                          : "success"
+                      log.severity === "CRITICAL" ? "destructive" : "secondary"
                     }
                   >
                     {log.severity}
                   </Badge>
-                  <span className="font-mono font-semibold">{log.action}</span>
+                  <span className="font-mono font-medium">{log.action}</span>
                   {log.actorEmail && (
                     <span className="text-muted-foreground">
                       ({log.actorEmail})
                     </span>
                   )}
                 </div>
-                <span className="font-mono text-[11px] text-muted-foreground">
+                <span className="font-mono text-xs text-muted-foreground">
                   {log.ip} · {new Date(log.timestamp).toLocaleTimeString()}
                 </span>
               </div>

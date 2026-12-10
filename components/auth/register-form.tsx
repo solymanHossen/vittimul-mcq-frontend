@@ -28,7 +28,7 @@ import {
   Lock,
   Eye,
   EyeOff,
-  Sparkles,
+  ArrowRight,
 } from "lucide-react"
 
 interface RegisterResponse {
@@ -214,11 +214,12 @@ export function RegisterForm() {
         <CardFooter className="flex-col gap-4 pt-2">
           <Button
             type="submit"
-            className="w-full gap-2 py-5 font-bold shadow-md shadow-primary/20"
+            size="lg"
+            className="w-full gap-2 font-semibold"
             disabled={isSubmitting}
           >
-            <Sparkles className="h-4 w-4" />
             {isSubmitting ? "Creating Account..." : "Create Aspirant Account"}
+            {!isSubmitting && <ArrowRight className="h-4 w-4" />}
           </Button>
 
           <p className="text-center text-xs text-muted-foreground">

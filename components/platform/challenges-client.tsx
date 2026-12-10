@@ -17,15 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  Swords,
-  ThumbsUp,
-  Trophy,
-  Plus,
-  Copy,
-  Check,
-  Sparkles,
-} from "lucide-react"
+import { ThumbsUp, Copy, Check } from "lucide-react"
 
 interface MnemonicItem {
   id: string
@@ -97,9 +89,7 @@ export function ChallengesClient() {
         "/challenges",
         { examId: selectedExamId }
       )
-      setMessage(
-        `Challenge room created! Share code: ${data.challenge.inviteCode}`
-      )
+      setMessage(`Challenge created. Invite code: ${data.challenge.inviteCode}`)
       await reload()
     } catch (err) {
       setError(
@@ -144,65 +134,57 @@ export function ChallengesClient() {
   if (loading) {
     return (
       <div className="space-y-6" aria-label="Loading challenges">
-        <Skeleton className="h-44 w-full" />
-        <Skeleton className="h-56 w-full" />
+        <Skeleton className="h-44 w-full rounded-3xl" />
+        <Skeleton className="h-56 w-full rounded-3xl" />
       </div>
     )
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {error && (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
       {message && (
-        <Alert className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-          <AlertDescription className="font-semibold">{message}</AlertDescription>
+        <Alert className="border-border bg-secondary text-foreground">
+          <AlertDescription className="font-medium">{message}</AlertDescription>
         </Alert>
       )}
 
-      {/* Join or Create Challenge Row */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Card className="border-border/70 shadow-xs">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base font-extrabold">
-              <Swords className="h-4 w-4 text-primary" /> Join by Invite Code
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Enter a friend&apos;s room code (try{" "}
-              <code className="font-mono font-bold">BCS47LIVE</code>).
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Join by Invite Code</CardTitle>
+            <CardDescription>
+              Enter a room code to join a friend&apos;s exam.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex gap-2">
+          <CardContent className="flex gap-3">
             <Input
               placeholder="e.g. BCS47LIVE"
               aria-label="Challenge invite code"
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value)}
             />
-            <Button onClick={() => void joinChallenge()} className="font-bold">
-              Join Room
-            </Button>
+            <Button onClick={() => void joinChallenge()}>Join Room</Button>
           </CardContent>
         </Card>
 
-        <Card className="border-border/70 shadow-xs">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base font-extrabold">
-              <Plus className="h-4 w-4 text-primary" /> Host New Challenge
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Create a private head-to-head room on an identical exam revision.
+        <Card>
+          <CardHeader>
+            <CardTitle>Create Challenge Room</CardTitle>
+            <CardDescription>
+              Pick an exam and share the generated invite code.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex gap-2">
+          <CardContent className="flex gap-3">
             <select
               aria-label="Select exam for challenge"
               value={selectedExamId}
               onChange={(e) => setSelectedExamId(e.target.value)}
-              className="h-9 flex-1 rounded-lg border border-input bg-background px-3 text-xs font-medium"
+              className="h-11 flex-1 rounded-xl border border-input bg-background px-4 text-sm"
             >
               {exams.map((exam) => (
                 <option key={exam.id} value={exam.id}>
@@ -213,7 +195,6 @@ export function ChallengesClient() {
             <Button
               onClick={() => void createChallenge()}
               disabled={creating || !selectedExamId}
-              className="font-bold"
             >
               {creating ? "Creating..." : "Create"}
             </Button>
@@ -221,13 +202,12 @@ export function ChallengesClient() {
         </Card>
       </div>
 
-      {/* Challenge Rooms Grid */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {challenges.map((c) => (
-          <Card key={c.id} className="border-border/70 shadow-xs">
-            <CardHeader className="pb-3">
+          <Card key={c.id}>
+            <CardHeader>
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   <Badge variant="default" className="font-mono">
                     {c.inviteCode}
                   </Badge>
@@ -235,47 +215,41 @@ export function ChallengesClient() {
                     type="button"
                     onClick={() => void copyCode(c.inviteCode)}
                     aria-label={`Copy invite code ${c.inviteCode}`}
-                    className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="rounded-full p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"
                   >
                     {copiedCode === c.inviteCode ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-500" />
+                      <Check className="h-4 w-4 text-foreground" />
                     ) : (
-                      <Copy className="h-3.5 w-3.5" />
+                      <Copy className="h-4 w-4" />
                     )}
                   </button>
                 </div>
-                <Badge
-                  variant={c.status === "OPEN" ? "live" : "outline"}
-                  dot={c.status === "OPEN"}
-                >
+                <Badge variant={c.status === "OPEN" ? "secondary" : "outline"}>
                   {c.status}
                 </Badge>
               </div>
-              <CardTitle className="pt-1 text-sm font-bold">
-                {c.examTitle}
-              </CardTitle>
-              <CardDescription className="text-xs">
+              <CardTitle className="pt-2">{c.examTitle}</CardTitle>
+              <CardDescription>
                 Host: {c.hostName} · {c.entries.length} submitted
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-2.5">
+            <CardContent className="space-y-3">
               {c.entries.slice(0, 3).map((e, idx) => (
                 <div
                   key={e.userId}
-                  className="flex items-center justify-between rounded-lg bg-secondary/50 px-3 py-1.5 text-xs"
+                  className="flex items-center justify-between rounded-xl bg-secondary/60 px-4 py-2.5 text-sm"
                 >
-                  <span className="inline-flex items-center gap-1.5 font-semibold">
-                    <Trophy className="h-3.5 w-3.5 text-amber-500" /> #{idx + 1}{" "}
-                    {e.displayName}
+                  <span className="font-medium">
+                    #{idx + 1} {e.displayName}
                   </span>
-                  <span className="font-mono font-bold text-primary">
+                  <span className="font-mono font-semibold text-foreground">
                     {formatCentiMarks(e.finalScoreCenti)} pts
                   </span>
                 </div>
               ))}
               {c.status === "OPEN" && (
-                <Link href={`/exams/${c.examId}?challengeId=${c.id}`}>
-                  <Button size="sm" className="mt-1 w-full font-bold">
+                <Link href={`/exams/${c.examId}?challengeId=${c.id}`} className="block pt-2">
+                  <Button size="lg" className="w-full">
                     Compete Now
                   </Button>
                 </Link>
@@ -285,42 +259,35 @@ export function ChallengesClient() {
         ))}
       </div>
 
-      {/* Community Mnemonics */}
-      <Card className="border-border/70 shadow-xs">
+      <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg font-extrabold">
-            <Sparkles className="h-4 w-4 text-primary" /> Community Memory
-            Mnemonics
-          </CardTitle>
-          <CardDescription className="text-xs">
-            High-retention Bangla & English tricks upvoted by candidates.
+          <CardTitle>Community Mnemonics</CardTitle>
+          <CardDescription>
+            Memory tricks shared and voted on by students.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-4">
           {mnemonics.map((m) => (
             <div
               key={m.id}
-              className="flex items-start justify-between gap-4 rounded-2xl border border-border/70 bg-background/60 p-4 transition-colors hover:border-primary/30"
+              className="flex items-start justify-between gap-4 rounded-2xl border border-border bg-secondary/30 p-5"
             >
-              <div className="space-y-1.5">
-                <p className="text-sm leading-relaxed text-foreground">
+              <div className="space-y-2">
+                <p className="text-base leading-relaxed text-foreground">
                   {m.content}
                 </p>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span>By {m.authorName}</span>
-                  <Badge variant="outline" className="text-[10px]">
-                    {m.status}
-                  </Badge>
+                  <Badge variant="outline">{m.status}</Badge>
                 </div>
               </div>
               <Button
-                size="sm"
                 variant={m.upvotedByMe ? "default" : "outline"}
                 aria-label={`Upvote mnemonic by ${m.authorName}`}
                 onClick={() => void toggleVote(m.id)}
-                className="shrink-0 gap-1.5 font-bold"
+                className="shrink-0"
               >
-                <ThumbsUp className="h-3.5 w-3.5" />
+                <ThumbsUp className="h-4 w-4" />
                 {m.upvotesCount}
               </Button>
             </div>

@@ -12,22 +12,21 @@ export default async function DashboardPage() {
 
   return (
     <WorkspaceShell user={session.user}>
-      <section className="mx-auto max-w-2xl space-y-4 pt-2 text-center">
-        <div className="flex justify-center">
+      <section className="mx-auto max-w-2xl space-y-5 pt-4 text-center">
+        <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
+          Welcome, {session.user.name || "Student"}
+        </h1>
+        <p className="text-base leading-relaxed text-muted-foreground">
+          Take timed exams, review due questions, and track your accuracy.
+        </p>
+        <div className="pt-2">
           <Link href="/exams">
-            <Button size="lg" className="gap-2 font-medium">
-              Start Live Model Test
+            <Button size="lg">
+              Start an Exam
               <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>
         </div>
-        <h1 className="pt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-          Welcome back, {session.user.name || "Aspirant"}
-        </h1>
-        <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Smarter BCS, Bank &amp; NTRCA preparation — anti-cheat live exams,
-          FSRS spaced repetition, and precision negative-mark analytics.
-        </p>
       </section>
 
       <DashboardHubClient />

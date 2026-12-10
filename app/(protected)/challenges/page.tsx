@@ -9,13 +9,12 @@ export default async function ChallengesPage() {
 
   return (
     <WorkspaceShell user={session.user}>
-      <div className="space-y-1">
-        <h1 className="text-2xl font-black tracking-tight">
-          Friend Challenges & Community Mnemonics
+      <div className="space-y-2">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          Challenges
         </h1>
-        <p className="text-xs text-muted-foreground">
-          Compete on identical exam revisions and share high-retention memory
-          tricks.
+        <p className="text-base text-muted-foreground">
+          Join a friend&apos;s room, host a new challenge, or browse shared memory notes.
         </p>
       </div>
       <ChallengesClient />

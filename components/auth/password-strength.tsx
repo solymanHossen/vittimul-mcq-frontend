@@ -16,16 +16,16 @@ export function PasswordStrength({ password }: PasswordStrengthProps) {
 
   return (
     <div
-      className="grid grid-cols-2 gap-1.5 pt-1 text-[11px] text-muted-foreground"
+      className="grid grid-cols-2 gap-1.5 pt-1 text-xs text-muted-foreground"
       aria-label="Password requirements"
     >
       {rules.map((rule) => (
         <span
           key={rule.label}
-          className={`flex items-center gap-1 ${rule.met ? "font-medium text-emerald-500" : ""}`}
+          className={`flex items-center gap-1.5 ${rule.met ? "font-medium text-foreground" : ""}`}
         >
           <CheckCircle2
-            className={`h-3 w-3 ${rule.met ? "text-emerald-500" : "opacity-40"}`}
+            className={`h-3.5 w-3.5 ${rule.met ? "text-foreground" : "opacity-35"}`}
           />
           {rule.label}
         </span>

@@ -20,14 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  BrainCircuit,
-  ArrowRight,
-  Trophy,
-  Target,
-  Search,
-  Sparkles,
-} from "lucide-react"
+import { ArrowRight, Search } from "lucide-react"
 
 interface AttemptSummary {
   id: string
@@ -134,14 +127,14 @@ export function DashboardHubClient() {
   if (loading) {
     return (
       <div className="space-y-8" aria-label="Loading dashboard">
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-64 w-full rounded-[28px]" />
+            <Skeleton key={i} className="h-72 w-full rounded-3xl" />
           ))}
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 w-full rounded-[24px]" />
+            <Skeleton key={i} className="h-32 w-full rounded-3xl" />
           ))}
         </div>
       </div>
@@ -149,28 +142,28 @@ export function DashboardHubClient() {
   }
 
   return (
-    <div className="space-y-12">
-      {/* Google One inspired 3-Column Tonal Action Cards */}
+    <div className="space-y-14">
+      {/* 3-Column Study Modes */}
       <section
-        aria-label="Adaptive study modes"
+        aria-label="Study modes"
         className="grid grid-cols-1 gap-6 md:grid-cols-3"
       >
-        <div className="flex flex-col items-center justify-between rounded-[28px] bg-card px-7 py-9 text-center transition-colors hover:bg-secondary">
+        <div className="flex flex-col items-center justify-between rounded-3xl border border-border bg-secondary/40 px-8 py-10 text-center">
           <div className="space-y-4">
-            <Badge variant="dark">Adaptive Weakness Engine</Badge>
-            <h2 className="text-2xl font-semibold tracking-tight text-primary">
+            <Badge variant="default">Mistake Practice</Badge>
+            <h2 className="text-2xl font-semibold tracking-tight text-foreground">
               Fix-It Drill
             </h2>
             <p className="text-sm font-medium text-foreground">
-              6 targeted MCQs · Auto-curated
+              6 targeted questions
             </p>
-            <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
-              Builds a custom exam from your highest-mistake and
-              highest-difficulty questions to eliminate blind spots.
+            <p className="mx-auto max-w-xs text-sm leading-relaxed text-muted-foreground">
+              Practice the questions you missed most so weak areas improve fast.
             </p>
           </div>
           <Button
-            className="mt-7 gap-2 px-6"
+            size="lg"
+            className="mt-8 w-full"
             disabled={creatingMode !== null}
             onClick={() => void launchCustomDrill("FIX_IT_CUSTOM")}
           >
@@ -181,22 +174,22 @@ export function DashboardHubClient() {
           </Button>
         </div>
 
-        <div className="flex flex-col items-center justify-between rounded-[28px] bg-card px-7 py-9 text-center transition-colors hover:bg-secondary">
+        <div className="flex flex-col items-center justify-between rounded-3xl border border-border bg-secondary/40 px-8 py-10 text-center">
           <div className="space-y-4">
-            <Badge variant="dark">FSRS v1 Spaced Repetition</Badge>
-            <h2 className="text-2xl font-semibold tracking-tight text-primary">
-              FSRS Micro-Drill
+            <Badge variant="default">Timed Sprint</Badge>
+            <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+              Due Micro-Drill
             </h2>
             <p className="text-sm font-medium text-foreground">
-              {dueCount} due cards · Smart intervals
+              {dueCount} due cards ready
             </p>
-            <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
-              Timed sprint built from your due memory queue before forgetting
-              curves drop — boost long-term retention.
+            <p className="mx-auto max-w-xs text-sm leading-relaxed text-muted-foreground">
+              Take a short timed test built from your scheduled review queue.
             </p>
           </div>
           <Button
-            className="mt-7 gap-2 px-6"
+            size="lg"
+            className="mt-8 w-full"
             disabled={creatingMode !== null}
             onClick={() => void launchCustomDrill("MICRO_DRILL")}
           >
@@ -207,22 +200,21 @@ export function DashboardHubClient() {
           </Button>
         </div>
 
-        <div className="flex flex-col items-center justify-between rounded-[28px] bg-card px-7 py-9 text-center transition-colors hover:bg-secondary">
+        <div className="flex flex-col items-center justify-between rounded-3xl border border-border bg-secondary/40 px-8 py-10 text-center">
           <div className="space-y-4">
-            <Badge variant="dark">Active Recall Flashcards</Badge>
-            <h2 className="text-2xl font-semibold tracking-tight text-primary">
-              Memory Deck
+            <Badge variant="default">Daily Review</Badge>
+            <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+              Review Deck
             </h2>
             <p className="text-sm font-medium text-foreground">
-              Again · Hard · Good · Easy
+              Flashcards &amp; explanations
             </p>
-            <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
-              Flip through due questions with instant explanations and
-              idempotent spaced-repetition scheduling.
+            <p className="mx-auto max-w-xs text-sm leading-relaxed text-muted-foreground">
+              Go through due questions one by one and rate how well you recall them.
             </p>
           </div>
-          <Link href="/practice" className="mt-7">
-            <Button className="gap-2 px-6">
+          <Link href="/practice" className="mt-8 w-full">
+            <Button size="lg" className="w-full">
               Open Review Deck
               <ArrowRight className="h-4 w-4" />
             </Button>
@@ -230,18 +222,12 @@ export function DashboardHubClient() {
         </div>
       </section>
 
-      {/* Clean KPI Metrics Row */}
+      {/* Metrics Row */}
       <section
         aria-label="Performance metrics"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"
       >
-        <StatCard
-          label="Exams Completed"
-          value={metrics.totalAttempts}
-          hint="Server-graded centi-mark attempts"
-          icon={<Trophy className="h-4 w-4" />}
-          tone="primary"
-        />
+        <StatCard label="Exams Completed" value={metrics.totalAttempts} />
         <StatCard
           label="Best Score"
           value={
@@ -249,45 +235,34 @@ export function DashboardHubClient() {
               ? `${formatCentiMarks(metrics.bestScore)} pts`
               : "—"
           }
-          hint="Exact integer negative-mark precision"
-          icon={<Sparkles className="h-4 w-4" />}
-          tone="success"
         />
         <StatCard
           label="Overall Accuracy"
           value={metrics.totalAttempts > 0 ? `${metrics.accuracy}%` : "—"}
-          hint="Across SURE & GUESSED selections"
-          icon={<Target className="h-4 w-4" />}
         />
-        <StatCard
-          label="FSRS Due Cards"
-          value={dueCount}
-          hint="Adaptive spaced-repetition queue"
-          icon={<BrainCircuit className="h-4 w-4" />}
-          tone={dueCount > 0 ? "warning" : "success"}
-        />
+        <StatCard label="Due Cards" value={dueCount} />
       </section>
 
-      {/* Searchable & Filterable Exam Catalog */}
+      {/* Exam Catalog */}
       <section className="space-y-6">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <div className="space-y-1">
             <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-              Scheduled Live &amp; Practice Exams
+              Exams
             </h2>
             <p className="text-sm text-muted-foreground">
-              Filter by examination track or search by title.
+              Filter by track or search by exam title.
             </p>
           </div>
 
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <div className="relative w-full sm:w-80">
+            <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search exams..."
               aria-label="Search exams"
-              className="h-10 rounded-full bg-secondary/70 pl-10 text-sm"
+              className="rounded-full pl-11"
             />
           </div>
         </div>
@@ -302,10 +277,10 @@ export function DashboardHubClient() {
               key={track}
               type="button"
               onClick={() => setSelectedTrack(track)}
-              className={`rounded-full px-4 py-1.5 text-xs font-medium transition-all ${
+              className={`rounded-full px-5 py-2 text-sm font-medium transition-colors ${
                 selectedTrack === track
-                  ? "bg-[#202124] text-white dark:bg-[#e8eaed] dark:text-[#202124]"
-                  : "bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-secondary text-secondary-foreground hover:bg-accent"
               }`}
             >
               {track}
@@ -317,10 +292,9 @@ export function DashboardHubClient() {
           <EmptyState
             icon={<Search className="h-5 w-5" />}
             title="No matching exams found"
-            description="Try switching the track filter or clearing your search query."
+            description="Try switching the track filter or clearing your search."
             action={
               <Button
-                size="sm"
                 variant="outline"
                 onClick={() => {
                   setSelectedTrack("ALL")
@@ -332,37 +306,32 @@ export function DashboardHubClient() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             {filteredExams.map((exam) => (
               <div
                 key={exam.id}
-                className="flex flex-col justify-between gap-5 rounded-[28px] bg-card p-6 transition-colors hover:bg-secondary"
+                className="flex flex-col justify-between gap-6 rounded-3xl border border-border bg-card p-7"
               >
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      variant={
-                        exam.type === "LIVE_MODEL_TEST" ? "live" : "default"
-                      }
-                      dot={exam.type === "LIVE_MODEL_TEST"}
-                    >
+                    <Badge variant="secondary">
                       {exam.type.replaceAll("_", " ")}
                     </Badge>
                     <Badge variant="outline">{exam.targetTrack}</Badge>
                   </div>
-                  <h3 className="text-lg font-semibold tracking-tight text-foreground">
+                  <h3 className="text-xl font-semibold tracking-tight text-foreground">
                     {exam.title}
                   </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {exam.questionIds.length} MCQs · {exam.durationMin} min · +
-                    {formatCentiMarks(exam.marksPerCorrectCenti)} / -
-                    {formatCentiMarks(exam.negativeMarkCenti)} negative
+                  <p className="text-sm text-muted-foreground">
+                    {exam.questionIds.length} Questions · {exam.durationMin} min
+                    · +{formatCentiMarks(exam.marksPerCorrectCenti)} / -
+                    {formatCentiMarks(exam.negativeMarkCenti)}
                   </p>
                 </div>
 
                 <div>
                   <Link href={`/exams/${exam.id}`}>
-                    <Button className="gap-2">
+                    <Button size="lg" className="w-full sm:w-auto">
                       Enter Exam Room
                       <ArrowRight className="h-4 w-4" />
                     </Button>
@@ -374,67 +343,52 @@ export function DashboardHubClient() {
         )}
       </section>
 
-      {/* Topic Mastery Radar & Confusion Comparison Cards */}
+      {/* Topic Mastery & Confusion Notes */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg font-semibold">
-              Topic Mastery Radar
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Live mastery computed from your spaced-repetition accuracy.
+            <CardTitle>Topic Mastery</CardTitle>
+            <CardDescription>
+              Progress across subjects based on your reviews.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {mastery.map((m) => {
-              const tier =
-                m.masteryScore >= 80
-                  ? { label: "Mastered", variant: "success" as const }
-                  : m.masteryScore >= 40
-                    ? { label: "Building", variant: "warning" as const }
-                    : { label: "Focus", variant: "outline" as const }
-              return (
-                <div key={m.topicId} className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-foreground">
-                        {m.topicName}
-                      </span>
-                      <Badge variant={tier.variant} className="px-2 py-0 text-[10px]">
-                        {tier.label}
-                      </Badge>
-                    </div>
-                    <span className="font-mono font-medium text-muted-foreground">
-                      {m.masteryScore}%
-                    </span>
-                  </div>
-                  <Progress
-                    value={m.masteryScore}
-                    label={`${m.topicName} mastery`}
-                  />
+          <CardContent className="space-y-5">
+            {mastery.map((m) => (
+              <div key={m.topicId} className="space-y-2">
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span className="font-medium text-foreground">
+                    {m.topicName}
+                  </span>
+                  <span className="font-mono text-muted-foreground">
+                    {m.masteryScore}%
+                  </span>
                 </div>
-              )
-            })}
+                <Progress
+                  value={m.masteryScore}
+                  label={`${m.topicName} mastery`}
+                />
+              </div>
+            ))}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg font-semibold">
-              Confusion Comparison Cards
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Side-by-side distinctions for frequently confused exam concepts.
+            <CardTitle>Comparison Notes</CardTitle>
+            <CardDescription>
+              Key differences between commonly confused topics.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-4">
             {confusionGroups.map((cg) => (
               <div
                 key={cg.id}
-                className="rounded-2xl bg-background p-4"
+                className="rounded-2xl border border-border bg-secondary/40 p-5"
               >
-                <p className="text-sm font-semibold text-primary">{cg.title}</p>
-                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                <p className="text-base font-semibold text-foreground">
+                  {cg.title}
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                   {cg.comparisonNote}
                 </p>
               </div>

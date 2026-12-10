@@ -21,7 +21,6 @@ import {
   GraduationCap,
   Sun,
   Moon,
-  Sparkles,
   LayoutDashboard,
   Search,
   Menu,
@@ -187,7 +186,7 @@ export function Navbar() {
                 )}
               >
                 {link.live && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-teal-accent animate-pulse" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
                 )}
                 {link.label}
                 <span
@@ -299,8 +298,7 @@ export function Navbar() {
                     </Button>
                   </Link>
                   <Link href="/register">
-                    <Button size="sm" className="gap-1.5 text-xs font-bold">
-                      <Sparkles className="h-3.5 w-3.5" />
+                    <Button size="sm" className="font-medium">
                       Join Live Exams
                     </Button>
                   </Link>
@@ -359,7 +357,7 @@ export function Navbar() {
                       )}
                     >
                       {link.live && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-teal-accent animate-pulse" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
                       )}
                       {link.label}
                     </Link>
@@ -405,8 +403,7 @@ export function Navbar() {
                 ) : (
                   <>
                     <Link href="/register" onClick={() => setMobileOpen(false)}>
-                      <Button className="w-full gap-1.5 text-sm font-bold">
-                        <Sparkles className="h-4 w-4" />
+                      <Button className="w-full text-sm font-medium">
                         Join Live Exams
                       </Button>
                     </Link>
