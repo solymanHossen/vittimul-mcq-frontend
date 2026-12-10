@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum UserRole {
+  USER
+  STUDENT
+  INSTRUCTOR
+  MODERATOR
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum AuditSeverity {
+  INFO
+  WARN
+  CRITICAL
+}
+
+model User {
+  id                  String    @id @default(cuid())
+  email               String    @unique @db.VarChar(254)
+  name                String?   @db.VarChar(100)
+  passwordHash        String    @db.VarChar(255)
+  role                UserRole  @default(STUDENT)
+  isActive            Boolean   @default(true)
+  emailVerified       Boolean   @default(false)
+  tokenVersion        Int       @default(0)
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  refreshTokens       RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
+  auditLogs           AuditLog[]
+
+  @@index([role])
+  @@index([isActive])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  jti       String    @unique @db.VarChar(128)
+  familyId  String    @db.VarChar(128)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model VerificationOtp {
+  id        String    @id @default(cuid())
+  email     String    @db.VarChar(254)
+  otpHash   String    @db.VarChar(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  attempts  Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@index([email, usedAt])
+  @@index([expiresAt])
+  @@map("verification_otps")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique @db.VarChar(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, usedAt])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model AuditLog {
+  id          String        @id @default(cuid())
+  timestamp   DateTime      @default(now())
+  action      String        @db.VarChar(64)
+  severity    AuditSeverity @default(INFO)
+  actorUserId String?
+  actorUser   User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorEmail  String?       @db.VarChar(254)
+  ip          String        @db.VarChar(64)
+  userAgent   String        @db.VarChar(255)
+  metadata    Json
+
+  @@index([timestamp])
+  @@index([action])
+  @@index([severity])
+  @@index([actorUserId])
+  @@index([actorEmail])
+  @@map("audit_logs")
+}

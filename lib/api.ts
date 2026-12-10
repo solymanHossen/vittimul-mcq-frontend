@@ -33,7 +33,7 @@ function resolveApiUrl(path: string): string {
     return `/api/v1${cleanPath}`
   }
   const baseUrl = (
-    process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"
+    process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3006"
   )
     .trim()
     .replace(/\/+$/, "")

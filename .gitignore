@@ -31,8 +31,9 @@ pnpm-debug.log*
 # env files
 .env*.local
 
-# local database store
+# local database store & generated prisma client
 /.data/
+/lib/generated/prisma/
 
 # typescript
 *.tsbuildinfo
