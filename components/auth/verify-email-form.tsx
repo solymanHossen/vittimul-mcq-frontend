@@ -24,13 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  ShieldCheck,
-  Mail,
-  ArrowLeft,
-  CheckCircle2,
-  RefreshCw,
-} from "lucide-react"
+import { Mail, ArrowLeft, CheckCircle2, RefreshCw } from "lucide-react"
 
 interface ResendResponse {
   sent: boolean
@@ -110,26 +104,24 @@ export function VerifyEmailForm() {
   }
 
   return (
-    <Card className="w-full max-w-md border border-border/60 bg-card/80 shadow-2xl backdrop-blur-xl">
-      <CardHeader className="space-y-2 pb-6 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-          <ShieldCheck className="h-6 w-6" />
-        </div>
-        <CardTitle className="text-2xl font-black tracking-tight">
-          Verify Your Email
+    <Card className="w-full max-w-md">
+      <CardHeader className="text-center">
+        <CardTitle className="text-2xl font-semibold tracking-tight">
+          Verify your email
         </CardTitle>
-        <CardDescription className="text-xs text-muted-foreground">
-          Enter the 6-digit verification code sent to your email address.
+        <CardDescription>
+          Enter the 6-digit verification code sent to your email.
         </CardDescription>
       </CardHeader>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <CardContent className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
+        <CardContent className="space-y-5">
           {devOtpHint && (
-            <Alert className="border-primary/40 bg-primary/10 text-primary">
+            <Alert className="border-border bg-secondary text-foreground">
               <CheckCircle2 className="h-4 w-4" />
-              <AlertDescription className="text-xs font-medium">
-                Dev Mode OTP: <span className="font-mono font-bold">{devOtpHint}</span>
+              <AlertDescription className="text-sm font-medium">
+                Dev Mode OTP:{" "}
+                <span className="font-mono font-semibold">{devOtpHint}</span>
               </AlertDescription>
             </Alert>
           )}
@@ -137,30 +129,30 @@ export function VerifyEmailForm() {
           {infoMessage && (
             <Alert className="border-border bg-secondary text-foreground">
               <CheckCircle2 className="h-4 w-4" />
-              <AlertDescription className="text-xs font-semibold">
+              <AlertDescription className="text-sm font-medium">
                 {infoMessage}
               </AlertDescription>
             </Alert>
           )}
 
           {serverError && (
-            <Alert variant="destructive" className="text-xs" role="alert">
+            <Alert variant="destructive" role="alert">
               <AlertDescription>{serverError}</AlertDescription>
             </Alert>
           )}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="email" className="text-xs font-semibold">
+          <div className="space-y-2">
+            <Label htmlFor="email" className="text-sm font-medium">
               Email Address
             </Label>
             <div className="relative">
-              <Mail className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="email"
                 type="email"
                 placeholder="aspirant@example.com"
                 autoComplete="email"
-                className="pl-9 text-sm"
+                className="pl-10"
                 aria-invalid={Boolean(errors.email)}
                 {...register("email")}
               />
@@ -173,10 +165,10 @@ export function VerifyEmailForm() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="otp" className="text-xs font-semibold">
+            <Label htmlFor="otp" className="text-sm font-medium">
               6-Digit Verification Code
             </Label>
-            <div className="flex justify-center">
+            <div className="flex justify-center pt-1">
               <Controller
                 name="otp"
                 control={control}
@@ -208,10 +200,11 @@ export function VerifyEmailForm() {
           </div>
         </CardContent>
 
-        <CardFooter className="flex-col gap-3 pt-2">
+        <CardFooter className="flex-col gap-3 pt-6">
           <Button
             type="submit"
-            className="w-full gap-2 py-5 font-bold shadow-md shadow-primary/20"
+            size="lg"
+            className="w-full"
             disabled={isSubmitting}
           >
             {isSubmitting ? "Verifying..." : "Verify Email Address"}
@@ -223,17 +216,18 @@ export function VerifyEmailForm() {
             size="sm"
             onClick={handleResend}
             disabled={resending}
-            className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${resending ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`h-4 w-4 ${resending ? "animate-spin" : ""}`}
+            />
             {resending ? "Sending new code..." : "Resend verification code"}
           </Button>
 
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-4 w-4" />
             Back to Sign In
           </Link>
         </CardFooter>

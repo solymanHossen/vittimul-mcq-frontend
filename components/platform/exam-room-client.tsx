@@ -264,42 +264,41 @@ export function ExamRoomClient({
 
     return (
       <div className="space-y-8">
-        <Card>
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Badge variant="default">Result</Badge>
-              <Badge variant="outline">
-                Tab Switches: {attempt.tabSwitchCount}
-              </Badge>
-            </div>
-            <CardTitle className="pt-2 text-2xl font-semibold tracking-tight">
-              {attempt.examTitle}
-            </CardTitle>
-            <CardDescription>
-              Summary of your score and answers.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <StatCard
-              label="Final Score"
-              value={`${formatCentiMarks(attempt.finalScoreCenti)} pts`}
-              hint={`${attempt.totalCorrect} right · ${attempt.totalWrong} wrong · ${attempt.totalSkipped} skip`}
-            />
-            <StatCard
-              label="Without Guesses"
-              value={`${formatCentiMarks(attempt.whatIfNoGuessScoreCenti)} pts`}
-            />
-            <StatCard
-              label="Changed Answer Loss"
-              value={`-${formatCentiMarks(attempt.secondThoughtLossCenti)} pts`}
-            />
-            <StatCard
-              label="Accuracy"
-              value={`${accuracyPct}%`}
-              hint={`Time: ${attempt.durationSec}s`}
-            />
-          </CardContent>
-        </Card>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="default">Result</Badge>
+            <Badge variant="outline">
+              Tab Switches: {attempt.tabSwitchCount}
+            </Badge>
+          </div>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            {attempt.examTitle}
+          </h1>
+          <p className="text-base text-muted-foreground">
+            Summary of your score and answers.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="Final Score"
+            value={`${formatCentiMarks(attempt.finalScoreCenti)} pts`}
+            hint={`${attempt.totalCorrect} right · ${attempt.totalWrong} wrong · ${attempt.totalSkipped} skip`}
+          />
+          <StatCard
+            label="Without Guesses"
+            value={`${formatCentiMarks(attempt.whatIfNoGuessScoreCenti)} pts`}
+          />
+          <StatCard
+            label="Changed Answer Loss"
+            value={`-${formatCentiMarks(attempt.secondThoughtLossCenti)} pts`}
+          />
+          <StatCard
+            label="Accuracy"
+            value={`${accuracyPct}%`}
+            hint={`Time: ${attempt.durationSec}s`}
+          />
+        </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div
@@ -396,8 +395,8 @@ export function ExamRoomClient({
 
   return (
     <div className="space-y-8">
-      <div className="rounded-3xl border border-border bg-card p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-3xl border border-border bg-card p-6 sm:p-7">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary">Live Exam</Badge>

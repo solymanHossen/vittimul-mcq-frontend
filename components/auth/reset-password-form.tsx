@@ -23,7 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Lock, Eye, EyeOff, ShieldCheck, ArrowLeft } from "lucide-react"
+import { Lock, Eye, EyeOff, ArrowLeft } from "lucide-react"
 
 interface ResetPasswordFormProps {
   token: string
@@ -57,19 +57,19 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 
   if (!token) {
     return (
-      <Card className="w-full max-w-md border border-border/60 bg-card/80 text-center shadow-2xl backdrop-blur-xl">
-        <CardHeader className="space-y-2">
-          <CardTitle className="text-xl font-bold text-destructive">
+      <Card className="w-full max-w-md text-center">
+        <CardHeader>
+          <CardTitle className="text-xl font-semibold text-destructive">
             Invalid Reset Link
           </CardTitle>
-          <CardDescription className="text-xs">
+          <CardDescription>
             No valid reset token was detected in your URL. Please request a new
             password reset link.
           </CardDescription>
         </CardHeader>
-        <CardFooter className="justify-center">
+        <CardFooter className="justify-center pt-6">
           <Link href="/forgot-password">
-            <Button size="sm">Request New Link</Button>
+            <Button size="lg">Request New Link</Button>
           </Link>
         </CardFooter>
       </Card>
@@ -94,48 +94,45 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   }
 
   return (
-    <Card className="w-full max-w-md border border-border/60 bg-card/80 shadow-2xl backdrop-blur-xl">
-      <CardHeader className="space-y-2 pb-6 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-          <ShieldCheck className="h-6 w-6" />
-        </div>
-        <CardTitle className="text-2xl font-black tracking-tight">
-          Set New Password
+    <Card className="w-full max-w-md">
+      <CardHeader className="text-center">
+        <CardTitle className="text-2xl font-semibold tracking-tight">
+          Set new password
         </CardTitle>
-        <CardDescription className="text-xs text-muted-foreground">
-          Enter your new strong password to secure your account.
+        <CardDescription>
+          Enter your new password below.
         </CardDescription>
       </CardHeader>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
         <input type="hidden" {...register("token")} />
 
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-5">
           {serverError && (
-            <Alert variant="destructive" className="text-xs" role="alert">
+            <Alert variant="destructive" role="alert">
               <AlertDescription>{serverError}</AlertDescription>
             </Alert>
           )}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="password" className="text-xs font-semibold">
+          <div className="space-y-2">
+            <Label htmlFor="password" className="text-sm font-medium">
               New Password
             </Label>
             <div className="relative">
-              <Lock className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="password"
                 type={showPassword ? "text" : "password"}
                 placeholder="Min 8 characters"
                 autoComplete="new-password"
-                className="pr-9 pl-9 text-sm"
+                className="pr-10 pl-10"
                 aria-invalid={Boolean(errors.password)}
                 {...register("password")}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute top-1/2 right-3.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? (
@@ -154,18 +151,18 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             <PasswordStrength password={passwordValue} />
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="confirmPassword" className="text-xs font-semibold">
+          <div className="space-y-2">
+            <Label htmlFor="confirmPassword" className="text-sm font-medium">
               Confirm New Password
             </Label>
             <div className="relative">
-              <Lock className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="confirmPassword"
                 type={showPassword ? "text" : "password"}
                 placeholder="Confirm password"
                 autoComplete="new-password"
-                className="pl-9 text-sm"
+                className="pl-10"
                 aria-invalid={Boolean(errors.confirmPassword)}
                 {...register("confirmPassword")}
               />
@@ -178,10 +175,11 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           </div>
         </CardContent>
 
-        <CardFooter className="flex-col gap-4 pt-2">
+        <CardFooter className="flex-col gap-4 pt-6">
           <Button
             type="submit"
-            className="w-full gap-2 py-5 font-bold shadow-md shadow-primary/20"
+            size="lg"
+            className="w-full"
             disabled={isSubmitting}
           >
             {isSubmitting ? "Updating Password..." : "Save & Set New Password"}
@@ -189,9 +187,9 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-4 w-4" />
             Back to Sign In
           </Link>
         </CardFooter>

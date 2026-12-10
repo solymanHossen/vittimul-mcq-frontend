@@ -136,7 +136,7 @@ export function AdminStudioClient() {
       <div
         role="tablist"
         aria-label="Admin sections"
-        className="inline-flex flex-wrap gap-2 rounded-full border border-border bg-secondary p-1.5"
+        className="inline-flex flex-wrap gap-2 rounded-2xl border border-border bg-secondary p-1.5"
       >
         <button
           type="button"
@@ -300,7 +300,7 @@ export function AdminStudioClient() {
             {filteredAuditLogs.map((log) => (
               <div
                 key={log.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/20 px-4 py-3 text-sm"
+                className="flex flex-col justify-between gap-2 rounded-xl border border-border bg-secondary/20 px-4 py-3 text-sm sm:flex-row sm:items-center"
               >
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Badge

@@ -148,7 +148,7 @@ export function DashboardHubClient() {
         aria-label="Study modes"
         className="grid grid-cols-1 gap-6 md:grid-cols-3"
       >
-        <div className="flex flex-col items-center justify-between rounded-3xl border border-border bg-secondary/40 px-8 py-10 text-center">
+        <div className="flex flex-col items-center justify-between rounded-3xl border border-border bg-secondary/40 p-7 text-center">
           <div className="space-y-4">
             <Badge variant="default">Mistake Practice</Badge>
             <h2 className="text-2xl font-semibold tracking-tight text-foreground">
@@ -174,7 +174,7 @@ export function DashboardHubClient() {
           </Button>
         </div>
 
-        <div className="flex flex-col items-center justify-between rounded-3xl border border-border bg-secondary/40 px-8 py-10 text-center">
+        <div className="flex flex-col items-center justify-between rounded-3xl border border-border bg-secondary/40 p-7 text-center">
           <div className="space-y-4">
             <Badge variant="default">Timed Sprint</Badge>
             <h2 className="text-2xl font-semibold tracking-tight text-foreground">
@@ -200,7 +200,7 @@ export function DashboardHubClient() {
           </Button>
         </div>
 
-        <div className="flex flex-col items-center justify-between rounded-3xl border border-border bg-secondary/40 px-8 py-10 text-center">
+        <div className="flex flex-col items-center justify-between rounded-3xl border border-border bg-secondary/40 p-7 text-center">
           <div className="space-y-4">
             <Badge variant="default">Daily Review</Badge>
             <h2 className="text-2xl font-semibold tracking-tight text-foreground">
@@ -244,7 +244,7 @@ export function DashboardHubClient() {
       </section>
 
       {/* Exam Catalog */}
-      <section className="space-y-6">
+      <section className="space-y-6 border-t border-border pt-10">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <div className="space-y-1">
             <h2 className="text-2xl font-semibold tracking-tight text-foreground">

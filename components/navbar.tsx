@@ -153,20 +153,10 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/70 bg-background/90 backdrop-blur-md">
-      <div className="container mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="container mx-auto flex h-18 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         {/* Brand */}
-        <Link href="/" className="group flex shrink-0 items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-transform duration-150 group-hover:scale-105">
-            <GraduationCap className="h-4.5 w-4.5" />
-          </span>
-          <span className="flex flex-col leading-none">
-            <span className="text-[1.05rem] font-bold tracking-tight text-foreground">
-              Vittimul<span className="text-primary">MCQ</span>
-            </span>
-            <span className="mt-1 text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-              Live Examination System
-            </span>
-          </span>
+        <Link href="/" className="flex shrink-0 items-center text-xl font-semibold tracking-tight text-foreground">
+          Vittimul MCQ
         </Link>
 
         {/* Primary nav */}

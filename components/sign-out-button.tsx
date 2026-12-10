@@ -38,9 +38,9 @@ export function SignOutButton({
       size={size}
       onClick={handleSignOut}
       disabled={loading}
-      className={`gap-1.5 text-xs font-semibold transition-colors hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive ${className ?? ""}`}
+      className={`gap-2 text-sm font-medium ${className ?? ""}`}
     >
-      <LogOut className="h-3.5 w-3.5" />
+      <LogOut className="h-4 w-4" />
       {loading ? "Signing out..." : "Sign Out"}
     </Button>
   )

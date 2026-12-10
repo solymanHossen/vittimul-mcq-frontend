@@ -161,14 +161,19 @@ export function ChallengesClient() {
               Enter a room code to join a friend&apos;s exam.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex gap-3">
+          <CardContent className="flex flex-col gap-3 sm:flex-row">
             <Input
               placeholder="e.g. BCS47LIVE"
               aria-label="Challenge invite code"
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value)}
             />
-            <Button onClick={() => void joinChallenge()}>Join Room</Button>
+            <Button
+              onClick={() => void joinChallenge()}
+              className="w-full sm:w-auto"
+            >
+              Join Room
+            </Button>
           </CardContent>
         </Card>
 
@@ -179,12 +184,12 @@ export function ChallengesClient() {
               Pick an exam and share the generated invite code.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex gap-3">
+          <CardContent className="flex flex-col gap-3 sm:flex-row">
             <select
               aria-label="Select exam for challenge"
               value={selectedExamId}
               onChange={(e) => setSelectedExamId(e.target.value)}
-              className="h-11 flex-1 rounded-xl border border-input bg-background px-4 text-sm"
+              className="h-11 w-full min-w-0 flex-1 rounded-xl border border-input bg-background px-4 pr-9 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
             >
               {exams.map((exam) => (
                 <option key={exam.id} value={exam.id}>
@@ -195,6 +200,7 @@ export function ChallengesClient() {
             <Button
               onClick={() => void createChallenge()}
               disabled={creating || !selectedExamId}
+              className="w-full sm:w-auto"
             >
               {creating ? "Creating..." : "Create"}
             </Button>

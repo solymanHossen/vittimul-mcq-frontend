@@ -22,15 +22,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  GraduationCap,
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  ArrowRight,
-  CheckCircle2,
-} from "lucide-react"
+import { Eye, EyeOff, Lock, Mail, ArrowRight, CheckCircle2 } from "lucide-react"
 
 interface LoginResponse {
   user: SafeUser
@@ -48,7 +40,10 @@ export function LoginForm() {
   const isVerified = params.get("verified") === "true"
   const isReset = params.get("reset") === "true"
   const prefilledEmail = params.get("email") ?? ""
-  const callbackUrl = sanitizeCallbackUrl(params.get("callbackUrl"), "/dashboard")
+  const callbackUrl = sanitizeCallbackUrl(
+    params.get("callbackUrl"),
+    "/dashboard"
+  )
 
   const {
     register,
@@ -79,27 +74,22 @@ export function LoginForm() {
   }
 
   return (
-    <Card className="w-full max-w-md border border-border/60 bg-card/80 shadow-2xl backdrop-blur-xl">
-      <CardHeader className="space-y-2 pb-6 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20">
-          <GraduationCap className="h-6 w-6" />
-        </div>
-        <CardTitle className="text-2xl font-black tracking-tight">
-          Welcome to Vittimul
-          <span className="ml-1 font-black text-primary">MCQ</span>
+    <Card className="w-full max-w-md">
+      <CardHeader className="text-center">
+        <CardTitle className="text-2xl font-semibold tracking-tight">
+          Sign in to your account
         </CardTitle>
-        <CardDescription className="text-xs text-muted-foreground">
-          Sign in to access live exams, performance radar, and model test
-          rankings.
+        <CardDescription>
+          Enter your email and password to continue.
         </CardDescription>
       </CardHeader>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <CardContent className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
+        <CardContent className="space-y-5">
           {isRegistered && (
             <Alert className="border-border bg-secondary text-foreground">
               <CheckCircle2 className="h-4 w-4" />
-              <AlertDescription className="text-xs font-semibold">
+              <AlertDescription className="text-sm font-medium">
                 Account created successfully! You can now log in.
               </AlertDescription>
             </Alert>
@@ -108,7 +98,7 @@ export function LoginForm() {
           {isVerified && (
             <Alert className="border-border bg-secondary text-foreground">
               <CheckCircle2 className="h-4 w-4" />
-              <AlertDescription className="text-xs font-semibold">
+              <AlertDescription className="text-sm font-medium">
                 Email verified successfully! Sign in to access your dashboard.
               </AlertDescription>
             </Alert>
@@ -117,7 +107,7 @@ export function LoginForm() {
           {isReset && (
             <Alert className="border-border bg-secondary text-foreground">
               <CheckCircle2 className="h-4 w-4" />
-              <AlertDescription className="text-xs font-semibold">
+              <AlertDescription className="text-sm font-medium">
                 Password reset successfully! Please sign in with your new
                 password.
               </AlertDescription>
@@ -125,23 +115,23 @@ export function LoginForm() {
           )}
 
           {serverError && (
-            <Alert variant="destructive" className="text-xs" role="alert">
+            <Alert variant="destructive" role="alert">
               <AlertDescription>{serverError}</AlertDescription>
             </Alert>
           )}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="email" className="text-xs font-semibold">
+          <div className="space-y-2">
+            <Label htmlFor="email" className="text-sm font-medium">
               Email Address
             </Label>
             <div className="relative">
-              <Mail className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="email"
                 type="email"
                 placeholder="aspirant@example.com"
                 autoComplete="email"
-                className="pl-9 text-sm"
+                className="pl-10"
                 aria-invalid={Boolean(errors.email)}
                 {...register("email")}
               />
@@ -153,33 +143,33 @@ export function LoginForm() {
             )}
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label htmlFor="password" className="text-xs font-semibold">
+              <Label htmlFor="password" className="text-sm font-medium">
                 Password
               </Label>
               <Link
                 href="/forgot-password"
-                className="text-xs font-medium text-primary hover:underline"
+                className="text-sm font-medium text-muted-foreground hover:text-foreground hover:underline"
               >
                 Forgot password?
               </Link>
             </div>
             <div className="relative">
-              <Lock className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="password"
                 type={showPassword ? "text" : "password"}
                 placeholder="••••••••"
                 autoComplete="current-password"
-                className="pr-9 pl-9 text-sm"
+                className="pr-10 pl-10"
                 aria-invalid={Boolean(errors.password)}
                 {...register("password")}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute top-1/2 right-3.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? (
@@ -197,21 +187,22 @@ export function LoginForm() {
           </div>
         </CardContent>
 
-        <CardFooter className="flex-col gap-4 pt-2">
+        <CardFooter className="flex-col gap-4 pt-6">
           <Button
             type="submit"
-            className="w-full gap-2 py-5 font-bold shadow-md shadow-primary/20"
+            size="lg"
+            className="w-full"
             disabled={isSubmitting}
           >
-            {isSubmitting ? "Authenticating..." : "Sign In to Dashboard"}
+            {isSubmitting ? "Signing in..." : "Sign In"}
             {!isSubmitting && <ArrowRight className="h-4 w-4" />}
           </Button>
 
-          <p className="text-center text-xs text-muted-foreground">
+          <p className="text-center text-sm text-muted-foreground">
             Don&apos;t have an account yet?{" "}
             <Link
               href="/register"
-              className="font-semibold text-primary underline underline-offset-4"
+              className="font-medium text-foreground underline underline-offset-4"
             >
               Register now
             </Link>

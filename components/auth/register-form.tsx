@@ -21,15 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  GraduationCap,
-  User,
-  Mail,
-  Lock,
-  Eye,
-  EyeOff,
-  ArrowRight,
-} from "lucide-react"
+import { User, Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react"
 
 interface RegisterResponse {
   user: SafeUser
@@ -83,39 +75,35 @@ export function RegisterForm() {
   }
 
   return (
-    <Card className="w-full max-w-md border border-border/60 bg-card/80 shadow-2xl backdrop-blur-xl">
-      <CardHeader className="space-y-2 pb-6 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/20">
-          <GraduationCap className="h-6 w-6" />
-        </div>
-        <CardTitle className="text-2xl font-black tracking-tight">
-          Create Your Aspirant Account
+    <Card className="w-full max-w-md">
+      <CardHeader className="text-center">
+        <CardTitle className="text-2xl font-semibold tracking-tight">
+          Create your account
         </CardTitle>
-        <CardDescription className="text-xs text-muted-foreground">
-          Join thousands of candidates preparing for BCS, Bank, and competitive
-          exams.
+        <CardDescription>
+          Register to access timed exams and daily review.
         </CardDescription>
       </CardHeader>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <CardContent className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
+        <CardContent className="space-y-5">
           {serverError && (
-            <Alert variant="destructive" className="text-xs" role="alert">
+            <Alert variant="destructive" role="alert">
               <AlertDescription>{serverError}</AlertDescription>
             </Alert>
           )}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="name" className="text-xs font-semibold">
+          <div className="space-y-2">
+            <Label htmlFor="name" className="text-sm font-medium">
               Full Name
             </Label>
             <div className="relative">
-              <User className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="name"
                 placeholder="e.g. Solyman Hossen"
                 autoComplete="name"
-                className="pl-9 text-sm"
+                className="pl-10"
                 aria-invalid={Boolean(errors.name)}
                 {...register("name")}
               />
@@ -127,18 +115,18 @@ export function RegisterForm() {
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="email" className="text-xs font-semibold">
+          <div className="space-y-2">
+            <Label htmlFor="email" className="text-sm font-medium">
               Email Address
             </Label>
             <div className="relative">
-              <Mail className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="email"
                 type="email"
                 placeholder="aspirant@example.com"
                 autoComplete="email"
-                className="pl-9 text-sm"
+                className="pl-10"
                 aria-invalid={Boolean(errors.email)}
                 {...register("email")}
               />
@@ -150,25 +138,25 @@ export function RegisterForm() {
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="password" className="text-xs font-semibold">
+          <div className="space-y-2">
+            <Label htmlFor="password" className="text-sm font-medium">
               Password
             </Label>
             <div className="relative">
-              <Lock className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="password"
                 type={showPassword ? "text" : "password"}
                 placeholder="••••••••"
                 autoComplete="new-password"
-                className="pr-9 pl-9 text-sm"
+                className="pr-10 pl-10"
                 aria-invalid={Boolean(errors.password)}
                 {...register("password")}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute top-1/2 right-3.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? (
@@ -187,18 +175,18 @@ export function RegisterForm() {
             <PasswordStrength password={passwordValue} />
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="confirmPassword" className="text-xs font-semibold">
+          <div className="space-y-2">
+            <Label htmlFor="confirmPassword" className="text-sm font-medium">
               Confirm Password
             </Label>
             <div className="relative">
-              <Lock className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="confirmPassword"
                 type={showPassword ? "text" : "password"}
                 placeholder="Confirm password"
                 autoComplete="new-password"
-                className="pl-9 text-sm"
+                className="pl-10"
                 aria-invalid={Boolean(errors.confirmPassword)}
                 {...register("confirmPassword")}
               />
@@ -211,24 +199,24 @@ export function RegisterForm() {
           </div>
         </CardContent>
 
-        <CardFooter className="flex-col gap-4 pt-2">
+        <CardFooter className="flex-col gap-4 pt-6">
           <Button
             type="submit"
             size="lg"
-            className="w-full gap-2 font-semibold"
+            className="w-full"
             disabled={isSubmitting}
           >
             {isSubmitting ? "Creating Account..." : "Create Aspirant Account"}
             {!isSubmitting && <ArrowRight className="h-4 w-4" />}
           </Button>
 
-          <p className="text-center text-xs text-muted-foreground">
+          <p className="text-center text-sm text-muted-foreground">
             Already registered?{" "}
             <Link
               href="/login"
-              className="font-semibold text-primary underline underline-offset-4"
+              className="font-medium text-foreground underline underline-offset-4"
             >
-              Sign in to account
+              Sign in
             </Link>
           </p>
         </CardFooter>

@@ -217,7 +217,7 @@ export function FsrsDeckClient() {
                     variant={btn.variant}
                     disabled={submitting}
                     onClick={() => void rateCard(btn.rating)}
-                    className="h-auto flex-col gap-0.5 py-3.5 text-sm"
+                    className="h-auto flex-col gap-0.5 px-3 py-3.5 text-sm"
                   >
                     <span>
                       [{btn.rating}] {btn.label}
