@@ -3,10 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import api, { ApiError } from "@/lib/api"
-import {
-  formatCentiMarks,
-  recordOptionSelection,
-} from "@/lib/engine/scoring"
+import { formatCentiMarks, recordOptionSelection } from "@/lib/engine/scoring"
 import type {
   ExamAttempt,
   GradedAttemptQuestion,
@@ -276,7 +273,14 @@ export function ExamRoomClient({
       )
     }, 1000)
     return () => clearInterval(timer)
-  }, [attemptId, result, remainingSec, activeIdx, questions.length, performSubmit])
+  }, [
+    attemptId,
+    result,
+    remainingSec,
+    activeIdx,
+    questions.length,
+    performSubmit,
+  ])
 
   const selectOptionForQuestion = useCallback(
     (qIndex: number, key: OptionKey) => {
@@ -544,7 +548,7 @@ export function ExamRoomClient({
                     </div>
                     <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
                       {gq.isCorrect === true && (
-                        <CheckCircle2 className="size-4 text-foreground" />
+                        <CheckCircle2 className="size-4 text-success" />
                       )}
                       {gq.isCorrect === false && (
                         <XCircle className="size-4 text-destructive" />
@@ -566,14 +570,13 @@ export function ExamRoomClient({
                         const isSelected =
                           gq.selectedOptionKey === opt.optionKey
                         const isRight =
-                          opt.isCorrect ||
-                          opt.optionKey === gq.correctOptionKey
+                          opt.isCorrect || opt.optionKey === gq.correctOptionKey
                         return (
                           <div
                             key={opt.optionKey}
                             className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-sm ${
                               isRight
-                                ? "border-primary bg-primary font-medium text-primary-foreground"
+                                ? "border-success/50 bg-success-subtle font-medium text-success"
                                 : isSelected && !isRight
                                   ? "border-destructive bg-destructive/10 text-destructive"
                                   : "border-border bg-secondary/40 text-foreground"
@@ -660,10 +663,7 @@ export function ExamRoomClient({
                 <Badge variant="default" className="rounded-full text-[11px]">
                   Live Exam
                 </Badge>
-                <Badge
-                  variant="secondary"
-                  className="rounded-full text-[11px]"
-                >
+                <Badge variant="secondary" className="rounded-full text-[11px]">
                   <ListChecks className="mr-1 size-3" />
                   All {questions.length} Questions
                 </Badge>
@@ -778,9 +778,7 @@ export function ExamRoomClient({
                     key={item.key}
                     type="button"
                     size="sm"
-                    variant={
-                      questionFilter === item.key ? "default" : "ghost"
-                    }
+                    variant={questionFilter === item.key ? "default" : "ghost"}
                     className="h-8 rounded-full px-3 text-xs"
                     onClick={() => setQuestionFilter(item.key)}
                   >
@@ -830,7 +828,7 @@ export function ExamRoomClient({
                     onClick={() => setActiveIdx(idx)}
                     className={`scroll-mt-40 rounded-2xl transition-all ${
                       isFocused
-                        ? "border-foreground/30 shadow-xs"
+                        ? "border-primary/60 shadow-xs"
                         : "border-border"
                     }`}
                   >
@@ -880,9 +878,7 @@ export function ExamRoomClient({
                             size="sm"
                             className="h-8 rounded-full text-xs"
                             variant={
-                              q.confidence === "GUESSED"
-                                ? "destructive"
-                                : "outline"
+                              q.confidence === "GUESSED" ? "warning" : "outline"
                             }
                             onClick={(e) => {
                               e.stopPropagation()
@@ -921,7 +917,7 @@ export function ExamRoomClient({
                                 aria-pressed={selected}
                                 className={`flex flex-1 items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-sm transition-colors sm:text-base ${
                                   selected
-                                    ? "border-primary bg-secondary font-semibold text-foreground"
+                                    ? "border-primary bg-accent font-semibold text-accent-foreground"
                                     : "border-border bg-background hover:bg-secondary/50"
                                 } ${eliminated ? "line-through opacity-45" : ""}`}
                               >
@@ -934,7 +930,7 @@ export function ExamRoomClient({
                                 >
                                   {opt.optionKey}
                                 </span>
-                                <span className="flex-1 leading-snug">
+                                <span className="flex-1 leading-relaxed">
                                   {opt.label}
                                 </span>
                                 <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
@@ -1015,7 +1011,8 @@ export function ExamRoomClient({
                         <button
                           key={q.questionId}
                           type="button"
-                          aria-label={`Jump to question ${idx + 1}`}
+                          aria-label={`Jump to question ${idx + 1}, ${isAnswered ? "answered" : "unanswered"}${isGuessed ? ", guessed" : ""}`}
+                          aria-current={isCurrent ? "step" : undefined}
                           onClick={() => jumpToQuestion(idx)}
                           className={`relative flex h-10 items-center justify-center rounded-xl text-sm font-semibold transition-colors ${
                             isAnswered
@@ -1028,7 +1025,7 @@ export function ExamRoomClient({
                           {idx + 1}
                           {isGuessed && (
                             <span
-                              className="absolute top-1 right-1 size-1.5 rounded-full bg-destructive"
+                              className="absolute top-1 right-1 size-1.5 rounded-full bg-warning ring-2 ring-card"
                               aria-hidden="true"
                             />
                           )}
@@ -1050,7 +1047,7 @@ export function ExamRoomClient({
                     Skipped ({unansweredCount})
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="size-2.5 rounded-full bg-destructive" />
+                    <span className="size-2.5 rounded-full bg-warning" />
                     Guessed ({guessedCount})
                   </span>
                 </div>

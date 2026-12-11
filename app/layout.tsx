@@ -13,8 +13,8 @@ const fontMono = Geist_Mono({
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f5f0" },
+    { media: "(prefers-color-scheme: dark)", color: "#18211f" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -64,7 +64,7 @@ export default function RootLayout({
         inter.variable
       )}
     >
-      <body className="min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-primary">
+      <body className="min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-foreground">
         <Providers>{children}</Providers>
       </body>
     </html>

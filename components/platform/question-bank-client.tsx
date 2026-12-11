@@ -466,7 +466,7 @@ export function QuestionBankClient({
                           key={opt.optionKey}
                           className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm ${
                             revealed && opt.isCorrect
-                              ? "border-primary bg-primary font-medium text-primary-foreground"
+                              ? "border-success/50 bg-success-subtle font-medium text-success"
                               : "border-border bg-secondary/40 text-foreground"
                           }`}
                         >

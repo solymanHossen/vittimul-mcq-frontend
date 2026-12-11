@@ -23,6 +23,10 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -35,48 +39,59 @@
   --radius-3xl: calc(var(--radius) * 2.2);
 }
 
-/* Official shadcn/ui Neutral Theme */
+/* Study palette: warm paper, quiet teal, and readable charcoal.
+   Keep status colors semantic so exam and review states work in both modes. */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  color-scheme: light;
+  --background: #f4f5f0;
+  --foreground: #293936;
+  --card: #fafbf7;
+  --card-foreground: #293936;
+  --popover: #fafbf7;
+  --popover-foreground: #293936;
+  --primary: #28685f;
+  --primary-foreground: #f7fbf8;
+  --secondary: #e8ede5;
+  --secondary-foreground: #354c43;
+  --muted: #e8ede5;
+  --muted-foreground: #596b65;
+  --accent: #e0ece5;
+  --accent-foreground: #245a50;
+  --destructive: #ae4441;
+  --success: #386c44;
+  --success-subtle: #e5eee2;
+  --warning: #855e26;
+  --warning-subtle: #f4ecd9;
+  --border: #d5ddd5;
+  --input: #7b8d83;
+  --ring: #28685f;
   --radius: 0.75rem;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  color-scheme: dark;
+  --background: #18211f;
+  --foreground: #dce5df;
+  --card: #202c28;
+  --card-foreground: #dce5df;
+  --popover: #25332e;
+  --popover-foreground: #dce5df;
+  --primary: #8fc6b4;
+  --primary-foreground: #183b30;
+  --secondary: #2b3933;
+  --secondary-foreground: #cbdad0;
+  --muted: #2b3933;
+  --muted-foreground: #a5b6ac;
+  --accent: #30483d;
+  --accent-foreground: #b6dfcd;
+  --destructive: #e99b92;
+  --success: #a2c99a;
+  --success-subtle: #293c2d;
+  --warning: #dfbf85;
+  --warning-subtle: #40382a;
+  --border: #3a4c43;
+  --input: #7e9487;
+  --ring: #8fc6b4;
 }
 
 @layer base {
@@ -91,6 +106,11 @@
   html {
     @apply font-sans;
     scroll-behavior: smooth;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
   }
 }
 

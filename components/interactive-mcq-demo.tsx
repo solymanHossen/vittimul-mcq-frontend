@@ -42,12 +42,7 @@ const sampleQuestions: Question[] = [
     category: "Bank Recruitment • Quantitative Aptitude",
     question:
       "If the price of an article is increased by 20% and then decreased by 20%, what is the net percentage change in price?",
-    options: [
-      "No change (0%)",
-      "4% decrease",
-      "4% increase",
-      "2% decrease",
-    ],
+    options: ["No change (0%)", "4% decrease", "4% increase", "2% decrease"],
     correctAnswer: 1,
     explanation:
       "Using the successive change formula: (+20) + (-20) + (20 × -20)/100 = -4%. Therefore, there is a net 4% decrease.",
@@ -55,8 +50,7 @@ const sampleQuestions: Question[] = [
   {
     id: 3,
     category: "English Grammar • BCS & NTRCA",
-    question:
-      "Choose the correct passive form of: 'Who taught you English?'",
+    question: "Choose the correct passive form of: 'Who taught you English?'",
     options: [
       "By whom were you taught English?",
       "Who was taught English by you?",
@@ -174,7 +168,8 @@ export function InteractiveMcqDemo() {
 
             if (!isSubmitted) {
               if (isChosen) {
-                optionClasses += " border-primary bg-secondary text-foreground"
+                optionClasses +=
+                  " border-primary bg-accent text-accent-foreground"
               } else {
                 optionClasses +=
                   " border-border bg-background hover:bg-secondary/50"
@@ -182,7 +177,7 @@ export function InteractiveMcqDemo() {
             } else {
               if (isCorrect) {
                 optionClasses +=
-                  " border-primary bg-secondary font-semibold text-foreground"
+                  " border-success/50 bg-success-subtle font-semibold text-success"
               } else if (isChosen && !isCorrect) {
                 optionClasses +=
                   " border-destructive bg-destructive/10 text-destructive line-through"
@@ -212,7 +207,7 @@ export function InteractiveMcqDemo() {
                 </span>
                 <span className="flex-1 text-sm">{option}</span>
                 {isSubmitted && isCorrect && (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-foreground" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
                 )}
                 {isSubmitted && isChosen && !isCorrect && (
                   <XCircle className="h-4 w-4 shrink-0 text-destructive" />
@@ -230,12 +225,7 @@ export function InteractiveMcqDemo() {
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleReset}
-          >
+          <Button type="button" variant="ghost" size="sm" onClick={handleReset}>
             <RotateCcw className="h-4 w-4" />
             Restart
           </Button>

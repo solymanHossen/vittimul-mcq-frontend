@@ -31,7 +31,13 @@ export function StatCard({
           <p
             className={cn(
               "text-3xl font-semibold tracking-tight",
-              tone === "destructive" ? "text-destructive" : "text-foreground"
+              {
+                default: "text-foreground",
+                primary: "text-primary",
+                success: "text-success",
+                warning: "text-warning",
+                destructive: "text-destructive",
+              }[tone]
             )}
           >
             {value}

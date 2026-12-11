@@ -10,8 +10,8 @@ const badgeVariants = cva(
         default: "border-transparent bg-primary text-primary-foreground",
         dark: "border-transparent bg-primary text-primary-foreground",
         secondary: "border-transparent bg-secondary text-secondary-foreground",
-        success: "border-border bg-secondary text-foreground",
-        warning: "border-border bg-muted text-foreground",
+        success: "border-success/30 bg-success-subtle text-success",
+        warning: "border-warning/30 bg-warning-subtle text-warning",
         destructive: "border-transparent bg-destructive/10 text-destructive",
         outline: "border-border bg-background text-muted-foreground",
         live: "border-transparent bg-primary text-primary-foreground",
@@ -24,7 +24,8 @@ const badgeVariants = cva(
 )
 
 export interface BadgeProps
-  extends React.HTMLAttributes<HTMLSpanElement>,
+  extends
+    React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {
   dot?: boolean
 }
@@ -49,7 +50,7 @@ export function Badge({
                   variant === "dark" ||
                   variant === "live"
                 ? "bg-primary-foreground"
-                : "bg-foreground"
+                : "bg-current"
           )}
         />
       )}
