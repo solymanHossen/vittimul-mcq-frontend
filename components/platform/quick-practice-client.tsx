@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import api from "@/lib/api"
 import type { Exam, Subject, Topic, TopicMastery } from "@/types/domain"
 import { Button } from "@/components/ui/button"
+import { PageHeader } from "@/components/ui/page-header"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
@@ -285,16 +286,11 @@ export function QuickPracticeClient() {
                   {selectedSubject.name}
                 </span>
               </div>
-              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                {selectedSubject.name}{" "}
-                <span className="font-normal text-muted-foreground">
-                  · Chapters
-                </span>
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                Choose a specific chapter for focused drills or combine all
-                topics in this subject.
-              </p>
+              <PageHeader
+                eyebrow="Chapter practice"
+                title={selectedSubject.name}
+                description="Focus on a chapter, or bring the whole subject together in one practice session."
+              />
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -346,7 +342,7 @@ export function QuickPracticeClient() {
                 return (
                   <Card
                     key={topic.id}
-                    className="group flex flex-col justify-between rounded-3xl transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md"
+                    className="group flex flex-col justify-between rounded-3xl transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-sm"
                   >
                     <CardHeader className="flex flex-col gap-3">
                       <div className="flex items-start justify-between gap-3">
@@ -355,14 +351,16 @@ export function QuickPracticeClient() {
                         </span>
                         <Badge
                           variant="secondary"
-                          className="rounded-full font-mono text-[11px]"
+                          className="rounded-full font-mono text-xs"
                         >
                           {mastery}% Mastered
                         </Badge>
                       </div>
                       <div className="flex flex-col gap-1">
-                        <CardTitle className="text-base">{topic.name}</CardTitle>
-                        <CardDescription className="line-clamp-2 text-xs leading-relaxed">
+                        <CardTitle className="text-base">
+                          {topic.name}
+                        </CardTitle>
+                        <CardDescription className="line-clamp-2 text-sm leading-relaxed">
                           {topic.description}
                         </CardDescription>
                       </div>
@@ -376,7 +374,7 @@ export function QuickPracticeClient() {
                     <CardFooter className="grid grid-cols-2 gap-2.5">
                       <Button
                         type="button"
-                        className="h-10 rounded-full text-xs font-semibold"
+                        className="h-10 rounded-full text-xs font-medium"
                         onClick={() =>
                           openModal({
                             title: topic.name,
@@ -390,7 +388,7 @@ export function QuickPracticeClient() {
                       <Button
                         type="button"
                         variant="outline"
-                        className="h-10 rounded-full text-xs font-semibold"
+                        className="h-10 rounded-full text-xs font-medium"
                         onClick={() =>
                           openModal({
                             title: `${selectedSubject.name} — All Topics`,
@@ -410,15 +408,11 @@ export function QuickPracticeClient() {
       ) : (
         <>
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div className="flex flex-col gap-1">
-              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Quick Practice
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                Sharpen your speed and accuracy with focused topic-wise MCQ
-                drills.
-              </p>
-            </div>
+            <PageHeader
+              eyebrow="Quick practice"
+              title="Your pace. Your practice."
+              description="Choose a subject, set a goal, and turn a little spare time into steady progress."
+            />
 
             <div className="relative w-full sm:w-80">
               <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -454,21 +448,21 @@ export function QuickPracticeClient() {
                   <div className="flex items-center gap-2">
                     <Badge
                       variant="secondary"
-                      className="rounded-full text-[10px] font-semibold tracking-wider uppercase"
+                      className="rounded-full text-xs font-medium tracking-wider uppercase"
                     >
                       Featured Mode
                     </Badge>
                     <span className="hidden items-center gap-1 text-xs text-muted-foreground sm:inline-flex">
                       <Sparkles className="size-3" />
-                      Adaptive Negative-Marking Engine
+                      Practice with realistic marking
                     </span>
                   </div>
-                  <h2 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+                  <h2 className="text-lg font-medium tracking-tight text-foreground sm:text-xl">
                     Customized Mock Test
                   </h2>
-                  <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                    Engineer your own exam sessions with targeted subjects,
-                    chapters, difficulty levels, and exact question counts.
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    Build a session around your subjects, chapters, difficulty
+                    levels, and exact question counts.
                   </p>
                 </div>
               </div>
@@ -490,7 +484,7 @@ export function QuickPracticeClient() {
                             title: `Rapid ${count}-Question Sprint`,
                           })
                         }
-                        className="h-9 rounded-full px-3.5 text-xs font-semibold hover:bg-card"
+                        className="h-9 rounded-full px-3.5 text-xs font-medium hover:bg-card"
                       >
                         <Zap data-icon="inline-start" />
                         {quickLaunchingId === key ? "..." : `${count} Qs`}
@@ -502,7 +496,7 @@ export function QuickPracticeClient() {
                 <Button
                   type="button"
                   size="lg"
-                  className="h-11 rounded-full px-6 font-semibold"
+                  className="h-11 rounded-full px-6 font-medium"
                   onClick={() =>
                     openModal({
                       title: "Customized Mock Test",
@@ -518,7 +512,7 @@ export function QuickPracticeClient() {
           </Card>
 
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold tracking-tight text-foreground">
+            <h2 className="text-sm font-medium tracking-tight text-foreground">
               Browse by Subject
             </h2>
             <span className="text-xs text-muted-foreground">
@@ -555,7 +549,7 @@ export function QuickPracticeClient() {
                 return (
                   <Card
                     key={subject.id}
-                    className="group flex flex-col justify-between rounded-3xl transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md"
+                    className="group flex flex-col justify-between rounded-3xl transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-sm"
                   >
                     <CardHeader className="flex flex-col gap-4">
                       <div className="flex items-center justify-between gap-2">
@@ -575,7 +569,7 @@ export function QuickPracticeClient() {
                               title: `${subject.name} — Quick Drill`,
                             })
                           }
-                          className="h-8 rounded-full px-3 text-[11px] font-semibold"
+                          className="h-8 rounded-full px-3 text-xs font-medium"
                         >
                           <Zap data-icon="inline-start" />
                           {quickLaunchingId === quickKey ? "..." : "Quick"}
@@ -590,7 +584,7 @@ export function QuickPracticeClient() {
                         <CardTitle className="text-base">
                           {subject.name}
                         </CardTitle>
-                        <CardDescription className="text-xs">
+                        <CardDescription className="text-sm">
                           {chapterLabel} · Rapid MCQ Drills
                         </CardDescription>
                       </button>
@@ -609,7 +603,7 @@ export function QuickPracticeClient() {
                         <span className="font-medium text-muted-foreground">
                           {subject.avgMastery}% Completed
                         </span>
-                        <span className="inline-flex items-center gap-1 font-semibold text-foreground transition-transform group-hover:translate-x-0.5">
+                        <span className="inline-flex items-center gap-1 font-medium text-foreground transition-transform group-hover:translate-x-0.5">
                           Chapters
                           <ArrowRight className="size-3.5" />
                         </span>
@@ -649,7 +643,7 @@ export function QuickPracticeClient() {
             {modalTarget?.showSelectors && data && (
               <>
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  <Label className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                     Subject
                   </Label>
                   <Select
@@ -677,7 +671,7 @@ export function QuickPracticeClient() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
-                    <Label className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                    <Label className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                       Chapter
                     </Label>
                     <Select
@@ -701,7 +695,7 @@ export function QuickPracticeClient() {
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <Label className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                    <Label className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                       Difficulty
                     </Label>
                     <Select
@@ -730,7 +724,7 @@ export function QuickPracticeClient() {
               <div className="flex items-center justify-between">
                 <Label
                   htmlFor="question-count"
-                  className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+                  className="text-xs font-medium tracking-wider text-muted-foreground uppercase"
                 >
                   Question Count
                 </Label>
@@ -746,7 +740,7 @@ export function QuickPracticeClient() {
                     type="button"
                     size="sm"
                     variant={questionCount === preset ? "default" : "outline"}
-                    className="rounded-full text-xs font-semibold"
+                    className="rounded-full text-xs font-medium"
                     onClick={() => setQuestionCount(preset)}
                   >
                     {preset}
@@ -761,9 +755,9 @@ export function QuickPracticeClient() {
                 max={100}
                 value={questionCount}
                 onChange={(e) => setQuestionCount(Number(e.target.value))}
-                className="h-11 rounded-2xl text-base font-semibold"
+                className="h-11 rounded-2xl text-base font-medium"
               />
-              <p className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+              <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                 Range: 1 – 100 Questions · Negative Marking -0.50
               </p>
             </div>
@@ -779,7 +773,7 @@ export function QuickPracticeClient() {
             <Button
               type="button"
               size="lg"
-              className="h-11 w-full rounded-full font-semibold"
+              className="h-11 w-full rounded-full font-medium"
               disabled={creating}
               onClick={() => void handleStartPractice()}
             >

@@ -32,7 +32,7 @@ export function LandingHero() {
   return (
     <section
       aria-labelledby="hero-title"
-      className="landing-theme bg-background px-4 pt-8 pb-12 sm:px-6 sm:pt-12 sm:pb-16 lg:px-8 lg:pt-16 lg:pb-20"
+      className="bg-background px-4 pt-8 pb-12 sm:px-6 sm:pt-12 sm:pb-16 lg:px-8 lg:pt-16 lg:pb-20"
     >
       <div className="mx-auto max-w-7xl">
         <div className="grid items-center gap-10 lg:grid-cols-[1.08fr_1fr] lg:gap-16">

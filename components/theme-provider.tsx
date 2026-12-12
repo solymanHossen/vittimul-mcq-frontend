@@ -38,6 +38,20 @@ function ThemeHotkey() {
   const { resolvedTheme, setTheme } = useTheme()
 
   React.useEffect(() => {
+    let meta = document.querySelector<HTMLMetaElement>(
+      'meta[name="theme-color"]'
+    )
+    if (!meta) {
+      meta = document.createElement("meta")
+      meta.name = "theme-color"
+      document.head.appendChild(meta)
+    }
+    meta.content = getComputedStyle(document.documentElement)
+      .getPropertyValue("--background")
+      .trim()
+  }, [resolvedTheme])
+
+  React.useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat) {
         return

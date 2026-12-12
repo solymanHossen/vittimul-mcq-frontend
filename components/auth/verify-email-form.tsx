@@ -88,7 +88,9 @@ export function VerifyEmailForm() {
         "/auth/resend-verification",
         { email }
       )
-      setInfoMessage(message ?? "A new 6-digit verification code has been sent.")
+      setInfoMessage(
+        message ?? "A new 6-digit verification code has been sent."
+      )
       if (data.devVerificationOtp) {
         setDevOtpHint(data.devVerificationOtp)
       }
@@ -104,21 +106,29 @@ export function VerifyEmailForm() {
   }
 
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader className="text-center">
-        <CardTitle className="text-2xl font-semibold tracking-tight">
+    <Card className="w-full gap-7 rounded-none border-0 bg-transparent p-0 shadow-none">
+      <CardHeader className="gap-3 p-0 text-left">
+        <CardTitle
+          role="heading"
+          aria-level={1}
+          className="text-3xl font-normal tracking-tight sm:text-4xl"
+        >
           Verify your email
         </CardTitle>
-        <CardDescription>
+        <CardDescription className="text-base leading-relaxed">
           Enter the 6-digit verification code sent to your email.
         </CardDescription>
       </CardHeader>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
-        <CardContent className="space-y-5">
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        className="flex flex-col gap-6"
+      >
+        <CardContent className="flex flex-col gap-5 p-0">
           {devOtpHint && (
-            <Alert className="border-border bg-secondary text-foreground">
-              <CheckCircle2 className="h-4 w-4" />
+            <Alert className="border-border bg-success-subtle text-success">
+              <CheckCircle2 className="size-4" />
               <AlertDescription className="text-sm font-medium">
                 Dev Mode OTP:{" "}
                 <span className="font-mono font-semibold">{devOtpHint}</span>
@@ -127,8 +137,8 @@ export function VerifyEmailForm() {
           )}
 
           {infoMessage && (
-            <Alert className="border-border bg-secondary text-foreground">
-              <CheckCircle2 className="h-4 w-4" />
+            <Alert className="border-border bg-success-subtle text-success">
+              <CheckCircle2 className="size-4" />
               <AlertDescription className="text-sm font-medium">
                 {infoMessage}
               </AlertDescription>
@@ -141,18 +151,18 @@ export function VerifyEmailForm() {
             </Alert>
           )}
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="email" className="text-sm font-medium">
               Email Address
             </Label>
             <div className="relative">
-              <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Mail className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="email"
                 type="email"
                 placeholder="aspirant@example.com"
                 autoComplete="email"
-                className="pl-10"
+                className="h-13 pl-11 text-base"
                 aria-invalid={Boolean(errors.email)}
                 {...register("email")}
               />
@@ -164,7 +174,7 @@ export function VerifyEmailForm() {
             )}
           </div>
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="otp" className="text-sm font-medium">
               6-Digit Verification Code
             </Label>
@@ -200,11 +210,11 @@ export function VerifyEmailForm() {
           </div>
         </CardContent>
 
-        <CardFooter className="flex-col gap-3 pt-6">
+        <CardFooter className="flex-col items-stretch gap-4 border-0 bg-transparent p-0">
           <Button
             type="submit"
             size="lg"
-            className="w-full"
+            className="w-full px-3 text-sm sm:px-6 sm:text-base"
             disabled={isSubmitting}
           >
             {isSubmitting ? "Verifying..." : "Verify Email Address"}
@@ -218,7 +228,7 @@ export function VerifyEmailForm() {
             disabled={resending}
           >
             <RefreshCw
-              className={`h-4 w-4 ${resending ? "animate-spin" : ""}`}
+              className={`size-4 ${resending ? "animate-spin" : ""}`}
             />
             {resending ? "Sending new code..." : "Resend verification code"}
           </Button>
@@ -227,7 +237,7 @@ export function VerifyEmailForm() {
             href="/login"
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="size-4" />
             Back to Sign In
           </Link>
         </CardFooter>

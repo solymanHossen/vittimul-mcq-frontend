@@ -1,5 +1,4 @@
 import Link from "next/link"
-import type { Viewport } from "next"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -19,13 +18,6 @@ import {
   BarChart2,
   ShieldCheck,
 } from "lucide-react"
-
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f0f4f9" },
-    { media: "(prefers-color-scheme: dark)", color: "#131314" },
-  ],
-}
 
 const EXAM_TRACKS = [
   {

@@ -57,6 +57,11 @@ import {
   ChevronDown,
   Check,
   Sparkles,
+  GraduationCap,
+  FolderTree,
+  FileQuestion,
+  ClipboardCheck,
+  ScrollText,
 } from "lucide-react"
 
 interface WorkspaceShellProps {
@@ -100,6 +105,19 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin": "Admin Studio",
 }
 
+function subscribeAdminLocation(callback: () => void) {
+  window.addEventListener("popstate", callback)
+  window.addEventListener("vittimul:admin-tab-change", callback)
+  return () => {
+    window.removeEventListener("popstate", callback)
+    window.removeEventListener("vittimul:admin-tab-change", callback)
+  }
+}
+
+function getAdminTab() {
+  return new URLSearchParams(window.location.search).get("tab") || "overview"
+}
+
 function getInitials(name: string | null, email: string): string {
   const source = (name || email).trim()
   const parts = source.split(/\s+/)
@@ -111,11 +129,17 @@ function getInitials(name: string | null, email: string): string {
 
 export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   const pathname = usePathname()
+  const isAdminPage = pathname === "/admin"
+  const adminTab = useSyncExternalStore(
+    subscribeAdminLocation,
+    getAdminTab,
+    () => "overview"
+  )
   const { resolvedTheme, setTheme } = useTheme()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [xp, setXp] = useState<number>(0)
-  const [streakDays, setStreakDays] = useState<number>(1)
+  const [streakDays, setStreakDays] = useState<number>(0)
   const [categories, setCategories] = useState<ExamCategory[]>([])
   const [notifications, setNotifications] = useState<WorkspaceNotification[]>(
     []
@@ -200,12 +224,9 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
     }
   }
 
-  const isStaff =
-    user.role === "ADMIN" ||
-    user.role === "SUPER_ADMIN" ||
-    user.role === "TEACHER"
+  const isStaff = user.role === "ADMIN" || user.role === "SUPER_ADMIN"
 
-  const navGroups = [
+  const studentNavGroups = [
     {
       label: "Learn",
       items: [
@@ -238,6 +259,64 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
     },
   ]
 
+  const navGroups = isAdminPage
+    ? [
+        {
+          label: "Administration",
+          items: [
+            {
+              href: "/admin?tab=overview",
+              label: "Overview",
+              icon: LayoutDashboard,
+            },
+            {
+              href: "/admin?tab=questions",
+              label: "Questions",
+              icon: FileQuestion,
+            },
+            { href: "/admin?tab=exams", label: "Exams", icon: Timer },
+            {
+              href: "/admin?tab=question-bank",
+              label: "Question Bank",
+              icon: Database,
+            },
+            {
+              href: "/admin?tab=categories",
+              label: "Categories",
+              icon: FolderTree,
+            },
+            {
+              href: "/admin?tab=curriculum",
+              label: "Curriculum",
+              icon: BookOpen,
+            },
+            { href: "/admin?tab=users", label: "People", icon: Users },
+            {
+              href: "/admin?tab=reports",
+              label: "Moderation",
+              icon: ClipboardCheck,
+            },
+            {
+              href: "/admin?tab=audit",
+              label: "Activity Log",
+              icon: ScrollText,
+            },
+          ],
+        },
+        {
+          label: "Your workspace",
+          items: [
+            {
+              href: "/dashboard",
+              label: "Student Dashboard",
+              icon: GraduationCap,
+            },
+            { href: "/", label: "Visit website", icon: BookOpen },
+          ],
+        },
+      ]
+    : studentNavGroups
+
   const initials = getInitials(user.name, user.email)
   const unreadCount = notifications.filter((n) => !n.read).length
   const pageTitle =
@@ -250,18 +329,20 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
 
   const renderSidebarNav = (onNavigate?: () => void) => (
     <ScrollArea className="flex-1">
-      <div className="flex flex-col gap-5 px-3 py-4">
+      <div className="flex flex-col gap-6 px-1 py-4">
         {navGroups.map((group) => (
           <div key={group.label} className="flex flex-col gap-1">
-            <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            <p className="px-4 pb-2 text-xs font-medium text-muted-foreground">
               {group.label}
             </p>
             {group.items.map((item) => {
               const Icon = item.icon
               const active =
-                pathname === item.href ||
-                (item.href !== "/dashboard" &&
-                  pathname.startsWith(`${item.href}/`))
+                isAdminPage && item.href.startsWith("/admin?")
+                  ? adminTab === item.href.split("tab=")[1]
+                  : pathname === item.href ||
+                    (item.href !== "/dashboard" &&
+                      pathname.startsWith(`${item.href}/`))
               return (
                 <Link
                   key={item.href}
@@ -269,13 +350,13 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+                    "flex min-h-12 items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors",
                     active
-                      ? "bg-primary text-primary-foreground shadow-xs"
+                      ? "bg-accent text-accent-foreground"
                       : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                   )}
                 >
-                  <Icon className="size-4 shrink-0" />
+                  <Icon className="size-5 shrink-0" aria-hidden="true" />
                   <span className="truncate">{item.label}</span>
                 </Link>
               )
@@ -285,14 +366,19 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
 
         <Separator />
 
-        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-secondary/50 p-4">
+        <div className="flex flex-col gap-3 rounded-3xl bg-card p-5">
           <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
             <Sparkles className="size-3.5" />
-            <span>Daily Study Streak</span>
+            <span>
+              {isAdminPage
+                ? "A thoughtful learning space"
+                : "A little progress, every day"}
+            </span>
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            {streakDays} day active streak. Complete daily reviews and quick
-            drills to climb the rankings.
+            {isAdminPage
+              ? "Keep questions accurate, exams ready, and your learning community supported."
+              : `${streakDays} day study streak. A short review is a good place to begin today.`}
           </p>
           <Button
             asChild
@@ -300,8 +386,11 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
             size="sm"
             className="w-full rounded-full text-xs"
           >
-            <Link href="/analytics" onClick={onNavigate}>
-              View Progress
+            <Link
+              href={isAdminPage ? "/admin?tab=reports" : "/practice"}
+              onClick={onNavigate}
+            >
+              {isAdminPage ? "Review reports" : "Start a review"}
             </Link>
           </Button>
         </div>
@@ -310,19 +399,17 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   )
 
   return (
-    <div className="flex min-h-screen bg-secondary/30 text-foreground">
+    <div className="flex min-h-screen bg-background text-foreground">
       {/* Persistent Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-card lg:flex">
-        <div className="flex h-16 items-center border-b border-border px-5">
+      <aside className="sticky top-0 hidden h-screen w-68 shrink-0 flex-col bg-background py-2 pr-2 pl-4 lg:flex">
+        <div className="flex h-18 shrink-0 items-center px-3">
           <Link
             href="/dashboard"
-            className="flex items-center gap-2.5 text-base font-semibold tracking-tight text-foreground"
+            className="flex items-center gap-2.5 text-xl font-medium tracking-tight text-foreground"
           >
-            <Avatar className="size-8 rounded-xl">
-              <AvatarFallback className="rounded-xl bg-primary text-xs font-bold text-primary-foreground">
-                VM
-              </AvatarFallback>
-            </Avatar>
+            <span className="flex size-10 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+              <GraduationCap className="size-6" aria-hidden="true" />
+            </span>
             <span>Vittimul MCQ</span>
           </Link>
         </div>
@@ -333,8 +420,8 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card/85 px-5 backdrop-blur-md sm:px-7 lg:px-9">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-20 shrink-0 items-center justify-between gap-2 bg-background px-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <Button
@@ -349,15 +436,13 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               </SheetTrigger>
               <SheetContent
                 side="left"
-                className="flex w-[84%] flex-col bg-background p-0 sm:max-w-xs"
+                className="flex w-[88%] flex-col rounded-r-3xl bg-background p-0 sm:max-w-sm"
               >
-                <SheetHeader className="border-b border-border px-5 py-4 text-left">
+                <SheetHeader className="px-6 py-6 text-left">
                   <SheetTitle className="flex items-center gap-2.5 text-base font-semibold">
-                    <Avatar className="size-8 rounded-xl">
-                      <AvatarFallback className="rounded-xl bg-primary text-xs font-bold text-primary-foreground">
-                        VM
-                      </AvatarFallback>
-                    </Avatar>
+                    <span className="flex size-10 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+                      <GraduationCap className="size-6" aria-hidden="true" />
+                    </span>
                     <span>Vittimul MCQ</span>
                   </SheetTitle>
                 </SheetHeader>
@@ -373,63 +458,65 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               </SheetContent>
             </Sheet>
 
-            <p className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-base">
+            <p className="truncate text-sm font-medium text-foreground sm:text-base">
               {pageTitle}
             </p>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
             {/* Official shadcn DropdownMenu for Target Track */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label="Select target track"
-                  className="h-9 gap-1.5 rounded-full bg-secondary/50 px-3.5 text-xs font-medium"
-                >
-                  <span className="max-w-[90px] truncate sm:max-w-none">
-                    {selectedTrack}
-                  </span>
-                  <ChevronDown className="size-3.5 text-muted-foreground" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuLabel className="text-xs">
-                  Exam Category / Track
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  {categories.length === 0 ? (
-                    <DropdownMenuItem disabled className="text-xs">
-                      Loading categories...
-                    </DropdownMenuItem>
-                  ) : (
-                    categories.map((cat) => (
-                      <DropdownMenuItem
-                        key={cat.id}
-                        onClick={() => handleTrackChange(cat.name)}
-                        className="flex items-center justify-between text-xs"
-                      >
-                        <span className="truncate">{cat.name}</span>
-                        {(selectedTrack === cat.name ||
-                          selectedTrack === cat.code) && (
-                          <Check className="size-3.5 shrink-0" />
-                        )}
+            <div className="hidden md:block">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label="Select target track"
+                    className="h-9 gap-1.5 rounded-full bg-secondary/50 px-3.5 text-xs font-medium"
+                  >
+                    <span className="max-w-[90px] truncate sm:max-w-none">
+                      {selectedTrack}
+                    </span>
+                    <ChevronDown className="size-3.5 text-muted-foreground" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuLabel className="text-xs">
+                    Exam Category / Track
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    {categories.length === 0 ? (
+                      <DropdownMenuItem disabled className="text-xs">
+                        Loading categories...
                       </DropdownMenuItem>
-                    ))
-                  )}
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                    ) : (
+                      categories.map((cat) => (
+                        <DropdownMenuItem
+                          key={cat.id}
+                          onClick={() => handleTrackChange(cat.name)}
+                          className="flex items-center justify-between text-xs"
+                        >
+                          <span className="truncate">{cat.name}</span>
+                          {(selectedTrack === cat.name ||
+                            selectedTrack === cat.code) && (
+                            <Check className="size-3.5 shrink-0" />
+                          )}
+                        </DropdownMenuItem>
+                      ))
+                    )}
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
 
             {/* XP Pill */}
             <Button
               asChild
               variant="outline"
               size="sm"
-              className="hidden h-9 rounded-full bg-secondary/50 px-3 text-xs font-semibold sm:inline-flex"
+              className="hidden h-10 rounded-full bg-card px-3 text-sm font-medium xl:inline-flex"
             >
               <Link href="/leaderboard" title="Total XP Points">
                 <Flame className="size-3.5" />
@@ -442,10 +529,10 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               <PopoverTrigger asChild>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   size="icon"
                   aria-label="Notifications"
-                  className="relative size-9 rounded-full"
+                  className="relative"
                 >
                   <Bell className="size-4" />
                   {unreadCount > 0 && (
@@ -453,7 +540,10 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-80 p-3">
+              <PopoverContent
+                align="end"
+                className="w-[min(22rem,calc(100vw-2rem))] rounded-3xl p-4"
+              >
                 <div className="mb-2 flex items-center justify-between px-1">
                   <span className="text-xs font-semibold text-foreground">
                     Notifications
@@ -518,9 +608,8 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
             {mounted && (
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="icon"
-                className="size-9 rounded-full"
                 aria-label="Toggle theme"
                 onClick={() =>
                   setTheme(resolvedTheme === "dark" ? "light" : "dark")
@@ -534,31 +623,66 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               </Button>
             )}
 
-            {/* User Profile Pill with official shadcn Avatar */}
-            <div className="hidden items-center gap-2 rounded-full border border-border bg-secondary/50 py-1 pr-3.5 pl-1 md:flex">
-              <Avatar className="size-7">
-                <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">
-                  {initials}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex flex-col leading-tight">
-                <span className="max-w-[120px] truncate text-xs font-semibold text-foreground">
-                  {user.name || user.email}
-                </span>
-                <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                  <span className="size-1.5 rounded-full bg-foreground/70" />
-                  Online
-                </span>
-              </div>
-            </div>
-
-            <div className="hidden sm:block">
-              <SignOutButton />
-            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Open account menu"
+                >
+                  <Avatar className="size-9">
+                    <AvatarFallback className="bg-accent text-sm font-medium text-accent-foreground">
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72 rounded-3xl p-3">
+                <DropdownMenuLabel className="flex flex-col gap-1 px-3 py-3">
+                  <span className="text-base font-medium">
+                    {user.name || "Your account"}
+                  </span>
+                  <span className="truncate text-sm font-normal text-muted-foreground">
+                    {user.email}
+                  </span>
+                  <span className="mt-1 text-xs font-normal text-primary">
+                    {isStaff ? "Administrator" : "Student workspace"}
+                  </span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem asChild>
+                    <Link href="/dashboard">
+                      <GraduationCap />
+                      My learning
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/analytics">
+                      <BarChart3 />
+                      My progress
+                    </Link>
+                  </DropdownMenuItem>
+                  {isStaff && (
+                    <DropdownMenuItem asChild>
+                      <Link href="/admin">
+                        <Shield />
+                        Administration
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <SignOutButton
+                  variant="ghost"
+                  className="w-full justify-start"
+                />
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 
-        <main className="flex w-full max-w-[1600px] flex-1 flex-col gap-7 px-5 py-6 sm:px-7 lg:px-9">
+        <main className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-1 flex-col gap-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           {children}
         </main>
       </div>

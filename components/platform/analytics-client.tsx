@@ -5,12 +5,10 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import api from "@/lib/api"
 import { formatCentiMarks } from "@/lib/engine/scoring"
-import type {
-  DailyOutputPoint,
-  Exam,
-  TopicMastery,
-} from "@/types/domain"
+import type { DailyOutputPoint, Exam, TopicMastery } from "@/types/domain"
 import { Button } from "@/components/ui/button"
+import { PageHeader } from "@/components/ui/page-header"
+import { EmptyState } from "@/components/ui/empty-state"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -76,11 +74,13 @@ export function AnalyticsClient() {
     const totalCorrect = attempts.reduce((s, a) => s + a.totalCorrect, 0)
     const totalWrong = attempts.reduce((s, a) => s + a.totalWrong, 0)
     const answered = totalCorrect + totalWrong
-    const accuracy = answered > 0 ? Math.round((totalCorrect / answered) * 100) : 0
+    const accuracy =
+      answered > 0 ? Math.round((totalCorrect / answered) * 100) : 0
     const avgScoreCenti =
       attempts.length > 0
         ? Math.round(
-            attempts.reduce((s, a) => s + a.finalScoreCenti, 0) / attempts.length
+            attempts.reduce((s, a) => s + a.finalScoreCenti, 0) /
+              attempts.length
           )
         : 0
     const totalGuessGainCenti = attempts.reduce(
@@ -116,7 +116,7 @@ export function AnalyticsClient() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-28 rounded-3xl" />
@@ -130,7 +130,12 @@ export function AnalyticsClient() {
   const maxDaily = Math.max(1, ...dailyOutput.map((d) => d.questionsSolved))
 
   return (
-    <div className="space-y-8">
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        eyebrow="Your progress"
+        title="See what’s getting stronger."
+        description="Understand your accuracy, spot the patterns, and give your next study session a clear direction."
+      />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Overall Accuracy"
@@ -166,6 +171,12 @@ export function AnalyticsClient() {
           </CardHeader>
           <CardContent className="pt-2">
             <div className="flex h-44 items-end justify-between gap-3 px-2 pt-6">
+              {dailyOutput.length === 0 && (
+                <p className="m-auto max-w-sm text-center text-sm leading-relaxed text-muted-foreground">
+                  Your daily activity will appear here after you complete a
+                  practice session or exam.
+                </p>
+              )}
               {dailyOutput.map((point, idx) => {
                 const heightPct = Math.max(
                   10,
@@ -176,7 +187,7 @@ export function AnalyticsClient() {
                     key={point.dateIso}
                     className="flex flex-1 flex-col items-center gap-2"
                   >
-                    <span className="font-mono text-[11px] text-muted-foreground">
+                    <span className="font-mono text-xs text-muted-foreground">
                       {point.questionsSolved}
                     </span>
                     <div className="flex h-24 w-full items-end justify-center">
@@ -209,9 +220,9 @@ export function AnalyticsClient() {
               Vittimul&apos;s signature exam-temperament breakdown.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="flex flex-col gap-4">
             <div className="rounded-2xl border border-border bg-secondary/40 p-4">
-              <p className="text-xs font-semibold text-foreground">
+              <p className="text-xs font-medium text-foreground">
                 What-If No-Guess Delta
               </p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -224,7 +235,7 @@ export function AnalyticsClient() {
             </div>
 
             <div className="rounded-2xl border border-border bg-secondary/40 p-4">
-              <p className="text-xs font-semibold text-foreground">
+              <p className="text-xs font-medium text-foreground">
                 Second-Thought Switch Cost
               </p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -242,7 +253,9 @@ export function AnalyticsClient() {
               disabled={launching}
               onClick={() => void launchFixIt()}
             >
-              {launching ? "Building Drill..." : "Launch Fix-It Weak-Area Drill"}
+              {launching
+                ? "Building Drill..."
+                : "Launch Fix-It Weak-Area Drill"}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </CardContent>
@@ -253,25 +266,33 @@ export function AnalyticsClient() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card className="rounded-3xl">
           <CardHeader>
-            <CardTitle className="text-base">Subject &amp; Topic Mastery</CardTitle>
+            <CardTitle className="text-base">
+              Subject &amp; Topic Mastery
+            </CardTitle>
             <CardDescription>
               Ordered from lowest mastery so you know exactly what to revise
               next.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="flex flex-col gap-4">
+            {stats.weakest.length === 0 && (
+              <EmptyState
+                title="Your progress starts with a question."
+                description="Complete a practice session to discover your strongest topics and what to review next."
+              />
+            )}
             {stats.weakest.map((m) => (
-              <div key={m.topicId} className="space-y-1.5">
+              <div key={m.topicId} className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <div>
-                    <span className="font-semibold text-foreground">
+                    <span className="font-medium text-foreground">
                       {m.topicName}
                     </span>
                     <span className="ml-2 text-muted-foreground">
                       ({m.subjectName})
                     </span>
                   </div>
-                  <span className="font-mono font-semibold text-foreground">
+                  <span className="font-mono font-medium text-foreground">
                     {m.masteryScore}%
                   </span>
                 </div>
@@ -291,9 +312,9 @@ export function AnalyticsClient() {
               Detailed accuracy and net score history.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="flex flex-col gap-3">
             {attempts.length === 0 ? (
-              <div className="space-y-3 py-6 text-center">
+              <div className="flex flex-col gap-3 py-6 text-center">
                 <p className="text-sm text-muted-foreground">
                   No completed exam attempts yet.
                 </p>
@@ -311,7 +332,7 @@ export function AnalyticsClient() {
                   className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-secondary/40 px-4 py-3 transition-colors hover:bg-secondary"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">
+                    <p className="truncate text-sm font-medium text-foreground">
                       {att.examTitle}
                     </p>
                     <p className="text-xs text-muted-foreground">
@@ -319,7 +340,10 @@ export function AnalyticsClient() {
                       {att.totalSkipped} skipped
                     </p>
                   </div>
-                  <Badge variant="outline" className="shrink-0 rounded-full font-mono">
+                  <Badge
+                    variant="outline"
+                    className="shrink-0 rounded-full font-mono"
+                  >
                     {formatCentiMarks(att.finalScoreCenti)} pts
                   </Badge>
                 </Link>

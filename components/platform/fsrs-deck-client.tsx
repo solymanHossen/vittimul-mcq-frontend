@@ -5,6 +5,7 @@ import Link from "next/link"
 import api from "@/lib/api"
 import type { FsrsRating, QuestionOption } from "@/types/domain"
 import { Button } from "@/components/ui/button"
+import { PageHeader } from "@/components/ui/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -84,7 +85,7 @@ export function FsrsDeckClient() {
   if (loading) {
     return (
       <div
-        className="mx-auto max-w-3xl space-y-4"
+        className="mx-auto flex max-w-3xl flex-col gap-4"
         aria-label="Loading review deck"
       >
         <Skeleton className="h-6 w-full" />
@@ -95,25 +96,37 @@ export function FsrsDeckClient() {
 
   if (!current) {
     return (
-      <EmptyState
-        icon={<CheckCircle2 className="h-6 w-6 text-foreground" />}
-        title="All Due Cards Reviewed!"
-        description="Your review schedule is up to date."
-        action={
-          <Link href="/dashboard">
-            <Button size="lg">Return to Dashboard</Button>
-          </Link>
-        }
-        className="mx-auto max-w-2xl"
-      />
+      <div className="mx-auto flex max-w-3xl flex-col gap-8">
+        <PageHeader
+          eyebrow="Spaced review"
+          title="You’re ready for a fresh start."
+          description="Each review makes the next answer a little more familiar."
+        />
+        <EmptyState
+          icon={<CheckCircle2 className="size-6 text-success" />}
+          title="All Due Cards Reviewed!"
+          description="Your review schedule is up to date."
+          action={
+            <Link href="/dashboard">
+              <Button size="lg">Return to Dashboard</Button>
+            </Link>
+          }
+          className="mx-auto max-w-2xl"
+        />
+      </div>
     )
   }
 
   const correct = current.question.options.find((o) => o.isCorrect)
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <div className="space-y-2">
+    <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      <PageHeader
+        eyebrow="Spaced review"
+        title="A little review, better recall."
+        description="Take a moment to recall each answer before revealing it. Your rating helps plan the next review."
+      />
+      <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
           <span>
             Reviewed {index} of {cards.length}
@@ -128,7 +141,7 @@ export function FsrsDeckClient() {
       </div>
 
       <Card>
-        <CardHeader className="space-y-3">
+        <CardHeader className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">
               Difficulty {current.question.difficulty}/5
@@ -139,23 +152,23 @@ export function FsrsDeckClient() {
               </Badge>
             ))}
           </div>
-          <CardTitle className="text-xl study-copy font-semibold tracking-normal">
+          <CardTitle className="text-xl study-copy font-medium tracking-normal">
             {current.question.statement}
           </CardTitle>
         </CardHeader>
 
-        <CardContent className="space-y-5">
-          <div className="space-y-2.5">
+        <CardContent className="flex flex-col gap-5">
+          <div className="flex flex-col gap-2.5">
             {current.question.options.map((opt) => (
               <div
                 key={opt.optionKey}
                 className={`flex items-center gap-3 rounded-2xl border p-4 text-base ${
                   revealed && opt.isCorrect
-                    ? "border-primary bg-secondary font-semibold text-foreground"
+                    ? "border-success/40 bg-success-subtle font-medium text-success"
                     : "border-border bg-background"
                 }`}
               >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-medium text-secondary-foreground">
                   {opt.optionKey}
                 </span>
                 <span className="study-copy">{opt.label}</span>
@@ -173,9 +186,9 @@ export function FsrsDeckClient() {
               <Eye className="h-4 w-4" /> Reveal Answer &amp; Explanation
             </Button>
           ) : (
-            <div className="space-y-5">
+            <div className="flex flex-col gap-5">
               <div className="rounded-2xl border border-border bg-secondary/50 p-5 text-sm study-copy">
-                <p className="font-semibold text-foreground">
+                <p className="font-medium text-foreground">
                   Correct Answer: {correct?.optionKey} — {correct?.label}
                 </p>
                 <p className="mt-2 text-muted-foreground">

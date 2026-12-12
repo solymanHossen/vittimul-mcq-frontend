@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react"
 import api from "@/lib/api"
+import { PageHeader } from "@/components/ui/page-header"
+import { EmptyState } from "@/components/ui/empty-state"
 import type { LeaderboardEntry } from "@/types/domain"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -90,13 +92,18 @@ export function LeaderboardClient() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Leaderboard"
+        title="Progress worth celebrating."
+        description="See how learners are progressing, explore your exam track, and keep your own next step in focus."
+      />
       <Tabs value={track} onValueChange={setTrack}>
         <TabsList className="h-auto flex-wrap gap-1 rounded-full p-1">
           {TRACK_TABS.map((item) => (
             <TabsTrigger
               key={item}
               value={item}
-              className="rounded-full px-4 py-1.5 text-xs font-semibold"
+              className="rounded-full px-4 py-1.5 text-xs font-medium"
             >
               {item === "ALL" ? "Global Ranking" : item}
             </TabsTrigger>
@@ -113,15 +120,21 @@ export function LeaderboardClient() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <Card className="rounded-3xl lg:col-span-8">
             <CardHeader>
-              <CardTitle className="text-lg font-semibold">
+              <CardTitle className="text-lg font-medium">
                 Top Performers
               </CardTitle>
-              <CardDescription className="text-xs">
+              <CardDescription className="text-sm">
                 Top {totalLearners.toLocaleString()} active learners
                 {track !== "ALL" ? ` in ${track}` : ""}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-8">
+              {entries.length === 0 && (
+                <EmptyState
+                  title="There’s room for your progress here."
+                  description="Complete an exam or challenge to start building your ranking."
+                />
+              )}
               {topThree.length > 0 && (
                 <div className="grid grid-cols-3 items-end gap-4 pt-4 text-center">
                   {[topThree[1], topThree[0], topThree[2]].map((entry, idx) => {
@@ -146,19 +159,19 @@ export function LeaderboardClient() {
                             <AvatarFallback
                               className={
                                 rank === 1
-                                  ? "bg-primary text-lg font-bold text-primary-foreground"
-                                  : "bg-secondary text-sm font-bold text-foreground"
+                                  ? "bg-primary text-lg font-medium text-primary-foreground"
+                                  : "bg-secondary text-sm font-medium text-foreground"
                               }
                             >
                               {getInitials(entry.name)}
                             </AvatarFallback>
                           </Avatar>
-                          <span className="absolute -bottom-2 left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full border-2 border-card bg-foreground text-[11px] font-bold text-background">
+                          <span className="absolute -bottom-2 left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full border-2 border-card bg-foreground text-xs font-medium text-background">
                             {rank}
                           </span>
                         </div>
                         <div className="mt-2 w-full">
-                          <p className="truncate text-sm font-semibold text-foreground">
+                          <p className="truncate text-base font-medium text-foreground">
                             {entry.name}
                           </p>
                           <p className="text-xs text-muted-foreground">
@@ -171,81 +184,90 @@ export function LeaderboardClient() {
                 </div>
               )}
 
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-12">#</TableHead>
-                    <TableHead>Aspirant</TableHead>
-                    <TableHead className="hidden sm:table-cell">Track</TableHead>
-                    <TableHead className="hidden text-right sm:table-cell">
-                      Accuracy
-                    </TableHead>
-                    <TableHead className="text-right">Points</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rest.map((entry, idx) => {
-                    const rank = idx + 4
-                    const isMe = entry.userId === currentUserEntry?.userId
-                    return (
-                      <TableRow
-                        key={entry.userId}
-                        className={isMe ? "bg-secondary/60" : undefined}
-                      >
-                        <TableCell className="font-mono text-xs font-semibold text-muted-foreground">
-                          {rank}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <Avatar className="size-8">
-                              <AvatarFallback className="bg-secondary text-xs font-bold">
-                                {getInitials(entry.name)}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-semibold text-foreground">
-                                {entry.name}
-                              </span>
-                              {isMe && (
-                                <Badge
-                                  variant="default"
-                                  className="rounded-full text-[10px]"
-                                >
-                                  You
-                                </Badge>
-                              )}
+              {rest.length > 0 && (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-12">#</TableHead>
+                      <TableHead>Aspirant</TableHead>
+                      <TableHead className="hidden sm:table-cell">
+                        Track
+                      </TableHead>
+                      <TableHead className="hidden text-right sm:table-cell">
+                        Accuracy
+                      </TableHead>
+                      <TableHead className="text-right">Points</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rest.map((entry, idx) => {
+                      const rank = idx + 4
+                      const isMe = entry.userId === currentUserEntry?.userId
+                      return (
+                        <TableRow
+                          key={entry.userId}
+                          className={isMe ? "bg-secondary/60" : undefined}
+                        >
+                          <TableCell className="font-mono text-xs font-medium text-muted-foreground">
+                            {rank}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-3">
+                              <Avatar className="size-8">
+                                <AvatarFallback className="bg-secondary text-xs font-medium">
+                                  {getInitials(entry.name)}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm font-medium text-foreground">
+                                  {entry.name}
+                                </span>
+                                {isMe && (
+                                  <Badge
+                                    variant="default"
+                                    className="rounded-full text-xs"
+                                  >
+                                    You
+                                  </Badge>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        </TableCell>
-                        <TableCell className="hidden sm:table-cell">
-                          <Badge variant="outline" className="rounded-full text-[11px]">
-                            {entry.track}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="hidden text-right font-mono text-xs text-muted-foreground sm:table-cell">
-                          {entry.accuracy}%
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-sm font-semibold">
-                          {entry.points} pts
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
+                          </TableCell>
+                          <TableCell className="hidden sm:table-cell">
+                            <Badge
+                              variant="outline"
+                              className="rounded-full text-xs"
+                            >
+                              {entry.track}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="hidden text-right font-mono text-xs text-muted-foreground sm:table-cell">
+                            {entry.accuracy}%
+                          </TableCell>
+                          <TableCell className="text-right font-mono text-sm font-medium">
+                            {entry.points} pts
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              )}
             </CardContent>
           </Card>
 
           <aside className="flex flex-col gap-4 lg:col-span-4">
-            <Card className="rounded-3xl bg-primary text-primary-foreground">
+            <Card className="rounded-3xl bg-accent text-accent-foreground">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium opacity-80">Your Position</p>
+                  <p className="text-xs font-medium opacity-80">
+                    Your Position
+                  </p>
                   <Crown className="size-5 opacity-70" />
                 </div>
                 <div className="mt-5 flex items-center gap-4">
-                  <Avatar className="size-14 border border-primary-foreground/25">
-                    <AvatarFallback className="bg-primary-foreground/15 text-lg font-bold text-primary-foreground">
+                  <Avatar className="size-14 border border-accent-foreground/20">
+                    <AvatarFallback className="bg-card/60 text-lg font-medium text-accent-foreground">
                       {currentUserEntry
                         ? getInitials(currentUserEntry.name)
                         : "YO"}
@@ -253,7 +275,7 @@ export function LeaderboardClient() {
                   </Avatar>
                   <div>
                     <p className="text-xs opacity-75">Rank</p>
-                    <p className="text-3xl font-bold tracking-tight">
+                    <p className="text-3xl font-medium tracking-tight">
                       #{currentUserRank}
                     </p>
                   </div>
@@ -267,7 +289,7 @@ export function LeaderboardClient() {
                   <Hexagon className="size-5" />
                 </span>
                 <div>
-                  <p className="text-xl font-bold text-foreground">
+                  <p className="text-xl font-medium text-foreground">
                     {currentUserEntry?.points ?? 0}
                   </p>
                   <p className="text-xs text-muted-foreground">Points</p>
@@ -281,7 +303,7 @@ export function LeaderboardClient() {
                   <FileCheck2 className="size-5" />
                 </span>
                 <div>
-                  <p className="text-xl font-bold text-foreground">
+                  <p className="text-xl font-medium text-foreground">
                     {currentUserEntry?.examsTaken ?? 0}
                   </p>
                   <p className="text-xs text-muted-foreground">Exams Taken</p>
@@ -295,7 +317,7 @@ export function LeaderboardClient() {
                   <Swords className="size-5" />
                 </span>
                 <div>
-                  <p className="text-xl font-bold text-foreground">
+                  <p className="text-xl font-medium text-foreground">
                     {currentUserEntry?.battlesWon ?? 0}
                   </p>
                   <p className="text-xs text-muted-foreground">Battles Won</p>
@@ -315,7 +337,7 @@ export function LeaderboardClient() {
                   <Building2 className="size-5" />
                 </span>
                 <div>
-                  <p className="text-sm font-semibold text-foreground">
+                  <p className="text-sm font-medium text-foreground">
                     {track === "ALL"
                       ? "Check Track / University Ranking"
                       : "Switch Back to Global Ranking"}

@@ -5,6 +5,7 @@ import Link from "next/link"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import type { Exam } from "@/types/domain"
 import { Button } from "@/components/ui/button"
+import { PageHeader } from "@/components/ui/page-header"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -71,42 +72,53 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Exams"
+        title="Find your next challenge."
+        description="Choose a live test, explore upcoming exams, or practice at your own pace."
+      >
+        <div className="flex flex-wrap gap-2">
+          <Badge variant="secondary">{liveExams.length} live</Badge>
+          <Badge variant="outline">{upcomingExams.length} upcoming</Badge>
+          <Badge variant="outline">{exams.length} available</Badge>
+        </div>
+      </PageHeader>
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <Tabs value={tab} onValueChange={(v) => setTab(v as ExamTab)}>
-          <TabsList className="h-11 rounded-full p-1">
+          <TabsList className="h-auto max-w-full flex-wrap justify-start rounded-3xl p-1.5">
             <TabsTrigger
               value="LIVE"
-              className="gap-2 rounded-full px-4 text-xs font-semibold"
+              className="gap-2 rounded-full px-4 py-2.5 text-sm font-medium"
             >
               <span className="size-1.5 rounded-full bg-current" />
               Live exams
               <Badge
                 variant="secondary"
-                className="rounded-full px-1.5 py-0 text-[10px]"
+                className="rounded-full px-1.5 py-0 text-xs"
               >
                 {liveExams.length}
               </Badge>
             </TabsTrigger>
             <TabsTrigger
               value="UPCOMING"
-              className="gap-2 rounded-full px-4 text-xs font-semibold"
+              className="gap-2 rounded-full px-4 py-2.5 text-sm font-medium"
             >
               Upcoming
               <Badge
                 variant="secondary"
-                className="rounded-full px-1.5 py-0 text-[10px]"
+                className="rounded-full px-1.5 py-0 text-xs"
               >
                 {upcomingExams.length}
               </Badge>
             </TabsTrigger>
             <TabsTrigger
               value="ALL"
-              className="gap-2 rounded-full px-4 text-xs font-semibold"
+              className="gap-2 rounded-full px-4 py-2.5 text-sm font-medium"
             >
               All modules
               <Badge
                 variant="secondary"
-                className="rounded-full px-1.5 py-0 text-[10px]"
+                className="rounded-full px-1.5 py-0 text-xs"
               >
                 {exams.length}
               </Badge>
@@ -142,7 +154,7 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
           }
           description={
             tab === "UPCOMING"
-              ? "Admins can schedule new upcoming live tests from Admin Studio."
+              ? "Your next challenge is on its way. Check back soon, or explore the available practice tests."
               : "Try clearing your search or switching tabs to explore all available modules."
           }
         />
@@ -156,7 +168,7 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
             return (
               <Card
                 key={exam.id}
-                className="flex flex-col justify-between rounded-2xl"
+                className="flex flex-col justify-between rounded-3xl"
               >
                 <CardHeader>
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -166,7 +178,7 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
                       </Badge>
                       <Badge
                         variant={isUpcoming ? "secondary" : "default"}
-                        className="rounded-full text-[10px]"
+                        className="rounded-full text-xs"
                       >
                         {isUpcoming
                           ? "Upcoming"
@@ -204,7 +216,7 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
                       onClick={() => toggleReminder(exam.id)}
                     >
                       <Calendar className="size-4" />
-                      {reminded ? "Reminder Set" : "Notify Me When Live"}
+                      {reminded ? "Marked for this visit" : "Mark for later"}
                     </Button>
                   ) : (
                     <Button asChild className="w-full rounded-full">

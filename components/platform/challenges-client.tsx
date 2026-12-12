@@ -13,6 +13,7 @@ import type {
   Topic,
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
+import { PageHeader } from "@/components/ui/page-header"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
@@ -225,7 +226,8 @@ export function ChallengesClient({
     const nextUserScore = activeBattle.userScore + (userGotIt ? 1 : 0)
     const nextOpponentScore =
       activeBattle.opponentScore + (opponentGotIt ? 1 : 0)
-    const isLast = activeBattle.currentIndex >= activeBattle.questions.length - 1
+    const isLast =
+      activeBattle.currentIndex >= activeBattle.questions.length - 1
 
     setActiveBattle({
       ...activeBattle,
@@ -329,6 +331,11 @@ export function ChallengesClient({
 
   return (
     <div className="flex flex-col gap-7">
+      <PageHeader
+        eyebrow="Challenges"
+        title="A friendly challenge. A sharper you."
+        description="Practice under a little pressure, compare your progress, and learn alongside a friend."
+      />
       {error && (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{error}</AlertDescription>
@@ -347,14 +354,17 @@ export function ChallengesClient({
             {activeBattle ? (
               activeBattle.finished ? (
                 <div className="flex flex-col items-center gap-5 py-4 text-center">
-                  <Badge variant="default" className="rounded-full px-4 py-1 text-xs">
+                  <Badge
+                    variant="default"
+                    className="rounded-full px-4 py-1 text-xs"
+                  >
                     {activeBattle.userScore > activeBattle.opponentScore
                       ? "VICTORY"
                       : activeBattle.userScore < activeBattle.opponentScore
                         ? "DEFEAT"
                         : "DRAW"}
                   </Badge>
-                  <h2 className="text-3xl font-bold tracking-tight">
+                  <h2 className="text-3xl font-medium tracking-tight">
                     {activeBattle.userScore} — {activeBattle.opponentScore}
                   </h2>
                   <p className="text-sm text-muted-foreground">
@@ -396,19 +406,22 @@ export function ChallengesClient({
                     <div className="flex flex-col gap-5">
                       <div className="flex items-center justify-between gap-4 rounded-2xl bg-secondary/50 px-4 py-3 text-sm">
                         <div>
-                          <p className="font-semibold text-foreground">
+                          <p className="font-medium text-foreground">
                             {currentUserName}
                           </p>
                           <p className="font-mono text-xs text-muted-foreground">
                             Score: {activeBattle.userScore}
                           </p>
                         </div>
-                        <Badge variant="outline" className="rounded-full font-mono">
+                        <Badge
+                          variant="outline"
+                          className="rounded-full font-mono"
+                        >
                           Q{activeBattle.currentIndex + 1}/
                           {activeBattle.questions.length}
                         </Badge>
                         <div className="text-right">
-                          <p className="font-semibold text-foreground">
+                          <p className="font-medium text-foreground">
                             {activeBattle.opponent.name}
                           </p>
                           <p className="font-mono text-xs text-muted-foreground">
@@ -419,7 +432,7 @@ export function ChallengesClient({
 
                       <Progress value={progressPct} label="Battle progress" />
 
-                      <p className="text-base font-semibold leading-relaxed text-foreground">
+                      <p className="text-base leading-relaxed font-medium text-foreground">
                         {q.statement}
                       </p>
 
@@ -445,7 +458,7 @@ export function ChallengesClient({
                               }
                               className="h-auto justify-start gap-3 rounded-2xl px-4 py-3 text-left text-sm whitespace-normal"
                             >
-                              <span className="font-mono text-xs font-bold">
+                              <span className="font-mono text-xs font-medium">
                                 {opt.optionKey}.
                               </span>
                               <span>{opt.label}</span>
@@ -477,16 +490,16 @@ export function ChallengesClient({
                 <div className="flex items-center gap-8 sm:gap-12">
                   <div className="flex flex-col items-center gap-2">
                     <Avatar className="size-20 border-2 border-border">
-                      <AvatarFallback className="bg-primary text-xl font-bold text-primary-foreground">
+                      <AvatarFallback className="bg-primary text-xl font-medium text-primary-foreground">
                         {userInitials}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="text-sm font-semibold text-foreground">
+                    <span className="text-sm font-medium text-foreground">
                       {currentUserName}
                     </span>
                   </div>
 
-                  <span className="text-2xl font-black tracking-tight text-foreground">
+                  <span className="text-2xl font-medium tracking-tight text-foreground">
                     VS
                   </span>
 
@@ -496,7 +509,7 @@ export function ChallengesClient({
                         <User className="size-8" />
                       </AvatarFallback>
                     </Avatar>
-                    <span className="text-sm font-semibold text-muted-foreground">
+                    <span className="text-sm font-medium text-muted-foreground">
                       Unknown
                     </span>
                   </div>
@@ -505,7 +518,7 @@ export function ChallengesClient({
                 <Button
                   type="button"
                   size="lg"
-                  className="h-12 rounded-full px-10 font-semibold"
+                  className="h-12 rounded-full px-10 font-medium"
                   onClick={() => setSetupOpen(true)}
                 >
                   <Swords data-icon="inline-start" />
@@ -518,10 +531,10 @@ export function ChallengesClient({
 
         <Card className="rounded-3xl lg:col-span-4">
           <CardHeader>
-            <CardTitle className="text-base font-semibold">
+            <CardTitle className="text-base font-medium">
               Recent Matches
             </CardTitle>
-            <CardDescription className="text-xs">
+            <CardDescription className="text-sm">
               Your latest 1v1 arena outcomes
             </CardDescription>
           </CardHeader>
@@ -543,21 +556,21 @@ export function ChallengesClient({
                   className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-secondary/40 px-3.5 py-3"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-foreground">
+                    <p className="truncate text-xs font-medium text-foreground">
                       vs {m.opponentName}
                     </p>
-                    <p className="truncate text-[11px] text-muted-foreground">
+                    <p className="truncate text-xs text-muted-foreground">
                       {m.subjectName} · {m.userScore}-{m.opponentScore}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <Badge
                       variant={m.outcome === "WIN" ? "default" : "outline"}
-                      className="rounded-full text-[10px]"
+                      className="rounded-full text-xs"
                     >
                       {m.outcome}
                     </Badge>
-                    <span className="font-mono text-[11px] text-muted-foreground">
+                    <span className="font-mono text-xs text-muted-foreground">
                       +{m.xpEarned}
                     </span>
                   </div>
@@ -676,13 +689,17 @@ export function ChallengesClient({
                     <span className="font-medium">
                       #{idx + 1} {e.displayName}
                     </span>
-                    <span className="font-mono font-semibold text-foreground">
+                    <span className="font-mono font-medium text-foreground">
                       {formatCentiMarks(e.finalScoreCenti)} pts
                     </span>
                   </div>
                 ))}
                 {c.status === "OPEN" && (
-                  <Button asChild size="lg" className="mt-1 w-full rounded-full">
+                  <Button
+                    asChild
+                    size="lg"
+                    className="mt-1 w-full rounded-full"
+                  >
                     <Link href={`/exams/${c.examId}?challengeId=${c.id}`}>
                       Compete Now
                     </Link>
@@ -735,31 +752,34 @@ export function ChallengesClient({
       <Dialog open={setupOpen} onOpenChange={setSetupOpen}>
         <DialogContent className="rounded-3xl sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-center">1v1 Battle Matchmaking</DialogTitle>
+            <DialogTitle className="text-center">
+              1v1 Battle Matchmaking
+            </DialogTitle>
             <DialogDescription className="text-center text-xs">
-              Configure subject, chapter, and question count to challenge a peer.
+              Configure subject, chapter, and question count to challenge a
+              peer.
             </DialogDescription>
           </DialogHeader>
 
           <div className="flex items-center justify-center gap-6 py-2">
             <div className="flex flex-col items-center gap-1.5">
               <Avatar className="size-14">
-                <AvatarFallback className="bg-primary text-sm font-bold text-primary-foreground">
+                <AvatarFallback className="bg-primary text-sm font-medium text-primary-foreground">
                   {userInitials}
                 </AvatarFallback>
               </Avatar>
-              <span className="text-xs font-semibold text-foreground">
+              <span className="text-xs font-medium text-foreground">
                 {currentUserName}
               </span>
             </div>
-            <span className="text-xl font-black text-foreground">VS</span>
+            <span className="text-xl font-medium text-foreground">VS</span>
             <div className="flex flex-col items-center gap-1.5">
               <Avatar className="size-14 border-2 border-dashed border-muted-foreground/50">
                 <AvatarFallback className="bg-secondary/40 text-muted-foreground">
                   <User className="size-6" />
                 </AvatarFallback>
               </Avatar>
-              <span className="text-xs font-semibold text-muted-foreground">
+              <span className="text-xs font-medium text-muted-foreground">
                 Unknown
               </span>
             </div>
@@ -831,7 +851,7 @@ export function ChallengesClient({
             <div className="flex flex-col gap-2.5 pt-1">
               <div className="flex items-center justify-between text-xs">
                 <Label className="text-xs">Number of Questions</Label>
-                <span className="font-mono text-base font-bold text-foreground">
+                <span className="font-mono text-base font-medium text-foreground">
                   {battleQuestionCount}
                 </span>
               </div>
@@ -842,7 +862,7 @@ export function ChallengesClient({
                 value={[battleQuestionCount]}
                 onValueChange={(vals) => setBattleQuestionCount(vals[0] ?? 15)}
               />
-              <div className="flex justify-between text-[11px] text-muted-foreground">
+              <div className="flex justify-between text-xs text-muted-foreground">
                 <span>5</span>
                 <span>100</span>
               </div>
@@ -853,7 +873,7 @@ export function ChallengesClient({
             <Button
               type="button"
               size="lg"
-              className="h-11 w-full rounded-full font-semibold"
+              className="h-11 w-full rounded-full font-medium"
               disabled={matching}
               onClick={() => void startMatchmaking()}
             >

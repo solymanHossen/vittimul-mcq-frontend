@@ -14,6 +14,7 @@ import type {
   QuestionOption,
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
+import { PageHeader } from "@/components/ui/page-header"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
@@ -273,7 +274,7 @@ export function QuestionBankClient({
 
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6">
         <Skeleton className="h-10 w-72 rounded-full" />
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 9 }).map((_, i) => (
@@ -286,7 +287,7 @@ export function QuestionBankClient({
 
   if (loadError && !folderView && folders.length === 0) {
     return (
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         <Alert variant="destructive" role="alert">
           <AlertDescription>{loadError}</AlertDescription>
         </Alert>
@@ -308,7 +309,7 @@ export function QuestionBankClient({
         : (folderView?.breadcrumbs ?? [])
 
     return (
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <nav
             aria-label="Breadcrumb"
@@ -344,7 +345,7 @@ export function QuestionBankClient({
               </span>
             ))}
             <ChevronRight className="size-3.5" />
-            <span className="font-semibold text-foreground">
+            <span className="font-medium text-foreground">
               {activePaper.title}
             </span>
           </nav>
@@ -387,42 +388,40 @@ export function QuestionBankClient({
         <Card className="rounded-2xl">
           <CardContent className="p-6">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary" className="rounded-full text-[11px]">
+              <Badge variant="secondary" className="rounded-full text-xs">
                 STUDY READER
               </Badge>
-              <Badge variant="outline" className="rounded-full text-[11px]">
+              <Badge variant="outline" className="rounded-full text-xs">
                 {activePaper.unitCode}
               </Badge>
-              <Badge variant="outline" className="rounded-full text-[11px]">
+              <Badge variant="outline" className="rounded-full text-xs">
                 {activePaper.year}
               </Badge>
-              <Badge variant="outline" className="rounded-full text-[11px]">
+              <Badge variant="outline" className="rounded-full text-xs">
                 {activePaper.durationMin} mins · {paperQuestions.length} Qs
               </Badge>
             </div>
-            <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground">
-              {activePaper.title}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {activePaper.subtitle} · Full list view (no pagination) with
-              instant answer &amp; explanation toggle.
-            </p>
+            <PageHeader
+              className="mt-5"
+              title={activePaper.title}
+              description={`${activePaper.subtitle} · Explore every question and reveal clear explanations as you go.`}
+            />
           </CardContent>
         </Card>
 
         {loadingPaper ? (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
               <Skeleton key={i} className="h-44 w-full rounded-2xl" />
             ))}
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             {paperQuestions.map((q, index) => {
               const revealed = revealedIds.includes(q.id)
               return (
                 <Card key={q.id} className="rounded-2xl">
-                  <CardContent className="space-y-4 p-6">
+                  <CardContent className="flex flex-col gap-4 p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="secondary" className="rounded-full">
@@ -470,7 +469,7 @@ export function QuestionBankClient({
                               : "border-border bg-secondary/40 text-foreground"
                           }`}
                         >
-                          <span className="font-mono text-xs font-semibold">
+                          <span className="font-mono text-xs font-medium">
                             {opt.optionKey}.
                           </span>
                           <span className="study-copy">{opt.label}</span>
@@ -480,7 +479,7 @@ export function QuestionBankClient({
 
                     {revealed && (
                       <div className="rounded-xl border border-border bg-secondary/60 p-4 text-sm study-copy text-muted-foreground">
-                        <span className="font-semibold text-foreground">
+                        <span className="font-medium text-foreground">
                           Explanation:{" "}
                         </span>
                         {q.explanation}
@@ -507,7 +506,7 @@ export function QuestionBankClient({
       : "/question-bank"
 
     return (
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6">
         {loadError && (
           <Alert variant="destructive" role="alert">
             <AlertDescription>{loadError}</AlertDescription>
@@ -549,7 +548,7 @@ export function QuestionBankClient({
                 >
                   <ChevronRight className="size-3.5" />
                   {isLast ? (
-                    <span className="font-semibold text-foreground">
+                    <span className="font-medium text-foreground">
                       {crumb.name}
                     </span>
                   ) : (
@@ -578,27 +577,17 @@ export function QuestionBankClient({
         </div>
 
         {/* Folder Header */}
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            <Database className="size-3.5" />
-            {folderView.childFolders.length > 0 &&
-            folderView.papers.length === 0
-              ? "COLLECTION / SUB-FOLDERS"
-              : "FILE / TEST SET"}
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            {folderView.folder.name}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {folderView.folder.subtitle}
-          </p>
-        </div>
+        <PageHeader
+          eyebrow="Question collection"
+          title={folderView.folder.name}
+          description={folderView.folder.subtitle}
+        />
 
         {/* Nested Sub-Folders Section */}
         {filteredChildFolders.length > 0 && (
-          <section className="space-y-4">
+          <section className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              <h2 className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                 Sub-Folders ({filteredChildFolders.length})
               </h2>
             </div>
@@ -608,7 +597,7 @@ export function QuestionBankClient({
                 <Link
                   key={child.id}
                   href={`/question-bank/${child.id}`}
-                  className="group block rounded-2xl border border-border bg-card p-5 transition-all hover:border-foreground/30 hover:shadow-sm"
+                  className="group block rounded-2xl border border-border bg-card p-5 transition-all hover:border-primary/30 hover:shadow-sm"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex size-11 items-center justify-center rounded-xl border border-border bg-secondary text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
@@ -616,16 +605,16 @@ export function QuestionBankClient({
                     </div>
                     <Badge
                       variant="secondary"
-                      className="rounded-full font-mono text-[10px]"
+                      className="rounded-full font-mono text-xs"
                     >
                       {child.shortCode}
                     </Badge>
                   </div>
 
-                  <h3 className="mt-4 text-base font-semibold tracking-tight text-foreground">
+                  <h3 className="mt-4 text-base font-medium tracking-tight text-foreground">
                     {child.name}
                   </h3>
-                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                  <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                     {child.subtitle}
                   </p>
 
@@ -650,9 +639,9 @@ export function QuestionBankClient({
 
         {/* Practice Exam / Test Sets Grid (Screenshot Business Logic in Neutral shadcn Theme) */}
         {filteredPapers.length > 0 && (
-          <section className="space-y-4">
+          <section className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              <h2 className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                 Practice Test Sets ({filteredPapers.length})
               </h2>
             </div>
@@ -663,24 +652,24 @@ export function QuestionBankClient({
                 return (
                   <Card
                     key={paper.id}
-                    className="flex flex-col justify-between rounded-2xl border-border bg-card transition-all hover:border-foreground/25 hover:shadow-sm"
+                    className="flex flex-col justify-between rounded-2xl border-border bg-card transition-all hover:border-primary/30 hover:shadow-sm"
                   >
                     <CardContent className="flex h-full flex-col justify-between gap-5 p-5">
-                      <div className="space-y-3">
+                      <div className="flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex size-9 items-center justify-center rounded-xl border border-border bg-secondary/70 text-foreground">
                             <FileText className="size-4" />
                           </div>
                           <Badge
                             variant="secondary"
-                            className="rounded-full text-[10px] font-semibold tracking-wider uppercase"
+                            className="rounded-full text-xs font-medium tracking-wider uppercase"
                           >
                             PRACTICE EXAM
                           </Badge>
                         </div>
 
                         <div>
-                          <h3 className="text-base font-semibold tracking-tight text-foreground">
+                          <h3 className="text-base font-medium tracking-tight text-foreground">
                             {paper.title}
                           </h3>
                           <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
@@ -771,7 +760,12 @@ export function QuestionBankClient({
 
   /* Root Vault Grid (/question-bank) */
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Question bank"
+        title="Every question opens a possibility."
+        description="Explore past papers and organized collections, then build understanding with clear explanations."
+      />
       {loadError && (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{loadError}</AlertDescription>
@@ -855,45 +849,39 @@ export function QuestionBankClient({
             <Link
               key={folder.id}
               href={`/question-bank/${folder.id}`}
-              className="group flex flex-col justify-between rounded-2xl border border-border bg-card p-5 text-left transition-all hover:border-foreground/30 hover:shadow-sm"
+              className="group flex flex-col justify-between rounded-2xl border border-border bg-card p-5 text-left transition-all hover:border-primary/30 hover:shadow-sm"
             >
-              <div className="flex h-28 flex-col justify-between rounded-xl border border-border bg-secondary/60 p-4 transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+              <div className="flex h-28 flex-col justify-between rounded-2xl bg-accent/60 p-4 text-accent-foreground transition-colors group-hover:bg-accent">
                 <div className="flex items-center justify-between">
                   <Folder className="size-5" />
-                  <span className="font-mono text-[11px] font-semibold uppercase opacity-80">
+                  <span className="font-mono text-xs font-medium uppercase opacity-80">
                     {folder.shortCode}
                   </span>
                 </div>
-                <p className="text-lg font-bold tracking-tight">
+                <p className="text-lg font-medium tracking-tight">
                   {folder.shortCode} Bank
                 </p>
               </div>
 
-              <div className="mt-4 space-y-1.5">
-                <h3 className="text-sm font-semibold text-foreground">
+              <div className="mt-4 flex flex-col gap-1.5">
+                <h3 className="text-sm font-medium text-foreground">
                   {folder.name}
                 </h3>
-                <p className="line-clamp-2 text-xs text-muted-foreground">
+                <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                   {folder.subtitle}
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5 pt-2">
                   {folder.categoryName && (
-                    <Badge
-                      variant="secondary"
-                      className="rounded-full text-[10px]"
-                    >
+                    <Badge variant="secondary" className="rounded-full text-xs">
                       {folder.categoryName}
                     </Badge>
                   )}
                   {(folder.childFolderCount ?? 0) > 0 && (
-                    <Badge
-                      variant="secondary"
-                      className="rounded-full text-[10px]"
-                    >
+                    <Badge variant="secondary" className="rounded-full text-xs">
                       {folder.childFolderCount} folders
                     </Badge>
                   )}
-                  <Badge variant="outline" className="rounded-full text-[10px]">
+                  <Badge variant="outline" className="rounded-full text-xs">
                     {folder.paperCount} sets
                   </Badge>
                 </div>

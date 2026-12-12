@@ -25,6 +25,18 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --color-overlay: var(--overlay);
+  --color-brand-google-blue: var(--brand-google-blue);
+  --color-brand-google-red: var(--brand-google-red);
+  --color-brand-google-yellow: var(--brand-google-yellow);
+  --color-brand-google-green: var(--brand-google-green);
+
+  --shadow-xs: 0 1px 3px var(--shadow-color);
+  --shadow-sm: 0 2px 8px var(--shadow-color);
+  --shadow-md: 0 4px 16px var(--shadow-color);
+  --shadow-lg: 0 8px 24px var(--shadow-color);
+  --shadow-xl: 0 12px 40px var(--shadow-color);
   --color-success: var(--success);
   --color-success-subtle: var(--success-subtle);
   --color-warning: var(--warning);
@@ -41,64 +53,10 @@
   --radius-3xl: calc(var(--radius) * 2.2);
 }
 
-/* Study palette: warm paper by day, layered charcoal by night, and quiet teal.
-   Keep status colors semantic so exam and review states work in both modes. */
+/* One semantic color system for the public site, learning workspace and admin.
+   Change these values to retheme the entire product, including portaled UI. */
 :root {
   color-scheme: light;
-  --background: #f4f5f0;
-  --foreground: #293936;
-  --card: #fafbf7;
-  --card-foreground: #293936;
-  --popover: #fafbf7;
-  --popover-foreground: #293936;
-  --primary: #28685f;
-  --primary-foreground: #f7fbf8;
-  --secondary: #e8ede5;
-  --secondary-foreground: #354c43;
-  --muted: #e8ede5;
-  --muted-foreground: #596b65;
-  --accent: #e0ece5;
-  --accent-foreground: #245a50;
-  --destructive: #ae4441;
-  --success: #386c44;
-  --success-subtle: #e5eee2;
-  --warning: #855e26;
-  --warning-subtle: #f4ecd9;
-  --border: #d5ddd5;
-  --input: #7b8d83;
-  --ring: #28685f;
-  --radius: 0.75rem;
-}
-
-.dark {
-  color-scheme: dark;
-  --background: #151b1e;
-  --foreground: #e0e7e5;
-  --card: #202a2c;
-  --card-foreground: #e0e7e5;
-  --popover: #283438;
-  --popover-foreground: #e0e7e5;
-  --primary: #91c9bd;
-  --primary-foreground: #153b33;
-  --secondary: #2c383b;
-  --secondary-foreground: #cddbd8;
-  --muted: #2c383b;
-  --muted-foreground: #adbcba;
-  --accent: #29453f;
-  --accent-foreground: #c3e7db;
-  --destructive: #eeaaa2;
-  --success: #aed0a0;
-  --success-subtle: #2b3b2d;
-  --warning: #e0c28c;
-  --warning-subtle: #40392c;
-  --border: #455759;
-  --input: #809592;
-  --ring: #91c9bd;
-}
-
-/* Google-inspired surface and action roles, scoped to the landing header/hero. */
-.landing-theme {
-  color: var(--foreground);
   --background: #f0f4f9;
   --foreground: #1f1f1f;
   --card: #ffffff;
@@ -113,6 +71,8 @@
   --muted-foreground: #444746;
   --accent: #d3e3fd;
   --accent-foreground: #0842a0;
+  --destructive: #b3261e;
+  --destructive-subtle: #f9dedc;
   --border: #d5dbe3;
   --input: #747775;
   --ring: #0b57d0;
@@ -120,9 +80,17 @@
   --success-subtle: #c4eed0;
   --warning: #713f00;
   --warning-subtle: #ffeed2;
+  --overlay: #000000;
+  --shadow-color: #1f1f1f14;
+  --brand-google-blue: #4285f4;
+  --brand-google-red: #ea4335;
+  --brand-google-yellow: #fbbc05;
+  --brand-google-green: #34a853;
+  --radius: 0.875rem;
 }
 
-.dark .landing-theme {
+.dark {
+  color-scheme: dark;
   --background: #131314;
   --foreground: #e3e3e3;
   --card: #1e1f20;
@@ -137,6 +105,8 @@
   --muted-foreground: #c4c7c5;
   --accent: #0842a0;
   --accent-foreground: #d3e3fd;
+  --destructive: #f2b8b5;
+  --destructive-subtle: #601410;
   --border: #444746;
   --input: #8e918f;
   --ring: #a8c7fa;
@@ -144,6 +114,7 @@
   --success-subtle: #0f3920;
   --warning: #ffdfa6;
   --warning-subtle: #493416;
+  --shadow-color: #00000033;
 }
 
 /* Room for Bengali vowel marks and conjuncts without stretching UI controls. */

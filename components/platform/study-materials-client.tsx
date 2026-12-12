@@ -13,6 +13,7 @@ import type {
   VideoLesson,
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
+import { PageHeader } from "@/components/ui/page-header"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
@@ -161,18 +162,13 @@ export function StudyMaterialsClient() {
     )
 
     return (
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="space-y-1">
-            <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-              {selectedSubject.name}{" "}
-              <span className="text-muted-foreground">— Chapters &amp; Notes</span>
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {selectedSubject.topics.length} structured chapters ·{" "}
-              {selectedSubject.avgMastery}% overall completion
-            </p>
-          </div>
+          <PageHeader
+            eyebrow="Chapters & notes"
+            title={selectedSubject.name}
+            description={`${selectedSubject.topics.length} chapters to explore · ${selectedSubject.avgMastery}% overall completion`}
+          />
 
           <Button
             type="button"
@@ -197,41 +193,54 @@ export function StudyMaterialsClient() {
             )
 
             return (
-              <Card key={topic.id} className="flex flex-col justify-between rounded-3xl">
-                <CardHeader className="space-y-3">
+              <Card
+                key={topic.id}
+                className="flex flex-col justify-between rounded-3xl"
+              >
+                <CardHeader className="flex flex-col gap-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-secondary text-foreground">
                         <Layers className="h-4 w-4" />
                       </span>
                       <div>
-                        <CardTitle className="text-base font-semibold">
+                        <CardTitle className="text-base font-medium">
                           {topic.name}
                         </CardTitle>
-                        <CardDescription className="text-xs">
+                        <CardDescription className="text-sm">
                           Chapter {topic.order} · {mastery}% mastered
                         </CardDescription>
                       </div>
                     </div>
-                    <Badge variant="outline" className="rounded-full font-mono text-xs">
+                    <Badge
+                      variant="outline"
+                      className="rounded-full font-mono text-xs"
+                    >
                       {mastery}%
                     </Badge>
                   </div>
 
-                  <p className="text-sm leading-relaxed text-muted-foreground">
+                  <p className="text-sm study-copy text-muted-foreground">
                     {topic.description}
                   </p>
 
-                  <Progress value={mastery} label={`${topic.name} completion`} />
+                  <Progress
+                    value={mastery}
+                    label={`${topic.name} completion`}
+                  />
                 </CardHeader>
 
-                <CardContent className="space-y-4">
+                <CardContent className="flex flex-col gap-4">
                   {prereqs.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <GitBranch className="h-3.5 w-3.5" />
                       <span>Prerequisite:</span>
                       {prereqs.map((name) => (
-                        <Badge key={name} variant="secondary" className="rounded-full">
+                        <Badge
+                          key={name}
+                          variant="secondary"
+                          className="rounded-full"
+                        >
                           {name}
                         </Badge>
                       ))}
@@ -239,7 +248,7 @@ export function StudyMaterialsClient() {
                   )}
 
                   {topicVideos.length > 0 && (
-                    <div className="space-y-1.5 rounded-2xl border border-border bg-secondary/40 p-3">
+                    <div className="flex flex-col gap-1.5 rounded-2xl border border-border bg-secondary/40 p-3">
                       {topicVideos.map((vid) => (
                         <div
                           key={vid.id}
@@ -291,7 +300,7 @@ export function StudyMaterialsClient() {
                   key={cg.id}
                   className="rounded-2xl border border-border bg-secondary/40 p-4"
                 >
-                  <p className="text-sm font-semibold text-foreground">
+                  <p className="text-sm font-medium text-foreground">
                     {cg.title}
                   </p>
                   <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
@@ -307,7 +316,12 @@ export function StudyMaterialsClient() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Study materials"
+        title="Make every topic a little clearer."
+        description="Explore subjects, follow chapters, and keep useful notes close to your practice."
+      />
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="relative flex w-full max-w-md items-center gap-2">
           <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -319,7 +333,10 @@ export function StudyMaterialsClient() {
             className="h-11 rounded-full pl-11"
           />
         </div>
-        <Badge variant="secondary" className="w-fit rounded-full px-3.5 py-1.5 text-xs">
+        <Badge
+          variant="secondary"
+          className="w-fit rounded-full px-3.5 py-1.5 text-xs"
+        >
           {subjects.length} Subjects · {data.topics.length} Chapters
         </Badge>
       </div>
@@ -346,22 +363,23 @@ export function StudyMaterialsClient() {
               key={subject.id}
               type="button"
               onClick={() => setSelectedSubjectId(subject.id)}
-              className="group flex flex-col justify-between rounded-3xl border border-border/80 bg-card p-6 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/25 hover:shadow-md"
+              className="group flex flex-col justify-between rounded-3xl border border-border/80 bg-card p-6 text-left shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-sm"
             >
-              <div className="space-y-4">
+              <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                   <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
                     <BookOpen className="h-5 w-5" />
                   </span>
                   {subject.videoCount > 0 && (
-                    <Badge variant="outline" className="rounded-full text-[11px]">
-                      {subject.videoCount} Video{subject.videoCount > 1 ? "s" : ""}
+                    <Badge variant="outline" className="rounded-full text-xs">
+                      {subject.videoCount} Video
+                      {subject.videoCount > 1 ? "s" : ""}
                     </Badge>
                   )}
                 </div>
 
                 <div>
-                  <h2 className="text-base font-semibold tracking-tight text-foreground">
+                  <h2 className="text-base font-medium tracking-tight text-foreground">
                     {subject.name}
                   </h2>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -372,7 +390,7 @@ export function StudyMaterialsClient() {
                 </div>
               </div>
 
-              <div className="mt-6 space-y-2">
+              <div className="mt-6 flex flex-col gap-2">
                 <Progress
                   value={subject.avgMastery}
                   label={`${subject.name} progress`}

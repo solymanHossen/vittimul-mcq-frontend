@@ -17,10 +17,6 @@ const fontMono = Geist_Mono({
 })
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f5f0" },
-    { media: "(prefers-color-scheme: dark)", color: "#151b1e" },
-  ],
   width: "device-width",
   initialScale: 1,
 }

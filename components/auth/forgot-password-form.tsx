@@ -71,18 +71,26 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader className="text-center">
-        <CardTitle className="text-2xl font-semibold tracking-tight">
+    <Card className="w-full gap-7 rounded-none border-0 bg-transparent p-0 shadow-none">
+      <CardHeader className="gap-3 p-0 text-left">
+        <CardTitle
+          role="heading"
+          aria-level={1}
+          className="text-3xl font-normal tracking-tight sm:text-4xl"
+        >
           Reset your password
         </CardTitle>
-        <CardDescription>
+        <CardDescription className="text-base leading-relaxed">
           Enter your registered email address to receive a recovery link.
         </CardDescription>
       </CardHeader>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
-        <CardContent className="space-y-5">
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        className="flex flex-col gap-6"
+      >
+        <CardContent className="flex flex-col gap-5 p-0">
           {serverError && (
             <Alert variant="destructive" role="alert">
               <AlertDescription>{serverError}</AlertDescription>
@@ -90,9 +98,9 @@ export function ForgotPasswordForm() {
           )}
 
           {successMessage && (
-            <Alert className="border-border bg-secondary text-foreground">
-              <CheckCircle2 className="h-4 w-4" />
-              <AlertDescription className="space-y-1 text-sm font-medium">
+            <Alert className="border-border bg-success-subtle text-success">
+              <CheckCircle2 className="size-4" />
+              <AlertDescription className="flex flex-col gap-1 text-sm font-medium">
                 <p>{successMessage}</p>
                 {devResetUrl && (
                   <p>
@@ -108,18 +116,18 @@ export function ForgotPasswordForm() {
             </Alert>
           )}
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="email" className="text-sm font-medium">
               Registered Email
             </Label>
             <div className="relative">
-              <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Mail className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="email"
                 type="email"
                 placeholder="aspirant@example.com"
                 autoComplete="email"
-                className="pl-10"
+                className="h-13 pl-11 text-base"
                 aria-invalid={Boolean(errors.email)}
                 {...register("email")}
               />
@@ -132,11 +140,11 @@ export function ForgotPasswordForm() {
           </div>
         </CardContent>
 
-        <CardFooter className="flex-col gap-4 pt-6">
+        <CardFooter className="flex-col items-stretch gap-4 border-0 bg-transparent p-0">
           <Button
             type="submit"
             size="lg"
-            className="w-full"
+            className="w-full px-3 text-sm sm:px-6 sm:text-base"
             disabled={isSubmitting}
           >
             {isSubmitting ? "Sending Link..." : "Send Password Reset Link"}
@@ -146,7 +154,7 @@ export function ForgotPasswordForm() {
             href="/login"
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="size-4" />
             Back to Sign In
           </Link>
         </CardFooter>

@@ -159,7 +159,7 @@ export function Navbar() {
   }
 
   return (
-    <header className="landing-theme sticky top-0 z-50 w-full bg-background">
+    <header className="sticky top-0 z-50 w-full bg-background">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
@@ -310,7 +310,7 @@ export function Navbar() {
             </SheetTrigger>
             <SheetContent
               side="right"
-              className="landing-theme flex w-[88%] flex-col gap-0 rounded-l-3xl p-0 sm:max-w-sm"
+              className="flex w-[88%] flex-col gap-0 rounded-l-3xl p-0 sm:max-w-sm"
             >
               <SheetHeader className="px-6 pt-7 pb-5">
                 <SheetTitle className="text-xl font-medium">

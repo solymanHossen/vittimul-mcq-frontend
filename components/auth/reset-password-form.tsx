@@ -6,10 +6,7 @@ import Link from "next/link"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import api, { ApiError } from "@/lib/api"
-import {
-  resetPasswordSchema,
-  type ResetPasswordInput,
-} from "@/lib/validators"
+import { resetPasswordSchema, type ResetPasswordInput } from "@/lib/validators"
 import { PasswordStrength } from "./password-strength"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -57,20 +54,24 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 
   if (!token) {
     return (
-      <Card className="w-full max-w-md text-center">
-        <CardHeader>
-          <CardTitle className="text-xl font-semibold text-destructive">
+      <Card className="w-full gap-7 rounded-none border-0 bg-transparent p-0 text-left shadow-none">
+        <CardHeader className="gap-3 p-0">
+          <CardTitle
+            role="heading"
+            aria-level={1}
+            className="text-xl font-semibold text-destructive"
+          >
             Invalid Reset Link
           </CardTitle>
-          <CardDescription>
+          <CardDescription className="text-base leading-relaxed">
             No valid reset token was detected in your URL. Please request a new
             password reset link.
           </CardDescription>
         </CardHeader>
-        <CardFooter className="justify-center pt-6">
-          <Link href="/forgot-password">
-            <Button size="lg">Request New Link</Button>
-          </Link>
+        <CardFooter className="justify-start border-0 bg-transparent p-0">
+          <Button asChild size="lg">
+            <Link href="/forgot-password">Request New Link</Link>
+          </Button>
         </CardFooter>
       </Card>
     )
@@ -94,51 +95,59 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   }
 
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader className="text-center">
-        <CardTitle className="text-2xl font-semibold tracking-tight">
+    <Card className="w-full gap-7 rounded-none border-0 bg-transparent p-0 shadow-none">
+      <CardHeader className="gap-3 p-0 text-left">
+        <CardTitle
+          role="heading"
+          aria-level={1}
+          className="text-3xl font-normal tracking-tight sm:text-4xl"
+        >
           Set new password
         </CardTitle>
-        <CardDescription>
+        <CardDescription className="text-base leading-relaxed">
           Enter your new password below.
         </CardDescription>
       </CardHeader>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        className="flex flex-col gap-6"
+      >
         <input type="hidden" {...register("token")} />
 
-        <CardContent className="space-y-5">
+        <CardContent className="flex flex-col gap-5 p-0">
           {serverError && (
             <Alert variant="destructive" role="alert">
               <AlertDescription>{serverError}</AlertDescription>
             </Alert>
           )}
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="password" className="text-sm font-medium">
               New Password
             </Label>
             <div className="relative">
-              <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Lock className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="password"
                 type={showPassword ? "text" : "password"}
                 placeholder="Min 8 characters"
                 autoComplete="new-password"
-                className="pr-10 pl-10"
+                className="h-13 pr-12 pl-11 text-base"
                 aria-invalid={Boolean(errors.password)}
                 {...register("password")}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute top-1/2 right-3.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute top-1/2 right-2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? (
-                  <EyeOff className="h-4 w-4" />
+                  <EyeOff className="size-4" />
                 ) : (
-                  <Eye className="h-4 w-4" />
+                  <Eye className="size-4" />
                 )}
               </button>
             </div>
@@ -151,18 +160,18 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             <PasswordStrength password={passwordValue} />
           </div>
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="confirmPassword" className="text-sm font-medium">
               Confirm New Password
             </Label>
             <div className="relative">
-              <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Lock className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="confirmPassword"
                 type={showPassword ? "text" : "password"}
                 placeholder="Confirm password"
                 autoComplete="new-password"
-                className="pl-10"
+                className="h-13 pl-11 text-base"
                 aria-invalid={Boolean(errors.confirmPassword)}
                 {...register("confirmPassword")}
               />
@@ -175,11 +184,11 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           </div>
         </CardContent>
 
-        <CardFooter className="flex-col gap-4 pt-6">
+        <CardFooter className="flex-col items-stretch gap-4 border-0 bg-transparent p-0">
           <Button
             type="submit"
             size="lg"
-            className="w-full"
+            className="w-full px-3 text-sm sm:px-6 sm:text-base"
             disabled={isSubmitting}
           >
             {isSubmitting ? "Updating Password..." : "Save & Set New Password"}
@@ -189,7 +198,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             href="/login"
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="size-4" />
             Back to Sign In
           </Link>
         </CardFooter>

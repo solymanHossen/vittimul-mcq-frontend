@@ -19,18 +19,13 @@ export function StatCard({
   className,
 }: StatCardProps) {
   return (
-    <div
-      className={cn(
-        "rounded-3xl border border-border bg-card p-6 transition-colors hover:bg-muted/40",
-        className
-      )}
-    >
+    <div className={cn("min-w-0 rounded-3xl bg-card p-6 sm:p-7", className)}>
       <div className="flex items-start justify-between gap-3">
-        <div className="space-y-2">
+        <div className="flex min-w-0 flex-col gap-3">
           <p className="text-sm font-medium text-muted-foreground">{label}</p>
           <p
             className={cn(
-              "text-3xl font-semibold tracking-tight",
+              "text-3xl font-normal tracking-tight wrap-anywhere tabular-nums sm:text-4xl",
               {
                 default: "text-foreground",
                 primary: "text-primary",
@@ -44,7 +39,7 @@ export function StatCard({
           </p>
         </div>
         {icon && (
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
             {icon}
           </div>
         )}
