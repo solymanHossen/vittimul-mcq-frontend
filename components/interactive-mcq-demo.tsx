@@ -1,247 +1,284 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import {
+  ArrowRight,
+  CheckCircle2,
+  CircleHelp,
+  RotateCcw,
+  Timer,
+  Trophy,
+  XCircle,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
   CardDescription,
+  CardFooter,
 } from "@/components/ui/card"
-import { CheckCircle2, XCircle, Timer, Award, RotateCcw } from "lucide-react"
+import { FieldSet, FieldLegend } from "@/components/ui/field"
+import { Separator } from "@/components/ui/separator"
+import { cn } from "@/lib/utils"
 
-interface Question {
-  id: number
-  question: string
-  category: string
-  options: string[]
-  correctAnswer: number
-  explanation: string
-}
-
-const sampleQuestions: Question[] = [
+const sampleQuestions = [
   {
-    id: 1,
-    category: "BCS Preliminary • Bangladesh Affairs",
+    category: "গণিত · শতকরা",
     question:
-      "Which constitutional amendment of Bangladesh reinstated the secularism principle in the Constitution?",
+      "একটি পণ্যের দাম ২০% বাড়িয়ে আবার ২০% কমানো হলো। শুরুর তুলনায় দাম কতটা বদলাবে?",
+    options: ["একই থাকবে", "৪% কমবে", "৪% বাড়বে", "২% কমবে"],
+    correctAnswer: 1,
+    explanation:
+      "শুরুতে দাম ১০০ টাকা ধরলে, ২০% বাড়ানোর পর হয় ১২০ টাকা। এরপর ১২০ টাকার ২০% বা ২৪ টাকা কমালে দাম হয় ৯৬ টাকা। অর্থাৎ শুরুর তুলনায় ৪% কম।",
+  },
+  {
+    category: "বাংলা · সাহিত্য",
+    question: "‘গীতাঞ্জলি’ কাব্যগ্রন্থের রচয়িতা কে?",
     options: [
-      "12th Amendment",
-      "14th Amendment",
-      "15th Amendment",
-      "16th Amendment",
+      "কাজী নজরুল ইসলাম",
+      "জীবনানন্দ দাশ",
+      "রবীন্দ্রনাথ ঠাকুর",
+      "জসীমউদ্‌দীন",
     ],
     correctAnswer: 2,
     explanation:
-      "The 15th Amendment Act (passed in June 2011) restored the four fundamental state principles of 1972: Nationalism, Socialism, Democracy, and Secularism.",
+      "‘গীতাঞ্জলি’ রবীন্দ্রনাথ ঠাকুরের কাব্যগ্রন্থ। তাঁর নিজের করা ইংরেজি অনুবাদ ‘Gitanjali: Song Offerings’ নামেও পরিচিত।",
   },
   {
-    id: 2,
-    category: "Bank Recruitment • Quantitative Aptitude",
-    question:
-      "If the price of an article is increased by 20% and then decreased by 20%, what is the net percentage change in price?",
-    options: ["No change (0%)", "4% decrease", "4% increase", "2% decrease"],
-    correctAnswer: 1,
-    explanation:
-      "Using the successive change formula: (+20) + (-20) + (20 × -20)/100 = -4%. Therefore, there is a net 4% decrease.",
-  },
-  {
-    id: 3,
-    category: "English Grammar • BCS & NTRCA",
-    question: "Choose the correct passive form of: 'Who taught you English?'",
-    options: [
-      "By whom were you taught English?",
-      "Who was taught English by you?",
-      "By whom you were taught English?",
-      "Whom were you taught English by?",
-    ],
+    category: "ICT · সংখ্যা পদ্ধতি",
+    question: "বাইনারি সংখ্যা পদ্ধতিতে কোন দুটি অঙ্ক ব্যবহার করা হয়?",
+    options: ["০ ও ১", "১ ও ২", "০ ও ৯", "২ ও ৮"],
     correctAnswer: 0,
     explanation:
-      "Interrogative sentences starting with 'Who' transform to 'By whom' + auxiliary verb ('were') + subject ('you') + past participle ('taught') + object ('English').",
+      "বাইনারি হলো ২ ভিত্তিক সংখ্যা পদ্ধতি। এখানে শুধু ০ ও ১ অঙ্ক ব্যবহার করে সংখ্যা প্রকাশ করা হয়। কম্পিউটারে তথ্য প্রকাশের ভিত্তিও এই দুই অবস্থা।",
   },
 ]
+
+const bn = new Intl.NumberFormat("bn-BD", { maximumFractionDigits: 2 })
 
 export function InteractiveMcqDemo() {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [selectedOption, setSelectedOption] = useState<number | null>(null)
-  const [isSubmitted, setIsSubmitted] = useState(false)
+  const [answered, setAnswered] = useState(false)
   const [score, setScore] = useState(0)
   const [secondsLeft, setSecondsLeft] = useState(45)
-
+  const [started, setStarted] = useState(false)
+  const [completed, setCompleted] = useState(false)
   const q = sampleQuestions[currentIndex]!
+  const timedOut = secondsLeft === 0
+  const isSubmitted = answered || timedOut
 
   useEffect(() => {
-    if (isSubmitted || secondsLeft <= 0) return
-    const timer = setInterval(() => {
-      setSecondsLeft((prev) => Math.max(0, prev - 1))
-    }, 1000)
+    if (!started || isSubmitted) return
+    const timer = setInterval(
+      () => setSecondsLeft((prev) => Math.max(0, prev - 1)),
+      1000
+    )
     return () => clearInterval(timer)
-  }, [isSubmitted, secondsLeft])
+  }, [started, isSubmitted])
 
-  const handleSelect = (idx: number) => {
-    if (isSubmitted) return
-    setSelectedOption(idx)
-  }
-
-  const handleSubmit = () => {
+  function handleSubmit() {
     if (selectedOption === null || isSubmitted) return
-    setIsSubmitted(true)
-    if (selectedOption === q.correctAnswer) {
-      setScore((prev) => prev + 1)
-    } else {
-      setScore((prev) => prev - 0.25)
+    setAnswered(true)
+    setScore((prev) => prev + (selectedOption === q.correctAnswer ? 1 : -0.25))
+  }
+
+  function handleNext() {
+    if (currentIndex === sampleQuestions.length - 1) {
+      setCompleted(true)
+      return
     }
-  }
-
-  const handleNext = () => {
-    const nextIdx = (currentIndex + 1) % sampleQuestions.length
-    setCurrentIndex(nextIdx)
+    setCurrentIndex((prev) => prev + 1)
     setSelectedOption(null)
-    setIsSubmitted(false)
+    setAnswered(false)
     setSecondsLeft(45)
+    setStarted(false)
   }
 
-  const handleReset = () => {
+  function handleReset() {
     setCurrentIndex(0)
     setSelectedOption(null)
-    setIsSubmitted(false)
+    setAnswered(false)
     setScore(0)
     setSecondsLeft(45)
+    setStarted(false)
+    setCompleted(false)
   }
 
+  if (completed)
+    return (
+      <Card lang="bn" className="mx-auto w-full max-w-3xl rounded-3xl">
+        <CardHeader className="justify-items-center gap-4 text-center">
+          <Trophy className="size-10 text-primary" aria-hidden="true" />
+          <Badge variant="secondary">নমুনা অনুশীলন শেষ</Badge>
+          <CardTitle role="heading" aria-level={3}>
+            ছোট অনুশীলন, শেখার নতুন শুরু।
+          </CardTitle>
+          <CardDescription>
+            আপনার স্কোর {bn.format(score)} / {bn.format(sampleQuestions.length)}।
+            আরও বিষয় নিয়ে অনুশীলন করতে নিজের অ্যাকাউন্ট তৈরি করুন।
+          </CardDescription>
+        </CardHeader>
+        <CardFooter className="flex-wrap justify-center gap-3">
+          <Button variant="outline" onClick={handleReset}>
+            <RotateCcw data-icon="inline-start" />
+            আবার চেষ্টা করুন
+          </Button>
+          <Button asChild>
+            <Link href="/register">
+              শেখা শুরু করুন
+              <ArrowRight data-icon="inline-end" />
+            </Link>
+          </Button>
+        </CardFooter>
+      </Card>
+    )
+
   return (
-    <Card className="mx-auto w-full max-w-3xl gap-0 py-0">
-      {/* Flush Top Exam Status Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-secondary/50 px-6 py-4 text-sm sm:px-7">
-        <div className="flex items-center gap-2.5 font-medium text-foreground">
-          <span className="h-2 w-2 rounded-full bg-foreground" />
-          <span>
-            Question {currentIndex + 1} of {sampleQuestions.length}
+    <Card lang="bn" className="mx-auto w-full max-w-3xl gap-0 rounded-3xl py-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-muted/40 px-5 py-4 sm:px-7">
+        <Badge variant="secondary">
+          প্রশ্ন {bn.format(currentIndex + 1)} /{" "}
+          {bn.format(sampleQuestions.length)}
+        </Badge>
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 tabular-nums",
+              secondsLeft < 10 ? "text-destructive" : "text-muted-foreground"
+            )}
+          >
+            <Timer className="size-4" aria-hidden="true" />
+            {timedOut ? "সময় শেষ" : `${bn.format(secondsLeft)} সেকেন্ড`}
           </span>
-        </div>
-        <div className="flex items-center gap-5">
-          <div className="flex items-center gap-1.5 font-mono text-sm">
-            <Timer
-              className={`h-4 w-4 ${secondsLeft < 10 ? "text-destructive" : "text-muted-foreground"}`}
-            />
-            <span
-              className={
-                secondsLeft < 10
-                  ? "font-semibold text-destructive"
-                  : "font-semibold text-foreground"
-              }
-            >
-              00:{secondsLeft < 10 ? `0${secondsLeft}` : secondsLeft}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 font-semibold text-foreground">
-            <Award className="h-4 w-4 text-muted-foreground" />
-            <span>Score: {score.toFixed(2)}</span>
-          </div>
+          <span className="text-foreground">স্কোর {bn.format(score)}</span>
         </div>
       </div>
-
-      <CardHeader className="px-6 pt-6 pb-4 sm:px-7">
-        <Badge variant="secondary" className="w-fit">
-          {q.category}
-        </Badge>
-        <CardTitle className="pt-2 text-2xl study-copy font-semibold tracking-normal text-foreground sm:text-3xl">
+      <Separator />
+      <CardHeader className="gap-3 px-5 pt-6 pb-5 sm:px-7 sm:pt-7">
+        <p className="text-sm font-medium text-primary">{q.category}</p>
+        <CardTitle
+          role="heading"
+          aria-level={3}
+          id="demo-question"
+          className="text-xl leading-relaxed sm:text-2xl"
+        >
           {q.question}
         </CardTitle>
         <CardDescription>
-          Negative marking: -0.25 for incorrect answers. Select the single best
-          answer.
+          সঠিক উত্তরে ১, ভুল উত্তরে −০.২৫। প্রথম উত্তর বাছাই করলে সময় গণনা শুরু হবে।
         </CardDescription>
       </CardHeader>
-
-      <CardContent className="space-y-5 px-6 pb-7 sm:px-7">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {q.options.map((option, idx) => {
-            const letter = String.fromCharCode(65 + idx)
-            const isChosen = selectedOption === idx
-            const isCorrect = idx === q.correctAnswer
-
-            let optionClasses =
-              "relative flex items-center gap-3 rounded-2xl border p-4 text-left text-sm font-medium transition-colors cursor-pointer select-none"
-
-            if (!isSubmitted) {
-              if (isChosen) {
-                optionClasses +=
-                  " border-primary bg-accent text-accent-foreground"
-              } else {
-                optionClasses +=
-                  " border-border bg-background hover:bg-secondary/50"
-              }
-            } else {
-              if (isCorrect) {
-                optionClasses +=
-                  " border-success/50 bg-success-subtle font-semibold text-success"
-              } else if (isChosen && !isCorrect) {
-                optionClasses +=
-                  " border-destructive bg-destructive/10 text-destructive line-through"
-              } else {
-                optionClasses += " border-border opacity-45"
-              }
-            }
-
-            return (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handleSelect(idx)}
-                disabled={isSubmitted}
-                className={optionClasses}
-              >
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
-                    isSubmitted && isChosen && !isCorrect
-                      ? "bg-destructive/10 text-destructive"
-                      : isChosen || (isSubmitted && isCorrect)
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-secondary text-secondary-foreground"
-                  }`}
+      <CardContent className="flex flex-col gap-5 px-5 pb-6 sm:px-7 sm:pb-7">
+        <FieldSet disabled={isSubmitted} aria-labelledby="demo-question">
+          <FieldLegend className="sr-only">একটি উত্তর বেছে নিন</FieldLegend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {q.options.map((option, idx) => {
+              const isChosen = selectedOption === idx
+              const isCorrect = idx === q.correctAnswer
+              return (
+                <label
+                  key={option}
+                  className={cn(
+                    "relative flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border p-4 text-base leading-relaxed transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/40",
+                    !isSubmitted &&
+                      (isChosen
+                        ? "border-primary bg-accent text-accent-foreground"
+                        : "border-border bg-background hover:bg-accent/50"),
+                    isSubmitted &&
+                      (isCorrect
+                        ? "border-success/50 bg-success-subtle text-success"
+                        : isChosen
+                          ? "border-destructive/50 bg-destructive-subtle text-destructive"
+                          : "border-border text-muted-foreground"),
+                    isSubmitted && "cursor-default"
+                  )}
                 >
-                  {letter}
-                </span>
-                <span className="flex-1 text-base study-copy">{option}</span>
-                {isSubmitted && isCorrect && (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
-                )}
-                {isSubmitted && isChosen && !isCorrect && (
-                  <XCircle className="h-4 w-4 shrink-0 text-destructive" />
-                )}
-              </button>
-            )
-          })}
-        </div>
-
-        {isSubmitted && (
-          <div className="rounded-2xl border border-border bg-secondary/50 p-5 text-base study-copy">
-            <p className="font-semibold text-foreground">Explanation</p>
-            <p className="mt-1 text-muted-foreground">{q.explanation}</p>
+                  <input
+                    className="sr-only"
+                    type="radio"
+                    name="demo-answer"
+                    value={idx}
+                    checked={isChosen}
+                    onChange={() => {
+                      setSelectedOption(idx)
+                      setStarted(true)
+                    }}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "flex size-8 shrink-0 items-center justify-center rounded-full text-sm",
+                      isChosen
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-muted-foreground"
+                    )}
+                  >
+                    {["ক", "খ", "গ", "ঘ"][idx]}
+                  </span>
+                  <span className="flex-1">{option}</span>
+                  {isSubmitted && isCorrect && (
+                    <>
+                      <CheckCircle2
+                        className="size-5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="sr-only">সঠিক উত্তর</span>
+                    </>
+                  )}
+                  {isSubmitted && isChosen && !isCorrect && (
+                    <>
+                      <XCircle className="size-5 shrink-0" aria-hidden="true" />
+                      <span className="sr-only">আপনার উত্তরটি ভুল</span>
+                    </>
+                  )}
+                </label>
+              )
+            })}
           </div>
+        </FieldSet>
+        {isSubmitted && (
+          <Alert>
+            <CircleHelp aria-hidden="true" />
+            <AlertTitle>
+              {timedOut
+                ? "সময় শেষ—সমাধান দেখে নিন"
+                : selectedOption === q.correctAnswer
+                  ? "সঠিক! কারণটাও জেনে নিন"
+                  : "ভুল থেকেই নতুন শেখা"}
+            </AlertTitle>
+            <AlertDescription>
+              <p className="leading-loose">{q.explanation}</p>
+              {timedOut && <p>এই প্রশ্নের জন্য কোনো নম্বর যোগ বা বিয়োগ হয়নি।</p>}
+            </AlertDescription>
+          </Alert>
         )}
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+        <Separator />
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Button type="button" variant="ghost" size="sm" onClick={handleReset}>
-            <RotateCcw className="h-4 w-4" />
-            Restart
+            <RotateCcw data-icon="inline-start" />
+            নতুন করে শুরু
           </Button>
-
           {!isSubmitted ? (
             <Button
               type="button"
-              size="lg"
               onClick={handleSubmit}
               disabled={selectedOption === null}
             >
-              Submit Answer
+              উত্তর যাচাই করুন
+              <ArrowRight data-icon="inline-end" />
             </Button>
           ) : (
-            <Button type="button" size="lg" onClick={handleNext}>
-              Next Question &rarr;
+            <Button type="button" onClick={handleNext}>
+              {currentIndex === sampleQuestions.length - 1
+                ? "ফলাফল দেখুন"
+                : "পরের প্রশ্ন"}
+              <ArrowRight data-icon="inline-end" />
             </Button>
           )}
         </div>

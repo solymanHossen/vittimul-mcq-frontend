@@ -1,12 +1,14 @@
-# Landing page design
+# Home page design
 
-The hero and header are tailored to students arriving from [Vittimul | ভিত্তিমূল on YouTube](https://www.youtube.com/@Bhittimul). The channel describes concept-led learning in Bengali language and literature, ICT, mathematics and competitive exam preparation. The site continues that journey through MCQ practice, explanations, exams and progress tracking.
+Bhittimul is positioned as a broad Bengali learning and preparation platform: job exams, university/medical admission and subject-based learning. YouTube is an optional learning channel rather than the only route into the product. Homepage metadata reflects the broader identity without changing metadata for other routes.
 
-The Bengali headline reads “ক্লাসে শিখুন। নিজেকে যাচাই করুন।” The primary action opens the question bank so students can find questions related to their class. The secondary action opens the real YouTube channel in a new tab. A quieter exam action provides a direct route to assessment. The image card links to classes, MCQ practice and analytics; it does not claim a selected video or class-specific question collection exists.
+The hero reads “ভিত মজবুত হোক। লক্ষ্য কাছে আসুক।” Text stays on the left and the two-student photograph stays on the right from the medium breakpoint. Primary actions create an account and explore learning goals; a quiet demo link lets guests try MCQ practice before signing in. The image card links to materials, question practice and analytics.
 
-The header provides practice, exams, question bank, the YouTube channel, theme switching and account actions, with a mobile sheet. Header and hero use Tailwind’s standard `container mx-auto px-4 sm:px-6 lg:px-8`, matching the existing landing sections. The two-column hero starts at the medium breakpoint, with text left and photograph right. Small screens stack naturally.
+The complete page includes three learning paths, a question-bank and study-tool section, an interactive guest demo, three practical study steps, published live exams, the supporting YouTube channel, an FAQ, account actions and a full navigation footer. All copy uses Bengali with comfortable line height. No student counts, success guarantees, pricing promises or fabricated progress data are displayed.
 
-This revision uses Tailwind utilities and shadcn Button, Badge, Card and Sheet. It adds no CSS rules or hardcoded colors to `app/globals.css`. Semantic theme tokens drive the radial accent, surfaces, text, borders, buttons and dark mode.
+Every section, hero, header and footer uses Tailwind’s standard `container mx-auto px-4 sm:px-6 lg:px-8`. Styles use Tailwind utilities, existing semantic theme tokens and shadcn components. This revision makes no changes to `app/globals.css` and adds no raw component colors. Light/dark mode shares the existing global theme.
+
+Goal links point to existing exams, question bank and study-material routes. Specific question-bank entries use the supported `q` search parameter. Protected-page callbacks preserve the destination after sign-in. The exam widget retains real public API data and handles loading, unavailable schedules and empty schedules. The guest quiz begins its timer only after a choice, explains answers, stops repeated scoring and offers a three-question completion/reset flow.
 
 The fictional student photograph was created with the built-in imagegen tool and encoded as WebP. The original generated image is preserved. The project asset is `public/images/students-learning-together.webp` (1672 × 941, about 161 KiB). Next Image supplies responsive sizing and a blur placeholder.
 
@@ -16,4 +18,4 @@ Use case: photorealistic-natural. Asset type: wide website hero photograph for V
 
 ## Validation
 
-Review includes responsive container alignment, image loading and cropping, Bengali text, light/dark mode, mobile navigation, channel destinations and protected-page sign-in callbacks. TypeScript, lint, component tests and the production build are checked.
+Review covers 320px through 1920px, container alignment, image loading, Bengali headings, light/dark mode, mobile navigation, section links, quiz selection/explanation/completion/reset, FAQ interaction and authentication callbacks. Component tests include timing, scoring and completion behavior; TypeScript, lint and production build are checked.

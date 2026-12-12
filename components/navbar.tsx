@@ -16,30 +16,21 @@ import {
 } from "@/components/ui/sheet"
 import { SignOutButton } from "@/components/sign-out-button"
 import { cn } from "@/lib/utils"
-import {
-  BookOpen,
-  Sun,
-  Moon,
-  LayoutDashboard,
-  Menu,
-  CirclePlay,
-} from "lucide-react"
-import { SITE_CHANNEL } from "@/lib/site"
+import { BookOpen, Sun, Moon, LayoutDashboard, Menu } from "lucide-react"
 
 interface NavLink {
   label: string
   href: string
-  external?: boolean
 }
 
 const NAV_LINKS: NavLink[] = [
-  { label: "অনুশীলন", href: "/quick-practice" },
+  { label: "শেখার পথ", href: "/#categories" },
+  { label: "পড়াশোনা", href: "/study-materials" },
   { label: "পরীক্ষা", href: "/exams" },
   { label: "প্রশ্নব্যাংক", href: "/question-bank" },
   {
-    label: "YouTube ক্লাস",
-    href: SITE_CHANNEL.href,
-    external: true,
+    label: "অনুশীলন",
+    href: "/quick-practice",
   },
 ]
 
@@ -68,8 +59,7 @@ export function Navbar() {
 
   const isAuthenticated = status === "authenticated" && Boolean(user)
   const isLinkActive = (link: NavLink) =>
-    !link.external &&
-    (pathname === link.href || pathname.startsWith(`${link.href}/`))
+    pathname === link.href || pathname.startsWith(`${link.href}/`)
 
   const [mobileOpen, setMobileOpen] = React.useState(false)
 
@@ -87,7 +77,7 @@ export function Navbar() {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-4 focus:rounded-full focus:bg-primary focus:px-5 focus:py-3 focus:text-primary-foreground"
       >
-        Skip to content
+        মূল কনটেন্টে যান
       </a>
       <div className="container mx-auto flex h-20 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <Link
@@ -116,8 +106,6 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
-                target={link.external ? "_blank" : undefined}
-                rel={link.external ? "noopener noreferrer" : undefined}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-2 rounded-full px-3 py-2.5 text-[15px] font-medium transition-colors",
@@ -126,9 +114,6 @@ export function Navbar() {
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
-                {link.external && (
-                  <CirclePlay className="size-4" aria-hidden="true" />
-                )}
                 {link.label}
               </Link>
             )
@@ -145,7 +130,7 @@ export function Navbar() {
                 onClick={() =>
                   setTheme(resolvedTheme === "dark" ? "light" : "dark")
                 }
-                title="Toggle theme (or press D)"
+                title="থিম পরিবর্তন করুন"
                 aria-label="Toggle theme"
               >
                 {resolvedTheme === "dark" ? (
@@ -206,6 +191,7 @@ export function Navbar() {
               </Button>
             </SheetTrigger>
             <SheetContent
+              lang="bn"
               side="right"
               className="flex w-[88%] flex-col gap-0 rounded-l-3xl p-0 sm:max-w-sm"
             >
@@ -222,8 +208,6 @@ export function Navbar() {
                   <Link
                     key={link.href}
                     href={link.href}
-                    target={link.external ? "_blank" : undefined}
-                    rel={link.external ? "noopener noreferrer" : undefined}
                     onClick={() => setMobileOpen(false)}
                     aria-current={isLinkActive(link) ? "page" : undefined}
                     className={cn(
@@ -233,9 +217,6 @@ export function Navbar() {
                         : "text-muted-foreground hover:bg-muted"
                     )}
                   >
-                    {link.external && (
-                      <CirclePlay className="size-4" aria-hidden="true" />
-                    )}
                     {link.label}
                   </Link>
                 ))}
