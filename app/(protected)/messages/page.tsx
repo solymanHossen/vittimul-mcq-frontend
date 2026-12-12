@@ -9,14 +9,6 @@ export default async function MessagesPage() {
 
   return (
     <WorkspaceShell user={session.user}>
-      <div className="space-y-1.5">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Discussions / Study Chats
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Chat with peers, share notes, and solve doubts together.
-        </p>
-      </div>
       <MessagesClient
         currentUserId={session.user.id}
         currentUserName={session.user.name || session.user.email}

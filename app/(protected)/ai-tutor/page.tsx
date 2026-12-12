@@ -9,15 +9,6 @@ export default async function AiTutorPage() {
 
   return (
     <WorkspaceShell user={session.user}>
-      <div className="space-y-1.5">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          AI Tutor
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Instant step-by-step explanations, formula shortcuts, and personalized
-          study plans.
-        </p>
-      </div>
       <AiTutorClient />
     </WorkspaceShell>
   )

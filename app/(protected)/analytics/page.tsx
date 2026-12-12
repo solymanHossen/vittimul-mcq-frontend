@@ -9,15 +9,6 @@ export default async function AnalyticsPage() {
 
   return (
     <WorkspaceShell user={session.user}>
-      <div className="space-y-1.5">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Analytics
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Deep breakdown of your daily output, accuracy, guessing penalties, and
-          topic mastery.
-        </p>
-      </div>
       <AnalyticsClient />
     </WorkspaceShell>
   )

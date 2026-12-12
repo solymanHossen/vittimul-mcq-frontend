@@ -46,9 +46,18 @@ function ThemeHotkey() {
       meta.name = "theme-color"
       document.head.appendChild(meta)
     }
-    meta.content = getComputedStyle(document.documentElement)
-      .getPropertyValue("--background")
-      .trim()
+    const updateThemeColor = () => {
+      meta.content = getComputedStyle(document.documentElement)
+        .getPropertyValue("--background")
+        .trim()
+    }
+    updateThemeColor()
+    const observer = new MutationObserver(updateThemeColor)
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "style"],
+    })
+    return () => observer.disconnect()
   }, [resolvedTheme])
 
   React.useEffect(() => {

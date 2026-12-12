@@ -9,15 +9,6 @@ export default async function LeaderboardPage() {
 
   return (
     <WorkspaceShell user={session.user}>
-      <div className="space-y-1.5">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Leaderboard
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Track top performers globally and across BCS, DU Science, Medical, and
-          Bank tracks.
-        </p>
-      </div>
       <LeaderboardClient />
     </WorkspaceShell>
   )

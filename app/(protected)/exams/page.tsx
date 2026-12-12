@@ -12,16 +12,6 @@ export default async function ExamsPage() {
 
   return (
     <WorkspaceShell user={session.user}>
-      <div className="space-y-1.5">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Live Exams
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Join live model tests, track upcoming schedules, or launch timed
-          sprints with negative-marking analytics.
-        </p>
-      </div>
-
       <ExamsCatalogClient exams={exams} />
     </WorkspaceShell>
   )

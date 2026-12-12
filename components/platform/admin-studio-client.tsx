@@ -864,7 +864,7 @@ export function AdminStudioClient({
         onValueChange={(v) => selectTab(v as StudioTab)}
         className="flex flex-col gap-6"
       >
-        <div className="max-w-full overflow-x-auto pb-1">
+        <div className="max-w-full overflow-x-auto pb-1 lg:hidden">
           <TabsList
             aria-label="Admin sections"
             className="h-auto min-w-max justify-start gap-1 rounded-3xl bg-card p-2 group-data-horizontal/tabs:h-auto"

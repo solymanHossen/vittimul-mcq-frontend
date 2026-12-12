@@ -465,7 +465,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
 
           <div className="flex items-center gap-2 sm:gap-2.5">
             {/* Official shadcn DropdownMenu for Target Track */}
-            <div className="hidden md:block">
+            <div className={cn("hidden md:block", isAdminPage && "md:hidden")}>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -516,7 +516,10 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               asChild
               variant="outline"
               size="sm"
-              className="hidden h-10 rounded-full bg-card px-3 text-sm font-medium xl:inline-flex"
+              className={cn(
+                "hidden h-10 rounded-full bg-card px-3 text-sm font-medium xl:inline-flex",
+                isAdminPage && "xl:hidden"
+              )}
             >
               <Link href="/leaderboard" title="Total XP Points">
                 <Flame className="size-3.5" />

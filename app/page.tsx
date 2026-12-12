@@ -7,9 +7,11 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CardFooter,
 } from "@/components/ui/card"
 import { Navbar } from "@/components/navbar"
 import { LandingHero } from "@/components/landing-hero"
+import { LandingExams } from "@/components/landing-exams"
 import { InteractiveMcqDemo } from "@/components/interactive-mcq-demo"
 import {
   ArrowRight,
@@ -17,252 +19,305 @@ import {
   BookOpen,
   BarChart2,
   ShieldCheck,
+  GraduationCap,
+  Plus,
 } from "lucide-react"
 
-const EXAM_TRACKS = [
+const TRACKS = [
   {
-    tag: "BCS Preliminary",
-    title: "47th BCS Track",
-    summary: "200-mark full model tests with -0.50 negative marking.",
+    title: "BCS preparation",
+    tag: "BCS",
     description:
-      "Weekly central live exams, subject-wise question archive, and detailed textbook explanations.",
-    href: "/register",
-    cta: "Start BCS Track",
+      "Build a strong foundation in Bangla, English, general knowledge, and the subjects in your syllabus.",
+    icon: GraduationCap,
   },
   {
-    tag: "Bank Recruitment",
-    title: "Bangladesh Bank & Combined",
-    summary: "Quantitative, English, Economy & ICT timed sprints.",
+    title: "Bank recruitment",
+    tag: "Bank",
     description:
-      "Practice under real exam pressure with instant score breakdowns and weak-topic drills.",
-    href: "/register",
-    cta: "Start Bank Track",
+      "Sharpen your quantitative skills, English, and analytical thinking with focused question practice.",
+    icon: BarChart2,
   },
   {
-    tag: "NTRCA & Primary",
-    title: "Teacher & Ministry Exams",
-    summary: "Chapter-wise MCQs and daily spaced review.",
+    title: "Teaching & primary",
+    tag: "NTRCA · Primary",
     description:
-      "Focused daily practice sets built from past-year official questions and clear notes.",
-    href: "/register",
-    cta: "Start NTRCA Track",
+      "Give each chapter the attention it needs with subject practice, revision, and model tests.",
+    icon: BookOpen,
   },
-] as const
-
-const UPCOMING_EXAMS = [
+]
+const CAPABILITIES = [
   {
-    track: "BCS",
-    title: "47th BCS Preliminary — Central Model Test #01",
-    meta: "200 Questions · 120 Minutes · -0.50 Negative",
-    schedule: "Friday, 08:00 PM",
+    icon: Timer,
+    title: "Practice at exam pace",
+    description:
+      "Timed tests and clear negative marking help you understand your performance.",
   },
   {
-    track: "BANK",
-    title: "Bangladesh Bank AD — Full Mock Test",
-    meta: "100 Questions · 60 Minutes · -0.25 Negative",
-    schedule: "Sunday, 09:00 PM",
+    icon: BookOpen,
+    title: "Make learning stick",
+    description:
+      "Spaced reviews bring questions back when it is time to revisit them.",
   },
   {
-    track: "NTRCA",
-    title: "19th NTRCA Preliminary — Subject Sprint",
-    meta: "100 Questions · 60 Minutes · -0.50 Negative",
-    schedule: "Tuesday, 08:30 PM",
+    icon: BarChart2,
+    title: "See what to work on",
+    description:
+      "Explore your accuracy, topic mastery, and the impact of guessed answers.",
   },
-] as const
+  {
+    icon: ShieldCheck,
+    title: "Understand every answer",
+    description:
+      "Review explanations and source references, and report questions that need attention.",
+  },
+]
+const FAQ = [
+  {
+    q: "Where should I start?",
+    a: "Create your account, choose an exam track, and start with a short practice session. Your dashboard brings your exams, reviews, and progress together.",
+  },
+  {
+    q: "Can I practice in Bangla?",
+    a: "Yes. The question bank supports Bangla and English content, with clear typography and explanations for comfortable reading.",
+  },
+  {
+    q: "How does negative marking work?",
+    a: "Each exam shows its marking rules before you begin. Your result separates correct answers, mistakes, skipped questions, and the effect of guesses.",
+  },
+  {
+    q: "Can I use the platform on my phone?",
+    a: "Yes. Practice, exams, reviews, and your dashboard adapt to mobile screens. You can also switch between light and dark themes.",
+  },
+]
 
 export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <Navbar />
-
       <main className="flex-1">
         <LandingHero />
-
-        {/* 3-Column Exam Tracks */}
         <section
           id="categories"
-          className="mx-auto max-w-6xl px-4 pb-24 sm:px-6 lg:px-8"
+          className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20"
         >
-          <div className="mx-auto mb-12 max-w-2xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-              Choose your exam track
+          <div className="mb-10 max-w-2xl">
+            <p className="mb-3 text-sm font-medium text-primary">
+              Your goal. Your starting point.
+            </p>
+            <h2 className="text-3xl font-normal tracking-tight sm:text-4xl">
+              Find a path that feels right.
             </h2>
-            <p className="mt-3 text-base text-muted-foreground">
-              Structured preparation built around official syllabus weights.
+            <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+              From your first question to your next big exam, make room for
+              steady progress.
             </p>
           </div>
-
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {EXAM_TRACKS.map((item) => (
-              <div
-                key={item.title}
-                className="flex flex-col items-center justify-between rounded-3xl border border-border bg-secondary/40 px-8 py-10 text-center"
-              >
-                <div className="space-y-4">
-                  <Badge variant="default">{item.tag}</Badge>
-                  <h3 className="text-2xl font-semibold tracking-tight text-foreground">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm font-medium text-foreground">
-                    {item.summary}
+          <div className="grid gap-5 md:grid-cols-3">
+            {TRACKS.map(({ icon: Icon, ...track }) => (
+              <Card key={track.tag} className="h-full">
+                <CardHeader>
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="flex size-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+                      <Icon className="size-6" />
+                    </span>
+                    <Badge variant="secondary">{track.tag}</Badge>
+                  </div>
+                  <CardTitle className="text-2xl">{track.title}</CardTitle>
+                </CardHeader>
+                <CardContent className="flex-1">
+                  <p className="text-base leading-relaxed text-muted-foreground">
+                    {track.description}
                   </p>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    {item.description}
-                  </p>
-                </div>
-                <Link href={item.href} className="mt-8 w-full">
-                  <Button size="lg" className="w-full">
-                    {item.cta}
-                    <ArrowRight className="h-4 w-4" />
+                </CardContent>
+                <CardFooter>
+                  <Button
+                    asChild
+                    variant="ghost"
+                    className="w-full justify-between"
+                  >
+                    <Link href="/register">
+                      Explore this track
+                      <ArrowRight data-icon="inline-end" />
+                    </Link>
                   </Button>
-                </Link>
-              </div>
+                </CardFooter>
+              </Card>
             ))}
           </div>
         </section>
-
-        {/* Live Interactive Demo */}
         <section
-          id="live-demo"
-          className="border-y border-border bg-secondary/30 py-24"
+          className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8 lg:pb-20"
+          aria-labelledby="start-title"
         >
-          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-            <div className="mb-12 text-center">
-              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                Try a live MCQ question
+          <div className="rounded-[2rem] bg-card p-7 sm:p-10">
+            <h2 id="start-title" className="text-2xl font-normal sm:text-3xl">
+              A simpler way to build a study habit.
+            </h2>
+            <div className="mt-8 grid gap-8 md:grid-cols-3">
+              {[
+                {
+                  title: "Choose a focus",
+                  text: "Pick a track, subject, or a few questions to work on.",
+                },
+                {
+                  title: "Give it a little time",
+                  text: "Take a timed test or practice at your own pace.",
+                },
+                {
+                  title: "Learn and come back",
+                  text: "Read your explanations and revisit what needs attention.",
+                },
+              ].map((step, i) => (
+                <div key={step.title}>
+                  <span className="mb-4 flex size-10 items-center justify-center rounded-full bg-accent text-accent-foreground">
+                    {i + 1}
+                  </span>
+                  <h3 className="text-lg font-medium">{step.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    {step.text}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+        <section id="live-demo" className="px-4 py-16 sm:px-6 lg:py-20">
+          <div className="mx-auto max-w-4xl">
+            <div className="mb-10 text-center">
+              <p className="mb-3 text-sm font-medium text-primary">
+                Get a feel for it
+              </p>
+              <h2 className="text-3xl font-normal tracking-tight sm:text-4xl">
+                One question can teach you a lot.
               </h2>
-              <p className="mt-3 text-base text-muted-foreground">
-                Experience the countdown timer, negative marking, and instant
-                explanations.
+              <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+                Try the timer, choose your answer, and see the explanation. No
+                account needed.
               </p>
             </div>
             <InteractiveMcqDemo />
           </div>
         </section>
-
-        {/* Upcoming Exams */}
         <section
           id="upcoming-exams"
-          className="mx-auto max-w-6xl px-4 py-24 sm:px-6 lg:px-8"
+          className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20"
         >
-          <div className="mb-12 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="mb-10 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div>
-              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                Upcoming Live Routine
+              <p className="mb-3 text-sm font-medium text-primary">
+                Make space for your next challenge
+              </p>
+              <h2 className="text-3xl font-normal tracking-tight sm:text-4xl">
+                Live exams, at a glance.
               </h2>
-              <p className="mt-2 text-base text-muted-foreground">
-                Join scheduled central exams and compare your rank.
+              <p className="mt-4 text-base text-muted-foreground">
+                Explore published tests and their current schedules.
               </p>
             </div>
-            <Link href="/register">
-              <Button size="lg" variant="outline">
-                View Full Schedule
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
+            <Button asChild variant="outline">
+              <Link href="/exams">
+                All exams
+                <ArrowRight data-icon="inline-end" />
+              </Link>
+            </Button>
           </div>
-
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {UPCOMING_EXAMS.map((exam) => (
-              <Card key={exam.title}>
+          <LandingExams />
+        </section>
+        <section
+          id="features"
+          className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20"
+        >
+          <div className="mb-10 max-w-2xl">
+            <p className="mb-3 text-sm font-medium text-primary">
+              Thoughtful tools for real preparation
+            </p>
+            <h2 className="text-3xl font-normal tracking-tight sm:text-4xl">
+              Less friction. More learning.
+            </h2>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {CAPABILITIES.map(({ icon: Icon, title, description }) => (
+              <Card key={title}>
                 <CardHeader>
-                  <Badge variant="outline" className="w-fit">
-                    {exam.track}
-                  </Badge>
-                  <CardTitle className="pt-2 text-xl">{exam.title}</CardTitle>
-                  <CardDescription>{exam.meta}</CardDescription>
+                  <span className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+                    <Icon className="size-6" />
+                  </span>
+                  <CardTitle>{title}</CardTitle>
+                  <CardDescription>{description}</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-5">
-                  <p className="text-sm font-medium text-foreground">
-                    {exam.schedule}
-                  </p>
-                  <Link href="/register" className="block">
-                    <Button size="lg" className="w-full">
-                      Enroll Now
-                    </Button>
-                  </Link>
-                </CardContent>
               </Card>
             ))}
           </div>
         </section>
-
-        {/* Core Platform Capabilities */}
         <section
-          id="features"
-          className="border-t border-border bg-secondary/20 py-24"
+          className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:py-20"
+          aria-labelledby="faq-title"
         >
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="mx-auto mb-12 max-w-2xl text-center">
-              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                Built for serious preparation
+          <h2
+            id="faq-title"
+            className="mb-8 text-3xl font-normal tracking-tight sm:text-4xl"
+          >
+            A few things you might be wondering.
+          </h2>
+          <div className="flex flex-col gap-3">
+            {FAQ.map((item) => (
+              <details
+                key={item.q}
+                className="group rounded-3xl bg-card px-6 py-5 sm:px-8"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg text-base font-medium [&::-webkit-details-marker]:hidden">
+                  {item.q}
+                  <Plus className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-45" />
+                </summary>
+                <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground">
+                  {item.a}
+                </p>
+              </details>
+            ))}
+          </div>
+        </section>
+        <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+          <div className="flex flex-col items-start justify-between gap-7 rounded-[2rem] bg-accent p-8 text-accent-foreground sm:p-12 lg:flex-row lg:items-center">
+            <div>
+              <h2 className="text-3xl font-normal tracking-tight sm:text-4xl">
+                Your next step starts here.
               </h2>
+              <p className="mt-3 text-base leading-relaxed">
+                Make a little time for the future you are working towards.
+              </p>
             </div>
-
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              <Card>
-                <CardHeader>
-                  <Timer className="mb-2 h-5 w-5 text-foreground" />
-                  <CardTitle>Timed Live Exams</CardTitle>
-                  <CardDescription>
-                    Server-verified timers and answer-key protection during
-                    active sessions.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <BookOpen className="mb-2 h-5 w-5 text-foreground" />
-                  <CardTitle>Spaced Review</CardTitle>
-                  <CardDescription>
-                    Missed questions return automatically at the right interval
-                    so you remember them.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <BarChart2 className="mb-2 h-5 w-5 text-foreground" />
-                  <CardTitle>Error Diagnostics</CardTitle>
-                  <CardDescription>
-                    See how guessing and second-guessing affect your real exam
-                    score.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <ShieldCheck className="mb-2 h-5 w-5 text-foreground" />
-                  <CardTitle>Verified Archive</CardTitle>
-                  <CardDescription>
-                    Peer-reviewed questions with clear explanations and
-                    past-exam references.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            </div>
+            <Button asChild size="lg">
+              <Link href="/register">
+                Create your free account
+                <ArrowRight data-icon="inline-end" />
+              </Link>
+            </Button>
           </div>
         </section>
       </main>
-
-      <footer className="border-t border-border bg-background py-10">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-sm text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
-          <span className="font-semibold text-foreground">Vittimul MCQ</span>
-          <div className="flex items-center gap-6">
-            <Link href="/login" className="hover:text-foreground">
-              Sign In
+      <footer className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="flex flex-col justify-between gap-8 border-t border-border pt-8 sm:flex-row">
+          <div>
+            <Link href="/" className="text-xl font-medium">
+              Vittimul MCQ
             </Link>
-            <Link href="/register" className="hover:text-foreground">
-              Register
-            </Link>
-            <Link href="/dashboard" className="hover:text-foreground">
-              Dashboard
-            </Link>
+            <p className="mt-2 text-sm text-muted-foreground">
+              A calmer place to prepare.
+            </p>
           </div>
-          <span>© {new Date().getFullYear()} Vittimul MCQ</span>
+          <nav
+            aria-label="Footer"
+            className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-muted-foreground"
+          >
+            <Link href="/exams">Exams</Link>
+            <Link href="/login">Sign in</Link>
+            <Link href="/register">Create account</Link>
+            <Link href="/dashboard">Your workspace</Link>
+          </nav>
+          <p className="text-sm text-muted-foreground">
+            © {new Date().getFullYear()} Vittimul MCQ
+          </p>
         </div>
       </footer>
     </div>
