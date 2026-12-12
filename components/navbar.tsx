@@ -2,12 +2,11 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 import { useTheme } from "next-themes"
 import { useAuth } from "@/components/auth-provider"
 import { useSyncExternalStore } from "react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import {
   Sheet,
   SheetContent,
@@ -17,38 +16,29 @@ import {
 } from "@/components/ui/sheet"
 import { SignOutButton } from "@/components/sign-out-button"
 import { cn } from "@/lib/utils"
-import {
-  GraduationCap,
-  Sun,
-  Moon,
-  LayoutDashboard,
-  Search,
-  Menu,
-} from "lucide-react"
+import { GraduationCap, Sun, Moon, LayoutDashboard, Menu } from "lucide-react"
 
 interface NavLink {
   label: string
   href: string
   sectionId: string | null
-  live?: boolean
 }
 
 const NAV_LINKS: NavLink[] = [
-  { label: "Home", href: "/", sectionId: null },
+  { label: "Practice", href: "/quick-practice", sectionId: null },
   {
-    label: "Live Exams",
-    href: "/#live-demo",
-    sectionId: "live-demo",
-    live: true,
-  },
-  { label: "Question Bank", href: "/#categories", sectionId: "categories" },
-  {
-    label: "Schedule",
+    label: "Live exams",
     href: "/#upcoming-exams",
     sectionId: "upcoming-exams",
   },
-  { label: "Analytics", href: "/#features", sectionId: "features" },
+  { label: "Question bank", href: "/question-bank", sectionId: null },
+  { label: "How it works", href: "/#how-it-works", sectionId: "how-it-works" },
 ]
+
+function subscribeScroll(callback: () => void) {
+  window.addEventListener("scroll", callback, { passive: true })
+  return () => window.removeEventListener("scroll", callback)
+}
 
 const SECTION_IDS = NAV_LINKS.map((link) => link.sectionId).filter(
   (id): id is string => id !== null
@@ -97,9 +87,13 @@ function useScrollSpy(enabled: boolean) {
 
 export function Navbar() {
   const { resolvedTheme, setTheme } = useTheme()
+  const scrolled = useSyncExternalStore(
+    subscribeScroll,
+    () => window.scrollY > 12,
+    () => false
+  )
   const { user, status } = useAuth()
   const pathname = usePathname()
-  const router = useRouter()
 
   const mounted = useSyncExternalStore(
     emptySubscribe,
@@ -115,59 +109,35 @@ export function Navbar() {
     (link: NavLink) =>
       link.sectionId
         ? activeSection === link.sectionId
-        : isHome && !activeSection,
-    [activeSection, isHome]
+        : pathname === link.href && (link.href !== "/" || !activeSection),
+    [activeSection, pathname]
   )
 
   const [mobileOpen, setMobileOpen] = React.useState(false)
-  const [searchOpen, setSearchOpen] = React.useState(false)
-  const [query, setQuery] = React.useState("")
-  const searchRef = React.useRef<HTMLDivElement>(null)
-
-  React.useEffect(() => {
-    if (!searchOpen) return
-
-    function onPointerDown(event: PointerEvent) {
-      if (!searchRef.current?.contains(event.target as Node)) {
-        setSearchOpen(false)
-      }
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setSearchOpen(false)
-    }
-
-    document.addEventListener("pointerdown", onPointerDown)
-    document.addEventListener("keydown", onKeyDown)
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown)
-      document.removeEventListener("keydown", onKeyDown)
-    }
-  }, [searchOpen])
-
-  const results = NAV_LINKS.filter((link) =>
-    link.label.toLowerCase().includes(query.trim().toLowerCase())
-  )
-
-  function goTo(href: string) {
-    setSearchOpen(false)
-    setQuery("")
-    if (href === "/" && isHome) {
-      window.scrollTo({ top: 0, behavior: "smooth" })
-      return
-    }
-    router.push(href)
-  }
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-background">
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <header
+      className={cn(
+        "sticky top-0 z-50 w-full border-b transition-[background-color,border-color,box-shadow] duration-200",
+        scrolled
+          ? "border-border/60 bg-background/95 shadow-sm backdrop-blur-xl"
+          : "border-transparent bg-background"
+      )}
+    >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-4 focus:rounded-full focus:bg-primary focus:px-5 focus:py-3 focus:text-primary-foreground"
+      >
+        Skip to content
+      </a>
+      <div className="landing-container flex h-20 items-center justify-between gap-4">
         <Link
           href="/"
           aria-label="Vittimul MCQ home"
-          className="flex shrink-0 items-center gap-2.5 rounded-full text-[22px] font-medium tracking-tight text-foreground"
+          className="flex shrink-0 items-center gap-2.5 rounded-full text-xl font-medium tracking-tight text-foreground"
         >
-          <span className="flex size-10 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
-            <GraduationCap className="size-6" aria-hidden="true" />
+          <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <GraduationCap className="size-5" aria-hidden="true" />
           </span>
           <span>
             Vittimul{" "}
@@ -175,7 +145,7 @@ export function Navbar() {
           </span>
         </Link>
 
-        <nav aria-label="Primary" className="hidden items-center gap-1 xl:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
           {NAV_LINKS.map((link) => {
             const active = isLinkActive(link)
             return (
@@ -184,18 +154,12 @@ export function Navbar() {
                 href={link.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2 rounded-full px-4 py-3 text-sm font-medium transition-colors",
+                  "flex items-center gap-2 rounded-full px-3 py-2.5 text-[15px] font-medium transition-colors",
                   active
-                    ? "bg-accent text-accent-foreground"
+                    ? "text-primary"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
-                {link.live && (
-                  <span
-                    className="size-1.5 rounded-full bg-current"
-                    aria-hidden="true"
-                  />
-                )}
                 {link.label}
               </Link>
             )
@@ -203,54 +167,6 @@ export function Navbar() {
         </nav>
 
         <div className="flex items-center gap-1 sm:gap-2">
-          <div ref={searchRef} className="relative hidden sm:block">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              title="Search sections"
-              aria-label="Search sections"
-              aria-expanded={searchOpen}
-              aria-controls="header-search-results"
-              onClick={() => setSearchOpen((open) => !open)}
-            >
-              <Search aria-hidden="true" />
-            </Button>
-            {searchOpen && (
-              <div
-                id="header-search-results"
-                className="absolute top-13 right-0 w-80 rounded-3xl border border-border bg-popover p-3 shadow-lg"
-              >
-                <Input
-                  autoFocus
-                  aria-label="Find a section"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Find a section"
-                />
-                <ul className="mt-2 max-h-64 overflow-auto">
-                  {results.length === 0 ? (
-                    <li className="p-3 text-sm text-muted-foreground">
-                      No matching sections
-                    </li>
-                  ) : (
-                    results.map((item) => (
-                      <li key={item.href}>
-                        <button
-                          type="button"
-                          onClick={() => goTo(item.href)}
-                          className="flex w-full items-center rounded-2xl px-3 py-3 text-left text-sm text-foreground transition-colors hover:bg-muted"
-                        >
-                          {item.label}
-                        </button>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              </div>
-            )}
-          </div>
-
           <div className="size-10">
             {mounted && (
               <Button
@@ -272,7 +188,7 @@ export function Navbar() {
             )}
           </div>
 
-          <div className="ml-1 hidden min-w-48 items-center justify-end gap-1 xl:flex">
+          <div className="ml-1 hidden min-w-48 items-center justify-end gap-1 lg:flex">
             {mounted &&
               (isAuthenticated ? (
                 <>
@@ -296,13 +212,25 @@ export function Navbar() {
               ))}
           </div>
 
+          {mounted && (
+            <Button
+              asChild
+              size="sm"
+              className="hidden sm:inline-flex lg:hidden"
+            >
+              <Link href={isAuthenticated ? "/dashboard" : "/register"}>
+                {isAuthenticated ? "Dashboard" : "Get started"}
+              </Link>
+            </Button>
+          )}
+
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="xl:hidden"
+                className="lg:hidden"
                 aria-label="Open menu"
               >
                 <Menu aria-hidden="true" />
@@ -330,16 +258,10 @@ export function Navbar() {
                     className={cn(
                       "flex items-center gap-2 rounded-full px-5 py-4 text-base font-medium transition-colors",
                       isLinkActive(link)
-                        ? "bg-accent text-accent-foreground"
+                        ? "text-primary"
                         : "text-muted-foreground hover:bg-muted"
                     )}
                   >
-                    {link.live && (
-                      <span
-                        className="size-1.5 rounded-full bg-current"
-                        aria-hidden="true"
-                      />
-                    )}
                     {link.label}
                   </Link>
                 ))}

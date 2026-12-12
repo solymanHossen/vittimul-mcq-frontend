@@ -1,108 +1,62 @@
+import Image from "next/image"
 import Link from "next/link"
-import { ArrowDown, ArrowRight, BookOpen, Lightbulb, Timer } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { HeroPractice } from "@/components/hero-practice"
-import { cn } from "@/lib/utils"
-
-const FEATURES = [
-  {
-    icon: Timer,
-    title: "Make time for progress",
-    description: "Build confidence with timed live exams.",
-    href: "/#live-demo",
-    tone: "bg-accent text-accent-foreground",
-  },
-  {
-    icon: BookOpen,
-    title: "Find your starting point",
-    description: "Practice the subjects that matter to you.",
-    href: "/#categories",
-    tone: "bg-success-subtle text-success",
-  },
-  {
-    icon: Lightbulb,
-    title: "Let every answer teach you",
-    description: "Understand the why, not just the score.",
-    href: "/#features",
-    tone: "bg-warning-subtle text-warning",
-  },
-]
+import studentsTogether from "@/public/images/students-learning-together.webp"
 
 export function LandingHero() {
   return (
     <section
       aria-labelledby="hero-title"
-      className="bg-background px-4 pt-8 pb-12 sm:px-6 sm:pt-12 sm:pb-16 lg:px-8 lg:pt-16 lg:pb-20"
+      className="relative isolate overflow-hidden"
     >
-      <div className="mx-auto max-w-7xl">
-        <div className="grid items-center gap-10 lg:grid-cols-[1.08fr_1fr] lg:gap-16">
-          <div className="max-w-xl py-2 lg:py-8">
-            <p className="mb-6 text-sm font-medium text-muted-foreground">
-              BCS · Bank · NTRCA · Primary
-            </p>
-            <h1
-              id="hero-title"
-              className="text-[clamp(2.75rem,5.6vw,5rem)] leading-[1.08] font-normal tracking-[-0.045em]"
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[min(54rem,90%)] landing-corner-glow"
+      />
+      <div className="landing-container pt-12 pb-10 sm:pt-16 sm:pb-14 lg:pt-20 lg:pb-16">
+        <div className="mx-auto max-w-5xl text-center">
+          <p className="mb-5 landing-kicker">BCS · Bank · NTRCA · Primary</p>
+          <h1
+            id="hero-title"
+            className="landing-display font-normal text-foreground"
+          >
+            Better practice.
+            <br />
+            <span className="text-primary">Stronger preparation.</span>
+          </h1>
+          <p className="mx-auto mt-6 max-w-2xl landing-lead text-muted-foreground">
+            Live exams, focused MCQ practice, and explanations that help you
+            understand. Everything you need to prepare with purpose.
+          </p>
+          <div className="mt-8 flex flex-col justify-center gap-3 sm:mt-9 sm:flex-row">
+            <Button asChild size="lg" className="h-14 px-8">
+              <Link href="/register">
+                Start preparing
+                <ArrowRight data-icon="inline-end" />
+              </Link>
+            </Button>
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+              className="h-14 bg-card/70 px-8"
             >
-              A clearer way
-              <br />
-              <span className="text-primary">to prepare.</span>
-            </h1>
-            <p className="mt-6 max-w-md text-lg leading-relaxed text-muted-foreground sm:text-xl">
-              Live exams, focused practice, and explanations that make sense.
-              Take your next step with confidence.
-            </p>
-            <div className="mt-8 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-              <Button asChild size="lg">
-                <Link href="/register">
-                  Get started for free
-                  <ArrowRight data-icon="inline-end" />
-                </Link>
-              </Button>
-              <Button asChild variant="ghost" size="lg">
-                <Link href="#hero-practice">
-                  Try a question
-                  <ArrowDown data-icon="inline-end" />
-                </Link>
-              </Button>
-            </div>
-            <p className="mt-5 text-sm text-muted-foreground">
-              A little practice today. A stronger you tomorrow.
-            </p>
+              <Link href="#live-demo">Try a question</Link>
+            </Button>
           </div>
-          <HeroPractice />
         </div>
-
-        <div className="mt-10 grid gap-4 sm:grid-cols-3 lg:mt-14">
-          {FEATURES.map(({ icon: Icon, title, description, href, tone }) => (
-            <Link
-              key={title}
-              href={href}
-              className="group flex flex-col gap-5 rounded-[1.75rem] bg-card p-6 transition-transform duration-200 hover:-translate-y-0.5 sm:p-7"
-            >
-              <span
-                className={cn(
-                  "flex size-11 items-center justify-center rounded-2xl",
-                  tone
-                )}
-              >
-                <Icon className="size-5" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 className="flex items-center justify-between gap-3 text-base font-medium">
-                  {title}
-                  <ArrowRight
-                    className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1"
-                    aria-hidden="true"
-                  />
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  {description}
-                </p>
-              </div>
-            </Link>
-          ))}
-        </div>
+        <figure className="relative m-0 mt-12 aspect-[4/3] overflow-hidden rounded-3xl bg-muted sm:mt-14 sm:aspect-[1.8] lg:mt-16 lg:aspect-[2.35]">
+          <Image
+            src={studentsTogether}
+            alt="Two students preparing together with a laptop, notebooks, and past papers in a bright library"
+            fill
+            sizes="(min-width: 1536px) 1472px, (min-width: 1280px) 1216px, (min-width: 1024px) 960px, (min-width: 768px) 720px, (min-width: 640px) 592px, 100vw"
+            preload
+            placeholder="blur"
+            className="object-cover object-[center_38%]"
+          />
+        </figure>
       </div>
     </section>
   )

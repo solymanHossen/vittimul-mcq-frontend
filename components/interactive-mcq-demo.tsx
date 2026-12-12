@@ -147,7 +147,7 @@ export function InteractiveMcqDemo() {
         <Badge variant="secondary" className="w-fit">
           {q.category}
         </Badge>
-        <CardTitle className="pt-2 text-xl study-copy font-semibold tracking-normal text-foreground">
+        <CardTitle className="pt-2 text-2xl study-copy font-semibold tracking-normal text-foreground sm:text-3xl">
           {q.question}
         </CardTitle>
         <CardDescription>
@@ -205,7 +205,7 @@ export function InteractiveMcqDemo() {
                 >
                   {letter}
                 </span>
-                <span className="flex-1 text-sm study-copy">{option}</span>
+                <span className="flex-1 text-base study-copy">{option}</span>
                 {isSubmitted && isCorrect && (
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
                 )}
@@ -218,7 +218,7 @@ export function InteractiveMcqDemo() {
         </div>
 
         {isSubmitted && (
-          <div className="rounded-2xl border border-border bg-secondary/50 p-4 text-sm study-copy">
+          <div className="rounded-2xl border border-border bg-secondary/50 p-5 text-base study-copy">
             <p className="font-semibold text-foreground">Explanation</p>
             <p className="mt-1 text-muted-foreground">{q.explanation}</p>
           </div>

@@ -50,6 +50,7 @@ interface PaperQuestionItem {
 }
 
 interface QuestionBankClientProps {
+  initialSearch?: string
   folderId?: string
   initialPaperId?: string
 }
@@ -57,6 +58,7 @@ interface QuestionBankClientProps {
 export function QuestionBankClient({
   folderId,
   initialPaperId,
+  initialSearch = "",
 }: QuestionBankClientProps) {
   const router = useRouter()
   const [folders, setFolders] = useState<QuestionBankFolder[]>([])
@@ -67,7 +69,7 @@ export function QuestionBankClient({
   )
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useState(initialSearch)
   const [itemFilter, setItemFilter] = useState("")
 
   // Study Reader State (inline study mode with full question list & answer toggle)

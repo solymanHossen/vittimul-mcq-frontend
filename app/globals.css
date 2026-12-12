@@ -86,6 +86,8 @@
   --brand-google-red: #ea4335;
   --brand-google-yellow: #fbbc05;
   --brand-google-green: #34a853;
+  --landing-glow-primary: color-mix(in srgb, var(--accent) 85%, transparent);
+  --landing-glow-secondary: color-mix(in srgb, var(--primary) 12%, transparent);
   --radius: 0.875rem;
 }
 
@@ -115,6 +117,68 @@
   --warning: #ffdfa6;
   --warning-subtle: #493416;
   --shadow-color: #00000033;
+  --landing-glow-primary: color-mix(in srgb, var(--accent) 28%, transparent);
+  --landing-glow-secondary: color-mix(in srgb, var(--primary) 7%, transparent);
+}
+
+/* Standard responsive container, shared by the entire landing page. */
+@utility landing-container {
+  @apply container mx-auto px-4 sm:px-6 lg:px-8;
+}
+
+/* Editorial landing typography and Gemini-inspired corner light. */
+@utility landing-display {
+  font-size: clamp(2.5rem, 6.2vw, 6rem);
+  --tw-leading: 1.04;
+  line-height: 1.04;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+
+@utility landing-title {
+  font-size: clamp(2rem, 3.8vw, 3.5rem);
+  --tw-leading: 1.12;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  font-weight: 400;
+  text-wrap: balance;
+}
+
+@utility landing-lead {
+  font-size: clamp(1.125rem, 1.4vw, 1.25rem);
+  --tw-leading: 1.7;
+  line-height: 1.7;
+}
+
+@utility landing-kicker {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--primary);
+}
+
+@utility landing-section {
+  padding-block: clamp(3rem, 6vw, 6rem);
+}
+
+@utility landing-corner-glow {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    var(--overlay) 18%,
+    var(--overlay) 65%,
+    transparent
+  );
+  background:
+    radial-gradient(
+      ellipse at 15% 18%,
+      var(--landing-glow-primary),
+      transparent 56%
+    ),
+    radial-gradient(
+      ellipse at 88% 64%,
+      var(--landing-glow-secondary),
+      transparent 58%
+    );
 }
 
 /* Room for Bengali vowel marks and conjuncts without stretching UI controls. */
@@ -146,6 +210,7 @@
   }
 }
 
+#how-it-works,
 #live-demo,
 #categories,
 #upcoming-exams,

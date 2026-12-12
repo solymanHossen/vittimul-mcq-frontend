@@ -87,15 +87,15 @@ export function LandingExams() {
             <Badge variant="secondary" className="w-fit">
               {exam.categoryName || exam.targetTrack}
             </Badge>
-            <CardTitle className="mt-3 text-xl study-copy">
+            <CardTitle className="mt-3 text-2xl study-copy">
               {exam.title}
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-base">
               {exam.questionIds.length} questions · {exam.durationMin} minutes
             </CardDescription>
           </CardHeader>
           <CardContent className="flex-1">
-            <p className="text-sm text-muted-foreground">
+            <p className="text-base leading-relaxed text-muted-foreground">
               {exam.startsAtMs
                 ? new Intl.DateTimeFormat("en-BD", {
                     dateStyle: "medium",
@@ -106,7 +106,7 @@ export function LandingExams() {
             </p>
           </CardContent>
           <CardFooter>
-            <Button asChild className="w-full">
+            <Button asChild size="lg" className="w-full">
               <Link href={`/exams/${exam.id}`}>
                 View exam
                 <ArrowRight data-icon="inline-end" />

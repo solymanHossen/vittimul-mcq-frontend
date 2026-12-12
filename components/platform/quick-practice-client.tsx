@@ -88,11 +88,15 @@ function getSubjectIcon(slug: string) {
   return BookOpen
 }
 
-export function QuickPracticeClient() {
+export function QuickPracticeClient({
+  initialSearch = "",
+}: {
+  initialSearch?: string
+}) {
   const router = useRouter()
   const [data, setData] = useState<CurriculumPayload | null>(null)
   const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useState(initialSearch)
   const [chapterSearch, setChapterSearch] = useState("")
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(
     null
