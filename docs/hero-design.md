@@ -1,10 +1,12 @@
 # Landing page design
 
-The header, hero, every landing section and footer share `landing-container` in `app/globals.css`. It applies Tailwind's standard `container mx-auto px-4 sm:px-6 lg:px-8`; no custom fixed maximum width is used.
+The hero and header are tailored to students arriving from [Vittimul | ভিত্তিমূল on YouTube](https://www.youtube.com/@Bhittimul). The channel describes concept-led learning in Bengali language and literature, ICT, mathematics and competitive exam preparation. The site continues that journey through MCQ practice, explanations, exams and progress tracking.
 
-The hero combines one exam-track label, a large two-line headline, short product description, two actions, and a panoramic photograph. Soft corner light uses semantic gradient tokens defined in `:root` and `.dark`, with reduced intensity in dark mode. There is no search widget or decorative animation.
+The Bengali headline reads “ক্লাসে শিখুন। নিজেকে যাচাই করুন।” The primary action opens the question bank so students can find questions related to their class. The secondary action opens the real YouTube channel in a new tab. A quieter exam action provides a direct route to assessment. The image card links to classes, MCQ practice and analytics; it does not claim a selected video or class-specific question collection exists.
 
-Reusable landing typography utilities define the hierarchy: `landing-display` scales from 40px to 96px, `landing-title` from 32px to 56px, and `landing-lead` from 18px to 20px. Tracks, study steps, live practice, the published exam schedule, learning tools, FAQ and final account action use the same readable hierarchy and responsive spacing.
+The header provides practice, exams, question bank, the YouTube channel, theme switching and account actions, with a mobile sheet. Header and hero use Tailwind’s standard `container mx-auto px-4 sm:px-6 lg:px-8`, matching the existing landing sections. The two-column hero starts at the medium breakpoint, with text left and photograph right. Small screens stack naturally.
+
+This revision uses Tailwind utilities and shadcn Button, Badge, Card and Sheet. It adds no CSS rules or hardcoded colors to `app/globals.css`. Semantic theme tokens drive the radial accent, surfaces, text, borders, buttons and dark mode.
 
 The fictional student photograph was created with the built-in imagegen tool and encoded as WebP. The original generated image is preserved. The project asset is `public/images/students-learning-together.webp` (1672 × 941, about 161 KiB). Next Image supplies responsive sizing and a blur placeholder.
 
@@ -14,4 +16,4 @@ Use case: photorealistic-natural. Asset type: wide website hero photograph for V
 
 ## Validation
 
-Browser review covers 320px through 1920px, standard aligned container frames, light/dark gradients, image loading, larger typography, mobile navigation, live-practice links and FAQ disclosure. TypeScript, lint, the 19 component tests and production build are also checked.
+Review includes responsive container alignment, image loading and cropping, Bengali text, light/dark mode, mobile navigation, channel destinations and protected-page sign-in callbacks. TypeScript, lint, component tests and the production build are checked.

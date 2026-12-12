@@ -16,23 +16,31 @@ import {
 } from "@/components/ui/sheet"
 import { SignOutButton } from "@/components/sign-out-button"
 import { cn } from "@/lib/utils"
-import { GraduationCap, Sun, Moon, LayoutDashboard, Menu } from "lucide-react"
+import {
+  BookOpen,
+  Sun,
+  Moon,
+  LayoutDashboard,
+  Menu,
+  CirclePlay,
+} from "lucide-react"
+import { SITE_CHANNEL } from "@/lib/site"
 
 interface NavLink {
   label: string
   href: string
-  sectionId: string | null
+  external?: boolean
 }
 
 const NAV_LINKS: NavLink[] = [
-  { label: "Practice", href: "/quick-practice", sectionId: null },
+  { label: "অনুশীলন", href: "/quick-practice" },
+  { label: "পরীক্ষা", href: "/exams" },
+  { label: "প্রশ্নব্যাংক", href: "/question-bank" },
   {
-    label: "Live exams",
-    href: "/#upcoming-exams",
-    sectionId: "upcoming-exams",
+    label: "YouTube ক্লাস",
+    href: SITE_CHANNEL.href,
+    external: true,
   },
-  { label: "Question bank", href: "/question-bank", sectionId: null },
-  { label: "How it works", href: "/#how-it-works", sectionId: "how-it-works" },
 ]
 
 function subscribeScroll(callback: () => void) {
@@ -40,50 +48,7 @@ function subscribeScroll(callback: () => void) {
   return () => window.removeEventListener("scroll", callback)
 }
 
-const SECTION_IDS = NAV_LINKS.map((link) => link.sectionId).filter(
-  (id): id is string => id !== null
-)
-const SECTION_SELECTOR = SECTION_IDS.map((id) => `#${id}`).join(", ")
-
-// Header height plus a small margin — a section counts as "active" once
-// it has scrolled up past this line, not merely while centered on screen.
-// This stays correct even for short sections (e.g. the stats bar).
-const ACTIVE_LINE_OFFSET = 96
-
 const emptySubscribe = () => () => {}
-
-function useScrollSpy(enabled: boolean) {
-  const [activeId, setActiveId] = React.useState<string | null>(null)
-
-  React.useEffect(() => {
-    if (!enabled) return
-
-    const elements = Array.from(
-      document.querySelectorAll<HTMLElement>(SECTION_SELECTOR)
-    )
-    if (elements.length === 0) return
-
-    function update() {
-      let current: string | null = null
-      for (const el of elements) {
-        if (el.getBoundingClientRect().top <= ACTIVE_LINE_OFFSET) {
-          current = el.id
-        }
-      }
-      setActiveId(current)
-    }
-
-    update()
-    window.addEventListener("scroll", update, { passive: true })
-    window.addEventListener("resize", update)
-    return () => {
-      window.removeEventListener("scroll", update)
-      window.removeEventListener("resize", update)
-    }
-  }, [enabled])
-
-  return activeId
-}
 
 export function Navbar() {
   const { resolvedTheme, setTheme } = useTheme()
@@ -102,21 +67,15 @@ export function Navbar() {
   )
 
   const isAuthenticated = status === "authenticated" && Boolean(user)
-  const isHome = pathname === "/"
-  const activeSection = useScrollSpy(isHome)
-
-  const isLinkActive = React.useCallback(
-    (link: NavLink) =>
-      link.sectionId
-        ? activeSection === link.sectionId
-        : pathname === link.href && (link.href !== "/" || !activeSection),
-    [activeSection, pathname]
-  )
+  const isLinkActive = (link: NavLink) =>
+    !link.external &&
+    (pathname === link.href || pathname.startsWith(`${link.href}/`))
 
   const [mobileOpen, setMobileOpen] = React.useState(false)
 
   return (
     <header
+      lang="bn"
       className={cn(
         "sticky top-0 z-50 w-full border-b transition-[background-color,border-color,box-shadow] duration-200",
         scrolled
@@ -130,18 +89,23 @@ export function Navbar() {
       >
         Skip to content
       </a>
-      <div className="landing-container flex h-20 items-center justify-between gap-4">
+      <div className="container mx-auto flex h-20 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
-          aria-label="Vittimul MCQ home"
-          className="flex shrink-0 items-center gap-2.5 rounded-full text-xl font-medium tracking-tight text-foreground"
+          aria-label="ভিত্তিমূল MCQ হোম"
+          className="flex shrink-0 items-center gap-2.5 rounded-full text-xl font-semibold tracking-normal text-foreground"
         >
           <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <GraduationCap className="size-5" aria-hidden="true" />
+            <BookOpen className="size-5" aria-hidden="true" />
           </span>
           <span>
-            Vittimul{" "}
-            <span className="font-normal text-muted-foreground">MCQ</span>
+            ভিত্তিমূল{" "}
+            <span
+              lang="en"
+              className="text-sm font-medium text-muted-foreground"
+            >
+              MCQ
+            </span>
           </span>
         </Link>
 
@@ -152,6 +116,8 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
+                target={link.external ? "_blank" : undefined}
+                rel={link.external ? "noopener noreferrer" : undefined}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-2 rounded-full px-3 py-2.5 text-[15px] font-medium transition-colors",
@@ -160,6 +126,9 @@ export function Navbar() {
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
+                {link.external && (
+                  <CirclePlay className="size-4" aria-hidden="true" />
+                )}
                 {link.label}
               </Link>
             )
@@ -195,7 +164,7 @@ export function Navbar() {
                   <Button asChild size="sm">
                     <Link href="/dashboard">
                       <LayoutDashboard data-icon="inline-start" />
-                      Dashboard
+                      আমার পড়াশোনা
                     </Link>
                   </Button>
                   <SignOutButton variant="ghost" />
@@ -203,10 +172,10 @@ export function Navbar() {
               ) : (
                 <>
                   <Button asChild variant="ghost" size="sm">
-                    <Link href="/login">Sign in</Link>
+                    <Link href="/login">লগইন</Link>
                   </Button>
                   <Button asChild size="sm">
-                    <Link href="/register">Get started</Link>
+                    <Link href="/register">শুরু করুন</Link>
                   </Button>
                 </>
               ))}
@@ -219,7 +188,7 @@ export function Navbar() {
               className="hidden sm:inline-flex lg:hidden"
             >
               <Link href={isAuthenticated ? "/dashboard" : "/register"}>
-                {isAuthenticated ? "Dashboard" : "Get started"}
+                {isAuthenticated ? "আমার পড়াশোনা" : "শুরু করুন"}
               </Link>
             </Button>
           )}
@@ -242,7 +211,7 @@ export function Navbar() {
             >
               <SheetHeader className="px-6 pt-7 pb-5">
                 <SheetTitle className="text-xl font-medium">
-                  Vittimul MCQ
+                  ভিত্তিমূল MCQ
                 </SheetTitle>
               </SheetHeader>
               <nav
@@ -253,6 +222,8 @@ export function Navbar() {
                   <Link
                     key={link.href}
                     href={link.href}
+                    target={link.external ? "_blank" : undefined}
+                    rel={link.external ? "noopener noreferrer" : undefined}
                     onClick={() => setMobileOpen(false)}
                     aria-current={isLinkActive(link) ? "page" : undefined}
                     className={cn(
@@ -262,6 +233,9 @@ export function Navbar() {
                         : "text-muted-foreground hover:bg-muted"
                     )}
                   >
+                    {link.external && (
+                      <CirclePlay className="size-4" aria-hidden="true" />
+                    )}
                     {link.label}
                   </Link>
                 ))}
@@ -274,7 +248,7 @@ export function Navbar() {
                         href="/dashboard"
                         onClick={() => setMobileOpen(false)}
                       >
-                        Dashboard
+                        আমার পড়াশোনা
                       </Link>
                     </Button>
                     <SignOutButton
@@ -289,12 +263,12 @@ export function Navbar() {
                         href="/register"
                         onClick={() => setMobileOpen(false)}
                       >
-                        Get started
+                        শুরু করুন
                       </Link>
                     </Button>
                     <Button asChild variant="outline">
                       <Link href="/login" onClick={() => setMobileOpen(false)}>
-                        Sign in
+                        লগইন
                       </Link>
                     </Button>
                   </>

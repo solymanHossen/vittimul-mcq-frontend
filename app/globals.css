@@ -127,12 +127,11 @@
 }
 
 /* Editorial landing typography and Gemini-inspired corner light. */
-@utility landing-display {
-  font-size: clamp(2.5rem, 6.2vw, 6rem);
-  --tw-leading: 1.04;
-  line-height: 1.04;
-  letter-spacing: -0.05em;
-  text-wrap: balance;
+@utility landing-hero-title {
+  font-size: clamp(2.5rem, 5.1vw, 5rem);
+  --tw-leading: 1.06;
+  line-height: 1.06;
+  letter-spacing: -0.045em;
 }
 
 @utility landing-title {
