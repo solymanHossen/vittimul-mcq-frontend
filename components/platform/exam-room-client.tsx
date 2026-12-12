@@ -559,7 +559,7 @@ export function ExamRoomClient({
                       {formatCentiMarks(gq.awardedMarksCenti)} pts
                     </span>
                   </div>
-                  <CardTitle className="pt-2 text-lg leading-relaxed">
+                  <CardTitle className="pt-2 text-lg study-copy">
                     {statement}
                   </CardTitle>
                 </CardHeader>
@@ -586,7 +586,7 @@ export function ExamRoomClient({
                               <span className="font-mono text-xs font-semibold">
                                 {opt.optionKey}.
                               </span>
-                              <span>{opt.label}</span>
+                              <span className="study-copy">{opt.label}</span>
                             </span>
                             {isRight && (
                               <span className="text-[11px] font-semibold">
@@ -614,7 +614,7 @@ export function ExamRoomClient({
                     </span>
                   </p>
                   {explanation && (
-                    <div className="rounded-xl border border-border bg-secondary/40 p-4 leading-relaxed text-foreground">
+                    <div className="rounded-xl border border-border bg-secondary/40 p-4 study-copy text-foreground">
                       {explanation}
                     </div>
                   )}
@@ -891,7 +891,7 @@ export function ExamRoomClient({
                         </div>
                       </div>
 
-                      <CardTitle className="text-base leading-relaxed font-semibold sm:text-lg">
+                      <CardTitle className="text-base study-copy font-semibold sm:text-lg">
                         {q.statement}
                       </CardTitle>
                     </CardHeader>
@@ -930,7 +930,7 @@ export function ExamRoomClient({
                                 >
                                   {opt.optionKey}
                                 </span>
-                                <span className="flex-1 leading-relaxed">
+                                <span className="flex-1 study-copy">
                                   {opt.label}
                                 </span>
                                 <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">

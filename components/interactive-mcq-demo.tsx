@@ -147,7 +147,7 @@ export function InteractiveMcqDemo() {
         <Badge variant="secondary" className="w-fit">
           {q.category}
         </Badge>
-        <CardTitle className="pt-2 text-xl leading-snug font-semibold text-foreground">
+        <CardTitle className="pt-2 text-xl study-copy font-semibold text-foreground">
           {q.question}
         </CardTitle>
         <CardDescription>
@@ -197,7 +197,7 @@ export function InteractiveMcqDemo() {
                 <span
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
                     isSubmitted && isChosen && !isCorrect
-                      ? "bg-destructive text-primary-foreground"
+                      ? "bg-destructive/10 text-destructive"
                       : isChosen || (isSubmitted && isCorrect)
                         ? "bg-primary text-primary-foreground"
                         : "bg-secondary text-secondary-foreground"
@@ -205,7 +205,7 @@ export function InteractiveMcqDemo() {
                 >
                   {letter}
                 </span>
-                <span className="flex-1 text-sm">{option}</span>
+                <span className="flex-1 text-sm study-copy">{option}</span>
                 {isSubmitted && isCorrect && (
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
                 )}
@@ -218,7 +218,7 @@ export function InteractiveMcqDemo() {
         </div>
 
         {isSubmitted && (
-          <div className="rounded-2xl border border-border bg-secondary/50 p-4 text-sm leading-relaxed">
+          <div className="rounded-2xl border border-border bg-secondary/50 p-4 text-sm study-copy">
             <p className="font-semibold text-foreground">Explanation</p>
             <p className="mt-1 text-muted-foreground">{q.explanation}</p>
           </div>

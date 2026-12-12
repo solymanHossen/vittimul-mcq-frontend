@@ -5,8 +5,12 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-geist-sans), var(--font-noto-bengali), ui-sans-serif,
+    system-ui, sans-serif;
+  --font-heading: var(--font-geist-sans), var(--font-noto-bengali), ui-sans-serif,
+    system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), var(--font-noto-bengali), ui-monospace,
+    monospace;
 
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
@@ -39,7 +43,7 @@
   --radius-3xl: calc(var(--radius) * 2.2);
 }
 
-/* Study palette: warm paper, quiet teal, and readable charcoal.
+/* Study palette: warm paper by day, layered charcoal by night, and quiet teal.
    Keep status colors semantic so exam and review states work in both modes. */
 :root {
   color-scheme: light;
@@ -70,28 +74,37 @@
 
 .dark {
   color-scheme: dark;
-  --background: #18211f;
-  --foreground: #dce5df;
-  --card: #202c28;
-  --card-foreground: #dce5df;
-  --popover: #25332e;
-  --popover-foreground: #dce5df;
-  --primary: #8fc6b4;
-  --primary-foreground: #183b30;
-  --secondary: #2b3933;
-  --secondary-foreground: #cbdad0;
-  --muted: #2b3933;
-  --muted-foreground: #a5b6ac;
-  --accent: #30483d;
-  --accent-foreground: #b6dfcd;
-  --destructive: #e99b92;
-  --success: #a2c99a;
-  --success-subtle: #293c2d;
-  --warning: #dfbf85;
-  --warning-subtle: #40382a;
-  --border: #3a4c43;
-  --input: #7e9487;
-  --ring: #8fc6b4;
+  --background: #151b1e;
+  --foreground: #e0e7e5;
+  --card: #202a2c;
+  --card-foreground: #e0e7e5;
+  --popover: #283438;
+  --popover-foreground: #e0e7e5;
+  --primary: #91c9bd;
+  --primary-foreground: #153b33;
+  --secondary: #2c383b;
+  --secondary-foreground: #cddbd8;
+  --muted: #2c383b;
+  --muted-foreground: #adbcba;
+  --accent: #29453f;
+  --accent-foreground: #c3e7db;
+  --destructive: #eeaaa2;
+  --success: #aed0a0;
+  --success-subtle: #2b3b2d;
+  --warning: #e0c28c;
+  --warning-subtle: #40392c;
+  --border: #455759;
+  --input: #809592;
+  --ring: #91c9bd;
+}
+
+/* Room for Bengali vowel marks and conjuncts without stretching UI controls. */
+@utility study-copy {
+  --tw-leading: 1.8;
+  line-height: 1.8;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 @layer base {

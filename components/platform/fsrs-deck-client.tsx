@@ -9,12 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { CheckCircle2, Eye } from "lucide-react"
 
 interface ReviewCard {
@@ -88,7 +83,10 @@ export function FsrsDeckClient() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4" aria-label="Loading review deck">
+      <div
+        className="mx-auto max-w-3xl space-y-4"
+        aria-label="Loading review deck"
+      >
         <Skeleton className="h-6 w-full" />
         <Skeleton className="h-80 w-full rounded-3xl" />
       </div>
@@ -141,7 +139,7 @@ export function FsrsDeckClient() {
               </Badge>
             ))}
           </div>
-          <CardTitle className="text-xl leading-relaxed font-semibold">
+          <CardTitle className="text-xl study-copy font-semibold">
             {current.question.statement}
           </CardTitle>
         </CardHeader>
@@ -160,7 +158,7 @@ export function FsrsDeckClient() {
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
                   {opt.optionKey}
                 </span>
-                <span>{opt.label}</span>
+                <span className="study-copy">{opt.label}</span>
               </div>
             ))}
           </div>
@@ -176,7 +174,7 @@ export function FsrsDeckClient() {
             </Button>
           ) : (
             <div className="space-y-5">
-              <div className="rounded-2xl border border-border bg-secondary/50 p-5 text-sm leading-relaxed">
+              <div className="rounded-2xl border border-border bg-secondary/50 p-5 text-sm study-copy">
                 <p className="font-semibold text-foreground">
                   Correct Answer: {correct?.optionKey} — {correct?.label}
                 </p>
@@ -186,30 +184,28 @@ export function FsrsDeckClient() {
               </div>
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {(
-                  [
-                    {
-                      rating: 1 as const,
-                      label: "Again",
-                      variant: "destructive" as const,
-                    },
-                    {
-                      rating: 2 as const,
-                      label: "Hard",
-                      variant: "outline" as const,
-                    },
-                    {
-                      rating: 3 as const,
-                      label: "Good",
-                      variant: "default" as const,
-                    },
-                    {
-                      rating: 4 as const,
-                      label: "Easy",
-                      variant: "secondary" as const,
-                    },
-                  ]
-                ).map((btn) => (
+                {[
+                  {
+                    rating: 1 as const,
+                    label: "Again",
+                    variant: "destructive" as const,
+                  },
+                  {
+                    rating: 2 as const,
+                    label: "Hard",
+                    variant: "outline" as const,
+                  },
+                  {
+                    rating: 3 as const,
+                    label: "Good",
+                    variant: "default" as const,
+                  },
+                  {
+                    rating: 4 as const,
+                    label: "Easy",
+                    variant: "secondary" as const,
+                  },
+                ].map((btn) => (
                   <Button
                     key={btn.rating}
                     type="button"

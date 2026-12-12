@@ -456,7 +456,7 @@ export function QuestionBankClient({
                       </Button>
                     </div>
 
-                    <p className="text-base leading-relaxed font-medium text-foreground">
+                    <p className="text-base study-copy font-medium text-foreground">
                       {q.statement}
                     </p>
 
@@ -473,13 +473,13 @@ export function QuestionBankClient({
                           <span className="font-mono text-xs font-semibold">
                             {opt.optionKey}.
                           </span>
-                          <span>{opt.label}</span>
+                          <span className="study-copy">{opt.label}</span>
                         </div>
                       ))}
                     </div>
 
                     {revealed && (
-                      <div className="rounded-xl border border-border bg-secondary/60 p-4 text-sm leading-relaxed text-muted-foreground">
+                      <div className="rounded-xl border border-border bg-secondary/60 p-4 text-sm study-copy text-muted-foreground">
                         <span className="font-semibold text-foreground">
                           Explanation:{" "}
                         </span>
