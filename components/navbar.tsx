@@ -35,10 +35,15 @@ interface NavLink {
 
 const NAV_LINKS: NavLink[] = [
   { label: "Home", href: "/", sectionId: null },
-  { label: "Live Exams", href: "/#live-demo", sectionId: "live-demo", live: true },
+  {
+    label: "Live Exams",
+    href: "/#live-demo",
+    sectionId: "live-demo",
+    live: true,
+  },
   { label: "Question Bank", href: "/#categories", sectionId: "categories" },
   {
-    label: "Syllabus & Routine",
+    label: "Schedule",
     href: "/#upcoming-exams",
     sectionId: "upcoming-exams",
   },
@@ -108,7 +113,9 @@ export function Navbar() {
 
   const isLinkActive = React.useCallback(
     (link: NavLink) =>
-      link.sectionId ? activeSection === link.sectionId : isHome && !activeSection,
+      link.sectionId
+        ? activeSection === link.sectionId
+        : isHome && !activeSection,
     [activeSection, isHome]
   )
 
@@ -152,15 +159,23 @@ export function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/70 bg-background/90 backdrop-blur-md">
-      <div className="container mx-auto flex h-18 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        {/* Brand */}
-        <Link href="/" className="flex shrink-0 items-center text-xl font-semibold tracking-tight text-foreground">
-          Vittimul MCQ
+    <header className="landing-theme sticky top-0 z-50 w-full bg-background">
+      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Link
+          href="/"
+          aria-label="Vittimul MCQ home"
+          className="flex shrink-0 items-center gap-2.5 rounded-full text-[22px] font-medium tracking-tight text-foreground"
+        >
+          <span className="flex size-10 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+            <GraduationCap className="size-6" aria-hidden="true" />
+          </span>
+          <span>
+            Vittimul{" "}
+            <span className="font-normal text-muted-foreground">MCQ</span>
+          </span>
         </Link>
 
-        {/* Primary nav */}
-        <nav aria-label="Primary" className="hidden items-center gap-7 xl:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-1 xl:flex">
           {NAV_LINKS.map((link) => {
             const active = isLinkActive(link)
             return (
@@ -169,60 +184,54 @@ export function Navbar() {
                 href={link.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "group/link relative flex items-center gap-1.5 rounded-sm py-2 text-[13.5px] font-semibold tracking-tight transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                  "flex items-center gap-2 rounded-full px-4 py-3 text-sm font-medium transition-colors",
                   active
-                    ? "text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
                 {link.live && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
+                  <span
+                    className="size-1.5 rounded-full bg-current"
+                    aria-hidden="true"
+                  />
                 )}
                 {link.label}
-                <span
-                  aria-hidden
-                  className={cn(
-                    "pointer-events-none absolute inset-x-0 -bottom-px h-0.5 origin-left rounded-full bg-primary transition-transform duration-200",
-                    active
-                      ? "scale-x-100"
-                      : "scale-x-0 bg-primary/40 group-hover/link:scale-x-100"
-                  )}
-                />
               </Link>
             )
           })}
         </nav>
 
-        {/* Utility */}
-        <div className="flex items-center justify-end gap-1 sm:gap-1.5">
-          {/* Quick search */}
-          <div ref={searchRef} className="relative">
+        <div className="flex items-center gap-1 sm:gap-2">
+          <div ref={searchRef} className="relative hidden sm:block">
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="h-9 w-9 text-muted-foreground hover:text-foreground"
-              title="Search"
-              aria-label="Search"
+              title="Search sections"
+              aria-label="Search sections"
               aria-expanded={searchOpen}
+              aria-controls="header-search-results"
               onClick={() => setSearchOpen((open) => !open)}
             >
-              <Search className="h-4 w-4" />
+              <Search aria-hidden="true" />
             </Button>
-
             {searchOpen && (
-              <div className="animate-in fade-in-0 zoom-in-95 absolute top-11 right-0 w-72 rounded-xl border border-border bg-popover p-2 shadow-lg duration-150">
+              <div
+                id="header-search-results"
+                className="absolute top-13 right-0 w-80 rounded-3xl border border-border bg-popover p-3 shadow-lg"
+              >
                 <Input
                   autoFocus
+                  aria-label="Find a section"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Jump to a section..."
-                  className="h-9"
+                  placeholder="Find a section"
                 />
-                <ul className="mt-1.5 max-h-56 overflow-auto">
+                <ul className="mt-2 max-h-64 overflow-auto">
                   {results.length === 0 ? (
-                    <li className="px-2 py-2 text-xs text-muted-foreground">
-                      No matches
+                    <li className="p-3 text-sm text-muted-foreground">
+                      No matching sections
                     </li>
                   ) : (
                     results.map((item) => (
@@ -230,7 +239,7 @@ export function Navbar() {
                         <button
                           type="button"
                           onClick={() => goTo(item.href)}
-                          className="flex w-full items-center rounded-lg px-2 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                          className="flex w-full items-center rounded-2xl px-3 py-3 text-left text-sm text-foreground transition-colors hover:bg-muted"
                         >
                           {item.label}
                         </button>
@@ -242,166 +251,130 @@ export function Navbar() {
             )}
           </div>
 
-          {/* Theme toggle */}
-          {mounted && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() =>
-                setTheme(resolvedTheme === "dark" ? "light" : "dark")
-              }
-              className="h-9 w-9 text-muted-foreground hover:text-foreground"
-              title="Toggle theme (or press 'D')"
-              aria-label="Toggle theme"
-            >
-              {resolvedTheme === "dark" ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-            </Button>
-          )}
+          <div className="size-10">
+            {mounted && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() =>
+                  setTheme(resolvedTheme === "dark" ? "light" : "dark")
+                }
+                title="Toggle theme (or press D)"
+                aria-label="Toggle theme"
+              >
+                {resolvedTheme === "dark" ? (
+                  <Sun aria-hidden="true" />
+                ) : (
+                  <Moon aria-hidden="true" />
+                )}
+              </Button>
+            )}
+          </div>
 
-          {/* Account actions — mirrored inside the mobile sheet below xl, so
-              only one copy is ever visible at a time */}
-          {mounted && (
-            <div className="ml-1 hidden items-center gap-2 border-l border-border pl-2 xl:flex xl:ml-2 xl:pl-3">
-              {isAuthenticated ? (
+          <div className="ml-1 hidden min-w-48 items-center justify-end gap-1 xl:flex">
+            {mounted &&
+              (isAuthenticated ? (
                 <>
-                  <Link href="/dashboard">
-                    <Button size="sm" className="gap-1.5 text-xs font-bold">
-                      <LayoutDashboard className="h-3.5 w-3.5" />
+                  <Button asChild size="sm">
+                    <Link href="/dashboard">
+                      <LayoutDashboard data-icon="inline-start" />
                       Dashboard
-                    </Button>
-                  </Link>
-                  <SignOutButton
-                    variant="ghost"
-                    className="border-0 text-muted-foreground hover:bg-destructive/10"
-                  />
+                    </Link>
+                  </Button>
+                  <SignOutButton variant="ghost" />
                 </>
               ) : (
                 <>
-                  <Link href="/login">
-                    <Button variant="ghost" size="sm" className="text-xs font-bold">
-                      Sign In
-                    </Button>
-                  </Link>
-                  <Link href="/register">
-                    <Button size="sm" className="font-medium">
-                      Join Live Exams
-                    </Button>
-                  </Link>
+                  <Button asChild variant="ghost" size="sm">
+                    <Link href="/login">Sign in</Link>
+                  </Button>
+                  <Button asChild size="sm">
+                    <Link href="/register">Get started</Link>
+                  </Button>
                 </>
-              )}
-            </div>
-          )}
+              ))}
+          </div>
 
-          {/* Mobile menu */}
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-9 w-9 xl:hidden"
+                className="xl:hidden"
                 aria-label="Open menu"
               >
-                <Menu className="h-5 w-5" />
+                <Menu aria-hidden="true" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="flex w-[85%] flex-col gap-0 p-0 sm:max-w-xs">
-              <SheetHeader className="border-b border-border">
-                <SheetTitle className="sr-only">Navigation menu</SheetTitle>
-                <Link
-                  href="/"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2.5"
-                >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                    <GraduationCap className="h-4 w-4" />
-                  </span>
-                  <span className="text-base font-bold tracking-tight text-foreground">
-                    Vittimul<span className="text-primary">MCQ</span>
-                  </span>
-                </Link>
+            <SheetContent
+              side="right"
+              className="landing-theme flex w-[88%] flex-col gap-0 rounded-l-3xl p-0 sm:max-w-sm"
+            >
+              <SheetHeader className="px-6 pt-7 pb-5">
+                <SheetTitle className="text-xl font-medium">
+                  Vittimul MCQ
+                </SheetTitle>
               </SheetHeader>
-
               <nav
                 aria-label="Mobile"
-                className="flex flex-1 flex-col gap-1 overflow-auto p-3"
+                className="flex flex-1 flex-col gap-2 overflow-auto px-4 py-2"
               >
-                {NAV_LINKS.map((link) => {
-                  const active = isLinkActive(link)
-                  return (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      onClick={() => setMobileOpen(false)}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "flex items-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold transition-colors",
-                        active
-                          ? "bg-muted text-foreground"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                      )}
-                    >
-                      {link.live && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
-                      )}
-                      {link.label}
-                    </Link>
-                  )
-                })}
-              </nav>
-
-              <div className="flex items-center justify-between border-t border-border px-4 py-3">
-                <span className="text-xs font-semibold text-muted-foreground">
-                  Theme
-                </span>
-                {mounted && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() =>
-                      setTheme(resolvedTheme === "dark" ? "light" : "dark")
-                    }
-                    className="h-9 w-9"
-                    aria-label="Toggle theme"
-                  >
-                    {resolvedTheme === "dark" ? (
-                      <Sun className="h-4 w-4" />
-                    ) : (
-                      <Moon className="h-4 w-4" />
+                {NAV_LINKS.map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setMobileOpen(false)}
+                    aria-current={isLinkActive(link) ? "page" : undefined}
+                    className={cn(
+                      "flex items-center gap-2 rounded-full px-5 py-4 text-base font-medium transition-colors",
+                      isLinkActive(link)
+                        ? "bg-accent text-accent-foreground"
+                        : "text-muted-foreground hover:bg-muted"
                     )}
-                  </Button>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-2 border-t border-border p-4">
+                  >
+                    {link.live && (
+                      <span
+                        className="size-1.5 rounded-full bg-current"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {link.label}
+                  </Link>
+                ))}
+              </nav>
+              <div className="flex flex-col gap-3 p-6">
                 {isAuthenticated ? (
                   <>
-                    <Link href="/dashboard" onClick={() => setMobileOpen(false)}>
-                      <Button className="w-full gap-1.5 text-sm font-bold">
-                        <LayoutDashboard className="h-4 w-4" />
+                    <Button asChild>
+                      <Link
+                        href="/dashboard"
+                        onClick={() => setMobileOpen(false)}
+                      >
                         Dashboard
-                      </Button>
-                    </Link>
-                    <SignOutButton variant="outline" className="w-full justify-center" />
+                      </Link>
+                    </Button>
+                    <SignOutButton
+                      variant="outline"
+                      className="w-full justify-center"
+                    />
                   </>
                 ) : (
                   <>
-                    <Link href="/register" onClick={() => setMobileOpen(false)}>
-                      <Button className="w-full text-sm font-medium">
-                        Join Live Exams
-                      </Button>
-                    </Link>
-                    <Link href="/login" onClick={() => setMobileOpen(false)}>
-                      <Button variant="outline" className="w-full text-sm font-bold">
-                        Sign In
-                      </Button>
-                    </Link>
+                    <Button asChild>
+                      <Link
+                        href="/register"
+                        onClick={() => setMobileOpen(false)}
+                      >
+                        Get started
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline">
+                      <Link href="/login" onClick={() => setMobileOpen(false)}>
+                        Sign in
+                      </Link>
+                    </Button>
                   </>
                 )}
               </div>

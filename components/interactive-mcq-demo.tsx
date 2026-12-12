@@ -147,7 +147,7 @@ export function InteractiveMcqDemo() {
         <Badge variant="secondary" className="w-fit">
           {q.category}
         </Badge>
-        <CardTitle className="pt-2 text-xl study-copy font-semibold text-foreground">
+        <CardTitle className="pt-2 text-xl study-copy font-semibold tracking-normal text-foreground">
           {q.question}
         </CardTitle>
         <CardDescription>

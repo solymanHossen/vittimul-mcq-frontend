@@ -139,7 +139,7 @@ export function FsrsDeckClient() {
               </Badge>
             ))}
           </div>
-          <CardTitle className="text-xl study-copy font-semibold">
+          <CardTitle className="text-xl study-copy font-semibold tracking-normal">
             {current.question.statement}
           </CardTitle>
         </CardHeader>

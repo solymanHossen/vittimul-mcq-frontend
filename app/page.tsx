@@ -1,4 +1,5 @@
 import Link from "next/link"
+import type { Viewport } from "next"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -9,8 +10,22 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Navbar } from "@/components/navbar"
+import { LandingHero } from "@/components/landing-hero"
 import { InteractiveMcqDemo } from "@/components/interactive-mcq-demo"
-import { ArrowRight, Timer, BookOpen, BarChart2, ShieldCheck } from "lucide-react"
+import {
+  ArrowRight,
+  Timer,
+  BookOpen,
+  BarChart2,
+  ShieldCheck,
+} from "lucide-react"
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f0f4f9" },
+    { media: "(prefers-color-scheme: dark)", color: "#131314" },
+  ],
+}
 
 const EXAM_TRACKS = [
   {
@@ -69,32 +84,7 @@ export default function HomePage() {
       <Navbar />
 
       <main className="flex-1">
-        {/* Hero */}
-        <section className="mx-auto max-w-4xl px-4 pt-20 pb-20 text-center sm:px-6 md:pt-28 md:pb-24">
-          <Badge variant="secondary" className="mb-6">
-            BCS · Bank · NTRCA · Primary
-          </Badge>
-          <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl md:text-6xl">
-            Prepare for competitive MCQ exams with clarity.
-          </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Take timed live model tests, review missed questions on a schedule,
-            and measure your real accuracy with exact negative marking.
-          </p>
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link href="/register">
-              <Button size="lg">
-                Create Free Account
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-            <Link href="/login">
-              <Button size="lg" variant="outline">
-                Sign In
-              </Button>
-            </Link>
-          </div>
-        </section>
+        <LandingHero />
 
         {/* 3-Column Exam Tracks */}
         <section
@@ -223,8 +213,8 @@ export default function HomePage() {
                   <Timer className="mb-2 h-5 w-5 text-foreground" />
                   <CardTitle>Timed Live Exams</CardTitle>
                   <CardDescription>
-                    Server-verified timers and answer-key protection during active
-                    sessions.
+                    Server-verified timers and answer-key protection during
+                    active sessions.
                   </CardDescription>
                 </CardHeader>
               </Card>
@@ -234,8 +224,8 @@ export default function HomePage() {
                   <BookOpen className="mb-2 h-5 w-5 text-foreground" />
                   <CardTitle>Spaced Review</CardTitle>
                   <CardDescription>
-                    Missed questions return automatically at the right interval so
-                    you remember them.
+                    Missed questions return automatically at the right interval
+                    so you remember them.
                   </CardDescription>
                 </CardHeader>
               </Card>
@@ -256,8 +246,8 @@ export default function HomePage() {
                   <ShieldCheck className="mb-2 h-5 w-5 text-foreground" />
                   <CardTitle>Verified Archive</CardTitle>
                   <CardDescription>
-                    Peer-reviewed questions with clear explanations and past-exam
-                    references.
+                    Peer-reviewed questions with clear explanations and
+                    past-exam references.
                   </CardDescription>
                 </CardHeader>
               </Card>

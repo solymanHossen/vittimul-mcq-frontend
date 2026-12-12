@@ -5,12 +5,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), var(--font-noto-bengali), ui-sans-serif,
-    system-ui, sans-serif;
-  --font-heading: var(--font-geist-sans), var(--font-noto-bengali), ui-sans-serif,
-    system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), var(--font-noto-bengali), ui-monospace,
-    monospace;
+  --font-sans: var(--font-google-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-google-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono:
+    var(--font-geist-mono), var(--font-google-sans), ui-monospace, monospace;
 
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
@@ -96,6 +94,56 @@
   --border: #455759;
   --input: #809592;
   --ring: #91c9bd;
+}
+
+/* Google-inspired surface and action roles, scoped to the landing header/hero. */
+.landing-theme {
+  color: var(--foreground);
+  --background: #f0f4f9;
+  --foreground: #1f1f1f;
+  --card: #ffffff;
+  --card-foreground: #1f1f1f;
+  --popover: #ffffff;
+  --popover-foreground: #1f1f1f;
+  --primary: #0b57d0;
+  --primary-foreground: #ffffff;
+  --secondary: #e9eef6;
+  --secondary-foreground: #444746;
+  --muted: #e9eef6;
+  --muted-foreground: #444746;
+  --accent: #d3e3fd;
+  --accent-foreground: #0842a0;
+  --border: #d5dbe3;
+  --input: #747775;
+  --ring: #0b57d0;
+  --success: #0f5223;
+  --success-subtle: #c4eed0;
+  --warning: #713f00;
+  --warning-subtle: #ffeed2;
+}
+
+.dark .landing-theme {
+  --background: #131314;
+  --foreground: #e3e3e3;
+  --card: #1e1f20;
+  --card-foreground: #e3e3e3;
+  --popover: #282a2c;
+  --popover-foreground: #e3e3e3;
+  --primary: #a8c7fa;
+  --primary-foreground: #062e6f;
+  --secondary: #282a2c;
+  --secondary-foreground: #c4c7c5;
+  --muted: #282a2c;
+  --muted-foreground: #c4c7c5;
+  --accent: #0842a0;
+  --accent-foreground: #d3e3fd;
+  --border: #444746;
+  --input: #8e918f;
+  --ring: #a8c7fa;
+  --success: #c4eed0;
+  --success-subtle: #0f3920;
+  --warning: #ffdfa6;
+  --warning-subtle: #493416;
 }
 
 /* Room for Bengali vowel marks and conjuncts without stretching UI controls. */

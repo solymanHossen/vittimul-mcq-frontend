@@ -559,7 +559,7 @@ export function ExamRoomClient({
                       {formatCentiMarks(gq.awardedMarksCenti)} pts
                     </span>
                   </div>
-                  <CardTitle className="pt-2 text-lg study-copy">
+                  <CardTitle className="pt-2 text-lg study-copy tracking-normal">
                     {statement}
                   </CardTitle>
                 </CardHeader>
@@ -891,7 +891,7 @@ export function ExamRoomClient({
                         </div>
                       </div>
 
-                      <CardTitle className="text-base study-copy font-semibold sm:text-lg">
+                      <CardTitle className="text-base study-copy font-semibold tracking-normal sm:text-lg">
                         {q.statement}
                       </CardTitle>
                     </CardHeader>
