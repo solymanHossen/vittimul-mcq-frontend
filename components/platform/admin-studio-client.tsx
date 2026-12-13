@@ -177,6 +177,112 @@ function getStudioTab(value: string | null | undefined): StudioTab {
   )
 }
 
+const MODAL_INPUT_CLASS =
+  "h-12 rounded-2xl border-border/80 bg-secondary/35 px-4 text-[15px] shadow-none focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:shadow-none"
+const MODAL_SELECT_CLASS =
+  "h-12 w-full rounded-2xl border-border/80 bg-secondary/35 px-4 text-sm data-[size=default]:h-12"
+const MODAL_TEXTAREA_CLASS =
+  "rounded-2xl border-border/80 bg-secondary/35 px-4 py-3 text-[15px] focus-visible:bg-card"
+const MODAL_BTN_CLASS = "h-11 rounded-full px-6"
+
+function QuestionPickerField({
+  label,
+  questions,
+  selectedIds,
+  onChange,
+}: {
+  label: string
+  questions: Question[]
+  selectedIds: string[]
+  onChange: (nextIds: string[]) => void
+}) {
+  const [query, setQuery] = useState("")
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return questions
+    return questions.filter(
+      (item) =>
+        item.statement.toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q)
+    )
+  }, [questions, query])
+
+  const toggleId = (id: string) => {
+    onChange(
+      selectedIds.includes(id)
+        ? selectedIds.filter((item) => item !== id)
+        : [...selectedIds, id]
+    )
+  }
+
+  return (
+    <Field className="gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <FieldLabel className="text-sm font-medium">{label}</FieldLabel>
+        <div className="flex items-center gap-2">
+          <Badge variant="secondary" className="rounded-full px-3 py-0.5 text-xs">
+            {selectedIds.length > 0
+              ? `${selectedIds.length} selected`
+              : "Auto: 10 latest"}
+          </Badge>
+          {selectedIds.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onChange([])}
+              className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search published questions..."
+          className="h-11 rounded-xl border-border/80 bg-secondary/35 pl-10 text-sm focus-visible:bg-card"
+        />
+      </div>
+
+      <ScrollArea className="h-56 rounded-2xl border border-border/80 bg-secondary/25 p-2">
+        <div className="flex flex-col gap-1.5 pr-2">
+          {filtered.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              No matching published questions
+            </p>
+          ) : (
+            filtered.map((q) => {
+              const checked = selectedIds.includes(q.id)
+              return (
+                <label
+                  key={q.id}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 text-sm leading-snug transition-colors",
+                    checked
+                      ? "border-primary/40 bg-primary/5 text-foreground"
+                      : "border-transparent hover:bg-card"
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleId(q.id)}
+                    className="mt-0.5 size-4 shrink-0 accent-primary"
+                  />
+                  <span className="line-clamp-2">{q.statement}</span>
+                </label>
+              )
+            })
+          )}
+        </div>
+      </ScrollArea>
+    </Field>
+  )
+}
+
 export function AdminStudioClient({
   initialTab = "questions",
   currentUserId,
@@ -751,14 +857,6 @@ export function AdminStudioClient({
     if (severityFilter === "ALL") return auditLogs
     return auditLogs.filter((l) => l.severity === severityFilter)
   }, [auditLogs, severityFilter])
-
-  const toggleMultiId = (
-    list: string[],
-    setter: (next: string[]) => void,
-    id: string
-  ) => {
-    setter(list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
-  }
 
   if (loading) {
     return (
@@ -2191,7 +2289,7 @@ export function AdminStudioClient({
 
       {/* 1. Dynamic Category Create / Edit Dialog */}
       <Dialog open={catDialogOpen} onOpenChange={setCatDialogOpen}>
-        <DialogContent className="rounded-3xl sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
               {editingCat ? "Edit Category" : "Create Dynamic Category"}
@@ -2201,7 +2299,7 @@ export function AdminStudioClient({
               and Live Exams automatically.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="py-2">
+          <FieldGroup className="gap-5">
             <Field>
               <FieldLabel htmlFor="cat-name">Category Name</FieldLabel>
               <Input
@@ -2209,9 +2307,10 @@ export function AdminStudioClient({
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
                 placeholder="e.g. HSC Science, Medical & Dental, IELTS"
+                className={MODAL_INPUT_CLASS}
               />
             </Field>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="cat-code">Short Code</FieldLabel>
                 <Input
@@ -2219,6 +2318,7 @@ export function AdminStudioClient({
                   value={catCode}
                   onChange={(e) => setCatCode(e.target.value)}
                   placeholder="e.g. HSC_SCI"
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
               <Field>
@@ -2228,6 +2328,7 @@ export function AdminStudioClient({
                   type="number"
                   value={catOrder}
                   onChange={(e) => setCatOrder(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
             </div>
@@ -2239,19 +2340,20 @@ export function AdminStudioClient({
                 onChange={(e) => setCatDesc(e.target.value)}
                 placeholder="Short description shown to students"
                 rows={2}
+                className={MODAL_TEXTAREA_CLASS}
               />
             </Field>
           </FieldGroup>
           <DialogFooter>
             <Button
               variant="outline"
-              className="rounded-full"
+              className={MODAL_BTN_CLASS}
               onClick={() => setCatDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
-              className="rounded-full"
+              className={MODAL_BTN_CLASS}
               disabled={busy || !catName.trim()}
               onClick={() => void saveCategory()}
             >
@@ -2263,29 +2365,30 @@ export function AdminStudioClient({
 
       {/* 2. Create Subject Dialog */}
       <Dialog open={subjectDialogOpen} onOpenChange={setSubjectDialogOpen}>
-        <DialogContent className="rounded-3xl sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Add New Subject</DialogTitle>
           </DialogHeader>
-          <Field className="py-2">
+          <Field className="gap-2.5">
             <FieldLabel htmlFor="sub-name">Subject Name</FieldLabel>
             <Input
               id="sub-name"
               value={subjectName}
               onChange={(e) => setSubjectName(e.target.value)}
               placeholder="e.g. উচ্চতর গণিত (Higher Math)"
+              className={MODAL_INPUT_CLASS}
             />
           </Field>
           <DialogFooter>
             <Button
               variant="outline"
-              className="rounded-full"
+              className={MODAL_BTN_CLASS}
               onClick={() => setSubjectDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
-              className="rounded-full"
+              className={MODAL_BTN_CLASS}
               disabled={busy || !subjectName.trim()}
               onClick={() => void createSubject()}
             >
@@ -2297,15 +2400,15 @@ export function AdminStudioClient({
 
       {/* 3. Create Topic Dialog */}
       <Dialog open={topicDialogOpen} onOpenChange={setTopicDialogOpen}>
-        <DialogContent className="rounded-3xl sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Add Topic / Chapter</DialogTitle>
           </DialogHeader>
-          <FieldGroup className="py-2">
+          <FieldGroup className="gap-5">
             <Field>
               <FieldLabel htmlFor="admin-control-0">Parent Subject</FieldLabel>
               <Select value={topicSubjectId} onValueChange={setTopicSubjectId}>
-                <SelectTrigger id="admin-control-0" className="w-full">
+                <SelectTrigger id="admin-control-0" className={MODAL_SELECT_CLASS}>
                   <SelectValue placeholder="Choose subject" />
                 </SelectTrigger>
                 <SelectContent>
@@ -2326,6 +2429,7 @@ export function AdminStudioClient({
                 value={topicName}
                 onChange={(e) => setTopicName(e.target.value)}
                 placeholder="e.g. জৈব রসায়ন (Organic Chemistry)"
+                className={MODAL_INPUT_CLASS}
               />
             </Field>
             <Field>
@@ -2335,19 +2439,20 @@ export function AdminStudioClient({
                 value={topicDesc}
                 onChange={(e) => setTopicDesc(e.target.value)}
                 rows={2}
+                className={MODAL_TEXTAREA_CLASS}
               />
             </Field>
           </FieldGroup>
           <DialogFooter>
             <Button
               variant="outline"
-              className="rounded-full"
+              className={MODAL_BTN_CLASS}
               onClick={() => setTopicDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
-              className="rounded-full"
+              className={MODAL_BTN_CLASS}
               disabled={busy || !topicSubjectId || !topicName.trim()}
               onClick={() => void createTopic()}
             >
@@ -2359,7 +2464,7 @@ export function AdminStudioClient({
 
       {/* 4. Create Question Dialog */}
       <Dialog open={questionDialogOpen} onOpenChange={setQuestionDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl sm:max-w-2xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Author Reusable MCQ Question</DialogTitle>
             <DialogDescription>
@@ -2367,14 +2472,14 @@ export function AdminStudioClient({
               Practice, Question Bank sets, Live Exams, and Spaced Review.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="py-2">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <FieldGroup className="gap-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="admin-control-1">
                   Topic / Chapter
                 </FieldLabel>
                 <Select value={qTopicId} onValueChange={setQTopicId}>
-                  <SelectTrigger id="admin-control-1" className="w-full">
+                  <SelectTrigger id="admin-control-1" className={MODAL_SELECT_CLASS}>
                     <SelectValue placeholder="Select topic" />
                   </SelectTrigger>
                   <SelectContent>
@@ -2393,7 +2498,7 @@ export function AdminStudioClient({
                   Difficulty (1–5)
                 </FieldLabel>
                 <Select value={qDifficulty} onValueChange={setQDifficulty}>
-                  <SelectTrigger id="admin-control-2" className="w-full">
+                  <SelectTrigger id="admin-control-2" className={MODAL_SELECT_CLASS}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -2417,16 +2522,18 @@ export function AdminStudioClient({
                 onChange={(e) => setQStatement(e.target.value)}
                 placeholder="Write the MCQ statement in Bangla or English..."
                 rows={3}
+                className={MODAL_TEXTAREA_CLASS}
               />
             </Field>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="q-a">Option A</FieldLabel>
                 <Input
                   id="q-a"
                   value={qOptA}
                   onChange={(e) => setQOptA(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
               <Field>
@@ -2435,6 +2542,7 @@ export function AdminStudioClient({
                   id="q-b"
                   value={qOptB}
                   onChange={(e) => setQOptB(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
               <Field>
@@ -2443,6 +2551,7 @@ export function AdminStudioClient({
                   id="q-c"
                   value={qOptC}
                   onChange={(e) => setQOptC(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
               <Field>
@@ -2451,11 +2560,12 @@ export function AdminStudioClient({
                   id="q-d"
                   value={qOptD}
                   onChange={(e) => setQOptD(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="admin-control-3">
                   Correct Option
@@ -2464,7 +2574,7 @@ export function AdminStudioClient({
                   value={qCorrect}
                   onValueChange={(v) => setQCorrect(v as OptionKey)}
                 >
-                  <SelectTrigger id="admin-control-3" className="w-full">
+                  <SelectTrigger id="admin-control-3" className={MODAL_SELECT_CLASS}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -2487,6 +2597,7 @@ export function AdminStudioClient({
                   value={qSources}
                   onChange={(e) => setQSources(e.target.value)}
                   placeholder="46th BCS, Dental 2024-25"
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
             </div>
@@ -2498,15 +2609,16 @@ export function AdminStudioClient({
                 value={qExplanation}
                 onChange={(e) => setQExplanation(e.target.value)}
                 rows={2}
+                className={MODAL_TEXTAREA_CLASS}
               />
             </Field>
 
-            <label className="flex items-center gap-2 text-sm text-foreground">
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm text-foreground">
               <input
                 type="checkbox"
                 checked={qPublishNow}
                 onChange={(e) => setQPublishNow(e.target.checked)}
-                className="size-4 rounded border-border"
+                className="size-4 rounded border-border accent-primary"
               />
               Publish immediately so learners can use this question
             </label>
@@ -2514,13 +2626,13 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
-              className="rounded-full"
+              className={MODAL_BTN_CLASS}
               onClick={() => setQuestionDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
-              className="rounded-full"
+              className={MODAL_BTN_CLASS}
               disabled={
                 busy ||
                 !qTopicId ||
@@ -2538,7 +2650,7 @@ export function AdminStudioClient({
 
       {/* 5. Create Nested Question Bank Folder Dialog */}
       <Dialog open={folderDialogOpen} onOpenChange={setFolderDialogOpen}>
-        <DialogContent className="rounded-3xl sm:max-w-md">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Create Question Bank Folder</DialogTitle>
             <DialogDescription>
@@ -2546,7 +2658,7 @@ export function AdminStudioClient({
               unlimited depth.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="py-2">
+          <FieldGroup className="gap-5">
             <Field>
               <FieldLabel htmlFor="admin-control-4">
                 Dynamic Category
@@ -2555,7 +2667,7 @@ export function AdminStudioClient({
                 value={folderCategoryId}
                 onValueChange={setFolderCategoryId}
               >
-                <SelectTrigger id="admin-control-4" className="w-full">
+                <SelectTrigger id="admin-control-4" className={MODAL_SELECT_CLASS}>
                   <SelectValue placeholder="Choose dynamic category" />
                 </SelectTrigger>
                 <SelectContent>
@@ -2574,7 +2686,7 @@ export function AdminStudioClient({
                 Parent Folder (Optional Nesting)
               </FieldLabel>
               <Select value={folderParentId} onValueChange={setFolderParentId}>
-                <SelectTrigger id="admin-control-5" className="w-full">
+                <SelectTrigger id="admin-control-5" className={MODAL_SELECT_CLASS}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -2590,14 +2702,15 @@ export function AdminStudioClient({
                 </SelectContent>
               </Select>
             </Field>
-            <div className="grid grid-cols-3 gap-3">
-              <Field className="col-span-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Field className="sm:col-span-2">
                 <FieldLabel htmlFor="f-name">Folder Name</FieldLabel>
                 <Input
                   id="f-name"
                   value={folderName}
                   onChange={(e) => setFolderName(e.target.value)}
                   placeholder="e.g. AFMC Question Bank"
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
               <Field>
@@ -2607,6 +2720,7 @@ export function AdminStudioClient({
                   value={folderShortCode}
                   onChange={(e) => setFolderShortCode(e.target.value)}
                   placeholder="AFMC"
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
             </div>
@@ -2617,19 +2731,20 @@ export function AdminStudioClient({
                 value={folderSubtitle}
                 onChange={(e) => setFolderSubtitle(e.target.value)}
                 placeholder="Armed Forces Medical College past papers"
+                className={MODAL_INPUT_CLASS}
               />
             </Field>
           </FieldGroup>
           <DialogFooter>
             <Button
               variant="outline"
-              className="rounded-full"
+              className={MODAL_BTN_CLASS}
               onClick={() => setFolderDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
-              className="rounded-full"
+              className={MODAL_BTN_CLASS}
               disabled={
                 busy ||
                 !folderName.trim() ||
@@ -2646,7 +2761,7 @@ export function AdminStudioClient({
 
       {/* 6. Create Reusable Question Bank Test Set Dialog */}
       <Dialog open={paperDialogOpen} onOpenChange={setPaperDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl sm:max-w-xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Create Reusable Practice Test Set</DialogTitle>
             <DialogDescription>
@@ -2654,11 +2769,11 @@ export function AdminStudioClient({
               students — zero duplicate exam records.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="py-2">
+          <FieldGroup className="gap-5">
             <Field>
               <FieldLabel htmlFor="admin-control-6">Target Folder</FieldLabel>
               <Select value={paperFolderId} onValueChange={setPaperFolderId}>
-                <SelectTrigger id="admin-control-6" className="w-full">
+                <SelectTrigger id="admin-control-6" className={MODAL_SELECT_CLASS}>
                   <SelectValue placeholder="Choose folder" />
                 </SelectTrigger>
                 <SelectContent>
@@ -2680,15 +2795,17 @@ export function AdminStudioClient({
                 value={paperTitle}
                 onChange={(e) => setPaperTitle(e.target.value)}
                 placeholder="e.g. Dental 2025-26"
+                className={MODAL_INPUT_CLASS}
               />
             </Field>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <Field>
                 <FieldLabel htmlFor="p-unit">Unit</FieldLabel>
                 <Input
                   id="p-unit"
                   value={paperUnit}
                   onChange={(e) => setPaperUnit(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
               <Field>
@@ -2697,6 +2814,7 @@ export function AdminStudioClient({
                   id="p-year"
                   value={paperYear}
                   onChange={(e) => setPaperYear(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
               <Field>
@@ -2706,6 +2824,7 @@ export function AdminStudioClient({
                   type="number"
                   value={paperDuration}
                   onChange={(e) => setPaperDuration(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
               <Field>
@@ -2715,53 +2834,27 @@ export function AdminStudioClient({
                   type="number"
                   value={paperNegCenti}
                   onChange={(e) => setPaperNegCenti(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
             </div>
-            <Field>
-              <FieldLabel>
-                Select Questions ({paperSelectedQIds.length} picked — leave
-                empty to auto-attach 10 latest published)
-              </FieldLabel>
-              <ScrollArea className="h-44 rounded-xl border border-border p-2.5">
-                <div className="flex flex-col gap-1.5">
-                  {publishedQuestions.map((q) => {
-                    const checked = paperSelectedQIds.includes(q.id)
-                    return (
-                      <label
-                        key={q.id}
-                        className="flex cursor-pointer items-start gap-2 rounded-lg p-1.5 text-xs hover:bg-secondary/50"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            toggleMultiId(
-                              paperSelectedQIds,
-                              setPaperSelectedQIds,
-                              q.id
-                            )
-                          }
-                          className="mt-0.5 size-3.5"
-                        />
-                        <span className="line-clamp-2">{q.statement}</span>
-                      </label>
-                    )
-                  })}
-                </div>
-              </ScrollArea>
-            </Field>
+            <QuestionPickerField
+              label="Select Questions"
+              questions={publishedQuestions}
+              selectedIds={paperSelectedQIds}
+              onChange={setPaperSelectedQIds}
+            />
           </FieldGroup>
           <DialogFooter>
             <Button
               variant="outline"
-              className="rounded-full"
+              className={MODAL_BTN_CLASS}
               onClick={() => setPaperDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
-              className="rounded-full"
+              className={MODAL_BTN_CLASS}
               disabled={busy || !paperFolderId || !paperTitle.trim()}
               onClick={() => void createQbPaper()}
             >
@@ -2773,7 +2866,7 @@ export function AdminStudioClient({
 
       {/* 7. Create Live / Upcoming Exam Dialog */}
       <Dialog open={examDialogOpen} onOpenChange={setExamDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl sm:max-w-xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Create Live or Scheduled Exam</DialogTitle>
             <DialogDescription>
@@ -2781,7 +2874,7 @@ export function AdminStudioClient({
               time to publish under Upcoming Exams.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="py-2">
+          <FieldGroup className="gap-5">
             <Field>
               <FieldLabel htmlFor="ex-title">Exam Title</FieldLabel>
               <Input
@@ -2789,9 +2882,10 @@ export function AdminStudioClient({
                 value={examTitle}
                 onChange={(e) => setExamTitle(e.target.value)}
                 placeholder="e.g. ৪৮তম বিসিএস গ্র্যান্ড লাইভ টেস্ট #০৩"
+                className={MODAL_INPUT_CLASS}
               />
             </Field>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="admin-control-7">
                   Dynamic Category
@@ -2800,7 +2894,7 @@ export function AdminStudioClient({
                   value={examCategoryId}
                   onValueChange={setExamCategoryId}
                 >
-                  <SelectTrigger id="admin-control-7" className="w-full">
+                  <SelectTrigger id="admin-control-7" className={MODAL_SELECT_CLASS}>
                     <SelectValue placeholder="Choose category" />
                   </SelectTrigger>
                   <SelectContent>
@@ -2822,7 +2916,7 @@ export function AdminStudioClient({
                     setExamType(v as "LIVE_MODEL_TEST" | "PRACTICE")
                   }
                 >
-                  <SelectTrigger id="admin-control-8" className="w-full">
+                  <SelectTrigger id="admin-control-8" className={MODAL_SELECT_CLASS}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -2836,26 +2930,28 @@ export function AdminStudioClient({
                 </Select>
               </Field>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+              <Field className="sm:col-span-3">
                 <FieldLabel htmlFor="ex-dur">Duration (min)</FieldLabel>
                 <Input
                   id="ex-dur"
                   type="number"
                   value={examDuration}
                   onChange={(e) => setExamDuration(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
-              <Field>
+              <Field className="sm:col-span-3">
                 <FieldLabel htmlFor="ex-neg">Neg (Centi)</FieldLabel>
                 <Input
                   id="ex-neg"
                   type="number"
                   value={examNegCenti}
                   onChange={(e) => setExamNegCenti(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
-              <Field>
+              <Field className="sm:col-span-6">
                 <FieldLabel htmlFor="ex-start">
                   Schedule Start (Optional)
                 </FieldLabel>
@@ -2864,53 +2960,27 @@ export function AdminStudioClient({
                   type="datetime-local"
                   value={examStartsAt}
                   onChange={(e) => setExamStartsAt(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
                 />
               </Field>
             </div>
-            <Field>
-              <FieldLabel>
-                Questions ({examSelectedQIds.length} selected — leave empty to
-                use 10 published questions)
-              </FieldLabel>
-              <ScrollArea className="h-44 rounded-xl border border-border p-2.5">
-                <div className="flex flex-col gap-1.5">
-                  {publishedQuestions.map((q) => {
-                    const checked = examSelectedQIds.includes(q.id)
-                    return (
-                      <label
-                        key={q.id}
-                        className="flex cursor-pointer items-start gap-2 rounded-lg p-1.5 text-xs hover:bg-secondary/50"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            toggleMultiId(
-                              examSelectedQIds,
-                              setExamSelectedQIds,
-                              q.id
-                            )
-                          }
-                          className="mt-0.5 size-3.5"
-                        />
-                        <span className="line-clamp-2">{q.statement}</span>
-                      </label>
-                    )
-                  })}
-                </div>
-              </ScrollArea>
-            </Field>
+            <QuestionPickerField
+              label="Questions"
+              questions={publishedQuestions}
+              selectedIds={examSelectedQIds}
+              onChange={setExamSelectedQIds}
+            />
           </FieldGroup>
           <DialogFooter>
             <Button
               variant="outline"
-              className="rounded-full"
+              className={MODAL_BTN_CLASS}
               onClick={() => setExamDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
-              className="rounded-full"
+              className={MODAL_BTN_CLASS}
               disabled={busy || !examTitle.trim() || !examCategoryId}
               onClick={() => void createLiveExam()}
             >
