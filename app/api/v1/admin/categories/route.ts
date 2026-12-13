@@ -1,20 +1,11 @@
 import type { NextRequest } from "next/server"
 import { z } from "zod"
-import { authenticateRequest } from "@/lib/server/auth-service"
+import { requireRole } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { recordAuditEvent } from "@/lib/server/audit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
-import {
-  apiError,
-  apiSuccess,
-  apiValidationError,
-  parseJsonBody,
-} from "@/lib/server/response"
-
-function isAdmin(role: string): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN"
-}
+import { apiSuccess, parseValidatedBody } from "@/lib/server/response"
 
 const createCategorySchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -25,46 +16,27 @@ const createCategorySchema = z.object({
 })
 
 async function handleGetCategories(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (!isAdmin(auth.user.role) && auth.user.role !== "TEACHER") {
-    return apiError("Staff privileges required.", 403, "FORBIDDEN")
-  }
+  const auth = await requireRole(request, {
+    roles: "staff",
+    endpoint: "/api/v1/admin/categories",
+  })
+  if (!auth.ok) return auth.response
 
   const categories = await adminDb.categories.list(true)
   return apiSuccess({ categories }, "Categories retrieved.")
 }
 
 async function handleCreateCategory(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (!isAdmin(auth.user.role)) {
-    await recordAuditEvent({
-      request,
-      action: "AUTH_FORBIDDEN_ACCESS",
-      severity: "CRITICAL",
-      actorUserId: auth.user.id,
-      actorEmail: auth.user.email,
-      metadata: { endpoint: "/api/v1/admin/categories", method: "POST" },
-    })
-    return apiError("Admin privileges required.", 403, "FORBIDDEN")
-  }
+  const auth = await requireRole(request, {
+    roles: "admin",
+    endpoint: "/api/v1/admin/categories",
+  })
+  if (!auth.ok) return auth.response
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return apiError("Invalid JSON body.", 400, "INVALID_JSON")
-  }
+  const body = await parseValidatedBody(request, createCategorySchema)
+  if (!body.ok) return body.response
 
-  const parsed = createCategorySchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
-
-  const category = await adminDb.categories.create(parsed.data)
+  const category = await adminDb.categories.create(body.data)
   await recordAuditEvent({
     request,
     action: "ADMIN_CATEGORY_CREATED",

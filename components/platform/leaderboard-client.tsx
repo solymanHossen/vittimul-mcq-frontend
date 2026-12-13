@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import api from "@/lib/api"
+import { getInitials } from "@/lib/utils"
 import { PageHeader } from "@/components/ui/page-header"
 import { EmptyState } from "@/components/ui/empty-state"
 import type { LeaderboardEntry } from "@/types/domain"
@@ -42,14 +43,6 @@ const TRACK_TABS = [
   "Medical",
   "NTRCA",
 ] as const
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/)
-  if (parts.length >= 2) {
-    return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase()
-  }
-  return name.slice(0, 2).toUpperCase()
-}
 
 export function LeaderboardClient() {
   const [track, setTrack] = useState<string>("ALL")

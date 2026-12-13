@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server"
-import { authenticateRequest } from "@/lib/server/auth-service"
+import { requireRole } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { recordAuditEvent } from "@/lib/server/audit"
 import { withApiGuard } from "@/lib/server/api-guard"
@@ -14,21 +14,12 @@ async function handlePublishQuestion(
   request: NextRequest,
   context: RouteContext
 ) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (auth.user.role !== "ADMIN" && auth.user.role !== "SUPER_ADMIN") {
-    await recordAuditEvent({
-      request,
-      action: "AUTH_FORBIDDEN_ACCESS",
-      severity: "CRITICAL",
-      actorUserId: auth.user.id,
-      actorEmail: auth.user.email,
-      metadata: { endpoint: "/api/v1/admin/questions/[id]/publish" },
-    })
-    return apiError("Admin privileges required to publish.", 403, "FORBIDDEN")
-  }
+  const auth = await requireRole(request, {
+    roles: "admin",
+    endpoint: "/api/v1/admin/questions/[id]/publish",
+    message: "Admin privileges required to publish.",
+  })
+  if (!auth.ok) return auth.response
 
   const { id } = await context.params
   const result = await adminDb.questions.publish(id, auth.user.id)

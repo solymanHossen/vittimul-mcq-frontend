@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
+import { getInitials } from "@/lib/utils"
 import type { SafeUser } from "@/types/auth"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -46,7 +47,7 @@ export function AccountSettingsClient({
 
   const [revokingAll, setRevokingAll] = useState(false)
 
-  const initials = (name || user.email).trim().slice(0, 2).toUpperCase()
+  const initials = getInitials(name, user.email)
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault()

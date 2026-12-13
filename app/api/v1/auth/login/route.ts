@@ -10,8 +10,7 @@ import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 
 const MAX_FAILED_LOGIN_ATTEMPTS = 5
@@ -39,24 +38,8 @@ async function handleLogin(request: NextRequest) {
     )
   }
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    if (body.reason === "UNSUPPORTED_MEDIA_TYPE") {
-      return apiError(
-        "Content-Type must be application/json.",
-        415,
-        "UNSUPPORTED_MEDIA_TYPE"
-      )
-    }
-    return body.reason === "PAYLOAD_TOO_LARGE"
-      ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
-      : apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = loginSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const parsed = await parseValidatedBody(request, loginSchema)
+  if (!parsed.ok) return parsed.response
 
   const { email, password } = parsed.data
   const emailLimit = await checkRateLimit(`login:email:${email.toLowerCase()}`, {

@@ -10,8 +10,7 @@ import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 
 const MAX_OTP_ATTEMPTS = 5
@@ -38,17 +37,8 @@ async function handleOtpVerify(request: NextRequest) {
     )
   }
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return body.reason === "PAYLOAD_TOO_LARGE"
-      ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
-      : apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = mobileOtpVerifySchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const parsed = await parseValidatedBody(request, mobileOtpVerifySchema)
+  if (!parsed.ok) return parsed.response
 
   const { phone, otp } = parsed.data
   const user = await db.users.findByPhone(phone)

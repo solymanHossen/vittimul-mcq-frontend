@@ -24,7 +24,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 import { PageHeader } from "@/components/ui/page-header"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -44,7 +44,6 @@ import {
   HelpCircle,
   Home,
   Play,
-  Search,
 } from "lucide-react"
 
 interface PaperQuestionItem {
@@ -581,16 +580,13 @@ export function QuestionBankClient({
             </Breadcrumb>
           </div>
 
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={itemFilter}
-              onChange={(e) => setItemFilter(e.target.value)}
-              placeholder="Filter sets or folders..."
-              aria-label="Filter items"
-              className="h-10 rounded-full pl-10"
-            />
-          </div>
+          <SearchInput
+            value={itemFilter}
+            onChange={(e) => setItemFilter(e.target.value)}
+            placeholder="Filter sets or folders..."
+            aria-label="Filter items"
+            containerClassName="h-10 w-full rounded-full sm:w-72"
+          />
         </div>
 
         {/* Folder Header */}
@@ -798,16 +794,13 @@ export function QuestionBankClient({
           </span>
         </div>
 
-        <div className="relative w-full sm:w-80">
-          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search question banks..."
-            aria-label="Search question banks"
-            className="h-10 rounded-full pl-11"
-          />
-        </div>
+        <SearchInput
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search question banks..."
+          aria-label="Search question banks"
+          containerClassName="h-10 w-full rounded-full sm:w-80"
+        />
       </div>
 
       {categories.length > 0 && (

@@ -1,7 +1,10 @@
 import "server-only"
 import { randomUUID } from "node:crypto"
-import type { NextRequest } from "next/server"
+import type { NextRequest, NextResponse } from "next/server"
+import { isAdminRole, isStaffRole } from "@/auth.config"
 import { db, type StoredUser } from "./db"
+import { recordAuditEvent } from "./audit"
+import { apiError } from "./response"
 import {
   REFRESH_TOKEN_TTL_SECONDS,
   signAccessToken,
@@ -9,6 +12,7 @@ import {
   verifyAccessToken,
 } from "./jwt"
 import { ACCESS_TOKEN_COOKIE } from "./cookies"
+import type { ApiErrorResponse } from "@/types/auth"
 
 export async function issueTokenPair(
   user: StoredUser,
@@ -72,4 +76,85 @@ export async function authenticateRequest(
   if (payload.tv !== user.tokenVersion) return null
 
   return { user, accessToken: token }
+}
+
+export type AuthGuardResult =
+  | { ok: true; user: StoredUser; accessToken: string }
+  | { ok: false; response: NextResponse<ApiErrorResponse> }
+
+/**
+ * Authenticates the request or returns a standardized 401 UNAUTHORIZED response.
+ */
+export async function requireAuth(
+  request: NextRequest
+): Promise<AuthGuardResult> {
+  const auth = await authenticateRequest(request)
+  if (!auth) {
+    return {
+      ok: false,
+      response: apiError("Authentication required.", 401, "UNAUTHORIZED"),
+    }
+  }
+  return { ok: true, ...auth }
+}
+
+/**
+ * Enforces authentication + role authorization ("admin" or "staff") with
+ * automatic CRITICAL audit logging on forbidden access attempts.
+ */
+export async function requireRole(
+  request: NextRequest,
+  options: {
+    roles: "admin" | "staff"
+    endpoint?: string
+    message?: string
+  }
+): Promise<AuthGuardResult> {
+  const auth = await requireAuth(request)
+  if (!auth.ok) return auth
+
+  const allowed =
+    options.roles === "admin"
+      ? isAdminRole(auth.user.role)
+      : isStaffRole(auth.user.role)
+
+  if (!allowed) {
+    await recordAuditEvent({
+      request,
+      action: "AUTH_FORBIDDEN_ACCESS",
+      severity: "CRITICAL",
+      actorUserId: auth.user.id,
+      actorEmail: auth.user.email,
+      metadata: {
+        endpoint: options.endpoint ?? request.nextUrl.pathname,
+        method: request.method,
+      },
+    })
+    return {
+      ok: false,
+      response: apiError(
+        options.message ??
+          (options.roles === "admin"
+            ? "Admin privileges required."
+            : "Staff privileges required."),
+        403,
+        "FORBIDDEN"
+      ),
+    }
+  }
+
+  return auth
+}
+
+/**
+ * Only exposes dev OTP / reset hints in automated tests or when explicitly
+ * opted in during local development (never in production or staging).
+ */
+export function shouldExposeDevAuthHints(): boolean {
+  return (
+    process.env.VITEST === "true" ||
+    process.env.NODE_ENV === "test" ||
+    (process.env.NODE_ENV === "development" &&
+      process.env.ENABLE_DEV_AUTH_HINTS === "true")
+  )
 }

@@ -1,20 +1,11 @@
 import type { NextRequest } from "next/server"
 import { z } from "zod"
-import { authenticateRequest } from "@/lib/server/auth-service"
+import { requireRole } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { recordAuditEvent } from "@/lib/server/audit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
-import {
-  apiError,
-  apiSuccess,
-  apiValidationError,
-  parseJsonBody,
-} from "@/lib/server/response"
-
-function isAdmin(role: string): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN"
-}
+import { apiError, apiSuccess, parseValidatedBody } from "@/lib/server/response"
 
 const createExamSchema = z.object({
   title: z.string().trim().min(3).max(200),
@@ -33,37 +24,27 @@ const patchExamSchema = z.object({
 })
 
 async function handleGetAdminExams(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (!isAdmin(auth.user.role) && auth.user.role !== "TEACHER") {
-    return apiError("Staff privileges required.", 403, "FORBIDDEN")
-  }
+  const auth = await requireRole(request, {
+    roles: "staff",
+    endpoint: "/api/v1/admin/exams",
+  })
+  if (!auth.ok) return auth.response
 
   const exams = await adminDb.exams.listAll()
   return apiSuccess({ exams }, "Exams retrieved.")
 }
 
 async function handleCreateAdminExam(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (!isAdmin(auth.user.role)) {
-    return apiError("Admin privileges required.", 403, "FORBIDDEN")
-  }
+  const auth = await requireRole(request, {
+    roles: "admin",
+    endpoint: "/api/v1/admin/exams",
+  })
+  if (!auth.ok) return auth.response
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return apiError("Invalid JSON body.", 400, "INVALID_JSON")
-  }
-  const parsed = createExamSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const body = await parseValidatedBody(request, createExamSchema)
+  if (!body.ok) return body.response
 
-  const res = await adminDb.exams.create(auth.user.id, parsed.data)
+  const res = await adminDb.exams.create(auth.user.id, body.data)
   if (!res.ok) {
     return apiError(res.message, res.status, res.code)
   }
@@ -80,24 +61,16 @@ async function handleCreateAdminExam(request: NextRequest) {
 }
 
 async function handlePatchAdminExam(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (!isAdmin(auth.user.role)) {
-    return apiError("Admin privileges required.", 403, "FORBIDDEN")
-  }
+  const auth = await requireRole(request, {
+    roles: "admin",
+    endpoint: "/api/v1/admin/exams",
+  })
+  if (!auth.ok) return auth.response
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return apiError("Invalid JSON body.", 400, "INVALID_JSON")
-  }
-  const parsed = patchExamSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const body = await parseValidatedBody(request, patchExamSchema)
+  if (!body.ok) return body.response
 
-  const ok = await adminDb.exams.updateStatus(parsed.data.id, parsed.data.status)
+  const ok = await adminDb.exams.updateStatus(body.data.id, body.data.status)
   if (!ok) {
     return apiError("Exam not found.", 404, "EXAM_NOT_FOUND")
   }

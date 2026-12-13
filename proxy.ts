@@ -9,6 +9,7 @@ import {
 } from "./auth.config"
 import { ACCESS_TOKEN_COOKIE } from "@/lib/server/cookies"
 import { verifyAccessToken } from "@/lib/server/jwt-verify"
+import { APP_CSP, getBaseSecurityHeaders } from "@/lib/security-headers.mjs"
 import {
   checkRateLimit,
   getClientIp,
@@ -22,42 +23,17 @@ const PROXY_RATE_TIERS = {
   apiGeneral: { limit: 180, windowMs: 60 * 1000 }, // 180 requests / 1 min
 } as const
 
-const APP_CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
-  "font-src 'self' data: https:",
-  "connect-src 'self' https:",
-  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-].join("; ")
-
 function applySecurityHeaders(
   response: NextResponse,
   isApi = false
 ): NextResponse {
-  response.headers.set("X-Content-Type-Options", "nosniff")
-  response.headers.set("X-Frame-Options", "DENY")
-  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
-  response.headers.set(
-    "Permissions-Policy",
-    "camera=(), microphone=(), geolocation=()"
-  )
-  response.headers.set("X-DNS-Prefetch-Control", "off")
-  response.headers.set("Cross-Origin-Opener-Policy", "same-origin")
-  response.headers.set("X-Permitted-Cross-Domain-Policies", "none")
+  for (const { key, value } of getBaseSecurityHeaders(
+    process.env.NODE_ENV === "production"
+  )) {
+    response.headers.set(key, value)
+  }
   if (!isApi && !response.headers.has("Content-Security-Policy")) {
     response.headers.set("Content-Security-Policy", APP_CSP)
-  }
-  if (process.env.NODE_ENV === "production") {
-    response.headers.set(
-      "Strict-Transport-Security",
-      "max-age=31536000; includeSubDomains"
-    )
   }
   return response
 }

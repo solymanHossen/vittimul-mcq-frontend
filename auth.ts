@@ -1,5 +1,7 @@
 import { cache } from "react"
 import { cookies } from "next/headers"
+import { redirect } from "next/navigation"
+import { isStaffRole } from "@/auth.config"
 import { ACCESS_TOKEN_COOKIE } from "@/lib/server/cookies"
 import { verifyAccessToken } from "@/lib/server/jwt"
 import { db, toSafeUser } from "@/lib/server/db"
@@ -27,3 +29,26 @@ export const auth = cache(async (): Promise<AuthSession | null> => {
     accessToken,
   }
 })
+
+/**
+ * Reusable server layout/page session guard that redirects revoked sessions
+ * through `/api/v1/auth/clear-session` to avoid redirect loops.
+ */
+export async function requireServerSession(options?: {
+  requireStaff?: boolean
+}): Promise<AuthSession> {
+  const session = await auth()
+  if (!session?.user) {
+    const cookieStore = await cookies()
+    if (cookieStore.get(ACCESS_TOKEN_COOKIE)?.value) {
+      redirect("/api/v1/auth/clear-session?next=/login")
+    }
+    redirect("/login")
+  }
+
+  if (options?.requireStaff && !isStaffRole(session.user.role)) {
+    redirect("/dashboard")
+  }
+
+  return session
+}

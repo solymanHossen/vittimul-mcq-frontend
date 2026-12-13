@@ -1,20 +1,11 @@
 import type { NextRequest } from "next/server"
 import { z } from "zod"
-import { authenticateRequest } from "@/lib/server/auth-service"
+import { requireRole } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { recordAuditEvent } from "@/lib/server/audit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
-import {
-  apiError,
-  apiSuccess,
-  apiValidationError,
-  parseJsonBody,
-} from "@/lib/server/response"
-
-function isAdmin(role: string): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN"
-}
+import { apiError, apiSuccess, parseValidatedBody } from "@/lib/server/response"
 
 const updateCategorySchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
@@ -32,25 +23,17 @@ async function handleUpdateCategory(
   request: NextRequest,
   context: RouteContext
 ) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (!isAdmin(auth.user.role)) {
-    return apiError("Admin privileges required.", 403, "FORBIDDEN")
-  }
+  const auth = await requireRole(request, {
+    roles: "admin",
+    endpoint: "/api/v1/admin/categories/[id]",
+  })
+  if (!auth.ok) return auth.response
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return apiError("Invalid JSON body.", 400, "INVALID_JSON")
-  }
-  const parsed = updateCategorySchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const body = await parseValidatedBody(request, updateCategorySchema)
+  if (!body.ok) return body.response
 
   const { id } = await context.params
-  const category = await adminDb.categories.update(id, parsed.data)
+  const category = await adminDb.categories.update(id, body.data)
   if (!category) {
     return apiError("Category not found.", 404, "CATEGORY_NOT_FOUND")
   }
@@ -71,13 +54,11 @@ async function handleDeleteCategory(
   request: NextRequest,
   context: RouteContext
 ) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (!isAdmin(auth.user.role)) {
-    return apiError("Admin privileges required.", 403, "FORBIDDEN")
-  }
+  const auth = await requireRole(request, {
+    roles: "admin",
+    endpoint: "/api/v1/admin/categories/[id]",
+  })
+  if (!auth.ok) return auth.response
 
   const { id } = await context.params
   const ok = await adminDb.categories.remove(id)

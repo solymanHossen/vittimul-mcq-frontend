@@ -17,6 +17,7 @@ import type {
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { Label } from "@/components/ui/label"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
@@ -72,7 +73,6 @@ import {
   FolderPlus,
   Layers,
   Plus,
-  Search,
   Shield,
   Tags,
   Timer,
@@ -241,15 +241,11 @@ function QuestionPickerField({
         </div>
       </div>
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search published questions..."
-          className="h-11 rounded-xl border-border/80 bg-secondary/35 pl-10 text-sm focus-visible:bg-card"
-        />
-      </div>
+      <SearchInput
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search published questions..."
+      />
 
       <ScrollArea className="h-44 rounded-2xl border border-border/80 bg-secondary/25 p-2">
         <div className="flex flex-col gap-1.5 pr-2">
@@ -1226,16 +1222,13 @@ export function AdminStudioClient({
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div className="relative w-full sm:w-80">
-                  <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    value={questionSearch}
-                    onChange={(e) => setQuestionSearch(e.target.value)}
-                    aria-label="Search questions"
-                    placeholder="Search questions..."
-                    className="h-11 rounded-full pl-10 text-sm"
-                  />
-                </div>
+                <SearchInput
+                  value={questionSearch}
+                  onChange={(e) => setQuestionSearch(e.target.value)}
+                  aria-label="Search questions"
+                  placeholder="Search questions..."
+                  containerClassName="w-full rounded-full sm:w-80"
+                />
                 <div className="flex flex-wrap gap-1.5">
                   {["ALL", "PUBLISHED", "IN_REVIEW", "DRAFT"].map((st) => (
                     <Button
@@ -1931,16 +1924,13 @@ export function AdminStudioClient({
                   access.
                 </CardDescription>
               </div>
-              <div className="relative w-full sm:w-72">
-                <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={userSearch}
-                  onChange={(e) => setUserSearch(e.target.value)}
-                  aria-label="Search users"
-                  placeholder="Search users..."
-                  className="h-11 rounded-full pl-10 text-sm"
-                />
-              </div>
+              <SearchInput
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                aria-label="Search users"
+                placeholder="Search users..."
+                containerClassName="w-full rounded-full sm:w-72"
+              />
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
               <div className="flex flex-wrap items-end gap-4">

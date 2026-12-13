@@ -13,8 +13,7 @@ import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 import type { FriendChallenge } from "@/types/domain"
 
@@ -87,15 +86,8 @@ async function handlePostChallenge(request: NextRequest) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
   }
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = createChallengeSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const parsed = await parseValidatedBody(request, createChallengeSchema)
+  if (!parsed.ok) return parsed.response
 
   const now = Date.now()
 

@@ -1,46 +1,29 @@
 import type { NextRequest } from "next/server"
-import { authenticateRequest } from "@/lib/server/auth-service"
+import { isStaffRole } from "@/auth.config"
+import { requireAuth } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { createReportSchema } from "@/lib/validators/platform"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
-import {
-  apiError,
-  apiSuccess,
-  apiValidationError,
-  parseJsonBody,
-} from "@/lib/server/response"
+import { apiError, apiSuccess, parseValidatedBody } from "@/lib/server/response"
 
 async function handleGetReports(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
+  const auth = await requireAuth(request)
+  if (!auth.ok) return auth.response
 
-  const isStaff =
-    auth.user.role === "ADMIN" ||
-    auth.user.role === "SUPER_ADMIN" ||
-    auth.user.role === "TEACHER"
-
-  const reports = await adminDb.reports.list(auth.user.id, isStaff)
+  const reports = await adminDb.reports.list(
+    auth.user.id,
+    isStaffRole(auth.user.role)
+  )
   return apiSuccess({ reports }, "Reports retrieved.")
 }
 
 async function handlePostReport(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
+  const auth = await requireAuth(request)
+  if (!auth.ok) return auth.response
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = createReportSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const parsed = await parseValidatedBody(request, createReportSchema)
+  if (!parsed.ok) return parsed.response
 
   const report = await adminDb.reports.create(
     auth.user.id,

@@ -1,26 +1,19 @@
 import { randomUUID } from "node:crypto"
 import type { NextRequest } from "next/server"
-import { authenticateRequest } from "@/lib/server/auth-service"
+import { isStaffRole } from "@/auth.config"
+import { authenticateRequest, requireAuth } from "@/lib/server/auth-service"
 import { prisma } from "@/lib/server/prisma"
 import { isMemoryTestMode } from "@/lib/server/hub-db"
 import { getPlatformState } from "@/lib/server/platform-store"
 import { createMnemonicSchema } from "@/lib/validators/platform"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
-import {
-  apiError,
-  apiSuccess,
-  apiValidationError,
-  parseJsonBody,
-} from "@/lib/server/response"
+import { apiError, apiSuccess, parseValidatedBody } from "@/lib/server/response"
 
 async function handleGetMnemonics(request: NextRequest) {
   const auth = await authenticateRequest(request)
   const questionId = request.nextUrl.searchParams.get("questionId")
-  const isStaff =
-    auth?.user.role === "ADMIN" ||
-    auth?.user.role === "SUPER_ADMIN" ||
-    auth?.user.role === "TEACHER"
+  const isStaff = isStaffRole(auth?.user.role)
 
   if (isMemoryTestMode()) {
     const state = getPlatformState()
@@ -84,20 +77,11 @@ async function handleGetMnemonics(request: NextRequest) {
 }
 
 async function handlePostMnemonic(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
+  const auth = await requireAuth(request)
+  if (!auth.ok) return auth.response
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = createMnemonicSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const parsed = await parseValidatedBody(request, createMnemonicSchema)
+  if (!parsed.ok) return parsed.response
 
   if (isMemoryTestMode()) {
     const state = getPlatformState()

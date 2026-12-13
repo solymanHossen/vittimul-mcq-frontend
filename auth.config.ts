@@ -46,8 +46,12 @@ export function isProtectedRoute(pathname: string): boolean {
   )
 }
 
+export function isAdminRole(role?: string | null): boolean {
+  return role === "ADMIN" || role === "SUPER_ADMIN"
+}
+
 export function isStaffRole(role?: string | null): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN" || role === "TEACHER"
+  return isAdminRole(role) || role === "TEACHER"
 }
 
 export function getDefaultWorkspaceRoute(role?: string | null): string {

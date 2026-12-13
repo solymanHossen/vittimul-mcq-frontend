@@ -1,15 +1,10 @@
 import type { NextRequest } from "next/server"
 import { z } from "zod"
-import { authenticateRequest } from "@/lib/server/auth-service"
+import { requireAuth } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
-import {
-  apiError,
-  apiSuccess,
-  apiValidationError,
-  parseJsonBody,
-} from "@/lib/server/response"
+import { apiError, apiSuccess, parseValidatedBody } from "@/lib/server/response"
 
 const communityActionSchema = z.discriminatedUnion("action", [
   z.object({
@@ -43,10 +38,8 @@ const communityActionSchema = z.discriminatedUnion("action", [
 ])
 
 async function handleGetCommunity(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
+  const auth = await requireAuth(request)
+  if (!auth.ok) return auth.response
 
   const tag =
     (request.nextUrl.searchParams.get("tag") ?? "")
@@ -59,20 +52,11 @@ async function handleGetCommunity(request: NextRequest) {
 }
 
 async function handlePostCommunity(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
+  const auth = await requireAuth(request)
+  if (!auth.ok) return auth.response
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = communityActionSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const parsed = await parseValidatedBody(request, communityActionSchema)
+  if (!parsed.ok) return parsed.response
 
   if (parsed.data.action === "CREATE_POST") {
     const post = await hubDb.community.createPost(

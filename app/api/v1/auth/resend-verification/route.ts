@@ -2,14 +2,14 @@ import type { NextRequest } from "next/server"
 import { resendVerificationSchema } from "@/lib/validators"
 import { db } from "@/lib/server/db"
 import { generateOtp, sha256 } from "@/lib/server/crypto"
+import { shouldExposeDevAuthHints } from "@/lib/server/auth-service"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 
 const OTP_TTL_MS = 10 * 60 * 1000 // 10 minutes
@@ -36,17 +36,8 @@ async function handleResendVerification(request: NextRequest) {
     )
   }
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return body.reason === "PAYLOAD_TOO_LARGE"
-      ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
-      : apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = resendVerificationSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const parsed = await parseValidatedBody(request, resendVerificationSchema)
+  if (!parsed.ok) return parsed.response
 
   const { email } = parsed.data
   const user = await db.users.findByEmail(email)
@@ -66,12 +57,7 @@ async function handleResendVerification(request: NextRequest) {
       actorUserId: user.id,
       actorEmail: user.email,
     })
-    const exposeDevHints =
-      process.env.VITEST === "true" ||
-      process.env.NODE_ENV === "test" ||
-      (process.env.NODE_ENV === "development" &&
-        process.env.ENABLE_DEV_AUTH_HINTS === "true")
-    if (exposeDevHints) {
+    if (shouldExposeDevAuthHints()) {
       devVerificationOtp = otp
     }
   }

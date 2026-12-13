@@ -7,8 +7,7 @@ import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 
 interface RouteContext {
@@ -22,15 +21,8 @@ async function handleSubmitAttempt(request: NextRequest, context: RouteContext) 
   }
 
   const { attemptId } = await context.params
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = submitAttemptSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const parsed = await parseValidatedBody(request, submitAttemptSchema)
+  if (!parsed.ok) return parsed.response
 
   const result = await hubDb.attempts.submitAttempt(
     auth.user.id,

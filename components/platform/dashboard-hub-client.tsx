@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import api from "@/lib/api"
+import { getInitials } from "@/lib/utils"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import type {
   ConfusionGroup,
@@ -83,14 +84,6 @@ const TRACK_FILTERS: Array<"ALL" | TargetTrack> = [
   "NTRCA",
   "PRIMARY",
 ]
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/)
-  if (parts.length >= 2) {
-    return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase()
-  }
-  return name.slice(0, 2).toUpperCase()
-}
 
 export function DashboardHubClient() {
   const router = useRouter()

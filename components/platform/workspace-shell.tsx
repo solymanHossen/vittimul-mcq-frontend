@@ -44,7 +44,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import api from "@/lib/api"
-import { cn } from "@/lib/utils"
+import { cn, getInitials } from "@/lib/utils"
 import type { SafeUser } from "@/types/auth"
 import type { ExamCategory, WorkspaceNotification } from "@/types/domain"
 import {
@@ -148,15 +148,6 @@ function subscribeAdminLocation(callback: () => void) {
 
 function getAdminTab() {
   return new URLSearchParams(window.location.search).get("tab") || "overview"
-}
-
-function getInitials(name: string | null, email: string): string {
-  const source = (name || email).trim()
-  const parts = source.split(/\s+/)
-  if (parts.length >= 2) {
-    return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase()
-  }
-  return source.slice(0, 2).toUpperCase()
 }
 
 function WorkspaceSidebar({

@@ -1,19 +1,12 @@
 import type { NextRequest } from "next/server"
 import { z } from "zod"
-import { authenticateRequest } from "@/lib/server/auth-service"
+import { isAdminRole } from "@/auth.config"
+import { requireRole } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { recordAuditEvent } from "@/lib/server/audit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
-import {
-  apiError,
-  apiSuccess,
-  parseValidatedBody,
-} from "@/lib/server/response"
-
-function isAdmin(role: string): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN"
-}
+import { apiError, apiSuccess, parseValidatedBody } from "@/lib/server/response"
 
 const updateUserSchema = z.object({
   id: z.string().trim().min(2).max(60),
@@ -24,13 +17,11 @@ const updateUserSchema = z.object({
 })
 
 async function handleGetUsers(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (!isAdmin(auth.user.role)) {
-    return apiError("Admin privileges required.", 403, "FORBIDDEN")
-  }
+  const auth = await requireRole(request, {
+    roles: "admin",
+    endpoint: "/api/v1/admin/users",
+  })
+  if (!auth.ok) return auth.response
 
   const q = (request.nextUrl.searchParams.get("q") ?? "").trim() || undefined
   const users = await adminDb.users.list(q)
@@ -38,18 +29,14 @@ async function handleGetUsers(request: NextRequest) {
 }
 
 async function handlePatchUser(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (!isAdmin(auth.user.role)) {
-    return apiError("Admin privileges required.", 403, "FORBIDDEN")
-  }
+  const auth = await requireRole(request, {
+    roles: "admin",
+    endpoint: "/api/v1/admin/users",
+  })
+  if (!auth.ok) return auth.response
 
   const body = await parseValidatedBody(request, updateUserSchema)
-  if (!body.ok) {
-    return body.response
-  }
+  if (!body.ok) return body.response
 
   if (body.data.id === auth.user.id && body.data.isActive === false) {
     return apiError(
@@ -62,7 +49,7 @@ async function handlePatchUser(request: NextRequest) {
   if (
     body.data.id === auth.user.id &&
     body.data.role &&
-    !isAdmin(body.data.role)
+    !isAdminRole(body.data.role)
   ) {
     return apiError(
       "You cannot demote your own active admin role.",

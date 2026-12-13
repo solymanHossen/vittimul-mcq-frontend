@@ -7,8 +7,7 @@ import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 
 const sendMessageSchema = z.object({
@@ -33,15 +32,8 @@ async function handlePostMessage(request: NextRequest) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
   }
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = sendMessageSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const parsed = await parseValidatedBody(request, sendMessageSchema)
+  if (!parsed.ok) return parsed.response
 
   const senderName = auth.user.name || auth.user.email.split("@")[0] || "You"
   const result = await hubDb.messages.sendMessage(

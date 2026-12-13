@@ -1,37 +1,24 @@
 import type { NextRequest } from "next/server"
-import { authenticateRequest } from "@/lib/server/auth-service"
+import { z } from "zod"
+import { isAdminRole } from "@/auth.config"
+import { requireRole } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { createQuestionSchema } from "@/lib/validators/platform"
 import { recordAuditEvent } from "@/lib/server/audit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
-import {
-  apiError,
-  apiSuccess,
-  apiValidationError,
-  parseJsonBody,
-} from "@/lib/server/response"
+import { apiError, apiSuccess, parseValidatedBody } from "@/lib/server/response"
 
-function isStaff(role: string): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN" || role === "TEACHER"
-}
+const adminCreateQuestionSchema = createQuestionSchema.extend({
+  publishImmediately: z.boolean().optional(),
+})
 
 async function handleGetAdminQuestions(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (!isStaff(auth.user.role)) {
-    await recordAuditEvent({
-      request,
-      action: "AUTH_FORBIDDEN_ACCESS",
-      severity: "CRITICAL",
-      actorUserId: auth.user.id,
-      actorEmail: auth.user.email,
-      metadata: { endpoint: "/api/v1/admin/questions", method: "GET" },
-    })
-    return apiError("Staff privileges required.", 403, "FORBIDDEN")
-  }
+  const auth = await requireRole(request, {
+    roles: "staff",
+    endpoint: "/api/v1/admin/questions",
+  })
+  if (!auth.ok) return auth.response
 
   const cursor = request.nextUrl.searchParams.get("cursor") || undefined
   const limitParam = Number(request.nextUrl.searchParams.get("limit"))
@@ -45,39 +32,20 @@ async function handleGetAdminQuestions(request: NextRequest) {
 }
 
 async function handleCreateAdminQuestion(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (!isStaff(auth.user.role)) {
-    await recordAuditEvent({
-      request,
-      action: "AUTH_FORBIDDEN_ACCESS",
-      severity: "CRITICAL",
-      actorUserId: auth.user.id,
-      actorEmail: auth.user.email,
-      metadata: { endpoint: "/api/v1/admin/questions", method: "POST" },
-    })
-    return apiError("Staff privileges required.", 403, "FORBIDDEN")
-  }
+  const auth = await requireRole(request, {
+    roles: "staff",
+    endpoint: "/api/v1/admin/questions",
+  })
+  if (!auth.ok) return auth.response
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
+  const body = await parseValidatedBody(request, adminCreateQuestionSchema)
+  if (!body.ok) return body.response
 
-  const parsed = createQuestionSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
-
-  const rawBody = body.data as Record<string, unknown>
   const publishImmediately =
-    rawBody.publishImmediately === true &&
-    (auth.user.role === "ADMIN" || auth.user.role === "SUPER_ADMIN")
+    body.data.publishImmediately === true && isAdminRole(auth.user.role)
 
   const created = await adminDb.questions.create(auth.user.id, {
-    ...parsed.data,
+    ...body.data,
     publishImmediately,
   })
   if (!created.ok) {
@@ -97,19 +65,19 @@ async function handleCreateAdminQuestion(request: NextRequest) {
 
   return apiSuccess(
     { question: created.question },
-    publishImmediately ? "Question created and published." : "Question draft created.",
+    publishImmediately
+      ? "Question created and published."
+      : "Question draft created.",
     201
   )
 }
 
 async function handleDeleteAdminQuestion(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (auth.user.role !== "ADMIN" && auth.user.role !== "SUPER_ADMIN") {
-    return apiError("Admin privileges required.", 403, "FORBIDDEN")
-  }
+  const auth = await requireRole(request, {
+    roles: "admin",
+    endpoint: "/api/v1/admin/questions",
+  })
+  if (!auth.ok) return auth.response
 
   const id = request.nextUrl.searchParams.get("id")
   if (!id) {
