@@ -108,10 +108,13 @@ async function main() {
     where: { email: "student@vittimul.com" },
     update: {
       phone: "+8801700000001",
+      passwordHash: studentHash,
       contributorPoints: 125,
       streakDays: 5,
       isActive: true,
       emailVerified: true,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
     },
     create: {
       email: "student@vittimul.com",
@@ -129,7 +132,14 @@ async function main() {
 
   const admin = await prisma.user.upsert({
     where: { email: "admin@vittimul.com" },
-    update: { phone: "+8801700000002", isActive: true, emailVerified: true },
+    update: {
+      phone: "+8801700000002",
+      passwordHash: adminHash,
+      isActive: true,
+      emailVerified: true,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+    },
     create: {
       email: "admin@vittimul.com",
       phone: "+8801700000002",
