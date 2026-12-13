@@ -123,7 +123,7 @@ export function LandingFooter() {
         </div>
         <Separator className="opacity-60" />
         <div className="flex flex-col justify-between gap-3 py-5 text-xs leading-relaxed text-muted-foreground sm:flex-row sm:items-center sm:text-sm">
-          <p>© {new Date().getFullYear()} ভিত্তিমূল MCQ। সর্বস্বত্ব সংরক্ষিত।</p>
+          <p>© 2026 ভিত্তিমূল MCQ। সর্বস্বত্ব সংরক্ষিত।</p>
           <a
             href="#main-content"
             className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md py-2 transition-colors hover:text-primary"

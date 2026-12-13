@@ -50,7 +50,7 @@ function getRouteArtwork(pathname: string): AuthRouteArtwork {
 export function AuthShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const artwork = getRouteArtwork(pathname)
-  const year = new Date().getFullYear()
+  const year = 2026
 
   return (
     <div className="relative isolate flex min-h-screen flex-col overflow-x-hidden bg-background text-foreground">
