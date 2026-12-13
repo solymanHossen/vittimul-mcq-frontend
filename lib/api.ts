@@ -94,6 +94,7 @@ async function request<T>(
     body: body !== undefined ? JSON.stringify(body) : undefined,
     cache: options?.cache ?? "no-store",
     credentials: "include",
+    signal: options?.signal,
   })
 
   const json = await response.json().catch(() => null)

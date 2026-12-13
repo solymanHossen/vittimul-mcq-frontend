@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import api from "@/lib/api"
@@ -103,6 +103,17 @@ export function DashboardHubClient() {
   const [creatingMode, setCreatingMode] = useState<string | null>(null)
   const [selectedTrack, setSelectedTrack] = useState<"ALL" | TargetTrack>("ALL")
   const [searchQuery, setSearchQuery] = useState("")
+  const [debouncedSearch, setDebouncedSearch] = useState("")
+  const [filteringExams, setFilteringExams] = useState(false)
+  const examQueryCacheRef = useRef<Map<string, Exam[]>>(new Map())
+  const hasHydratedExamsRef = useRef(false)
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim())
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
 
   useEffect(() => {
     let active = true
@@ -122,7 +133,10 @@ export function DashboardHubClient() {
               .catch(() => ({ data: {} as WorkspaceSummaryData })),
           ])
         if (!active) return
-        setExams(examsRes.data.exams ?? [])
+        const initialExams = examsRes.data.exams ?? []
+        examQueryCacheRef.current.set("ALL::", initialExams)
+        hasHydratedExamsRef.current = true
+        setExams(initialExams)
         setAttempts(attemptsRes.data.attempts ?? [])
         setMastery(curriculumRes.data.topicMastery ?? [])
         setConfusionGroups(curriculumRes.data.confusionGroups ?? [])
@@ -139,6 +153,51 @@ export function DashboardHubClient() {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    if (!hasHydratedExamsRef.current) return
+
+    const cacheKey = `${selectedTrack}::${debouncedSearch.toLowerCase()}`
+    const cached = examQueryCacheRef.current.get(cacheKey)
+    if (cached) {
+      setExams(cached)
+      setFilteringExams(false)
+      return
+    }
+
+    const controller = new AbortController()
+    const params = new URLSearchParams()
+    if (selectedTrack !== "ALL") params.set("track", selectedTrack)
+    if (debouncedSearch) params.set("q", debouncedSearch)
+    params.set("limit", "24")
+
+    setFilteringExams(true)
+    api
+      .get<{ exams: Exam[] }>(`/exams?${params.toString()}`, {
+        signal: controller.signal,
+      })
+      .then(({ data }) => {
+        if (controller.signal.aborted || !Array.isArray(data?.exams)) return
+        if (examQueryCacheRef.current.size >= 25) {
+          const oldestKey = examQueryCacheRef.current.keys().next().value
+          if (oldestKey !== undefined) {
+            examQueryCacheRef.current.delete(oldestKey)
+          }
+        }
+        examQueryCacheRef.current.set(cacheKey, data.exams)
+        setExams(data.exams)
+      })
+      .catch(() => {
+        // ignore aborted or transient filter errors while preserving local results
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setFilteringExams(false)
+      })
+
+    return () => {
+      controller.abort()
+    }
+  }, [selectedTrack, debouncedSearch])
 
   const filteredExams = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -544,9 +603,16 @@ export function DashboardHubClient() {
       {/* Exams */}
       <section className="flex flex-col gap-6">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-          <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-            Exams
-          </h2>
+          <div className="flex items-center gap-3">
+            <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+              Exams
+            </h2>
+            {filteringExams && (
+              <span className="text-xs font-medium text-muted-foreground">
+                Updating...
+              </span>
+            )}
+          </div>
 
           <div className="relative w-full sm:w-88">
             <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />

@@ -375,7 +375,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
 
         <Separator />
 
-        <div className="flex flex-col gap-3 rounded-3xl bg-card p-5">
+        <div className="flex flex-col gap-3 rounded-3xl border border-border/60 bg-secondary/45 p-5">
           <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
             <Sparkles className="size-3.5" />
             <span>
@@ -410,7 +410,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   return (
     <div className="flex min-h-screen bg-background text-foreground">
       {/* Persistent Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-68 shrink-0 flex-col bg-background py-2 pr-2 pl-4 lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-68 shrink-0 flex-col border-r border-border/60 bg-card py-2 pr-3 pl-4 lg:flex">
         <div className="flex h-18 shrink-0 items-center px-3">
           <Link
             href={isAdminPage ? "/admin" : "/dashboard"}
@@ -454,7 +454,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               </SheetTrigger>
               <SheetContent
                 side="left"
-                className="flex w-[88%] flex-col rounded-r-3xl bg-background p-0 sm:max-w-sm"
+                className="flex w-[88%] flex-col rounded-r-3xl bg-card p-0 sm:max-w-sm"
               >
                 <SheetHeader className="px-6 py-6 text-left">
                   <SheetTitle className="flex items-center gap-2.5 text-base font-semibold">

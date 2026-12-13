@@ -247,7 +247,7 @@ function QuestionPickerField({
         />
       </div>
 
-      <ScrollArea className="h-56 rounded-2xl border border-border/80 bg-secondary/25 p-2">
+      <ScrollArea className="h-44 rounded-2xl border border-border/80 bg-secondary/25 p-2">
         <div className="flex flex-col gap-1.5 pr-2">
           {filtered.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
@@ -2464,7 +2464,7 @@ export function AdminStudioClient({
 
       {/* 4. Create Question Dialog */}
       <Dialog open={questionDialogOpen} onOpenChange={setQuestionDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Author Reusable MCQ Question</DialogTitle>
             <DialogDescription>
@@ -2472,7 +2472,8 @@ export function AdminStudioClient({
               Practice, Question Bank sets, Live Exams, and Spaced Review.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="gap-5">
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+            <FieldGroup className="gap-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="admin-control-1">
@@ -2623,6 +2624,7 @@ export function AdminStudioClient({
               Publish immediately so learners can use this question
             </label>
           </FieldGroup>
+          </div>
           <DialogFooter>
             <Button
               variant="outline"
@@ -2761,7 +2763,7 @@ export function AdminStudioClient({
 
       {/* 6. Create Reusable Question Bank Test Set Dialog */}
       <Dialog open={paperDialogOpen} onOpenChange={setPaperDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Create Reusable Practice Test Set</DialogTitle>
             <DialogDescription>
@@ -2769,7 +2771,8 @@ export function AdminStudioClient({
               students — zero duplicate exam records.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="gap-5">
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+            <FieldGroup className="gap-5">
             <Field>
               <FieldLabel htmlFor="admin-control-6">Target Folder</FieldLabel>
               <Select value={paperFolderId} onValueChange={setPaperFolderId}>
@@ -2845,6 +2848,7 @@ export function AdminStudioClient({
               onChange={setPaperSelectedQIds}
             />
           </FieldGroup>
+          </div>
           <DialogFooter>
             <Button
               variant="outline"
@@ -2866,7 +2870,7 @@ export function AdminStudioClient({
 
       {/* 7. Create Live / Upcoming Exam Dialog */}
       <Dialog open={examDialogOpen} onOpenChange={setExamDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Create Live or Scheduled Exam</DialogTitle>
             <DialogDescription>
@@ -2874,7 +2878,8 @@ export function AdminStudioClient({
               time to publish under Upcoming Exams.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="gap-5">
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+            <FieldGroup className="gap-5">
             <Field>
               <FieldLabel htmlFor="ex-title">Exam Title</FieldLabel>
               <Input
@@ -2971,6 +2976,7 @@ export function AdminStudioClient({
               onChange={setExamSelectedQIds}
             />
           </FieldGroup>
+          </div>
           <DialogFooter>
             <Button
               variant="outline"

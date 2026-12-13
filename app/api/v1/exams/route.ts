@@ -13,8 +13,19 @@ export async function GET(request: NextRequest) {
   const auth = await authenticateRequest(request)
   const track = request.nextUrl.searchParams.get("track")
   const type = request.nextUrl.searchParams.get("type")
+  const q = request.nextUrl.searchParams.get("q")
+  const limitParam = request.nextUrl.searchParams.get("limit")
+  const parsedLimit = limitParam ? Number(limitParam) : undefined
 
-  const exams = await hubDb.exams.list(auth?.user.id ?? null, { track, type })
+  const exams = await hubDb.exams.list(auth?.user.id ?? null, {
+    track,
+    type,
+    q,
+    limit:
+      typeof parsedLimit === "number" && Number.isFinite(parsedLimit)
+        ? parsedLimit
+        : undefined,
+  })
   return apiSuccess({ exams }, "Exam catalog retrieved.")
 }
 

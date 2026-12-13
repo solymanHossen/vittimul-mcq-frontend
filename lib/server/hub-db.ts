@@ -521,8 +521,20 @@ export const hubDb = {
   exams: {
     async list(
       userId: string | null,
-      filters?: { track?: string | null; type?: string | null }
+      filters?: {
+        track?: string | null
+        type?: string | null
+        q?: string | null
+        limit?: number
+      }
     ): Promise<Exam[]> {
+      const normalizedTrack = filters?.track?.trim().toUpperCase()
+      const trackFilter =
+        normalizedTrack && normalizedTrack !== "ALL" ? normalizedTrack : null
+      const normalizedType = filters?.type?.trim().toUpperCase() ?? null
+      const searchTerm = filters?.q?.trim().slice(0, 80) || null
+      const takeLimit = Math.min(Math.max(Math.trunc(filters?.limit ?? 24), 1), 60)
+
       if (isMemoryTestMode()) {
         const state = getPlatformState()
         let exams = state.exams.filter(
@@ -530,13 +542,83 @@ export const hubDb = {
             e.status === "PUBLISHED" &&
             (e.visibility === "PUBLIC" || (userId && e.ownerId === userId))
         )
-        if (filters?.track) {
-          exams = exams.filter((e) => e.targetTrack === filters.track)
+        if (trackFilter) {
+          exams = exams.filter(
+            (e) =>
+              e.targetTrack === trackFilter ||
+              (e.categoryCode ?? "").toUpperCase() === trackFilter
+          )
         }
-        if (filters?.type) {
-          exams = exams.filter((e) => e.type === filters.type)
+        if (normalizedType) {
+          exams = exams.filter((e) => e.type === normalizedType)
         }
-        return exams
+        if (searchTerm) {
+          const needle = searchTerm.toLowerCase()
+          exams = exams.filter(
+            (e) =>
+              e.title.toLowerCase().includes(needle) ||
+              e.type.toLowerCase().includes(needle) ||
+              (e.categoryName ?? "").toLowerCase().includes(needle)
+          )
+        }
+        return exams.slice(0, takeLimit)
+      }
+
+      const VALID_TRACKS = new Set<Exam["targetTrack"]>([
+        "BCS",
+        "BANK",
+        "PRIMARY",
+        "NTRCA",
+        "GENERAL",
+      ])
+      const VALID_TYPES = new Set<Exam["type"]>([
+        "PRACTICE",
+        "LIVE_MODEL_TEST",
+        "FIX_IT_CUSTOM",
+        "FRIEND_CHALLENGE",
+        "MICRO_DRILL",
+      ])
+
+      const andConditions: Record<string, unknown>[] = [
+        {
+          OR: [
+            { visibility: "PUBLIC" },
+            ...(userId ? [{ createdById: userId }] : []),
+          ],
+        },
+      ]
+
+      if (trackFilter) {
+        if (VALID_TRACKS.has(trackFilter as Exam["targetTrack"])) {
+          andConditions.push({
+            OR: [
+              { targetTrack: trackFilter as Exam["targetTrack"] },
+              { categoryRef: { code: trackFilter } },
+            ],
+          })
+        } else {
+          andConditions.push({
+            categoryRef: {
+              OR: [
+                { code: trackFilter },
+                { name: { contains: filters?.track?.trim() ?? "" } },
+              ],
+            },
+          })
+        }
+      }
+
+      if (normalizedType && VALID_TYPES.has(normalizedType as Exam["type"])) {
+        andConditions.push({ type: normalizedType as Exam["type"] })
+      }
+
+      if (searchTerm) {
+        andConditions.push({
+          OR: [
+            { title: { contains: searchTerm } },
+            { categoryRef: { name: { contains: searchTerm } } },
+          ],
+        })
       }
 
       const rows = await prisma.exam.findMany({
@@ -544,21 +626,17 @@ export const hubDb = {
           status: "PUBLISHED",
           deletedAt: null,
           questionBankPapers: { none: {} },
-          OR: [
-            { visibility: "PUBLIC" },
-            ...(userId ? [{ createdById: userId }] : []),
-          ],
-          ...(filters?.track
-            ? { targetTrack: filters.track as Exam["targetTrack"] }
-            : {}),
-          ...(filters?.type ? { type: filters.type as Exam["type"] } : {}),
+          AND: andConditions,
         },
         include: {
           categoryRef: { select: { id: true, code: true, name: true } },
-          draftQuestions: { orderBy: { order: "asc" } },
+          draftQuestions: {
+            select: { questionId: true },
+            orderBy: { order: "asc" },
+          },
         },
         orderBy: { createdAt: "desc" },
-        take: 60,
+        take: takeLimit,
       })
 
       return rows.map((e) => ({
