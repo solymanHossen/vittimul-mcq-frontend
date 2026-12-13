@@ -359,11 +359,12 @@ export function StudyMaterialsClient() {
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {subjects.map((subject) => (
-            <button
+            <Button
               key={subject.id}
               type="button"
+              variant="outline"
               onClick={() => setSelectedSubjectId(subject.id)}
-              className="group flex flex-col justify-between rounded-3xl border border-border/80 bg-card p-6 text-left shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-sm"
+              className="group h-auto flex-col items-stretch justify-between rounded-3xl border-border/80 bg-card p-6 text-left whitespace-normal shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-card hover:shadow-sm"
             >
               <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
@@ -382,7 +383,7 @@ export function StudyMaterialsClient() {
                   <h2 className="text-base font-medium tracking-tight text-foreground">
                     {subject.name}
                   </h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 text-xs font-normal text-muted-foreground">
                     {subject.topics.length}{" "}
                     {subject.topics.length === 1 ? "Topic" : "Topics"} ·
                     Structured Notes &amp; MCQs
@@ -399,13 +400,13 @@ export function StudyMaterialsClient() {
                   <span className="font-medium text-foreground">
                     {subject.avgMastery}% Completed
                   </span>
-                  <span className="inline-flex items-center gap-1 text-muted-foreground group-hover:text-foreground">
+                  <span className="inline-flex items-center gap-1 font-normal text-muted-foreground group-hover:text-foreground">
                     Open
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>
                 </div>
               </div>
-            </button>
+            </Button>
           ))}
         </div>
       )}

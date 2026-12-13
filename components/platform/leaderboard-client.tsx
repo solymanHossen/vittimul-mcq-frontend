@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header"
 import { EmptyState } from "@/components/ui/empty-state"
 import type { LeaderboardEntry } from "@/types/domain"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -325,12 +326,13 @@ export function LeaderboardClient() {
               </CardContent>
             </Card>
 
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() =>
                 setTrack((prev) => (prev === "ALL" ? "BCS" : "ALL"))
               }
-              className="flex w-full items-center justify-between gap-3 rounded-3xl border border-border bg-card p-5 text-left transition-colors hover:bg-secondary/40"
+              className="h-auto w-full justify-between gap-3 rounded-3xl border-border bg-card p-5 text-left hover:bg-secondary/40"
             >
               <div className="flex items-center gap-3.5">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-secondary text-foreground">
@@ -342,7 +344,7 @@ export function LeaderboardClient() {
                       ? "Check Track / University Ranking"
                       : "Switch Back to Global Ranking"}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs font-normal text-muted-foreground">
                     {track === "ALL"
                       ? "Filter leaderboard by target unit"
                       : `Currently viewing ${track}`}
@@ -350,7 +352,7 @@ export function LeaderboardClient() {
                 </div>
               </div>
               <ChevronRight className="size-4 text-muted-foreground" />
-            </button>
+            </Button>
           </aside>
         </div>
       )}

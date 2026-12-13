@@ -23,6 +23,8 @@ import {
   CardFooter,
 } from "@/components/ui/card"
 import { FieldSet, FieldLegend } from "@/components/ui/field"
+import { Label } from "@/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
 
@@ -177,15 +179,25 @@ export function InteractiveMcqDemo() {
       <CardContent className="flex flex-col gap-5 px-5 pb-6 sm:px-7 sm:pb-7">
         <FieldSet disabled={isSubmitted} aria-labelledby="demo-question">
           <FieldLegend className="sr-only">একটি উত্তর বেছে নিন</FieldLegend>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <RadioGroup
+            value={selectedOption !== null ? String(selectedOption) : ""}
+            disabled={isSubmitted}
+            onValueChange={(val) => {
+              setSelectedOption(Number(val))
+              setStarted(true)
+            }}
+            className="grid gap-3 sm:grid-cols-2"
+          >
             {q.options.map((option, idx) => {
               const isChosen = selectedOption === idx
               const isCorrect = idx === q.correctAnswer
+              const optionId = `demo-q-${currentIndex}-opt-${idx}`
               return (
-                <label
+                <Label
                   key={option}
+                  htmlFor={optionId}
                   className={cn(
-                    "relative flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border p-4 text-base leading-relaxed transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/40",
+                    "relative flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border p-4 text-base font-normal leading-relaxed transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/40",
                     !isSubmitted &&
                       (isChosen
                         ? "border-primary bg-accent text-accent-foreground"
@@ -199,16 +211,11 @@ export function InteractiveMcqDemo() {
                     isSubmitted && "cursor-default"
                   )}
                 >
-                  <input
+                  <RadioGroupItem
+                    id={optionId}
+                    value={String(idx)}
+                    disabled={isSubmitted}
                     className="sr-only"
-                    type="radio"
-                    name="demo-answer"
-                    value={idx}
-                    checked={isChosen}
-                    onChange={() => {
-                      setSelectedOption(idx)
-                      setStarted(true)
-                    }}
                   />
                   <span
                     aria-hidden="true"
@@ -237,10 +244,10 @@ export function InteractiveMcqDemo() {
                       <span className="sr-only">আপনার উত্তরটি ভুল</span>
                     </>
                   )}
-                </label>
+                </Label>
               )
             })}
-          </div>
+          </RadioGroup>
         </FieldSet>
         {isSubmitted && (
           <Alert>

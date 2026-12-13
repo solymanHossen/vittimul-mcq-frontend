@@ -1,4 +1,12 @@
 import * as React from "react"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import { cn } from "@/lib/utils"
 
 interface EmptyStateProps {
@@ -17,22 +25,29 @@ export function EmptyState({
   className,
 }: EmptyStateProps) {
   return (
-    <div
+    <Empty
       className={cn(
-        "flex flex-col items-center justify-center rounded-3xl bg-card px-6 py-14 text-center",
+        "rounded-3xl bg-card px-6 py-14",
         className
       )}
     >
-      {icon && (
-        <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
-          {icon}
-        </div>
-      )}
-      <h3 className="text-lg font-medium text-foreground">{title}</h3>
-      <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-        {description}
-      </p>
-      {action && <div className="mt-5">{action}</div>}
-    </div>
+      <EmptyHeader className="max-w-md">
+        {icon && (
+          <EmptyMedia
+            variant="icon"
+            className="mb-2 size-14 rounded-2xl bg-accent text-accent-foreground [&_svg:not([class*='size-'])]:size-6"
+          >
+            {icon}
+          </EmptyMedia>
+        )}
+        <EmptyTitle className="text-lg font-medium text-foreground">
+          {title}
+        </EmptyTitle>
+        <EmptyDescription className="text-sm leading-relaxed text-muted-foreground">
+          {description}
+        </EmptyDescription>
+      </EmptyHeader>
+      {action && <EmptyContent className="mt-1">{action}</EmptyContent>}
+    </Empty>
   )
 }

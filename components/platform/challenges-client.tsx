@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import api, { ApiError } from "@/lib/api"
+import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import type {
   BattleMatch,
@@ -469,9 +470,11 @@ export function ChallengesClient({
 
                       {activeBattle.selectedKey && (
                         <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-border bg-secondary/40 p-4 sm:flex-row sm:items-center">
-                          <p className="text-xs leading-relaxed text-muted-foreground">
-                            {q.explanation}
-                          </p>
+                          <SafeRichText
+                            as="p"
+                            className="text-xs leading-relaxed text-muted-foreground"
+                            content={q.explanation}
+                          />
                           <Button
                             size="sm"
                             className="shrink-0 rounded-full"

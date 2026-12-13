@@ -33,8 +33,15 @@ async function handleGetAdminQuestions(request: NextRequest) {
     return apiError("Staff privileges required.", 403, "FORBIDDEN")
   }
 
-  const questions = await adminDb.questions.list()
-  return apiSuccess({ questions }, "Studio questions retrieved.")
+  const cursor = request.nextUrl.searchParams.get("cursor") || undefined
+  const limitParam = Number(request.nextUrl.searchParams.get("limit"))
+  const limit = Number.isFinite(limitParam) && limitParam > 0 ? limitParam : 50
+
+  const { questions, nextCursor } = await adminDb.questions.listCursor({
+    cursor,
+    limit,
+  })
+  return apiSuccess({ questions, nextCursor }, "Studio questions retrieved.")
 }
 
 async function handleCreateAdminQuestion(request: NextRequest) {

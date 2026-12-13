@@ -1,6 +1,8 @@
+import "server-only"
 import { randomUUID } from "node:crypto"
 import type { Prisma } from "@/lib/generated/prisma/client"
 import { prisma } from "@/lib/server/prisma"
+import { getOrSetCache, invalidateCacheByPrefix } from "@/lib/server/cache"
 import { getPlatformState, getUserProgressMap } from "@/lib/server/platform-store"
 import {
   buildDailyOutput,
@@ -643,46 +645,58 @@ export const hubDb = {
         })
       }
 
-      const rows = await prisma.exam.findMany({
-        where: {
-          status: "PUBLISHED",
-          deletedAt: null,
-          questionBankPapers: { none: {} },
-          AND: andConditions,
-        },
-        include: {
-          categoryRef: { select: { id: true, code: true, name: true } },
-          draftQuestions: {
-            select: { questionId: true },
-            orderBy: { order: "asc" },
+      const runQuery = async () => {
+        const rows = await prisma.exam.findMany({
+          where: {
+            status: "PUBLISHED",
+            deletedAt: null,
+            questionBankPapers: { none: {} },
+            AND: andConditions,
           },
-        },
-        orderBy: { createdAt: "desc" },
-        take: takeLimit,
-      })
+          include: {
+            categoryRef: { select: { id: true, code: true, name: true } },
+            draftQuestions: {
+              select: { questionId: true },
+              orderBy: { order: "asc" },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          take: takeLimit,
+        })
 
-      return rows.map((e) => ({
-        id: e.id,
-        title: e.title,
-        slug: e.slug,
-        type: e.type,
-        targetTrack: e.targetTrack,
-        categoryId: e.categoryId,
-        categoryCode: e.categoryRef?.code ?? e.targetTrack,
-        categoryName: e.categoryRef?.name ?? e.targetTrack,
-        visibility: e.visibility,
-        ownerId: e.createdById,
-        status: e.status,
-        latestVersion: e.latestVersion,
-        durationMin: e.durationMin,
-        marksPerCorrectCenti: e.marksPerCorrectCenti,
-        negativeMarkCenti: e.negativeMarkCenti,
-        shuffleQuestions: e.shuffleQuestions,
-        shuffleOptions: e.shuffleOptions,
-        startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
-        endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
-        questionIds: e.draftQuestions.map((dq) => dq.questionId),
-      }))
+        return rows.map((e) => ({
+          id: e.id,
+          title: e.title,
+          slug: e.slug,
+          type: e.type,
+          targetTrack: e.targetTrack,
+          categoryId: e.categoryId,
+          categoryCode: e.categoryRef?.code ?? e.targetTrack,
+          categoryName: e.categoryRef?.name ?? e.targetTrack,
+          visibility: e.visibility,
+          ownerId: e.createdById,
+          status: e.status,
+          latestVersion: e.latestVersion,
+          durationMin: e.durationMin,
+          marksPerCorrectCenti: e.marksPerCorrectCenti,
+          negativeMarkCenti: e.negativeMarkCenti,
+          shuffleQuestions: e.shuffleQuestions,
+          shuffleOptions: e.shuffleOptions,
+          startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
+          endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
+          questionIds: e.draftQuestions.map((dq) => dq.questionId),
+        }))
+      }
+
+      if (!searchTerm && !userId) {
+        return getOrSetCache(
+          `exams:pub:${trackFilter ?? "ALL"}:${normalizedType ?? "ALL"}:${takeLimit}`,
+          45,
+          runQuery
+        )
+      }
+
+      return runQuery()
     },
 
     async createCustom(
@@ -1798,6 +1812,7 @@ export const hubDb = {
         }),
       ])
 
+      void invalidateCacheByPrefix("leaderboard:")
       return {
         ok: true,
         graded,
@@ -3571,38 +3586,63 @@ export const hubDb = {
           : {}),
       }
 
-      const [users, totalMatchingUsers] = await Promise.all([
-        prisma.user.findMany({
-          where: baseWhere,
-          include: {
-            attempts: {
-              where: { submittedAt: { not: null } },
-              select: { totalCorrect: true, totalWrong: true },
-              take: 50,
-            },
-            battleMatches: {
-              select: { outcome: true, userScore: true, questionCount: true },
-              take: 50,
-            },
-          },
-          orderBy: { contributorPoints: "desc" },
-          take: takeLimit,
-        }),
-        prisma.user.count({ where: baseWhere }),
-      ])
+      const [users, totalMatchingUsers] = await getOrSetCache(
+        `leaderboard:${normalizedTrack ?? "ALL"}:${takeLimit}`,
+        30,
+        () =>
+          Promise.all([
+            prisma.user.findMany({
+              where: baseWhere,
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                targetTrack: true,
+                contributorPoints: true,
+                streakDays: true,
+                attempts: {
+                  where: { submittedAt: { not: null } },
+                  select: { totalCorrect: true, totalWrong: true },
+                  take: 50,
+                },
+                battleMatches: {
+                  select: {
+                    outcome: true,
+                    userScore: true,
+                    questionCount: true,
+                  },
+                  take: 50,
+                },
+              },
+              orderBy: { contributorPoints: "desc" },
+              take: takeLimit,
+            }),
+            prisma.user.count({ where: baseWhere }),
+          ])
+      )
 
       const hasCurrentInTop = users.some((u) => u.id === currentUser.id)
       const currentUserRow = !hasCurrentInTop
         ? await prisma.user.findUnique({
             where: { id: currentUser.id },
-            include: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              targetTrack: true,
+              contributorPoints: true,
+              streakDays: true,
               attempts: {
                 where: { submittedAt: { not: null } },
                 select: { totalCorrect: true, totalWrong: true },
                 take: 50,
               },
               battleMatches: {
-                select: { outcome: true, userScore: true, questionCount: true },
+                select: {
+                  outcome: true,
+                  userScore: true,
+                  questionCount: true,
+                },
                 take: 50,
               },
             },

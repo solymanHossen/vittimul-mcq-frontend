@@ -1,3 +1,4 @@
+import "server-only"
 import { randomUUID } from "node:crypto"
 import { getPlatformState } from "@/lib/server/platform-store"
 import type {

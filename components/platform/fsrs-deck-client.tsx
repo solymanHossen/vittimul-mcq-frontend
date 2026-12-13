@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
+import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { CheckCircle2, Eye } from "lucide-react"
 
@@ -191,9 +192,11 @@ export function FsrsDeckClient() {
                 <p className="font-medium text-foreground">
                   Correct Answer: {correct?.optionKey} — {correct?.label}
                 </p>
-                <p className="mt-2 text-muted-foreground">
-                  {current.question.explanation}
-                </p>
+                <SafeRichText
+                  as="p"
+                  className="mt-2 text-muted-foreground"
+                  content={current.question.explanation}
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -18,7 +18,16 @@ function getLocalDevOrigins() {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: "standalone",
+  compress: false,
   poweredByHeader: false,
+  productionBrowserSourceMaps: false,
+  reactCompiler: true,
+  cacheComponents: true,
+  partialPrefetching: true,
+  images: {
+    unoptimized: true,
+  },
   allowedDevOrigins: getLocalDevOrigins(),
   turbopack: {
     root: __dirname,

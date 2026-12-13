@@ -142,13 +142,14 @@ export function MessagesClient({
                   filteredThreads.map((thread) => {
                     const isSelected = thread.id === selectedThreadId
                     return (
-                      <button
+                      <Button
                         key={thread.id}
                         type="button"
+                        variant={isSelected ? "secondary" : "ghost"}
                         onClick={() => setSelectedThreadId(thread.id)}
-                        className={`flex w-full items-start gap-3 p-3.5 text-left transition-colors ${
+                        className={`h-auto w-full items-start justify-start gap-3 rounded-none p-3.5 text-left whitespace-normal ${
                           isSelected
-                            ? "bg-accent text-accent-foreground"
+                            ? "bg-accent text-accent-foreground hover:bg-accent"
                             : "hover:bg-muted"
                         }`}
                       >
@@ -176,11 +177,11 @@ export function MessagesClient({
                               </Badge>
                             )}
                           </div>
-                          <p className="truncate text-xs text-muted-foreground">
+                          <p className="truncate text-xs font-normal text-muted-foreground">
                             {thread.lastMessagePreview}
                           </p>
                         </div>
-                      </button>
+                      </Button>
                     )
                   })
                 )}

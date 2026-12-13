@@ -1,5 +1,7 @@
+import "server-only"
 import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/server/prisma"
+import { invalidateCacheByPrefix } from "@/lib/server/cache"
 import { isMemoryTestMode } from "@/lib/server/hub-db"
 import { getHubState } from "@/lib/server/hub-store"
 import { getPlatformState } from "@/lib/server/platform-store"
@@ -489,56 +491,122 @@ export const adminDb = {
   /* 3. Questions Management (Prisma MySQL + Immutable Revisions)             */
   /* ======================================================================== */
   questions: {
-    async list(): Promise<Question[]> {
+    async listCursor(options?: {
+      cursor?: string | null
+      limit?: number
+    }): Promise<{ questions: Question[]; nextCursor: string | null }> {
+      const takeLimit = Math.min(Math.max(Math.trunc(options?.limit ?? 50), 1), 100)
       if (isMemoryTestMode()) {
-        return getPlatformState().questions
+        const all = getPlatformState().questions
+        const startIdx = options?.cursor
+          ? Math.max(0, all.findIndex((q) => q.id === options.cursor) + 1)
+          : 0
+        const slice = all.slice(startIdx, startIdx + takeLimit)
+        const nextCursor =
+          startIdx + takeLimit < all.length
+            ? (slice[slice.length - 1]?.id ?? null)
+            : null
+        return { questions: slice, nextCursor }
       }
 
       const rows = await prisma.question.findMany({
         where: { deletedAt: null },
-        include: {
-          options: { orderBy: { order: "asc" } },
-          examSources: { include: { examSource: true } },
-          stats: true,
+        select: {
+          id: true,
+          topicId: true,
+          videoId: true,
+          videoStartSec: true,
+          videoEndSec: true,
+          isVideoCheckpoint: true,
+          confusionGroupId: true,
+          statement: true,
+          explanation: true,
+          difficulty: true,
+          contentHash: true,
+          status: true,
+          latestVersion: true,
+          createdById: true,
+          reviewedById: true,
+          options: {
+            select: {
+              optionKey: true,
+              label: true,
+              explanation: true,
+              isCorrect: true,
+              order: true,
+            },
+            orderBy: { order: "asc" },
+          },
+          examSources: {
+            select: {
+              examSource: { select: { name: true } },
+            },
+          },
+          stats: {
+            select: {
+              totalAttempts: true,
+              totalCorrect: true,
+              totalTimeSec: true,
+            },
+          },
         },
-        orderBy: { createdAt: "desc" },
-        take: 200,
+        ...(options?.cursor
+          ? { cursor: { id: options.cursor }, skip: 1 }
+          : {}),
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: takeLimit + 1,
       })
 
-      return rows.map((q) => ({
-        id: q.id,
-        topicId: q.topicId,
-        videoId: q.videoId,
-        videoStartSec: q.videoStartSec,
-        videoEndSec: q.videoEndSec,
-        isVideoCheckpoint: q.isVideoCheckpoint,
-        confusionGroupId: q.confusionGroupId,
-        statement: q.statement,
-        explanation: q.explanation ?? "",
-        difficulty: q.difficulty,
-        contentHash: q.contentHash ?? "",
-        status: q.status,
-        latestVersion: q.latestVersion,
-        createdById: q.createdById ?? "usr_author",
-        reviewedById: q.reviewedById,
-        examSourceNames: q.examSources.map((es) => es.examSource.name),
-        options: q.options.map((o) => ({
-          optionKey: o.optionKey as OptionKey,
-          label: o.label,
-          explanation: o.explanation ?? undefined,
-          isCorrect: o.isCorrect,
-          order: o.order,
+      const hasMore = rows.length > takeLimit
+      const pageRows = hasMore ? rows.slice(0, takeLimit) : rows
+      const nextCursor = hasMore
+        ? (pageRows[pageRows.length - 1]?.id ?? null)
+        : null
+
+      return {
+        questions: pageRows.map((q) => ({
+          id: q.id,
+          topicId: q.topicId,
+          videoId: q.videoId,
+          videoStartSec: q.videoStartSec,
+          videoEndSec: q.videoEndSec,
+          isVideoCheckpoint: q.isVideoCheckpoint,
+          confusionGroupId: q.confusionGroupId,
+          statement: q.statement,
+          explanation: q.explanation ?? "",
+          difficulty: q.difficulty,
+          contentHash: q.contentHash ?? "",
+          status: q.status,
+          latestVersion: q.latestVersion,
+          createdById: q.createdById ?? "usr_author",
+          reviewedById: q.reviewedById,
+          examSourceNames: q.examSources.map((es) => es.examSource.name),
+          options: q.options.map((o) => ({
+            optionKey: o.optionKey as OptionKey,
+            label: o.label,
+            explanation: o.explanation ?? undefined,
+            isCorrect: o.isCorrect,
+            order: o.order,
+          })),
+          revisions: [],
+          stats: {
+            totalAttempts: q.stats?.totalAttempts ?? 0,
+            totalCorrect: q.stats?.totalCorrect ?? 0,
+            avgTimeSec:
+              q.stats && q.stats.totalAttempts > 0
+                ? Math.round(
+                    Number(q.stats.totalTimeSec) / q.stats.totalAttempts
+                  )
+                : 0,
+          },
         })),
-        revisions: [],
-        stats: {
-          totalAttempts: q.stats?.totalAttempts ?? 0,
-          totalCorrect: q.stats?.totalCorrect ?? 0,
-          avgTimeSec:
-            q.stats && q.stats.totalAttempts > 0
-              ? Math.round(Number(q.stats.totalTimeSec) / q.stats.totalAttempts)
-              : 0,
-        },
-      }))
+        nextCursor,
+      }
+    },
+
+    async list(): Promise<Question[]> {
+      const { questions } = await this.listCursor({ limit: 100 })
+      return questions
     },
 
     async create(
@@ -1604,6 +1672,7 @@ export const adminDb = {
         })
       }
 
+      void invalidateCacheByPrefix("exams:")
       return {
         ok: true,
         exam: {
@@ -1644,6 +1713,7 @@ export const adminDb = {
       if (!existing) return false
 
       await prisma.exam.update({ where: { id }, data: { status } })
+      void invalidateCacheByPrefix("exams:")
       return true
     },
   },

@@ -1,3 +1,4 @@
+import "server-only"
 import { randomUUID } from "node:crypto"
 import type { SafeUser, UserRole } from "@/types/auth"
 import type { Prisma } from "@/lib/generated/prisma/client"

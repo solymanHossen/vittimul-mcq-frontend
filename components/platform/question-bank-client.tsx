@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { Fragment, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import api, { ApiError } from "@/lib/api"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { SafeRichText } from "@/components/ui/safe-rich-text"
 import type {
   ExamCategory,
   QuestionBankBreadcrumb,
@@ -14,6 +15,14 @@ import type {
   QuestionOption,
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 import { PageHeader } from "@/components/ui/page-header"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -484,7 +493,7 @@ export function QuestionBankClient({
                         <span className="font-medium text-foreground">
                           Explanation:{" "}
                         </span>
-                        {q.explanation}
+                        <SafeRichText as="span" content={q.explanation} />
                       </div>
                     )}
                   </CardContent>
@@ -517,10 +526,7 @@ export function QuestionBankClient({
 
         {/* Top Breadcrumb + Inline Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <nav
-            aria-label="Breadcrumb"
-            className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
-          >
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <Button
               asChild
               variant="outline"
@@ -533,38 +539,47 @@ export function QuestionBankClient({
               </Link>
             </Button>
 
-            <Link
-              href="/question-bank"
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:text-foreground"
-            >
-              <Home className="size-3.5" />
-              Question Bank
-            </Link>
-
-            {folderView.breadcrumbs.map((crumb, idx) => {
-              const isLast = idx === folderView.breadcrumbs.length - 1
-              return (
-                <span
-                  key={crumb.id}
-                  className="inline-flex items-center gap-1.5"
-                >
-                  <ChevronRight className="size-3.5" />
-                  {isLast ? (
-                    <span className="font-medium text-foreground">
-                      {crumb.name}
-                    </span>
-                  ) : (
+            <Breadcrumb>
+              <BreadcrumbList className="text-xs">
+                <BreadcrumbItem>
+                  <BreadcrumbLink asChild>
                     <Link
-                      href={`/question-bank/${crumb.id}`}
-                      className="rounded-md px-1 py-1 transition-colors hover:text-foreground"
+                      href="/question-bank"
+                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-1"
                     >
-                      {crumb.name}
+                      <Home className="size-3.5" />
+                      Question Bank
                     </Link>
-                  )}
-                </span>
-              )
-            })}
-          </nav>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+
+                {folderView.breadcrumbs.map((crumb, idx) => {
+                  const isLast = idx === folderView.breadcrumbs.length - 1
+                  return (
+                    <Fragment key={crumb.id}>
+                      <BreadcrumbSeparator />
+                      <BreadcrumbItem>
+                        {isLast ? (
+                          <BreadcrumbPage className="font-medium">
+                            {crumb.name}
+                          </BreadcrumbPage>
+                        ) : (
+                          <BreadcrumbLink asChild>
+                            <Link
+                              href={`/question-bank/${crumb.id}`}
+                              className="rounded-md px-1 py-1"
+                            >
+                              {crumb.name}
+                            </Link>
+                          </BreadcrumbLink>
+                        )}
+                      </BreadcrumbItem>
+                    </Fragment>
+                  )
+                })}
+              </BreadcrumbList>
+            </Breadcrumb>
+          </div>
 
           <div className="relative w-full sm:w-72">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />

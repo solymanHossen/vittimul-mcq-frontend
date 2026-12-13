@@ -1,50 +1,66 @@
+import "server-only"
 import {
+  createHash,
   randomBytes,
   randomInt,
   scrypt as scryptCallback,
   timingSafeEqual,
-  createHash,
 } from "node:crypto"
 import { promisify } from "node:util"
+import bcrypt from "bcryptjs"
 
 const scrypt = promisify(scryptCallback)
-const KEY_LENGTH = 64
+const BCRYPT_COST = 10
+const LEGACY_KEY_LENGTH = 64
 
 /**
- * Precomputed dummy scrypt hash used when a user email is not found during login,
+ * Valid bcryptjs dummy hash used when a user email is not found during login,
  * ensuring constant-time execution to prevent timing-based email enumeration.
  */
 export const DUMMY_PASSWORD_HASH =
-  "0123456789abcdef0123456789abcdef:" +
-  "a".repeat(KEY_LENGTH * 2)
+  "$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
 
 /**
- * Hashes a plaintext password using Node's native scrypt with a random 16-byte salt.
- * Output format: `<saltHex>:<derivedKeyHex>`
+ * Hashes a plaintext password using pure-JS bcryptjs (CloudLinux compatible).
  */
 export async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16).toString("hex")
-  const derivedKey = (await scrypt(password, salt, KEY_LENGTH)) as Buffer
-  return `${salt}:${derivedKey.toString("hex")}`
+  return bcrypt.hash(password, BCRYPT_COST)
 }
 
 /**
- * Verifies a plaintext password against a stored `<saltHex>:<derivedKeyHex>` hash
- * using constant-time comparison to prevent timing attacks.
+ * Verifies a plaintext password against either a bcryptjs (`$2a$`/`$2b$`/`$2y$`) hash
+ * or a legacy `<saltHex>:<derivedKeyHex>` scrypt hash using constant-time checks.
  */
 export async function verifyPassword(
   password: string,
   storedHash: string
 ): Promise<boolean> {
+  if (!storedHash) return false
+
+  if (
+    storedHash.startsWith("$2a$") ||
+    storedHash.startsWith("$2b$") ||
+    storedHash.startsWith("$2y$")
+  ) {
+    try {
+      return await bcrypt.compare(password, storedHash)
+    } catch {
+      return false
+    }
+  }
+
   const parts = storedHash.split(":")
   if (parts.length !== 2) return false
-
   const [salt, keyHex] = parts
   if (!salt || !keyHex) return false
 
   try {
     const storedKey = Buffer.from(keyHex, "hex")
-    const derivedKey = (await scrypt(password, salt, KEY_LENGTH)) as Buffer
+    const derivedKey = (await scrypt(
+      password,
+      salt,
+      LEGACY_KEY_LENGTH
+    )) as Buffer
     if (storedKey.length !== derivedKey.length) return false
     return timingSafeEqual(storedKey, derivedKey)
   } catch {

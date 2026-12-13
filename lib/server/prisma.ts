@@ -1,16 +1,22 @@
+import "server-only"
 import { PrismaMariaDb } from "@prisma/adapter-mariadb"
 import { PrismaClient } from "@/lib/generated/prisma/client"
+import { env } from "@/lib/env"
 
-const PRISMA_CLIENT_REVISION = "v5_mysql8_public_key_retrieval"
+const PRISMA_CLIENT_REVISION = "v6_mysql8_hostinger_pool_5"
 
 const globalForPrisma = globalThis as unknown as {
   __vittimulPrisma?: PrismaClient
   __vittimulPrismaRev?: string
 }
 
+function getPoolLimit(): number {
+  return Math.min(env.DATABASE_CONNECTION_LIMIT ?? 5, 10)
+}
+
 function createPrismaClient(): PrismaClient {
   const databaseUrl =
-    process.env.DATABASE_URL ??
+    env.DATABASE_URL ??
     "mysql://root:root@127.0.0.1:3306/vittimul_mcq"
 
   const url = new URL(databaseUrl)
@@ -30,7 +36,7 @@ function createPrismaClient(): PrismaClient {
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     database: url.pathname.replace(/^\//, ""),
-    connectionLimit: 10,
+    connectionLimit: getPoolLimit(),
     allowPublicKeyRetrieval,
   })
 
@@ -68,10 +74,8 @@ function resolvePrismaClient(): PrismaClient {
   }
 
   const nextClient = createPrismaClient()
-  if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.__vittimulPrisma = nextClient
-    globalForPrisma.__vittimulPrismaRev = PRISMA_CLIENT_REVISION
-  }
+  globalForPrisma.__vittimulPrisma = nextClient
+  globalForPrisma.__vittimulPrismaRev = PRISMA_CLIENT_REVISION
   return nextClient
 }
 

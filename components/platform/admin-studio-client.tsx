@@ -15,7 +15,9 @@ import type {
   Topic,
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
@@ -226,13 +228,15 @@ function QuestionPickerField({
               : "Auto: 10 latest"}
           </Badge>
           {selectedIds.length > 0 && (
-            <button
+            <Button
               type="button"
+              variant="link"
+              size="sm"
               onClick={() => onChange([])}
-              className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+              className="h-auto p-0 text-xs font-medium text-muted-foreground hover:text-foreground"
             >
               Clear
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -256,24 +260,26 @@ function QuestionPickerField({
           ) : (
             filtered.map((q) => {
               const checked = selectedIds.includes(q.id)
+              const checkboxId = `q-select-${q.id}`
               return (
-                <label
+                <Label
                   key={q.id}
+                  htmlFor={checkboxId}
                   className={cn(
-                    "flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 text-sm leading-snug transition-colors",
+                    "flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-normal leading-snug transition-colors",
                     checked
                       ? "border-primary/40 bg-primary/5 text-foreground"
                       : "border-transparent hover:bg-card"
                   )}
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
+                    id={checkboxId}
                     checked={checked}
-                    onChange={() => toggleId(q.id)}
-                    className="mt-0.5 size-4 shrink-0 accent-primary"
+                    onCheckedChange={() => toggleId(q.id)}
+                    className="mt-0.5 shrink-0"
                   />
                   <span className="line-clamp-2">{q.statement}</span>
-                </label>
+                </Label>
               )
             })
           )}
@@ -1111,11 +1117,12 @@ export function AdminStudioClient({
                     tab: "EXAMS" as const,
                   },
                 ].map((item) => (
-                  <button
+                  <Button
                     key={item.title}
                     type="button"
+                    variant="ghost"
                     onClick={() => selectTab(item.tab)}
-                    className="flex items-center gap-4 rounded-2xl bg-background p-4 text-left transition-colors hover:bg-accent"
+                    className="h-auto w-full justify-start gap-4 rounded-2xl bg-background p-4 text-left whitespace-normal hover:bg-accent"
                   >
                     <span
                       className={cn(
@@ -1129,7 +1136,7 @@ export function AdminStudioClient({
                     </span>
                     <span className="flex flex-1 flex-col gap-1">
                       <span className="font-medium">{item.title}</span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs font-normal text-muted-foreground">
                         {item.hint}
                       </span>
                     </span>
@@ -1137,7 +1144,7 @@ export function AdminStudioClient({
                       className="size-4 shrink-0"
                       aria-hidden="true"
                     />
-                  </button>
+                  </Button>
                 ))}
               </CardContent>
             </Card>
@@ -2614,15 +2621,17 @@ export function AdminStudioClient({
               />
             </Field>
 
-            <label className="flex cursor-pointer items-center gap-2.5 text-sm text-foreground">
-              <input
-                type="checkbox"
+            <Label
+              htmlFor="q-publish-now"
+              className="flex cursor-pointer items-center gap-2.5 text-sm font-normal text-foreground"
+            >
+              <Checkbox
+                id="q-publish-now"
                 checked={qPublishNow}
-                onChange={(e) => setQPublishNow(e.target.checked)}
-                className="size-4 rounded border-border accent-primary"
+                onCheckedChange={(v) => setQPublishNow(v === true)}
               />
               Publish immediately so learners can use this question
-            </label>
+            </Label>
           </FieldGroup>
           </div>
           <DialogFooter>

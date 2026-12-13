@@ -5,6 +5,13 @@ import { useRouter } from "next/navigation"
 import api from "@/lib/api"
 import type { Exam, Subject, Topic, TopicMastery } from "@/types/domain"
 import { Button } from "@/components/ui/button"
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 import { PageHeader } from "@/components/ui/page-header"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -274,22 +281,29 @@ export function QuickPracticeClient({
         <div className="flex flex-col gap-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="flex flex-col gap-1.5">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedSubjectId(null)
-                    setChapterSearch("")
-                  }}
-                  className="hover:text-foreground hover:underline"
-                >
-                  Quick Practice
-                </button>
-                <ChevronRight className="size-3.5" />
-                <span className="font-medium text-foreground">
-                  {selectedSubject.name}
-                </span>
-              </div>
+              <Breadcrumb>
+                <BreadcrumbList className="text-xs">
+                  <BreadcrumbItem>
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="h-auto p-0 text-xs font-normal text-muted-foreground hover:text-foreground"
+                      onClick={() => {
+                        setSelectedSubjectId(null)
+                        setChapterSearch("")
+                      }}
+                    >
+                      Quick Practice
+                    </Button>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator />
+                  <BreadcrumbItem>
+                    <BreadcrumbPage className="font-medium">
+                      {selectedSubject.name}
+                    </BreadcrumbPage>
+                  </BreadcrumbItem>
+                </BreadcrumbList>
+              </Breadcrumb>
               <PageHeader
                 eyebrow="Chapter practice"
                 title={selectedSubject.name}
@@ -580,18 +594,19 @@ export function QuickPracticeClient({
                         </Button>
                       </div>
 
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
                         onClick={() => setSelectedSubjectId(subject.id)}
-                        className="flex flex-col gap-1 text-left"
+                        className="h-auto w-full flex-col items-start gap-1 rounded-xl p-0 text-left whitespace-normal hover:bg-transparent"
                       >
                         <CardTitle className="text-base">
                           {subject.name}
                         </CardTitle>
-                        <CardDescription className="text-sm">
+                        <CardDescription className="text-sm font-normal">
                           {chapterLabel} · Rapid MCQ Drills
                         </CardDescription>
-                      </button>
+                      </Button>
                     </CardHeader>
 
                     <CardFooter className="flex-col items-stretch gap-2.5">
@@ -599,10 +614,11 @@ export function QuickPracticeClient({
                         value={subject.avgMastery}
                         label={`${subject.name} completion`}
                       />
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
                         onClick={() => setSelectedSubjectId(subject.id)}
-                        className="flex items-center justify-between text-xs"
+                        className="h-auto w-full justify-between rounded-lg px-0 py-0.5 text-xs hover:bg-transparent"
                       >
                         <span className="font-medium text-muted-foreground">
                           {subject.avgMastery}% Completed
@@ -611,7 +627,7 @@ export function QuickPracticeClient({
                           Chapters
                           <ArrowRight className="size-3.5" />
                         </span>
-                      </button>
+                      </Button>
                     </CardFooter>
                   </Card>
                 )

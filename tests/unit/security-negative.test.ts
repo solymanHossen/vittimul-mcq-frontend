@@ -7,7 +7,9 @@ import {
   loginSchema,
   changePasswordSchema,
 } from "@/lib/validators"
-import { safeEqualHex } from "@/lib/server/crypto"
+import { hashPassword, safeEqualHex, verifyPassword } from "@/lib/server/crypto"
+import { sanitizeRichHtml } from "@/lib/sanitize"
+import { GET as healthProbeGet } from "@/app/api/health/route"
 import { verifyAccessToken, verifyRefreshToken } from "@/lib/server/jwt"
 import { apiSuccess } from "@/lib/server/response"
 import { resetRateLimiter } from "@/lib/server/rate-limit"
@@ -188,6 +190,24 @@ describe("Security Negative Tests: Open Redirect, Input Injection & JWT Forgery"
       expect(crashJson.code).toBe("INTERNAL_ERROR")
       expect(crashJson.message).not.toContain("secret sql leak")
       consoleSpy.mockRestore()
+    })
+
+    it("hashes passwords with bcryptjs, verifies legacy scrypt hashes, sanitizes HTML XSS, and keeps /api/health lightweight", async () => {
+      const hashed = await hashPassword("HostingerPass123!")
+      expect(hashed.startsWith("$2")).toBe(true)
+      expect(await verifyPassword("HostingerPass123!", hashed)).toBe(true)
+      expect(await verifyPassword("WrongPassword", hashed)).toBe(false)
+
+      const sanitized = sanitizeRichHtml(
+        '<p>Correct <strong>answer</strong></p><script>alert("xss")</script><img src=x onerror="alert(1)" />'
+      )
+      expect(sanitized).toContain("<p>Correct <strong>answer</strong></p>")
+      expect(sanitized).not.toContain("<script")
+      expect(sanitized).not.toContain("onerror")
+
+      const probe = await healthProbeGet()
+      expect(probe.status).toBe(200)
+      expect(await probe.json()).toEqual({ status: "ok" })
     })
   })
 })

@@ -148,20 +148,21 @@ export function AiTutorClient() {
                 {sessions.map((session) => {
                   const isActive = session.id === activeSession?.id
                   return (
-                    <button
+                    <Button
                       key={session.id}
                       type="button"
+                      variant={isActive ? "secondary" : "ghost"}
                       onClick={() => setActiveSessionId(session.id)}
-                      className={`w-full rounded-2xl border p-3 text-left transition-colors ${
+                      className={`h-auto w-full flex-col items-stretch rounded-2xl border p-3 text-left whitespace-normal ${
                         isActive
-                          ? "border-primary/40 bg-accent text-accent-foreground"
+                          ? "border-primary/40 bg-accent text-accent-foreground hover:bg-accent"
                           : "border-transparent text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
                       }`}
                     >
                       <p className="truncate text-sm font-medium text-foreground">
                         {session.title}
                       </p>
-                      <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
+                      <div className="mt-1.5 flex items-center justify-between text-xs font-normal text-muted-foreground">
                         <span>{session.messages.length} messages</span>
                         <span>
                           {new Date(session.updatedAtMs).toLocaleDateString(
@@ -170,7 +171,7 @@ export function AiTutorClient() {
                           )}
                         </span>
                       </div>
-                    </button>
+                    </Button>
                   )
                 })}
               </div>
@@ -233,11 +234,12 @@ export function AiTutorClient() {
 
                 <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:grid-cols-3">
                   {STARTER_PROMPTS.map((item) => (
-                    <button
+                    <Button
                       key={item.title}
                       type="button"
+                      variant="outline"
                       onClick={() => void sendMessage(item.prompt)}
-                      className="rounded-2xl border border-border bg-secondary/40 p-4 text-left transition-all hover:border-primary/30 hover:bg-secondary"
+                      className="h-auto flex-col items-start rounded-2xl border-border bg-secondary/40 p-4 text-left whitespace-normal hover:border-primary/30 hover:bg-secondary"
                     >
                       <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                         {item.category}
@@ -245,7 +247,7 @@ export function AiTutorClient() {
                       <p className="mt-1 text-sm font-medium text-foreground">
                         {item.title}
                       </p>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>

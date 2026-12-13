@@ -121,7 +121,7 @@ describe("Platform Interactive UI Views", () => {
     expect(screen.getByText("Bangladesh Bank AD Sprint")).toBeInTheDocument()
 
     // Track filter hides BCS exam when BANK is selected
-    await user.click(screen.getByRole("button", { name: "BANK" }))
+    await user.click(screen.getByRole("radio", { name: "BANK" }))
     expect(
       screen.queryByText("47th BCS Central Model Test")
     ).not.toBeInTheDocument()

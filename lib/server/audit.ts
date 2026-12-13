@@ -1,3 +1,4 @@
+import "server-only"
 import { db, type AuditAction, type AuditSeverity, type StoredAuditLog } from "./db"
 import { getClientIp } from "./rate-limit"
 

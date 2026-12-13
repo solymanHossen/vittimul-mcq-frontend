@@ -219,10 +219,11 @@ export function CommunityClient({
 
           {/* Study Reels Strip */}
           <div className="flex gap-3 overflow-x-auto pb-2">
-            <button
+            <Button
               type="button"
+              variant="secondary"
               onClick={() => setReelModalOpen(true)}
-              className="flex h-40 w-32 shrink-0 flex-col items-center justify-center gap-2 rounded-3xl bg-accent p-4 text-center text-accent-foreground transition-colors hover:bg-secondary"
+              className="h-40 w-32 shrink-0 flex-col items-center justify-center gap-2 rounded-3xl bg-accent p-4 text-center whitespace-normal text-accent-foreground hover:bg-secondary"
             >
               <span className="flex size-10 items-center justify-center rounded-full border border-primary-foreground/30">
                 <Plus className="size-5" />
@@ -230,14 +231,15 @@ export function CommunityClient({
               <span className="text-xs leading-snug font-medium">
                 Share a Study Reel
               </span>
-            </button>
+            </Button>
 
             {reels.map((reel) => (
-              <button
+              <Button
                 key={reel.id}
                 type="button"
+                variant="outline"
                 onClick={() => setActiveReel(reel)}
-                className="flex h-40 w-44 shrink-0 flex-col justify-between rounded-3xl border border-border bg-card p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-sm"
+                className="h-40 w-44 shrink-0 flex-col items-stretch justify-between rounded-3xl border-border bg-card p-4 text-left whitespace-normal transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-card hover:shadow-sm"
               >
                 <div className="flex items-center justify-between gap-2">
                   <Badge variant="secondary" className="rounded-full text-xs">
@@ -249,11 +251,11 @@ export function CommunityClient({
                   <p className="line-clamp-2 text-xs font-medium text-foreground">
                     {reel.title}
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 text-xs font-normal text-muted-foreground">
                     {reel.authorName} · {reel.durationLabel}
                   </p>
                 </div>
-              </button>
+              </Button>
             ))}
           </div>
 
