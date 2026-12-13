@@ -70,7 +70,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       />
 
       {/* Minimalist Top Bar */}
-      <header className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:h-20 sm:px-6 lg:px-8">
+      <header className="mx-auto flex h-14 w-full max-w-[1600px] items-center justify-between gap-4 px-4 sm:h-16 sm:px-6 lg:px-8">
         <Link
           href="/"
           className="flex shrink-0 items-center gap-2.5 rounded-full text-lg font-semibold tracking-tight transition-opacity hover:opacity-85 sm:text-xl"
@@ -123,41 +123,35 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* Main Split Layout: Large Clean Artwork + Form Card */}
-      <main className="mx-auto flex w-full max-w-7xl flex-1 items-center px-4 py-4 sm:px-6 sm:py-8 lg:px-8">
-        <div className="grid w-full items-center gap-8 lg:grid-cols-[1.32fr_0.88fr] lg:items-stretch lg:gap-10 xl:grid-cols-[1.38fr_0.82fr] xl:gap-14">
-          {/* Desktop Large Clean Framed Artwork */}
-          <div className="hidden lg:flex">
-            <div className="flex w-full flex-col overflow-hidden rounded-[32px] border border-border/60 bg-card/90 p-3 shadow-[0_24px_60px_-18px_var(--shadow-color)]">
-              <div className="relative min-h-[540px] w-full flex-1 overflow-hidden rounded-[22px] bg-muted xl:min-h-[600px]">
-                <Image
-                  src={artwork.image}
-                  alt={artwork.imageAlt}
-                  fill
-                  preload
-                  fetchPriority="high"
-                  sizes="(min-width: 1280px) 740px, 600px"
-                  className="object-cover object-center"
-                />
-              </div>
-            </div>
+      {/* Main Split Layout: Full-Screen Edge-to-Edge Artwork + Form Card */}
+      <main className="mx-auto flex w-full max-w-[1600px] flex-1 items-stretch px-4 pb-2 sm:px-6 lg:px-8">
+        <div className="grid w-full flex-1 items-stretch gap-6 lg:grid-cols-[1.45fr_0.75fr] lg:gap-8 xl:grid-cols-[1.58fr_0.72fr] xl:gap-12">
+          {/* Desktop Full-Bleed Artwork (Clean Borderless Card like LandingHero) */}
+          <div className="relative hidden min-h-[calc(100svh-120px)] w-full overflow-hidden rounded-3xl bg-muted shadow-[0_24px_60px_-18px_var(--shadow-color)] lg:block">
+            <Image
+              src={artwork.image}
+              alt={artwork.imageAlt}
+              fill
+              preload
+              fetchPriority="high"
+              sizes="(min-width: 1280px) 62vw, 58vw"
+              className="object-cover object-center"
+            />
           </div>
 
-          {/* Right Form Column + Clean Mobile Visual Header */}
-          <div className="mx-auto flex w-full max-w-[490px] flex-col justify-center gap-4 lg:max-w-none">
-            <div className="overflow-hidden rounded-2xl border border-border/60 bg-card p-1.5 shadow-xs lg:hidden">
-              <div className="relative aspect-[16/8] w-full overflow-hidden rounded-[12px] bg-muted">
-                <Image
-                  src={artwork.image}
-                  alt={artwork.imageAlt}
-                  fill
-                  sizes="(max-width: 640px) 100vw, 490px"
-                  className="object-cover object-center"
-                />
-              </div>
+          {/* Right Form Column + Full-Bleed Mobile Visual Header */}
+          <div className="mx-auto flex w-full max-w-[460px] flex-col justify-center gap-4 lg:max-w-[480px]">
+            <div className="relative aspect-[16/8] w-full overflow-hidden rounded-2xl bg-muted shadow-sm lg:hidden">
+              <Image
+                src={artwork.image}
+                alt={artwork.imageAlt}
+                fill
+                sizes="(max-width: 640px) 100vw, 460px"
+                className="object-cover object-center"
+              />
             </div>
 
-            <div className="rounded-[28px] border border-border/60 bg-card p-6 shadow-[0_14px_40px_-14px_var(--shadow-color)] sm:p-8 lg:p-9">
+            <div className="rounded-3xl border border-border/60 bg-card p-6 shadow-[0_16px_48px_-16px_var(--shadow-color)] sm:p-8">
               {children}
             </div>
           </div>
@@ -165,7 +159,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Quiet Footer */}
-      <footer className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
+      <footer className="mx-auto flex w-full max-w-[1600px] flex-col items-center justify-between gap-2 px-4 py-3.5 text-xs text-muted-foreground sm:flex-row sm:px-6 sm:py-4 lg:px-8">
         <p lang="bn">© {year} ভিত্তিমূল MCQ</p>
         <div className="flex items-center gap-5">
           <Link

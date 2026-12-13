@@ -121,13 +121,13 @@ export function ForgotPasswordForm() {
               Registered Email
             </Label>
             <div className="relative">
-              <Mail className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Mail className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="email"
                 type="email"
                 placeholder="aspirant@example.com"
                 autoComplete="email"
-                className="h-12 rounded-xl pl-11 text-base"
+                className="h-11 rounded-[12px] pl-10 text-base"
                 aria-invalid={Boolean(errors.email)}
                 {...register("email")}
               />

@@ -131,7 +131,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                   type={showPassword ? "text" : "password"}
                   placeholder="Min 8 chars"
                   autoComplete="new-password"
-                  className="h-12 rounded-xl pr-10 pl-10 text-base"
+                  className="h-11 rounded-[12px] pr-10 pl-10 text-base"
                   aria-invalid={Boolean(errors.password)}
                   {...register("password")}
                 />
@@ -166,7 +166,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                   type={showPassword ? "text" : "password"}
                   placeholder="Confirm"
                   autoComplete="new-password"
-                  className="h-12 rounded-xl pl-10 text-base"
+                  className="h-11 rounded-[12px] pl-10 text-base"
                   aria-invalid={Boolean(errors.confirmPassword)}
                   {...register("confirmPassword")}
                 />

@@ -90,7 +90,7 @@ export function RegisterForm() {
         noValidate
         className="flex flex-col gap-5"
       >
-        <CardContent className="flex flex-col gap-4 p-0">
+        <CardContent className="flex flex-col gap-4.5 p-0">
           {serverError && (
             <Alert variant="destructive" role="alert">
               <AlertDescription>{serverError}</AlertDescription>
@@ -102,12 +102,12 @@ export function RegisterForm() {
               Full Name
             </Label>
             <div className="relative">
-              <User className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+              <User className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="name"
                 placeholder="e.g. Solyman Hossen"
                 autoComplete="name"
-                className="h-12 rounded-xl pl-11 text-base"
+                className="h-11 rounded-[12px] pl-10 text-base"
                 aria-invalid={Boolean(errors.name)}
                 {...register("name")}
               />
@@ -124,13 +124,13 @@ export function RegisterForm() {
               Email Address
             </Label>
             <div className="relative">
-              <Mail className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Mail className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="email"
                 type="email"
                 placeholder="aspirant@example.com"
                 autoComplete="email"
-                className="h-12 rounded-xl pl-11 text-base"
+                className="h-11 rounded-[12px] pl-10 text-base"
                 aria-invalid={Boolean(errors.email)}
                 {...register("email")}
               />
@@ -154,7 +154,7 @@ export function RegisterForm() {
                   type={showPassword ? "text" : "password"}
                   placeholder="Password"
                   autoComplete="new-password"
-                  className="h-12 rounded-xl pr-10 pl-10 text-base"
+                  className="h-11 rounded-[12px] pr-10 pl-10 text-base"
                   aria-invalid={Boolean(errors.password)}
                   {...register("password")}
                 />
@@ -189,7 +189,7 @@ export function RegisterForm() {
                   type={showPassword ? "text" : "password"}
                   placeholder="Confirm"
                   autoComplete="new-password"
-                  className="h-12 rounded-xl pl-10 text-base"
+                  className="h-11 rounded-[12px] pl-10 text-base"
                   aria-invalid={Boolean(errors.confirmPassword)}
                   {...register("confirmPassword")}
                 />

@@ -294,13 +294,13 @@ export function LoginForm() {
                     Mobile Number
                   </Label>
                   <div className="relative">
-                    <Phone className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Phone className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       id="phone"
                       type="tel"
                       placeholder="01700000001"
                       autoComplete="tel"
-                      className="h-12 rounded-xl pr-4 pl-11 text-base"
+                      className="h-11 rounded-[12px] pr-4 pl-10 text-base"
                       aria-invalid={Boolean(phoneForm.formState.errors.phone)}
                       {...phoneForm.register("phone")}
                     />
@@ -395,7 +395,7 @@ export function LoginForm() {
                     </Button>
                   </div>
                   <div className="relative">
-                    <KeyRound className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       id="otp"
                       type="text"
@@ -403,7 +403,7 @@ export function LoginForm() {
                       maxLength={6}
                       placeholder="••••••"
                       autoComplete="one-time-code"
-                      className="h-12 rounded-xl pr-4 pl-11 text-base font-semibold tracking-[0.28em] sm:tracking-[0.35em]"
+                      className="h-11 rounded-[12px] pr-4 pl-10 text-base font-semibold tracking-[0.28em] sm:tracking-[0.35em]"
                       aria-invalid={Boolean(otpForm.formState.errors.otp)}
                       {...otpForm.register("otp")}
                     />
@@ -443,13 +443,13 @@ export function LoginForm() {
                   Email Address
                 </Label>
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Mail className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="email"
                     type="email"
                     placeholder="student@vittimul.com"
                     autoComplete="email"
-                    className="h-13 rounded-xl pr-4 pl-11 text-base"
+                    className="h-11 rounded-[12px] pr-4 pl-10 text-base"
                     aria-invalid={Boolean(passwordForm.formState.errors.email)}
                     {...passwordForm.register("email")}
                   />
@@ -474,13 +474,13 @@ export function LoginForm() {
                   </Link>
                 </div>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Lock className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="password"
                     type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
                     autoComplete="current-password"
-                    className="h-12 rounded-xl pr-12 pl-11 text-base"
+                    className="h-11 rounded-[12px] pr-11 pl-10 text-base"
                     aria-invalid={Boolean(
                       passwordForm.formState.errors.password
                     )}
