@@ -16,7 +16,7 @@ const OTP_TTL_MS = 10 * 60 * 1000 // 10 minutes
 
 async function handleResendVerification(request: NextRequest) {
   const ip = getClientIp(request)
-  const limit = checkRateLimit(`resend-otp:${ip}`, {
+  const limit = await checkRateLimit(`resend-otp:${ip}`, {
     limit: 5,
     windowMs: 5 * 60 * 1000,
   })

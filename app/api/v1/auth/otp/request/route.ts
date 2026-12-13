@@ -17,7 +17,7 @@ const OTP_TTL_MS = 5 * 60 * 1000 // 5 minutes
 
 async function handleOtpRequest(request: NextRequest) {
   const ip = getClientIp(request)
-  const limit = checkRateLimit(`mobile-otp-request:${ip}`, {
+  const limit = await checkRateLimit(`mobile-otp-request:${ip}`, {
     limit: 10,
     windowMs: 15 * 60 * 1000,
   })

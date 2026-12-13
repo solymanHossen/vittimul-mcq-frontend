@@ -16,7 +16,7 @@ const MAX_OTP_ATTEMPTS = 5
 
 async function handleVerifyEmail(request: NextRequest) {
   const ip = getClientIp(request)
-  const limit = checkRateLimit(`verify-email:${ip}`, {
+  const limit = await checkRateLimit(`verify-email:${ip}`, {
     limit: 20,
     windowMs: 15 * 60 * 1000,
   })

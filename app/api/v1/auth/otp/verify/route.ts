@@ -18,7 +18,7 @@ const MAX_OTP_ATTEMPTS = 5
 
 async function handleOtpVerify(request: NextRequest) {
   const ip = getClientIp(request)
-  const limit = checkRateLimit(`mobile-otp-verify:${ip}`, {
+  const limit = await checkRateLimit(`mobile-otp-verify:${ip}`, {
     limit: 20,
     windowMs: 15 * 60 * 1000,
   })

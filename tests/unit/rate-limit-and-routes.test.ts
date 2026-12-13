@@ -1,5 +1,10 @@
-import { describe, it, expect, beforeEach } from "vitest"
-import { checkRateLimit, resetRateLimiter } from "@/lib/server/rate-limit"
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
+import { Ratelimit } from "@upstash/ratelimit"
+import {
+  checkRateLimit,
+  getRateLimitBackend,
+  resetRateLimiter,
+} from "@/lib/server/rate-limit"
 import {
   getDefaultWorkspaceRoute,
   isAdminRoute,
@@ -9,19 +14,87 @@ import {
 } from "@/auth.config"
 
 describe("Rate Limiter & Auth Route Matchers", () => {
+  const originalUrl = process.env.UPSTASH_REDIS_REST_URL
+  const originalToken = process.env.UPSTASH_REDIS_REST_TOKEN
+
   beforeEach(() => {
+    delete process.env.UPSTASH_REDIS_REST_URL
+    delete process.env.UPSTASH_REDIS_REST_TOKEN
     resetRateLimiter()
   })
 
-  it("allows requests up to the limit and blocks subsequent ones", () => {
-    const opts = { limit: 2, windowMs: 60_000 }
-    expect(checkRateLimit("login:1.1.1.1", opts).allowed).toBe(true)
-    expect(checkRateLimit("login:1.1.1.1", opts).allowed).toBe(true)
+  afterEach(() => {
+    vi.restoreAllMocks()
+    if (originalUrl === undefined) {
+      delete process.env.UPSTASH_REDIS_REST_URL
+    } else {
+      process.env.UPSTASH_REDIS_REST_URL = originalUrl
+    }
+    if (originalToken === undefined) {
+      delete process.env.UPSTASH_REDIS_REST_TOKEN
+    } else {
+      process.env.UPSTASH_REDIS_REST_TOKEN = originalToken
+    }
+    resetRateLimiter()
+  })
 
-    const blocked = checkRateLimit("login:1.1.1.1", opts)
+  it("allows requests up to the limit and blocks subsequent ones in memory fallback", async () => {
+    expect(getRateLimitBackend()).toBe("memory")
+    const opts = { limit: 2, windowMs: 60_000 }
+    expect((await checkRateLimit("login:1.1.1.1", opts)).allowed).toBe(true)
+    expect((await checkRateLimit("login:1.1.1.1", opts)).allowed).toBe(true)
+
+    const blocked = await checkRateLimit("login:1.1.1.1", opts)
     expect(blocked.allowed).toBe(false)
     expect(blocked.remaining).toBe(0)
     expect(blocked.retryAfterSeconds).toBeGreaterThanOrEqual(1)
+  })
+
+  it("delegates to @upstash/ratelimit when configured and falls back cleanly on error", async () => {
+    process.env.UPSTASH_REDIS_REST_URL = "https://mock.upstash.io"
+    process.env.UPSTASH_REDIS_REST_TOKEN = "mock-token"
+    expect(getRateLimitBackend()).toBe("upstash")
+
+    const futureReset = Date.now() + 25_000
+    const algoLimitMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        success: true,
+        limit: 10,
+        remaining: 9,
+        reset: futureReset,
+        pending: Promise.resolve(),
+      })
+      .mockResolvedValueOnce({
+        success: false,
+        limit: 10,
+        remaining: 0,
+        reset: futureReset,
+        pending: Promise.resolve(),
+      })
+      .mockRejectedValueOnce(new Error("Upstash network timeout"))
+
+    const slidingSpy = vi.spyOn(Ratelimit, "slidingWindow").mockReturnValue(() => ({
+      limit: algoLimitMock,
+      getRemaining: vi.fn(),
+      resetTokens: vi.fn(),
+    }))
+
+    const opts = { limit: 10, windowMs: 60_000 }
+    const first = await checkRateLimit("exams:2.2.2.2", opts)
+    expect(first.allowed).toBe(true)
+    expect(first.remaining).toBe(9)
+    expect(slidingSpy).toHaveBeenCalledWith(10, "60 s")
+
+    const second = await checkRateLimit("exams:2.2.2.2", opts)
+    expect(second.allowed).toBe(false)
+    expect(second.retryAfterSeconds).toBeGreaterThanOrEqual(1)
+
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const fallback = await checkRateLimit("exams:3.3.3.3", opts)
+    expect(fallback.allowed).toBe(true)
+    expect(algoLimitMock).toHaveBeenCalledTimes(3)
+    expect(warnSpy).toHaveBeenCalledTimes(1)
   })
 
   it("accurately classifies auth, protected, and admin routes", () => {

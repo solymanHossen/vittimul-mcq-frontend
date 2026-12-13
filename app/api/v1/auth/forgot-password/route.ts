@@ -16,7 +16,7 @@ const RESET_TOKEN_TTL_MS = 30 * 60 * 1000 // 30 minutes
 
 async function handleForgotPassword(request: NextRequest) {
   const ip = getClientIp(request)
-  const limit = checkRateLimit(`forgot-password:${ip}`, {
+  const limit = await checkRateLimit(`forgot-password:${ip}`, {
     limit: 10,
     windowMs: 15 * 60 * 1000,
   })

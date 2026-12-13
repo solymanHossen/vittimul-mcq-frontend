@@ -131,7 +131,7 @@ export function withApiGuard<TContext = undefined>(
     let rlHeaders: Record<string, string> | undefined
     if (options.rateLimit && request) {
       const ip = getClientIp(request)
-      const result = checkRateLimit(`${options.rateLimit.scope}:${ip}`, {
+      const result = await checkRateLimit(`${options.rateLimit.scope}:${ip}`, {
         limit: options.rateLimit.limit,
         windowMs: options.rateLimit.windowMs,
       })

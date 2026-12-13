@@ -19,7 +19,7 @@ const ACCOUNT_LOCKOUT_MS = 15 * 60 * 1000 // 15 minutes
 
 async function handleLogin(request: NextRequest) {
   const ip = getClientIp(request)
-  const limit = checkRateLimit(`login:${ip}`, {
+  const limit = await checkRateLimit(`login:${ip}`, {
     limit: 15,
     windowMs: 15 * 60 * 1000,
   })

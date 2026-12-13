@@ -16,7 +16,7 @@ const OTP_TTL_MS = 10 * 60 * 1000 // 10 minutes
 
 async function handleRegister(request: NextRequest) {
   const ip = getClientIp(request)
-  const limit = checkRateLimit(`register:${ip}`, {
+  const limit = await checkRateLimit(`register:${ip}`, {
     limit: 20,
     windowMs: 15 * 60 * 1000,
   })

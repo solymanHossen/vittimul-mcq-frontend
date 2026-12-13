@@ -14,7 +14,7 @@ import {
 
 async function handleResetPassword(request: NextRequest) {
   const ip = getClientIp(request)
-  const limit = checkRateLimit(`reset-password:${ip}`, {
+  const limit = await checkRateLimit(`reset-password:${ip}`, {
     limit: 15,
     windowMs: 15 * 60 * 1000,
   })
