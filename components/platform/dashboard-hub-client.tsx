@@ -14,7 +14,6 @@ import type {
   TopicMastery,
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
-import { PageHeader } from "@/components/ui/page-header"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
@@ -24,12 +23,12 @@ import { EmptyState } from "@/components/ui/empty-state"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
 import {
   ArrowRight,
+  ArrowUpRight,
   Search,
   Radio,
   Zap,
@@ -38,6 +37,8 @@ import {
   Crown,
   Target,
   Activity,
+  Award,
+  Layers,
   ChevronRight,
   Clock,
 } from "lucide-react"
@@ -182,15 +183,20 @@ export function DashboardHubClient() {
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-8" aria-label="Loading dashboard">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="flex flex-col gap-7" aria-label="Loading dashboard">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-40 w-full rounded-3xl" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-32 w-full rounded-3xl" />
           ))}
         </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <Skeleton className="h-64 w-full rounded-3xl lg:col-span-8" />
-          <Skeleton className="h-64 w-full rounded-3xl lg:col-span-4" />
+          <Skeleton className="h-80 w-full rounded-3xl lg:col-span-8" />
+          <Skeleton className="h-80 w-full rounded-3xl lg:col-span-4" />
         </div>
       </div>
     )
@@ -225,225 +231,211 @@ export function DashboardHubClient() {
     metrics.totalAttempts > 0 ? metrics.accuracy : (summary.accuracy ?? 0)
   const recentActivities = summary.recentActivities ?? []
 
+  const quickActions = [
+    {
+      href: "/exams",
+      label: "Live Exams",
+      meta: `${liveCount} Live`,
+      icon: Radio,
+      highlight: true,
+    },
+    {
+      href: "/quick-practice",
+      label: "Quick Practice",
+      meta: "Timed Sprint",
+      icon: Zap,
+      highlight: false,
+    },
+    {
+      href: "/question-bank",
+      label: "Question Bank",
+      meta: `${totalBankQuestions.toLocaleString()} Questions`,
+      icon: Database,
+      highlight: false,
+    },
+    {
+      href: "/ai-tutor",
+      label: "AI Tutor",
+      meta: "Ask Anything",
+      icon: Bot,
+      highlight: false,
+    },
+  ]
+
   return (
-    <div className="flex flex-col gap-10">
-      <PageHeader
-        eyebrow="Your learning space"
-        title="Make room for progress."
-        description="Build a steady rhythm with focused practice, thoughtful review, and exams that meet you where you are."
-        actions={
-          <Button asChild>
-            <Link href="/quick-practice">
-              Start practicing <ArrowRight data-icon="inline-end" />
-            </Link>
-          </Button>
-        }
-      />
-      {/* 4 Quick-Launch Action Cards (Matches Reference Logic in Neutral Theme) */}
+    <div className="flex flex-col gap-8">
+      {/* Primary Quick Launch Grid */}
       <section
         aria-label="Quick launch modules"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4"
       >
-        <Link
-          href="/exams"
-          className="group flex flex-col justify-between rounded-3xl border border-border bg-card p-6 transition-all hover:border-primary/30 hover:shadow-sm"
-        >
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-            <Radio className="h-5 w-5" />
-          </span>
-          <div className="mt-5">
-            <h2 className="text-base font-medium tracking-tight text-foreground">
-              Live Exams
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {liveCount} Ongoing Modules
-            </p>
-          </div>
-        </Link>
-
-        <Link
-          href="/quick-practice"
-          className="group flex flex-col justify-between rounded-3xl border border-border bg-card p-6 transition-all hover:border-primary/30 hover:shadow-sm"
-        >
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-            <Zap className="h-5 w-5" />
-          </span>
-          <div className="mt-5">
-            <h2 className="text-base font-medium tracking-tight text-foreground">
-              Quick Practice
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Start a Session
-            </p>
-          </div>
-        </Link>
-
-        <Link
-          href="/question-bank"
-          className="group flex flex-col justify-between rounded-3xl border border-border bg-card p-6 transition-all hover:border-primary/30 hover:shadow-sm"
-        >
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-            <Database className="h-5 w-5" />
-          </span>
-          <div className="mt-5">
-            <h2 className="text-base font-medium tracking-tight text-foreground">
-              Question Bank
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {totalBankQuestions.toLocaleString()} Questions
-            </p>
-          </div>
-        </Link>
-
-        <Link
-          href="/ai-tutor"
-          className="group flex flex-col justify-between rounded-3xl border border-border bg-card p-6 transition-all hover:border-primary/30 hover:shadow-sm"
-        >
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-            <Bot className="h-5 w-5" />
-          </span>
-          <div className="mt-5">
-            <h2 className="text-base font-medium tracking-tight text-foreground">
-              AI Tutor
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Learn from AI
-            </p>
-          </div>
-        </Link>
+        {quickActions.map((item) => {
+          const Icon = item.icon
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="group flex min-h-40 flex-col justify-between rounded-3xl border border-border/70 bg-card p-7 transition-all hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-sm"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span
+                  className={`flex size-12 items-center justify-center rounded-2xl transition-colors ${
+                    item.highlight
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-secondary text-foreground group-hover:bg-primary group-hover:text-primary-foreground"
+                  }`}
+                >
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <ArrowUpRight
+                  className="size-5 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
+                  aria-hidden="true"
+                />
+              </div>
+              <div className="mt-6">
+                <h2 className="text-xl font-semibold tracking-tight text-foreground">
+                  {item.label}
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {item.meta}
+                </p>
+              </div>
+            </Link>
+          )
+        })}
       </section>
 
-      {/* Daily Output + Leaderboard Podium Grid */}
+      {/* Key Metrics */}
+      <section
+        aria-label="Performance metrics"
+        className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        <StatCard
+          label="Total Points"
+          value={displayXp}
+          icon={<Target className="size-5" aria-hidden="true" />}
+          className="border border-border/70"
+        />
+        <StatCard
+          label="Accuracy"
+          value={`${displayAccuracy}%`}
+          icon={<Activity className="size-5" aria-hidden="true" />}
+          className="border border-border/70"
+        />
+        <StatCard
+          label="Best Score"
+          value={
+            metrics.totalAttempts > 0
+              ? `${formatCentiMarks(metrics.bestScore)} pts`
+              : "—"
+          }
+          icon={<Award className="size-5" aria-hidden="true" />}
+          className="border border-border/70"
+        />
+        <StatCard
+          label="Due Reviews"
+          value={dueCount}
+          icon={<Layers className="size-5" aria-hidden="true" />}
+          className="border border-border/70"
+        />
+      </section>
+
+      {/* Daily Output + Leaderboard */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="flex flex-col gap-4 lg:col-span-8">
-          <Card className="rounded-3xl">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <div>
-                <CardTitle className="text-base font-medium">
-                  Daily Output
-                </CardTitle>
-                <CardDescription className="text-sm">
-                  Questions solved over the last 7 days
-                </CardDescription>
-              </div>
-              <Badge variant="secondary" className="rounded-full text-xs">
-                Last 7 days
-              </Badge>
-            </CardHeader>
-            <CardContent className="pt-4">
-              <div className="relative flex h-36 items-end justify-between gap-2 px-2 pt-6">
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute right-6 bottom-9 left-6 h-px bg-border"
-                />
-                {dailyOutput.map((point, index) => {
-                  const isToday = index === dailyOutput.length - 1
-                  const heightPct = Math.max(
-                    12,
-                    Math.round((point.questionsSolved / maxDailySolved) * 100)
-                  )
-                  return (
-                    <div
-                      key={point.dateIso}
-                      className="relative z-10 flex flex-1 flex-col items-center gap-2"
-                    >
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {point.questionsSolved > 0 ? point.questionsSolved : ""}
-                      </span>
-                      <div className="flex h-16 w-full items-end justify-center">
-                        <div
-                          title={`${point.dateIso}: ${point.questionsSolved} solved`}
-                          style={{ height: `${heightPct}%` }}
-                          className={`w-7 rounded-full transition-all ${
-                            isToday
-                              ? "bg-primary"
-                              : point.questionsSolved > 0
-                                ? "bg-foreground/30"
-                                : "bg-muted"
-                          }`}
-                        />
-                      </div>
-                      <span
-                        className={`text-xs ${
-                          isToday
-                            ? "font-medium text-foreground"
-                            : "text-muted-foreground"
-                        }`}
-                      >
-                        {point.dayLabel}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            </CardContent>
-          </Card>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="flex items-center justify-between rounded-3xl border border-border bg-card p-5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-secondary text-foreground">
-                <Target className="h-5 w-5" />
-              </span>
-              <div className="text-right">
-                <p className="text-2xl font-medium tracking-tight text-foreground">
-                  {displayXp}
-                </p>
-                <p className="text-xs text-muted-foreground">Total Points</p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between rounded-3xl border border-border bg-card p-5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-secondary text-foreground">
-                <Activity className="h-5 w-5" />
-              </span>
-              <div className="text-right">
-                <p className="text-2xl font-medium tracking-tight text-foreground">
-                  {displayAccuracy}%
-                </p>
-                <p className="text-xs text-muted-foreground">Accuracy</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Leaderboard Podium Widget */}
-        <Card className="flex flex-col justify-between rounded-3xl lg:col-span-4">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-medium">Leaderboard</CardTitle>
-            <CardDescription className="text-sm">
-              Top active performers this week
-            </CardDescription>
+        <Card className="rounded-3xl border-border/70 lg:col-span-8">
+          <CardHeader className="flex flex-row items-center justify-between px-7 pt-7 pb-2">
+            <CardTitle className="text-lg font-semibold tracking-tight">
+              Daily Output
+            </CardTitle>
+            <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs">
+              7 Days
+            </Badge>
           </CardHeader>
-          <CardContent className="flex flex-1 flex-col justify-between gap-5 pt-2">
+          <CardContent className="px-7 pt-4 pb-7">
+            <div className="relative flex h-52 items-end justify-between gap-3 px-2 pt-8">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute right-4 bottom-9 left-4 h-px bg-border"
+              />
+              {dailyOutput.map((point, index) => {
+                const isToday = index === dailyOutput.length - 1
+                const heightPct = Math.max(
+                  10,
+                  Math.round((point.questionsSolved / maxDailySolved) * 100)
+                )
+                return (
+                  <div
+                    key={point.dateIso}
+                    className="relative z-10 flex flex-1 flex-col items-center gap-2.5"
+                  >
+                    <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                      {point.questionsSolved > 0 ? point.questionsSolved : ""}
+                    </span>
+                    <div className="flex h-32 w-full items-end justify-center">
+                      <div
+                        title={`${point.dateIso}: ${point.questionsSolved} solved`}
+                        style={{ height: `${heightPct}%` }}
+                        className={`w-8 rounded-full transition-all sm:w-11 ${
+                          isToday
+                            ? "bg-primary"
+                            : point.questionsSolved > 0
+                              ? "bg-foreground/30"
+                              : "bg-muted"
+                        }`}
+                      />
+                    </div>
+                    <span
+                      className={`text-xs sm:text-sm ${
+                        isToday
+                          ? "font-semibold text-foreground"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {point.dayLabel}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="flex flex-col justify-between rounded-3xl border-border/70 lg:col-span-4">
+          <CardHeader className="px-7 pt-7 pb-2">
+            <CardTitle className="text-lg font-semibold tracking-tight">
+              Leaderboard
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-1 flex-col justify-between gap-6 px-7 pt-4 pb-7">
             {topThree.length >= 3 ? (
-              <div className="grid grid-cols-3 items-end gap-2 pt-3 text-center">
+              <div className="grid grid-cols-3 items-end gap-3 pt-4 text-center">
                 {[topThree[1]!, topThree[0]!, topThree[2]!].map(
                   (entry, idx) => {
                     const rank = idx === 1 ? 1 : idx === 0 ? 2 : 3
                     return (
                       <div
                         key={entry.userId}
-                        className="flex flex-col items-center gap-1.5"
+                        className="flex flex-col items-center gap-2"
                       >
                         {rank === 1 && (
-                          <Crown className="h-4 w-4 text-foreground" />
+                          <Crown className="size-4 text-foreground" />
                         )}
                         <div
-                          className={`relative flex items-center justify-center rounded-full border border-border font-medium ${
+                          className={`relative flex items-center justify-center rounded-full border border-border font-semibold ${
                             rank === 1
-                              ? "h-14 w-14 bg-primary text-sm text-primary-foreground"
-                              : "h-11 w-11 bg-secondary text-xs text-foreground"
+                              ? "size-16 bg-primary text-base text-primary-foreground"
+                              : "size-12 bg-secondary text-sm text-foreground"
                           }`}
                         >
                           {getInitials(entry.name)}
-                          <span className="absolute -bottom-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-background bg-foreground text-xs font-medium text-background">
+                          <span className="absolute -bottom-1.5 flex size-5 items-center justify-center rounded-full border border-background bg-foreground text-xs font-semibold text-background">
                             {rank}
                           </span>
                         </div>
-                        <p className="mt-1 w-full truncate text-xs font-medium text-foreground">
+                        <p className="mt-1 w-full truncate text-sm font-medium text-foreground">
                           {entry.name}
                         </p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-muted-foreground tabular-nums">
                           {entry.points} pts
                         </p>
                       </div>
@@ -452,211 +444,124 @@ export function DashboardHubClient() {
                 )}
               </div>
             ) : (
-              <p className="py-6 text-center text-xs text-muted-foreground">
-                Complete an exam or battle to appear on the podium.
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                No leaderboard data yet
               </p>
             )}
 
             <div className="flex flex-col gap-3">
               {summary.currentUserEntry && (
-                <div className="flex items-center justify-between rounded-2xl border border-border bg-secondary/50 px-3.5 py-2.5 text-xs">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground">
+                <div className="flex items-center justify-between rounded-2xl border border-border bg-secondary/45 px-4 py-3 text-sm">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                       {getInitials(summary.currentUserEntry.name)}
                     </span>
                     <span className="truncate font-medium text-foreground">
                       {summary.currentUserEntry.name}
                     </span>
                   </div>
-                  <span className="shrink-0 font-mono text-muted-foreground">
+                  <span className="shrink-0 font-mono text-xs text-muted-foreground">
                     #{summary.rank ?? "—"} · {summary.currentUserEntry.points}{" "}
                     pts
                   </span>
                 </div>
               )}
 
-              <Link
-                href="/leaderboard"
-                className="flex items-center justify-center gap-1 text-xs font-medium text-foreground hover:underline"
-              >
-                View Full Leaderboard
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
+              <Button asChild variant="outline" className="h-11 w-full rounded-full">
+                <Link href="/leaderboard">
+                  Full Leaderboard
+                  <ChevronRight className="size-4" />
+                </Link>
+              </Button>
             </div>
           </CardContent>
         </Card>
       </section>
 
-      {/* Adaptive Study Modes (Preserves Signature Vittimul Drills) */}
+      {/* Focused Drill Modes */}
       <section
         aria-label="Study modes"
         className="grid grid-cols-1 gap-5 md:grid-cols-3"
       >
-        <div className="flex flex-col items-center justify-between rounded-3xl border border-border bg-secondary/40 p-6 text-center">
-          <div className="flex flex-col gap-3">
-            <Badge variant="default">Mistake Practice</Badge>
-            <h2 className="text-xl font-medium tracking-tight text-foreground">
+        <div className="flex flex-col justify-between gap-6 rounded-3xl border border-border/70 bg-card p-7">
+          <div className="flex flex-col gap-1.5">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground">
               Fix-It Drill
             </h2>
-            <p className="text-sm font-medium text-foreground">
-              6 targeted questions
-            </p>
-            <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
-              Practice the questions you missed most so weak areas improve fast.
-            </p>
+            <p className="text-sm text-muted-foreground">6 missed questions</p>
           </div>
           <Button
             size="lg"
-            className="mt-6 w-full rounded-full"
+            className="h-12 w-full rounded-full"
             disabled={creatingMode !== null}
             onClick={() => void launchCustomDrill("FIX_IT_CUSTOM")}
           >
             {creatingMode === "FIX_IT_CUSTOM"
               ? "Building..."
               : "Launch Fix-It Drill"}
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="size-4" />
           </Button>
         </div>
 
-        <div className="flex flex-col items-center justify-between rounded-3xl border border-border bg-secondary/40 p-6 text-center">
-          <div className="flex flex-col gap-3">
-            <Badge variant="default">Timed Sprint</Badge>
-            <h2 className="text-xl font-medium tracking-tight text-foreground">
+        <div className="flex flex-col justify-between gap-6 rounded-3xl border border-border/70 bg-card p-7">
+          <div className="flex flex-col gap-1.5">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground">
               Due Micro-Drill
             </h2>
-            <p className="text-sm font-medium text-foreground">
-              {dueCount} due cards ready
-            </p>
-            <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
-              Take a short timed test built from your scheduled review queue.
+            <p className="text-sm text-muted-foreground">
+              {dueCount} due cards
             </p>
           </div>
           <Button
             size="lg"
-            className="mt-6 w-full rounded-full"
+            className="h-12 w-full rounded-full"
             disabled={creatingMode !== null}
             onClick={() => void launchCustomDrill("MICRO_DRILL")}
           >
             {creatingMode === "MICRO_DRILL"
               ? "Building..."
               : "Start Micro-Drill"}
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="size-4" />
           </Button>
         </div>
 
-        <div className="flex flex-col items-center justify-between rounded-3xl border border-border bg-secondary/40 p-6 text-center">
-          <div className="flex flex-col gap-3">
-            <Badge variant="default">Daily Review</Badge>
-            <h2 className="text-xl font-medium tracking-tight text-foreground">
+        <div className="flex flex-col justify-between gap-6 rounded-3xl border border-border/70 bg-card p-7">
+          <div className="flex flex-col gap-1.5">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground">
               Review Deck
             </h2>
-            <p className="text-sm font-medium text-foreground">
-              Flashcards &amp; explanations
-            </p>
-            <p className="mx-auto max-w-xs text-xs leading-relaxed text-muted-foreground">
-              Go through due questions one by one and rate how well you recall
-              them.
-            </p>
+            <p className="text-sm text-muted-foreground">Spaced flashcards</p>
           </div>
-          <Link href="/practice" className="mt-6 w-full">
-            <Button size="lg" className="w-full rounded-full">
+          <Button asChild size="lg" className="h-12 w-full rounded-full">
+            <Link href="/practice">
               Open Review Deck
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </Link>
+              <ArrowRight className="size-4" />
+            </Link>
+          </Button>
         </div>
       </section>
 
-      {/* Metrics Row */}
-      <section
-        aria-label="Performance metrics"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-      >
-        <StatCard label="Exams Completed" value={metrics.totalAttempts} />
-        <StatCard
-          label="Best Score"
-          value={
-            metrics.totalAttempts > 0
-              ? `${formatCentiMarks(metrics.bestScore)} pts`
-              : "—"
-          }
-        />
-        <StatCard
-          label="Overall Accuracy"
-          value={metrics.totalAttempts > 0 ? `${metrics.accuracy}%` : "—"}
-        />
-        <StatCard label="Due Cards" value={dueCount} />
-      </section>
+      {/* Exams */}
+      <section className="flex flex-col gap-6">
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+            Exams
+          </h2>
 
-      {/* Recent Activities */}
-      {recentActivities.length > 0 && (
-        <section className="flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-medium tracking-tight text-foreground">
-              Recent Activities
-            </h2>
-            <Link
-              href="/analytics"
-              className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
-            >
-              Full analytics
-            </Link>
-          </div>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {recentActivities.map((item) => (
-              <Link
-                key={item.id}
-                href={item.href}
-                className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-card px-4 py-3.5 transition-colors hover:bg-secondary/40"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
-                    <Clock className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {item.title}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {item.detail}
-                    </p>
-                  </div>
-                </div>
-                <Badge variant="outline" className="shrink-0 text-xs">
-                  {item.type}
-                </Badge>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Exam Catalog */}
-      <section className="flex flex-col gap-6 border-t border-border pt-8">
-        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-2xl font-medium tracking-tight text-foreground">
-              Exams
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Filter by track or search by exam title.
-            </p>
-          </div>
-
-          <div className="relative w-full sm:w-80">
-            <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <div className="relative w-full sm:w-88">
+            <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search exams..."
               aria-label="Search exams"
-              className="rounded-full pl-11"
+              className="h-12 rounded-full pl-11"
             />
           </div>
         </div>
 
         <div
-          className="flex flex-wrap items-center gap-2"
+          className="flex flex-wrap items-center gap-2.5"
           role="group"
           aria-label="Filter by exam track"
         >
@@ -666,7 +571,7 @@ export function DashboardHubClient() {
               type="button"
               onClick={() => setSelectedTrack(track)}
               aria-pressed={selectedTrack === track}
-              className={`rounded-full px-5 py-2 text-sm font-medium transition-colors ${
+              className={`rounded-full px-5 py-2.5 text-sm font-medium transition-colors ${
                 selectedTrack === track
                   ? "bg-primary text-primary-foreground"
                   : "bg-secondary text-secondary-foreground hover:bg-accent"
@@ -679,7 +584,7 @@ export function DashboardHubClient() {
 
         {filteredExams.length === 0 ? (
           <EmptyState
-            icon={<Search className="h-5 w-5" />}
+            icon={<Search className="size-5" />}
             title="No matching exams found"
             description="Try switching the track filter or clearing your search."
             action={
@@ -695,11 +600,11 @@ export function DashboardHubClient() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {filteredExams.map((exam) => (
               <div
                 key={exam.id}
-                className="flex flex-col justify-between gap-6 rounded-3xl border border-border bg-card p-6"
+                className="flex flex-col justify-between gap-6 rounded-3xl border border-border/70 bg-card p-7"
               >
                 <div className="flex flex-col gap-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -708,7 +613,7 @@ export function DashboardHubClient() {
                     </Badge>
                     <Badge variant="outline">{exam.targetTrack}</Badge>
                   </div>
-                  <h3 className="text-lg font-medium tracking-tight text-foreground">
+                  <h3 className="text-xl font-semibold tracking-tight text-foreground">
                     {exam.title}
                   </h3>
                   <p className="text-sm text-muted-foreground">
@@ -719,12 +624,12 @@ export function DashboardHubClient() {
                 </div>
 
                 <div>
-                  <Link href={`/exams/${exam.id}`}>
-                    <Button size="lg" className="w-full rounded-full sm:w-auto">
+                  <Button asChild size="lg" className="h-12 w-full rounded-full sm:w-auto sm:px-7">
+                    <Link href={`/exams/${exam.id}`}>
                       Enter Exam Room
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </Link>
+                      <ArrowRight className="size-4" />
+                    </Link>
+                  </Button>
                 </div>
               </div>
             ))}
@@ -732,70 +637,114 @@ export function DashboardHubClient() {
         )}
       </section>
 
-      {/* Topic Mastery & Confusion Notes */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card className="rounded-3xl">
-          <CardHeader>
-            <CardTitle>Topic Mastery</CardTitle>
-            <CardDescription>
-              Progress across subjects based on your reviews.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-5">
-            {mastery.length === 0 && (
-              <p className="py-4 text-sm leading-relaxed text-muted-foreground">
-                Complete a practice session or review to start seeing your topic
-                progress here.
-              </p>
-            )}
-            {mastery.map((m) => (
-              <div key={m.topicId} className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2 text-sm">
-                  <span className="font-medium text-foreground">
-                    {m.topicName}
-                  </span>
-                  <span className="font-mono text-muted-foreground">
-                    {m.masteryScore}%
-                  </span>
-                </div>
-                <Progress
-                  value={m.masteryScore}
-                  label={`${m.topicName} mastery`}
-                />
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+      {/* Topic Mastery & Comparison Notes */}
+      {(mastery.length > 0 || confusionGroups.length > 0) && (
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Card className="rounded-3xl border-border/70">
+            <CardHeader className="px-7 pt-7">
+              <CardTitle className="text-lg font-semibold tracking-tight">
+                Topic Mastery
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-5 px-7 pb-7">
+              {mastery.length === 0 ? (
+                <p className="py-4 text-sm text-muted-foreground">
+                  No topic mastery data yet
+                </p>
+              ) : (
+                mastery.map((m) => (
+                  <div key={m.topicId} className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2 text-sm">
+                      <span className="font-medium text-foreground">
+                        {m.topicName}
+                      </span>
+                      <span className="font-mono text-muted-foreground">
+                        {m.masteryScore}%
+                      </span>
+                    </div>
+                    <Progress
+                      value={m.masteryScore}
+                      label={`${m.topicName} mastery`}
+                    />
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
 
-        <Card className="rounded-3xl">
-          <CardHeader>
-            <CardTitle>Comparison Notes</CardTitle>
-            <CardDescription>
-              Key differences between commonly confused topics.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {confusionGroups.length === 0 && (
-              <p className="py-4 text-sm leading-relaxed text-muted-foreground">
-                Comparison notes will appear here as you explore related topics.
-              </p>
-            )}
-            {confusionGroups.map((cg) => (
-              <div
-                key={cg.id}
-                className="rounded-2xl border border-border bg-secondary/40 p-5"
+          <Card className="rounded-3xl border-border/70">
+            <CardHeader className="px-7 pt-7">
+              <CardTitle className="text-lg font-semibold tracking-tight">
+                Comparison Notes
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4 px-7 pb-7">
+              {confusionGroups.length === 0 ? (
+                <p className="py-4 text-sm text-muted-foreground">
+                  No comparison notes yet
+                </p>
+              ) : (
+                confusionGroups.map((cg) => (
+                  <div
+                    key={cg.id}
+                    className="rounded-2xl border border-border/70 bg-secondary/40 p-5"
+                  >
+                    <p className="text-base font-semibold text-foreground">
+                      {cg.title}
+                    </p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                      {cg.comparisonNote}
+                    </p>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </section>
+      )}
+
+      {/* Recent Activities */}
+      {recentActivities.length > 0 && (
+        <section className="flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground">
+              Recent Activity
+            </h2>
+            <Link
+              href="/analytics"
+              className="text-sm font-medium text-muted-foreground hover:text-foreground hover:underline"
+            >
+              Analytics
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {recentActivities.map((item) => (
+              <Link
+                key={item.id}
+                href={item.href}
+                className="flex items-center justify-between gap-4 rounded-2xl border border-border/70 bg-card p-5 transition-colors hover:bg-secondary/40"
               >
-                <p className="text-base font-medium text-foreground">
-                  {cg.title}
-                </p>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  {cg.comparisonNote}
-                </p>
-              </div>
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
+                    <Clock className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {item.title}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {item.detail}
+                    </p>
+                  </div>
+                </div>
+                <Badge variant="outline" className="shrink-0 text-xs">
+                  {item.type}
+                </Badge>
+              </Link>
             ))}
-          </CardContent>
-        </Card>
-      </section>
+          </div>
+        </section>
+      )}
     </div>
   )
 }
