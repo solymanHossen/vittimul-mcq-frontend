@@ -426,26 +426,48 @@ export const hubDb = {
         }
       }
 
-      const [subjectRows, topicRows, prereqRows, videoRows, cgRows, questions, progressRows] =
+      const progressRows = userId
+        ? await prisma.userQuestionProgress.findMany({
+            where: { userId },
+            take: 500,
+          })
+        : []
+
+      const progressQuestionIds = Array.from(
+        new Set(progressRows.map((p) => p.questionId))
+      )
+
+      const [subjectRows, topicRows, prereqRows, videoRows, cgRows, questionMetaRows] =
         await Promise.all([
           prisma.subject.findMany({
             where: { deletedAt: null },
             orderBy: { order: "asc" },
+            take: 100,
           }),
           prisma.topic.findMany({
             where: { deletedAt: null },
             orderBy: { order: "asc" },
+            take: 300,
           }),
-          prisma.topicPrerequisite.findMany(),
-          prisma.videoLesson.findMany(),
+          prisma.topicPrerequisite.findMany({ take: 500 }),
+          prisma.videoLesson.findMany({ take: 200 }),
           prisma.confusionGroup.findMany({
             include: { questions: { select: { id: true } } },
+            take: 24,
           }),
-          loadPrismaQuestionsWithOptions(),
-          userId
-            ? prisma.userQuestionProgress.findMany({ where: { userId } })
+          progressQuestionIds.length > 0
+            ? prisma.question.findMany({
+                where: {
+                  id: { in: progressQuestionIds },
+                  status: "PUBLISHED",
+                  deletedAt: null,
+                },
+                select: { id: true, topicId: true, status: true },
+              })
             : Promise.resolve([]),
         ])
+
+      const questions = questionMetaRows as unknown as Question[]
 
       const subjects: Subject[] = subjectRows.map((s) => ({
         id: s.id,
@@ -943,7 +965,7 @@ export const hubDb = {
         where: { userId },
         include: { exam: { select: { title: true, type: true } } },
         orderBy: { startedAt: "desc" },
-        take: 50,
+        take: 25,
       })
 
       return rows.map((a) => ({
@@ -1830,34 +1852,59 @@ export const hubDb = {
         }
       }
 
-      const rows = await prisma.questionBankFolder.findMany({
-        where: {
-          deletedAt: null,
-          ...(q ? {} : { parentId: null }),
-        },
-        include: {
-          categoryRef: { select: { id: true, code: true, name: true } },
-          papers: {
-            where: { deletedAt: null },
-            orderBy: { order: "asc" },
-            include: {
-              exam: {
-                select: {
-                  id: true,
-                  _count: { select: { draftQuestions: true } },
+      const trimmedQuery = q?.trim().slice(0, 80) || ""
+      const [rows, vaultAgg] = await Promise.all([
+        prisma.questionBankFolder.findMany({
+          where: {
+            deletedAt: null,
+            ...(trimmedQuery
+              ? {
+                  OR: [
+                    { name: { contains: trimmedQuery } },
+                    { shortCode: { contains: trimmedQuery } },
+                    { subtitle: { contains: trimmedQuery } },
+                    {
+                      papers: {
+                        some: {
+                          deletedAt: null,
+                          title: { contains: trimmedQuery },
+                        },
+                      },
+                    },
+                  ],
+                }
+              : { parentId: null }),
+          },
+          include: {
+            categoryRef: { select: { id: true, code: true, name: true } },
+            papers: {
+              where: { deletedAt: null },
+              orderBy: { order: "asc" },
+              take: 40,
+              include: {
+                exam: {
+                  select: {
+                    id: true,
+                    _count: { select: { draftQuestions: true } },
+                  },
                 },
               },
             },
-          },
-          _count: {
-            select: {
-              children: { where: { deletedAt: null } },
-              papers: { where: { deletedAt: null } },
+            _count: {
+              select: {
+                children: { where: { deletedAt: null } },
+                papers: { where: { deletedAt: null } },
+              },
             },
           },
-        },
-        orderBy: [{ depth: "asc" }, { order: "asc" }],
-      })
+          orderBy: [{ depth: "asc" }, { order: "asc" }],
+          take: 60,
+        }),
+        prisma.questionBankFolder.aggregate({
+          where: { parentId: null, deletedAt: null },
+          _sum: { totalQuestions: true },
+        }),
+      ])
 
       const mapped: QuestionBankFolder[] = rows.map((f) => ({
         id: f.id,
@@ -1893,25 +1940,9 @@ export const hubDb = {
         })),
       }))
 
-      const filtered = q
-        ? mapped.filter((f) => {
-            const lower = q.toLowerCase()
-            return (
-              f.name.toLowerCase().includes(lower) ||
-              f.shortCode.toLowerCase().includes(lower) ||
-              f.subtitle.toLowerCase().includes(lower) ||
-              f.papers.some((p) => p.title.toLowerCase().includes(lower))
-            )
-          })
-        : mapped
-
-      const rootTotal = mapped
-        .filter((f) => !f.parentId)
-        .reduce((sum, f) => sum + f.totalQuestions, 0)
-
       return {
-        folders: filtered,
-        totalVaultQuestions: rootTotal,
+        folders: mapped,
+        totalVaultQuestions: vaultAgg._sum.totalQuestions ?? 0,
       }
     },
 
@@ -3504,7 +3535,8 @@ export const hubDb = {
   leaderboard: {
     async get(
       currentUser: { id: string; name: string | null; email: string },
-      track?: string
+      track?: string,
+      limit = 25
     ) {
       if (isMemoryTestMode()) {
         const res = buildLeaderboard(currentUser, track)
@@ -3517,22 +3549,69 @@ export const hubDb = {
         }
       }
 
-      const users = await prisma.user.findMany({
-        where: { isActive: true, deletedAt: null },
-        include: {
-          attempts: {
-            where: { submittedAt: { not: null } },
-            select: { totalCorrect: true, totalWrong: true },
-          },
-          battleMatches: {
-            select: { outcome: true, userScore: true, questionCount: true },
-          },
-        },
-        orderBy: { contributorPoints: "desc" },
-        take: 100,
-      })
+      const normalizedTrack =
+        track && track !== "ALL"
+          ? track.toUpperCase().includes("BCS")
+            ? "BCS"
+            : track.toUpperCase().includes("BANK")
+              ? "BANK"
+              : track.toUpperCase().includes("NTRCA")
+                ? "NTRCA"
+                : track.toUpperCase().includes("PRIMARY")
+                  ? "PRIMARY"
+                  : "GENERAL"
+          : null
 
-      let entries: LeaderboardEntry[] = users.map((u) => {
+      const takeLimit = Math.min(Math.max(Math.trunc(limit), 1), 50)
+      const baseWhere = {
+        isActive: true,
+        deletedAt: null,
+        ...(normalizedTrack
+          ? { targetTrack: normalizedTrack as Exam["targetTrack"] }
+          : {}),
+      }
+
+      const [users, totalMatchingUsers] = await Promise.all([
+        prisma.user.findMany({
+          where: baseWhere,
+          include: {
+            attempts: {
+              where: { submittedAt: { not: null } },
+              select: { totalCorrect: true, totalWrong: true },
+              take: 50,
+            },
+            battleMatches: {
+              select: { outcome: true, userScore: true, questionCount: true },
+              take: 50,
+            },
+          },
+          orderBy: { contributorPoints: "desc" },
+          take: takeLimit,
+        }),
+        prisma.user.count({ where: baseWhere }),
+      ])
+
+      const hasCurrentInTop = users.some((u) => u.id === currentUser.id)
+      const currentUserRow = !hasCurrentInTop
+        ? await prisma.user.findUnique({
+            where: { id: currentUser.id },
+            include: {
+              attempts: {
+                where: { submittedAt: { not: null } },
+                select: { totalCorrect: true, totalWrong: true },
+                take: 50,
+              },
+              battleMatches: {
+                select: { outcome: true, userScore: true, questionCount: true },
+                take: 50,
+              },
+            },
+          })
+        : null
+
+      const mapUserToEntry = (
+        u: (typeof users)[number]
+      ): LeaderboardEntry => {
         const attCorrect = u.attempts.reduce((s, a) => s + a.totalCorrect, 0)
         const attTotal = u.attempts.reduce(
           (s, a) => s + a.totalCorrect + a.totalWrong,
@@ -3560,50 +3639,42 @@ export const hubDb = {
           battlesWon: u.battleMatches.filter((b) => b.outcome === "WIN").length,
           streakDays: Math.max(1, u.streakDays),
         }
-      })
-
-      const normalizedTrack =
-        track && track !== "ALL"
-          ? track.toUpperCase().includes("BCS")
-            ? "BCS"
-            : track.toUpperCase().includes("BANK")
-              ? "BANK"
-              : track.toUpperCase().includes("NTRCA")
-                ? "NTRCA"
-                : track.toUpperCase().includes("PRIMARY")
-                  ? "PRIMARY"
-                  : "GENERAL"
-          : null
-
-      if (normalizedTrack) {
-        const filtered = entries.filter(
-          (e) => e.track === normalizedTrack || e.userId === currentUser.id
-        )
-        if (filtered.length > 0) entries = filtered
       }
 
-      entries.sort((a, b) => b.points - a.points || b.accuracy - a.accuracy)
+      const entries: LeaderboardEntry[] = users.map(mapUserToEntry)
       const rankIdx = entries.findIndex((e) => e.userId === currentUser.id)
-      const currentUserEntry =
+      const currentUserEntry: LeaderboardEntry =
         rankIdx >= 0
           ? entries[rankIdx]!
-          : {
-              userId: currentUser.id,
-              name: currentUser.name || currentUser.email,
-              handle: makeHandle(currentUser.name, currentUser.email),
-              track: "BCS",
-              points: 1,
-              accuracy: 0,
-              examsTaken: 0,
-              battlesWon: 0,
-              streakDays: 1,
-            }
+          : currentUserRow
+            ? mapUserToEntry(currentUserRow)
+            : {
+                userId: currentUser.id,
+                name: currentUser.name || currentUser.email,
+                handle: makeHandle(currentUser.name, currentUser.email),
+                track: "BCS",
+                points: 1,
+                accuracy: 0,
+                examsTaken: 0,
+                battlesWon: 0,
+                streakDays: 1,
+              }
+
+      const currentUserRank =
+        rankIdx >= 0
+          ? rankIdx + 1
+          : (await prisma.user.count({
+              where: {
+                ...baseWhere,
+                contributorPoints: { gt: currentUserRow?.contributorPoints ?? 0 },
+              },
+            })) + 1
 
       return {
         track: track ?? "ALL",
-        totalLearners: Math.max(entries.length, 1008),
+        totalLearners: Math.max(totalMatchingUsers, entries.length, 1008),
         entries,
-        currentUserRank: rankIdx >= 0 ? rankIdx + 1 : entries.length + 1,
+        currentUserRank,
         currentUserEntry,
       }
     },
@@ -3641,6 +3712,34 @@ export const hubDb = {
   },
 
   workspace: {
+    async getShellSummary(currentUser: { id: string; name: string | null; email: string }) {
+      if (isMemoryTestMode()) {
+        const lb = buildLeaderboard(currentUser)
+        const notifications = getUserNotifications(currentUser.id)
+        return {
+          xp: lb.currentUserEntry.points,
+          streakDays: lb.currentUserEntry.streakDays,
+          notifications,
+          unreadNotificationCount: notifications.filter((n) => !n.read).length,
+        }
+      }
+
+      const [userRow, notifications] = await Promise.all([
+        prisma.user.findUnique({
+          where: { id: currentUser.id },
+          select: { contributorPoints: true, streakDays: true },
+        }),
+        ensureStarterNotificationsPrisma(currentUser.id),
+      ])
+
+      return {
+        xp: Math.max(1, userRow?.contributorPoints ?? 1),
+        streakDays: Math.max(1, userRow?.streakDays ?? 1),
+        notifications,
+        unreadNotificationCount: notifications.filter((n) => !n.read).length,
+      }
+    },
+
     async getSummary(
       currentUser: { id: string; name: string | null; email: string },
       track?: string
@@ -3781,7 +3880,7 @@ export const hubDb = {
       currentUser: { id: string; name: string | null; email: string },
       track?: string
     ) {
-      return hubDb.leaderboard.get(currentUser, track)
+      return hubDb.leaderboard.get(currentUser, track, 3)
     },
   },
 }

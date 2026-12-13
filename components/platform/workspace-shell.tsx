@@ -157,7 +157,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
             xp: number
             streakDays: number
             notifications: WorkspaceNotification[]
-          }>("/workspace/summary"),
+          }>("/workspace/summary?shell=true"),
           api.get<{ categories: ExamCategory[] }>("/categories"),
         ])
         if (!active) return

@@ -62,19 +62,59 @@ export async function GET(request: NextRequest) {
     return apiSuccess({ dueCount: cards.length, cards }, "FSRS review queue retrieved.")
   }
 
-  const [dbQuestions, dbProgress] = await Promise.all([
-    prisma.question.findMany({
-      where: { status: "PUBLISHED", deletedAt: null },
-      include: {
-        options: { orderBy: { order: "asc" } },
-        examSources: { include: { examSource: true } },
+  const [dueProgressRows, allAttemptedProgress] = await Promise.all([
+    prisma.userQuestionProgress.findMany({
+      where: {
+        userId: auth.user.id,
+        nextReviewAt: { lte: new Date(now) },
       },
+      orderBy: { nextReviewAt: "asc" },
+      take: 15,
     }),
-    prisma.userQuestionProgress.findMany({ where: { userId: auth.user.id } }),
+    prisma.userQuestionProgress.findMany({
+      where: { userId: auth.user.id },
+      select: { questionId: true },
+      take: 500,
+    }),
   ])
 
+  const attemptedIds = allAttemptedProgress.map((p) => p.questionId)
+  const dueQuestionIds = dueProgressRows.map((p) => p.questionId)
+  const remainingNeeded = Math.max(0, 15 - dueQuestionIds.length)
+
+  const unseenRows =
+    remainingNeeded > 0
+      ? await prisma.question.findMany({
+          where: {
+            status: "PUBLISHED",
+            deletedAt: null,
+            ...(attemptedIds.length > 0 ? { id: { notIn: attemptedIds } } : {}),
+          },
+          select: { id: true },
+          orderBy: { createdAt: "desc" },
+          take: remainingNeeded,
+        })
+      : []
+
+  const selectedIds = [...dueQuestionIds, ...unseenRows.map((q) => q.id)]
+
+  const dbQuestions =
+    selectedIds.length > 0
+      ? await prisma.question.findMany({
+          where: {
+            id: { in: selectedIds },
+            status: "PUBLISHED",
+            deletedAt: null,
+          },
+          include: {
+            options: { orderBy: { order: "asc" } },
+            examSources: { include: { examSource: true } },
+          },
+        })
+      : []
+
   const progressMap: Record<string, UserQuestionProgress> = {}
-  for (const p of dbProgress) {
+  for (const p of dueProgressRows) {
     progressMap[p.questionId] = {
       questionId: p.questionId,
       schedulerVersion: p.schedulerVersion,
