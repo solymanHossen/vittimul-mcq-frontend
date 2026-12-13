@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import api, { ApiError } from "@/lib/api"
 import { verifyEmailSchema, type VerifyEmailInput } from "@/lib/validators"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { AuthInput, AUTH_BUTTON_CLASS } from "@/components/auth/auth-input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
@@ -152,30 +152,27 @@ export function VerifyEmailForm() {
           )}
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="email" className="text-sm font-medium">
+            <Label htmlFor="email" className="pl-1 text-sm font-medium">
               Email Address
             </Label>
-            <div className="relative">
-              <Mail className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="email"
-                type="email"
-                placeholder="aspirant@example.com"
-                autoComplete="email"
-                className="h-11 rounded-[12px] pl-10 text-base"
-                aria-invalid={Boolean(errors.email)}
-                {...register("email")}
-              />
-            </div>
+            <AuthInput
+              id="email"
+              type="email"
+              placeholder="aspirant@example.com"
+              autoComplete="email"
+              icon={<Mail />}
+              aria-invalid={Boolean(errors.email)}
+              {...register("email")}
+            />
             {errors.email && (
-              <p className="text-xs text-destructive" role="alert">
+              <p className="pl-1 text-xs text-destructive" role="alert">
                 {errors.email.message}
               </p>
             )}
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="otp" className="text-sm font-medium">
+            <Label htmlFor="otp" className="pl-1 text-sm font-medium">
               6-Digit Verification Code
             </Label>
             <div className="flex justify-center pt-1">
@@ -190,31 +187,14 @@ export function VerifyEmailForm() {
                     onChange={field.onChange}
                     aria-label="6-digit verification code"
                   >
-                    <InputOTPGroup>
-                      <InputOTPSlot
-                        index={0}
-                        className="size-11 text-base font-semibold sm:size-12"
-                      />
-                      <InputOTPSlot
-                        index={1}
-                        className="size-11 text-base font-semibold sm:size-12"
-                      />
-                      <InputOTPSlot
-                        index={2}
-                        className="size-11 text-base font-semibold sm:size-12"
-                      />
-                      <InputOTPSlot
-                        index={3}
-                        className="size-11 text-base font-semibold sm:size-12"
-                      />
-                      <InputOTPSlot
-                        index={4}
-                        className="size-11 text-base font-semibold sm:size-12"
-                      />
-                      <InputOTPSlot
-                        index={5}
-                        className="size-11 text-base font-semibold sm:size-12"
-                      />
+                    <InputOTPGroup className="gap-2 sm:gap-2.5">
+                      {[0, 1, 2, 3, 4, 5].map((index) => (
+                        <InputOTPSlot
+                          key={index}
+                          index={index}
+                          className="h-13 w-11 rounded-2xl border border-border/80 bg-secondary/45 text-lg font-semibold first:rounded-l-2xl last:rounded-r-2xl data-[active=true]:border-primary data-[active=true]:bg-card data-[active=true]:ring-4 data-[active=true]:ring-primary/15 sm:h-14 sm:w-13 dark:bg-muted/35 dark:data-[active=true]:bg-card"
+                        />
+                      ))}
                     </InputOTPGroup>
                   </InputOTP>
                 )}
@@ -232,7 +212,7 @@ export function VerifyEmailForm() {
           <Button
             type="submit"
             size="lg"
-            className="h-12 w-full rounded-full px-4 text-sm font-medium sm:px-6 sm:text-base"
+            className={AUTH_BUTTON_CLASS}
             disabled={isSubmitting}
           >
             {isSubmitting ? "Verifying..." : "Verify Email Address"}

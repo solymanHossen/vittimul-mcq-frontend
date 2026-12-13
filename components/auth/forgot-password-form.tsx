@@ -10,7 +10,7 @@ import {
   type ForgotPasswordInput,
 } from "@/lib/validators"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { AuthInput, AUTH_BUTTON_CLASS } from "@/components/auth/auth-input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
@@ -117,23 +117,20 @@ export function ForgotPasswordForm() {
           )}
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="email" className="text-sm font-medium">
+            <Label htmlFor="email" className="pl-1 text-sm font-medium">
               Registered Email
             </Label>
-            <div className="relative">
-              <Mail className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="email"
-                type="email"
-                placeholder="aspirant@example.com"
-                autoComplete="email"
-                className="h-11 rounded-[12px] pl-10 text-base"
-                aria-invalid={Boolean(errors.email)}
-                {...register("email")}
-              />
-            </div>
+            <AuthInput
+              id="email"
+              type="email"
+              placeholder="aspirant@example.com"
+              autoComplete="email"
+              icon={<Mail />}
+              aria-invalid={Boolean(errors.email)}
+              {...register("email")}
+            />
             {errors.email && (
-              <p className="text-xs text-destructive" role="alert">
+              <p className="pl-1 text-xs text-destructive" role="alert">
                 {errors.email.message}
               </p>
             )}
@@ -144,7 +141,7 @@ export function ForgotPasswordForm() {
           <Button
             type="submit"
             size="lg"
-            className="h-12 w-full rounded-full px-4 text-sm font-medium sm:px-6 sm:text-base"
+            className={AUTH_BUTTON_CLASS}
             disabled={isSubmitting}
           >
             {isSubmitting ? "Sending Link..." : "Send Password Reset Link"}

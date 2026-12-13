@@ -18,7 +18,11 @@ import { sanitizeCallbackUrl } from "@/lib/security"
 import { useAuth } from "@/components/auth-provider"
 import type { SafeUser } from "@/types/auth"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import {
+  AuthInput,
+  AUTH_BUTTON_CLASS,
+  PasswordVisibilityToggle,
+} from "@/components/auth/auth-input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Separator } from "@/components/ui/separator"
@@ -32,8 +36,6 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import {
-  Eye,
-  EyeOff,
   Lock,
   Mail,
   Phone,
@@ -267,7 +269,7 @@ export function LoginForm() {
           }}
           className="flex flex-col gap-5"
         >
-          <TabsList className="grid min-h-11 w-full grid-cols-2 rounded-full bg-secondary/80 p-1">
+          <TabsList className="grid min-h-12 w-full grid-cols-2 rounded-full bg-secondary/80 p-1 sm:min-h-13">
             <TabsTrigger
               value="mobile"
               className="rounded-full text-xs font-medium data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs sm:text-sm"
@@ -293,18 +295,15 @@ export function LoginForm() {
                   <Label htmlFor="phone" className="pl-1 text-sm font-medium">
                     Mobile Number
                   </Label>
-                  <div className="relative">
-                    <Phone className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="phone"
-                      type="tel"
-                      placeholder="01700000001"
-                      autoComplete="tel"
-                      className="h-11 rounded-[12px] pr-4 pl-10 text-base"
-                      aria-invalid={Boolean(phoneForm.formState.errors.phone)}
-                      {...phoneForm.register("phone")}
-                    />
-                  </div>
+                  <AuthInput
+                    id="phone"
+                    type="tel"
+                    placeholder="01700000001"
+                    autoComplete="tel"
+                    icon={<Phone />}
+                    aria-invalid={Boolean(phoneForm.formState.errors.phone)}
+                    {...phoneForm.register("phone")}
+                  />
                   {phoneForm.formState.errors.phone && (
                     <p className="pl-2 text-xs text-destructive" role="alert">
                       {phoneForm.formState.errors.phone.message}
@@ -315,7 +314,7 @@ export function LoginForm() {
                 <Button
                   type="submit"
                   size="lg"
-                  className="h-12 w-full rounded-full text-base font-medium"
+                  className={AUTH_BUTTON_CLASS}
                   disabled={phoneForm.formState.isSubmitting}
                 >
                   {phoneForm.formState.isSubmitting
@@ -394,20 +393,18 @@ export function LoginForm() {
                       {resendingOtp ? "Resending..." : "Resend OTP"}
                     </Button>
                   </div>
-                  <div className="relative">
-                    <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="otp"
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      placeholder="••••••"
-                      autoComplete="one-time-code"
-                      className="h-11 rounded-[12px] pr-4 pl-10 text-base font-semibold tracking-[0.28em] sm:tracking-[0.35em]"
-                      aria-invalid={Boolean(otpForm.formState.errors.otp)}
-                      {...otpForm.register("otp")}
-                    />
-                  </div>
+                  <AuthInput
+                    id="otp"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="••••••"
+                    autoComplete="one-time-code"
+                    icon={<KeyRound />}
+                    className="font-semibold tracking-[0.28em] sm:tracking-[0.35em]"
+                    aria-invalid={Boolean(otpForm.formState.errors.otp)}
+                    {...otpForm.register("otp")}
+                  />
                   {otpForm.formState.errors.otp && (
                     <p className="pl-2 text-xs text-destructive" role="alert">
                       {otpForm.formState.errors.otp.message}
@@ -418,7 +415,7 @@ export function LoginForm() {
                 <Button
                   type="submit"
                   size="lg"
-                  className="h-12 w-full rounded-full text-base font-medium"
+                  className={AUTH_BUTTON_CLASS}
                   disabled={otpForm.formState.isSubmitting}
                 >
                   {otpForm.formState.isSubmitting
@@ -442,18 +439,15 @@ export function LoginForm() {
                 <Label htmlFor="email" className="pl-1 text-sm font-medium">
                   Email Address
                 </Label>
-                <div className="relative">
-                  <Mail className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="student@vittimul.com"
-                    autoComplete="email"
-                    className="h-11 rounded-[12px] pr-4 pl-10 text-base"
-                    aria-invalid={Boolean(passwordForm.formState.errors.email)}
-                    {...passwordForm.register("email")}
-                  />
-                </div>
+                <AuthInput
+                  id="email"
+                  type="email"
+                  placeholder="student@vittimul.com"
+                  autoComplete="email"
+                  icon={<Mail />}
+                  aria-invalid={Boolean(passwordForm.formState.errors.email)}
+                  {...passwordForm.register("email")}
+                />
                 {passwordForm.formState.errors.email && (
                   <p className="pl-2 text-xs text-destructive" role="alert">
                     {passwordForm.formState.errors.email.message}
@@ -473,34 +467,23 @@ export function LoginForm() {
                     Forgot password?
                   </Link>
                 </div>
-                <div className="relative">
-                  <Lock className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="••••••••"
-                    autoComplete="current-password"
-                    className="h-11 rounded-[12px] pr-11 pl-10 text-base"
-                    aria-invalid={Boolean(
-                      passwordForm.formState.errors.password
-                    )}
-                    {...passwordForm.register("password")}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute top-1/2 right-2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    aria-label={
-                      showPassword ? "Hide password" : "Show password"
-                    }
-                  >
-                    {showPassword ? (
-                      <EyeOff className="size-4" />
-                    ) : (
-                      <Eye className="size-4" />
-                    )}
-                  </button>
-                </div>
+                <AuthInput
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  icon={<Lock />}
+                  endAdornment={
+                    <PasswordVisibilityToggle
+                      visible={showPassword}
+                      onToggle={() => setShowPassword((prev) => !prev)}
+                    />
+                  }
+                  aria-invalid={Boolean(
+                    passwordForm.formState.errors.password
+                  )}
+                  {...passwordForm.register("password")}
+                />
                 {passwordForm.formState.errors.password && (
                   <p className="pl-2 text-xs text-destructive" role="alert">
                     {passwordForm.formState.errors.password.message}
@@ -511,7 +494,7 @@ export function LoginForm() {
               <Button
                 type="submit"
                 size="lg"
-                className="mt-1 h-12 w-full rounded-full text-base font-medium"
+                className={`mt-1 ${AUTH_BUTTON_CLASS}`}
                 disabled={passwordForm.formState.isSubmitting}
               >
                 {passwordForm.formState.isSubmitting
@@ -542,7 +525,7 @@ export function LoginForm() {
               "Google sign-in is not configured in this environment yet. Please use Mobile OTP or Email & Password."
             )
           }
-          className="h-12 w-full rounded-full text-base font-medium"
+          className={AUTH_BUTTON_CLASS}
         >
           <GoogleIcon />
           Login with Google

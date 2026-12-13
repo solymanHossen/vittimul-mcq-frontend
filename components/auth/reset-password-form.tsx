@@ -8,7 +8,11 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import api, { ApiError } from "@/lib/api"
 import { resetPasswordSchema, type ResetPasswordInput } from "@/lib/validators"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import {
+  AuthInput,
+  AUTH_BUTTON_CLASS,
+  PasswordVisibilityToggle,
+} from "@/components/auth/auth-input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
@@ -19,7 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Lock, Eye, EyeOff, ArrowLeft } from "lucide-react"
+import { Lock, ArrowLeft } from "lucide-react"
 
 interface ResetPasswordFormProps {
   token: string
@@ -119,60 +123,51 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             </Alert>
           )}
 
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="password" className="text-sm font-medium">
+              <Label htmlFor="password" className="pl-1 text-sm font-medium">
                 New Password
               </Label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Min 8 chars"
-                  autoComplete="new-password"
-                  className="h-11 rounded-[12px] pr-10 pl-10 text-base"
-                  aria-invalid={Boolean(errors.password)}
-                  {...register("password")}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? (
-                    <EyeOff className="size-4" />
-                  ) : (
-                    <Eye className="size-4" />
-                  )}
-                </button>
-              </div>
+              <AuthInput
+                id="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Min 8 chars"
+                autoComplete="new-password"
+                icon={<Lock />}
+                endAdornment={
+                  <PasswordVisibilityToggle
+                    visible={showPassword}
+                    onToggle={() => setShowPassword((prev) => !prev)}
+                  />
+                }
+                aria-invalid={Boolean(errors.password)}
+                {...register("password")}
+              />
               {errors.password && (
-                <p className="text-xs text-destructive" role="alert">
+                <p className="pl-1 text-xs text-destructive" role="alert">
                   {errors.password.message}
                 </p>
               )}
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="confirmPassword" className="text-sm font-medium">
+              <Label
+                htmlFor="confirmPassword"
+                className="pl-1 text-sm font-medium"
+              >
                 Confirm New Password
               </Label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="confirmPassword"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Confirm"
-                  autoComplete="new-password"
-                  className="h-11 rounded-[12px] pl-10 text-base"
-                  aria-invalid={Boolean(errors.confirmPassword)}
-                  {...register("confirmPassword")}
-                />
-              </div>
+              <AuthInput
+                id="confirmPassword"
+                type={showPassword ? "text" : "password"}
+                placeholder="Confirm"
+                autoComplete="new-password"
+                icon={<Lock />}
+                aria-invalid={Boolean(errors.confirmPassword)}
+                {...register("confirmPassword")}
+              />
               {errors.confirmPassword && (
-                <p className="text-xs text-destructive" role="alert">
+                <p className="pl-1 text-xs text-destructive" role="alert">
                   {errors.confirmPassword.message}
                 </p>
               )}
@@ -184,7 +179,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           <Button
             type="submit"
             size="lg"
-            className="h-12 w-full rounded-full px-4 text-sm font-medium sm:px-6 sm:text-base"
+            className={AUTH_BUTTON_CLASS}
             disabled={isSubmitting}
           >
             {isSubmitting ? "Updating Password..." : "Save & Set New Password"}

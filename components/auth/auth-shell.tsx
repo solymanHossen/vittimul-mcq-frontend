@@ -115,18 +115,18 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Right Form Column + Full-Bleed Mobile Visual Header */}
-          <div className="mx-auto flex w-full max-w-[460px] flex-col justify-center gap-4 lg:max-w-[480px]">
+          <div className="mx-auto flex w-full max-w-[520px] flex-col justify-center gap-4 lg:max-w-[560px]">
             <div className="relative aspect-[16/8] w-full overflow-hidden rounded-2xl bg-muted shadow-sm lg:hidden">
               <Image
                 src={artwork.image}
                 alt={artwork.imageAlt}
                 fill
-                sizes="(max-width: 640px) 100vw, 460px"
+                sizes="(max-width: 640px) 100vw, 520px"
                 className="object-cover object-center"
               />
             </div>
 
-            <div className="rounded-3xl border border-border/60 bg-card p-6 shadow-[0_16px_48px_-16px_var(--shadow-color)] sm:p-8">
+            <div className="rounded-3xl border border-border/60 bg-card p-6 shadow-[0_20px_56px_-18px_var(--shadow-color)] sm:p-9 lg:p-10">
               {children}
             </div>
           </div>
