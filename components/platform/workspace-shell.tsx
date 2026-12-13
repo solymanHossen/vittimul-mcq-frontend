@@ -179,7 +179,7 @@ function WorkspaceSidebar({
               asChild
               size="lg"
               tooltip={isAdminPage ? "Vittimul Admin" : "Vittimul MCQ"}
-              className="h-11 rounded-2xl px-2 hover:bg-secondary/70 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!"
+              className="h-11 rounded-2xl px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-secondary/70"
             >
               <Link
                 href={isAdminPage ? "/admin" : "/dashboard"}
@@ -255,34 +255,46 @@ function WorkspaceSidebar({
       </SidebarContent>
 
       <SidebarFooter className="border-t border-border/50 p-3 group-data-[collapsible=icon]:p-2">
-        <div className="flex flex-col gap-2.5 rounded-2xl border border-border/60 bg-secondary/45 p-3.5 group-data-[collapsible=icon]:hidden">
-          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-            <Sparkles className="size-3.5 text-primary" />
-            <span>
-              {isAdminPage
-                ? "A thoughtful learning space"
-                : "A little progress, every day"}
-            </span>
-          </div>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {isAdminPage
-              ? "Keep questions accurate, exams ready, and your learning community supported."
-              : `${streakDays} day study streak. A short review is a good place to begin today.`}
-          </p>
+        {pathname === "/dashboard" ? (
           <Button
             asChild
             variant="outline"
-            size="sm"
-            className="w-full rounded-full bg-card text-xs"
+            className="w-full group-data-[collapsible=icon]:hidden"
           >
-            <Link
-              href={isAdminPage ? "/admin?tab=reports" : "/practice"}
-              onClick={closeMobile}
-            >
-              {isAdminPage ? "Review reports" : "Start a review"}
+            <Link href="/practice" onClick={closeMobile}>
+              Start a review
             </Link>
           </Button>
-        </div>
+        ) : (
+          <div className="flex flex-col gap-2.5 rounded-2xl border border-border/60 bg-secondary/45 p-3.5 group-data-[collapsible=icon]:hidden">
+            <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+              <Sparkles className="size-3.5 text-primary" />
+              <span>
+                {isAdminPage
+                  ? "A thoughtful learning space"
+                  : "A little progress, every day"}
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {isAdminPage
+                ? "Keep questions accurate, exams ready, and your learning community supported."
+                : `${streakDays} day study streak. A short review is a good place to begin today.`}
+            </p>
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="w-full rounded-full bg-card text-xs"
+            >
+              <Link
+                href={isAdminPage ? "/admin?tab=reports" : "/practice"}
+                onClick={closeMobile}
+              >
+                {isAdminPage ? "Review reports" : "Start a review"}
+              </Link>
+            </Button>
+          </div>
+        )}
 
         <SidebarMenu className="hidden group-data-[collapsible=icon]:flex">
           <SidebarMenuItem>
