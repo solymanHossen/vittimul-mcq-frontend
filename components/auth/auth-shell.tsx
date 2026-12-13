@@ -98,9 +98,9 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* Main Split Layout: Full-Screen Edge-to-Edge Artwork + Form Card */}
+      {/* Main Split Layout: 50/50 Artwork + Form Card */}
       <main className="mx-auto flex w-full max-w-[1600px] flex-1 items-stretch px-4 pb-2 sm:px-6 lg:px-8">
-        <div className="grid w-full flex-1 items-stretch gap-6 lg:grid-cols-[1.45fr_0.75fr] lg:gap-8 xl:grid-cols-[1.58fr_0.72fr] xl:gap-12">
+        <div className="grid w-full flex-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-8 xl:gap-12">
           {/* Desktop Full-Bleed Artwork (Clean Borderless Card like LandingHero) */}
           <div className="relative hidden min-h-[calc(100svh-120px)] w-full overflow-hidden rounded-3xl bg-muted shadow-[0_24px_60px_-18px_var(--shadow-color)] lg:block">
             <Image
@@ -109,7 +109,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
               fill
               preload
               fetchPriority="high"
-              sizes="(min-width: 1280px) 62vw, 58vw"
+              sizes="(min-width: 1024px) 50vw, 100vw"
               className="object-cover object-center"
             />
           </div>
