@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -26,12 +27,22 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet"
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+  useSidebar,
+} from "@/components/ui/sidebar"
 import api from "@/lib/api"
 import { cn } from "@/lib/utils"
 import type { SafeUser } from "@/types/auth"
@@ -50,7 +61,6 @@ import {
   Trophy,
   BarChart3,
   Shield,
-  Menu,
   Bell,
   Flame,
   ChevronDown,
@@ -61,11 +71,21 @@ import {
   FileQuestion,
   ClipboardCheck,
   ScrollText,
+  type LucideIcon,
 } from "lucide-react"
 
 interface WorkspaceShellProps {
   user: SafeUser
   children: React.ReactNode
+}
+
+interface NavGroup {
+  label: string
+  items: Array<{
+    href: string
+    label: string
+    icon: LucideIcon
+  }>
 }
 
 const TRACK_STORAGE_KEY = "vittimul:selectedTrack"
@@ -103,6 +123,18 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin": "Admin Studio",
 }
 
+const ADMIN_SECTION_TITLES: Record<string, string> = {
+  overview: "Admin Overview",
+  questions: "Questions",
+  exams: "Exams",
+  "question-bank": "Question Bank",
+  categories: "Categories",
+  curriculum: "Curriculum",
+  users: "People",
+  reports: "Moderation",
+  audit: "Activity Log",
+}
+
 function subscribeAdminLocation(callback: () => void) {
   window.addEventListener("popstate", callback)
   window.addEventListener("vittimul:admin-tab-change", callback)
@@ -125,6 +157,168 @@ function getInitials(name: string | null, email: string): string {
   return source.slice(0, 2).toUpperCase()
 }
 
+function WorkspaceSidebar({
+  isAdminPage,
+  adminTab,
+  pathname,
+  navGroups,
+  streakDays,
+}: {
+  isAdminPage: boolean
+  adminTab: string
+  pathname: string
+  navGroups: NavGroup[]
+  streakDays: number
+}) {
+  const { setOpenMobile } = useSidebar()
+  const closeMobile = () => setOpenMobile(false)
+
+  return (
+    <Sidebar
+      collapsible="icon"
+      variant="sidebar"
+      className="border-r border-border/60"
+    >
+      <SidebarHeader className="h-16 justify-center border-b border-border/50 px-3 group-data-[collapsible=icon]:px-2">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              asChild
+              size="lg"
+              tooltip={isAdminPage ? "Vittimul Admin" : "Vittimul MCQ"}
+              className="h-11 rounded-2xl px-2 hover:bg-secondary/70 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!"
+            >
+              <Link
+                href={isAdminPage ? "/admin" : "/dashboard"}
+                onClick={closeMobile}
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                  {isAdminPage ? (
+                    <Shield className="size-4" aria-hidden="true" />
+                  ) : (
+                    <GraduationCap className="size-5" aria-hidden="true" />
+                  )}
+                </span>
+                <span className="flex min-w-0 items-center gap-2 group-data-[collapsible=icon]:hidden">
+                  <span className="truncate text-base font-semibold tracking-tight text-foreground">
+                    Vittimul MCQ
+                  </span>
+                  {isAdminPage && (
+                    <Badge
+                      variant="secondary"
+                      className="rounded-full px-2 py-0 text-[10px]"
+                    >
+                      Admin
+                    </Badge>
+                  )}
+                </span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+
+      <SidebarContent className="gap-1 px-2 py-3 group-data-[collapsible=icon]:px-1.5">
+        {navGroups.map((group) => (
+          <SidebarGroup key={group.label} className="px-1 py-1.5">
+            <SidebarGroupLabel className="px-3 text-[11px] font-medium tracking-wide text-muted-foreground/85 uppercase">
+              {group.label}
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-1">
+                {group.items.map((item) => {
+                  const Icon = item.icon
+                  const active =
+                    isAdminPage && item.href.startsWith("/admin?")
+                      ? adminTab === item.href.split("tab=")[1]
+                      : pathname === item.href ||
+                        (item.href !== "/dashboard" &&
+                          pathname.startsWith(`${item.href}/`))
+
+                  return (
+                    <SidebarMenuItem key={item.href}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={active}
+                        tooltip={item.label}
+                        className="h-10 gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground data-[active=true]:bg-accent data-[active=true]:font-medium data-[active=true]:text-accent-foreground [&>svg]:size-[18px]"
+                      >
+                        <Link
+                          href={item.href}
+                          onClick={closeMobile}
+                          aria-current={active ? "page" : undefined}
+                        >
+                          <Icon aria-hidden="true" />
+                          <span>{item.label}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+      </SidebarContent>
+
+      <SidebarFooter className="border-t border-border/50 p-3 group-data-[collapsible=icon]:p-2">
+        <div className="flex flex-col gap-2.5 rounded-2xl border border-border/60 bg-secondary/45 p-3.5 group-data-[collapsible=icon]:hidden">
+          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+            <Sparkles className="size-3.5 text-primary" />
+            <span>
+              {isAdminPage
+                ? "A thoughtful learning space"
+                : "A little progress, every day"}
+            </span>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {isAdminPage
+              ? "Keep questions accurate, exams ready, and your learning community supported."
+              : `${streakDays} day study streak. A short review is a good place to begin today.`}
+          </p>
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="w-full rounded-full bg-card text-xs"
+          >
+            <Link
+              href={isAdminPage ? "/admin?tab=reports" : "/practice"}
+              onClick={closeMobile}
+            >
+              {isAdminPage ? "Review reports" : "Start a review"}
+            </Link>
+          </Button>
+        </div>
+
+        <SidebarMenu className="hidden group-data-[collapsible=icon]:flex">
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              asChild
+              tooltip={
+                isAdminPage
+                  ? "Review moderation reports"
+                  : `${streakDays} day streak · Start a review`
+              }
+              className="justify-center rounded-xl bg-secondary/60 text-primary hover:bg-accent"
+            >
+              <Link
+                href={isAdminPage ? "/admin?tab=reports" : "/practice"}
+                onClick={closeMobile}
+              >
+                <Sparkles className="size-4" aria-hidden="true" />
+                <span>{isAdminPage ? "Review reports" : "Start a review"}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+
+      <SidebarRail />
+    </Sidebar>
+  )
+}
+
 export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   const pathname = usePathname()
   const isAdminPage = pathname === "/admin"
@@ -133,7 +327,6 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
     getAdminTab,
     () => "overview"
   )
-  const [mobileOpen, setMobileOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [xp, setXp] = useState<number>(0)
   const [streakDays, setStreakDays] = useState<number>(0)
@@ -222,19 +415,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
 
   const isStaff = isStaffRole(user.role)
 
-  const ADMIN_SECTION_TITLES: Record<string, string> = {
-    overview: "Admin Overview",
-    questions: "Questions",
-    exams: "Exams",
-    "question-bank": "Question Bank",
-    categories: "Categories",
-    curriculum: "Curriculum",
-    users: "People",
-    reports: "Moderation",
-    audit: "Activity Log",
-  }
-
-  const studentNavGroups = [
+  const studentNavGroups: NavGroup[] = [
     {
       label: "Learn",
       items: [
@@ -267,7 +448,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
     },
   ]
 
-  const navGroups = isAdminPage
+  const navGroups: NavGroup[] = isAdminPage
     ? [
         {
           label: "Administration",
@@ -336,147 +517,35 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           ? "Question Bank"
           : "Workspace"))
 
-  const renderSidebarNav = (onNavigate?: () => void) => (
-    <ScrollArea className="flex-1">
-      <div className="flex flex-col gap-6 px-1 py-4">
-        {navGroups.map((group) => (
-          <div key={group.label} className="flex flex-col gap-1">
-            <p className="px-4 pb-2 text-xs font-medium text-muted-foreground">
-              {group.label}
-            </p>
-            {group.items.map((item) => {
-              const Icon = item.icon
-              const active =
-                isAdminPage && item.href.startsWith("/admin?")
-                  ? adminTab === item.href.split("tab=")[1]
-                  : pathname === item.href ||
-                    (item.href !== "/dashboard" &&
-                      pathname.startsWith(`${item.href}/`))
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={onNavigate}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "flex min-h-12 items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-colors",
-                    active
-                      ? "bg-accent text-accent-foreground"
-                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  )}
-                >
-                  <Icon className="size-5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{item.label}</span>
-                </Link>
-              )
-            })}
-          </div>
-        ))}
-
-        <Separator />
-
-        <div className="flex flex-col gap-3 rounded-3xl border border-border/60 bg-secondary/45 p-5">
-          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-            <Sparkles className="size-3.5" />
-            <span>
-              {isAdminPage
-                ? "A thoughtful learning space"
-                : "A little progress, every day"}
-            </span>
-          </div>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {isAdminPage
-              ? "Keep questions accurate, exams ready, and your learning community supported."
-              : `${streakDays} day study streak. A short review is a good place to begin today.`}
-          </p>
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="w-full rounded-full text-xs"
-          >
-            <Link
-              href={isAdminPage ? "/admin?tab=reports" : "/practice"}
-              onClick={onNavigate}
-            >
-              {isAdminPage ? "Review reports" : "Start a review"}
-            </Link>
-          </Button>
-        </div>
-      </div>
-    </ScrollArea>
-  )
-
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
-      {/* Persistent Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-68 shrink-0 flex-col border-r border-border/60 bg-card py-2 pr-3 pl-4 lg:flex">
-        <div className="flex h-18 shrink-0 items-center px-3">
-          <Link
-            href={isAdminPage ? "/admin" : "/dashboard"}
-            className="flex items-center gap-2.5 text-xl font-medium tracking-tight text-foreground"
-          >
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
-              {isAdminPage ? (
-                <Shield className="size-5" aria-hidden="true" />
-              ) : (
-                <GraduationCap className="size-6" aria-hidden="true" />
-              )}
-            </span>
-            <span>Vittimul MCQ</span>
-            {isAdminPage && (
-              <Badge variant="secondary" className="rounded-full text-[11px]">
-                Admin
-              </Badge>
-            )}
-          </Link>
-        </div>
-        <nav aria-label="Workspace" className="flex min-h-0 flex-1 flex-col">
-          {renderSidebarNav()}
-        </nav>
-      </aside>
+    <SidebarProvider
+      style={
+        {
+          "--sidebar-width": "17rem",
+          "--sidebar-width-icon": "3.75rem",
+        } as React.CSSProperties
+      }
+    >
+      <WorkspaceSidebar
+        isAdminPage={isAdminPage}
+        adminTab={adminTab}
+        pathname={pathname}
+        navGroups={navGroups}
+        streakDays={streakDays}
+      />
 
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-20 shrink-0 items-center justify-between gap-2 bg-background px-4 sm:px-6 lg:px-8">
+      <SidebarInset className="min-w-0 bg-background">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
-            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <SheetTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="lg:hidden"
-                  aria-label="Open workspace menu"
-                >
-                  <Menu className="size-5" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent
-                side="left"
-                className="flex w-[88%] flex-col rounded-r-3xl bg-card p-0 sm:max-w-sm"
-              >
-                <SheetHeader className="px-6 py-6 text-left">
-                  <SheetTitle className="flex items-center gap-2.5 text-base font-semibold">
-                    <span className="flex size-10 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
-                      <GraduationCap className="size-6" aria-hidden="true" />
-                    </span>
-                    <span>Vittimul MCQ</span>
-                  </SheetTitle>
-                </SheetHeader>
-                <nav
-                  aria-label="Mobile workspace"
-                  className="flex min-h-0 flex-1 flex-col"
-                >
-                  {renderSidebarNav(() => setMobileOpen(false))}
-                </nav>
-                <div className="border-t border-border p-4">
-                  <SignOutButton />
-                </div>
-              </SheetContent>
-            </Sheet>
-
-            <p className="truncate text-sm font-medium text-foreground sm:text-base">
+            <SidebarTrigger
+              className="-ml-1 size-9 rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground"
+              aria-label="Toggle sidebar"
+            />
+            <Separator
+              orientation="vertical"
+              className="mx-1 hidden h-5 sm:block"
+            />
+            <p className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-base">
               {pageTitle}
             </p>
           </div>
@@ -558,7 +627,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               variant="outline"
               size="sm"
               className={cn(
-                "hidden h-10 rounded-full bg-card px-3 text-sm font-medium xl:inline-flex",
+                "hidden h-9 rounded-full bg-card px-3 text-xs font-medium xl:inline-flex",
                 isAdminPage && "xl:hidden"
               )}
             >
@@ -576,7 +645,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   variant="ghost"
                   size="icon"
                   aria-label="Notifications"
-                  className="relative"
+                  className="relative rounded-full"
                 >
                   <Bell className="size-4" />
                   {unreadCount > 0 && (
@@ -656,6 +725,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 <Button
                   variant="ghost"
                   size="icon"
+                  className="rounded-full"
                   aria-label="Open account menu"
                 >
                   <Avatar className="size-9">
@@ -710,10 +780,10 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           </div>
         </header>
 
-        <main className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-1 flex-col gap-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-1 flex-col gap-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           {children}
-        </main>
-      </div>
-    </div>
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   )
 }

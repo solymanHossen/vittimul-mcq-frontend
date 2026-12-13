@@ -94,4 +94,24 @@ function SheetTitle({
   )
 }
 
-export { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle }
+function SheetDescription({
+  className,
+  ...props
+}: React.ComponentProps<typeof Dialog.Description>) {
+  return (
+    <Dialog.Description
+      data-slot="sheet-description"
+      className={cn("text-sm text-muted-foreground", className)}
+      {...props}
+    />
+  )
+}
+
+export {
+  Sheet,
+  SheetTrigger,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+}
