@@ -106,16 +106,16 @@ export function VerifyEmailForm() {
   }
 
   return (
-    <Card className="w-full gap-7 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="gap-3 p-0 text-left">
+    <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
+      <CardHeader className="gap-2 p-0 text-left">
         <CardTitle
           role="heading"
           aria-level={1}
-          className="text-3xl font-normal tracking-tight sm:text-4xl"
+          className="text-2xl font-semibold tracking-tight sm:text-3xl"
         >
           Verify your email
         </CardTitle>
-        <CardDescription className="text-base leading-relaxed">
+        <CardDescription className="text-sm leading-relaxed sm:text-base">
           Enter the 6-digit verification code sent to your email.
         </CardDescription>
       </CardHeader>
@@ -123,7 +123,7 @@ export function VerifyEmailForm() {
       <form
         onSubmit={handleSubmit(onSubmit)}
         noValidate
-        className="flex flex-col gap-6"
+        className="flex flex-col gap-5"
       >
         <CardContent className="flex flex-col gap-5 p-0">
           {devOtpHint && (
@@ -162,7 +162,7 @@ export function VerifyEmailForm() {
                 type="email"
                 placeholder="aspirant@example.com"
                 autoComplete="email"
-                className="h-13 pl-11 text-base"
+                className="h-12 rounded-xl pl-11 text-base"
                 aria-invalid={Boolean(errors.email)}
                 {...register("email")}
               />
@@ -191,12 +191,12 @@ export function VerifyEmailForm() {
                     aria-label="6-digit verification code"
                   >
                     <InputOTPGroup>
-                      <InputOTPSlot index={0} />
-                      <InputOTPSlot index={1} />
-                      <InputOTPSlot index={2} />
-                      <InputOTPSlot index={3} />
-                      <InputOTPSlot index={4} />
-                      <InputOTPSlot index={5} />
+                      <InputOTPSlot index={0} className="size-10 text-base font-semibold sm:size-11" />
+                      <InputOTPSlot index={1} className="size-10 text-base font-semibold sm:size-11" />
+                      <InputOTPSlot index={2} className="size-10 text-base font-semibold sm:size-11" />
+                      <InputOTPSlot index={3} className="size-10 text-base font-semibold sm:size-11" />
+                      <InputOTPSlot index={4} className="size-10 text-base font-semibold sm:size-11" />
+                      <InputOTPSlot index={5} className="size-10 text-base font-semibold sm:size-11" />
                     </InputOTPGroup>
                   </InputOTP>
                 )}
@@ -214,7 +214,7 @@ export function VerifyEmailForm() {
           <Button
             type="submit"
             size="lg"
-            className="w-full px-3 text-sm sm:px-6 sm:text-base"
+            className="h-12 w-full rounded-full px-4 text-sm font-medium sm:px-6 sm:text-base"
             disabled={isSubmitting}
           >
             {isSubmitting ? "Verifying..." : "Verify Email Address"}

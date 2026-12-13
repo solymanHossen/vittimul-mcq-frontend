@@ -95,16 +95,16 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   }
 
   return (
-    <Card className="w-full gap-7 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="gap-3 p-0 text-left">
+    <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
+      <CardHeader className="gap-2 p-0 text-left">
         <CardTitle
           role="heading"
           aria-level={1}
-          className="text-3xl font-normal tracking-tight sm:text-4xl"
+          className="text-2xl font-semibold tracking-tight sm:text-3xl"
         >
           Set new password
         </CardTitle>
-        <CardDescription className="text-base leading-relaxed">
+        <CardDescription className="text-sm leading-relaxed sm:text-base">
           Enter your new password below.
         </CardDescription>
       </CardHeader>
@@ -112,7 +112,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
       <form
         onSubmit={handleSubmit(onSubmit)}
         noValidate
-        className="flex flex-col gap-6"
+        className="flex flex-col gap-5"
       >
         <input type="hidden" {...register("token")} />
 
@@ -134,7 +134,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                 type={showPassword ? "text" : "password"}
                 placeholder="Min 8 characters"
                 autoComplete="new-password"
-                className="h-13 pr-12 pl-11 text-base"
+                className="h-12 rounded-xl pr-12 pl-11 text-base"
                 aria-invalid={Boolean(errors.password)}
                 {...register("password")}
               />
@@ -171,7 +171,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                 type={showPassword ? "text" : "password"}
                 placeholder="Confirm password"
                 autoComplete="new-password"
-                className="h-13 pl-11 text-base"
+                className="h-12 rounded-xl pl-11 text-base"
                 aria-invalid={Boolean(errors.confirmPassword)}
                 {...register("confirmPassword")}
               />
@@ -188,7 +188,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           <Button
             type="submit"
             size="lg"
-            className="w-full px-3 text-sm sm:px-6 sm:text-base"
+            className="h-12 w-full rounded-full px-4 text-sm font-medium sm:px-6 sm:text-base"
             disabled={isSubmitting}
           >
             {isSubmitting ? "Updating Password..." : "Save & Set New Password"}

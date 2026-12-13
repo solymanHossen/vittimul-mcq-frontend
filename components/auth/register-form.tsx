@@ -75,16 +75,16 @@ export function RegisterForm() {
   }
 
   return (
-    <Card className="w-full gap-7 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="gap-3 p-0 text-left">
+    <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
+      <CardHeader className="gap-2 p-0 text-left">
         <CardTitle
           role="heading"
           aria-level={1}
-          className="text-3xl font-normal tracking-tight sm:text-4xl"
+          className="text-2xl font-semibold tracking-tight sm:text-3xl"
         >
           Create your account
         </CardTitle>
-        <CardDescription className="text-base leading-relaxed">
+        <CardDescription className="text-sm leading-relaxed sm:text-base">
           Start with focused practice, live exams, and daily review.
         </CardDescription>
       </CardHeader>
@@ -92,9 +92,9 @@ export function RegisterForm() {
       <form
         onSubmit={handleSubmit(onSubmit)}
         noValidate
-        className="flex flex-col gap-6"
+        className="flex flex-col gap-5"
       >
-        <CardContent className="flex flex-col gap-5 p-0">
+        <CardContent className="flex flex-col gap-4 p-0">
           {serverError && (
             <Alert variant="destructive" role="alert">
               <AlertDescription>{serverError}</AlertDescription>
@@ -111,7 +111,7 @@ export function RegisterForm() {
                 id="name"
                 placeholder="e.g. Solyman Hossen"
                 autoComplete="name"
-                className="h-13 pl-11 text-base"
+                className="h-12 rounded-xl pl-11 text-base"
                 aria-invalid={Boolean(errors.name)}
                 {...register("name")}
               />
@@ -134,7 +134,7 @@ export function RegisterForm() {
                 type="email"
                 placeholder="aspirant@example.com"
                 autoComplete="email"
-                className="h-13 pl-11 text-base"
+                className="h-12 rounded-xl pl-11 text-base"
                 aria-invalid={Boolean(errors.email)}
                 {...register("email")}
               />
@@ -157,7 +157,7 @@ export function RegisterForm() {
                 type={showPassword ? "text" : "password"}
                 placeholder="••••••••"
                 autoComplete="new-password"
-                className="h-13 pr-12 pl-11 text-base"
+                className="h-12 rounded-xl pr-12 pl-11 text-base"
                 aria-invalid={Boolean(errors.password)}
                 {...register("password")}
               />
@@ -194,7 +194,7 @@ export function RegisterForm() {
                 type={showPassword ? "text" : "password"}
                 placeholder="Confirm password"
                 autoComplete="new-password"
-                className="h-13 pl-11 text-base"
+                className="h-12 rounded-xl pl-11 text-base"
                 aria-invalid={Boolean(errors.confirmPassword)}
                 {...register("confirmPassword")}
               />
@@ -211,7 +211,7 @@ export function RegisterForm() {
           <Button
             type="submit"
             size="lg"
-            className="w-full px-3 text-sm sm:px-6 sm:text-base"
+            className="h-12 w-full rounded-full px-4 text-sm font-medium sm:px-6 sm:text-base"
             disabled={isSubmitting}
           >
             {isSubmitting ? "Creating Account..." : "Create Aspirant Account"}

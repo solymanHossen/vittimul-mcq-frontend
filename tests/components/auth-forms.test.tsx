@@ -7,10 +7,12 @@ import { RegisterForm } from "@/components/auth/register-form"
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form"
 import { ResetPasswordForm } from "@/components/auth/reset-password-form"
 import { VerifyEmailForm } from "@/components/auth/verify-email-form"
+import { AuthShell } from "@/components/auth/auth-shell"
 
 const mockPush = vi.fn()
 const mockRefresh = vi.fn()
 const mockSetUser = vi.fn()
+let mockPathname = "/login"
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
@@ -18,6 +20,7 @@ vi.mock("next/navigation", () => ({
     refresh: mockRefresh,
   }),
   useSearchParams: () => new URLSearchParams(),
+  usePathname: () => mockPathname,
 }))
 
 vi.mock("@/components/auth-provider", () => ({
@@ -283,5 +286,38 @@ describe("React Hook Form Auth Components", () => {
 
     expect(await screen.findByText(/fresh otp sent!/i)).toBeInTheDocument()
     expect(screen.getByText("654321")).toBeInTheDocument()
+  })
+
+  it("AuthShell displays route-specific quotes and home-aligned navigation across login, register, and forgot-password", () => {
+    mockPathname = "/login"
+    const { rerender } = render(
+      <AuthShell>
+        <div>Form Slot</div>
+      </AuthShell>
+    )
+    expect(
+      screen.getByText(/প্রতিদিনের ছোট ছোট অনুশীলনই বড় সাফল্যের আসল ভিত্তি/i)
+    ).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /home/i })).toHaveAttribute("href", "/")
+
+    mockPathname = "/register"
+    rerender(
+      <AuthShell>
+        <div>Form Slot</div>
+      </AuthShell>
+    )
+    expect(
+      screen.getByText(/শুরুটা গোছানো হলে, লক্ষ্য যত বড়ই হোক পথ সহজ হয়ে যায়/i)
+    ).toBeInTheDocument()
+
+    mockPathname = "/forgot-password"
+    rerender(
+      <AuthShell>
+        <div>Form Slot</div>
+      </AuthShell>
+    )
+    expect(
+      screen.getByText(/মাঝপথে থেমে যাওয়া মানেই শেষ নয়/i)
+    ).toBeInTheDocument()
   })
 })

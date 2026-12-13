@@ -201,21 +201,21 @@ export function LoginForm() {
   }
 
   return (
-    <Card className="w-full gap-7 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="flex flex-col gap-3 p-0 text-left">
+    <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
+      <CardHeader className="flex flex-col gap-2 p-0 text-left">
         <CardTitle
           role="heading"
           aria-level={1}
-          className="text-3xl font-normal tracking-tight sm:text-4xl"
+          className="text-2xl font-semibold tracking-tight sm:text-3xl"
         >
           Welcome to Vittimul
         </CardTitle>
-        <CardDescription className="text-base leading-relaxed">
+        <CardDescription className="text-sm leading-relaxed sm:text-base">
           Continue your preparation, one focused step at a time.
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-6 p-0">
+      <CardContent className="flex flex-col gap-5 p-0">
         {isRegistered && (
           <Alert className="bg-success-subtle text-success">
             <CheckCircle2 className="size-4" />
@@ -267,16 +267,16 @@ export function LoginForm() {
           }}
           className="flex flex-col gap-5"
         >
-          <TabsList className="grid h-11 w-full grid-cols-2 rounded-full p-1">
+          <TabsList className="grid min-h-11 w-full grid-cols-2 rounded-full p-1">
             <TabsTrigger
               value="mobile"
-              className="rounded-full text-sm font-medium"
+              className="rounded-full text-xs font-medium sm:text-sm"
             >
               Mobile OTP
             </TabsTrigger>
             <TabsTrigger
               value="password"
-              className="rounded-full text-sm font-medium"
+              className="rounded-full text-xs font-medium sm:text-sm"
             >
               Email &amp; Password
             </TabsTrigger>
@@ -300,7 +300,7 @@ export function LoginForm() {
                       type="tel"
                       placeholder="01700000001"
                       autoComplete="tel"
-                      className="h-13 rounded-xl pr-4 pl-11 text-base"
+                      className="h-12 rounded-xl pr-4 pl-11 text-base"
                       aria-invalid={Boolean(phoneForm.formState.errors.phone)}
                       {...phoneForm.register("phone")}
                     />
@@ -332,7 +332,7 @@ export function LoginForm() {
                 noValidate
                 className="flex flex-col gap-5"
               >
-                <div className="flex items-center justify-between rounded-2xl bg-muted/60 px-4 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted/60 px-4 py-2.5 text-xs">
                   <span className="text-muted-foreground">
                     OTP sent to{" "}
                     <strong className="font-semibold text-foreground">
@@ -355,7 +355,7 @@ export function LoginForm() {
                 </div>
 
                 {devOtp && (
-                  <Alert className="flex items-center justify-between bg-secondary py-2.5 text-xs">
+                  <Alert className="flex flex-wrap items-center justify-between gap-2 bg-secondary py-2.5 text-xs">
                     <span>
                       Dev OTP:{" "}
                       <strong className="font-mono font-semibold">
@@ -403,7 +403,7 @@ export function LoginForm() {
                       maxLength={6}
                       placeholder="••••••"
                       autoComplete="one-time-code"
-                      className="h-13 rounded-xl pr-4 pl-11 text-base font-semibold tracking-[0.35em]"
+                      className="h-12 rounded-xl pr-4 pl-11 text-base font-semibold tracking-[0.28em] sm:tracking-[0.35em]"
                       aria-invalid={Boolean(otpForm.formState.errors.otp)}
                       {...otpForm.register("otp")}
                     />
@@ -480,7 +480,7 @@ export function LoginForm() {
                     type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
                     autoComplete="current-password"
-                    className="h-13 rounded-xl pr-12 pl-11 text-base"
+                    className="h-12 rounded-xl pr-12 pl-11 text-base"
                     aria-invalid={Boolean(
                       passwordForm.formState.errors.password
                     )}
