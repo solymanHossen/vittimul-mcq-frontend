@@ -202,16 +202,16 @@ export function LoginForm() {
 
   return (
     <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="flex flex-col gap-2 p-0 text-left">
+      <CardHeader className="flex flex-col gap-1.5 p-0 text-left">
         <CardTitle
           role="heading"
           aria-level={1}
-          className="text-2xl font-semibold tracking-tight sm:text-3xl"
+          className="text-2xl font-semibold tracking-tight sm:text-[28px]"
         >
           Welcome to Vittimul
         </CardTitle>
-        <CardDescription className="text-sm leading-relaxed sm:text-base">
-          Continue your preparation, one focused step at a time.
+        <CardDescription className="text-sm leading-relaxed">
+          Sign in to continue your preparation.
         </CardDescription>
       </CardHeader>
 
@@ -267,16 +267,16 @@ export function LoginForm() {
           }}
           className="flex flex-col gap-5"
         >
-          <TabsList className="grid min-h-11 w-full grid-cols-2 rounded-full p-1">
+          <TabsList className="grid min-h-11 w-full grid-cols-2 rounded-full bg-secondary/80 p-1">
             <TabsTrigger
               value="mobile"
-              className="rounded-full text-xs font-medium sm:text-sm"
+              className="rounded-full text-xs font-medium data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs sm:text-sm"
             >
               Mobile OTP
             </TabsTrigger>
             <TabsTrigger
               value="password"
-              className="rounded-full text-xs font-medium sm:text-sm"
+              className="rounded-full text-xs font-medium data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs sm:text-sm"
             >
               Email &amp; Password
             </TabsTrigger>
@@ -549,18 +549,15 @@ export function LoginForm() {
         </Button>
       </CardContent>
 
-      <CardFooter className="flex-col items-stretch gap-4 border-0 bg-transparent p-0 text-center">
+      <CardFooter className="flex-col items-stretch gap-3 border-0 bg-transparent p-0 text-center">
         <p className="text-sm text-muted-foreground">
           Don&apos;t have an account yet?{" "}
           <Link
             href="/register"
-            className="font-medium text-primary underline underline-offset-4"
+            className="font-medium text-primary underline-offset-4 hover:underline"
           >
             Register now
           </Link>
-        </p>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          One account for practice, live exams, and your progress.
         </p>
       </CardFooter>
     </Card>

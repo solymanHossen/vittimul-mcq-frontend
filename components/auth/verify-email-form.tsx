@@ -191,12 +191,30 @@ export function VerifyEmailForm() {
                     aria-label="6-digit verification code"
                   >
                     <InputOTPGroup>
-                      <InputOTPSlot index={0} className="size-10 text-base font-semibold sm:size-11" />
-                      <InputOTPSlot index={1} className="size-10 text-base font-semibold sm:size-11" />
-                      <InputOTPSlot index={2} className="size-10 text-base font-semibold sm:size-11" />
-                      <InputOTPSlot index={3} className="size-10 text-base font-semibold sm:size-11" />
-                      <InputOTPSlot index={4} className="size-10 text-base font-semibold sm:size-11" />
-                      <InputOTPSlot index={5} className="size-10 text-base font-semibold sm:size-11" />
+                      <InputOTPSlot
+                        index={0}
+                        className="size-11 text-base font-semibold sm:size-12"
+                      />
+                      <InputOTPSlot
+                        index={1}
+                        className="size-11 text-base font-semibold sm:size-12"
+                      />
+                      <InputOTPSlot
+                        index={2}
+                        className="size-11 text-base font-semibold sm:size-12"
+                      />
+                      <InputOTPSlot
+                        index={3}
+                        className="size-11 text-base font-semibold sm:size-12"
+                      />
+                      <InputOTPSlot
+                        index={4}
+                        className="size-11 text-base font-semibold sm:size-12"
+                      />
+                      <InputOTPSlot
+                        index={5}
+                        className="size-11 text-base font-semibold sm:size-12"
+                      />
                     </InputOTPGroup>
                   </InputOTP>
                 )}

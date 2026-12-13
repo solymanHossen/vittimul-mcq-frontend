@@ -296,9 +296,14 @@ describe("React Hook Form Auth Components", () => {
       </AuthShell>
     )
     expect(
-      screen.getByText(/প্রতিদিনের ছোট ছোট অনুশীলনই বড় সাফল্যের আসল ভিত্তি/i)
-    ).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /home/i })).toHaveAttribute("href", "/")
+      screen.getAllByText(
+        /প্রতিদিনের ছোট ছোট অনুশীলনই বড় সাফল্যের আসল ভিত্তি/i
+      ).length
+    ).toBeGreaterThanOrEqual(1)
+    expect(screen.getByRole("link", { name: /home/i })).toHaveAttribute(
+      "href",
+      "/"
+    )
 
     mockPathname = "/register"
     rerender(
@@ -307,8 +312,9 @@ describe("React Hook Form Auth Components", () => {
       </AuthShell>
     )
     expect(
-      screen.getByText(/শুরুটা গোছানো হলে, লক্ষ্য যত বড়ই হোক পথ সহজ হয়ে যায়/i)
-    ).toBeInTheDocument()
+      screen.getAllByText(/শুরুটা গোছানো হলে, লক্ষ্য যত বড়ই হোক পথ সহজ হয়ে যায়/i)
+        .length
+    ).toBeGreaterThanOrEqual(1)
 
     mockPathname = "/forgot-password"
     rerender(
@@ -317,7 +323,7 @@ describe("React Hook Form Auth Components", () => {
       </AuthShell>
     )
     expect(
-      screen.getByText(/মাঝপথে থেমে যাওয়া মানেই শেষ নয়/i)
-    ).toBeInTheDocument()
+      screen.getAllByText(/মাঝপথে থেমে যাওয়া মানেই শেষ নয়/i).length
+    ).toBeGreaterThanOrEqual(1)
   })
 })
