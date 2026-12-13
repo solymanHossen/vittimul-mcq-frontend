@@ -5,6 +5,8 @@ import { prisma } from "@/lib/server/prisma"
 import { isMemoryTestMode } from "@/lib/server/hub-db"
 import { getPlatformState } from "@/lib/server/platform-store"
 import { createMnemonicSchema } from "@/lib/validators/platform"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
@@ -12,7 +14,7 @@ import {
   parseJsonBody,
 } from "@/lib/server/response"
 
-export async function GET(request: NextRequest) {
+async function handleGetMnemonics(request: NextRequest) {
   const auth = await authenticateRequest(request)
   const questionId = request.nextUrl.searchParams.get("questionId")
   const isStaff =
@@ -81,7 +83,7 @@ export async function GET(request: NextRequest) {
   return apiSuccess({ mnemonics: formatted }, "Mnemonics retrieved.")
 }
 
-export async function POST(request: NextRequest) {
+async function handlePostMnemonic(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -171,3 +173,11 @@ export async function POST(request: NextRequest) {
     201
   )
 }
+
+export const GET = withApiGuard(handleGetMnemonics, {
+  rateLimit: { scope: "mnemonics-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handlePostMnemonic, {
+  rateLimit: { scope: "mnemonics-write", ...RATE_LIMIT_POLICIES.mutation },
+})

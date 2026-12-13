@@ -3,6 +3,8 @@ import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
@@ -26,7 +28,10 @@ interface RouteContext {
   params: Promise<{ id: string }>
 }
 
-export async function PATCH(request: NextRequest, context: RouteContext) {
+async function handleUpdateCategory(
+  request: NextRequest,
+  context: RouteContext
+) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -62,7 +67,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   return apiSuccess({ category }, "Category updated.")
 }
 
-export async function DELETE(request: NextRequest, context: RouteContext) {
+async function handleDeleteCategory(
+  request: NextRequest,
+  context: RouteContext
+) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -88,3 +96,11 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
 
   return apiSuccess({ deleted: true, id }, "Category deleted.")
 }
+
+export const PATCH = withApiGuard(handleUpdateCategory, {
+  rateLimit: { scope: "admin-categories-write", ...RATE_LIMIT_POLICIES.adminMutation },
+})
+
+export const DELETE = withApiGuard(handleDeleteCategory, {
+  rateLimit: { scope: "admin-categories-write", ...RATE_LIMIT_POLICIES.adminMutation },
+})

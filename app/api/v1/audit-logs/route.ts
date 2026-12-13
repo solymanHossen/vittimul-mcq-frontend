@@ -3,13 +3,15 @@ import { auditLogQuerySchema } from "@/lib/validators"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { db } from "@/lib/server/db"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
   apiValidationError,
 } from "@/lib/server/response"
 
-export async function GET(request: NextRequest) {
+async function handleGetAuditLogs(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     await recordAuditEvent({
@@ -55,3 +57,7 @@ export async function GET(request: NextRequest) {
 
   return apiSuccess(result, "Audit logs retrieved successfully.")
 }
+
+export const GET = withApiGuard(handleGetAuditLogs, {
+  rateLimit: { scope: "audit-logs-read", ...RATE_LIMIT_POLICIES.read },
+})

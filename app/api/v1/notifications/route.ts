@@ -1,9 +1,11 @@
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import { apiError, apiSuccess } from "@/lib/server/response"
 
-export async function GET(request: NextRequest) {
+async function handleGetNotifications(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -13,7 +15,7 @@ export async function GET(request: NextRequest) {
   return apiSuccess(result, "Notifications retrieved.")
 }
 
-export async function POST(request: NextRequest) {
+async function handleMarkNotificationsRead(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -22,3 +24,11 @@ export async function POST(request: NextRequest) {
   const result = await hubDb.notifications.markAllRead(auth.user.id)
   return apiSuccess(result, "All notifications marked as read.")
 }
+
+export const GET = withApiGuard(handleGetNotifications, {
+  rateLimit: { scope: "notifications-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handleMarkNotificationsRead, {
+  rateLimit: { scope: "notifications-write", ...RATE_LIMIT_POLICIES.mutation },
+})

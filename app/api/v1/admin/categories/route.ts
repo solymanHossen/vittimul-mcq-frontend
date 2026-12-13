@@ -3,6 +3,8 @@ import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
@@ -22,7 +24,7 @@ const createCategorySchema = z.object({
   isActive: z.boolean().optional(),
 })
 
-export async function GET(request: NextRequest) {
+async function handleGetCategories(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -35,7 +37,7 @@ export async function GET(request: NextRequest) {
   return apiSuccess({ categories }, "Categories retrieved.")
 }
 
-export async function POST(request: NextRequest) {
+async function handleCreateCategory(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -74,3 +76,11 @@ export async function POST(request: NextRequest) {
 
   return apiSuccess({ category }, "Category created.", 201)
 }
+
+export const GET = withApiGuard(handleGetCategories, {
+  rateLimit: { scope: "admin-categories-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handleCreateCategory, {
+  rateLimit: { scope: "admin-categories-write", ...RATE_LIMIT_POLICIES.adminMutation },
+})

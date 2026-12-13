@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { createReportSchema } from "@/lib/validators/platform"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
@@ -9,7 +11,7 @@ import {
   parseJsonBody,
 } from "@/lib/server/response"
 
-export async function GET(request: NextRequest) {
+async function handleGetReports(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -24,7 +26,7 @@ export async function GET(request: NextRequest) {
   return apiSuccess({ reports }, "Reports retrieved.")
 }
 
-export async function POST(request: NextRequest) {
+async function handlePostReport(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -51,3 +53,11 @@ export async function POST(request: NextRequest) {
 
   return apiSuccess({ report }, "Question report filed.", 201)
 }
+
+export const GET = withApiGuard(handleGetReports, {
+  rateLimit: { scope: "reports-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handlePostReport, {
+  rateLimit: { scope: "reports-write", ...RATE_LIMIT_POLICIES.mutation },
+})

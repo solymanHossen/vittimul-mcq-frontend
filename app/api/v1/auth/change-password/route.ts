@@ -5,14 +5,15 @@ import { db } from "@/lib/server/db"
 import { hashPassword, verifyPassword } from "@/lib/server/crypto"
 import { setAuthCookies } from "@/lib/server/cookies"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 
-export async function POST(request: NextRequest) {
+async function handleChangePassword(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     await recordAuditEvent({
@@ -24,19 +25,12 @@ export async function POST(request: NextRequest) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
   }
 
-  const body = await parseJsonBody(request)
+  const body = await parseValidatedBody(request, changePasswordApiSchema)
   if (!body.ok) {
-    return body.reason === "PAYLOAD_TOO_LARGE"
-      ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
-      : apiError("Invalid JSON request body", 400, "INVALID_JSON")
+    return body.response
   }
 
-  const parsed = changePasswordApiSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
-
-  const { currentPassword, newPassword } = parsed.data
+  const { currentPassword, newPassword } = body.data
   const validCurrent = await verifyPassword(
     currentPassword,
     auth.user.passwordHash
@@ -85,3 +79,7 @@ export async function POST(request: NextRequest) {
   })
   return response
 }
+
+export const POST = withApiGuard(handleChangePassword, {
+  rateLimit: { scope: "change-password", ...RATE_LIMIT_POLICIES.authStrict },
+})

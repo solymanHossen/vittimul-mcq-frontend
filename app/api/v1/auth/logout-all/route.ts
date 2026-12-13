@@ -3,6 +3,8 @@ import { authenticateRequest } from "@/lib/server/auth-service"
 import { db } from "@/lib/server/db"
 import { clearAuthCookies } from "@/lib/server/cookies"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import { apiError, apiSuccess } from "@/lib/server/response"
 
 /**
@@ -11,7 +13,7 @@ import { apiError, apiSuccess } from "@/lib/server/response"
  * 2. Revoking all Refresh Tokens for the user
  * 3. Clearing auth cookies on the current device
  */
-export async function POST(request: NextRequest) {
+async function handleLogoutAll(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     await recordAuditEvent({
@@ -41,3 +43,7 @@ export async function POST(request: NextRequest) {
   clearAuthCookies(response)
   return response
 }
+
+export const POST = withApiGuard(handleLogoutAll, {
+  rateLimit: { scope: "logout-all", ...RATE_LIMIT_POLICIES.authSession },
+})

@@ -2,13 +2,18 @@ import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import { apiError, apiSuccess } from "@/lib/server/response"
 
 interface RouteContext {
   params: Promise<{ id: string }>
 }
 
-export async function POST(request: NextRequest, context: RouteContext) {
+async function handlePublishQuestion(
+  request: NextRequest,
+  context: RouteContext
+) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -48,3 +53,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     "Question published and immutable revision minted."
   )
 }
+
+export const POST = withApiGuard(handlePublishQuestion, {
+  rateLimit: { scope: "admin-questions-publish", ...RATE_LIMIT_POLICIES.adminMutation },
+})

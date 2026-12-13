@@ -3,6 +3,7 @@ import { verifyEmailSchema } from "@/lib/validators"
 import { db, toSafeUser } from "@/lib/server/db"
 import { safeEqualHex, sha256 } from "@/lib/server/crypto"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
@@ -13,7 +14,7 @@ import {
 
 const MAX_OTP_ATTEMPTS = 5
 
-export async function POST(request: NextRequest) {
+async function handleVerifyEmail(request: NextRequest) {
   const ip = getClientIp(request)
   const limit = checkRateLimit(`verify-email:${ip}`, {
     limit: 20,
@@ -147,3 +148,5 @@ export async function POST(request: NextRequest) {
     "Email verified successfully. You can now sign in."
   )
 }
+
+export const POST = withApiGuard(handleVerifyEmail)

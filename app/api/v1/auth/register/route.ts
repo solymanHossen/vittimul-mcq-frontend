@@ -3,6 +3,7 @@ import { registerApiSchema } from "@/lib/validators"
 import { db, toSafeUser } from "@/lib/server/db"
 import { generateOtp, hashPassword, sha256 } from "@/lib/server/crypto"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
@@ -13,7 +14,7 @@ import {
 
 const OTP_TTL_MS = 10 * 60 * 1000 // 10 minutes
 
-export async function POST(request: NextRequest) {
+async function handleRegister(request: NextRequest) {
   const ip = getClientIp(request)
   const limit = checkRateLimit(`register:${ip}`, {
     limit: 20,
@@ -97,3 +98,5 @@ export async function POST(request: NextRequest) {
     201
   )
 }
+
+export const POST = withApiGuard(handleRegister)

@@ -4,7 +4,8 @@ import { db, toSafeUser } from "@/lib/server/db"
 import { DUMMY_PASSWORD_HASH, verifyPassword } from "@/lib/server/crypto"
 import { issueTokenPair } from "@/lib/server/auth-service"
 import { setAuthCookies } from "@/lib/server/cookies"
-import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { checkRateLimit, getClientIp, rateLimitHeaders } from "@/lib/server/rate-limit"
+import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
@@ -16,7 +17,7 @@ import {
 const MAX_FAILED_LOGIN_ATTEMPTS = 5
 const ACCOUNT_LOCKOUT_MS = 15 * 60 * 1000 // 15 minutes
 
-export async function POST(request: NextRequest) {
+async function handleLogin(request: NextRequest) {
   const ip = getClientIp(request)
   const limit = checkRateLimit(`login:${ip}`, {
     limit: 15,
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
       429,
       "RATE_LIMITED",
       undefined,
-      { "Retry-After": String(limit.retryAfterSeconds) }
+      rateLimitHeaders(limit)
     )
   }
 
@@ -173,3 +174,5 @@ export async function POST(request: NextRequest) {
 
   return response
 }
+
+export const POST = withApiGuard(handleLogin)

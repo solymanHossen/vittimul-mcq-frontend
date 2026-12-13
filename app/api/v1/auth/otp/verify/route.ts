@@ -5,6 +5,7 @@ import { safeEqualHex, sha256 } from "@/lib/server/crypto"
 import { issueTokenPair } from "@/lib/server/auth-service"
 import { setAuthCookies } from "@/lib/server/cookies"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
@@ -15,7 +16,7 @@ import {
 
 const MAX_OTP_ATTEMPTS = 5
 
-export async function POST(request: NextRequest) {
+async function handleOtpVerify(request: NextRequest) {
   const ip = getClientIp(request)
   const limit = checkRateLimit(`mobile-otp-verify:${ip}`, {
     limit: 20,
@@ -131,3 +132,5 @@ export async function POST(request: NextRequest) {
   setAuthCookies(response, tokens)
   return response
 }
+
+export const POST = withApiGuard(handleOtpVerify)

@@ -3,6 +3,7 @@ import { resetPasswordApiSchema } from "@/lib/validators"
 import { db } from "@/lib/server/db"
 import { hashPassword, sha256 } from "@/lib/server/crypto"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
@@ -11,7 +12,7 @@ import {
   parseJsonBody,
 } from "@/lib/server/response"
 
-export async function POST(request: NextRequest) {
+async function handleResetPassword(request: NextRequest) {
   const ip = getClientIp(request)
   const limit = checkRateLimit(`reset-password:${ip}`, {
     limit: 15,
@@ -107,3 +108,5 @@ export async function POST(request: NextRequest) {
     "Password has been reset successfully. Please sign in with your new password."
   )
 }
+
+export const POST = withApiGuard(handleResetPassword)

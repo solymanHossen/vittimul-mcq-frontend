@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { NextResponse } from "next/server"
-import type { ZodError } from "zod"
+import type { ZodError, ZodType } from "zod"
 import type { ApiErrorResponse, ApiSuccessResponse } from "@/types/auth"
 
 const MAX_JSON_BYTES = 64 * 1024 // 64 KB cap for auth/API payloads
@@ -11,6 +11,9 @@ const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Permitted-Cross-Domain-Policies": "none",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
 }
 
 function withSecurityHeaders<T>(
@@ -114,4 +117,34 @@ export async function parseJsonBody(
   } catch {
     return { ok: false, reason: "INVALID_JSON" }
   }
+}
+
+/**
+ * Parses and validates a JSON request body against a Zod schema, returning a
+ * ready-to-send error response on oversized, malformed, or invalid payloads.
+ */
+export async function parseValidatedBody<T>(
+  request: Request,
+  schema: ZodType<T>
+): Promise<
+  | { ok: true; data: T }
+  | { ok: false; response: NextResponse<ApiErrorResponse> }
+> {
+  const body = await parseJsonBody(request)
+  if (!body.ok) {
+    return {
+      ok: false,
+      response:
+        body.reason === "PAYLOAD_TOO_LARGE"
+          ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
+          : apiError("Invalid JSON request body.", 400, "INVALID_JSON"),
+    }
+  }
+
+  const parsed = schema.safeParse(body.data)
+  if (!parsed.success) {
+    return { ok: false, response: apiValidationError(parsed.error) }
+  }
+
+  return { ok: true, data: parsed.data }
 }

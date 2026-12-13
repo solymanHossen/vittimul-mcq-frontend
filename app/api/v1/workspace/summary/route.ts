@@ -1,9 +1,11 @@
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import { apiError, apiSuccess } from "@/lib/server/response"
 
-export async function GET(request: NextRequest) {
+async function handleGetSummary(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -18,3 +20,7 @@ export async function GET(request: NextRequest) {
   const summary = await hubDb.workspace.getSummary(auth.user, track)
   return apiSuccess(summary, "Workspace summary retrieved.")
 }
+
+export const GET = withApiGuard(handleGetSummary, {
+  rateLimit: { scope: "workspace-summary", ...RATE_LIMIT_POLICIES.read },
+})

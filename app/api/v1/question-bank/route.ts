@@ -2,14 +2,20 @@ import type { NextRequest } from "next/server"
 import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
-import { apiError, apiSuccess } from "@/lib/server/response"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
+import {
+  apiError,
+  apiSuccess,
+  parseValidatedBody,
+} from "@/lib/server/response"
 
 const ensurePaperExamSchema = z.object({
   action: z.literal("ENSURE_PAPER_EXAM"),
   paperId: z.string().trim().min(2).max(60),
 })
 
-export async function GET(request: NextRequest) {
+async function handleGetQuestionBank(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -46,26 +52,19 @@ export async function GET(request: NextRequest) {
   return apiSuccess(vault, "Question bank vault retrieved.")
 }
 
-export async function POST(request: NextRequest) {
+async function handlePostQuestionBank(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
   }
 
-  let body: unknown
-  try {
-    body = await request.json()
-  } catch {
-    return apiError("Invalid JSON body.", 400, "INVALID_JSON")
-  }
-
-  const parsed = ensurePaperExamSchema.safeParse(body)
-  if (!parsed.success) {
-    return apiError("Invalid request payload.", 422, "VALIDATION_ERROR")
+  const body = await parseValidatedBody(request, ensurePaperExamSchema)
+  if (!body.ok) {
+    return body.response
   }
 
   const ensured = await hubDb.questionBank.ensurePaperExam(
-    parsed.data.paperId,
+    body.data.paperId,
     auth.user.id
   )
   if (!ensured) {
@@ -74,3 +73,11 @@ export async function POST(request: NextRequest) {
 
   return apiSuccess(ensured, "Canonical practice exam ready.")
 }
+
+export const GET = withApiGuard(handleGetQuestionBank, {
+  rateLimit: { scope: "question-bank-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handlePostQuestionBank, {
+  rateLimit: { scope: "question-bank-write", ...RATE_LIMIT_POLICIES.mutation },
+})

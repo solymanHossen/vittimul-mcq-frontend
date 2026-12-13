@@ -3,6 +3,8 @@ import { authenticateRequest } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { resolveReportSchema } from "@/lib/validators/platform"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
@@ -14,7 +16,7 @@ interface RouteContext {
   params: Promise<{ id: string }>
 }
 
-export async function PATCH(request: NextRequest, context: RouteContext) {
+async function handleResolveReport(request: NextRequest, context: RouteContext) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -58,3 +60,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
   return apiSuccess({ report: res.report }, "Report updated.")
 }
+
+export const PATCH = withApiGuard(handleResolveReport, {
+  rateLimit: { scope: "admin-reports-write", ...RATE_LIMIT_POLICIES.adminMutation },
+})

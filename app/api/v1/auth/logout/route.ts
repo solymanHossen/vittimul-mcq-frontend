@@ -3,9 +3,11 @@ import { db } from "@/lib/server/db"
 import { verifyRefreshToken } from "@/lib/server/jwt"
 import { clearAuthCookies, REFRESH_TOKEN_COOKIE } from "@/lib/server/cookies"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import { apiSuccess } from "@/lib/server/response"
 
-export async function POST(request: NextRequest) {
+async function handleLogout(request: NextRequest) {
   let actorUserId: string | null = null
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value
   if (refreshToken) {
@@ -27,3 +29,7 @@ export async function POST(request: NextRequest) {
   clearAuthCookies(response)
   return response
 }
+
+export const POST = withApiGuard(handleLogout, {
+  rateLimit: { scope: "auth-logout", ...RATE_LIMIT_POLICIES.authSession },
+})

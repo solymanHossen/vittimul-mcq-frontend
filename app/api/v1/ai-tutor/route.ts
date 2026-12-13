@@ -2,11 +2,12 @@ import type { NextRequest } from "next/server"
 import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 
 const tutorActionSchema = z.discriminatedUnion("action", [
@@ -20,7 +21,7 @@ const tutorActionSchema = z.discriminatedUnion("action", [
   }),
 ])
 
-export async function GET(request: NextRequest) {
+async function handleGetSessions(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -30,28 +31,23 @@ export async function GET(request: NextRequest) {
   return apiSuccess(result, "AI Tutor sessions retrieved.")
 }
 
-export async function POST(request: NextRequest) {
+async function handlePostMessage(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
   }
 
-  const body = await parseJsonBody(request)
+  const body = await parseValidatedBody(request, tutorActionSchema)
   if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
+    return body.response
   }
 
-  const parsed = tutorActionSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
-
-  if (parsed.data.action === "NEW_SESSION") {
+  if (body.data.action === "NEW_SESSION") {
     const session = await hubDb.aiTutor.createSession(auth.user.id)
     return apiSuccess({ session }, "New AI Tutor session created.", 201)
   }
 
-  const { sessionId, message } = parsed.data
+  const { sessionId, message } = body.data
   const result = await hubDb.aiTutor.sendMessage(
     auth.user.id,
     sessionId,
@@ -59,3 +55,11 @@ export async function POST(request: NextRequest) {
   )
   return apiSuccess(result, "AI Tutor replied.")
 }
+
+export const GET = withApiGuard(handleGetSessions, {
+  rateLimit: { scope: "ai-tutor-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handlePostMessage, {
+  rateLimit: { scope: "ai-tutor", ...RATE_LIMIT_POLICIES.aiTutor },
+})

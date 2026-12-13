@@ -8,6 +8,8 @@ import {
   getPlatformState,
 } from "@/lib/server/platform-store"
 import { createChallengeSchema } from "@/lib/validators/platform"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
@@ -16,7 +18,7 @@ import {
 } from "@/lib/server/response"
 import type { FriendChallenge } from "@/types/domain"
 
-export async function GET(request: NextRequest) {
+async function handleGetChallenges(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -69,7 +71,7 @@ export async function GET(request: NextRequest) {
   return apiSuccess({ challenges }, "Friend challenges retrieved.")
 }
 
-export async function POST(request: NextRequest) {
+async function handlePostChallenge(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -169,3 +171,11 @@ export async function POST(request: NextRequest) {
 
   return apiSuccess({ challenge }, "Friend challenge room created.", 201)
 }
+
+export const GET = withApiGuard(handleGetChallenges, {
+  rateLimit: { scope: "challenges-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handlePostChallenge, {
+  rateLimit: { scope: "challenges-write", ...RATE_LIMIT_POLICIES.mutation },
+})

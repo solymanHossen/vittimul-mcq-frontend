@@ -19,6 +19,14 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
     "camera=(), microphone=(), geolocation=()"
   )
   response.headers.set("X-DNS-Prefetch-Control", "off")
+  response.headers.set("Cross-Origin-Opener-Policy", "same-origin")
+  response.headers.set("X-Permitted-Cross-Domain-Policies", "none")
+  if (process.env.NODE_ENV === "production") {
+    response.headers.set(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains"
+    )
+  }
   return response
 }
 

@@ -4,14 +4,15 @@ import { getPlatformState } from "@/lib/server/platform-store"
 import { addPrerequisiteSchema } from "@/lib/validators/platform"
 import { wouldCreatePrerequisiteCycle } from "@/lib/engine/curriculum"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 
-export async function POST(request: NextRequest) {
+async function handleAddPrerequisite(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -32,18 +33,13 @@ export async function POST(request: NextRequest) {
     return apiError("Teacher or Admin role required.", 403, "FORBIDDEN")
   }
 
-  const body = await parseJsonBody(request)
+  const body = await parseValidatedBody(request, addPrerequisiteSchema)
   if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = addPrerequisiteSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
+    return body.response
   }
 
   const state = getPlatformState()
-  const { topicId, prerequisiteId } = parsed.data
+  const { topicId, prerequisiteId } = body.data
 
   if (
     !state.topics.some((t) => t.id === topicId) ||
@@ -75,3 +71,7 @@ export async function POST(request: NextRequest) {
     201
   )
 }
+
+export const POST = withApiGuard(handleAddPrerequisite, {
+  rateLimit: { scope: "curriculum-prereq", ...RATE_LIMIT_POLICIES.adminMutation },
+})

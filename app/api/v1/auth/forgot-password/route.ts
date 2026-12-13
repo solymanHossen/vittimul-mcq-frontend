@@ -3,6 +3,7 @@ import { forgotPasswordSchema } from "@/lib/validators"
 import { db } from "@/lib/server/db"
 import { generateSecureToken, sha256 } from "@/lib/server/crypto"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
@@ -13,7 +14,7 @@ import {
 
 const RESET_TOKEN_TTL_MS = 30 * 60 * 1000 // 30 minutes
 
-export async function POST(request: NextRequest) {
+async function handleForgotPassword(request: NextRequest) {
   const ip = getClientIp(request)
   const limit = checkRateLimit(`forgot-password:${ip}`, {
     limit: 10,
@@ -85,3 +86,5 @@ export async function POST(request: NextRequest) {
     "If an account with that email exists, a password reset link has been sent."
   )
 }
+
+export const POST = withApiGuard(handleForgotPassword)

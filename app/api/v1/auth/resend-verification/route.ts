@@ -3,6 +3,7 @@ import { resendVerificationSchema } from "@/lib/validators"
 import { db } from "@/lib/server/db"
 import { generateOtp, sha256 } from "@/lib/server/crypto"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
@@ -13,7 +14,7 @@ import {
 
 const OTP_TTL_MS = 10 * 60 * 1000 // 10 minutes
 
-export async function POST(request: NextRequest) {
+async function handleResendVerification(request: NextRequest) {
   const ip = getClientIp(request)
   const limit = checkRateLimit(`resend-otp:${ip}`, {
     limit: 5,
@@ -78,3 +79,5 @@ export async function POST(request: NextRequest) {
     "If an unverified account exists for that email, a new 6-digit OTP has been sent."
   )
 }
+
+export const POST = withApiGuard(handleResendVerification)

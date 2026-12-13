@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server"
 import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
@@ -40,7 +42,7 @@ const communityActionSchema = z.discriminatedUnion("action", [
   }),
 ])
 
-export async function GET(request: NextRequest) {
+async function handleGetCommunity(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -56,7 +58,7 @@ export async function GET(request: NextRequest) {
   return apiSuccess(feed, "Community feed retrieved.")
 }
 
-export async function POST(request: NextRequest) {
+async function handlePostCommunity(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -113,3 +115,11 @@ export async function POST(request: NextRequest) {
     parsed.data.action === "ADD_COMMENT" ? 201 : 200
   )
 }
+
+export const GET = withApiGuard(handleGetCommunity, {
+  rateLimit: { scope: "community-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handlePostCommunity, {
+  rateLimit: { scope: "community-write", ...RATE_LIMIT_POLICIES.mutation },
+})

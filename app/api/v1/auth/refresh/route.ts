@@ -8,9 +8,11 @@ import {
   setAuthCookies,
 } from "@/lib/server/cookies"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import { apiError, apiSuccess } from "@/lib/server/response"
 
-export async function POST(request: NextRequest) {
+async function handleRefresh(request: NextRequest) {
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value
   if (!refreshToken) {
     return apiError("Refresh token is missing.", 401, "MISSING_REFRESH_TOKEN")
@@ -95,3 +97,7 @@ export async function POST(request: NextRequest) {
 
   return response
 }
+
+export const POST = withApiGuard(handleRefresh, {
+  rateLimit: { scope: "auth-refresh", ...RATE_LIMIT_POLICIES.authSession },
+})

@@ -3,6 +3,8 @@ import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
@@ -36,7 +38,7 @@ const createQbSchema = z.discriminatedUnion("entity", [
   }),
 ])
 
-export async function GET(request: NextRequest) {
+async function handleGetAdminQb(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -49,7 +51,7 @@ export async function GET(request: NextRequest) {
   return apiSuccess(data, "Question bank hierarchy retrieved.")
 }
 
-export async function POST(request: NextRequest) {
+async function handleCreateAdminQb(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -107,7 +109,7 @@ export async function POST(request: NextRequest) {
   )
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDeleteAdminQb(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -131,3 +133,15 @@ export async function DELETE(request: NextRequest) {
   }
   return apiSuccess({ deleted: true, id }, `${entity} deleted.`)
 }
+
+export const GET = withApiGuard(handleGetAdminQb, {
+  rateLimit: { scope: "admin-qb-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handleCreateAdminQb, {
+  rateLimit: { scope: "admin-qb-write", ...RATE_LIMIT_POLICIES.adminMutation },
+})
+
+export const DELETE = withApiGuard(handleDeleteAdminQb, {
+  rateLimit: { scope: "admin-qb-write", ...RATE_LIMIT_POLICIES.adminMutation },
+})

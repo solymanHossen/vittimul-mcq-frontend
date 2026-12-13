@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
 import { startAttemptSchema } from "@/lib/validators/platform"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
@@ -13,7 +15,7 @@ interface RouteContext {
   params: Promise<{ examId: string }>
 }
 
-export async function POST(request: NextRequest, context: RouteContext) {
+async function handleStartAttempt(request: NextRequest, context: RouteContext) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -65,3 +67,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     201
   )
 }
+
+export const POST = withApiGuard(handleStartAttempt, {
+  rateLimit: { scope: "attempt-start", ...RATE_LIMIT_POLICIES.mutation },
+})

@@ -3,6 +3,8 @@ import { authenticateRequest } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { createQuestionSchema } from "@/lib/validators/platform"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
@@ -14,7 +16,7 @@ function isStaff(role: string): boolean {
   return role === "ADMIN" || role === "SUPER_ADMIN" || role === "TEACHER"
 }
 
-export async function GET(request: NextRequest) {
+async function handleGetAdminQuestions(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -35,7 +37,7 @@ export async function GET(request: NextRequest) {
   return apiSuccess({ questions }, "Studio questions retrieved.")
 }
 
-export async function POST(request: NextRequest) {
+async function handleCreateAdminQuestion(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -93,7 +95,7 @@ export async function POST(request: NextRequest) {
   )
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDeleteAdminQuestion(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -123,3 +125,15 @@ export async function DELETE(request: NextRequest) {
 
   return apiSuccess({ archived: true, id }, "Question archived.")
 }
+
+export const GET = withApiGuard(handleGetAdminQuestions, {
+  rateLimit: { scope: "admin-questions-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handleCreateAdminQuestion, {
+  rateLimit: { scope: "admin-questions-write", ...RATE_LIMIT_POLICIES.adminMutation },
+})
+
+export const DELETE = withApiGuard(handleDeleteAdminQuestion, {
+  rateLimit: { scope: "admin-questions-write", ...RATE_LIMIT_POLICIES.adminMutation },
+})

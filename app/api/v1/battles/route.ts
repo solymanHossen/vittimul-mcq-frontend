@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server"
 import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
@@ -32,7 +34,7 @@ const battlePostSchema = z.discriminatedUnion("action", [
   completeBattleSchema,
 ])
 
-export async function GET(request: NextRequest) {
+async function handleGetBattles(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -42,7 +44,7 @@ export async function GET(request: NextRequest) {
   return apiSuccess({ matches }, "Battle history retrieved.")
 }
 
-export async function POST(request: NextRequest) {
+async function handlePostBattle(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -70,3 +72,11 @@ export async function POST(request: NextRequest) {
   )
   return apiSuccess({ match }, "Battle result recorded.", 201)
 }
+
+export const GET = withApiGuard(handleGetBattles, {
+  rateLimit: { scope: "battles-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handlePostBattle, {
+  rateLimit: { scope: "battles-write", ...RATE_LIMIT_POLICIES.mutation },
+})

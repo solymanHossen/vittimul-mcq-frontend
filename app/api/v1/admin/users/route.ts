@@ -3,11 +3,12 @@ import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 
 function isAdmin(role: string): boolean {
@@ -22,7 +23,7 @@ const updateUserSchema = z.object({
   isActive: z.boolean().optional(),
 })
 
-export async function GET(request: NextRequest) {
+async function handleGetUsers(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
   return apiSuccess({ users }, "Users retrieved.")
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePatchUser(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -45,16 +46,12 @@ export async function PATCH(request: NextRequest) {
     return apiError("Admin privileges required.", 403, "FORBIDDEN")
   }
 
-  const body = await parseJsonBody(request)
+  const body = await parseValidatedBody(request, updateUserSchema)
   if (!body.ok) {
-    return apiError("Invalid JSON body.", 400, "INVALID_JSON")
-  }
-  const parsed = updateUserSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
+    return body.response
   }
 
-  if (parsed.data.id === auth.user.id && parsed.data.isActive === false) {
+  if (body.data.id === auth.user.id && body.data.isActive === false) {
     return apiError(
       "You cannot suspend your own active admin account.",
       400,
@@ -62,9 +59,21 @@ export async function PATCH(request: NextRequest) {
     )
   }
 
-  const updated = await adminDb.users.update(parsed.data.id, {
-    role: parsed.data.role,
-    isActive: parsed.data.isActive,
+  if (
+    body.data.id === auth.user.id &&
+    body.data.role &&
+    !isAdmin(body.data.role)
+  ) {
+    return apiError(
+      "You cannot demote your own active admin role.",
+      400,
+      "SELF_DEMOTE_FORBIDDEN"
+    )
+  }
+
+  const updated = await adminDb.users.update(body.data.id, {
+    role: body.data.role,
+    isActive: body.data.isActive,
   })
   if (!updated) {
     return apiError("User not found.", 404, "USER_NOT_FOUND")
@@ -85,3 +94,11 @@ export async function PATCH(request: NextRequest) {
 
   return apiSuccess({ user: updated }, "User updated.")
 }
+
+export const GET = withApiGuard(handleGetUsers, {
+  rateLimit: { scope: "admin-users-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const PATCH = withApiGuard(handlePatchUser, {
+  rateLimit: { scope: "admin-users-write", ...RATE_LIMIT_POLICIES.adminMutation },
+})

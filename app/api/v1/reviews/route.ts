@@ -16,15 +16,16 @@ import {
   scheduleFsrsReview,
   selectDueMicroDrillIds,
 } from "@/lib/engine/fsrs"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 import type { OptionKey, Question, UserQuestionProgress } from "@/types/domain"
 
-export async function GET(request: NextRequest) {
+async function handleGetReviews(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -180,21 +181,18 @@ export async function GET(request: NextRequest) {
   return apiSuccess({ dueCount: cards.length, cards }, "FSRS review queue retrieved.")
 }
 
-export async function POST(request: NextRequest) {
+async function handlePostReview(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
   }
 
-  const body = await parseJsonBody(request)
+  const body = await parseValidatedBody(request, submitReviewSchema)
   if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
+    return body.response
   }
 
-  const parsed = submitReviewSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const parsed = { data: body.data }
 
   const now = Date.now()
   const bucketMinute = Math.floor(now / 60_000)
@@ -365,3 +363,11 @@ export async function POST(request: NextRequest) {
     201
   )
 }
+
+export const GET = withApiGuard(handleGetReviews, {
+  rateLimit: { scope: "reviews-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handlePostReview, {
+  rateLimit: { scope: "reviews-write", ...RATE_LIMIT_POLICIES.mutation },
+})

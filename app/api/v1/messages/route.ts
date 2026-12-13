@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server"
 import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
@@ -14,7 +16,7 @@ const sendMessageSchema = z.object({
   content: z.string().trim().min(1, "Message cannot be empty").max(1500),
 })
 
-export async function GET(request: NextRequest) {
+async function handleGetMessages(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -25,7 +27,7 @@ export async function GET(request: NextRequest) {
   return apiSuccess({ threads }, "Chat threads retrieved.")
 }
 
-export async function POST(request: NextRequest) {
+async function handlePostMessage(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -54,3 +56,11 @@ export async function POST(request: NextRequest) {
 
   return apiSuccess(result, "Message sent.", 201)
 }
+
+export const GET = withApiGuard(handleGetMessages, {
+  rateLimit: { scope: "messages-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handlePostMessage, {
+  rateLimit: { scope: "messages-write", ...RATE_LIMIT_POLICIES.mutation },
+})

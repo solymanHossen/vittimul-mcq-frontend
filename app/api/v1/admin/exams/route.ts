@@ -3,6 +3,8 @@ import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
@@ -30,7 +32,7 @@ const patchExamSchema = z.object({
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
 })
 
-export async function GET(request: NextRequest) {
+async function handleGetAdminExams(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -43,7 +45,7 @@ export async function GET(request: NextRequest) {
   return apiSuccess({ exams }, "Exams retrieved.")
 }
 
-export async function POST(request: NextRequest) {
+async function handleCreateAdminExam(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -77,7 +79,7 @@ export async function POST(request: NextRequest) {
   return apiSuccess({ exam: res.exam }, "Exam created and published.", 201)
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePatchAdminExam(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -101,3 +103,15 @@ export async function PATCH(request: NextRequest) {
   }
   return apiSuccess({ updated: true }, "Exam status updated.")
 }
+
+export const GET = withApiGuard(handleGetAdminExams, {
+  rateLimit: { scope: "admin-exams-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handleCreateAdminExam, {
+  rateLimit: { scope: "admin-exams-write", ...RATE_LIMIT_POLICIES.adminMutation },
+})
+
+export const PATCH = withApiGuard(handlePatchAdminExam, {
+  rateLimit: { scope: "admin-exams-write", ...RATE_LIMIT_POLICIES.adminMutation },
+})

@@ -3,13 +3,15 @@ import { authenticateRequest } from "@/lib/server/auth-service"
 import { prisma } from "@/lib/server/prisma"
 import { isMemoryTestMode } from "@/lib/server/hub-db"
 import { getPlatformState } from "@/lib/server/platform-store"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import { apiError, apiSuccess } from "@/lib/server/response"
 
 interface RouteContext {
   params: Promise<{ code: string }>
 }
 
-export async function POST(request: NextRequest, context: RouteContext) {
+async function handleJoinChallenge(request: NextRequest, context: RouteContext) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -105,3 +107,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     "Joined challenge room."
   )
 }
+
+export const POST = withApiGuard(handleJoinChallenge, {
+  rateLimit: { scope: "challenge-join", ...RATE_LIMIT_POLICIES.mutation },
+})
