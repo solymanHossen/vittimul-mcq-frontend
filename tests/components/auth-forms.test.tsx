@@ -202,9 +202,12 @@ describe("React Hook Form Auth Components", () => {
 
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith(
-        "/verify-email?email=new%40vittimul.com&devOtp=123456"
+        "/verify-email?email=new%40vittimul.com"
       )
     })
+    expect(window.sessionStorage.getItem("vittimul:devVerificationOtp")).toBe(
+      "123456"
+    )
   })
 
   it("ForgotPasswordForm submits email and shows confirmation message", async () => {

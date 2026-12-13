@@ -49,6 +49,19 @@ async function handleVerifyEmail(request: NextRequest) {
   }
 
   const { email, otp } = parsed.data
+  const emailLimit = await checkRateLimit(
+    `verify-email:email:${email.toLowerCase()}`,
+    { limit: 15, windowMs: 15 * 60 * 1000 }
+  )
+  if (!emailLimit.allowed) {
+    return apiError(
+      "Too many verification attempts for this email. Please try again later.",
+      429,
+      "RATE_LIMITED",
+      undefined,
+      { "Retry-After": String(emailLimit.retryAfterSeconds) }
+    )
+  }
   const user = await db.users.findByEmail(email)
   if (!user) {
     await recordAuditEvent({
@@ -132,7 +145,17 @@ async function handleVerifyEmail(request: NextRequest) {
     )
   }
 
-  await db.verificationOtps.markUsed(record.id)
+  const claimed = await db.verificationOtps.consumeAtomic(
+    record.id,
+    MAX_OTP_ATTEMPTS
+  )
+  if (!claimed) {
+    return apiError(
+      "Verification code is no longer valid or exceeded attempt limit.",
+      400,
+      "INVALID_OTP"
+    )
+  }
   const updated = await db.users.update(user.id, { emailVerified: true })
 
   await recordAuditEvent({

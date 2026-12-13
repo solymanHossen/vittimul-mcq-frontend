@@ -35,11 +35,22 @@ export function VerifyEmailForm() {
   const router = useRouter()
   const params = useSearchParams()
   const initialEmail = params.get("email") ?? ""
-  const initialDevOtp = params.get("devOtp") ?? ""
 
   const [serverError, setServerError] = useState("")
   const [infoMessage, setInfoMessage] = useState("")
-  const [devOtpHint, setDevOtpHint] = useState(initialDevOtp)
+  const [devOtpHint, setDevOtpHint] = useState(() => {
+    if (typeof window === "undefined") return ""
+    try {
+      const stored = window.sessionStorage.getItem("vittimul:devVerificationOtp")
+      if (stored) {
+        window.sessionStorage.removeItem("vittimul:devVerificationOtp")
+        return stored
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return ""
+  })
   const [resending, setResending] = useState(false)
 
   const {

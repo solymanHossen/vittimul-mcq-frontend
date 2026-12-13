@@ -8,7 +8,6 @@ import {
   apiError,
   apiSuccess,
   apiValidationError,
-  parseJsonBody,
 } from "@/lib/server/response"
 
 interface RouteContext {
@@ -24,13 +23,21 @@ async function handleStartAttempt(request: NextRequest, context: RouteContext) {
   const { examId } = await context.params
 
   let challengeId: string | null = null
-  const contentLength = request.headers.get("content-length")
-  if (contentLength && Number(contentLength) > 0) {
-    const body = await parseJsonBody(request)
-    if (!body.ok) {
+  const rawBody = await request.text()
+  if (rawBody.trim().length > 0) {
+    if (Buffer.byteLength(rawBody, "utf8") > 64 * 1024) {
+      return apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
+    }
+    let jsonData: unknown
+    try {
+      jsonData = JSON.parse(rawBody)
+    } catch {
       return apiError("Invalid JSON request body", 400, "INVALID_JSON")
     }
-    const parsed = startAttemptSchema.safeParse(body.data)
+    if (!jsonData || typeof jsonData !== "object" || Array.isArray(jsonData)) {
+      return apiError("Invalid JSON request body", 400, "INVALID_JSON")
+    }
+    const parsed = startAttemptSchema.safeParse(jsonData)
     if (!parsed.success) {
       return apiValidationError(parsed.error)
     }

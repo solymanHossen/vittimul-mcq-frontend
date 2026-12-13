@@ -23,12 +23,34 @@ export interface RefreshTokenPayload extends JWTPayload {
   type: "refresh"
 }
 
+const DEV_ONLY_REFRESH_FALLBACK =
+  "vittimul-mcq-dev-refresh-secret-minimum-32-chars-key"
+
 function getRefreshSecret(): Uint8Array {
-  const secret =
-    env.AUTH_REFRESH_SECRET ??
-    env.AUTH_SECRET ??
-    "vittimul-mcq-dev-refresh-secret-minimum-32-chars-key"
-  return new TextEncoder().encode(secret)
+  const accessSecret =
+    env.AUTH_SECRET?.trim() || process.env.AUTH_SECRET?.trim()
+  const refreshSecret =
+    env.AUTH_REFRESH_SECRET?.trim() || process.env.AUTH_REFRESH_SECRET?.trim()
+
+  if (process.env.NODE_ENV === "production") {
+    if (!refreshSecret || refreshSecret.length < 32) {
+      throw new Error(
+        "FATAL: AUTH_REFRESH_SECRET must be set to a strong 32+ character secret in production."
+      )
+    }
+    if (accessSecret && refreshSecret === accessSecret) {
+      throw new Error(
+        "FATAL: AUTH_REFRESH_SECRET must be distinct from AUTH_SECRET in production."
+      )
+    }
+    return new TextEncoder().encode(refreshSecret)
+  }
+
+  return new TextEncoder().encode(
+    refreshSecret && refreshSecret.length >= 32
+      ? refreshSecret
+      : DEV_ONLY_REFRESH_FALLBACK
+  )
 }
 
 export async function signAccessToken(payload: {

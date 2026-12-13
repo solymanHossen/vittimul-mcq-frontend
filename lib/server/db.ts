@@ -418,6 +418,41 @@ export const db = {
       })
       return updated.tokenVersion
     },
+
+    async recordFailedLogin(
+      id: string,
+      maxAttempts: number,
+      lockoutMs: number
+    ): Promise<{ failedAttempts: number; locked: boolean }> {
+      if (isMemoryTestMode()) {
+        const state = await ensureMemory()
+        const user = state.users.find((u) => u.id === id)
+        if (!user) return { failedAttempts: 0, locked: false }
+        user.failedLoginAttempts += 1
+        const locked = user.failedLoginAttempts >= maxAttempts
+        if (locked) {
+          user.lockedUntil = new Date(Date.now() + lockoutMs).toISOString()
+        }
+        user.updatedAt = new Date().toISOString()
+        return { failedAttempts: user.failedLoginAttempts, locked }
+      }
+
+      return prisma.$transaction(async (tx) => {
+        const incremented = await tx.user.update({
+          where: { id },
+          data: { failedLoginAttempts: { increment: 1 } },
+          select: { failedLoginAttempts: true },
+        })
+        const locked = incremented.failedLoginAttempts >= maxAttempts
+        if (locked) {
+          await tx.user.update({
+            where: { id },
+            data: { lockedUntil: new Date(Date.now() + lockoutMs) },
+          })
+        }
+        return { failedAttempts: incremented.failedLoginAttempts, locked }
+      })
+    },
   },
 
   refreshTokens: {
@@ -494,6 +529,22 @@ export const db = {
         where: { jti, revokedAt: null },
         data: { revokedAt: new Date() },
       })
+    },
+
+    async claimForRotation(jti: string): Promise<boolean> {
+      if (isMemoryTestMode()) {
+        const state = await ensureMemory()
+        const token = state.refreshTokens.find((t) => t.jti === jti)
+        if (!token || token.revokedAt) return false
+        token.revokedAt = new Date().toISOString()
+        return true
+      }
+
+      const result = await prisma.refreshToken.updateMany({
+        where: { jti, revokedAt: null },
+        data: { revokedAt: new Date() },
+      })
+      return result.count === 1
     },
 
     async revokeFamily(familyId: string): Promise<void> {
@@ -641,6 +692,34 @@ export const db = {
         where: { id, usedAt: null },
         data: { usedAt: new Date() },
       })
+    },
+
+    async consumeAtomic(id: string, maxAttempts: number): Promise<boolean> {
+      if (isMemoryTestMode()) {
+        const state = await ensureMemory()
+        const record = state.verificationOtps.find((o) => o.id === id)
+        if (
+          !record ||
+          record.usedAt ||
+          record.attempts >= maxAttempts ||
+          new Date(record.expiresAt).getTime() <= Date.now()
+        ) {
+          return false
+        }
+        record.usedAt = new Date().toISOString()
+        return true
+      }
+
+      const res = await prisma.verificationOtp.updateMany({
+        where: {
+          id,
+          usedAt: null,
+          attempts: { lt: maxAttempts },
+          expiresAt: { gt: new Date() },
+        },
+        data: { usedAt: new Date() },
+      })
+      return res.count === 1
     },
   },
 
@@ -842,6 +921,32 @@ export const db = {
         where: { id, usedAt: null },
         data: { usedAt: new Date() },
       })
+    },
+
+    async consumeAtomic(id: string): Promise<boolean> {
+      if (isMemoryTestMode()) {
+        const state = await ensureMemory()
+        const record = state.passwordResetTokens.find((t) => t.id === id)
+        if (
+          !record ||
+          record.usedAt ||
+          new Date(record.expiresAt).getTime() <= Date.now()
+        ) {
+          return false
+        }
+        record.usedAt = new Date().toISOString()
+        return true
+      }
+
+      const res = await prisma.passwordResetToken.updateMany({
+        where: {
+          id,
+          usedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        data: { usedAt: new Date() },
+      })
+      return res.count === 1
     },
   },
 

@@ -41,6 +41,13 @@ async function handleLogin(request: NextRequest) {
 
   const body = await parseJsonBody(request)
   if (!body.ok) {
+    if (body.reason === "UNSUPPORTED_MEDIA_TYPE") {
+      return apiError(
+        "Content-Type must be application/json.",
+        415,
+        "UNSUPPORTED_MEDIA_TYPE"
+      )
+    }
     return body.reason === "PAYLOAD_TOO_LARGE"
       ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
       : apiError("Invalid JSON request body", 400, "INVALID_JSON")
@@ -52,6 +59,26 @@ async function handleLogin(request: NextRequest) {
   }
 
   const { email, password } = parsed.data
+  const emailLimit = await checkRateLimit(`login:email:${email.toLowerCase()}`, {
+    limit: 15,
+    windowMs: 15 * 60 * 1000,
+  })
+  if (!emailLimit.allowed) {
+    await recordAuditEvent({
+      request,
+      action: "AUTH_RATE_LIMITED",
+      severity: "WARN",
+      actorEmail: email,
+      metadata: { endpoint: "/api/v1/auth/login", scope: "email" },
+    })
+    return apiError(
+      "Too many login attempts for this account. Please try again later.",
+      429,
+      "RATE_LIMITED",
+      undefined,
+      rateLimitHeaders(emailLimit)
+    )
+  }
   const user = await db.users.findByEmail(email)
 
   if (!user) {
@@ -92,16 +119,12 @@ async function handleLogin(request: NextRequest) {
 
   const isPasswordValid = await verifyPassword(password, user.passwordHash)
   if (!isPasswordValid) {
-    const nextAttempts = user.failedLoginAttempts + 1
-    const shouldLock = nextAttempts >= MAX_FAILED_LOGIN_ATTEMPTS
-    const lockedUntil = shouldLock
-      ? new Date(Date.now() + ACCOUNT_LOCKOUT_MS).toISOString()
-      : null
-
-    await db.users.update(user.id, {
-      failedLoginAttempts: nextAttempts,
-      lockedUntil,
-    })
+    const { failedAttempts: nextAttempts, locked: shouldLock } =
+      await db.users.recordFailedLogin(
+        user.id,
+        MAX_FAILED_LOGIN_ATTEMPTS,
+        ACCOUNT_LOCKOUT_MS
+      )
 
     await recordAuditEvent({
       request,
@@ -138,6 +161,22 @@ async function handleLogin(request: NextRequest) {
       "This account has been deactivated. Please contact support.",
       403,
       "ACCOUNT_INACTIVE"
+    )
+  }
+
+  if (!user.emailVerified) {
+    await recordAuditEvent({
+      request,
+      action: "AUTH_LOGIN_FAILED",
+      severity: "WARN",
+      actorUserId: user.id,
+      actorEmail: user.email,
+      metadata: { reason: "EMAIL_NOT_VERIFIED" },
+    })
+    return apiError(
+      "Please verify your email address with the 6-digit OTP before signing in.",
+      403,
+      "EMAIL_NOT_VERIFIED"
     )
   }
 

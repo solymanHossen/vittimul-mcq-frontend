@@ -176,7 +176,7 @@ function createSeedState(): PlatformState {
   const videos: VideoLesson[] = [
     {
       id: "vid_const",
-      youtubeVideoId: "dQw4w9WgXcQ",
+      youtubeVideoId: "M7lc1UVf-VE",
       title: "সংবিধানের অনুচ্ছেদ ১–৪৭ মাস্টারক্লাস (BCS Special)",
       durationSec: 1840,
       topicId: "top_const",
@@ -203,7 +203,7 @@ function createSeedState(): PlatformState {
       title: "Repo Rate vs Reverse Repo vs CRR",
       comparisonNote:
         "Repo Rate = commercial banks borrow from Bangladesh Bank. Reverse Repo = Bangladesh Bank absorbs liquidity. CRR = cash fraction kept with BB without interest.",
-      questionIds: ["q_ec_1", "q_ec_2"],
+      questionIds: ["q_ec_1"],
     },
   ]
 
@@ -329,7 +329,6 @@ function createSeedState(): PlatformState {
     makeSeedQuestion({
       id: "q_ec_2",
       topicId: "top_ict_net",
-      confusionGroupId: "cg_rates",
       statement:
         "In relational databases (MySQL InnoDB), which ACID property guarantees that a committed transaction persists even after a power failure?",
       explanation:

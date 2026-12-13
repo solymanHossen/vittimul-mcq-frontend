@@ -62,7 +62,14 @@ export function RegisterForm() {
 
       const search = new URLSearchParams({ email: data.user.email })
       if (data.devVerificationOtp) {
-        search.set("devOtp", data.devVerificationOtp)
+        try {
+          window.sessionStorage.setItem(
+            "vittimul:devVerificationOtp",
+            data.devVerificationOtp
+          )
+        } catch {
+          // ignore storage restrictions
+        }
       }
       router.push(`/verify-email?${search.toString()}`)
     } catch (error) {

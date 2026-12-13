@@ -26,13 +26,23 @@ async function handleGetChallenges(request: NextRequest) {
 
   if (isMemoryTestMode()) {
     const state = getPlatformState()
+    const visible = state.challenges.filter(
+      (c) =>
+        c.hostId === auth.user.id || c.participantIds.includes(auth.user.id)
+    )
     return apiSuccess(
-      { challenges: state.challenges },
+      { challenges: visible },
       "Friend challenges retrieved."
     )
   }
 
   const rows = await prisma.friendChallenge.findMany({
+    where: {
+      OR: [
+        { hostId: auth.user.id },
+        { participants: { some: { userId: auth.user.id } } },
+      ],
+    },
     include: {
       host: { select: { name: true, email: true } },
       exam: { select: { title: true, latestVersion: true } },

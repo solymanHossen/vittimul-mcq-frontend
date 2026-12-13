@@ -66,7 +66,12 @@ async function handleResendVerification(request: NextRequest) {
       actorUserId: user.id,
       actorEmail: user.email,
     })
-    if (process.env.NODE_ENV !== "production") {
+    const exposeDevHints =
+      process.env.VITEST === "true" ||
+      process.env.NODE_ENV === "test" ||
+      (process.env.NODE_ENV === "development" &&
+        process.env.ENABLE_DEV_AUTH_HINTS === "true")
+    if (exposeDevHints) {
       devVerificationOtp = otp
     }
   }

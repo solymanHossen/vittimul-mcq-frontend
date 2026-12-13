@@ -49,6 +49,19 @@ async function handleForgotPassword(request: NextRequest) {
   }
 
   const { email } = parsed.data
+  const emailLimit = await checkRateLimit(
+    `forgot-password:email:${email.toLowerCase()}`,
+    { limit: 5, windowMs: 15 * 60 * 1000 }
+  )
+  if (!emailLimit.allowed) {
+    return apiError(
+      "Too many password reset requests for this email. Please try again later.",
+      429,
+      "RATE_LIMITED",
+      undefined,
+      { "Retry-After": String(emailLimit.retryAfterSeconds) }
+    )
+  }
   const user = await db.users.findByEmail(email)
 
   let devResetToken: string | undefined
@@ -68,7 +81,12 @@ async function handleForgotPassword(request: NextRequest) {
       actorEmail: user.email,
     })
 
-    if (process.env.NODE_ENV !== "production") {
+    const exposeDevHints =
+      process.env.VITEST === "true" ||
+      process.env.NODE_ENV === "test" ||
+      (process.env.NODE_ENV === "development" &&
+        process.env.ENABLE_DEV_AUTH_HINTS === "true")
+    if (exposeDevHints) {
       devResetToken = rawToken
     }
   }

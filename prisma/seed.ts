@@ -95,12 +95,34 @@ const PEER_SEEDS: Array<{
 ]
 
 async function main() {
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ALLOW_PRODUCTION_SEED !== "true"
+  ) {
+    throw new Error(
+      "Refusing to run demo database seeder in production. Set ALLOW_PRODUCTION_SEED=true and strong SEED_*_PASSWORD env vars if intentional."
+    )
+  }
+
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD?.trim()
+  const studentPassword = process.env.SEED_STUDENT_PASSWORD?.trim()
+  const peerPassword = process.env.SEED_PEER_PASSWORD?.trim()
+
+  if (
+    process.env.NODE_ENV === "production" &&
+    (!adminPassword || adminPassword.length < 12)
+  ) {
+    throw new Error(
+      "SEED_ADMIN_PASSWORD (min 12 chars) is required when seeding in production."
+    )
+  }
+
   console.log("Seeding full Vittimul MCQ MySQL database with real Bangla & BCS/Admission content...")
 
   const [studentHash, adminHash, peerHash] = await Promise.all([
-    hashPassword("Student123!"),
-    hashPassword("Admin123!"),
-    hashPassword("PeerPass123!"),
+    hashPassword(studentPassword || "Student123!"),
+    hashPassword(adminPassword || "Admin123!"),
+    hashPassword(peerPassword || "PeerPass123!"),
   ])
 
   // 1. Core + Peer Users

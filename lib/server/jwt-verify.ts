@@ -5,6 +5,9 @@ import type { UserRole } from "@/types/auth"
 export const JWT_ISSUER = "vittimul-mcq"
 export const JWT_AUDIENCE = "vittimul-mcq-users"
 
+const DEV_ONLY_ACCESS_FALLBACK =
+  "vittimul-mcq-dev-access-secret-minimum-32-chars-key"
+
 export interface AccessTokenPayload extends JWTPayload {
   sub: string
   email: string
@@ -17,11 +20,19 @@ export interface AccessTokenPayload extends JWTPayload {
 }
 
 export function getAccessSecret(): Uint8Array {
-  const secret =
-    env.AUTH_SECRET ??
-    process.env.NEXTAUTH_SECRET ??
-    "vittimul-mcq-dev-access-secret-minimum-32-chars-key"
-  return new TextEncoder().encode(secret)
+  const secret = env.AUTH_SECRET?.trim() || process.env.AUTH_SECRET?.trim()
+  if (process.env.NODE_ENV === "production") {
+    if (!secret || secret.length < 32) {
+      throw new Error(
+        "FATAL: AUTH_SECRET must be set to a strong 32+ character secret in production."
+      )
+    }
+    return new TextEncoder().encode(secret)
+  }
+
+  return new TextEncoder().encode(
+    secret && secret.length >= 32 ? secret : DEV_ONLY_ACCESS_FALLBACK
+  )
 }
 
 export async function verifyAccessToken(

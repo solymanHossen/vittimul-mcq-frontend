@@ -22,7 +22,24 @@ const PROXY_RATE_TIERS = {
   apiGeneral: { limit: 180, windowMs: 60 * 1000 }, // 180 requests / 1 min
 } as const
 
-function applySecurityHeaders(response: NextResponse): NextResponse {
+const APP_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data: https:",
+  "connect-src 'self' https:",
+  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ")
+
+function applySecurityHeaders(
+  response: NextResponse,
+  isApi = false
+): NextResponse {
   response.headers.set("X-Content-Type-Options", "nosniff")
   response.headers.set("X-Frame-Options", "DENY")
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -33,6 +50,9 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
   response.headers.set("X-DNS-Prefetch-Control", "off")
   response.headers.set("Cross-Origin-Opener-Policy", "same-origin")
   response.headers.set("X-Permitted-Cross-Domain-Policies", "none")
+  if (!isApi && !response.headers.has("Content-Security-Policy")) {
+    response.headers.set("Content-Security-Policy", APP_CSP)
+  }
   if (process.env.NODE_ENV === "production") {
     response.headers.set(
       "Strict-Transport-Security",
@@ -46,9 +66,13 @@ async function handleApiProxyRateLimit(
   request: NextRequest,
   pathname: string
 ): Promise<NextResponse> {
-  // Fast-path lightweight uptime probes without consuming rate limit or auth cycles
-  if (pathname === "/api/health" || pathname === "/api/v1/health") {
-    return applySecurityHeaders(NextResponse.next())
+  // Fast-path lightweight uptime probes and cookie clearing without consuming rate limit
+  if (
+    pathname === "/api/health" ||
+    pathname === "/api/v1/health" ||
+    pathname === "/api/v1/auth/clear-session"
+  ) {
+    return applySecurityHeaders(NextResponse.next(), true)
   }
 
   const ip = getClientIp(request)
@@ -92,7 +116,8 @@ async function handleApiProxyRateLimit(
           code: "RATE_LIMITED",
         },
         { status: 429, headers }
-      )
+      ),
+      true
     )
   }
 
@@ -100,7 +125,7 @@ async function handleApiProxyRateLimit(
   for (const [key, value] of Object.entries(headers)) {
     response.headers.set(key, value)
   }
-  return applySecurityHeaders(response)
+  return applySecurityHeaders(response, true)
 }
 
 export async function proxy(request: NextRequest) {
@@ -113,8 +138,13 @@ export async function proxy(request: NextRequest) {
   const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value
   const payload = accessToken ? await verifyAccessToken(accessToken) : null
 
-  // 1. Authenticated users visiting guest auth routes (/login, /register, etc.) go to their role workspace
-  if (isAuthRoute(pathname) && payload) {
+  // 1. Authenticated users visiting guest auth routes (/login, /register, etc.) go to their role workspace,
+  // unless arriving from a revoked-session reset (?session_expired=1) to avoid redirect loops.
+  if (
+    isAuthRoute(pathname) &&
+    payload &&
+    request.nextUrl.searchParams.get("session_expired") !== "1"
+  ) {
     return applySecurityHeaders(
       NextResponse.redirect(
         new URL(getDefaultWorkspaceRoute(payload.role), request.url)

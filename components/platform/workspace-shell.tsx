@@ -120,6 +120,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/messages": "Messages",
   "/leaderboard": "Leaderboard",
   "/analytics": "Analytics",
+  "/profile": "Profile",
+  "/settings": "Settings",
   "/admin": "Admin Studio",
 }
 
@@ -767,6 +769,12 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     <Link href="/analytics">
                       <BarChart3 />
                       My progress
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/profile">
+                      <Users />
+                      Profile &amp; Settings
                     </Link>
                   </DropdownMenuItem>
                 </DropdownMenuGroup>

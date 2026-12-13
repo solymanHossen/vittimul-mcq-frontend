@@ -86,7 +86,11 @@ async function handleRegister(request: NextRequest) {
     metadata: { role: user.role },
   })
 
-  const includeDevPreview = process.env.NODE_ENV !== "production"
+  const includeDevPreview =
+    process.env.VITEST === "true" ||
+    process.env.NODE_ENV === "test" ||
+    (process.env.NODE_ENV === "development" &&
+      process.env.ENABLE_DEV_AUTH_HINTS === "true")
 
   return apiSuccess(
     {

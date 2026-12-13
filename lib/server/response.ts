@@ -103,8 +103,19 @@ export async function parseJsonBody(
   request: Request
 ): Promise<
   | { ok: true; data: Record<string, unknown> }
-  | { ok: false; reason: "PAYLOAD_TOO_LARGE" | "INVALID_JSON" }
+  | {
+      ok: false
+      reason: "PAYLOAD_TOO_LARGE" | "INVALID_JSON" | "UNSUPPORTED_MEDIA_TYPE"
+    }
 > {
+  const contentType = request.headers.get("content-type")
+  if (
+    contentType &&
+    !contentType.toLowerCase().includes("application/json")
+  ) {
+    return { ok: false, reason: "UNSUPPORTED_MEDIA_TYPE" }
+  }
+
   try {
     const text = await request.text()
     if (Buffer.byteLength(text, "utf8") > MAX_JSON_BYTES) {
@@ -133,6 +144,16 @@ export async function parseValidatedBody<T>(
 > {
   const body = await parseJsonBody(request)
   if (!body.ok) {
+    if (body.reason === "UNSUPPORTED_MEDIA_TYPE") {
+      return {
+        ok: false,
+        response: apiError(
+          "Content-Type must be application/json.",
+          415,
+          "UNSUPPORTED_MEDIA_TYPE"
+        ),
+      }
+    }
     return {
       ok: false,
       response:

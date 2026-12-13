@@ -25,6 +25,13 @@ async function handleVoteMnemonic(request: NextRequest, context: RouteContext) {
     if (!mnemonic) {
       return apiError("Mnemonic not found.", 404, "MNEMONIC_NOT_FOUND")
     }
+    if (mnemonic.status !== "PUBLISHED") {
+      return apiError(
+        "Only published mnemonics can receive votes.",
+        403,
+        "MNEMONIC_NOT_PUBLISHED"
+      )
+    }
     const idx = mnemonic.voterIds.indexOf(auth.user.id)
     let upvotedByMe: boolean
     if (idx >= 0) {
@@ -43,8 +50,15 @@ async function handleVoteMnemonic(request: NextRequest, context: RouteContext) {
   }
 
   const mnemonic = await prisma.questionMnemonic.findUnique({ where: { id } })
-  if (!mnemonic) {
+  if (!mnemonic || mnemonic.deletedAt) {
     return apiError("Mnemonic not found.", 404, "MNEMONIC_NOT_FOUND")
+  }
+  if (mnemonic.status !== "PUBLISHED") {
+    return apiError(
+      "Only published mnemonics can receive votes.",
+      403,
+      "MNEMONIC_NOT_PUBLISHED"
+    )
   }
 
   const existing = await prisma.questionMnemonicVote.findUnique({

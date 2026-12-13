@@ -1046,6 +1046,39 @@ export const hubDb = {
               message: "This challenge is closed or has expired.",
             }
           }
+          if (challenge.examId !== exam.id) {
+            return {
+              ok: false,
+              status: 400,
+              code: "CHALLENGE_EXAM_MISMATCH",
+              message: "This challenge belongs to a different exam.",
+            }
+          }
+          const isMember =
+            challenge.hostId === userId ||
+            challenge.participantIds.includes(userId)
+          if (!isMember) {
+            return {
+              ok: false,
+              status: 403,
+              code: "CHALLENGE_NOT_JOINED",
+              message: "You must join this friend challenge before starting.",
+            }
+          }
+          const alreadyCompleted = state.attempts.some(
+            (a) =>
+              a.challengeId === challengeId &&
+              a.userId === userId &&
+              a.status !== "IN_PROGRESS"
+          )
+          if (alreadyCompleted) {
+            return {
+              ok: false,
+              status: 409,
+              code: "CHALLENGE_ALREADY_COMPLETED",
+              message: "You have already submitted a scored attempt for this challenge.",
+            }
+          }
         }
 
         const now = Date.now()
@@ -1103,6 +1136,68 @@ export const hubDb = {
           status: 404,
           code: "EXAM_NOT_FOUND",
           message: "Exam not found.",
+        }
+      }
+
+      if (challengeId) {
+        const dbChallenge = await prisma.friendChallenge.findUnique({
+          where: { id: challengeId },
+          include: { participants: { select: { userId: true } } },
+        })
+        if (!dbChallenge) {
+          return {
+            ok: false,
+            status: 404,
+            code: "CHALLENGE_NOT_FOUND",
+            message: "Challenge not found.",
+          }
+        }
+        if (
+          dbChallenge.status !== "OPEN" ||
+          dbChallenge.expiresAt.getTime() <= Date.now()
+        ) {
+          return {
+            ok: false,
+            status: 400,
+            code: "CHALLENGE_CLOSED",
+            message: "This challenge is closed or has expired.",
+          }
+        }
+        if (dbChallenge.examId !== dbExam.id) {
+          return {
+            ok: false,
+            status: 400,
+            code: "CHALLENGE_EXAM_MISMATCH",
+            message: "This challenge belongs to a different exam.",
+          }
+        }
+        const isMember =
+          dbChallenge.hostId === userId ||
+          dbChallenge.participants.some((p) => p.userId === userId)
+        if (!isMember) {
+          return {
+            ok: false,
+            status: 403,
+            code: "CHALLENGE_NOT_JOINED",
+            message: "You must join this friend challenge before starting.",
+          }
+        }
+        const existingChallengeAttempt = await prisma.examAttempt.findFirst({
+          where: {
+            challengeId,
+            userId,
+            status: { not: "IN_PROGRESS" },
+          },
+          select: { id: true },
+        })
+        if (existingChallengeAttempt) {
+          return {
+            ok: false,
+            status: 409,
+            code: "CHALLENGE_ALREADY_COMPLETED",
+            message:
+              "You have already submitted a scored attempt for this challenge.",
+          }
         }
       }
 
@@ -1421,6 +1516,18 @@ export const hubDb = {
           return ans ? { ...lq, ...ans } : lq
         })
         const submittedAtMs = Date.now()
+        const ATTEMPT_GRACE_PERIOD_MS = 30_000
+        if (submittedAtMs > existing.expiresAtMs + ATTEMPT_GRACE_PERIOD_MS) {
+          existing.status = "AUTO_SUBMITTED"
+          existing.submittedAtMs = existing.expiresAtMs
+          return {
+            ok: false,
+            status: 409,
+            code: "ATTEMPT_EXPIRED",
+            message:
+              "Exam time limit exceeded. This attempt can no longer be submitted.",
+          }
+        }
         const graded = gradeExamAttempt({
           attemptId: existing.id,
           userId,
@@ -1573,6 +1680,26 @@ export const hubDb = {
       })
 
       const submittedAtMs = Date.now()
+      const ATTEMPT_GRACE_PERIOD_MS = 30_000
+      if (
+        submittedAtMs >
+        dbAttempt.expiresAt.getTime() + ATTEMPT_GRACE_PERIOD_MS
+      ) {
+        await prisma.examAttempt.update({
+          where: { id: dbAttempt.id },
+          data: {
+            status: "AUTO_SUBMITTED",
+            submittedAt: dbAttempt.expiresAt,
+          },
+        })
+        return {
+          ok: false,
+          status: 409,
+          code: "ATTEMPT_EXPIRED",
+          message:
+            "Exam time limit exceeded. This attempt can no longer be submitted.",
+        }
+      }
       const graded = gradeExamAttempt({
         attemptId: dbAttempt.id,
         userId,

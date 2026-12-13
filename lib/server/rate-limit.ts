@@ -203,10 +203,24 @@ export function resetRateLimiter(): void {
 }
 
 export function getClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim()
-    if (first) return first
+  // Prefer edge/reverse-proxy authenticated client IP headers that clients cannot trivially spoof
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim()
+  if (cfIp) return cfIp
+
+  const realIp = request.headers.get("x-real-ip")?.trim()
+  if (realIp) return realIp
+
+  // Only honor x-forwarded-for when behind a trusted proxy or in non-production dev/tests
+  const trustForwarded =
+    process.env.NODE_ENV !== "production" ||
+    process.env.TRUST_PROXY === "true"
+  if (trustForwarded) {
+    const forwarded = request.headers.get("x-forwarded-for")
+    if (forwarded) {
+      const first = forwarded.split(",")[0]?.trim()
+      if (first) return first
+    }
   }
-  return request.headers.get("x-real-ip")?.trim() || "127.0.0.1"
+
+  return "127.0.0.1"
 }

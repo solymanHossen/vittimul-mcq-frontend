@@ -16,8 +16,15 @@ function getPoolLimit(): number {
 
 function createPrismaClient(): PrismaClient {
   const databaseUrl =
-    env.DATABASE_URL ??
-    "mysql://root:root@127.0.0.1:3306/vittimul_mcq"
+    env.DATABASE_URL?.trim() || process.env.DATABASE_URL?.trim()
+  if (!databaseUrl) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("FATAL: DATABASE_URL must be configured in production.")
+    }
+    throw new Error(
+      "DATABASE_URL is not set. Configure DATABASE_URL in your .env file."
+    )
+  }
 
   const url = new URL(databaseUrl)
   const allowPublicKeyParam = url.searchParams.get("allowPublicKeyRetrieval")
@@ -79,4 +86,10 @@ function resolvePrismaClient(): PrismaClient {
   return nextClient
 }
 
-export const prisma: PrismaClient = resolvePrismaClient()
+export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_target, prop, receiver) {
+    const client = resolvePrismaClient()
+    const value = Reflect.get(client, prop, receiver)
+    return typeof value === "function" ? value.bind(client) : value
+  },
+})

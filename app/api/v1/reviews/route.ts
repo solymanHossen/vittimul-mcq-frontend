@@ -35,8 +35,33 @@ async function handleGetReviews(request: NextRequest) {
 
   if (isMemoryTestMode()) {
     const state = getPlatformState()
+    const activeAttempts = state.attempts.filter(
+      (a) =>
+        a.userId === auth.user.id &&
+        a.status === "IN_PROGRESS" &&
+        a.expiresAtMs > now
+    )
+    const hasActiveRankedOrLive = activeAttempts.some(
+      (a) =>
+        a.examType === "LIVE_MODEL_TEST" || a.examType === "FRIEND_CHALLENGE"
+    )
+    if (hasActiveRankedOrLive) {
+      return apiError(
+        "Review cards are locked while a live exam or friend challenge is in progress.",
+        403,
+        "LIVE_EXAM_IN_PROGRESS"
+      )
+    }
+
+    const lockedQuestionIds = new Set(
+      activeAttempts.flatMap((a) =>
+        (a.liveQuestions ?? []).map((q) => q.questionId)
+      )
+    )
     const progressMap = getUserProgressMap(auth.user.id)
-    const published = state.questions.filter((q) => q.status === "PUBLISHED")
+    const published = state.questions.filter(
+      (q) => q.status === "PUBLISHED" && !lockedQuestionIds.has(q.id)
+    )
     const dueIds = selectDueMicroDrillIds(progressMap, published, now, 15)
     const byId = new Map(published.map((q) => [q.id, q]))
     const cards = dueIds
@@ -63,11 +88,55 @@ async function handleGetReviews(request: NextRequest) {
     return apiSuccess({ dueCount: cards.length, cards }, "FSRS review queue retrieved.")
   }
 
+  const activeAttempts = await prisma.examAttempt.findMany({
+    where: {
+      userId: auth.user.id,
+      status: "IN_PROGRESS",
+      expiresAt: { gt: new Date(now) },
+    },
+    select: {
+      exam: { select: { type: true } },
+      questions: {
+        select: {
+          revisionQuestion: {
+            select: { questionRevision: { select: { questionId: true } } },
+          },
+        },
+      },
+    },
+    take: 10,
+  })
+
+  if (
+    activeAttempts.some(
+      (a) =>
+        a.exam.type === "LIVE_MODEL_TEST" ||
+        a.exam.type === "FRIEND_CHALLENGE"
+    )
+  ) {
+    return apiError(
+      "Review cards are locked while a live exam or friend challenge is in progress.",
+      403,
+      "LIVE_EXAM_IN_PROGRESS"
+    )
+  }
+
+  const lockedQuestionIds = Array.from(
+    new Set(
+      activeAttempts.flatMap((a) =>
+        a.questions.map((q) => q.revisionQuestion.questionRevision.questionId)
+      )
+    )
+  )
+
   const [dueProgressRows, allAttemptedProgress] = await Promise.all([
     prisma.userQuestionProgress.findMany({
       where: {
         userId: auth.user.id,
         nextReviewAt: { lte: new Date(now) },
+        ...(lockedQuestionIds.length > 0
+          ? { questionId: { notIn: lockedQuestionIds } }
+          : {}),
       },
       orderBy: { nextReviewAt: "asc" },
       take: 15,
@@ -79,7 +148,9 @@ async function handleGetReviews(request: NextRequest) {
     }),
   ])
 
-  const attemptedIds = allAttemptedProgress.map((p) => p.questionId)
+  const attemptedIds = Array.from(
+    new Set([...allAttemptedProgress.map((p) => p.questionId), ...lockedQuestionIds])
+  )
   const dueQuestionIds = dueProgressRows.map((p) => p.questionId)
   const remainingNeeded = Math.max(0, 15 - dueQuestionIds.length)
 

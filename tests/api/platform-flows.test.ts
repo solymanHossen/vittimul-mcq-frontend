@@ -68,6 +68,15 @@ describe("Platform REST API Positive & Negative Security Suite", () => {
     const attemptId = startBody.data.attempt.id as string
     const firstQId = startBody.data.attempt.questions[0].questionId as string
 
+    // Anti-cheat: while a live exam is IN_PROGRESS, /api/v1/reviews must NOT leak answer keys
+    const blockedReviews = await reviewsGet(
+      new NextRequest("http://localhost:3006/api/v1/reviews", {
+        headers: { Authorization: `Bearer ${studentToken}` },
+      })
+    )
+    expect(blockedReviews.status).toBe(403)
+    expect((await blockedReviews.json()).code).toBe("LIVE_EXAM_IN_PROGRESS")
+
     // Negative: another user (admin) cannot submit student's attempt
     const crossUser = await submitAttemptPost(
       new NextRequest(
@@ -247,14 +256,27 @@ describe("Platform REST API Positive & Negative Security Suite", () => {
     expect(mne.status).toBe("IN_REVIEW")
     expect(mne.upvotesCount).toBe(0)
 
-    const voteRes = await voteMnemonicPost(
+    // Unpublished IN_REVIEW mnemonic cannot receive votes (403)
+    const blockedVote = await voteMnemonicPost(
       new NextRequest(`http://localhost:3006/api/v1/mnemonics/${mne.id}/vote`, {
         method: "POST",
         headers: { Authorization: `Bearer ${studentToken}` },
       }),
       { params: Promise.resolve({ id: mne.id }) }
     )
-    expect((await voteRes.json()).data.upvotesCount).toBe(1)
+    expect(blockedVote.status).toBe(403)
+    expect((await blockedVote.json()).code).toBe("MNEMONIC_NOT_PUBLISHED")
+
+    // Published mnemonic vote succeeds
+    const voteRes = await voteMnemonicPost(
+      new NextRequest("http://localhost:3006/api/v1/mnemonics/mne_1/vote", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${studentToken}` },
+      }),
+      { params: Promise.resolve({ id: "mne_1" }) }
+    )
+    expect(voteRes.status).toBe(200)
+    expect((await voteRes.json()).data.upvotesCount).toBeGreaterThanOrEqual(1)
 
     // Reports: student files PENDING report, cannot self-resolve (403), Admin resolves (200)
     const repRes = await reportsPost(

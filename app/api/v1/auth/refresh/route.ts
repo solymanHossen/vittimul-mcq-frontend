@@ -70,8 +70,15 @@ async function handleRefresh(request: NextRequest) {
     return res
   }
 
-  // Rotate refresh token within the same family
-  await db.refreshTokens.revokeByJti(stored.jti)
+  // Atomically claim the refresh token so concurrent browser tabs do not race or trigger false-positive family revocation
+  const claimed = await db.refreshTokens.claimForRotation(stored.jti)
+  if (!claimed) {
+    return apiError(
+      "A concurrent session refresh is already in progress. Please retry.",
+      409,
+      "CONCURRENT_REFRESH"
+    )
+  }
   const tokens = await issueTokenPair(user, stored.familyId)
 
   await recordAuditEvent({

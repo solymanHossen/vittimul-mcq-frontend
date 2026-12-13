@@ -106,7 +106,12 @@ async function handleOtpRequest(request: NextRequest) {
     {
       phone,
       expiresInSeconds: Math.floor(OTP_TTL_MS / 1000),
-      ...(process.env.NODE_ENV !== "production" ? { devOtp: otp } : {}),
+      ...(process.env.VITEST === "true" ||
+      process.env.NODE_ENV === "test" ||
+      (process.env.NODE_ENV === "development" &&
+        process.env.ENABLE_DEV_AUTH_HINTS === "true")
+        ? { devOtp: otp }
+        : {}),
     },
     "OTP sent to your mobile number."
   )

@@ -84,13 +84,21 @@ async function handleResetPassword(request: NextRequest) {
     return apiError("Account not found.", 404, "USER_NOT_FOUND")
   }
 
+  const claimed = await db.passwordResetTokens.consumeAtomic(record.id)
+  if (!claimed) {
+    return apiError(
+      "Password reset token is invalid or has already been used.",
+      400,
+      "INVALID_RESET_TOKEN"
+    )
+  }
+
   const passwordHash = await hashPassword(password)
   await db.users.update(user.id, {
     passwordHash,
     failedLoginAttempts: 0,
     lockedUntil: null,
   })
-  await db.passwordResetTokens.markUsed(record.id)
   // Instantly invalidate all active access JWTs and refresh tokens across all devices
   await db.users.incrementTokenVersion(user.id)
   await db.refreshTokens.revokeAllForUser(user.id)
