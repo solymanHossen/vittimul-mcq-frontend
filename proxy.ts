@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server"
 import {
   authConfig,
+  getDefaultWorkspaceRoute,
   isAdminRoute,
   isAuthRoute,
   isProtectedRoute,
+  isStaffRole,
 } from "./auth.config"
 import { ACCESS_TOKEN_COOKIE } from "@/lib/server/cookies"
 import { verifyAccessToken } from "@/lib/server/jwt"
@@ -26,10 +28,12 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl
 
-  // 1. Authenticated users visiting guest auth routes (/login, /register, etc.) are redirected to dashboard
+  // 1. Authenticated users visiting guest auth routes (/login, /register, etc.) go to their role workspace
   if (isAuthRoute(pathname) && payload) {
     return applySecurityHeaders(
-      NextResponse.redirect(new URL("/dashboard", request.url))
+      NextResponse.redirect(
+        new URL(getDefaultWorkspaceRoute(payload.role), request.url)
+      )
     )
   }
 
@@ -44,7 +48,7 @@ export async function proxy(request: NextRequest) {
       return applySecurityHeaders(NextResponse.redirect(signInUrl))
     }
 
-    if (payload.role !== "ADMIN" && payload.role !== "SUPER_ADMIN") {
+    if (!isStaffRole(payload.role)) {
       return applySecurityHeaders(
         NextResponse.redirect(new URL("/dashboard", request.url))
       )

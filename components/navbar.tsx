@@ -4,6 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useAuth } from "@/components/auth-provider"
+import { getDefaultWorkspaceRoute, isStaffRole } from "@/auth.config"
 import { ThemeToggle } from "@/components/theme-provider"
 import { useSyncExternalStore } from "react"
 import { Button } from "@/components/ui/button"
@@ -49,6 +50,9 @@ export function Navbar() {
   const pathname = usePathname()
 
   const isAuthenticated = status === "authenticated" && Boolean(user)
+  const isStaff = isAuthenticated && isStaffRole(user?.role)
+  const workspaceHref = getDefaultWorkspaceRoute(user?.role)
+  const workspaceLabel = isStaff ? "Admin Studio" : "আমার পড়াশোনা"
   const isLinkActive = (link: NavLink) =>
     pathname === link.href || pathname.startsWith(`${link.href}/`)
 
@@ -118,9 +122,9 @@ export function Navbar() {
             {isAuthenticated ? (
               <>
                 <Button asChild size="sm">
-                  <Link href="/dashboard">
+                  <Link href={workspaceHref}>
                     <LayoutDashboard data-icon="inline-start" />
-                    আমার পড়াশোনা
+                    {workspaceLabel}
                   </Link>
                 </Button>
                 <SignOutButton variant="ghost" />
@@ -142,8 +146,8 @@ export function Navbar() {
             size="sm"
             className="hidden sm:inline-flex lg:hidden"
           >
-            <Link href={isAuthenticated ? "/dashboard" : "/register"}>
-              {isAuthenticated ? "আমার পড়াশোনা" : "শুরু করুন"}
+            <Link href={isAuthenticated ? workspaceHref : "/register"}>
+              {isAuthenticated ? workspaceLabel : "শুরু করুন"}
             </Link>
           </Button>
 
@@ -195,10 +199,10 @@ export function Navbar() {
                   <>
                     <Button asChild>
                       <Link
-                        href="/dashboard"
+                        href={workspaceHref}
                         onClick={() => setMobileOpen(false)}
                       >
-                        আমার পড়াশোনা
+                        {workspaceLabel}
                       </Link>
                     </Button>
                     <SignOutButton

@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach } from "vitest"
 import { checkRateLimit, resetRateLimiter } from "@/lib/server/rate-limit"
 import {
+  getDefaultWorkspaceRoute,
   isAdminRoute,
   isAuthRoute,
   isProtectedRoute,
+  isStaffRole,
 } from "@/auth.config"
 
 describe("Rate Limiter & Auth Route Matchers", () => {
@@ -35,5 +37,12 @@ describe("Rate Limiter & Auth Route Matchers", () => {
     expect(isAdminRoute("/admin")).toBe(true)
     expect(isAdminRoute("/admin/questions")).toBe(true)
     expect(isAdminRoute("/dashboard")).toBe(false)
+
+    expect(isStaffRole("ADMIN")).toBe(true)
+    expect(isStaffRole("SUPER_ADMIN")).toBe(true)
+    expect(isStaffRole("STUDENT")).toBe(false)
+    expect(getDefaultWorkspaceRoute("ADMIN")).toBe("/admin")
+    expect(getDefaultWorkspaceRoute("SUPER_ADMIN")).toBe("/admin")
+    expect(getDefaultWorkspaceRoute("STUDENT")).toBe("/dashboard")
   })
 })

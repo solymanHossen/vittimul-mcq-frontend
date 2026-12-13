@@ -69,4 +69,20 @@ describe("Navbar", () => {
       screen.getAllByRole("button", { name: /Sign Out/ })
     ).not.toHaveLength(0)
   })
+
+  it("links authenticated admin users directly to Admin Studio", () => {
+    mockUseAuth.mockReturnValue({
+      user: { ...demoUser, role: "ADMIN" },
+      status: "authenticated",
+      refreshSession: vi.fn(),
+      setUser: vi.fn(),
+      logout: vi.fn(),
+    })
+
+    render(<Navbar />)
+
+    const adminLinks = screen.getAllByRole("link", { name: /Admin Studio/ })
+    expect(adminLinks).not.toHaveLength(0)
+    expect(adminLinks[0]).toHaveAttribute("href", "/admin")
+  })
 })

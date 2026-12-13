@@ -15,6 +15,7 @@ import {
   type MobileOtpVerifyInput,
 } from "@/lib/validators"
 import { sanitizeCallbackUrl } from "@/lib/security"
+import { getDefaultWorkspaceRoute } from "@/auth.config"
 import { useAuth } from "@/components/auth-provider"
 import type { SafeUser } from "@/types/auth"
 import { Button } from "@/components/ui/button"
@@ -98,10 +99,14 @@ export function LoginForm() {
   const isVerified = params.get("verified") === "true"
   const isReset = params.get("reset") === "true"
   const prefilledEmail = params.get("email") ?? ""
-  const callbackUrl = sanitizeCallbackUrl(
-    params.get("callbackUrl"),
-    "/dashboard"
-  )
+  const rawCallbackUrl = params.get("callbackUrl")
+
+  const resolveDestination = (role?: string | null) => {
+    const defaultRoute = getDefaultWorkspaceRoute(role)
+    return rawCallbackUrl
+      ? sanitizeCallbackUrl(rawCallbackUrl, defaultRoute)
+      : defaultRoute
+  }
 
   const passwordForm = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
@@ -132,7 +137,7 @@ export function LoginForm() {
     try {
       const { data } = await api.post<LoginResponse>("/auth/login", values)
       setUser(data.user)
-      router.push(callbackUrl)
+      router.push(resolveDestination(data.user.role))
       router.refresh()
     } catch (error) {
       if (error instanceof ApiError) {
@@ -171,7 +176,7 @@ export function LoginForm() {
     try {
       const { data } = await api.post<LoginResponse>("/auth/otp/verify", values)
       setUser(data.user)
-      router.push(callbackUrl)
+      router.push(resolveDestination(data.user.role))
       router.refresh()
     } catch (error) {
       if (error instanceof ApiError) {

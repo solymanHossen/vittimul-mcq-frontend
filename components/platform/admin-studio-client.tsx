@@ -786,11 +786,30 @@ export function AdminStudioClient({
     .slice(0, 4)
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          Your workspace for content, people, and platform health.
-        </p>
+        <div className="flex flex-wrap gap-2.5">
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
+              setQuestionDialogOpen(true)
+            }}
+          >
+            <Plus data-icon="inline-start" />
+            New question
+          </Button>
+          <Button
+            onClick={() => {
+              if (!examCategoryId && categories[0])
+                setExamCategoryId(categories[0].id)
+              setExamDialogOpen(true)
+            }}
+          >
+            <Timer data-icon="inline-start" />
+            Create exam
+          </Button>
+        </div>
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
@@ -830,30 +849,34 @@ export function AdminStudioClient({
 
       {/* Real-Time Overview KPI Strip */}
       {overview && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
             label="Learners"
             icon={<Users className="size-5" />}
             value={overview.totalUsers}
-            hint={`${overview.activeCategories} active dynamic categories`}
+            hint={`${overview.activeCategories} categories`}
+            className="border border-border/70"
           />
           <StatCard
             label="Published questions"
             icon={<Layers className="size-5" />}
             value={overview.publishedQuestions}
-            hint={`${overview.draftQuestions} drafts · ${overview.totalSubjects} subjects / ${overview.totalTopics} topics`}
+            hint={`${overview.draftQuestions} drafts · ${overview.totalSubjects} subjects`}
+            className="border border-border/70"
           />
           <StatCard
             label="Practice test sets"
             icon={<Database className="size-5" />}
             value={overview.totalTestSets}
-            hint={`Across ${overview.totalFolders} hierarchical folders`}
+            hint={`${overview.totalFolders} folders`}
+            className="border border-border/70"
           />
           <StatCard
             label="Active exams"
             icon={<Timer className="size-5" />}
             value={overview.liveExams}
-            hint={`${overview.totalAttempts} attempts · ${overview.pendingReports} pending reports`}
+            hint={`${overview.totalAttempts} attempts · ${overview.pendingReports} reports`}
+            className="border border-border/70"
           />
         </div>
       )}
@@ -893,39 +916,13 @@ export function AdminStudioClient({
         </div>
 
         <TabsContent value="OVERVIEW" className="flex flex-col gap-6">
-          <Card>
-            <CardHeader className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-              <div className="flex flex-col gap-2">
-                <CardTitle>Keep learning moving forward.</CardTitle>
-                <CardDescription>
-                  Review what needs attention, then build the next great
-                  learning experience.
-                </CardDescription>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
-                    setQuestionDialogOpen(true)
-                  }}
-                >
-                  <Plus data-icon="inline-start" />
-                  New question
-                </Button>
-                <Button
-                  onClick={() => {
-                    if (!examCategoryId && categories[0])
-                      setExamCategoryId(categories[0].id)
-                    setExamDialogOpen(true)
-                  }}
-                >
-                  <Timer data-icon="inline-start" />
-                  Create exam
-                </Button>
-              </div>
+          <Card className="rounded-3xl border-border/70">
+            <CardHeader className="px-7 pt-7 pb-3">
+              <CardTitle className="text-lg font-semibold tracking-tight">
+                Priority Queue
+              </CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-3">
+            <CardContent className="grid gap-4 px-7 pb-7 sm:grid-cols-3">
               <Button
                 variant="secondary"
                 className="h-auto items-start justify-start gap-4 rounded-2xl p-5 text-left"

@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { isStaffRole } from "@/auth.config"
 import { ThemeToggle } from "@/components/theme-provider"
 import { SignOutButton } from "@/components/sign-out-button"
 import { Button } from "@/components/ui/button"
@@ -219,7 +220,19 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
     }
   }
 
-  const isStaff = user.role === "ADMIN" || user.role === "SUPER_ADMIN"
+  const isStaff = isStaffRole(user.role)
+
+  const ADMIN_SECTION_TITLES: Record<string, string> = {
+    overview: "Admin Overview",
+    questions: "Questions",
+    exams: "Exams",
+    "question-bank": "Question Bank",
+    categories: "Categories",
+    curriculum: "Curriculum",
+    users: "People",
+    reports: "Moderation",
+    audit: "Activity Log",
+  }
 
   const studentNavGroups = [
     {
@@ -314,13 +327,14 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
 
   const initials = getInitials(user.name, user.email)
   const unreadCount = notifications.filter((n) => !n.read).length
-  const pageTitle =
-    PAGE_TITLES[pathname] ??
-    (pathname.startsWith("/exams/")
-      ? "Exam Room"
-      : pathname.startsWith("/question-bank/")
-        ? "Question Bank"
-        : "Workspace")
+  const pageTitle = isAdminPage
+    ? (ADMIN_SECTION_TITLES[adminTab] ?? "Admin Studio")
+    : (PAGE_TITLES[pathname] ??
+      (pathname.startsWith("/exams/")
+        ? "Exam Room"
+        : pathname.startsWith("/question-bank/")
+          ? "Question Bank"
+          : "Workspace"))
 
   const renderSidebarNav = (onNavigate?: () => void) => (
     <ScrollArea className="flex-1">
@@ -399,13 +413,22 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
       <aside className="sticky top-0 hidden h-screen w-68 shrink-0 flex-col bg-background py-2 pr-2 pl-4 lg:flex">
         <div className="flex h-18 shrink-0 items-center px-3">
           <Link
-            href="/dashboard"
+            href={isAdminPage ? "/admin" : "/dashboard"}
             className="flex items-center gap-2.5 text-xl font-medium tracking-tight text-foreground"
           >
             <span className="flex size-10 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
-              <GraduationCap className="size-6" aria-hidden="true" />
+              {isAdminPage ? (
+                <Shield className="size-5" aria-hidden="true" />
+              ) : (
+                <GraduationCap className="size-6" aria-hidden="true" />
+              )}
             </span>
             <span>Vittimul MCQ</span>
+            {isAdminPage && (
+              <Badge variant="secondary" className="rounded-full text-[11px]">
+                Admin
+              </Badge>
+            )}
           </Link>
         </div>
         <nav aria-label="Workspace" className="flex min-h-0 flex-1 flex-col">
@@ -459,6 +482,29 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
+            {isStaff && (
+              <Button
+                asChild
+                variant={isAdminPage ? "outline" : "secondary"}
+                size="sm"
+                className="hidden h-9 gap-1.5 rounded-full px-3.5 text-xs font-medium sm:inline-flex"
+              >
+                <Link href={isAdminPage ? "/dashboard" : "/admin"}>
+                  {isAdminPage ? (
+                    <>
+                      <GraduationCap className="size-3.5" aria-hidden="true" />
+                      Student View
+                    </>
+                  ) : (
+                    <>
+                      <Shield className="size-3.5" aria-hidden="true" />
+                      Admin Studio
+                    </>
+                  )}
+                </Link>
+              </Button>
+            )}
+
             {/* Official shadcn DropdownMenu for Target Track */}
             <div className={cn("hidden md:block", isAdminPage && "md:hidden")}>
               <DropdownMenu>
@@ -633,6 +679,14 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
+                  {isStaff && (
+                    <DropdownMenuItem asChild>
+                      <Link href="/admin">
+                        <Shield />
+                        Admin Studio
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem asChild>
                     <Link href="/dashboard">
                       <GraduationCap />
@@ -645,14 +699,6 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                       My progress
                     </Link>
                   </DropdownMenuItem>
-                  {isStaff && (
-                    <DropdownMenuItem asChild>
-                      <Link href="/admin">
-                        <Shield />
-                        Administration
-                      </Link>
-                    </DropdownMenuItem>
-                  )}
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <SignOutButton
