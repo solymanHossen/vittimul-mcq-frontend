@@ -203,6 +203,17 @@
     scroll-behavior: smooth;
   }
 
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [type="button"]:not(:disabled),
+  [type="submit"]:not(:disabled),
+  [type="reset"]:not(:disabled),
+  a[href],
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
   :where(:focus-visible):not([data-slot]) {
     outline: 2px solid color-mix(in srgb, var(--ring) 70%, transparent);
     outline-offset: 2px;
