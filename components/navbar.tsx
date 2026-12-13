@@ -24,7 +24,7 @@ interface NavLink {
 }
 
 const NAV_LINKS: NavLink[] = [
-  { label: "শেখার পথ", href: "/#categories" },
+  { label: "বিষয়সমূহ", href: "/#categories" },
   { label: "পড়াশোনা", href: "/study-materials" },
   { label: "পরীক্ষা", href: "/exams" },
   { label: "প্রশ্নব্যাংক", href: "/question-bank" },
