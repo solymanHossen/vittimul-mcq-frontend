@@ -3,8 +3,8 @@
 import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useTheme } from "next-themes"
 import { useAuth } from "@/components/auth-provider"
+import { ThemeToggle } from "@/components/theme-provider"
 import { useSyncExternalStore } from "react"
 import { Button } from "@/components/ui/button"
 import {
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/sheet"
 import { SignOutButton } from "@/components/sign-out-button"
 import { cn } from "@/lib/utils"
-import { BookOpen, Sun, Moon, LayoutDashboard, Menu } from "lucide-react"
+import { BookOpen, LayoutDashboard, Menu } from "lucide-react"
 
 interface NavLink {
   label: string
@@ -39,10 +39,7 @@ function subscribeScroll(callback: () => void) {
   return () => window.removeEventListener("scroll", callback)
 }
 
-const emptySubscribe = () => () => {}
-
 export function Navbar() {
-  const { resolvedTheme, setTheme } = useTheme()
   const scrolled = useSyncExternalStore(
     subscribeScroll,
     () => window.scrollY > 12,
@@ -50,12 +47,6 @@ export function Navbar() {
   )
   const { user, status } = useAuth()
   const pathname = usePathname()
-
-  const mounted = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  )
 
   const isAuthenticated = status === "authenticated" && Boolean(user)
   const isLinkActive = (link: NavLink) =>
@@ -121,62 +112,40 @@ export function Navbar() {
         </nav>
 
         <div className="flex items-center gap-1 sm:gap-2">
-          <div className="size-10">
-            {mounted && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() =>
-                  setTheme(resolvedTheme === "dark" ? "light" : "dark")
-                }
-                title="থিম পরিবর্তন করুন"
-                aria-label="Toggle theme"
-              >
-                {resolvedTheme === "dark" ? (
-                  <Sun aria-hidden="true" />
-                ) : (
-                  <Moon aria-hidden="true" />
-                )}
-              </Button>
+          <ThemeToggle title="থিম পরিবর্তন করুন" />
+
+          <div className="ml-1 hidden min-w-48 items-center justify-end gap-1 lg:flex">
+            {isAuthenticated ? (
+              <>
+                <Button asChild size="sm">
+                  <Link href="/dashboard">
+                    <LayoutDashboard data-icon="inline-start" />
+                    আমার পড়াশোনা
+                  </Link>
+                </Button>
+                <SignOutButton variant="ghost" />
+              </>
+            ) : (
+              <>
+                <Button asChild variant="ghost" size="sm">
+                  <Link href="/login">লগইন</Link>
+                </Button>
+                <Button asChild size="sm">
+                  <Link href="/register">শুরু করুন</Link>
+                </Button>
+              </>
             )}
           </div>
 
-          <div className="ml-1 hidden min-w-48 items-center justify-end gap-1 lg:flex">
-            {mounted &&
-              (isAuthenticated ? (
-                <>
-                  <Button asChild size="sm">
-                    <Link href="/dashboard">
-                      <LayoutDashboard data-icon="inline-start" />
-                      আমার পড়াশোনা
-                    </Link>
-                  </Button>
-                  <SignOutButton variant="ghost" />
-                </>
-              ) : (
-                <>
-                  <Button asChild variant="ghost" size="sm">
-                    <Link href="/login">লগইন</Link>
-                  </Button>
-                  <Button asChild size="sm">
-                    <Link href="/register">শুরু করুন</Link>
-                  </Button>
-                </>
-              ))}
-          </div>
-
-          {mounted && (
-            <Button
-              asChild
-              size="sm"
-              className="hidden sm:inline-flex lg:hidden"
-            >
-              <Link href={isAuthenticated ? "/dashboard" : "/register"}>
-                {isAuthenticated ? "আমার পড়াশোনা" : "শুরু করুন"}
-              </Link>
-            </Button>
-          )}
+          <Button
+            asChild
+            size="sm"
+            className="hidden sm:inline-flex lg:hidden"
+          >
+            <Link href={isAuthenticated ? "/dashboard" : "/register"}>
+              {isAuthenticated ? "আমার পড়াশোনা" : "শুরু করুন"}
+            </Link>
+          </Button>
 
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>

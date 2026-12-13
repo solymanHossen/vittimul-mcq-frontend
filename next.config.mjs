@@ -1,11 +1,25 @@
+import { networkInterfaces } from "node:os"
 import { dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
+function getLocalDevOrigins() {
+  if (process.env.NODE_ENV !== "development") return []
+  try {
+    return Object.values(networkInterfaces())
+      .flat()
+      .filter((iface) => iface && !iface.internal && iface.family === "IPv4")
+      .map((iface) => iface.address)
+  } catch {
+    return []
+  }
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  allowedDevOrigins: getLocalDevOrigins(),
   turbopack: {
     root: __dirname,
   },

@@ -1,0 +1,72 @@
+// @vitest-environment happy-dom
+import { describe, it, expect, vi, beforeEach } from "vitest"
+import { render, screen } from "@testing-library/react"
+import { renderToStaticMarkup } from "react-dom/server"
+import { Navbar } from "@/components/navbar"
+import type { SafeUser } from "@/types/auth"
+
+const mockUseAuth = vi.fn()
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}))
+
+vi.mock("@/components/auth-provider", () => ({
+  useAuth: () => mockUseAuth(),
+}))
+
+const demoUser: SafeUser = {
+  id: "usr_1",
+  email: "student@vittimul.com",
+  name: "Demo Aspirant",
+  role: "STUDENT",
+  isActive: true,
+  emailVerified: true,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+}
+
+describe("Navbar", () => {
+  beforeEach(() => {
+    mockUseAuth.mockReturnValue({
+      user: null,
+      status: "loading",
+      refreshSession: vi.fn(),
+      setUser: vi.fn(),
+      logout: vi.fn(),
+    })
+  })
+
+  it("renders theme toggle and auth actions immediately in SSR HTML without waiting for mount", () => {
+    const html = renderToStaticMarkup(<Navbar />)
+
+    expect(html).toContain('aria-label="Toggle theme"')
+    expect(html).toContain('href="/login"')
+    expect(html).toContain("লগইন")
+    expect(html).toContain('href="/register"')
+    expect(html).toContain("শুরু করুন")
+  })
+
+  it("renders dashboard link and sign-out button when authenticated", () => {
+    mockUseAuth.mockReturnValue({
+      user: demoUser,
+      status: "authenticated",
+      refreshSession: vi.fn(),
+      setUser: vi.fn(),
+      logout: vi.fn(),
+    })
+
+    render(<Navbar />)
+
+    expect(
+      screen.getByRole("button", { name: "Toggle theme" })
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole("link", { name: /আমার পড়াশোনা/ })).not.toHaveLength(
+      0
+    )
+    expect(
+      screen.getAllByRole("button", { name: /Sign Out/ })
+    ).not.toHaveLength(0)
+  })
+})

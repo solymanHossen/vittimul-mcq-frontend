@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useTheme } from "next-themes"
+import { ThemeToggle } from "@/components/theme-provider"
 import { SignOutButton } from "@/components/sign-out-button"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -49,8 +49,6 @@ import {
   Trophy,
   BarChart3,
   Shield,
-  Sun,
-  Moon,
   Menu,
   Bell,
   Flame,
@@ -69,7 +67,6 @@ interface WorkspaceShellProps {
   children: React.ReactNode
 }
 
-const emptySubscribe = () => () => {}
 const TRACK_STORAGE_KEY = "vittimul:selectedTrack"
 
 function subscribeTrack(callback: () => void) {
@@ -135,7 +132,6 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
     getAdminTab,
     () => "overview"
   )
-  const { resolvedTheme, setTheme } = useTheme()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [xp, setXp] = useState<number>(0)
@@ -149,12 +145,6 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
     subscribeTrack,
     getTrackSnapshot,
     () => "BCS"
-  )
-
-  const mounted = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
   )
 
   useEffect(() => {
@@ -608,23 +598,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
             </Popover>
 
             {/* Theme Toggle */}
-            {mounted && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Toggle theme"
-                onClick={() =>
-                  setTheme(resolvedTheme === "dark" ? "light" : "dark")
-                }
-              >
-                {resolvedTheme === "dark" ? (
-                  <Sun className="size-4" />
-                ) : (
-                  <Moon className="size-4" />
-                )}
-              </Button>
-            )}
+            <ThemeToggle iconClassName="size-4" />
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

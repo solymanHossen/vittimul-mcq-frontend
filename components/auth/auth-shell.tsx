@@ -3,15 +3,12 @@
 import Image, { type StaticImageData } from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useSyncExternalStore } from "react"
-import { useTheme } from "next-themes"
-import { ArrowLeft, BookOpen, Moon, Sun } from "lucide-react"
+import { ArrowLeft, BookOpen } from "lucide-react"
+import { ThemeToggle } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import authLoginImg from "@/public/images/auth-login.jpg"
 import authRegisterImg from "@/public/images/auth-register.jpg"
 import authSecurityImg from "@/public/images/auth-security.jpg"
-
-const subscribe = () => () => {}
 
 interface AuthRouteArtwork {
   image: StaticImageData
@@ -53,12 +50,6 @@ function getRouteArtwork(pathname: string): AuthRouteArtwork {
 export function AuthShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const artwork = getRouteArtwork(pathname)
-  const { resolvedTheme, setTheme } = useTheme()
-  const mounted = useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false
-  )
   const year = new Date().getFullYear()
 
   return (
@@ -100,26 +91,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             </Link>
           </Button>
 
-          <div className="flex size-9 items-center justify-center">
-            {mounted && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Toggle theme"
-                className="size-9 rounded-full text-muted-foreground hover:text-foreground"
-                onClick={() =>
-                  setTheme(resolvedTheme === "dark" ? "light" : "dark")
-                }
-              >
-                {resolvedTheme === "dark" ? (
-                  <Sun className="size-4" aria-hidden="true" />
-                ) : (
-                  <Moon className="size-4" aria-hidden="true" />
-                )}
-              </Button>
-            )}
-          </div>
+          <ThemeToggle
+            className="size-9 rounded-full text-muted-foreground hover:text-foreground"
+            iconClassName="size-4"
+          />
         </div>
       </header>
 
