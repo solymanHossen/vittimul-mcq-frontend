@@ -35,6 +35,7 @@ describe("Homepage learning goal explorer", () => {
       screen.getByRole("link", { name: "বিষয়গুলো ঘুরে দেখুন" })
     ).toHaveAttribute("href", "/study-materials")
     expect(learningTab).toHaveFocus()
+    expect(learningTab).toHaveAttribute("data-pointer-focus", "true")
 
     const admissionTab = screen.getByRole("tab", { name: "ভর্তি" })
     await user.click(admissionTab)
@@ -71,6 +72,9 @@ describe("Homepage learning goal explorer", () => {
     await waitFor(() =>
       expect(screen.getByRole("tab", { name: "নতুন শেখা" })).toHaveFocus()
     )
+    expect(
+      screen.getByRole("tab", { name: "নতুন শেখা" })
+    ).not.toHaveAttribute("data-pointer-focus")
     expect(
       screen.getByRole("link", { name: "বিষয়গুলো ঘুরে দেখুন" })
     ).toHaveAttribute("href", "/study-materials")

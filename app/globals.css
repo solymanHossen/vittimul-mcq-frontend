@@ -203,9 +203,15 @@
     scroll-behavior: smooth;
   }
 
-  :focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 3px;
+  :where(:focus-visible):not([data-slot]) {
+    outline: 2px solid color-mix(in srgb, var(--ring) 70%, transparent);
+    outline-offset: 2px;
+  }
+
+  [data-pointer-focus="true"]:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+    border-color: transparent !important;
   }
 }
 
