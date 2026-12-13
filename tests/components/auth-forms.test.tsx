@@ -177,6 +177,9 @@ describe("React Hook Form Auth Components", () => {
 
     render(<RegisterForm />)
 
+    expect(screen.queryByText(/1 uppercase letter/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/1 lowercase letter/i)).not.toBeInTheDocument()
+
     await user.type(screen.getByLabelText(/full name/i), "Solyman")
     await user.type(screen.getByLabelText(/email address/i), "new@vittimul.com")
     await user.type(screen.getByLabelText(/^password$/i), "StrongPass1")
@@ -288,7 +291,7 @@ describe("React Hook Form Auth Components", () => {
     expect(screen.getByText("654321")).toBeInTheDocument()
   })
 
-  it("AuthShell displays route-specific quotes and home-aligned navigation across login, register, and forgot-password", () => {
+  it("AuthShell displays clean route-specific artwork without overlays and keeps home navigation across auth routes", () => {
     mockPathname = "/login"
     const { rerender } = render(
       <AuthShell>
@@ -296,10 +299,11 @@ describe("React Hook Form Auth Components", () => {
       </AuthShell>
     )
     expect(
-      screen.getAllByText(
-        /প্রতিদিনের ছোট ছোট অনুশীলনই বড় সাফল্যের আসল ভিত্তি/i
+      screen.getAllByAltText(
+        /Bangladeshi aspirant studying at a sunlit desk with BCS Prep/i
       ).length
     ).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument()
     expect(screen.getByRole("link", { name: /home/i })).toHaveAttribute(
       "href",
       "/"
@@ -312,9 +316,11 @@ describe("React Hook Form Auth Components", () => {
       </AuthShell>
     )
     expect(
-      screen.getAllByText(/শুরুটা গোছানো হলে, লক্ষ্য যত বড়ই হোক পথ সহজ হয়ে যায়/i)
-        .length
+      screen.getAllByAltText(
+        /Job and BCS exam preparation books, Question Bank and Model Test/i
+      ).length
     ).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument()
 
     mockPathname = "/forgot-password"
     rerender(
@@ -323,7 +329,10 @@ describe("React Hook Form Auth Components", () => {
       </AuthShell>
     )
     expect(
-      screen.getAllByText(/মাঝপথে থেমে যাওয়া মানেই শেষ নয়/i).length
+      screen.getAllByAltText(
+        /Stack of BCS Guide and Study Archive hardcover books topped with a frosted-glass shield/i
+      ).length
     ).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument()
   })
 })
