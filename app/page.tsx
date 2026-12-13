@@ -146,9 +146,9 @@ export default function HomePage() {
 
         <section id="features" aria-labelledby="bank-title" className={SECTION}>
           <div className={CONTAINER}>
-            <div className="overflow-hidden rounded-3xl bg-card">
+            <div className="overflow-hidden rounded-3xl border border-border/50 bg-card shadow-sm">
               <div className="grid lg:grid-cols-[0.85fr_1.15fr]">
-                <div className="flex flex-col items-start justify-between gap-8 bg-accent/25 p-6 sm:p-9 lg:p-12">
+                <div className="flex flex-col items-start justify-between gap-8 bg-secondary/60 p-6 sm:p-9 lg:p-12">
                   <div>
                     <LibraryBig
                       className="mb-6 size-8 text-primary"
@@ -221,16 +221,12 @@ export default function HomePage() {
           className={SECTION}
         >
           <div className={CONTAINER}>
-            <div className="grid items-start gap-9 xl:grid-cols-[0.75fr_1.25fr] xl:gap-16">
+            <div className="grid items-start gap-8 rounded-3xl bg-accent/20 p-5 sm:p-8 xl:grid-cols-[0.75fr_1.25fr] xl:gap-12 xl:p-10">
               <div className="xl:pt-6">
-                <Badge variant="outline" className="mb-5">
-                  <CirclePlay className="size-4" aria-hidden="true" />
-                  সরাসরি চেষ্টা করুন
-                </Badge>
                 <SectionHeading
                   id="demo-title"
                   eyebrow="পড়া থেকে প্রয়োগে"
-                  title="উত্তর দিন। কারণটাও জানুন।"
+                  title="ব্যাখ্যাসহ MCQ অনুশীলন।"
                   description="একটি উত্তর বেছে নিয়ে যাচাই করুন। ঠিক হলে কেন ঠিক, ভুল হলে কোথায় ভুল—ব্যাখ্যা থেকেই শিখুন।"
                 />
                 <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
@@ -239,10 +235,6 @@ export default function HomePage() {
                     aria-hidden="true"
                   />
                   নমুনা অনুশীলনে অ্যাকাউন্ট লাগবে না
-                </p>
-                <p className="mt-6 max-w-sm border-l-2 border-primary/40 pl-4 text-sm leading-loose text-muted-foreground">
-                  এটি তিন প্রশ্নের একটি নমুনা সেশন। আপনার উত্তর ও নমুনা স্কোর এই
-                  সেশনেই থাকবে।
                 </p>
               </div>
               <InteractiveMcqDemo />
@@ -261,7 +253,7 @@ export default function HomePage() {
               <SectionHeading
                 id="exams-title"
                 eyebrow="প্রকাশিত পরীক্ষার সূচি"
-                title="প্রস্তুতি এবার পরীক্ষার হলে।"
+                title="লাইভ পরীক্ষায় অংশ নিন।"
                 description="সময়, প্রশ্নসংখ্যা ও পরীক্ষার নিয়ম জেনে অংশ নিন। এখানে প্রকাশিত লাইভ পরীক্ষাগুলো দেখুন।"
               />
               <Button
@@ -291,14 +283,14 @@ export default function HomePage() {
                 <SectionHeading
                   id="continuation-title"
                   eyebrow="পরীক্ষার পরের কাজ"
-                  title="ফল দেখেই থামবেন না।"
+                  title="প্রতিটি চেষ্টায় আরও ভালো প্রস্তুতি।"
                   description="কোন বিষয়টি আবার পড়া দরকার, কোথায় চর্চা বাড়াবেন—নিজের ফল থেকেই পরের পড়া ঠিক করুন।"
                 />
                 <div className="mt-7">
                   {[
                     {
                       icon: ChartNoAxesCombined,
-                      title: "নিজের দুর্বল জায়গা চিনুন",
+                      title: "কোথায় চর্চা দরকার, জেনে নিন",
                       text: "বিষয়ভিত্তিক ফল ও উত্তরের বিশ্লেষণ দেখুন।",
                       action: "বিশ্লেষণ দেখুন",
                       href: "/analytics",
@@ -314,7 +306,7 @@ export default function HomePage() {
                     <Link
                       key={href}
                       href={href}
-                      className="group flex items-start gap-4 border-b border-border py-5"
+                      className="group flex items-start gap-4 rounded-2xl p-4 transition-colors hover:bg-accent/25 sm:p-5"
                     >
                       <Icon
                         className="mt-1 size-5 shrink-0 text-primary"
@@ -334,7 +326,7 @@ export default function HomePage() {
                   ))}
                 </div>
               </div>
-              <Card className="relative gap-6 self-start border-border/50 py-8 sm:py-10">
+              <Card className="relative gap-6 self-start border-border/50 bg-linear-to-br from-card via-card to-success-subtle/30 py-8 sm:py-10">
                 <CardHeader className="gap-4 sm:px-9">
                   <BookOpen
                     className="size-9 text-primary"
@@ -413,43 +405,6 @@ export default function HomePage() {
                     </p>
                   </details>
                 ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section aria-labelledby="join-title" className="pt-5 pb-12 sm:pb-16">
-          <div className={CONTAINER}>
-            <div className="flex flex-col justify-between gap-6 rounded-3xl bg-primary p-6 text-primary-foreground sm:p-9 lg:flex-row lg:items-center">
-              <div>
-                <h2
-                  id="join-title"
-                  className="text-2xl leading-relaxed font-medium sm:text-3xl"
-                >
-                  আপনার শেখার জায়গাটি তৈরি করুন।
-                </h2>
-                <p className="mt-2 text-sm leading-loose">
-                  পড়াশোনা, পরীক্ষা ও অগ্রগতি রাখুন নিজের অ্যাকাউন্টে।
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-col items-start gap-3 sm:flex-row sm:items-center">
-                <Button
-                  asChild
-                  variant="secondary"
-                  size="lg"
-                  className="h-auto min-h-12 max-w-full py-3 whitespace-normal"
-                >
-                  <Link href="/register">
-                    অ্যাকাউন্ট তৈরি করুন
-                    <ArrowRight data-icon="inline-end" />
-                  </Link>
-                </Button>
-                <Link
-                  href="/login"
-                  className="rounded-md px-3 py-3 text-sm underline-offset-4 hover:underline"
-                >
-                  লগইন করুন
-                </Link>
               </div>
             </div>
           </div>

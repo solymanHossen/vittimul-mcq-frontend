@@ -2,52 +2,86 @@ import Link from "next/link"
 import { ArrowRight, ArrowUpRight, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 
 const SUBJECTS = [
-  { name: "বাংলা", detail: "ভাষা ও সাহিত্য", mark: "অ", query: "বাংলা" },
-  { name: "English", detail: "Grammar & usage", mark: "Aa", query: "English" },
+  {
+    name: "বাংলা",
+    detail: "ভাষা ও সাহিত্য",
+    mark: "অ",
+    query: "বাংলা",
+    tone: "bg-accent/80 text-accent-foreground",
+  },
+  {
+    name: "English",
+    detail: "Grammar & usage",
+    mark: "Aa",
+    query: "English",
+    tone: "bg-accent/80 text-accent-foreground",
+  },
   {
     name: "গণিত",
     detail: "গাণিতিক যুক্তি ও দক্ষতা",
     mark: "x²",
     query: "গাণিতিক",
+    tone: "bg-warning-subtle/80 text-warning",
   },
-  { name: "তথ্যপ্রযুক্তি", detail: "ICT ও কম্পিউটার", mark: "01", query: "আইসিটি" },
+  {
+    name: "তথ্যপ্রযুক্তি",
+    detail: "ICT ও কম্পিউটার",
+    mark: "01",
+    query: "আইসিটি",
+    tone: "bg-secondary text-secondary-foreground",
+  },
   {
     name: "পদার্থবিজ্ঞান",
     detail: "ধারণা ও প্রয়োগ",
     mark: "F",
     query: "পদার্থবিজ্ঞান",
+    tone: "bg-success-subtle/80 text-success",
   },
-  { name: "রসায়ন", detail: "বিজ্ঞানভিত্তিক চর্চা", mark: "H₂", query: "রসায়ন" },
-  { name: "জীববিজ্ঞান", detail: "জীবন ও প্রকৃতি", mark: "জী", query: "জীববিজ্ঞান" },
+  {
+    name: "রসায়ন",
+    detail: "বিজ্ঞানভিত্তিক চর্চা",
+    mark: "H₂",
+    query: "রসায়ন",
+    tone: "bg-success-subtle/80 text-success",
+  },
+  {
+    name: "জীববিজ্ঞান",
+    detail: "জীবন ও প্রকৃতি",
+    mark: "জী",
+    query: "জীববিজ্ঞান",
+    tone: "bg-success-subtle/80 text-success",
+  },
   {
     name: "বাংলাদেশ বিষয়াবলি",
     detail: "ইতিহাস ও সাধারণ জ্ঞান",
     mark: "বাং",
     query: "বাংলাদেশ",
+    tone: "bg-warning-subtle/80 text-warning",
   },
 ]
 
 export function LandingSubjectDirectory() {
   return (
-    <div className="grid gap-9 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
-      <div className="lg:pt-3">
+    <div className="grid items-start gap-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-8">
+      <div className="rounded-3xl bg-accent/25 p-6 sm:p-8 lg:p-9">
         <p className="mb-4 text-sm font-medium text-primary">
           বিষয়ভিত্তিক অনুশীলন
         </p>
         <h2
           id="subjects-title"
-          className="text-3xl leading-snug font-semibold text-balance sm:text-4xl lg:text-5xl"
+          className="text-3xl leading-snug font-semibold text-balance sm:text-4xl"
         >
-          কৌতূহল যেখানে,
+          বিষয় বেছে নিন।
           <br />
-          শুরু সেখানেই।
+          অনুশীলন শুরু করুন।
         </h2>
         <p className="mt-5 max-w-md text-base leading-loose text-muted-foreground sm:text-lg">
-          কোনো একটি বিষয় আরও ভালো করে বুঝতে চান? বিষয় খুঁজে ছোট একটি অনুশীলন দিয়ে শুরু
-          করুন।
+          বাংলা থেকে বিজ্ঞান—প্রয়োজনের বিষয়টি খুঁজে প্রশ্ন সমাধান করুন। ব্যাখ্যা পড়ে
+          নিজের বোঝাপড়া মিলিয়ে নিন।
         </p>
         <form action="/quick-practice" className="mt-7 max-w-md">
           <FieldGroup>
@@ -77,16 +111,19 @@ export function LandingSubjectDirectory() {
           </Link>
         </Button>
       </div>
-      <nav aria-label="অনুশীলনের বিষয়" className="grid gap-x-6 sm:grid-cols-2">
-        {SUBJECTS.map(({ name, detail, mark, query }) => (
+      <nav aria-label="অনুশীলনের বিষয়" className="grid gap-3 sm:grid-cols-2">
+        {SUBJECTS.map(({ name, detail, mark, query, tone }) => (
           <Link
             key={query}
             href={`/quick-practice?q=${encodeURIComponent(query)}`}
-            className="group flex min-h-28 items-center gap-4 border-b border-border/80 px-2 py-5 transition-colors hover:bg-accent/30 focus-visible:rounded-xl"
+            className="group flex min-h-28 items-center gap-3 rounded-2xl border border-border/40 bg-card px-4 py-5 transition-colors hover:border-primary/30 hover:bg-card/70 sm:px-5"
           >
             <span
               aria-hidden="true"
-              className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-card text-xl font-medium text-primary"
+              className={cn(
+                "flex size-12 shrink-0 items-center justify-center rounded-2xl text-xl font-medium",
+                tone
+              )}
             >
               {mark}
             </span>
