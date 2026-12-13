@@ -18,7 +18,6 @@ import {
   Timer,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import {
   Card,
   CardContent,
@@ -29,6 +28,10 @@ import {
 } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { Navbar } from "@/components/navbar"
+import {
+  LandingPathExplorer,
+  LandingSubjectSearch,
+} from "@/components/landing-path-explorer"
 import { LandingHero } from "@/components/landing-hero"
 import { LandingFooter } from "@/components/landing-footer"
 import { LandingExams } from "@/components/landing-exams"
@@ -44,39 +47,6 @@ export const metadata: Metadata = {
   description,
   openGraph: { title, description, type: "website", locale: "bn_BD" },
 }
-
-const GOALS = [
-  {
-    title: "চাকরির প্রস্তুতি",
-    subtitle: "পরিকল্পিত চর্চায় এগিয়ে থাকুন",
-    description:
-      "BCS, ব্যাংক কিংবা শিক্ষক নিয়োগ—প্রশ্ন অনুশীলন ও পরীক্ষা দিয়ে নিজের প্রস্তুতি যাচাই করুন।",
-    tags: ["BCS", "ব্যাংক", "শিক্ষক নিয়োগ"],
-    icon: BriefcaseBusiness,
-    href: "/exams",
-    action: "পরীক্ষাগুলো দেখুন",
-  },
-  {
-    title: "ভর্তি প্রস্তুতি",
-    subtitle: "স্বপ্নের পরবর্তী ধাপের জন্য",
-    description:
-      "বিশ্ববিদ্যালয়, মেডিকেল ও ডেন্টালের প্রশ্নব্যাংক ঘুরে দেখুন। খুঁজে নিন আপনার প্রয়োজনের প্রশ্ন।",
-    tags: ["বিশ্ববিদ্যালয়", "মেডিকেল", "ডেন্টাল"],
-    icon: GraduationCap,
-    href: "/question-bank",
-    action: "প্রশ্নব্যাংক দেখুন",
-  },
-  {
-    title: "বিষয়ভিত্তিক শেখা",
-    subtitle: "পরীক্ষার বাইরেও শেখার আনন্দ",
-    description:
-      "সাহিত্য, ভাষা, গণিত কিংবা বিজ্ঞান—অধ্যায় ও শিক্ষাসামগ্রী দিয়ে বুঝে পড়ুন, মজবুত করুন নিজের ভিত্তি।",
-    tags: ["ভাষা ও সাহিত্য", "বিজ্ঞান", "গণিত ও ICT"],
-    icon: BookOpen,
-    href: "/study-materials",
-    action: "পড়াশোনা শুরু করুন",
-  },
-]
 
 const STEPS = [
   {
@@ -181,59 +151,8 @@ export default function HomePage() {
                 এগিয়ে যান নিজের মতো।
               </p>
             </div>
-            <div className="grid gap-5 lg:grid-cols-3">
-              {GOALS.map(({ icon: Icon, ...goal }) => (
-                <Card
-                  key={goal.title}
-                  className="h-full gap-6 py-8 transition-shadow hover:shadow-sm"
-                >
-                  <CardHeader className="gap-5">
-                    <span className="flex size-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
-                      <Icon className="size-7" aria-hidden="true" />
-                    </span>
-                    <div>
-                      <p className="mb-2 text-sm text-muted-foreground">
-                        {goal.subtitle}
-                      </p>
-                      <CardTitle
-                        role="heading"
-                        aria-level={3}
-                        className="text-2xl font-semibold"
-                      >
-                        {goal.title}
-                      </CardTitle>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="flex flex-1 flex-col gap-6">
-                    <p className="text-base leading-loose text-muted-foreground">
-                      {goal.description}
-                    </p>
-                    <ul
-                      className="mt-auto flex flex-wrap gap-2"
-                      aria-label={`${goal.title} এর ক্ষেত্র`}
-                    >
-                      {goal.tags.map((tag) => (
-                        <li key={tag}>
-                          <Badge variant="secondary">{tag}</Badge>
-                        </li>
-                      ))}
-                    </ul>
-                  </CardContent>
-                  <CardFooter className="p-5">
-                    <Button
-                      asChild
-                      variant="ghost"
-                      className="w-full justify-between"
-                    >
-                      <Link href={goal.href}>
-                        {goal.action}
-                        <ArrowRight data-icon="inline-end" />
-                      </Link>
-                    </Button>
-                  </CardFooter>
-                </Card>
-              ))}
-            </div>
+            <LandingPathExplorer />
+            <LandingSubjectSearch />
           </div>
         </section>
 
@@ -250,7 +169,7 @@ export default function HomePage() {
               description="শেখা, অনুশীলন, যাচাই আর রিভিশন—আলাদা আলাদা নয়, আপনার প্রতিদিনের পড়াশোনার অংশ হয়ে থাকুক।"
             />
             <div className="mt-10 grid gap-5 lg:mt-12 lg:grid-cols-12">
-              <Card className="gap-7 py-8 lg:col-span-7 lg:row-span-2 lg:py-10">
+              <Card className="gap-7 border-border/40 py-8 shadow-sm lg:col-span-7 lg:row-span-2 lg:py-10">
                 <CardHeader className="gap-4 sm:px-9">
                   <LibraryBig
                     className="size-8 text-primary"
@@ -328,7 +247,7 @@ export default function HomePage() {
                 </CardFooter>
               </Card>
 
-              <Card className="gap-4 py-8 lg:col-span-5">
+              <Card className="group gap-4 border-border/40 py-8 transition-shadow hover:shadow-md lg:col-span-5">
                 <CardHeader className="gap-3">
                   <BookOpen
                     className="size-7 text-primary"
@@ -351,7 +270,7 @@ export default function HomePage() {
                   </Button>
                 </CardContent>
               </Card>
-              <Card className="gap-4 py-8 lg:col-span-5">
+              <Card className="group gap-4 border-border/40 py-8 transition-shadow hover:shadow-md lg:col-span-5">
                 <CardHeader className="gap-3">
                   <ChartNoAxesCombined
                     className="size-7 text-primary"
@@ -423,7 +342,7 @@ export default function HomePage() {
           className={SECTION}
         >
           <div className={CONTAINER}>
-            <div className="grid items-center gap-10 xl:grid-cols-[0.8fr_1.2fr] xl:gap-16">
+            <div className="grid items-center gap-10 rounded-3xl border border-border/50 bg-accent/15 p-5 sm:p-8 xl:grid-cols-[0.8fr_1.2fr] xl:gap-12 xl:p-10">
               <div>
                 <SectionHeading
                   id="demo-title"
@@ -460,8 +379,10 @@ export default function HomePage() {
             />
             <ol className="mt-10 grid gap-8 md:grid-cols-3 lg:gap-12">
               {STEPS.map(({ number, title, text, icon: Icon }) => (
-                <li key={number}>
-                  <Separator className="mb-6" />
+                <li
+                  key={number}
+                  className="rounded-3xl border border-border/60 bg-card/60 p-6 transition-colors hover:bg-card sm:p-7"
+                >
                   <div className="mb-5 flex items-center justify-between">
                     <span className="text-3xl text-primary" aria-hidden="true">
                       {number}
@@ -475,6 +396,20 @@ export default function HomePage() {
                   <p className="mt-3 text-base leading-loose text-muted-foreground">
                     {text}
                   </p>
+                  <Button asChild variant="link" className="mt-4 px-0">
+                    <Link
+                      href={
+                        number === "০১"
+                          ? "/question-bank"
+                          : number === "০২"
+                            ? "/quick-practice"
+                            : "/analytics"
+                      }
+                    >
+                      এই ধাপে শুরু করুন
+                      <ArrowRight data-icon="inline-end" />
+                    </Link>
+                  </Button>
                 </li>
               ))}
             </ol>
@@ -512,7 +447,11 @@ export default function HomePage() {
 
         <section aria-labelledby="channel-title" className={SECTION}>
           <div className={CONTAINER}>
-            <Card className="gap-0 p-6 sm:p-9 lg:p-12">
+            <Card className="relative isolate gap-0 border-border/50 p-6 sm:p-9 lg:p-12">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -z-10 bg-radial-[at_0%_100%] from-accent/50 via-transparent to-transparent"
+              />
               <div className="grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16">
                 <CardHeader className="gap-4 px-0">
                   <p className="flex items-center gap-2 text-sm font-medium text-primary">
@@ -572,7 +511,7 @@ export default function HomePage() {
                 <Separator />
                 {FAQ.map(({ q, a }) => (
                   <div key={q}>
-                    <details className="group py-6">
+                    <details className="group rounded-2xl px-5 py-6 transition-colors open:bg-card hover:bg-card/60">
                       <summary className="flex cursor-pointer list-none items-start justify-between gap-5 rounded-md text-lg leading-relaxed font-medium [&::-webkit-details-marker]:hidden">
                         {q}
                         <Plus

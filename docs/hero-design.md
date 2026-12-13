@@ -21,3 +21,7 @@ Use case: photorealistic-natural. Asset type: premium editorial hero photograph 
 ## Validation
 
 Review covers 320px through 1920px, container alignment, image loading, Bengali headings, light/dark mode, mobile navigation, section links, quiz selection/explanation/completion/reset, FAQ interaction and authentication callbacks. Hero checks also cover all three goal destinations, pointer/keyboard selection, stable heights and selected-goal sign-in callbacks. Component tests cover the goal explorer alongside quiz timing, scoring and completion; TypeScript, lint and production build are checked.
+
+## Learning sections refinement
+
+The learning-path section now has three keyboard-accessible shadcn tabs, each showing relevant guidance, a three-step starting routine and a direct destination. A native GET subject search opens the supported quick-practice search; curated subject links use the same query contract. Protected routes retain the encoded subject query through login. Tool cards, the guest MCQ frame, study steps, supporting video section and FAQ use consistent semantic surfaces, borders and spacing. No global CSS changes or raw colors were added. Browser review covers 320, 390, 768, 1024 and 1440px, goal destinations, subject-query preservation, FAQ and dark mode.
