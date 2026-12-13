@@ -177,18 +177,23 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
       }
     }
     void loadHeaderMetrics()
-    const onCategoriesUpdated = () => {
+    const onWorkspaceUpdated = () => {
       void loadHeaderMetrics()
     }
-    window.addEventListener("vittimul:categories-updated", onCategoriesUpdated)
+    window.addEventListener("vittimul:categories-updated", onWorkspaceUpdated)
+    window.addEventListener("vittimul:workspace-updated", onWorkspaceUpdated)
     return () => {
       active = false
       window.removeEventListener(
         "vittimul:categories-updated",
-        onCategoriesUpdated
+        onWorkspaceUpdated
+      )
+      window.removeEventListener(
+        "vittimul:workspace-updated",
+        onWorkspaceUpdated
       )
     }
-  }, [pathname])
+  }, [])
 
   const handleTrackChange = (track: string) => {
     try {

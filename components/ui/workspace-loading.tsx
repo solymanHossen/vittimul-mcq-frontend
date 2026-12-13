@@ -5,7 +5,7 @@ export function WorkspaceLoading() {
     <div
       role="status"
       aria-label="Loading your workspace"
-      className="mx-auto flex min-h-screen w-full max-w-7xl flex-col gap-8 bg-background p-6 sm:p-10"
+      className="flex w-full flex-col gap-8"
     >
       <span className="sr-only">Loading your workspace…</span>
       <Skeleton className="h-12 w-52 rounded-full" />
