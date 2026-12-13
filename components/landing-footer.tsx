@@ -32,9 +32,12 @@ const FOOTER_GROUPS = [
 
 export function LandingFooter() {
   return (
-    <footer lang="bn" aria-label="ভিত্তিমূলের পরিচিতি ও প্রয়োজনীয় লিংক">
+    <footer
+      lang="bn"
+      aria-label="ভিত্তিমূলের পরিচিতি ও প্রয়োজনীয় লিংক"
+      className="dark mt-8 border-t border-border bg-background text-foreground"
+    >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <Separator />
         <div className="grid gap-12 py-12 sm:py-16 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
           <div className="flex max-w-sm flex-col items-start gap-5">
             <Link

@@ -89,16 +89,21 @@ export function LandingSubjectDirectory() {
               <FieldLabel htmlFor="landing-subject">
                 কোন বিষয় অনুশীলন করবেন?
               </FieldLabel>
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2">
                 <Input
                   id="landing-subject"
                   name="q"
                   placeholder="বিষয়ের নাম লিখুন"
                   required
-                  className="min-w-0 flex-1"
+                  className="h-12 min-w-0 flex-1 rounded-full border-border bg-card px-5 shadow-xs"
                 />
-                <Button type="submit" size="icon" aria-label="বিষয় খুঁজুন">
-                  <Search />
+                <Button
+                  type="submit"
+                  aria-label="বিষয় খুঁজুন"
+                  className="h-12 w-12 shrink-0 p-0 min-[420px]:w-auto min-[420px]:px-5"
+                >
+                  <Search data-icon="inline-start" />
+                  <span className="hidden min-[420px]:inline">খুঁজুন</span>
                 </Button>
               </div>
             </Field>

@@ -31,3 +31,9 @@ Browser validation covers all page sections at 320–1920px, only one goal tabli
 ## Calm student-facing surfaces
 
 The requested blue registration banner is removed entirely. Subject glyphs use the existing accent, success-subtle, warning-subtle and secondary theme tokens for gentle visual distinction, with a soft search panel and quiet card surfaces. MCQ and revision areas use restrained semantic tints. Titles directly explain each action, while the duplicate demo badge and session-detail paragraph have been removed. Global CSS and raw color values remain untouched.
+
+## Search, review panel, footer and FAQ
+
+The subject input and search button share a 48px height and aligned center line. The input uses the semantic card surface and a quiet border; the button shows a text label on wider screens and keeps its accessible label on small screens. The review section combines analysis, revision and study materials in one bordered panel with a subtle internal surface change. The footer scopes the existing `.dark` semantic theme locally, giving it a consistent deep background and readable muted links in both page themes without adding raw colors or global CSS.
+
+FAQ uses the shadcn Radix Accordion (added via CLI). A single question opens at a time, with keyboard navigation, linked trigger/content semantics, a rotating chevron and 280ms height animation on open and close. Reduced-motion preferences disable both content animation and chevron transition. The component was reviewed after generation; the content uses intrinsic inner height so animation measurements remain stable.

@@ -11,7 +11,6 @@ import {
   CirclePlay,
   GraduationCap,
   LibraryBig,
-  Plus,
   RotateCcw,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -27,6 +26,7 @@ import { Separator } from "@/components/ui/separator"
 import { Navbar } from "@/components/navbar"
 import { LandingSubjectDirectory } from "@/components/landing-subject-directory"
 import { LandingHero } from "@/components/landing-hero"
+import { LandingFaq } from "@/components/landing-faq"
 import { LandingFooter } from "@/components/landing-footer"
 import { LandingExams } from "@/components/landing-exams"
 import { InteractiveMcqDemo } from "@/components/interactive-mcq-demo"
@@ -278,102 +278,115 @@ export default function HomePage() {
           className={SECTION}
         >
           <div className={CONTAINER}>
-            <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
-              <div>
-                <SectionHeading
-                  id="continuation-title"
-                  eyebrow="পরীক্ষার পরের কাজ"
-                  title="প্রতিটি চেষ্টায় আরও ভালো প্রস্তুতি।"
-                  description="কোন বিষয়টি আবার পড়া দরকার, কোথায় চর্চা বাড়াবেন—নিজের ফল থেকেই পরের পড়া ঠিক করুন।"
-                />
-                <div className="mt-7">
-                  {[
-                    {
-                      icon: ChartNoAxesCombined,
-                      title: "কোথায় চর্চা দরকার, জেনে নিন",
-                      text: "বিষয়ভিত্তিক ফল ও উত্তরের বিশ্লেষণ দেখুন।",
-                      action: "বিশ্লেষণ দেখুন",
-                      href: "/analytics",
-                    },
-                    {
-                      icon: RotateCcw,
-                      title: "ভুলের প্রশ্নে ফিরে আসুন",
-                      text: "রিভিশনের প্রশ্নগুলো আবার অনুশীলন করুন।",
-                      action: "রিভিশন শুরু করুন",
-                      href: "/practice",
-                    },
-                  ].map(({ icon: Icon, title, text, action, href }) => (
-                    <Link
-                      key={href}
-                      href={href}
-                      className="group flex items-start gap-4 rounded-2xl p-4 transition-colors hover:bg-accent/25 sm:p-5"
-                    >
-                      <Icon
-                        className="mt-1 size-5 shrink-0 text-primary"
-                        aria-hidden="true"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <h3 className="text-lg font-medium">{title}</h3>
-                        <p className="mt-1 text-sm leading-loose text-muted-foreground">
-                          {text}
-                        </p>
-                        <span className="mt-3 inline-flex items-center gap-2 text-sm text-primary">
-                          {action}
-                          <ArrowRight className="size-4" aria-hidden="true" />
-                        </span>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-              <Card className="relative gap-6 self-start border-border/50 bg-linear-to-br from-card via-card to-success-subtle/30 py-8 sm:py-10">
-                <CardHeader className="gap-4 sm:px-9">
-                  <BookOpen
-                    className="size-9 text-primary"
-                    aria-hidden="true"
-                  />
-                  <p className="text-sm font-medium text-primary">
-                    বোঝাপড়ায় ফিরে যান
+            <div className="overflow-hidden rounded-3xl border border-border/60 bg-card">
+              <div className="grid lg:grid-cols-2">
+                <div className="p-6 sm:p-9 lg:p-10">
+                  <p className="mb-4 text-sm font-medium text-primary">
+                    পরীক্ষার পরে, পরের প্রস্তুতি
                   </p>
-                  <CardTitle
-                    role="heading"
-                    aria-level={3}
-                    className="text-2xl leading-snug sm:text-3xl"
+                  <h2
+                    id="continuation-title"
+                    className="text-3xl leading-snug font-semibold sm:text-4xl"
                   >
-                    যেটুকু অস্পষ্ট,
+                    ফল থেকে শিখুন।
                     <br />
-                    সেটুকু আবার শিখুন।
-                  </CardTitle>
-                  <CardDescription className="text-base leading-loose">
-                    অধ্যায়, নোট ও ভিডিওতে প্রয়োজনের বিষয়টি পড়ে নিন। শুধু উত্তর মনে
-                    রাখার বদলে ধারণাটি পরিষ্কার করুন।
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col items-start gap-6 sm:px-9">
-                  <Button asChild>
-                    <Link href="/study-materials">
-                      শিক্ষাসামগ্রী দেখুন
-                      <ArrowRight data-icon="inline-end" />
-                    </Link>
-                  </Button>
-                  <Separator />
-                  <div>
-                    <p className="mb-2 text-sm text-muted-foreground">
-                      ক্লাস দেখে শিখতে পছন্দ করেন?
+                    প্রস্তুতি এগিয়ে নিন।
+                  </h2>
+                  <p className="mt-5 max-w-lg text-base leading-loose text-muted-foreground">
+                    নিজের ফলাফল বুঝুন, প্রয়োজনের প্রশ্নে ফিরে আসুন। পরের পড়ার সিদ্ধান্ত
+                    নিন নিজের অগ্রগতি দেখে।
+                  </p>
+                  <nav
+                    aria-label="পরের প্রস্তুতির পদক্ষেপ"
+                    className="mt-7 flex flex-col gap-3"
+                  >
+                    {[
+                      {
+                        icon: ChartNoAxesCombined,
+                        title: "অগ্রগতির বিশ্লেষণ",
+                        text: "কোন বিষয়ে আরও চর্চা দরকার, দেখুন।",
+                        href: "/analytics",
+                      },
+                      {
+                        icon: RotateCcw,
+                        title: "রিভিশন ও পুনরায় অনুশীলন",
+                        text: "আগের প্রশ্নে ফিরে শেখা বিষয় ঝালিয়ে নিন।",
+                        href: "/practice",
+                      },
+                    ].map(({ icon: Icon, title, text, href }) => (
+                      <Link
+                        key={href}
+                        href={href}
+                        className="group flex items-center gap-3 rounded-2xl border border-border/60 p-4 transition-colors hover:border-primary/30 hover:bg-accent/20 sm:gap-4 sm:p-5"
+                      >
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent/60 text-primary">
+                          <Icon className="size-5" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-base font-medium sm:text-lg">
+                            {title}
+                          </h3>
+                          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                            {text}
+                          </p>
+                        </div>
+                        <ArrowUpRight
+                          className="size-4 shrink-0 text-primary"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    ))}
+                  </nav>
+                </div>
+                <Card className="gap-6 rounded-none border-0 bg-secondary/35 py-8 sm:py-9 lg:border-l lg:border-border/60 lg:py-10">
+                  <CardHeader className="gap-4 px-6 sm:px-9 lg:px-10">
+                    <span className="flex size-12 items-center justify-center rounded-2xl bg-card text-primary">
+                      <BookOpen className="size-6" aria-hidden="true" />
+                    </span>
+                    <p className="text-sm font-medium text-primary">
+                      ধারণা পরিষ্কার করুন
                     </p>
+                    <CardTitle
+                      role="heading"
+                      aria-level={3}
+                      className="text-2xl leading-snug sm:text-3xl"
+                    >
+                      পড়ুন, বুঝুন,
+                      <br />
+                      আবার চেষ্টা করুন।
+                    </CardTitle>
+                    <CardDescription className="max-w-lg text-base leading-loose">
+                      অধ্যায়, নোট ও ভিডিওতে প্রয়োজনের বিষয়টি পড়ে নিন। শুধু উত্তর মনে
+                      রাখার বদলে সমাধানের কারণটি বুঝুন।
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex flex-col items-start gap-6 px-6 sm:px-9 lg:px-10">
+                    <Button asChild size="lg">
+                      <Link href="/study-materials">
+                        শিক্ষাসামগ্রী দেখুন
+                        <ArrowRight data-icon="inline-end" />
+                      </Link>
+                    </Button>
+                    <Separator />
                     <a
                       href={SITE_CHANNEL.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-md py-1 text-sm font-medium text-primary hover:underline"
+                      className="flex items-center gap-3 rounded-md py-1 text-sm font-medium text-primary hover:underline"
                     >
-                      <CirclePlay className="size-4" aria-hidden="true" />
+                      <CirclePlay
+                        className="size-5 shrink-0"
+                        aria-hidden="true"
+                      />
                       ভিত্তিমূলের YouTube ক্লাস
-                      <ArrowUpRight className="size-4" aria-hidden="true" />
+                      <ArrowUpRight
+                        className="size-4 shrink-0"
+                        aria-hidden="true"
+                      />
                     </a>
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              </div>
             </div>
           </div>
         </section>
@@ -387,25 +400,7 @@ export default function HomePage() {
                 eyebrow="সাধারণ জিজ্ঞাসা"
                 title="শুরুটা সহজ হোক।"
               />
-              <div>
-                {FAQ.map(({ q, a }) => (
-                  <details
-                    key={q}
-                    className="group border-b border-border py-5 first:pt-0"
-                  >
-                    <summary className="flex cursor-pointer list-none items-start justify-between gap-5 rounded-md py-1 text-lg leading-relaxed font-medium [&::-webkit-details-marker]:hidden">
-                      {q}
-                      <Plus
-                        className="mt-1 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-45 motion-reduce:transition-none"
-                        aria-hidden="true"
-                      />
-                    </summary>
-                    <p className="mt-4 max-w-2xl pr-5 text-base leading-loose text-muted-foreground">
-                      {a}
-                    </p>
-                  </details>
-                ))}
-              </div>
+              <LandingFaq items={FAQ} />
             </div>
           </div>
         </section>
