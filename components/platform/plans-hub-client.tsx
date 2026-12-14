@@ -35,9 +35,8 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
   Card,
+  CardAction,
   CardContent,
-  CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -97,17 +96,20 @@ import {
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import { Spinner } from "@/components/ui/spinner"
 import {
+  ArrowRight,
+  Bot,
   Check,
   CheckCircle2,
   Copy,
-  CreditCard,
   Crown,
   FileText,
   Printer,
   Receipt,
   ShieldCheck,
   Sparkles,
+  Swords,
   Tag,
+  Timer,
   Wallet,
 } from "lucide-react"
 
@@ -127,7 +129,12 @@ interface BillingSummaryResponse {
 const CYCLES: BillingCycle[] = ["MONTHLY", "QUARTERLY", "YEARLY", "LIFETIME"]
 const EMPTY_MFS_OPTIONS: MfsMerchantOption[] = []
 
-function formatDateBn(ms: number | null): string {
+const MODAL_INPUT_CLASS =
+  "h-12 rounded-2xl border-border/70 bg-secondary/35 px-4 text-[15px] shadow-none focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:shadow-none"
+const MODAL_TEXTAREA_CLASS =
+  "rounded-2xl border-border/70 bg-secondary/35 px-4 py-3 text-[15px] shadow-none focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15"
+
+function formatDateShort(ms: number | null): string {
   if (!ms) return "—"
   return new Date(ms).toLocaleDateString("en-GB", {
     day: "2-digit",
@@ -137,7 +144,10 @@ function formatDateBn(ms: number | null): string {
 }
 
 function makeIdempotencyKey(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
     return `chk_${crypto.randomUUID()}`
   }
   return `chk_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
@@ -220,7 +230,7 @@ export function PlansHubClient() {
       setQuoteError(null)
       if (quote.coupon) {
         toast.success(
-          `Promo "${quote.coupon.code}" applied — saved ${formatBdtFromPaisa(quote.discountPaisa)}!`
+          `Promo "${quote.coupon.code}" applied — saved ${formatBdtFromPaisa(quote.discountPaisa)}`
         )
       }
     },
@@ -268,7 +278,7 @@ export function PlansHubClient() {
         toast.success(`${data.order.planName} চালু হয়েছে!`)
       } else {
         toast.success(
-          `পেমেন্ট জমা হয়েছে (${data.order.invoiceNumber})। অ্যাডমিন যাচাইয়ের পর প্ল্যান চালু হবে।`
+          `পেমেন্ট জমা হয়েছে (${data.order.invoiceNumber})। ভেরিফিকেশনের পর প্ল্যান চালু হবে।`
         )
       }
       setReceiptOrder(data.order)
@@ -293,7 +303,7 @@ export function PlansHubClient() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.plans.all })
       toast.success(
-        "Auto-renewal cancelled. Your current plan remains active until the end of this period."
+        "Renewal cancelled. Your plan stays active until the period ends."
       )
     },
     onError: (err) => {
@@ -375,13 +385,23 @@ export function PlansHubClient() {
 
   if (catalogLoading && billingLoading) {
     return (
-      <div className="flex flex-col gap-6">
-        <Skeleton className="h-44 w-full rounded-2xl" />
-        <div className="grid gap-5 lg:grid-cols-3">
-          <Skeleton className="h-96 rounded-2xl" />
-          <Skeleton className="h-96 rounded-2xl" />
-          <Skeleton className="h-96 rounded-2xl" />
+      <div
+        className="flex flex-col gap-6"
+        role="status"
+        aria-label="Loading plans"
+        aria-busy="true"
+      >
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-32 rounded-2xl" />
+          ))}
         </div>
+        <div className="grid gap-5 lg:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-[28rem] rounded-3xl" />
+          ))}
+        </div>
+        <Skeleton className="h-64 rounded-3xl" />
       </div>
     )
   }
@@ -390,196 +410,258 @@ export function PlansHubClient() {
   const currentSub = entitlements?.subscription
   const usage = entitlements?.usage
   const ent = entitlements?.entitlements
+  const isStaffBypass = Boolean(entitlements?.isStaffBypass)
 
-  const usageMeters = [
+  const quotaCards = [
     {
-      label: "Daily Exams & Drills",
+      label: "Exams Today",
       used: usage?.examsUsedToday ?? 0,
       limit: ent?.dailyExamLimit ?? null,
+      icon: Timer,
     },
     {
-      label: "AI Tutor Queries",
+      label: "AI Tutor Today",
       used: usage?.aiTutorUsedToday ?? 0,
       limit: ent?.dailyAiTutorLimit ?? null,
+      icon: Bot,
     },
     {
-      label: "Friend Challenge Rooms",
+      label: "Challenges Today",
       used: usage?.challengesCreatedToday ?? 0,
       limit: ent?.maxFriendChallengesPerDay ?? null,
+      icon: Swords,
+    },
+  ]
+
+  const perkPills = [
+    {
+      label: "Premium Bank",
+      enabled: Boolean(ent?.canAccessPremiumQuestionBank),
+    },
+    {
+      label: "Analytics",
+      enabled: Boolean(ent?.canAccessDetailedAnalytics),
+    },
+    {
+      label: "Ad-Free",
+      enabled: Boolean(ent?.adFree),
+    },
+    {
+      label: "Priority Support",
+      enabled: Boolean(ent?.canAccessPrioritySupport),
     },
   ]
 
   return (
-    <div className="flex flex-col gap-8">
-      {/* Current Subscription & Quota Overview */}
+    <div className="flex min-w-0 flex-col gap-6 sm:gap-7">
+      <h1 className="sr-only">Plans & Billing</h1>
+
+      {/* Row 1: Dashboard-Style 4 KPI Cards (Active Plan + 3 Live Daily Quotas) */}
       {entitlements && currentPlan && (
-        <Card className="border-border/70">
-          <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-col gap-1.5">
+        <section
+          aria-label="Subscription status and daily usage"
+          className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+        >
+          {/* Active Plan Metric Card */}
+          <div className="group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.09] p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.15] hover:shadow-lg sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-sm font-medium text-muted-foreground">
+                Active Plan
+              </span>
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary to-primary/80 text-primary-foreground shadow-xs transition-transform duration-300 group-hover:scale-110">
+                <Crown className="size-4" strokeWidth={1.85} aria-hidden="true" />
+              </span>
+            </div>
+            <div className="flex flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
-                <CardTitle className="flex items-center gap-2 text-xl">
-                  <Crown className="size-5 text-primary" aria-hidden="true" />
-                  {currentPlan.name}
-                </CardTitle>
-                <Badge
-                  variant={currentPlan.tier === "FREE" ? "secondary" : "default"}
-                >
-                  {currentPlan.tier}
-                </Badge>
-                {entitlements.isStaffBypass && (
-                  <Badge variant="outline">Staff Full Access</Badge>
-                )}
-                {currentSub?.cancelAtPeriodEnd && (
-                  <Badge variant="destructive">Ends at Period Close</Badge>
-                )}
-              </div>
-              <CardDescription>
-                {currentSub
-                  ? currentSub.currentPeriodEndMs
-                    ? `${BILLING_CYCLE_META[currentSub.billingCycle].label} plan · Active until ${formatDateBn(currentSub.currentPeriodEndMs)} (${currentSub.daysRemaining ?? 0} days left)`
-                    : `${BILLING_CYCLE_META[currentSub.billingCycle].label} access · No expiration`
-                  : "You are on the Starter free plan. Upgrade anytime using bKash, Nagad, Rocket, or a promo voucher."}
-              </CardDescription>
-            </div>
-
-            {currentSub &&
-              currentPlan.tier !== "FREE" &&
-              !currentSub.cancelAtPeriodEnd &&
-              currentSub.currentPeriodEndMs !== null && (
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="outline" size="sm">
-                      Cancel Renewal
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>
-                        Cancel subscription renewal?
-                      </AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Your {currentPlan.name} access will remain active until{" "}
-                        {formatDateBn(currentSub.currentPeriodEndMs)}. After
-                        that, your account will safely return to the Starter
-                        free tier with all progress preserved.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Keep Plan</AlertDialogCancel>
-                      <AlertDialogAction
-                        onClick={() => cancelMutation.mutate()}
-                        disabled={cancelMutation.isPending}
-                      >
-                        {cancelMutation.isPending && (
-                          <Spinner data-icon="inline-start" />
-                        )}
-                        Confirm Cancel
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              )}
-          </CardHeader>
-
-          <CardContent className="flex flex-col gap-5">
-            <div className="grid gap-4 md:grid-cols-3">
-              {usageMeters.map((meter) => {
-                const isUnlimited =
-                  meter.limit === null || entitlements.isStaffBypass
-                const pct =
-                  isUnlimited || !meter.limit
-                    ? 100
-                    : Math.min(100, Math.round((meter.used / meter.limit) * 100))
-
-                return (
-                  <div
-                    key={meter.label}
-                    className="flex flex-col gap-2 rounded-xl border border-border/60 bg-muted/30 p-4"
+                <p className="truncate text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                  {currentPlan.tier === "FREE"
+                    ? "Starter"
+                    : currentPlan.tier === "PRO"
+                      ? "Pro"
+                      : "Ultimate"}
+                </p>
+                {isStaffBypass ? (
+                  <Badge variant="success">Staff</Badge>
+                ) : currentSub?.cancelAtPeriodEnd ? (
+                  <Badge variant="warning">Ending</Badge>
+                ) : (
+                  <Badge
+                    variant={
+                      currentPlan.tier === "FREE" ? "secondary" : "success"
+                    }
                   >
-                    <div className="flex items-center justify-between gap-2 text-sm">
-                      <span className="font-medium text-foreground">
-                        {meter.label}
-                      </span>
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {isUnlimited
-                          ? `${meter.used} used · Unlimited`
-                          : `${meter.used} / ${meter.limit} today`}
-                      </span>
-                    </div>
-                    <Progress value={isUnlimited ? 100 : pct} />
-                  </div>
-                )
-              })}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant={
-                  ent?.canAccessPremiumQuestionBank ? "default" : "secondary"
-                }
-              >
-                {ent?.canAccessPremiumQuestionBank ? "✓ " : "○ "}Premium
-                Question Bank
-              </Badge>
-              <Badge
-                variant={
-                  ent?.canAccessDetailedAnalytics ? "default" : "secondary"
-                }
-              >
-                {ent?.canAccessDetailedAnalytics ? "✓ " : "○ "}Detailed
-                Analytics
-              </Badge>
-              <Badge variant={ent?.adFree ? "default" : "secondary"}>
-                {ent?.adFree ? "✓ " : "○ "}Ad-Free Focus Mode
-              </Badge>
-              <Badge
-                variant={
-                  ent?.canAccessPrioritySupport ? "default" : "secondary"
-                }
-              >
-                {ent?.canAccessPrioritySupport ? "✓ " : "○ "}Priority Support
-              </Badge>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Billing Cycle Switcher & Plan Cards */}
-      <section className="flex flex-col gap-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-lg font-semibold tracking-tight text-foreground">
-              Choose Your Plan
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Pay safely in BDT via bKash, Nagad, Rocket, or promo voucher.
-            </p>
-          </div>
-
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            value={selectedCycle}
-            onValueChange={(val) => {
-              if (val) setSelectedCycle(val as BillingCycle)
-            }}
-            className="self-start sm:self-auto"
-          >
-            {CYCLES.map((cycle) => (
-              <ToggleGroupItem
-                key={cycle}
-                value={cycle}
-                className="px-3 text-xs sm:text-sm"
-              >
-                {BILLING_CYCLE_META[cycle].labelBn}
-                {cycle === "YEARLY" && (
-                  <Badge variant="secondary" className="ml-1.5 text-[10px]">
-                    Save 30%
+                    Active
                   </Badge>
                 )}
-              </ToggleGroupItem>
+              </div>
+              <p className="truncate text-xs text-muted-foreground">
+                {currentSub?.currentPeriodEndMs
+                  ? `${currentSub.daysRemaining ?? 0} days left · ${formatDateShort(currentSub.currentPeriodEndMs)}`
+                  : currentPlan.tier === "FREE"
+                    ? "Free forever"
+                    : "Lifetime access"}
+              </p>
+            </div>
+          </div>
+
+          {/* 3 Daily Quota Metric Cards */}
+          {quotaCards.map(({ label, used, limit, icon: Icon }) => {
+            const unlimited = limit === null || isStaffBypass
+            const pct =
+              unlimited || !limit
+                ? 100
+                : Math.min(100, Math.round((used / limit) * 100))
+            const nearCap = !unlimited && limit > 0 && used >= limit
+
+            return (
+              <div
+                key={label}
+                className={cn(
+                  "group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg sm:p-5",
+                  nearCap
+                    ? "bg-linear-to-br from-card via-card to-warning/[0.08] hover:to-warning/[0.14]"
+                    : "bg-linear-to-br from-card via-card to-primary/[0.045] hover:to-primary/[0.1]"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-medium text-muted-foreground">
+                    {label}
+                  </span>
+                  <span
+                    className={cn(
+                      "flex size-8 shrink-0 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110",
+                      nearCap
+                        ? "bg-warning-subtle text-warning"
+                        : "bg-secondary/80 text-muted-foreground group-hover:bg-primary/14 group-hover:text-primary"
+                    )}
+                  >
+                    <Icon
+                      className="size-4"
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-baseline gap-1.5">
+                    <p className="text-3xl font-semibold tracking-tight text-foreground tabular-nums sm:text-4xl">
+                      {used}
+                    </p>
+                    <span className="text-sm font-medium text-muted-foreground">
+                      {unlimited ? "/ ∞" : `/ ${limit}`}
+                    </span>
+                  </div>
+                  <Progress
+                    value={unlimited ? 100 : pct}
+                    className="h-1.5"
+                  />
+                </div>
+              </div>
+            )
+          })}
+        </section>
+      )}
+
+      {/* Row 2: Sleek Entitlement Strip + Cancel Renewal Action */}
+      {entitlements && currentPlan && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-5 py-3.5 shadow-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            {perkPills.map((perk) => (
+              <Badge
+                key={perk.label}
+                variant={perk.enabled ? "success" : "secondary"}
+                dot={perk.enabled}
+              >
+                {perk.label}
+              </Badge>
             ))}
-          </ToggleGroup>
+          </div>
+
+          {currentSub &&
+            currentPlan.tier !== "FREE" &&
+            !currentSub.cancelAtPeriodEnd &&
+            currentSub.currentPeriodEndMs !== null && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 rounded-full px-3 text-xs text-muted-foreground hover:text-destructive"
+                  >
+                    Cancel renewal
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent className="rounded-3xl">
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>
+                      Cancel subscription renewal?
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Your {currentPlan.name} access remains active until{" "}
+                      {formatDateShort(currentSub.currentPeriodEndMs)}. All
+                      progress and exam scores stay completely safe.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel className="rounded-full">
+                      Keep Plan
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                      className="rounded-full"
+                      onClick={() => cancelMutation.mutate()}
+                      disabled={cancelMutation.isPending}
+                    >
+                      {cancelMutation.isPending && (
+                        <Spinner data-icon="inline-start" />
+                      )}
+                      Confirm Cancel
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
+        </div>
+      )}
+
+      {/* Row 3: Plans Grid with Floating Pill Billing Cycle Switcher */}
+      <section aria-label="Subscription plans" className="flex flex-col gap-5">
+        <div className="flex flex-col items-start justify-between gap-3.5 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              Plans
+            </h2>
+            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-card px-2 text-xs font-semibold text-muted-foreground shadow-xs tabular-nums">
+              {plans.length}
+            </span>
+          </div>
+
+          <div className="max-w-full overflow-x-auto rounded-full bg-card p-1.5 shadow-sm">
+            <ToggleGroup
+              type="single"
+              value={selectedCycle}
+              onValueChange={(val) => {
+                if (val) setSelectedCycle(val as BillingCycle)
+              }}
+              className="gap-1"
+            >
+              {CYCLES.map((cycle) => (
+                <ToggleGroupItem
+                  key={cycle}
+                  value={cycle}
+                  className="h-9 rounded-full border-0 px-3.5 text-xs font-medium data-[state=on]:bg-primary data-[state=on]:text-primary-foreground sm:px-4 sm:text-sm"
+                >
+                  {BILLING_CYCLE_META[cycle].labelBn}
+                  {cycle === "YEARLY" && (
+                    <span className="ml-1.5 rounded-full bg-primary-foreground/15 px-1.5 py-0.5 text-[10px] font-semibold">
+                      -30%
+                    </span>
+                  )}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
         </div>
 
         <div className="grid gap-5 lg:grid-cols-3">
@@ -601,73 +683,82 @@ export function PlansHubClient() {
               <Card
                 key={plan.id}
                 className={cn(
-                  "flex flex-col justify-between transition-shadow",
-                  plan.isPopular && "border-primary shadow-sm ring-1 ring-primary/20"
+                  "flex flex-col justify-between border-0 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1.5 hover:shadow-xl",
+                  plan.isPopular
+                    ? "bg-linear-to-br from-card via-card to-primary/[0.08] ring-2 ring-primary/25"
+                    : "bg-card"
                 )}
               >
                 <CardHeader className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-lg">{plan.name}</CardTitle>
+                    <CardTitle className="text-xl font-semibold tracking-tight">
+                      {plan.name}
+                    </CardTitle>
                     {plan.badgeText && (
-                      <Badge variant={plan.isPopular ? "default" : "secondary"}>
+                      <Badge
+                        variant={plan.isPopular ? "default" : "secondary"}
+                      >
                         {plan.badgeText}
                       </Badge>
                     )}
                   </div>
-                  <CardDescription>{plan.tagline}</CardDescription>
+
+                  <p className="text-sm text-muted-foreground">{plan.tagline}</p>
 
                   <div className="flex items-baseline gap-2 pt-2">
-                    <span className="text-3xl font-bold tracking-tight text-foreground">
+                    <span className="text-4xl font-semibold tracking-tight text-foreground tabular-nums sm:text-5xl">
                       {formatBdtFromPaisa(pricePaisa)}
                     </span>
-                    <span className="text-sm text-muted-foreground">
+                    <span className="text-sm font-medium text-muted-foreground">
                       {plan.tier === "FREE"
                         ? "forever"
                         : BILLING_CYCLE_META[selectedCycle].shortLabel}
                     </span>
                     {savingsPct > 0 && (
-                      <Badge variant="outline" className="ml-auto text-xs">
+                      <Badge variant="success" className="ml-auto">
                         Save {savingsPct}%
                       </Badge>
                     )}
                   </div>
                 </CardHeader>
 
-                <CardContent className="flex flex-1 flex-col gap-4">
-                  <div className="grid grid-cols-1 gap-1.5 rounded-xl border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground">
-                    <span>
-                      • {formatLimitLabel(plan.dailyExamLimit, "Exams")}
+                <CardContent className="flex flex-1 flex-col gap-5">
+                  {/* Compact Quota Pills */}
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-foreground">
+                      {formatLimitLabel(plan.dailyExamLimit, "Exams")}
                     </span>
-                    <span>
-                      • {formatLimitLabel(plan.dailyAiTutorLimit, "AI Tutor queries")}
+                    <span className="rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-foreground">
+                      {formatLimitLabel(plan.dailyAiTutorLimit, "AI Tutor")}
                     </span>
-                    <span>
-                      •{" "}
+                    <span className="rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-foreground">
                       {formatLimitLabel(
                         plan.maxFriendChallengesPerDay,
-                        "Challenges"
+                        "Battles"
                       )}
                     </span>
                   </div>
 
-                  <Separator />
+                  <Separator className="bg-border/50" />
 
-                  <ul className="flex flex-col gap-2.5 text-sm text-foreground">
+                  <ul className="flex flex-1 flex-col gap-3 text-sm text-foreground">
                     {plan.features.map((feature) => (
                       <li key={feature} className="flex items-start gap-2.5">
-                        <Check
-                          className="mt-0.5 size-4 shrink-0 text-primary"
-                          aria-hidden="true"
-                        />
-                        <span>{feature}</span>
+                        <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary">
+                          <Check
+                            className="size-3"
+                            strokeWidth={2.5}
+                            aria-hidden="true"
+                          />
+                        </span>
+                        <span className="leading-snug">{feature}</span>
                       </li>
                     ))}
                   </ul>
-                </CardContent>
 
-                <CardFooter>
                   <Button
-                    className="w-full"
+                    size="lg"
+                    className="mt-2 h-12 w-full rounded-full text-[15px] font-medium"
                     variant={
                       isCurrent && plan.tier === "FREE"
                         ? "secondary"
@@ -689,39 +780,40 @@ export function PlansHubClient() {
                     ) : isCurrent ? (
                       <>
                         <Sparkles data-icon="inline-start" />
-                        Renew / Extend Plan
+                        Renew / Extend
                       </>
                     ) : isHigherTier ? (
                       <>
-                        <Crown data-icon="inline-start" />
                         Upgrade to {plan.name}
+                        <ArrowRight data-icon="inline-end" />
                       </>
                     ) : (
                       <>
-                        <CreditCard data-icon="inline-start" />
                         Select {plan.name}
+                        <ArrowRight data-icon="inline-end" />
                       </>
                     )}
                   </Button>
-                </CardFooter>
+                </CardContent>
               </Card>
             )
           })}
         </div>
       </section>
 
-      {/* Billing & Invoice History */}
-      <Card>
+      {/* Row 4: Clean Billing & Invoice History Card */}
+      <Card className="border-0 shadow-sm">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Receipt className="size-5 text-primary" aria-hidden="true" />
-            Billing & Payment History
+          <CardTitle>
+            <h2>Billing History</h2>
           </CardTitle>
-          <CardDescription>
-            Track MFS verification status, applied promo discounts, and
-            downloadable receipts.
-          </CardDescription>
+          <CardAction>
+            <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-secondary/70 px-2.5 text-xs font-semibold text-muted-foreground tabular-nums">
+              {ordersPagination?.total ?? orders.length}
+            </span>
+          </CardAction>
         </CardHeader>
+
         <CardContent className="flex flex-col gap-4">
           {orders.length === 0 ? (
             <Empty>
@@ -729,22 +821,22 @@ export function PlansHubClient() {
                 <EmptyMedia variant="icon">
                   <FileText />
                 </EmptyMedia>
-                <EmptyTitle>No billing orders yet</EmptyTitle>
+                <EmptyTitle>No invoices yet</EmptyTitle>
                 <EmptyDescription>
-                  Your subscription invoices and bKash/Nagad/Rocket verification
-                  records will appear here.
+                  Your subscription receipts and bKash, Nagad, or Rocket
+                  verification records will show here.
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
             <>
-              <div className="overflow-x-auto rounded-xl border border-border/70">
+              <div className="overflow-x-auto rounded-2xl border border-border/50">
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-secondary/35 hover:bg-secondary/35">
                       <TableHead>Invoice</TableHead>
-                      <TableHead>Plan & Cycle</TableHead>
-                      <TableHead>Method & TrxID</TableHead>
+                      <TableHead>Plan</TableHead>
+                      <TableHead>Payment</TableHead>
                       <TableHead>Amount</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Date</TableHead>
@@ -761,20 +853,20 @@ export function PlansHubClient() {
                           </TableCell>
                           <TableCell>
                             <div className="flex flex-col">
-                              <span className="font-medium">
+                              <span className="font-medium text-foreground">
                                 {order.planName}
                               </span>
                               <span className="text-xs text-muted-foreground">
                                 {BILLING_CYCLE_META[order.billingCycle].label}
                                 {order.couponCode
-                                  ? ` · Promo: ${order.couponCode}`
+                                  ? ` · ${order.couponCode}`
                                   : ""}
                               </span>
                             </div>
                           </TableCell>
                           <TableCell>
                             <div className="flex flex-col">
-                              <span className="text-sm">
+                              <span className="text-sm font-medium">
                                 {PAYMENT_METHOD_LABELS[order.paymentMethod]}
                               </span>
                               {order.transactionId && (
@@ -784,17 +876,17 @@ export function PlansHubClient() {
                               )}
                             </div>
                           </TableCell>
-                          <TableCell className="font-medium">
+                          <TableCell className="font-semibold tabular-nums">
                             {formatBdtFromPaisa(order.finalAmountPaisa)}
                             {order.discountPaisa > 0 && (
-                              <span className="block text-xs text-muted-foreground line-through">
+                              <span className="block text-xs font-normal text-muted-foreground line-through">
                                 {formatBdtFromPaisa(order.subtotalPaisa)}
                               </span>
                             )}
                           </TableCell>
                           <TableCell>
                             <div className="flex flex-col gap-1">
-                              <Badge variant={statusMeta.variant}>
+                              <Badge variant={statusMeta.variant} dot>
                                 {statusMeta.label}
                               </Badge>
                               {order.rejectionReason && (
@@ -804,13 +896,14 @@ export function PlansHubClient() {
                               )}
                             </div>
                           </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
-                            {formatDateBn(order.createdAtMs)}
+                          <TableCell className="text-xs text-muted-foreground tabular-nums">
+                            {formatDateShort(order.createdAtMs)}
                           </TableCell>
                           <TableCell className="text-right">
                             <Button
                               variant="ghost"
                               size="sm"
+                              className="h-8 rounded-full px-3 text-xs"
                               onClick={() => setReceiptOrder(order)}
                             >
                               View
@@ -834,67 +927,71 @@ export function PlansHubClient() {
         </CardContent>
       </Card>
 
-      {/* Secure Bangladeshi Checkout Dialog */}
+      {/* Modern Rounded Checkout Dialog */}
       <Dialog
         open={Boolean(checkoutPlan)}
         onOpenChange={(open) => {
           if (!open) setCheckoutPlan(null)
         }}
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="max-h-[90svh] overflow-y-auto rounded-3xl sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ShieldCheck className="size-5 text-primary" aria-hidden="true" />
-              Checkout · {checkoutPlan?.name}
+            <DialogTitle className="flex items-center gap-2.5 text-xl">
+              <span className="flex size-9 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+                <ShieldCheck className="size-5" aria-hidden="true" />
+              </span>
+              {checkoutPlan?.name}
             </DialogTitle>
             <DialogDescription>
-              {BILLING_CYCLE_META[selectedCycle].label} billing · Price and
-              discounts are verified securely on the server.
+              {BILLING_CYCLE_META[selectedCycle].label} billing · Server-verified
+              pricing
             </DialogDescription>
           </DialogHeader>
 
           {checkoutPlan && (
             <form onSubmit={handleSubmitCheckout} className="flex flex-col gap-5">
-              {/* Order Summary Box */}
-              <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/30 p-4 text-sm">
+              {/* Order Summary */}
+              <div className="flex flex-col gap-2.5 rounded-2xl bg-secondary/40 p-4 text-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">
                     {checkoutPlan.name} (
                     {BILLING_CYCLE_META[selectedCycle].label})
                   </span>
-                  <span className="font-medium">
+                  <span className="font-medium tabular-nums">
                     {formatBdtFromPaisa(checkoutSubtotal)}
                   </span>
                 </div>
                 {checkoutDiscount > 0 && (
-                  <div className="flex items-center justify-between text-primary">
-                    <span>
-                      Promo Discount ({appliedQuote?.coupon?.code})
+                  <div className="flex items-center justify-between text-success">
+                    <span>Promo ({appliedQuote?.coupon?.code})</span>
+                    <span className="font-medium tabular-nums">
+                      -{formatBdtFromPaisa(checkoutDiscount)}
                     </span>
-                    <span>-{formatBdtFromPaisa(checkoutDiscount)}</span>
                   </div>
                 )}
-                <Separator />
+                <Separator className="bg-border/60" />
                 <div className="flex items-center justify-between text-base font-semibold text-foreground">
                   <span>Total Payable</span>
-                  <span>{formatBdtFromPaisa(checkoutFinal)}</span>
+                  <span className="text-lg tabular-nums">
+                    {formatBdtFromPaisa(checkoutFinal)}
+                  </span>
                 </div>
               </div>
 
-              {/* Promo Code Box (Paid Plans Only) */}
+              {/* Promo Code */}
               {checkoutPlan.tier !== "FREE" && (
                 <FieldGroup>
                   <Field data-invalid={Boolean(quoteError)}>
                     <FieldLabel htmlFor="checkout-promo">
-                      Promo / Scholarship Code (Optional)
+                      Promo Code
                     </FieldLabel>
-                    <InputGroup>
+                    <InputGroup className="h-12 rounded-2xl border-border/70 bg-secondary/35">
                       <InputGroupAddon align="inline-start">
                         <Tag />
                       </InputGroupAddon>
                       <InputGroupInput
                         id="checkout-promo"
-                        placeholder="Enter promo code (e.g., WELCOME25)"
+                        placeholder="e.g. WELCOME25"
                         value={couponInput}
                         onChange={(e) =>
                           setCouponInput(e.target.value.toUpperCase())
@@ -905,14 +1002,11 @@ export function PlansHubClient() {
                         <InputGroupButton
                           type="button"
                           variant="secondary"
+                          className="rounded-xl"
                           onClick={handleApplyCoupon}
                           disabled={quoteMutation.isPending}
                         >
-                          {quoteMutation.isPending ? (
-                            <Spinner />
-                          ) : (
-                            "Apply"
-                          )}
+                          {quoteMutation.isPending ? <Spinner /> : "Apply"}
                         </InputGroupButton>
                       </InputGroupAddon>
                     </InputGroup>
@@ -922,7 +1016,7 @@ export function PlansHubClient() {
                       </FieldDescription>
                     )}
                     {appliedQuote?.coupon && (
-                      <FieldDescription className="text-primary">
+                      <FieldDescription className="text-success">
                         Applied: {appliedQuote.coupon.title}
                       </FieldDescription>
                     )}
@@ -930,50 +1024,71 @@ export function PlansHubClient() {
                 </FieldGroup>
               )}
 
-              {/* Payment Instructions & Manual MFS Form */}
+              {/* Payment Method */}
               {isInstantActivation ? (
-                <Alert>
-                  <Sparkles />
-                  <AlertTitle>Instant Activation Ready</AlertTitle>
+                <Alert className="rounded-2xl border-success/30 bg-success-subtle/50">
+                  <Sparkles className="text-success" />
+                  <AlertTitle>Ready for Instant Activation</AlertTitle>
                   <AlertDescription>
-                    Total payable is {formatBdtFromPaisa(0)}. Click below to
-                    activate {checkoutPlan.name} immediately with zero waiting
-                    time.
+                    Total payable is {formatBdtFromPaisa(0)}. Activate{" "}
+                    {checkoutPlan.name} immediately with no waiting time.
                   </AlertDescription>
                 </Alert>
               ) : (
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col gap-2">
                     <span className="text-sm font-medium text-foreground">
-                      Select Bangladeshi MFS Payment Method
+                      Payment Method
                     </span>
-                    <ToggleGroup
-                      type="single"
-                      variant="outline"
-                      value={mfsMethod}
-                      onValueChange={(v) => {
-                        if (v) setMfsMethod(v as "BKASH" | "NAGAD" | "ROCKET")
-                      }}
-                      className="grid grid-cols-3"
-                    >
-                      <ToggleGroupItem value="BKASH">bKash</ToggleGroupItem>
-                      <ToggleGroupItem value="NAGAD">Nagad</ToggleGroupItem>
-                      <ToggleGroupItem value="ROCKET">Rocket</ToggleGroupItem>
-                    </ToggleGroup>
+                    <div className="rounded-2xl bg-secondary/45 p-1.5">
+                      <ToggleGroup
+                        type="single"
+                        value={mfsMethod}
+                        onValueChange={(v) => {
+                          if (v) setMfsMethod(v as "BKASH" | "NAGAD" | "ROCKET")
+                        }}
+                        className="grid w-full grid-cols-3 gap-1"
+                      >
+                        <ToggleGroupItem
+                          value="BKASH"
+                          className="h-10 rounded-xl border-0 font-medium data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+                        >
+                          bKash
+                        </ToggleGroupItem>
+                        <ToggleGroupItem
+                          value="NAGAD"
+                          className="h-10 rounded-xl border-0 font-medium data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+                        >
+                          Nagad
+                        </ToggleGroupItem>
+                        <ToggleGroupItem
+                          value="ROCKET"
+                          className="h-10 rounded-xl border-0 font-medium data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+                        >
+                          Rocket
+                        </ToggleGroupItem>
+                      </ToggleGroup>
+                    </div>
                   </div>
 
                   {activeMfs && (
-                    <Alert>
-                      <Wallet />
-                      <AlertTitle className="flex flex-wrap items-center justify-between gap-2">
-                        <span>
-                          Send {formatBdtFromPaisa(checkoutFinal)} to{" "}
-                          {activeMfs.label} ({activeMfs.accountType})
-                        </span>
+                    <div className="flex flex-col gap-3 rounded-2xl bg-accent/35 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                          <Wallet
+                            className="size-4 text-primary"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            Send {formatBdtFromPaisa(checkoutFinal)} ·{" "}
+                            {activeMfs.label} ({activeMfs.accountType})
+                          </span>
+                        </div>
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="secondary"
                           size="sm"
+                          className="h-8 rounded-full bg-card px-3 font-mono text-xs shadow-xs"
                           onClick={() =>
                             handleCopyNumber(activeMfs.accountNumber)
                           }
@@ -981,62 +1096,59 @@ export function PlansHubClient() {
                           <Copy data-icon="inline-start" />
                           {activeMfs.accountNumber}
                         </Button>
-                      </AlertTitle>
-                      <AlertDescription>
-                        <ol className="mt-2 flex list-decimal flex-col gap-1 pl-4 text-xs">
-                          {activeMfs.steps.map((step) => (
-                            <li key={step}>{step}</li>
-                          ))}
-                        </ol>
-                      </AlertDescription>
-                    </Alert>
+                      </div>
+                      <ol className="flex list-decimal flex-col gap-1 pl-4 text-xs leading-relaxed text-muted-foreground">
+                        {activeMfs.steps.map((step) => (
+                          <li key={step}>{step}</li>
+                        ))}
+                      </ol>
+                    </div>
                   )}
 
                   <FieldGroup>
-                    <Field>
-                      <FieldLabel htmlFor="mfs-sender">
-                        Your {mfsMethod} Mobile Number
-                      </FieldLabel>
-                      <Input
-                        id="mfs-sender"
-                        placeholder="017XXXXXXXX"
-                        value={senderNumber}
-                        onChange={(e) => setSenderNumber(e.target.value)}
-                        required
-                      />
-                      <FieldDescription>
-                        11-digit Bangladeshi mobile number used for Send Money.
-                      </FieldDescription>
-                    </Field>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field>
+                        <FieldLabel htmlFor="mfs-sender">
+                          Your {mfsMethod} Number
+                        </FieldLabel>
+                        <Input
+                          id="mfs-sender"
+                          placeholder="017XXXXXXXX"
+                          value={senderNumber}
+                          onChange={(e) => setSenderNumber(e.target.value)}
+                          className={MODAL_INPUT_CLASS}
+                          required
+                        />
+                      </Field>
 
-                    <Field>
-                      <FieldLabel htmlFor="mfs-trx">
-                        Transaction ID (TrxID)
-                      </FieldLabel>
-                      <Input
-                        id="mfs-trx"
-                        placeholder="e.g., BKS8H2K9PQ"
-                        value={transactionId}
-                        onChange={(e) =>
-                          setTransactionId(e.target.value.toUpperCase())
-                        }
-                        required
-                      />
-                      <FieldDescription>
-                        Each TrxID can only be verified once for security.
-                      </FieldDescription>
-                    </Field>
+                      <Field>
+                        <FieldLabel htmlFor="mfs-trx">
+                          Transaction ID (TrxID)
+                        </FieldLabel>
+                        <Input
+                          id="mfs-trx"
+                          placeholder="BKS8H2K9PQ"
+                          value={transactionId}
+                          onChange={(e) =>
+                            setTransactionId(e.target.value.toUpperCase())
+                          }
+                          className={cn(MODAL_INPUT_CLASS, "font-mono")}
+                          required
+                        />
+                      </Field>
+                    </div>
 
                     <Field>
                       <FieldLabel htmlFor="mfs-note">
-                        Reference / Note (Optional)
+                        Note (Optional)
                       </FieldLabel>
                       <Textarea
                         id="mfs-note"
                         rows={2}
-                        placeholder="Any extra note for the billing verification team"
+                        placeholder="Optional reference for verification"
                         value={paymentNote}
                         onChange={(e) => setPaymentNote(e.target.value)}
+                        className={MODAL_TEXTAREA_CLASS}
                       />
                     </Field>
                   </FieldGroup>
@@ -1044,27 +1156,32 @@ export function PlansHubClient() {
               )}
 
               {checkoutError && (
-                <Alert variant="destructive">
+                <Alert variant="destructive" className="rounded-2xl">
                   <AlertTitle>Checkout Error</AlertTitle>
                   <AlertDescription>{checkoutError}</AlertDescription>
                 </Alert>
               )}
 
-              <DialogFooter>
+              <DialogFooter className="gap-2 pt-2">
                 <Button
                   type="button"
                   variant="outline"
+                  className="h-11 rounded-full px-6"
                   onClick={() => setCheckoutPlan(null)}
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={checkoutMutation.isPending}>
+                <Button
+                  type="submit"
+                  className="h-11 rounded-full px-6"
+                  disabled={checkoutMutation.isPending}
+                >
                   {checkoutMutation.isPending && (
                     <Spinner data-icon="inline-start" />
                   )}
                   {isInstantActivation
                     ? `Activate ${checkoutPlan.name}`
-                    : `Submit ${mfsMethod} Payment (${formatBdtFromPaisa(checkoutFinal)})`}
+                    : `Submit Payment (${formatBdtFromPaisa(checkoutFinal)})`}
                 </Button>
               </DialogFooter>
             </form>
@@ -1072,53 +1189,58 @@ export function PlansHubClient() {
         </DialogContent>
       </Dialog>
 
-      {/* Invoice Receipt Dialog */}
+      {/* Clean Invoice Receipt Dialog */}
       <Dialog
         open={Boolean(receiptOrder)}
         onOpenChange={(open) => {
           if (!open) setReceiptOrder(null)
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="rounded-3xl sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Receipt className="size-5 text-primary" aria-hidden="true" />
+            <DialogTitle className="flex items-center gap-2.5 text-lg">
+              <span className="flex size-9 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+                <Receipt className="size-4" aria-hidden="true" />
+              </span>
               Invoice Receipt
             </DialogTitle>
             <DialogDescription>
-              Official Vittimul MCQ billing record
+              Vittimul MCQ · Official Payment Record
             </DialogDescription>
           </DialogHeader>
 
           {receiptOrder && (
-            <div className="flex flex-col gap-3 rounded-xl border border-border/70 p-4 text-sm">
+            <div className="flex flex-col gap-3 rounded-2xl bg-secondary/35 p-5 text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Invoice #</span>
+                <span className="text-muted-foreground">Invoice</span>
                 <span className="font-mono font-semibold">
                   {receiptOrder.invoiceNumber}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Status</span>
-                <Badge variant={ORDER_STATUS_LABELS[receiptOrder.status].variant}>
+                <Badge
+                  variant={ORDER_STATUS_LABELS[receiptOrder.status].variant}
+                  dot
+                >
                   {ORDER_STATUS_LABELS[receiptOrder.status].label}
                 </Badge>
               </div>
-              <Separator />
+              <Separator className="bg-border/60" />
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Plan</span>
                 <span className="font-medium">
-                  {receiptOrder.planName} (
-                  {BILLING_CYCLE_META[receiptOrder.billingCycle].label})
+                  {receiptOrder.planName} ·{" "}
+                  {BILLING_CYCLE_META[receiptOrder.billingCycle].label}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Payment Method</span>
+                <span className="text-muted-foreground">Method</span>
                 <span>{PAYMENT_METHOD_LABELS[receiptOrder.paymentMethod]}</span>
               </div>
               {receiptOrder.senderNumber && (
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Sender Number</span>
+                  <span className="text-muted-foreground">Sender</span>
                   <span className="font-mono">{receiptOrder.senderNumber}</span>
                 </div>
               )}
@@ -1130,38 +1252,51 @@ export function PlansHubClient() {
                   </span>
                 </div>
               )}
-              <Separator />
+              <Separator className="bg-border/60" />
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Subtotal</span>
-                <span>{formatBdtFromPaisa(receiptOrder.subtotalPaisa)}</span>
+                <span className="tabular-nums">
+                  {formatBdtFromPaisa(receiptOrder.subtotalPaisa)}
+                </span>
               </div>
               {receiptOrder.discountPaisa > 0 && (
-                <div className="flex items-center justify-between text-primary">
+                <div className="flex items-center justify-between text-success">
                   <span>Discount ({receiptOrder.couponCode ?? "Promo"})</span>
-                  <span>-{formatBdtFromPaisa(receiptOrder.discountPaisa)}</span>
+                  <span className="tabular-nums">
+                    -{formatBdtFromPaisa(receiptOrder.discountPaisa)}
+                  </span>
                 </div>
               )}
-              <div className="flex items-center justify-between text-base font-semibold">
-                <span>Total Paid</span>
-                <span>{formatBdtFromPaisa(receiptOrder.finalAmountPaisa)}</span>
+              <div className="flex items-center justify-between text-base font-semibold text-foreground">
+                <span>Total</span>
+                <span className="tabular-nums">
+                  {formatBdtFromPaisa(receiptOrder.finalAmountPaisa)}
+                </span>
               </div>
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Date</span>
-                <span>{formatDateBn(receiptOrder.createdAtMs)}</span>
+                <span className="tabular-nums">
+                  {formatDateShort(receiptOrder.createdAtMs)}
+                </span>
               </div>
             </div>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="gap-2">
             <Button
               type="button"
               variant="outline"
+              className="h-10 rounded-full px-5"
               onClick={() => window.print()}
             >
               <Printer data-icon="inline-start" />
-              Print Receipt
+              Print
             </Button>
-            <Button type="button" onClick={() => setReceiptOrder(null)}>
+            <Button
+              type="button"
+              className="h-10 rounded-full px-5"
+              onClick={() => setReceiptOrder(null)}
+            >
               Done
             </Button>
           </DialogFooter>

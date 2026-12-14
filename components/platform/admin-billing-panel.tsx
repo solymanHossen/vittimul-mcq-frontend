@@ -30,11 +30,10 @@ import type {
   PromoCouponDto,
   SubscriptionPlanDto,
 } from "@/types/plans"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { StatCard } from "@/components/ui/stat-card"
-import { SearchInput } from "@/components/ui/search-input"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
@@ -43,8 +42,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   Card,
+  CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -74,12 +73,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -105,11 +99,12 @@ import {
   Gift,
   Pencil,
   Plus,
-  Receipt,
   RotateCcw,
+  Search,
   Tag,
   TrendingUp,
   Users,
+  X,
   XCircle,
 } from "lucide-react"
 
@@ -123,6 +118,13 @@ interface AdminPaymentsResponse {
   orders: PaymentOrderDto[]
   pagination: PaginationMeta
 }
+
+const MODAL_INPUT_CLASS =
+  "h-12 rounded-2xl border-border/70 bg-secondary/35 px-4 text-[15px] shadow-none focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:shadow-none"
+const MODAL_SELECT_CLASS =
+  "h-12 w-full rounded-2xl border-border/70 bg-secondary/35 px-4 text-sm data-[size=default]:h-12"
+const MODAL_TEXTAREA_CLASS =
+  "rounded-2xl border-border/70 bg-secondary/35 px-4 py-3 text-[15px] shadow-none focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15"
 
 function formatDateShort(ms: number | null): string {
   if (!ms) return "—"
@@ -278,7 +280,7 @@ export function AdminBillingPanel() {
       invalidateBilling()
       toast.success(
         vars.decision === "APPROVE"
-          ? "Payment approved and user subscription activated!"
+          ? "Payment approved and subscription activated!"
           : vars.decision === "REJECT"
             ? "Payment order rejected."
             : "Payment refunded and subscription revoked."
@@ -286,7 +288,7 @@ export function AdminBillingPanel() {
     },
     onError: (err) => {
       toast.error(
-        err instanceof ApiError ? err.message : "Could not update payment order."
+        err instanceof ApiError ? err.message : "Could not update order."
       )
     },
   })
@@ -517,139 +519,219 @@ export function AdminBillingPanel() {
 
   if (plansError instanceof ApiError && plansError.statusCode === 403) {
     return (
-      <Alert>
+      <Alert className="rounded-3xl border-0 bg-card shadow-sm">
         <CreditCard />
         <AlertTitle>Administrator Access Required</AlertTitle>
         <AlertDescription>
           Subscription plans, promo codes, and MFS payment approvals are
-          restricted to Administrator and Super Administrator accounts.
+          restricted to Administrator accounts.
         </AlertDescription>
       </Alert>
     )
   }
 
+  const kpiCards = [
+    {
+      label: "Paid Subscribers",
+      value: (overview?.activePaidSubscribers ?? 0).toLocaleString(),
+      icon: Users,
+      tone: "primary" as const,
+    },
+    {
+      label: "Verified Revenue",
+      value: formatBdtFromPaisa(overview?.totalRevenuePaisa ?? 0),
+      icon: TrendingUp,
+      tone: "success" as const,
+    },
+    {
+      label: "Pending MFS",
+      value: (overview?.pendingReviewOrders ?? 0).toLocaleString(),
+      icon: Clock,
+      tone:
+        (overview?.pendingReviewOrders ?? 0) > 0
+          ? ("warning" as const)
+          : ("primary" as const),
+    },
+    {
+      label: "Active Coupons",
+      value: (overview?.activeCouponsCount ?? 0).toLocaleString(),
+      icon: Tag,
+      tone: "primary" as const,
+    },
+  ]
+
   return (
-    <div className="flex flex-col gap-6">
-      {/* KPI Stat Cards */}
+    <div className="flex min-w-0 flex-col gap-6">
+      {/* Row 1: Dashboard-Style 4 KPI Cards */}
       {plansLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Skeleton className="h-28 rounded-2xl" />
-          <Skeleton className="h-28 rounded-2xl" />
-          <Skeleton className="h-28 rounded-2xl" />
-          <Skeleton className="h-28 rounded-2xl" />
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-32 rounded-2xl" />
+          ))}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            label="Active Paid Subscribers"
-            value={overview?.activePaidSubscribers ?? 0}
-            icon={<Users className="size-4" aria-hidden="true" />}
-          />
-          <StatCard
-            label="Total Verified Revenue"
-            value={formatBdtFromPaisa(overview?.totalRevenuePaisa ?? 0)}
-            icon={<TrendingUp className="size-4" aria-hidden="true" />}
-          />
-          <StatCard
-            label="Pending MFS Reviews"
-            value={overview?.pendingReviewOrders ?? 0}
-            icon={<Clock className="size-4" aria-hidden="true" />}
-          />
-          <StatCard
-            label="Active Promo Coupons"
-            value={overview?.activeCouponsCount ?? 0}
-            icon={<Tag className="size-4" aria-hidden="true" />}
-          />
-        </div>
+        <section
+          aria-label="Billing metrics"
+          className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+        >
+          {kpiCards.map(({ label, value, icon: Icon, tone }) => (
+            <div
+              key={label}
+              className={cn(
+                "group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg sm:p-5",
+                tone === "warning"
+                  ? "bg-linear-to-br from-card via-card to-warning/[0.08] hover:to-warning/[0.15]"
+                  : tone === "success"
+                    ? "bg-linear-to-br from-card via-card to-success/[0.06] hover:to-success/[0.12]"
+                    : "bg-linear-to-br from-card via-card to-primary/[0.045] hover:to-primary/[0.1]"
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-sm font-medium text-muted-foreground">
+                  {label}
+                </span>
+                <span
+                  className={cn(
+                    "flex size-8 shrink-0 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110",
+                    tone === "warning"
+                      ? "bg-warning-subtle text-warning"
+                      : tone === "success"
+                        ? "bg-success-subtle text-success"
+                        : "bg-secondary/80 text-muted-foreground group-hover:bg-primary/14 group-hover:text-primary"
+                  )}
+                >
+                  <Icon
+                    className="size-4"
+                    strokeWidth={1.85}
+                    aria-hidden="true"
+                  />
+                </span>
+              </div>
+              <p className="text-3xl font-semibold tracking-tight text-foreground tabular-nums sm:text-4xl">
+                {value}
+              </p>
+            </div>
+          ))}
+        </section>
       )}
 
-      {/* Main Billing Tabs */}
+      {/* Row 2: Floating Pill Sub-Tabs */}
       <Tabs defaultValue="orders" className="flex flex-col gap-5">
-        <TabsList className="w-fit">
-          <TabsTrigger value="orders">
-            Payment Orders
-            {(overview?.pendingReviewOrders ?? 0) > 0 && (
-              <Badge variant="destructive" className="ml-1.5 text-[10px]">
-                {overview?.pendingReviewOrders}
-              </Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="plans">Plans & Quotas ({plans.length})</TabsTrigger>
-          <TabsTrigger value="coupons">
-            Promo Coupons ({coupons.length})
-          </TabsTrigger>
-          <TabsTrigger value="grant">Direct Grant</TabsTrigger>
-        </TabsList>
+        <div className="max-w-full overflow-x-auto pb-1">
+          <TabsList className="h-auto w-fit gap-1 rounded-full bg-card p-1.5 shadow-sm group-data-horizontal/tabs:h-auto">
+            <TabsTrigger
+              value="orders"
+              className="h-9 flex-none gap-2 rounded-full px-4 text-sm"
+            >
+              Orders
+              {(overview?.pendingReviewOrders ?? 0) > 0 && (
+                <Badge variant="warning" className="px-2 py-0 text-[11px]">
+                  {overview?.pendingReviewOrders}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger
+              value="plans"
+              className="h-9 flex-none rounded-full px-4 text-sm"
+            >
+              Plans ({plans.length})
+            </TabsTrigger>
+            <TabsTrigger
+              value="coupons"
+              className="h-9 flex-none rounded-full px-4 text-sm"
+            >
+              Coupons ({coupons.length})
+            </TabsTrigger>
+            <TabsTrigger
+              value="grant"
+              className="h-9 flex-none rounded-full px-4 text-sm"
+            >
+              Direct Grant
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
-        {/* 1. PAYMENT ORDERS & MFS VERIFICATION */}
-        <TabsContent value="orders" className="flex flex-col gap-4">
-          <Card>
-            <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-col gap-1">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Receipt className="size-4 text-primary" aria-hidden="true" />
-                  Payment Orders & MFS Verification Queue
-                </CardTitle>
-                <CardDescription>
-                  Verify bKash, Nagad, and Rocket TrxIDs to atomically activate
-                  student subscriptions.
-                </CardDescription>
-              </div>
-              <SearchInput
-                value={paymentSearch}
-                onChange={(e) => setPaymentSearch(e.target.value)}
-                placeholder="Search invoice, TrxID, phone, email..."
-                className="w-full sm:w-72"
-              />
-            </CardHeader>
-
-            <CardContent className="flex flex-col gap-4">
+        {/* 1. PAYMENT ORDERS */}
+        <TabsContent value="orders" className="flex flex-col gap-5">
+          <div className="flex flex-col items-start justify-between gap-3.5 sm:flex-row sm:items-center">
+            <div className="max-w-full overflow-x-auto rounded-full bg-card p-1.5 shadow-sm">
               <ToggleGroup
                 type="single"
-                variant="outline"
                 value={statusFilter}
                 onValueChange={(v) => {
                   if (v) setStatusFilter(v)
                 }}
-                className="flex flex-wrap justify-start"
+                className="gap-1"
               >
-                <ToggleGroupItem value="ALL">All</ToggleGroupItem>
-                <ToggleGroupItem value="UNDER_REVIEW">
-                  Under Review
-                </ToggleGroupItem>
-                <ToggleGroupItem value="PAID">Paid</ToggleGroupItem>
-                <ToggleGroupItem value="REJECTED">Rejected</ToggleGroupItem>
-                <ToggleGroupItem value="REFUNDED">Refunded</ToggleGroupItem>
+                {[
+                  { value: "ALL", label: "All" },
+                  { value: "UNDER_REVIEW", label: "Under Review" },
+                  { value: "PAID", label: "Paid" },
+                  { value: "REJECTED", label: "Rejected" },
+                  { value: "REFUNDED", label: "Refunded" },
+                ].map((item) => (
+                  <ToggleGroupItem
+                    key={item.value}
+                    value={item.value}
+                    className="h-8 rounded-full border-0 px-3.5 text-xs font-medium data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                  >
+                    {item.label}
+                  </ToggleGroupItem>
+                ))}
               </ToggleGroup>
+            </div>
 
+            <div className="relative w-full sm:w-80">
+              <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={paymentSearch}
+                onChange={(e) => setPaymentSearch(e.target.value)}
+                placeholder="Search invoice, TrxID, email..."
+                aria-label="Search payment orders"
+                className="h-11 rounded-full border-0 bg-card pr-10 pl-11 shadow-sm transition-shadow focus-visible:shadow-md"
+              />
+              {paymentSearch && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setPaymentSearch("")}
+                  className="absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <Card className="border-0 shadow-sm">
+            <CardContent className="flex flex-col gap-4">
               {paymentsLoading ? (
-                <Skeleton className="h-56 w-full rounded-xl" />
+                <Skeleton className="h-56 w-full rounded-2xl" />
               ) : orders.length === 0 ? (
                 <Empty>
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <CreditCard />
                     </EmptyMedia>
-                    <EmptyTitle>No matching payment orders</EmptyTitle>
+                    <EmptyTitle>No payment orders</EmptyTitle>
                     <EmptyDescription>
-                      Adjust your status filter or search term to inspect other
-                      billing records.
+                      Try clearing your filter or search query.
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
               ) : (
                 <>
-                  <div className="overflow-x-auto rounded-xl border border-border/70">
+                  <div className="overflow-x-auto rounded-2xl border border-border/50">
                     <Table>
                       <TableHeader>
-                        <TableRow>
-                          <TableHead>Invoice & Date</TableHead>
+                        <TableRow className="bg-secondary/35 hover:bg-secondary/35">
+                          <TableHead>Invoice</TableHead>
                           <TableHead>Student</TableHead>
-                          <TableHead>Plan & Cycle</TableHead>
+                          <TableHead>Plan</TableHead>
                           <TableHead>MFS / TrxID</TableHead>
                           <TableHead>Amount</TableHead>
                           <TableHead>Status</TableHead>
-                          <TableHead className="text-right">Actions</TableHead>
+                          <TableHead className="text-right">Action</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -666,7 +748,7 @@ export function AdminBillingPanel() {
                                   <span className="font-mono text-xs font-medium">
                                     {order.invoiceNumber}
                                   </span>
-                                  <span className="text-xs text-muted-foreground">
+                                  <span className="text-xs text-muted-foreground tabular-nums">
                                     {formatDateShort(order.createdAtMs)}
                                   </span>
                                 </div>
@@ -711,11 +793,13 @@ export function AdminBillingPanel() {
                                   )}
                                 </div>
                               </TableCell>
-                              <TableCell className="font-medium">
+                              <TableCell className="font-semibold tabular-nums">
                                 {formatBdtFromPaisa(order.finalAmountPaisa)}
                               </TableCell>
                               <TableCell>
-                                <Badge variant={meta.variant}>{meta.label}</Badge>
+                                <Badge variant={meta.variant} dot>
+                                  {meta.label}
+                                </Badge>
                               </TableCell>
                               <TableCell className="text-right">
                                 <div className="flex items-center justify-end gap-1.5">
@@ -723,6 +807,7 @@ export function AdminBillingPanel() {
                                     <>
                                       <Button
                                         size="sm"
+                                        className="h-8 rounded-full px-3.5 text-xs"
                                         onClick={() => setApproveTarget(order)}
                                       >
                                         <CheckCircle2 data-icon="inline-start" />
@@ -731,6 +816,7 @@ export function AdminBillingPanel() {
                                       <Button
                                         size="sm"
                                         variant="outline"
+                                        className="h-8 rounded-full px-3.5 text-xs"
                                         onClick={() => {
                                           setRejectReason("")
                                           setRejectTarget({
@@ -748,6 +834,7 @@ export function AdminBillingPanel() {
                                     <Button
                                       size="sm"
                                       variant="ghost"
+                                      className="h-8 rounded-full px-3 text-xs text-muted-foreground hover:text-destructive"
                                       onClick={() => {
                                         setRejectReason("")
                                         setRejectTarget({
@@ -781,26 +868,34 @@ export function AdminBillingPanel() {
           </Card>
         </TabsContent>
 
-        {/* 2. PLANS & ENTITLEMENTS */}
-        <TabsContent value="plans" className="flex flex-col gap-4">
+        {/* 2. PLANS & QUOTAS */}
+        <TabsContent value="plans" className="flex flex-col gap-5">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              Configure BDT pricing, daily usage quotas, and feature flags for
-              every tier.
-            </p>
-            <Button onClick={openNewPlan}>
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
+              Subscription Tiers
+            </h2>
+            <Button className="h-10 rounded-full px-5" onClick={openNewPlan}>
               <Plus data-icon="inline-start" />
               New Plan
             </Button>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid gap-5 lg:grid-cols-3">
             {plans.map((plan) => (
-              <Card key={plan.id} className="flex flex-col justify-between">
-                <CardHeader className="flex flex-col gap-2">
+              <Card
+                key={plan.id}
+                className={cn(
+                  "flex flex-col justify-between border-0 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg",
+                  plan.isPopular &&
+                    "bg-linear-to-br from-card via-card to-primary/[0.07]"
+                )}
+              >
+                <CardHeader className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Crown className="size-4 text-primary" aria-hidden="true" />
+                    <CardTitle className="flex items-center gap-2 text-lg font-semibold">
+                      <span className="flex size-8 items-center justify-center rounded-xl bg-primary/12 text-primary">
+                        <Crown className="size-4" aria-hidden="true" />
+                      </span>
                       {plan.name}
                     </CardTitle>
                     <Switch
@@ -817,63 +912,59 @@ export function AdminBillingPanel() {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge variant="secondary">{plan.code}</Badge>
                     <Badge variant="outline">{plan.tier}</Badge>
-                    <Badge variant="outline">
+                    <Badge variant="success">
                       {plan.activeSubscriberCount ?? 0} active
                     </Badge>
                   </div>
-                  <CardDescription>{plan.tagline}</CardDescription>
                 </CardHeader>
 
-                <CardContent className="flex flex-col gap-3 text-sm">
-                  <div className="grid grid-cols-2 gap-2 rounded-xl border border-border/60 bg-muted/30 p-3 text-xs">
+                <CardContent className="flex flex-col gap-4">
+                  <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-secondary/45 p-3.5 text-xs">
                     <div>
-                      Monthly:{" "}
-                      <strong className="text-foreground">
+                      <span className="text-muted-foreground">Monthly</span>
+                      <p className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
                         {formatBdtFromPaisa(plan.monthlyPricePaisa)}
-                      </strong>
+                      </p>
                     </div>
                     <div>
-                      Quarterly:{" "}
-                      <strong className="text-foreground">
+                      <span className="text-muted-foreground">Quarterly</span>
+                      <p className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
                         {formatBdtFromPaisa(plan.quarterlyPricePaisa)}
-                      </strong>
+                      </p>
                     </div>
                     <div>
-                      Yearly:{" "}
-                      <strong className="text-foreground">
+                      <span className="text-muted-foreground">Yearly</span>
+                      <p className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
                         {formatBdtFromPaisa(plan.yearlyPricePaisa)}
-                      </strong>
+                      </p>
                     </div>
                     <div>
-                      Lifetime:{" "}
-                      <strong className="text-foreground">
+                      <span className="text-muted-foreground">Lifetime</span>
+                      <p className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
                         {formatBdtFromPaisa(plan.lifetimePricePaisa)}
-                      </strong>
+                      </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    <span>• {formatLimitLabel(plan.dailyExamLimit, "Exams")}</span>
-                    <span>
-                      • {formatLimitLabel(plan.dailyAiTutorLimit, "AI Tutor")}
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="rounded-full bg-secondary/70 px-2.5 py-1 text-xs font-medium">
+                      {formatLimitLabel(plan.dailyExamLimit, "Exams")}
                     </span>
-                    <span>
-                      •{" "}
-                      {formatLimitLabel(
-                        plan.maxFriendChallengesPerDay,
-                        "Challenges"
-                      )}
+                    <span className="rounded-full bg-secondary/70 px-2.5 py-1 text-xs font-medium">
+                      {formatLimitLabel(plan.dailyAiTutorLimit, "AI")}
+                    </span>
+                    <span className="rounded-full bg-secondary/70 px-2.5 py-1 text-xs font-medium">
+                      {formatLimitLabel(plan.maxFriendChallengesPerDay, "Rooms")}
                     </span>
                   </div>
 
                   <Button
                     variant="outline"
-                    size="sm"
-                    className="mt-2 w-full"
+                    className="h-10 w-full rounded-full"
                     onClick={() => openEditPlan(plan)}
                   >
                     <Pencil data-icon="inline-start" />
-                    Edit Pricing & Quotas
+                    Edit Plan
                   </Button>
                 </CardContent>
               </Card>
@@ -882,32 +973,29 @@ export function AdminBillingPanel() {
         </TabsContent>
 
         {/* 3. PROMO COUPONS */}
-        <TabsContent value="coupons" className="flex flex-col gap-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-3">
-              <div className="flex flex-col gap-1">
-                <CardTitle className="text-base">
-                  Promo Codes & Scholarship Vouchers
-                </CardTitle>
-                <CardDescription>
-                  Create percentage or fixed-Taka discounts with atomic
-                  redemption caps.
-                </CardDescription>
-              </div>
-              <Button onClick={() => setCouponOpen(true)}>
-                <Plus data-icon="inline-start" />
-                New Coupon
-              </Button>
+        <TabsContent value="coupons">
+          <Card className="border-0 shadow-sm">
+            <CardHeader>
+              <CardTitle>Promo Coupons</CardTitle>
+              <CardAction>
+                <Button
+                  className="h-10 rounded-full px-5"
+                  onClick={() => setCouponOpen(true)}
+                >
+                  <Plus data-icon="inline-start" />
+                  New Coupon
+                </Button>
+              </CardAction>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto rounded-xl border border-border/70">
+              <div className="overflow-x-auto rounded-2xl border border-border/50">
                 <Table>
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="bg-secondary/35 hover:bg-secondary/35">
                       <TableHead>Code</TableHead>
                       <TableHead>Title</TableHead>
                       <TableHead>Discount</TableHead>
-                      <TableHead>Usage</TableHead>
+                      <TableHead>Redemptions</TableHead>
                       <TableHead>Expires</TableHead>
                       <TableHead className="text-right">Active</TableHead>
                     </TableRow>
@@ -919,24 +1007,24 @@ export function AdminBillingPanel() {
                           {c.code}
                         </TableCell>
                         <TableCell>{c.title}</TableCell>
-                        <TableCell>
+                        <TableCell className="font-medium tabular-nums">
                           {c.discountType === "PERCENT"
                             ? `${c.discountValue}%`
                             : formatBdtFromPaisa(c.discountValue)}
                           {c.minOrderPaisa > 0 && (
-                            <span className="block text-xs text-muted-foreground">
+                            <span className="block text-xs font-normal text-muted-foreground">
                               Min {formatBdtFromPaisa(c.minOrderPaisa)}
                             </span>
                           )}
                         </TableCell>
-                        <TableCell className="text-sm">
+                        <TableCell className="text-sm tabular-nums">
                           {c.redeemedCount} /{" "}
                           {c.maxRedemptions === null ? "∞" : c.maxRedemptions}
                           <span className="block text-xs text-muted-foreground">
                             Max {c.maxPerUser}/user
                           </span>
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
+                        <TableCell className="text-xs text-muted-foreground tabular-nums">
                           {formatDateShort(c.expiresAtMs)}
                         </TableCell>
                         <TableCell className="text-right">
@@ -960,19 +1048,16 @@ export function AdminBillingPanel() {
           </Card>
         </TabsContent>
 
-        {/* 4. DIRECT SUBSCRIPTION GRANT */}
+        {/* 4. DIRECT GRANT */}
         <TabsContent value="grant">
-          <Card className="max-w-xl">
+          <Card className="max-w-xl border-0 shadow-sm">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Gift className="size-4 text-primary" aria-hidden="true" />
-                Grant Plan Directly to Student
+              <CardTitle className="flex items-center gap-2.5">
+                <span className="flex size-9 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+                  <Gift className="size-4" aria-hidden="true" />
+                </span>
+                Grant Subscription
               </CardTitle>
-              <CardDescription>
-                Assign Pro or Ultimate access directly for scholarships, support
-                resolutions, or VIP testing. Every grant is recorded in the
-                immutable audit log.
-              </CardDescription>
             </CardHeader>
             <CardContent>
               <form
@@ -996,76 +1081,79 @@ export function AdminBillingPanel() {
                           userEmail: e.target.value,
                         }))
                       }
+                      className={MODAL_INPUT_CLASS}
                       required
                     />
                   </Field>
 
-                  <Field>
-                    <FieldLabel htmlFor="grant-plan">Target Plan</FieldLabel>
-                    <Select
-                      value={grantForm.planId}
-                      onValueChange={(v) =>
-                        setGrantForm((prev) => ({ ...prev, planId: v }))
-                      }
-                    >
-                      <SelectTrigger id="grant-plan">
-                        <SelectValue placeholder="Choose a plan" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {plans.map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                              {p.name} ({p.tier})
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel htmlFor="grant-plan">Plan</FieldLabel>
+                      <Select
+                        value={grantForm.planId}
+                        onValueChange={(v) =>
+                          setGrantForm((prev) => ({ ...prev, planId: v }))
+                        }
+                      >
+                        <SelectTrigger
+                          id="grant-plan"
+                          className={MODAL_SELECT_CLASS}
+                        >
+                          <SelectValue placeholder="Select plan" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {plans.map((p) => (
+                              <SelectItem key={p.id} value={p.id}>
+                                {p.name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+
+                    <Field>
+                      <FieldLabel htmlFor="grant-cycle">Duration</FieldLabel>
+                      <Select
+                        value={grantForm.billingCycle}
+                        onValueChange={(v) =>
+                          setGrantForm((prev) => ({
+                            ...prev,
+                            billingCycle: v as BillingCycle,
+                          }))
+                        }
+                      >
+                        <SelectTrigger
+                          id="grant-cycle"
+                          className={MODAL_SELECT_CLASS}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="MONTHLY">
+                              Monthly (30d)
                             </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                            <SelectItem value="QUARTERLY">
+                              Quarterly (90d)
+                            </SelectItem>
+                            <SelectItem value="YEARLY">
+                              Yearly (365d)
+                            </SelectItem>
+                            <SelectItem value="LIFETIME">Lifetime</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  </div>
 
                   <Field>
-                    <FieldLabel htmlFor="grant-cycle">
-                      Duration / Billing Cycle
-                    </FieldLabel>
-                    <Select
-                      value={grantForm.billingCycle}
-                      onValueChange={(v) =>
-                        setGrantForm((prev) => ({
-                          ...prev,
-                          billingCycle: v as BillingCycle,
-                        }))
-                      }
-                    >
-                      <SelectTrigger id="grant-cycle">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="MONTHLY">
-                            Monthly (30 days)
-                          </SelectItem>
-                          <SelectItem value="QUARTERLY">
-                            Quarterly (90 days)
-                          </SelectItem>
-                          <SelectItem value="YEARLY">
-                            Yearly (365 days)
-                          </SelectItem>
-                          <SelectItem value="LIFETIME">
-                            Lifetime (No Expiry)
-                          </SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="grant-notes">
-                      Audit Reason / Note
-                    </FieldLabel>
+                    <FieldLabel htmlFor="grant-notes">Audit Note</FieldLabel>
                     <Textarea
                       id="grant-notes"
                       rows={2}
-                      placeholder="e.g., BCS Top Scorer scholarship award"
+                      placeholder="e.g. Scholarship or support grant"
                       value={grantForm.notes}
                       onChange={(e) =>
                         setGrantForm((prev) => ({
@@ -1073,12 +1161,14 @@ export function AdminBillingPanel() {
                           notes: e.target.value,
                         }))
                       }
+                      className={MODAL_TEXTAREA_CLASS}
                     />
                   </Field>
                 </FieldGroup>
 
                 <Button
                   type="submit"
+                  className="h-11 rounded-full px-6"
                   disabled={
                     grantMutation.isPending ||
                     !grantForm.userEmail.trim() ||
@@ -1088,7 +1178,7 @@ export function AdminBillingPanel() {
                   {grantMutation.isPending && (
                     <Spinner data-icon="inline-start" />
                   )}
-                  Grant Subscription Now
+                  Grant Plan Now
                 </Button>
               </form>
             </CardContent>
@@ -1096,18 +1186,18 @@ export function AdminBillingPanel() {
         </TabsContent>
       </Tabs>
 
-      {/* Approve Confirmation AlertDialog */}
+      {/* Approve Confirmation */}
       <AlertDialog
         open={Boolean(approveTarget)}
         onOpenChange={(open) => {
           if (!open) setApproveTarget(null)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-3xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>Approve MFS Payment & Activate?</AlertDialogTitle>
+            <AlertDialogTitle>Approve MFS Payment?</AlertDialogTitle>
             <AlertDialogDescription>
-              Confirm that you received{" "}
+              Confirm{" "}
               <strong>
                 {formatBdtFromPaisa(approveTarget?.finalAmountPaisa ?? 0)}
               </strong>{" "}
@@ -1118,14 +1208,16 @@ export function AdminBillingPanel() {
                   : ""}
               </strong>{" "}
               (TrxID: <strong>{approveTarget?.transactionId ?? "N/A"}</strong>)
-              from <strong>{approveTarget?.userEmail}</strong>. Approving will
-              immediately activate{" "}
-              <strong>{approveTarget?.planName}</strong>.
+              for <strong>{approveTarget?.userEmail}</strong>. This activates{" "}
+              <strong>{approveTarget?.planName}</strong> immediately.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="rounded-full">
+              Cancel
+            </AlertDialogCancel>
             <AlertDialogAction
+              className="rounded-full"
               onClick={() => {
                 if (!approveTarget) return
                 reviewMutation.mutate({
@@ -1136,7 +1228,7 @@ export function AdminBillingPanel() {
               disabled={reviewMutation.isPending}
             >
               {reviewMutation.isPending && <Spinner data-icon="inline-start" />}
-              Confirm Approve
+              Approve & Activate
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1149,7 +1241,7 @@ export function AdminBillingPanel() {
           if (!open) setRejectTarget(null)
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="rounded-3xl sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
               {rejectTarget?.mode === "REFUND"
@@ -1157,7 +1249,7 @@ export function AdminBillingPanel() {
                 : "Reject Payment Order"}
             </DialogTitle>
             <DialogDescription>
-              Invoice {rejectTarget?.order.invoiceNumber} ·{" "}
+              {rejectTarget?.order.invoiceNumber} ·{" "}
               {rejectTarget?.order.userEmail}
             </DialogDescription>
           </DialogHeader>
@@ -1168,27 +1260,25 @@ export function AdminBillingPanel() {
               <Textarea
                 id="reject-reason"
                 rows={3}
-                placeholder={
-                  rejectTarget?.mode === "REFUND"
-                    ? "Describe why this order is being refunded..."
-                    : "e.g., TrxID not found in bKash statement or amount mismatch"
-                }
+                placeholder="Enter a clear reason for the student"
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
+                className={MODAL_TEXTAREA_CLASS}
               />
-              <FieldDescription>
-                This reason will be shared with the student in their billing
-                history.
-              </FieldDescription>
             </Field>
           </FieldGroup>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setRejectTarget(null)}>
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              className="h-11 rounded-full px-6"
+              onClick={() => setRejectTarget(null)}
+            >
               Cancel
             </Button>
             <Button
               variant="destructive"
+              className="h-11 rounded-full px-6"
               disabled={
                 reviewMutation.isPending || rejectReason.trim().length < 4
               }
@@ -1202,9 +1292,7 @@ export function AdminBillingPanel() {
               }}
             >
               {reviewMutation.isPending && <Spinner data-icon="inline-start" />}
-              {rejectTarget?.mode === "REFUND"
-                ? "Confirm Refund"
-                : "Reject Order"}
+              {rejectTarget?.mode === "REFUND" ? "Confirm Refund" : "Reject"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1212,10 +1300,10 @@ export function AdminBillingPanel() {
 
       {/* Create / Edit Plan Dialog */}
       <Dialog open={createPlanOpen} onOpenChange={setCreatePlanOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[90svh] overflow-y-auto rounded-3xl sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {editingPlan ? `Edit ${editingPlan.name}` : "Create New Plan"}
+              {editingPlan ? `Edit ${editingPlan.name}` : "Create Plan"}
             </DialogTitle>
             <DialogDescription>
               Leave daily limit inputs blank for unlimited access.
@@ -1233,7 +1321,7 @@ export function AdminBillingPanel() {
               {!editingPlan && (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="plan-code">Plan Code</FieldLabel>
+                    <FieldLabel htmlFor="plan-code">Code</FieldLabel>
                     <Input
                       id="plan-code"
                       placeholder="PRO_PLUS"
@@ -1244,11 +1332,12 @@ export function AdminBillingPanel() {
                           code: e.target.value.toUpperCase(),
                         }))
                       }
+                      className={MODAL_INPUT_CLASS}
                       required
                     />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="plan-slug">URL Slug</FieldLabel>
+                    <FieldLabel htmlFor="plan-slug">Slug</FieldLabel>
                     <Input
                       id="plan-slug"
                       placeholder="pro-plus"
@@ -1259,6 +1348,7 @@ export function AdminBillingPanel() {
                           slug: e.target.value.toLowerCase(),
                         }))
                       }
+                      className={MODAL_INPUT_CLASS}
                       required
                     />
                   </Field>
@@ -1267,13 +1357,14 @@ export function AdminBillingPanel() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel htmlFor="plan-name">Plan Name</FieldLabel>
+                  <FieldLabel htmlFor="plan-name">Name</FieldLabel>
                   <Input
                     id="plan-name"
                     value={planForm.name}
                     onChange={(e) =>
                       setPlanForm((p) => ({ ...p, name: e.target.value }))
                     }
+                    className={MODAL_INPUT_CLASS}
                     required
                   />
                 </Field>
@@ -1285,7 +1376,10 @@ export function AdminBillingPanel() {
                       setPlanForm((p) => ({ ...p, tier: v as PlanTier }))
                     }
                   >
-                    <SelectTrigger id="plan-tier">
+                    <SelectTrigger
+                      id="plan-tier"
+                      className={MODAL_SELECT_CLASS}
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1308,11 +1402,12 @@ export function AdminBillingPanel() {
                     onChange={(e) =>
                       setPlanForm((p) => ({ ...p, tagline: e.target.value }))
                     }
+                    className={MODAL_INPUT_CLASS}
                     required
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="plan-badge">Badge Label</FieldLabel>
+                  <FieldLabel htmlFor="plan-badge">Badge</FieldLabel>
                   <Input
                     id="plan-badge"
                     placeholder="সবচেয়ে জনপ্রিয়"
@@ -1320,6 +1415,7 @@ export function AdminBillingPanel() {
                     onChange={(e) =>
                       setPlanForm((p) => ({ ...p, badgeText: e.target.value }))
                     }
+                    className={MODAL_INPUT_CLASS}
                   />
                 </Field>
               </div>
@@ -1338,6 +1434,7 @@ export function AdminBillingPanel() {
                         monthlyTaka: e.target.value,
                       }))
                     }
+                    className={MODAL_INPUT_CLASS}
                   />
                 </Field>
                 <Field>
@@ -1353,6 +1450,7 @@ export function AdminBillingPanel() {
                         quarterlyTaka: e.target.value,
                       }))
                     }
+                    className={MODAL_INPUT_CLASS}
                   />
                 </Field>
                 <Field>
@@ -1363,8 +1461,12 @@ export function AdminBillingPanel() {
                     min="0"
                     value={planForm.yearlyTaka}
                     onChange={(e) =>
-                      setPlanForm((p) => ({ ...p, yearlyTaka: e.target.value }))
+                      setPlanForm((p) => ({
+                        ...p,
+                        yearlyTaka: e.target.value,
+                      }))
                     }
+                    className={MODAL_INPUT_CLASS}
                   />
                 </Field>
                 <Field>
@@ -1380,13 +1482,14 @@ export function AdminBillingPanel() {
                         lifetimeTaka: e.target.value,
                       }))
                     }
+                    className={MODAL_INPUT_CLASS}
                   />
                 </Field>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <Field>
-                  <FieldLabel htmlFor="l-exam">Daily Exam Limit</FieldLabel>
+                  <FieldLabel htmlFor="l-exam">Daily Exams</FieldLabel>
                   <Input
                     id="l-exam"
                     type="number"
@@ -1399,10 +1502,11 @@ export function AdminBillingPanel() {
                         dailyExamLimit: e.target.value,
                       }))
                     }
+                    className={MODAL_INPUT_CLASS}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="l-ai">Daily AI Limit</FieldLabel>
+                  <FieldLabel htmlFor="l-ai">Daily AI</FieldLabel>
                   <Input
                     id="l-ai"
                     type="number"
@@ -1415,10 +1519,11 @@ export function AdminBillingPanel() {
                         dailyAiTutorLimit: e.target.value,
                       }))
                     }
+                    className={MODAL_INPUT_CLASS}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="l-ch">Daily Challenges</FieldLabel>
+                  <FieldLabel htmlFor="l-ch">Daily Battles</FieldLabel>
                   <Input
                     id="l-ch"
                     type="number"
@@ -1431,11 +1536,12 @@ export function AdminBillingPanel() {
                         maxFriendChallengesPerDay: e.target.value,
                       }))
                     }
+                    className={MODAL_INPUT_CLASS}
                   />
                 </Field>
               </div>
 
-              <div className="grid gap-3 rounded-xl border border-border/60 p-3 sm:grid-cols-2">
+              <div className="grid gap-3 rounded-2xl bg-secondary/35 p-4 sm:grid-cols-2">
                 {[
                   {
                     key: "canAccessPremiumQuestionBank" as const,
@@ -1450,7 +1556,7 @@ export function AdminBillingPanel() {
                     key: "canAccessPrioritySupport" as const,
                     label: "Priority Support",
                   },
-                  { key: "isPopular" as const, label: "Highlight as Popular" },
+                  { key: "isPopular" as const, label: "Highlight Popular" },
                 ].map((flag) => (
                   <label
                     key={flag.key}
@@ -1469,7 +1575,7 @@ export function AdminBillingPanel() {
 
               <Field>
                 <FieldLabel htmlFor="plan-features">
-                  Feature Bullets (one per line)
+                  Features (one per line)
                 </FieldLabel>
                 <Textarea
                   id="plan-features"
@@ -1481,19 +1587,25 @@ export function AdminBillingPanel() {
                       featuresText: e.target.value,
                     }))
                   }
+                  className={MODAL_TEXTAREA_CLASS}
                 />
               </Field>
             </FieldGroup>
 
-            <DialogFooter>
+            <DialogFooter className="gap-2">
               <Button
                 type="button"
                 variant="outline"
+                className="h-11 rounded-full px-6"
                 onClick={() => setCreatePlanOpen(false)}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={savePlanMutation.isPending}>
+              <Button
+                type="submit"
+                className="h-11 rounded-full px-6"
+                disabled={savePlanMutation.isPending}
+              >
                 {savePlanMutation.isPending && (
                   <Spinner data-icon="inline-start" />
                 )}
@@ -1506,12 +1618,11 @@ export function AdminBillingPanel() {
 
       {/* Create Coupon Dialog */}
       <Dialog open={couponOpen} onOpenChange={setCouponOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="rounded-3xl sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Create Promo Coupon</DialogTitle>
+            <DialogTitle>New Promo Coupon</DialogTitle>
             <DialogDescription>
-              Promo discounts and redemption limits are enforced atomically on
-              the server.
+              Validated and redeemed atomically on the server.
             </DialogDescription>
           </DialogHeader>
 
@@ -1525,7 +1636,7 @@ export function AdminBillingPanel() {
             <FieldGroup>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel htmlFor="c-code">Coupon Code</FieldLabel>
+                  <FieldLabel htmlFor="c-code">Code</FieldLabel>
                   <Input
                     id="c-code"
                     placeholder="EID2026"
@@ -1536,11 +1647,12 @@ export function AdminBillingPanel() {
                         code: e.target.value.toUpperCase(),
                       }))
                     }
+                    className={cn(MODAL_INPUT_CLASS, "font-mono")}
                     required
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="c-type">Discount Type</FieldLabel>
+                  <FieldLabel htmlFor="c-type">Type</FieldLabel>
                   <Select
                     value={couponForm.discountType}
                     onValueChange={(v) =>
@@ -1550,7 +1662,7 @@ export function AdminBillingPanel() {
                       }))
                     }
                   >
-                    <SelectTrigger id="c-type">
+                    <SelectTrigger id="c-type" className={MODAL_SELECT_CLASS}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1566,7 +1678,7 @@ export function AdminBillingPanel() {
               </div>
 
               <Field>
-                <FieldLabel htmlFor="c-title">Campaign Title</FieldLabel>
+                <FieldLabel htmlFor="c-title">Title</FieldLabel>
                 <Input
                   id="c-title"
                   placeholder="ঈদ স্পেশাল ২০% ডিসকাউন্ট"
@@ -1574,6 +1686,7 @@ export function AdminBillingPanel() {
                   onChange={(e) =>
                     setCouponForm((c) => ({ ...c, title: e.target.value }))
                   }
+                  className={MODAL_INPUT_CLASS}
                   required
                 />
               </Field>
@@ -1589,7 +1702,9 @@ export function AdminBillingPanel() {
                     id="c-val"
                     type="number"
                     min="1"
-                    max={couponForm.discountType === "PERCENT" ? "100" : undefined}
+                    max={
+                      couponForm.discountType === "PERCENT" ? "100" : undefined
+                    }
                     value={couponForm.discountValue}
                     onChange={(e) =>
                       setCouponForm((c) => ({
@@ -1597,6 +1712,7 @@ export function AdminBillingPanel() {
                         discountValue: e.target.value,
                       }))
                     }
+                    className={MODAL_INPUT_CLASS}
                     required
                   />
                 </Field>
@@ -1613,10 +1729,11 @@ export function AdminBillingPanel() {
                         minOrderTaka: e.target.value,
                       }))
                     }
+                    className={MODAL_INPUT_CLASS}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="c-cap">Max Discount (৳)</FieldLabel>
+                  <FieldLabel htmlFor="c-cap">Max Cap (৳)</FieldLabel>
                   <Input
                     id="c-cap"
                     type="number"
@@ -1629,13 +1746,14 @@ export function AdminBillingPanel() {
                         maxDiscountTaka: e.target.value,
                       }))
                     }
+                    className={MODAL_INPUT_CLASS}
                   />
                 </Field>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-3">
                 <Field>
-                  <FieldLabel htmlFor="c-max">Max Total Uses</FieldLabel>
+                  <FieldLabel htmlFor="c-max">Total Uses</FieldLabel>
                   <Input
                     id="c-max"
                     type="number"
@@ -1648,10 +1766,11 @@ export function AdminBillingPanel() {
                         maxRedemptions: e.target.value,
                       }))
                     }
+                    className={MODAL_INPUT_CLASS}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="c-user">Per User Limit</FieldLabel>
+                  <FieldLabel htmlFor="c-user">Per User</FieldLabel>
                   <Input
                     id="c-user"
                     type="number"
@@ -1663,10 +1782,11 @@ export function AdminBillingPanel() {
                         maxPerUser: e.target.value,
                       }))
                     }
+                    className={MODAL_INPUT_CLASS}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="c-exp">Expires On</FieldLabel>
+                  <FieldLabel htmlFor="c-exp">Expires</FieldLabel>
                   <Input
                     id="c-exp"
                     type="date"
@@ -1677,20 +1797,26 @@ export function AdminBillingPanel() {
                         expiresAt: e.target.value,
                       }))
                     }
+                    className={MODAL_INPUT_CLASS}
                   />
                 </Field>
               </div>
             </FieldGroup>
 
-            <DialogFooter>
+            <DialogFooter className="gap-2">
               <Button
                 type="button"
                 variant="outline"
+                className="h-11 rounded-full px-6"
                 onClick={() => setCouponOpen(false)}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={createCouponMutation.isPending}>
+              <Button
+                type="submit"
+                className="h-11 rounded-full px-6"
+                disabled={createCouponMutation.isPending}
+              >
                 {createCouponMutation.isPending && (
                   <Spinner data-icon="inline-start" />
                 )}

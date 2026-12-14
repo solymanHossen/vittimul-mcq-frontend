@@ -66,12 +66,18 @@ export const ORDER_STATUS_LABELS: Record<
   PaymentOrderStatus,
   {
     label: string
-    variant: "default" | "secondary" | "destructive" | "outline"
+    variant:
+      | "default"
+      | "secondary"
+      | "destructive"
+      | "outline"
+      | "success"
+      | "warning"
   }
 > = {
-  PENDING: { label: "Pending", variant: "secondary" },
-  UNDER_REVIEW: { label: "Under Review", variant: "outline" },
-  PAID: { label: "Paid", variant: "default" },
+  PENDING: { label: "Pending", variant: "warning" },
+  UNDER_REVIEW: { label: "Under Review", variant: "warning" },
+  PAID: { label: "Paid", variant: "success" },
   REJECTED: { label: "Rejected", variant: "destructive" },
   REFUNDED: { label: "Refunded", variant: "secondary" },
   CANCELLED: { label: "Cancelled", variant: "secondary" },

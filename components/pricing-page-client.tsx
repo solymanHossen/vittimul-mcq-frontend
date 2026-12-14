@@ -21,8 +21,6 @@ import { Badge } from "@/components/ui/badge"
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -46,11 +44,9 @@ import {
 import {
   ArrowRight,
   Check,
-  Crown,
   Lock,
   Minus,
   ShieldCheck,
-  Sparkles,
   Wallet,
 } from "lucide-react"
 
@@ -71,7 +67,7 @@ const PRICING_FAQ = [
   },
   {
     q: "একই TrxID দিয়ে কি একাধিকবার সাবমিট করা যাবে?",
-    a: "সিকিউরিটির জন্য প্রতিটি TrxID ইউনিকভাবে লক করা থাকে, যাতে কোনো ডুপ্লিকেট বা অননুমোদিত ক্লেইম না হতে পারে। কোনো ভুল হলে আমাদের সাপোর্টে ইনভয়েস নম্বর জানালেই সমাধান পাবেন।",
+    a: "সিকিউরিটির জন্য প্রতিটি TrxID ইউনিকভাবে লক করা থাকে, যাতে কোনো ডুপ্লিকেট বা অননুমোদিত ক্লেইম না হতে পারে।",
   },
 ]
 
@@ -94,55 +90,50 @@ export function PricingPageClient() {
   const plans = data?.plans ?? []
 
   return (
-    <div lang="bn" className="container mx-auto flex flex-col gap-16 px-4 py-14 sm:px-6 lg:px-8">
-      {/* Hero Header */}
-      <section className="mx-auto flex max-w-3xl flex-col items-center gap-5 text-center">
-        <Badge variant="secondary" className="gap-1.5 px-3 py-1">
-          <Sparkles className="size-3.5" aria-hidden="true" />
-          স্বচ্ছ ও নিরাপদ সাবস্ক্রিপশন প্ল্যান
-        </Badge>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-5xl">
-          আপনার পরীক্ষার প্রস্তুতি অনুযায়ী সেরা প্ল্যান বেছে নিন
+    <div
+      lang="bn"
+      className="container mx-auto flex flex-col gap-14 px-4 py-12 sm:px-6 lg:px-8"
+    >
+      {/* Clean Hero + Floating Pill Cycle Switcher */}
+      <section className="mx-auto flex max-w-3xl flex-col items-center gap-6 text-center">
+        <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-5xl">
+          সহজ ও স্বচ্ছ সাবস্ক্রিপশন প্ল্যান
         </h1>
-        <p className="max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-          ফ্রি Starter দিয়ে শুরু করুন অথবা Pro ও Ultimate-এ আপগ্রেড করে
-          আনলিমিটেড লাইভ মডেল টেস্ট, পূর্ণাঙ্গ প্রশ্নব্যাংক ও AI Tutor ব্যবহার
-          করুন। bKash, Nagad ও Rocket সাপোর্টেড।
-        </p>
 
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          value={selectedCycle}
-          onValueChange={(v) => {
-            if (v) setSelectedCycle(v as BillingCycle)
-          }}
-          className="mt-2"
-        >
-          {CYCLES.map((cycle) => (
-            <ToggleGroupItem
-              key={cycle}
-              value={cycle}
-              className="px-3.5 text-xs sm:text-sm"
-            >
-              {BILLING_CYCLE_META[cycle].labelBn}
-              {cycle === "YEARLY" && (
-                <Badge variant="default" className="ml-1.5 text-[10px]">
-                  ৩০% সাশ্রয়
-                </Badge>
-              )}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <div className="max-w-full overflow-x-auto rounded-full bg-card p-1.5 shadow-sm">
+          <ToggleGroup
+            type="single"
+            value={selectedCycle}
+            onValueChange={(v) => {
+              if (v) setSelectedCycle(v as BillingCycle)
+            }}
+            className="gap-1"
+          >
+            {CYCLES.map((cycle) => (
+              <ToggleGroupItem
+                key={cycle}
+                value={cycle}
+                className="h-9 rounded-full border-0 px-4 text-xs font-medium data-[state=on]:bg-primary data-[state=on]:text-primary-foreground sm:text-sm"
+              >
+                {BILLING_CYCLE_META[cycle].labelBn}
+                {cycle === "YEARLY" && (
+                  <span className="ml-1.5 rounded-full bg-primary-foreground/15 px-1.5 py-0.5 text-[10px] font-semibold">
+                    -30%
+                  </span>
+                )}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
       </section>
 
-      {/* Plan Cards */}
+      {/* Borderless Elevated Plan Cards */}
       <section>
         {isLoading ? (
           <div className="grid gap-6 lg:grid-cols-3">
-            <Skeleton className="h-[460px] rounded-2xl" />
-            <Skeleton className="h-[460px] rounded-2xl" />
-            <Skeleton className="h-[460px] rounded-2xl" />
+            <Skeleton className="h-[29rem] rounded-3xl" />
+            <Skeleton className="h-[29rem] rounded-3xl" />
+            <Skeleton className="h-[29rem] rounded-3xl" />
           </div>
         ) : (
           <div className="grid gap-6 lg:grid-cols-3">
@@ -163,14 +154,17 @@ export function PricingPageClient() {
                 <Card
                   key={plan.id}
                   className={cn(
-                    "flex flex-col justify-between",
-                    plan.isPopular &&
-                      "border-primary shadow-md ring-1 ring-primary/25"
+                    "flex flex-col justify-between border-0 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1.5 hover:shadow-xl",
+                    plan.isPopular
+                      ? "bg-linear-to-br from-card via-card to-primary/[0.08] ring-2 ring-primary/25"
+                      : "bg-card"
                   )}
                 >
                   <CardHeader className="flex flex-col gap-3">
                     <div className="flex items-center justify-between gap-2">
-                      <CardTitle className="text-xl">{plan.name}</CardTitle>
+                      <CardTitle className="text-xl font-semibold tracking-tight">
+                        {plan.name}
+                      </CardTitle>
                       {plan.badgeText && (
                         <Badge
                           variant={plan.isPopular ? "default" : "secondary"}
@@ -179,62 +173,68 @@ export function PricingPageClient() {
                         </Badge>
                       )}
                     </div>
-                    <CardDescription>{plan.tagline}</CardDescription>
+                    <p className="text-sm text-muted-foreground">
+                      {plan.tagline}
+                    </p>
 
-                    <div className="flex items-baseline gap-2 pt-3">
-                      <span className="text-4xl font-bold tracking-tight text-foreground">
+                    <div className="flex items-baseline gap-2 pt-2">
+                      <span className="text-4xl font-semibold tracking-tight text-foreground tabular-nums sm:text-5xl">
                         {formatBdtFromPaisa(pricePaisa)}
                       </span>
-                      <span className="text-sm text-muted-foreground">
+                      <span className="text-sm font-medium text-muted-foreground">
                         {plan.tier === "FREE"
                           ? "চিরকাল ফ্রি"
                           : BILLING_CYCLE_META[selectedCycle].shortLabel}
                       </span>
                       {savings > 0 && (
-                        <Badge variant="outline" className="ml-auto">
-                          {savings}% ছাড়
+                        <Badge variant="success" className="ml-auto">
+                          {savings}% সাশ্রয়
                         </Badge>
                       )}
                     </div>
                   </CardHeader>
 
-                  <CardContent className="flex flex-1 flex-col gap-4">
-                    <Separator />
-                    <ul className="flex flex-col gap-3 text-sm text-foreground">
+                  <CardContent className="flex flex-1 flex-col gap-5">
+                    <div className="flex flex-wrap gap-1.5">
+                      <span className="rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-foreground">
+                        {formatLimitLabel(plan.dailyExamLimit, "Exams")}
+                      </span>
+                      <span className="rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-foreground">
+                        {formatLimitLabel(plan.dailyAiTutorLimit, "AI Tutor")}
+                      </span>
+                    </div>
+
+                    <Separator className="bg-border/50" />
+
+                    <ul className="flex flex-1 flex-col gap-3 text-sm text-foreground">
                       {plan.features.map((feat) => (
                         <li key={feat} className="flex items-start gap-2.5">
-                          <Check
-                            className="mt-0.5 size-4 shrink-0 text-primary"
-                            aria-hidden="true"
-                          />
-                          <span>{feat}</span>
+                          <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary">
+                            <Check
+                              className="size-3"
+                              strokeWidth={2.5}
+                              aria-hidden="true"
+                            />
+                          </span>
+                          <span className="leading-snug">{feat}</span>
                         </li>
                       ))}
                     </ul>
-                  </CardContent>
 
-                  <CardFooter>
                     <Button
                       asChild
-                      className="w-full"
                       size="lg"
+                      className="mt-2 h-12 w-full rounded-full text-[15px] font-medium"
                       variant={plan.isPopular ? "default" : "outline"}
                     >
                       <Link href={targetHref}>
-                        {plan.tier === "FREE" ? (
-                          <>
-                            ফ্রি শুরু করুন
-                            <ArrowRight data-icon="inline-end" />
-                          </>
-                        ) : (
-                          <>
-                            <Crown data-icon="inline-start" />
-                            {plan.name} বেছে নিন
-                          </>
-                        )}
+                        {plan.tier === "FREE"
+                          ? "ফ্রি শুরু করুন"
+                          : `${plan.name} বেছে নিন`}
+                        <ArrowRight data-icon="inline-end" />
                       </Link>
                     </Button>
-                  </CardFooter>
+                  </CardContent>
                 </Card>
               )
             })}
@@ -242,64 +242,63 @@ export function PricingPageClient() {
         )}
       </section>
 
-      {/* Security & Payment Trust Strip */}
+      {/* Dashboard-Style Trust Cards */}
       <section className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center gap-3 pb-2">
-            <Wallet className="size-5 text-primary" aria-hidden="true" />
-            <CardTitle className="text-base">
-              বাংলাদেশি MFS সাপোর্ট
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            bKash, Nagad এবং Rocket Send Money-এর মাধ্যমে সহজ ও ঝামেলাহীন
-            পেমেন্ট।
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center gap-3 pb-2">
-            <ShieldCheck className="size-5 text-primary" aria-hidden="true" />
-            <CardTitle className="text-base">
-              সার্ভার-ভেরিফায়েড সিকিউরিটি
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            ইউনিক TrxID লক, আইডেমপটেন্ট ইনভয়েস এবং অডিট-লগড অ্যাডমিন ভেরিফিকেশন।
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center gap-3 pb-2">
-            <Lock className="size-5 text-primary" aria-hidden="true" />
-            <CardTitle className="text-base">কখনো প্রগ্রেস হারাবে না</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            যেকোনো সময় আপগ্রেড বা রিনিউয়াল বন্ধ করুন—আপনার স্কোর ও রিভিশন সবসময়
-            নিরাপদ।
-          </CardContent>
-        </Card>
+        {[
+          {
+            title: "বাংলাদেশি MFS পেমেন্ট",
+            body: "bKash, Nagad এবং Rocket Send Money সাপোর্ট।",
+            icon: Wallet,
+          },
+          {
+            title: "সার্ভার-ভেরিফায়েড সিকিউরিটি",
+            body: "ইউনিক TrxID লক ও অডিট-লগড ভেরিফিকেশন।",
+            icon: ShieldCheck,
+          },
+          {
+            title: "নিরাপদ প্রগ্রেস",
+            body: "মেয়াদ শেষ হলেও স্কোর ও রিভিশন হিস্ট্রি সুরক্ষিত।",
+            icon: Lock,
+          },
+        ].map(({ title, body, icon: Icon }) => (
+          <div
+            key={title}
+            className="flex items-center gap-4 rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.045] p-5 shadow-sm"
+          >
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+              <Icon className="size-5" strokeWidth={1.85} aria-hidden="true" />
+            </span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <p className="text-base font-semibold text-foreground">{title}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {body}
+              </p>
+            </div>
+          </div>
+        ))}
       </section>
 
       {/* Feature Comparison Table */}
       {plans.length > 0 && (
         <section className="flex flex-col gap-5">
-          <div className="flex flex-col gap-1 text-center">
-            <h2 className="text-2xl font-bold tracking-tight text-foreground">
-              বিস্তারিত ফিচার তুলনা
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              প্রতিটি প্ল্যানের দৈনিক লিমিট ও প্রিমিয়াম সুবিধার পূর্ণাঙ্গ তালিকা
-            </p>
-          </div>
+          <h2 className="text-center text-2xl font-semibold tracking-tight text-foreground">
+            ফিচার তুলনা
+          </h2>
 
-          <Card>
+          <Card className="border-0 py-0 shadow-sm">
             <CardContent className="p-0">
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
-                    <TableRow>
-                      <TableHead className="min-w-52">ফিচার</TableHead>
+                    <TableRow className="bg-secondary/35 hover:bg-secondary/35">
+                      <TableHead className="min-w-52 px-6 py-4">
+                        ফিচার
+                      </TableHead>
                       {plans.map((p) => (
-                        <TableHead key={p.id} className="text-center">
+                        <TableHead
+                          key={p.id}
+                          className="px-6 py-4 text-center font-semibold"
+                        >
                           {p.name}
                         </TableHead>
                       ))}
@@ -307,31 +306,40 @@ export function PricingPageClient() {
                   </TableHeader>
                   <TableBody>
                     <TableRow>
-                      <TableCell className="font-medium">
-                        দৈনিক মডেল টেস্ট ও ড্রিল
+                      <TableCell className="px-6 py-4 font-medium">
+                        দৈনিক মডেল টেস্ট
                       </TableCell>
                       {plans.map((p) => (
-                        <TableCell key={p.id} className="text-center">
+                        <TableCell
+                          key={p.id}
+                          className="px-6 py-4 text-center tabular-nums"
+                        >
                           {formatLimitLabel(p.dailyExamLimit, "Exams")}
                         </TableCell>
                       ))}
                     </TableRow>
                     <TableRow>
-                      <TableCell className="font-medium">
-                        দৈনিক AI Tutor সহায়তা
+                      <TableCell className="px-6 py-4 font-medium">
+                        দৈনিক AI Tutor
                       </TableCell>
                       {plans.map((p) => (
-                        <TableCell key={p.id} className="text-center">
+                        <TableCell
+                          key={p.id}
+                          className="px-6 py-4 text-center tabular-nums"
+                        >
                           {formatLimitLabel(p.dailyAiTutorLimit, "Queries")}
                         </TableCell>
                       ))}
                     </TableRow>
                     <TableRow>
-                      <TableCell className="font-medium">
+                      <TableCell className="px-6 py-4 font-medium">
                         ফ্রেন্ড চ্যালেঞ্জ রুম
                       </TableCell>
                       {plans.map((p) => (
-                        <TableCell key={p.id} className="text-center">
+                        <TableCell
+                          key={p.id}
+                          className="px-6 py-4 text-center tabular-nums"
+                        >
                           {formatLimitLabel(
                             p.maxFriendChallengesPerDay,
                             "Rooms"
@@ -341,36 +349,39 @@ export function PricingPageClient() {
                     </TableRow>
                     {[
                       {
-                        label: "প্রিমিয়াম প্রশ্নব্যাংক আর্কাইভ",
+                        label: "প্রিমিয়াম প্রশ্নব্যাংক",
                         key: "canAccessPremiumQuestionBank" as const,
                       },
                       {
-                        label: "বিস্তারিত উইকনেস অ্যানালিটিক্স",
+                        label: "ডিটেইলড অ্যানালিটিক্স",
                         key: "canAccessDetailedAnalytics" as const,
                       },
                       {
-                        label: "বিজ্ঞাপনমুক্ত ফোকাসড মোড",
+                        label: "বিজ্ঞাপনমুক্ত মোড",
                         key: "adFree" as const,
                       },
                       {
-                        label: "প্রাইওরিটি মেন্টর ও সাপোর্ট",
+                        label: "প্রাইওরিটি সাপোর্ট",
                         key: "canAccessPrioritySupport" as const,
                       },
                     ].map((row) => (
                       <TableRow key={row.key}>
-                        <TableCell className="font-medium">
+                        <TableCell className="px-6 py-4 font-medium">
                           {row.label}
                         </TableCell>
                         {plans.map((p) => (
-                          <TableCell key={p.id} className="text-center">
+                          <TableCell key={p.id} className="px-6 py-4 text-center">
                             {p[row.key] ? (
-                              <Check
-                                className="mx-auto size-4 text-primary"
-                                aria-label="Included"
-                              />
+                              <span className="mx-auto flex size-6 items-center justify-center rounded-full bg-success-subtle text-success">
+                                <Check
+                                  className="size-3.5"
+                                  strokeWidth={2.5}
+                                  aria-label="Included"
+                                />
+                              </span>
                             ) : (
                               <Minus
-                                className="mx-auto size-4 text-muted-foreground"
+                                className="mx-auto size-4 text-muted-foreground/60"
                                 aria-label="Not included"
                               />
                             )}
@@ -386,13 +397,13 @@ export function PricingPageClient() {
         </section>
       )}
 
-      {/* Pricing FAQ */}
-      <section className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-        <h2 className="text-center text-2xl font-bold tracking-tight text-foreground">
-          সাবস্ক্রিপশন ও পেমেন্ট সংক্রান্ত সাধারণ প্রশ্ন
+      {/* FAQ */}
+      <section className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+        <h2 className="text-center text-2xl font-semibold tracking-tight text-foreground">
+          সাধারণ প্রশ্ন
         </h2>
-        <Card>
-          <CardContent className="pt-4">
+        <Card className="border-0 shadow-sm">
+          <CardContent>
             <Accordion type="single" collapsible>
               {PRICING_FAQ.map((item, idx) => (
                 <AccordionItem key={item.q} value={`faq-${idx}`}>
