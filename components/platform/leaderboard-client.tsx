@@ -120,7 +120,7 @@ export function LeaderboardClient() {
               >
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-10 px-2 sm:w-16 sm:px-4">
+                    <TableHead className="w-12 px-2 sm:w-16 sm:px-4">
                       Rank
                     </TableHead>
                     <TableHead className="px-2 sm:px-4">Learner</TableHead>

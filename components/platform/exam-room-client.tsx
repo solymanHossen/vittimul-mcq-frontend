@@ -443,16 +443,19 @@ export function ExamRoomClient({
         <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
           <StatCard
             label="Final Score"
-            value={`${formatCentiMarks(attempt.finalScoreCenti)} pts`}
+            value={formatCentiMarks(attempt.finalScoreCenti)}
+            unit="pts"
             hint={`${attempt.totalCorrect} right · ${attempt.totalWrong} wrong · ${attempt.totalSkipped} skip`}
           />
           <StatCard
             label="Without Guesses"
-            value={`${formatCentiMarks(attempt.whatIfNoGuessScoreCenti)} pts`}
+            value={formatCentiMarks(attempt.whatIfNoGuessScoreCenti)}
+            unit="pts"
           />
           <StatCard
             label="Changed Answer Loss"
-            value={`-${formatCentiMarks(attempt.secondThoughtLossCenti)} pts`}
+            value={`-${formatCentiMarks(attempt.secondThoughtLossCenti)}`}
+            unit="pts"
           />
           <StatCard
             label="Accuracy"
@@ -766,19 +769,6 @@ export function ExamRoomClient({
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
-
-              {!isFullscreen && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void toggleFullscreen()}
-                  className="h-8 gap-1.5 rounded-full px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
-                >
-                  <Maximize2 className="size-3.5" />
-                  Fullscreen
-                </Button>
-              )}
             </div>
 
             {/* All Questions Full Vertical List (Zero Pagination) */}
@@ -1031,25 +1021,6 @@ export function ExamRoomClient({
                     Guessed ({guessedCount})
                   </span>
                 </div>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full rounded-full"
-                  onClick={() => void toggleFullscreen()}
-                >
-                  {isFullscreen ? (
-                    <>
-                      <Minimize2 className="size-4" />
-                      Exit Fullscreen
-                    </>
-                  ) : (
-                    <>
-                      <Maximize2 className="size-4" />
-                      Fullscreen
-                    </>
-                  )}
-                </Button>
               </CardContent>
             </Card>
           </div>

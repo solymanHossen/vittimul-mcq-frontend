@@ -149,7 +149,7 @@ export function AccountSettingsClient({
           </TabsTrigger>
           <TabsTrigger value="security" className="gap-2">
             <ShieldCheck className="size-4" />
-            Security &amp; Sessions
+            Security
           </TabsTrigger>
         </TabsList>
 

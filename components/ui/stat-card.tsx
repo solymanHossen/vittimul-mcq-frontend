@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils"
 interface StatCardProps {
   label: string
   value: string | number
+  unit?: string
   hint?: string
   icon?: React.ReactNode
   tone?: "default" | "primary" | "success" | "warning" | "destructive"
@@ -14,6 +15,7 @@ interface StatCardProps {
 export function StatCard({
   label,
   value,
+  unit,
   hint,
   icon,
   tone = "default",
@@ -55,6 +57,11 @@ export function StatCard({
           )}
         >
           {value}
+          {unit && (
+            <span className="ml-2 inline-block text-base font-normal tracking-normal text-muted-foreground sm:text-lg">
+              {unit}
+            </span>
+          )}
         </p>
         {hint && (
           <p className="text-sm leading-relaxed text-muted-foreground">

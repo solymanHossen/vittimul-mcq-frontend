@@ -137,15 +137,15 @@ export function AnalyticsClient() {
         />
         <StatCard
           label="Average Score"
+          unit={attempts.length > 0 ? "pts" : undefined}
           value={
-            attempts.length > 0
-              ? `${formatCentiMarks(stats.avgScoreCenti)} pts`
-              : "—"
+            attempts.length > 0 ? formatCentiMarks(stats.avgScoreCenti) : "—"
           }
         />
         <StatCard
           label="Guess Loss"
-          value={`${formatCentiMarks(stats.totalGuessGainCenti)} pts`}
+          value={formatCentiMarks(stats.totalGuessGainCenti)}
+          unit="pts"
         />
         <StatCard label="Due Reviews" value={dueCount} />
       </section>
