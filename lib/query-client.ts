@@ -1,0 +1,78 @@
+import { QueryClient } from "@tanstack/react-query"
+import { ApiError } from "@/lib/api"
+
+export function makeQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 60 * 1000,
+        gcTime: 10 * 60 * 1000,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: true,
+        retry: (failureCount, error) => {
+          if (
+            error instanceof ApiError &&
+            (error.statusCode === 400 ||
+              error.statusCode === 401 ||
+              error.statusCode === 403 ||
+              error.statusCode === 404)
+          ) {
+            return false
+          }
+          return failureCount < 1
+        },
+      },
+      mutations: {
+        retry: 0,
+      },
+    },
+  })
+}
+
+export const queryKeys = {
+  categories: ["categories"] as const,
+  workspaceSummary: (shell = false) =>
+    ["workspace-summary", shell ? "shell" : "full"] as const,
+  exams: {
+    all: ["exams"] as const,
+    list: (params: {
+      category?: string
+      status?: string
+      q?: string
+      page?: number
+      pageSize?: number
+    }) => ["exams", "list", params] as const,
+  },
+  attempts: {
+    all: ["attempts"] as const,
+  },
+  reviews: {
+    all: ["reviews"] as const,
+  },
+  curriculum: {
+    all: ["curriculum"] as const,
+    list: (params: { q?: string; page?: number; pageSize?: number }) =>
+      ["curriculum", "list", params] as const,
+  },
+  questionBank: {
+    all: ["question-bank"] as const,
+    list: (params: {
+      category?: string
+      folderId?: string
+      q?: string
+      page?: number
+      pageSize?: number
+    }) => ["question-bank", "list", params] as const,
+    paper: (paperId: string) => ["question-bank", "paper", paperId] as const,
+  },
+  messages: {
+    all: ["messages"] as const,
+    list: (params: { q?: string; page?: number; pageSize?: number }) =>
+      ["messages", "list", params] as const,
+  },
+  admin: {
+    all: ["admin"] as const,
+    users: (params: { q?: string; page?: number; pageSize?: number }) =>
+      ["admin", "users", params] as const,
+  },
+} as const

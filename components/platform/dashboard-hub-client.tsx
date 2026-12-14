@@ -1,9 +1,11 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
 import { cn, getInitials } from "@/lib/utils"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import type { PaginationMeta } from "@/lib/pagination"
@@ -97,132 +99,90 @@ export function DashboardHubClient() {
     setSelectedCode: setGlobalCategoryCode,
     getCategoryForExam,
   } = useWorkspaceCategory()
-  const [exams, setExams] = useState<Exam[]>([])
-  const [attempts, setAttempts] = useState<AttemptSummary[]>([])
-  const [mastery, setMastery] = useState<TopicMastery[]>([])
-  const [confusionGroups, setConfusionGroups] = useState<ConfusionGroup[]>([])
-  const [dueCount, setDueCount] = useState(0)
-  const [summary, setSummary] = useState<WorkspaceSummaryData>({})
-  const [loading, setLoading] = useState(true)
   const [creatingMode, setCreatingMode] = useState<string | null>(null)
   const selectedTrack = globalCategoryCode
   const setSelectedTrack = setGlobalCategoryCode
   const [searchQuery, setSearchQuery] = useState("")
   const debouncedSearch = useDebouncedValue(searchQuery.trim(), 300)
   const [examPage, setExamPage] = useState(1)
-  const [examPagination, setExamPagination] = useState<PaginationMeta | null>(
-    null
-  )
-  const [filteringExams, setFilteringExams] = useState(false)
-  const examQueryCacheRef = useRef<
-    Map<string, { exams: Exam[]; pagination: PaginationMeta | null }>
-  >(new Map())
-  const hasHydratedExamsRef = useRef(false)
 
   useEffect(() => {
     setExamPage(1)
   }, [selectedTrack, debouncedSearch])
 
-  useEffect(() => {
-    let active = true
-    async function load() {
-      try {
-        const [examsRes, attemptsRes, curriculumRes, reviewsRes, summaryRes] =
-          await Promise.all([
-            api.get<{ exams: Exam[]; pagination?: PaginationMeta }>(
-              "/exams?page=1&pageSize=6"
-            ),
-            api.get<{ attempts: AttemptSummary[] }>("/attempts"),
-            api.get<{
-              topicMastery: TopicMastery[]
-              confusionGroups: ConfusionGroup[]
-            }>("/curriculum"),
-            api.get<{ dueCount: number }>("/reviews"),
-            api
-              .get<WorkspaceSummaryData>("/workspace/summary")
-              .catch(() => ({ data: {} as WorkspaceSummaryData })),
-          ])
-        if (!active) return
-        const initialExams = examsRes.data.exams ?? []
-        const initialPagination = examsRes.data.pagination ?? null
-        examQueryCacheRef.current.set("ALL::::1", {
-          exams: initialExams,
-          pagination: initialPagination,
-        })
-        hasHydratedExamsRef.current = true
-        setExams(initialExams)
-        setExamPagination(initialPagination)
-        setAttempts(attemptsRes.data.attempts ?? [])
-        setMastery(curriculumRes.data.topicMastery ?? [])
-        setConfusionGroups(curriculumRes.data.confusionGroups ?? [])
-        setDueCount(reviewsRes.data.dueCount ?? 0)
-        setSummary(summaryRes.data ?? {})
-      } catch {
-        // fail gracefully without crashing client render
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void load()
-    return () => {
-      active = false
-    }
-  }, [])
+  const examsQuery = useQuery({
+    queryKey: queryKeys.exams.list({
+      category: selectedTrack,
+      q: debouncedSearch,
+      page: examPage,
+      pageSize: 6,
+    }),
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams()
+      if (selectedTrack !== "ALL") params.set("track", selectedTrack)
+      if (debouncedSearch) params.set("q", debouncedSearch)
+      params.set("page", String(examPage))
+      params.set("pageSize", "6")
+      const res = await api.get<{
+        exams: Exam[]
+        pagination?: PaginationMeta
+      }>(`/exams?${params.toString()}`, { signal })
+      return res.data
+    },
+    placeholderData: keepPreviousData,
+  })
 
-  useEffect(() => {
-    if (!hasHydratedExamsRef.current) return
-
-    const cacheKey = `${selectedTrack}::${debouncedSearch.toLowerCase()}::${examPage}`
-    const cached = examQueryCacheRef.current.get(cacheKey)
-    if (cached) {
-      setExams(cached.exams)
-      setExamPagination(cached.pagination)
-      setFilteringExams(false)
-      return
-    }
-
-    const controller = new AbortController()
-    const params = new URLSearchParams()
-    if (selectedTrack !== "ALL") params.set("track", selectedTrack)
-    if (debouncedSearch) params.set("q", debouncedSearch)
-    params.set("page", String(examPage))
-    params.set("pageSize", "6")
-
-    setFilteringExams(true)
-    api
-      .get<{ exams: Exam[]; pagination?: PaginationMeta }>(
-        `/exams?${params.toString()}`,
-        {
-          signal: controller.signal,
-        }
-      )
-      .then(({ data }) => {
-        if (controller.signal.aborted || !Array.isArray(data?.exams)) return
-        if (examQueryCacheRef.current.size >= 30) {
-          const oldestKey = examQueryCacheRef.current.keys().next().value
-          if (oldestKey !== undefined) {
-            examQueryCacheRef.current.delete(oldestKey)
-          }
-        }
-        const nextPagination = data.pagination ?? null
-        examQueryCacheRef.current.set(cacheKey, {
-          exams: data.exams,
-          pagination: nextPagination,
-        })
-        setExams(data.exams)
-        setExamPagination(nextPagination)
+  const attemptsQuery = useQuery({
+    queryKey: queryKeys.attempts.all,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ attempts: AttemptSummary[] }>("/attempts", {
+        signal,
       })
-      .catch(() => {
-        // ignore aborted or transient filter errors
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setFilteringExams(false)
-      })
+      return res.data.attempts ?? []
+    },
+  })
 
-    return () => {
-      controller.abort()
-    }
-  }, [selectedTrack, debouncedSearch, examPage])
+  const curriculumQuery = useQuery({
+    queryKey: queryKeys.curriculum.list({}),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{
+        topicMastery: TopicMastery[]
+        confusionGroups: ConfusionGroup[]
+      }>("/curriculum", { signal })
+      return res.data
+    },
+  })
+
+  const reviewsQuery = useQuery({
+    queryKey: queryKeys.reviews.all,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ dueCount: number }>("/reviews", { signal })
+      return res.data.dueCount ?? 0
+    },
+  })
+
+  const summaryQuery = useQuery({
+    queryKey: queryKeys.workspaceSummary(false),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<WorkspaceSummaryData>("/workspace/summary", {
+        signal,
+      })
+      return res.data ?? {}
+    },
+  })
+
+  const exams = examsQuery.data?.exams ?? []
+  const examPagination = examsQuery.data?.pagination ?? null
+  const attempts = attemptsQuery.data ?? []
+  const mastery = curriculumQuery.data?.topicMastery ?? []
+  const confusionGroups = curriculumQuery.data?.confusionGroups ?? []
+  const dueCount = reviewsQuery.data ?? 0
+  const summary = summaryQuery.data ?? {}
+
+  const loading =
+    (examsQuery.isPending && !examsQuery.data) ||
+    (attemptsQuery.isPending && !attemptsQuery.data)
+  const filteringExams = examsQuery.isFetching && examsQuery.isPlaceholderData
 
   const filteredExams = exams
 

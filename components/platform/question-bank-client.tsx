@@ -3,7 +3,9 @@
 import { Fragment, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api, { ApiError } from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
 import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
 import { CategoryBrandIcon } from "@/lib/category-icons"
@@ -15,7 +17,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import type {
-  ExamCategory,
   QuestionBankBreadcrumb,
   QuestionBankFolder,
   QuestionBankFolderView,
@@ -81,12 +82,11 @@ export function QuestionBankClient({
 }: QuestionBankClientProps) {
   const router = useRouter()
   const {
+    categories,
     selectedCode: globalCategoryCode,
     activeCategory: globalActiveCategory,
     setSelectedCode: setGlobalCategoryCode,
   } = useWorkspaceCategory()
-  const [folders, setFolders] = useState<QuestionBankFolder[]>([])
-  const [categories, setCategories] = useState<ExamCategory[]>([])
   const selectedCategory = globalCategoryCode
   const setSelectedCategory = (val: string) => {
     const matched = categories.find(
@@ -94,25 +94,18 @@ export function QuestionBankClient({
     )
     setGlobalCategoryCode(matched ? matched.code : val)
   }
-  const [folderView, setFolderView] = useState<QuestionBankFolderView | null>(
-    null
-  )
-  const [loading, setLoading] = useState(true)
-  const [fetching, setFetching] = useState(false)
-  const [loadError, setLoadError] = useState("")
+  const [actionError, setActionError] = useState("")
   const [search, setSearch] = useState(initialSearch)
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useState(1)
-  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
   const [itemFilter, setItemFilter] = useState("")
 
   // Study Reader State (inline study mode with full question list & answer toggle)
-  const [activePaper, setActivePaper] = useState<QuestionBankPaper | null>(null)
-  const [paperBreadcrumbs, setPaperBreadcrumbs] = useState<
-    QuestionBankBreadcrumb[]
-  >([])
-  const [paperQuestions, setPaperQuestions] = useState<PaperQuestionItem[]>([])
-  const [loadingPaper, setLoadingPaper] = useState(false)
+  const [selectedPaperId, setSelectedPaperId] = useState<string | null>(
+    initialPaperId ?? null
+  )
+  const [optimisticPaper, setOptimisticPaper] =
+    useState<QuestionBankPaper | null>(null)
   const [revealedIds, setRevealedIds] = useState<string[]>([])
   const [revealAll, setRevealAll] = useState(false)
   const [launchingPaperId, setLaunchingPaperId] = useState<string | null>(null)
@@ -121,112 +114,82 @@ export function QuestionBankClient({
     setPage(1)
   }, [debouncedSearch, selectedCategory, folderId])
 
-  useEffect(() => {
-    const controller = new AbortController()
-    async function load() {
-      try {
-        if (!folders.length && !folderView) setLoading(true)
-        setFetching(true)
-        setLoadError("")
-        if (folderId) {
-          const params = new URLSearchParams({ folderId })
-          if (debouncedSearch) params.set("q", debouncedSearch)
-          const res = await api.get<{
-            folders: QuestionBankFolder[]
-            folderView?: QuestionBankFolderView
-          }>(`/question-bank?${params.toString()}`, {
-            signal: controller.signal,
-          })
-          if (controller.signal.aborted) return
-          setFolderView(res.data.folderView ?? null)
-          setFolders(res.data.folders ?? [])
-          setPagination(null)
-        } else {
-          const params = new URLSearchParams({
-            page: String(page),
-            pageSize: "12",
-          })
-          if (debouncedSearch) params.set("q", debouncedSearch)
-          if (selectedCategory && selectedCategory !== "ALL") {
-            params.set("category", selectedCategory)
-          }
-          const [res, catRes] = await Promise.all([
-            api.get<{
-              folders: QuestionBankFolder[]
-              pagination?: PaginationMeta
-            }>(`/question-bank?${params.toString()}`, {
-              signal: controller.signal,
-            }),
-            categories.length === 0
-              ? api.get<{ categories: ExamCategory[] }>("/categories", {
-                  signal: controller.signal,
-                })
-              : Promise.resolve(null),
-          ])
-          if (controller.signal.aborted) return
-          setFolderView(null)
-          setFolders(res.data.folders ?? [])
-          setPagination(res.data.pagination ?? null)
-          if (catRes) setCategories(catRes.data.categories ?? [])
-        }
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          setLoadError(
-            err instanceof ApiError
-              ? err.message
-              : "Failed to load question bank. Please refresh."
-          )
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false)
-          setFetching(false)
-        }
-      }
-    }
-    void load()
-    return () => {
-      controller.abort()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [folderId, debouncedSearch, selectedCategory, page])
-
-  // Support deep-link ?paper=<paperId> for study mode
-  useEffect(() => {
-    if (!initialPaperId) return
-    let active = true
-    async function loadInitialPaper() {
-      setLoadingPaper(true)
-      setLoadError("")
-      setRevealedIds([])
-      setRevealAll(false)
-      try {
+  const vaultQuery = useQuery({
+    queryKey: queryKeys.questionBank.list({
+      folderId: folderId ?? "",
+      category: folderId ? "" : selectedCategory,
+      q: debouncedSearch,
+      page: folderId ? 1 : page,
+      pageSize: 12,
+    }),
+    queryFn: async ({ signal }) => {
+      if (folderId) {
+        const params = new URLSearchParams({ folderId })
+        if (debouncedSearch) params.set("q", debouncedSearch)
         const res = await api.get<{
-          paper: QuestionBankPaper
-          breadcrumbs?: QuestionBankBreadcrumb[]
-          questions: PaperQuestionItem[]
-        }>(`/question-bank?paperId=${encodeURIComponent(initialPaperId!)}`)
-        if (!active) return
-        setActivePaper(res.data.paper)
-        setPaperBreadcrumbs(res.data.breadcrumbs ?? [])
-        setPaperQuestions(res.data.questions ?? [])
-      } catch (err) {
-        if (active) {
-          setLoadError(
-            err instanceof ApiError
-              ? err.message
-              : "Failed to load paper questions."
-          )
-        }
-      } finally {
-        if (active) setLoadingPaper(false)
+          folders: QuestionBankFolder[]
+          folderView?: QuestionBankFolderView
+          pagination?: PaginationMeta
+        }>(`/question-bank?${params.toString()}`, { signal })
+        return res.data
       }
-    }
-    void loadInitialPaper()
-    return () => {
-      active = false
-    }
-  }, [initialPaperId])
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: "12",
+      })
+      if (debouncedSearch) params.set("q", debouncedSearch)
+      if (selectedCategory && selectedCategory !== "ALL") {
+        params.set("category", selectedCategory)
+      }
+      const res = await api.get<{
+        folders: QuestionBankFolder[]
+        folderView?: QuestionBankFolderView
+        pagination?: PaginationMeta
+      }>(`/question-bank?${params.toString()}`, { signal })
+      return res.data
+    },
+    placeholderData: keepPreviousData,
+  })
+
+  const paperQuery = useQuery({
+    queryKey: queryKeys.questionBank.paper(selectedPaperId ?? ""),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{
+        paper: QuestionBankPaper
+        breadcrumbs?: QuestionBankBreadcrumb[]
+        questions: PaperQuestionItem[]
+      }>(
+        `/question-bank?paperId=${encodeURIComponent(selectedPaperId!)}`,
+        { signal }
+      )
+      return res.data
+    },
+    enabled: Boolean(selectedPaperId),
+  })
+
+  const folders = vaultQuery.data?.folders ?? []
+  const folderView = folderId ? (vaultQuery.data?.folderView ?? null) : null
+  const pagination = folderId ? null : (vaultQuery.data?.pagination ?? null)
+  const loading = vaultQuery.isPending && !vaultQuery.data
+  const fetching = vaultQuery.isFetching
+
+  const activePaper = selectedPaperId
+    ? (paperQuery.data?.paper ?? optimisticPaper)
+    : null
+  const paperBreadcrumbs =
+    paperQuery.data?.breadcrumbs ?? folderView?.breadcrumbs ?? []
+  const paperQuestions = paperQuery.data?.questions ?? []
+  const loadingPaper = Boolean(selectedPaperId) && paperQuery.isPending
+
+  const queryErrorObj = vaultQuery.error ?? paperQuery.error
+  const loadError =
+    actionError ||
+    (queryErrorObj
+      ? queryErrorObj instanceof ApiError
+        ? queryErrorObj.message
+        : "Failed to load question bank. Please refresh."
+      : "")
+  const setLoadError = setActionError
 
   const filteredRootFolders = folders
 
@@ -255,30 +218,17 @@ export function QuestionBankClient({
     )
   }, [folderView, itemFilter])
 
-  const openPaperStudy = async (paper: QuestionBankPaper) => {
-    setActivePaper(paper)
-    setLoadingPaper(true)
-    setLoadError("")
+  const openPaperStudy = (paper: QuestionBankPaper) => {
+    setOptimisticPaper(paper)
+    setSelectedPaperId(paper.id)
+    setActionError("")
     setRevealedIds([])
     setRevealAll(false)
-    try {
-      const res = await api.get<{
-        paper: QuestionBankPaper
-        breadcrumbs?: QuestionBankBreadcrumb[]
-        questions: PaperQuestionItem[]
-      }>(`/question-bank?paperId=${encodeURIComponent(paper.id)}`)
-      setActivePaper(res.data.paper)
-      setPaperBreadcrumbs(res.data.breadcrumbs ?? folderView?.breadcrumbs ?? [])
-      setPaperQuestions(res.data.questions ?? [])
-    } catch (err) {
-      setLoadError(
-        err instanceof ApiError
-          ? err.message
-          : "Failed to load paper questions."
-      )
-    } finally {
-      setLoadingPaper(false)
-    }
+  }
+
+  const closePaperStudy = () => {
+    setSelectedPaperId(null)
+    setOptimisticPaper(null)
   }
 
   const toggleReveal = (id: string) => {
@@ -365,7 +315,7 @@ export function QuestionBankClient({
               size="icon"
               className="size-10 shrink-0 rounded-full bg-card shadow-sm transition-all hover:-translate-x-0.5 hover:bg-card hover:shadow-md"
               aria-label="Back to folder"
-              onClick={() => setActivePaper(null)}
+              onClick={closePaperStudy}
             >
               <ArrowLeft className="size-4.5" strokeWidth={1.9} />
             </Button>

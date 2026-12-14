@@ -4,6 +4,7 @@ import * as React from "react"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { isStaffRole } from "@/auth.config"
 import { ThemeToggle } from "@/components/theme-provider"
 import { SignOutButton } from "@/components/sign-out-button"
@@ -44,6 +45,8 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import api from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
+import { useWorkspaceStore } from "@/stores/use-workspace-store"
 import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
 import { CategoryBrandIcon } from "@/lib/category-icons"
 import { WorkspaceCategoryProvider } from "@/components/platform/workspace-category-context"
@@ -90,23 +93,10 @@ interface NavGroup {
   }>
 }
 
-const TRACK_STORAGE_KEY = "vittimul:selectedTrack"
-
-function subscribeTrack(callback: () => void) {
-  window.addEventListener("vittimul:track-change", callback)
-  window.addEventListener("storage", callback)
-  return () => {
-    window.removeEventListener("vittimul:track-change", callback)
-    window.removeEventListener("storage", callback)
-  }
-}
-
-function getTrackSnapshot(): string {
-  try {
-    return window.localStorage.getItem(TRACK_STORAGE_KEY) || "ALL"
-  } catch {
-    return "ALL"
-  }
+interface ShellSummaryResponse {
+  xp: number
+  streakDays: number
+  notifications: WorkspaceNotification[]
 }
 
 const PAGE_TITLES: Record<string, string> = {
@@ -301,95 +291,105 @@ function WorkspaceSidebar({
 export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   const pathname = usePathname()
   const isAdminPage = pathname === "/admin"
+  const queryClient = useQueryClient()
   const adminTab = useSyncExternalStore(
     subscribeAdminLocation,
     getAdminTab,
     () => "overview"
   )
   const [notifOpen, setNotifOpen] = useState(false)
-  const [xp, setXp] = useState<number>(0)
-  const [streakDays, setStreakDays] = useState<number>(0)
-  const [categories, setCategories] = useState<ExamCategory[]>([])
-  const [notifications, setNotifications] = useState<WorkspaceNotification[]>(
-    []
-  )
 
-  const selectedTrack = useSyncExternalStore(
-    subscribeTrack,
-    getTrackSnapshot,
-    () => "ALL"
-  )
+  const selectedTrack = useWorkspaceStore((s) => s.selectedCategoryCode)
+  const handleTrackChange = useWorkspaceStore((s) => s.setSelectedCategoryCode)
+
+  const { data: shellSummary } = useQuery({
+    queryKey: queryKeys.workspaceSummary(true),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<ShellSummaryResponse>(
+        "/workspace/summary?shell=true",
+        { signal }
+      )
+      return res.data
+    },
+    staleTime: 60 * 1000,
+  })
+
+  const { data: categories = [] } = useQuery({
+    queryKey: queryKeys.categories,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ categories: ExamCategory[] }>("/categories", {
+        signal,
+      })
+      return Array.isArray(res.data?.categories) ? res.data.categories : []
+    },
+    staleTime: 5 * 60 * 1000,
+  })
+
+  const xp = typeof shellSummary?.xp === "number" ? shellSummary.xp : 0
+  const streakDays =
+    typeof shellSummary?.streakDays === "number" ? shellSummary.streakDays : 0
+  const notifications = Array.isArray(shellSummary?.notifications)
+    ? shellSummary.notifications
+    : []
 
   useEffect(() => {
-    let active = true
-    async function loadHeaderMetrics() {
-      try {
-        const [summaryRes, catRes] = await Promise.all([
-          api.get<{
-            xp: number
-            streakDays: number
-            notifications: WorkspaceNotification[]
-          }>("/workspace/summary?shell=true"),
-          api.get<{ categories: ExamCategory[] }>("/categories"),
-        ])
-        if (!active) return
-        if (summaryRes.data) {
-          if (typeof summaryRes.data.xp === "number") setXp(summaryRes.data.xp)
-          if (typeof summaryRes.data.streakDays === "number") {
-            setStreakDays(summaryRes.data.streakDays)
-          }
-          if (Array.isArray(summaryRes.data.notifications)) {
-            setNotifications(summaryRes.data.notifications)
-          }
-        }
-        if (Array.isArray(catRes.data?.categories)) {
-          setCategories(catRes.data.categories)
-        }
-      } catch {
-        // non-blocking header load
-      }
+    const onCategoriesUpdated = () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.categories })
     }
-    void loadHeaderMetrics()
     const onWorkspaceUpdated = () => {
-      void loadHeaderMetrics()
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.workspaceSummary(true),
+      })
     }
-    window.addEventListener("vittimul:categories-updated", onWorkspaceUpdated)
+    window.addEventListener("vittimul:categories-updated", onCategoriesUpdated)
     window.addEventListener("vittimul:workspace-updated", onWorkspaceUpdated)
     return () => {
-      active = false
       window.removeEventListener(
         "vittimul:categories-updated",
-        onWorkspaceUpdated
+        onCategoriesUpdated
       )
       window.removeEventListener(
         "vittimul:workspace-updated",
         onWorkspaceUpdated
       )
     }
-  }, [])
+  }, [queryClient])
 
-  const handleTrackChange = (track: string) => {
-    try {
-      window.localStorage.setItem(TRACK_STORAGE_KEY, track)
-      window.dispatchEvent(
-        new CustomEvent("vittimul:track-change", { detail: track })
-      )
-    } catch {
-      // ignore storage errors
-    }
-  }
-
-  const handleMarkAllRead = async () => {
-    try {
+  const markAllReadMutation = useMutation({
+    mutationFn: async () => {
       const res = await api.post<{ notifications: WorkspaceNotification[] }>(
         "/notifications"
       )
-      if (Array.isArray(res.data?.notifications)) {
-        setNotifications(res.data.notifications)
+      return res.data?.notifications
+    },
+    onMutate: async () => {
+      queryClient.setQueryData<ShellSummaryResponse>(
+        queryKeys.workspaceSummary(true),
+        (prev) =>
+          prev
+            ? {
+                ...prev,
+                notifications: prev.notifications.map((n) => ({
+                  ...n,
+                  read: true,
+                })),
+              }
+            : prev
+      )
+    },
+    onSuccess: (nextNotifications) => {
+      if (Array.isArray(nextNotifications)) {
+        queryClient.setQueryData<ShellSummaryResponse>(
+          queryKeys.workspaceSummary(true),
+          (prev) =>
+            prev ? { ...prev, notifications: nextNotifications } : prev
+        )
       }
-    } catch {
-      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
-    }
+    },
+  })
+
+  const handleMarkAllRead = () => {
+    markAllReadMutation.mutate()
   }
 
   const isStaff = isStaffRole(user.role)

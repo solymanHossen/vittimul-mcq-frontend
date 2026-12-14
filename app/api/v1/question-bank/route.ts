@@ -51,33 +51,24 @@ async function handleGetQuestionBank(request: NextRequest) {
 
   const categoryParam = (
     request.nextUrl.searchParams.get("category") ?? ""
-  )
-    .trim()
-    .toUpperCase()
+  ).trim()
   const { page, pageSize, skip } = parsePaginationParams(
     request.nextUrl.searchParams,
     12,
     60
   )
 
-  const vault = await hubDb.questionBank.listFolders(q)
-  const filteredFolders =
-    categoryParam && categoryParam !== "ALL"
-      ? vault.folders.filter(
-          (f) =>
-            f.category.toUpperCase() === categoryParam ||
-            f.categoryId === request.nextUrl.searchParams.get("category")
-        )
-      : vault.folders
-
-  const total = filteredFolders.length
-  const pagedFolders = filteredFolders.slice(skip, skip + pageSize)
+  const vault = await hubDb.questionBank.listFolders(q, undefined, {
+    category: categoryParam || undefined,
+    skip,
+    take: pageSize,
+  })
 
   return apiSuccess(
     {
-      folders: pagedFolders,
+      folders: vault.folders,
       totalVaultQuestions: vault.totalVaultQuestions,
-      pagination: buildPaginationMeta(total, page, pageSize),
+      pagination: buildPaginationMeta(vault.totalCount, page, pageSize),
     },
     "Question bank vault retrieved."
   )

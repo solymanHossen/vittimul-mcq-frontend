@@ -1,7 +1,14 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import api from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import type { PaginationMeta } from "@/lib/pagination"
 import type { ChatThread, RisingStar } from "@/types/domain"
@@ -30,87 +37,90 @@ export function MessagesClient({
   currentUserId,
   currentUserName,
 }: MessagesClientProps) {
-  const [threads, setThreads] = useState<ChatThread[]>([])
+  const queryClient = useQueryClient()
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null)
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useState(1)
-  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
   const [draft, setDraft] = useState("")
-  const [sending, setSending] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [risingStars, setRisingStars] = useState<RisingStar[]>([])
-  const [trendingTags, setTrendingTags] = useState<string[]>([])
 
   useEffect(() => {
     setPage(1)
   }, [debouncedSearch])
 
-  useEffect(() => {
-    let active = true
-    api
-      .get<{ risingStars: RisingStar[]; trendingTags: string[] }>("/community")
-      .then((comRes) => {
-        if (!active) return
-        setRisingStars(comRes.data.risingStars ?? [])
-        setTrendingTags(comRes.data.trendingTags ?? [])
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-    }
-  }, [])
+  const communityQuery = useQuery({
+    queryKey: ["community-sidebar"] as const,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{
+        risingStars: RisingStar[]
+        trendingTags: string[]
+      }>("/community", { signal })
+      return res.data
+    },
+    staleTime: 3 * 60 * 1000,
+  })
 
-  useEffect(() => {
-    const controller = new AbortController()
-    const params = new URLSearchParams({
-      page: String(page),
-      pageSize: "15",
-    })
-    if (debouncedSearch) params.set("q", debouncedSearch)
+  const messagesKey = queryKeys.messages.list({
+    q: debouncedSearch,
+    page,
+    pageSize: 15,
+  })
 
-    api
-      .get<{ threads: ChatThread[]; pagination?: PaginationMeta }>(
-        `/messages?${params.toString()}`,
-        { signal: controller.signal }
-      )
-      .then((msgRes) => {
-        if (controller.signal.aborted) return
-        setThreads(msgRes.data.threads ?? [])
-        setPagination(msgRes.data.pagination ?? null)
+  const messagesQuery = useQuery({
+    queryKey: messagesKey,
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: "15",
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setThreads([])
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false)
-      })
+      if (debouncedSearch) params.set("q", debouncedSearch)
+      const res = await api.get<{
+        threads: ChatThread[]
+        pagination?: PaginationMeta
+      }>(`/messages?${params.toString()}`, { signal })
+      return res.data
+    },
+    placeholderData: keepPreviousData,
+  })
 
-    return () => {
-      controller.abort()
-    }
-  }, [debouncedSearch, page])
+  const threads = messagesQuery.data?.threads ?? []
+  const pagination = messagesQuery.data?.pagination ?? null
+  const loading = messagesQuery.isPending && !messagesQuery.data
+  const risingStars = communityQuery.data?.risingStars ?? []
+  const trendingTags = communityQuery.data?.trendingTags ?? []
 
   const filteredThreads = threads
-
   const activeThread = threads.find((t) => t.id === selectedThreadId) ?? null
 
-  const sendMessage = async () => {
+  const sendMutation = useMutation({
+    mutationFn: async (payload: { threadId: string; content: string }) => {
+      const res = await api.post<{ thread: ChatThread }>("/messages", payload)
+      return res.data.thread
+    },
+    onSuccess: (updatedThread) => {
+      queryClient.setQueryData<{
+        threads: ChatThread[]
+        pagination?: PaginationMeta
+      }>(messagesKey, (prev) =>
+        prev
+          ? {
+              ...prev,
+              threads: prev.threads.map((t) =>
+                t.id === updatedThread.id ? updatedThread : t
+              ),
+            }
+          : prev
+      )
+    },
+  })
+
+  const sending = sendMutation.isPending
+
+  const sendMessage = () => {
     if (!activeThread || !draft.trim() || sending) return
-    setSending(true)
     const text = draft.trim()
     setDraft("")
-    try {
-      const res = await api.post<{ thread: ChatThread }>("/messages", {
-        threadId: activeThread.id,
-        content: text,
-      })
-      setThreads((prev) =>
-        prev.map((t) => (t.id === res.data.thread.id ? res.data.thread : t))
-      )
-    } finally {
-      setSending(false)
-    }
+    sendMutation.mutate({ threadId: activeThread.id, content: text })
   }
 
   if (loading) {

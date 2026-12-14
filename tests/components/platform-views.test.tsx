@@ -2,6 +2,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import type { ReactElement } from "react"
 import { DashboardHubClient } from "@/components/platform/dashboard-hub-client"
 import { ExamRoomClient } from "@/components/platform/exam-room-client"
 import { FsrsDeckClient } from "@/components/platform/fsrs-deck-client"
@@ -14,6 +16,18 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush, refresh: vi.fn() }),
   usePathname: () => "/dashboard",
 }))
+
+function renderWithQuery(ui: ReactElement) {
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  })
+  return render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+  )
+}
 
 function jsonRes(data: unknown, status = 200) {
   return new Response(JSON.stringify({ success: true, message: "OK", data }), {
@@ -32,7 +46,7 @@ describe("Platform Interactive UI Views", () => {
     const user = userEvent.setup()
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input)
-      if (url.endsWith("/api/v1/exams")) {
+      if (url.includes("/api/v1/exams")) {
         return jsonRes({
           exams: [
             {
@@ -113,7 +127,7 @@ describe("Platform Interactive UI Views", () => {
       return jsonRes({})
     })
 
-    render(<DashboardHubClient />)
+    renderWithQuery(<DashboardHubClient />)
 
     expect(
       await screen.findByText("47th BCS Central Model Test")
@@ -232,7 +246,7 @@ describe("Platform Interactive UI Views", () => {
         })
       )
 
-    render(<ExamRoomClient examId="exam_bcs" />)
+    renderWithQuery(<ExamRoomClient examId="exam_bcs" />)
 
     expect(
       await screen.findByText("Which article covers supremacy?")
@@ -310,7 +324,7 @@ describe("Platform Interactive UI Views", () => {
       )
     )
 
-    const { container } = render(<ExamRoomClient examId="exam_dental" />)
+    const { container } = renderWithQuery(<ExamRoomClient examId="exam_dental" />)
 
     expect(
       await screen.findByText("First question visible immediately?")
@@ -361,7 +375,7 @@ describe("Platform Interactive UI Views", () => {
       )
       .mockResolvedValueOnce(jsonRes({ deduplicated: false }, 201))
 
-    render(<FsrsDeckClient />)
+    renderWithQuery(<FsrsDeckClient />)
 
     expect(
       await screen.findByText("What does ACID D stand for?")
@@ -397,7 +411,7 @@ describe("Platform Interactive UI Views", () => {
       if (url.endsWith("/api/v1/mnemonics")) {
         return jsonRes({ mnemonics: [] })
       }
-      if (url.endsWith("/api/v1/exams")) {
+      if (url.includes("/api/v1/exams")) {
         return jsonRes({ exams: [] })
       }
       if (url.endsWith("/api/v1/admin/questions")) {
@@ -450,7 +464,7 @@ describe("Platform Interactive UI Views", () => {
       return jsonRes({})
     })
 
-    const { unmount } = render(<ChallengesClient />)
+    const { unmount } = renderWithQuery(<ChallengesClient />)
     await screen.findByLabelText(/challenge invite code/i)
     await user.type(screen.getByLabelText(/challenge invite code/i), "BCS47LIVE")
     await user.click(screen.getByRole("button", { name: /join room/i }))
@@ -459,7 +473,7 @@ describe("Platform Interactive UI Views", () => {
     ).toBeInTheDocument()
     unmount()
 
-    render(<AdminStudioClient />)
+    renderWithQuery(<AdminStudioClient />)
     expect(await screen.findByText("Draft question?")).toBeInTheDocument()
 
     // Switch to Security Audit Trail tab and filter by CRITICAL

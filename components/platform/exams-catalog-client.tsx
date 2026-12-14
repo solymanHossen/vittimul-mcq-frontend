@@ -1,8 +1,11 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
+import { useWorkspaceStore } from "@/stores/use-workspace-store"
 import { cn } from "@/lib/utils"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import type { PaginationMeta } from "@/lib/pagination"
@@ -37,70 +40,61 @@ export function ExamsCatalogClient({
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useState(1)
-  const [exams, setExams] = useState<Exam[]>(initialExams)
-  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
-  const [counts, setCounts] = useState<{
-    live: number
-    upcoming: number
-    all: number
-  }>(() => {
-    const now = Date.now()
+  const remindedIds = useWorkspaceStore((s) => s.remindedExamIds)
+  const toggleExamReminder = useWorkspaceStore((s) => s.toggleExamReminder)
+  const [nowMs] = useState(() => Date.now())
+
+  const fallbackCounts = useMemo(() => {
     const upcoming = initialExams.filter(
-      (e) => typeof e.startsAtMs === "number" && e.startsAtMs > now
+      (e) => typeof e.startsAtMs === "number" && e.startsAtMs > nowMs
     ).length
     const live = initialExams.filter(
       (e) =>
         e.type === "LIVE_MODEL_TEST" &&
-        !(typeof e.startsAtMs === "number" && e.startsAtMs > now)
+        !(typeof e.startsAtMs === "number" && e.startsAtMs > nowMs)
     ).length
     return { live, upcoming, all: initialExams.length }
-  })
-  const [loading, setLoading] = useState(false)
-  const [remindedIds, setRemindedIds] = useState<string[]>([])
-  const [nowMs] = useState(() => Date.now())
+  }, [initialExams, nowMs])
 
   useEffect(() => {
     setPage(1)
   }, [selectedCode, tab, debouncedSearch])
 
-  useEffect(() => {
-    const controller = new AbortController()
-    const params = new URLSearchParams()
-    if (selectedCode && selectedCode !== "ALL") params.set("track", selectedCode)
-    params.set("tab", tab)
-    if (debouncedSearch) params.set("q", debouncedSearch)
-    params.set("page", String(page))
-    params.set("pageSize", "9")
-
-    setLoading(true)
-    api
-      .get<{
+  const examsQuery = useQuery({
+    queryKey: queryKeys.exams.list({
+      category: selectedCode,
+      status: tab,
+      q: debouncedSearch,
+      page,
+      pageSize: 9,
+    }),
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams()
+      if (selectedCode && selectedCode !== "ALL")
+        params.set("track", selectedCode)
+      params.set("tab", tab)
+      if (debouncedSearch) params.set("q", debouncedSearch)
+      params.set("page", String(page))
+      params.set("pageSize", "9")
+      const res = await api.get<{
         exams: Exam[]
         counts?: { live: number; upcoming: number; all: number }
         pagination?: PaginationMeta
-      }>(`/exams?${params.toString()}`, { signal: controller.signal })
-      .then(({ data }) => {
-        if (controller.signal.aborted) return
-        setExams(Array.isArray(data?.exams) ? data.exams : [])
-        if (data?.counts) setCounts(data.counts)
-        setPagination(data?.pagination ?? null)
-      })
-      .catch(() => {
-        // ignore aborted requests
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false)
-      })
+      }>(`/exams?${params.toString()}`, { signal })
+      return res.data
+    },
+    placeholderData: keepPreviousData,
+  })
 
-    return () => {
-      controller.abort()
-    }
-  }, [selectedCode, tab, debouncedSearch, page])
+  const exams = Array.isArray(examsQuery.data?.exams)
+    ? examsQuery.data.exams
+    : initialExams
+  const counts = examsQuery.data?.counts ?? fallbackCounts
+  const pagination = examsQuery.data?.pagination ?? null
+  const loading = examsQuery.isFetching
 
   const toggleReminder = (id: string) => {
-    setRemindedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    )
+    toggleExamReminder(id)
   }
 
   return (

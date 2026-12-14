@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
@@ -112,9 +114,6 @@ export function QuickPracticeClient({
   initialSearch?: string
 }) {
   const router = useRouter()
-  const [data, setData] = useState<CurriculumPayload | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [fetching, setFetching] = useState(false)
   const [search, setSearch] = useState(initialSearch)
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useState(1)
@@ -136,37 +135,30 @@ export function QuickPracticeClient({
     setPage(1)
   }, [debouncedSearch])
 
-  useEffect(() => {
-    const controller = new AbortController()
-    const params = new URLSearchParams({
-      page: String(page),
-      pageSize: "8",
-    })
-    if (debouncedSearch) params.set("q", debouncedSearch)
+  const curriculumQuery = useQuery({
+    queryKey: queryKeys.curriculum.list({
+      q: debouncedSearch,
+      page,
+      pageSize: 8,
+    }),
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: "8",
+      })
+      if (debouncedSearch) params.set("q", debouncedSearch)
+      const res = await api.get<CurriculumPayload>(
+        `/curriculum?${params.toString()}`,
+        { signal }
+      )
+      return res.data
+    },
+    placeholderData: keepPreviousData,
+  })
 
-    setFetching(true)
-    api
-      .get<CurriculumPayload>(`/curriculum?${params.toString()}`, {
-        signal: controller.signal,
-      })
-      .then((res) => {
-        if (!controller.signal.aborted) setData(res.data)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted && !data) setData(null)
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setLoading(false)
-          setFetching(false)
-        }
-      })
-
-    return () => {
-      controller.abort()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch, page])
+  const data = curriculumQuery.data ?? null
+  const loading = curriculumQuery.isPending && !curriculumQuery.data
+  const fetching = curriculumQuery.isFetching
 
   const masteryByTopic = useMemo(() => {
     const map = new Map<string, number>()

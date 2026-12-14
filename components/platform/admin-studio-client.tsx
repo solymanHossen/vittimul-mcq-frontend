@@ -1,9 +1,15 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
 import api, { ApiError } from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
@@ -348,6 +354,7 @@ export function AdminStudioClient({
     window.dispatchEvent(new Event("vittimul:admin-tab-change"))
   }, [activeTab])
 
+  const queryClient = useQueryClient()
   const [severityFilter, setSeverityFilter] = useState<
     "ALL" | "INFO" | "WARN" | "CRITICAL"
   >("ALL")
@@ -357,10 +364,6 @@ export function AdminStudioClient({
   const [userSearch, setUserSearch] = useState("")
   const debouncedUserSearch = useDebouncedValue(userSearch.trim(), 300)
   const [userPage, setUserPage] = useState(1)
-  const [userPagination, setUserPagination] = useState<PaginationMeta | null>(
-    null
-  )
-  const [loadingUsers, setLoadingUsers] = useState(false)
   const [userRoleFilter, setUserRoleFilter] = useState("ALL")
   const [userStatusFilter, setUserStatusFilter] = useState("ALL")
   const [reportStatusFilter, setReportStatusFilter] = useState("ALL")
@@ -534,6 +537,7 @@ export function AdminStudioClient({
   }
 
   const notifyCategoriesChanged = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.categories })
     try {
       window.dispatchEvent(new CustomEvent("vittimul:categories-updated"))
     } catch {
@@ -549,6 +553,19 @@ export function AdminStudioClient({
       await action()
       setInfo(successMsg)
       await reload()
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.categories }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.exams.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.curriculum.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.questionBank.all }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.workspaceSummary(true),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.workspaceSummary(false),
+        }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.all }),
+      ])
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Operation failed.")
     } finally {
@@ -561,33 +578,36 @@ export function AdminStudioClient({
     setUserPage(1)
   }, [debouncedUserSearch])
 
+  const adminUsersQuery = useQuery({
+    queryKey: queryKeys.admin.users({
+      q: debouncedUserSearch,
+      page: userPage,
+      pageSize: 20,
+    }),
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({
+        page: String(userPage),
+        pageSize: "20",
+      })
+      if (debouncedUserSearch) params.set("q", debouncedUserSearch)
+      const res = await api.get<{
+        users: AdminUserItem[]
+        pagination?: PaginationMeta
+      }>(`/admin/users?${params.toString()}`, { signal })
+      return res.data
+    },
+    enabled: activeTab === "USERS",
+    placeholderData: keepPreviousData,
+  })
+
   useEffect(() => {
-    if (activeTab !== "USERS") return
-    const controller = new AbortController()
-    const params = new URLSearchParams({
-      page: String(userPage),
-      pageSize: "20",
-    })
-    if (debouncedUserSearch) params.set("q", debouncedUserSearch)
-    setLoadingUsers(true)
-    api
-      .get<{ users: AdminUserItem[]; pagination?: PaginationMeta }>(
-        `/admin/users?${params.toString()}`,
-        { signal: controller.signal }
-      )
-      .then((res) => {
-        if (controller.signal.aborted) return
-        if (Array.isArray(res.data?.users)) setUsers(res.data.users)
-        setUserPagination(res.data?.pagination ?? null)
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!controller.signal.aborted) setLoadingUsers(false)
-      })
-    return () => {
-      controller.abort()
+    if (Array.isArray(adminUsersQuery.data?.users)) {
+      setUsers(adminUsersQuery.data.users)
     }
-  }, [activeTab, debouncedUserSearch, userPage])
+  }, [adminUsersQuery.data])
+
+  const userPagination = adminUsersQuery.data?.pagination ?? null
+  const loadingUsers = adminUsersQuery.isFetching
 
   const openCreateCategory = () => {
     setEditingCat(null)

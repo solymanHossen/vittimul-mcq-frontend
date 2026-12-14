@@ -401,73 +401,148 @@ async function buildBreadcrumbsFromPathPrisma(
 
 export const hubDb = {
   curriculum: {
-    async getGraph(userId?: string): Promise<{
+    async getGraph(
+      userId?: string,
+      options?: { q?: string; skip?: number; take?: number }
+    ): Promise<{
       subjects: Subject[]
       topics: Topic[]
       prerequisites: TopicPrerequisite[]
       videos: VideoLesson[]
       confusionGroups: ConfusionGroup[]
       topicMastery: TopicMastery[]
+      totalSubjects: number
     }> {
+      const trimmedQ = options?.q?.trim().slice(0, 80) || ""
+      const hasPagination =
+        typeof options?.skip === "number" ||
+        typeof options?.take === "number" ||
+        Boolean(trimmedQ)
+
       if (isMemoryTestMode()) {
         const state = getPlatformState()
         const progressMap = userId ? getUserProgressMap(userId) : {}
+        const lower = trimmedQ.toLowerCase()
+        const filteredSubjects = lower
+          ? state.subjects.filter((subject) => {
+              if (subject.name.toLowerCase().includes(lower)) return true
+              return state.topics.some(
+                (t) =>
+                  t.subjectId === subject.id &&
+                  (t.name.toLowerCase().includes(lower) ||
+                    t.description.toLowerCase().includes(lower))
+              )
+            })
+          : state.subjects
+        const totalSubjects = filteredSubjects.length
+        const subjects = hasPagination
+          ? filteredSubjects.slice(
+              options?.skip ?? 0,
+              (options?.skip ?? 0) + (options?.take ?? filteredSubjects.length)
+            )
+          : filteredSubjects
+        const subjectIdSet = new Set(subjects.map((s) => s.id))
+        const topics = state.topics.filter((t) => subjectIdSet.has(t.subjectId))
+        const topicIdSet = new Set(topics.map((t) => t.id))
         const topicMastery = computeTopicMastery({
-          subjects: state.subjects,
-          topics: state.topics,
+          subjects,
+          topics,
           questions: state.questions,
           progressMap,
         })
         return {
-          subjects: state.subjects,
-          topics: state.topics,
+          subjects,
+          topics,
           prerequisites: state.prerequisites,
-          videos: state.videos,
+          videos: state.videos.filter((v) => topicIdSet.has(v.topicId)),
           confusionGroups: state.confusionGroups,
           topicMastery,
+          totalSubjects,
         }
       }
 
-      const progressRows = userId
-        ? await prisma.userQuestionProgress.findMany({
-            where: { userId },
-            take: 500,
-          })
-        : []
+      const subjectWhere = {
+        deletedAt: null,
+        ...(trimmedQ
+          ? {
+              OR: [
+                { name: { contains: trimmedQ } },
+                {
+                  topics: {
+                    some: {
+                      deletedAt: null,
+                      OR: [
+                        { name: { contains: trimmedQ } },
+                        { description: { contains: trimmedQ } },
+                      ],
+                    },
+                  },
+                },
+              ],
+            }
+          : {}),
+      }
 
-      const progressQuestionIds = Array.from(
-        new Set(progressRows.map((p) => p.questionId))
-      )
-
-      const [subjectRows, topicRows, prereqRows, videoRows, cgRows, questionMetaRows] =
+      const [subjectRows, totalSubjects, progressRows, prereqRows, cgRows] =
         await Promise.all([
           prisma.subject.findMany({
-            where: { deletedAt: null },
+            where: subjectWhere,
             orderBy: { order: "asc" },
-            take: 100,
+            ...(typeof options?.skip === "number"
+              ? { skip: options.skip }
+              : {}),
+            take: typeof options?.take === "number" ? options.take : 100,
           }),
-          prisma.topic.findMany({
-            where: { deletedAt: null },
-            orderBy: { order: "asc" },
-            take: 300,
-          }),
+          prisma.subject.count({ where: subjectWhere }),
+          userId
+            ? prisma.userQuestionProgress.findMany({
+                where: { userId },
+                take: 500,
+              })
+            : Promise.resolve([]),
           prisma.topicPrerequisite.findMany({ take: 500 }),
-          prisma.videoLesson.findMany({ take: 200 }),
           prisma.confusionGroup.findMany({
             include: { questions: { select: { id: true } } },
             take: 24,
           }),
-          progressQuestionIds.length > 0
-            ? prisma.question.findMany({
-                where: {
-                  id: { in: progressQuestionIds },
-                  status: "PUBLISHED",
-                  deletedAt: null,
-                },
-                select: { id: true, topicId: true, status: true },
-              })
-            : Promise.resolve([]),
         ])
+
+      const pagedSubjectIds = subjectRows.map((s) => s.id)
+      const progressQuestionIds = Array.from(
+        new Set(progressRows.map((p) => p.questionId))
+      )
+
+      const [topicRows, questionMetaRows] = await Promise.all([
+        pagedSubjectIds.length > 0
+          ? prisma.topic.findMany({
+              where: {
+                deletedAt: null,
+                subjectId: { in: pagedSubjectIds },
+              },
+              orderBy: { order: "asc" },
+              take: 300,
+            })
+          : Promise.resolve([]),
+        progressQuestionIds.length > 0
+          ? prisma.question.findMany({
+              where: {
+                id: { in: progressQuestionIds },
+                status: "PUBLISHED",
+                deletedAt: null,
+              },
+              select: { id: true, topicId: true, status: true },
+            })
+          : Promise.resolve([]),
+      ])
+
+      const pagedTopicIds = topicRows.map((t) => t.id)
+      const videoRows =
+        pagedTopicIds.length > 0
+          ? await prisma.videoLesson.findMany({
+              where: { topicId: { in: pagedTopicIds } },
+              take: 200,
+            })
+          : []
 
       const questions = questionMetaRows as unknown as Question[]
 
@@ -538,6 +613,7 @@ export const hubDb = {
         videos,
         confusionGroups,
         topicMastery,
+        totalSubjects,
       }
     },
   },
@@ -2157,22 +2233,31 @@ export const hubDb = {
   },
 
   questionBank: {
-    async listFolders(q?: string, folderId?: string): Promise<{
+    async listFolders(
+      q?: string,
+      folderId?: string,
+      options?: { category?: string; skip?: number; take?: number }
+    ): Promise<{
       folders: QuestionBankFolder[]
       folderView?: QuestionBankFolderView
       totalVaultQuestions: number
+      totalCount: number
     }> {
       if (folderId) {
         const view = await hubDb.questionBank.getFolderView(folderId, q)
         if (!view) {
-          return { folders: [], totalVaultQuestions: 0 }
+          return { folders: [], totalVaultQuestions: 0, totalCount: 0 }
         }
         return {
           folders: [view.folder],
           folderView: view,
           totalVaultQuestions: view.folder.totalQuestions,
+          totalCount: 1,
         }
       }
+
+      const categoryParam = (options?.category ?? "").trim().toUpperCase()
+      const hasCategoryFilter = Boolean(categoryParam && categoryParam !== "ALL")
 
       if (isMemoryTestMode()) {
         const hub = getHubState()
@@ -2180,7 +2265,7 @@ export const hubDb = {
         const rootFolders = allFolders.filter((f) => !f.parentId)
         const pool = q ? allFolders : rootFolders
         const lower = q?.toLowerCase() ?? ""
-        const filtered = lower
+        const queryFiltered = lower
           ? pool.filter(
               (f) =>
                 f.name.toLowerCase().includes(lower) ||
@@ -2189,8 +2274,20 @@ export const hubDb = {
                 f.papers.some((p) => p.title.toLowerCase().includes(lower))
             )
           : pool
+        const filtered = hasCategoryFilter
+          ? queryFiltered.filter(
+              (f) =>
+                f.category.toUpperCase() === categoryParam ||
+                f.categoryId === options?.category
+            )
+          : queryFiltered
+        const start = options?.skip ?? 0
+        const end =
+          typeof options?.take === "number"
+            ? start + options.take
+            : filtered.length
         return {
-          folders: filtered.map((f) => ({
+          folders: filtered.slice(start, end).map((f) => ({
             ...f,
             childFolderCount: allFolders.filter((c) => c.parentId === f.id)
               .length,
@@ -2199,32 +2296,48 @@ export const hubDb = {
             (sum, f) => sum + f.totalQuestions,
             0
           ),
+          totalCount: filtered.length,
         }
       }
 
       const trimmedQuery = q?.trim().slice(0, 80) || ""
-      const [rows, vaultAgg] = await Promise.all([
-        prisma.questionBankFolder.findMany({
-          where: {
-            deletedAt: null,
-            ...(trimmedQuery
-              ? {
-                  OR: [
-                    { name: { contains: trimmedQuery } },
-                    { shortCode: { contains: trimmedQuery } },
-                    { subtitle: { contains: trimmedQuery } },
-                    {
-                      papers: {
-                        some: {
-                          deletedAt: null,
-                          title: { contains: trimmedQuery },
-                        },
-                      },
+      const whereClause = {
+        deletedAt: null,
+        ...(trimmedQuery
+          ? {
+              OR: [
+                { name: { contains: trimmedQuery } },
+                { shortCode: { contains: trimmedQuery } },
+                { subtitle: { contains: trimmedQuery } },
+                {
+                  papers: {
+                    some: {
+                      deletedAt: null,
+                      title: { contains: trimmedQuery },
                     },
+                  },
+                },
+              ],
+            }
+          : { parentId: null }),
+        ...(hasCategoryFilter
+          ? {
+              AND: [
+                {
+                  OR: [
+                    { category: categoryParam },
+                    { categoryId: options?.category },
+                    { categoryRef: { code: categoryParam } },
                   ],
-                }
-              : { parentId: null }),
-          },
+                },
+              ],
+            }
+          : {}),
+      }
+
+      const [rows, totalCount, vaultAgg] = await Promise.all([
+        prisma.questionBankFolder.findMany({
+          where: whereClause,
           include: {
             categoryRef: { select: { id: true, code: true, name: true } },
             papers: {
@@ -2248,8 +2361,10 @@ export const hubDb = {
             },
           },
           orderBy: [{ depth: "asc" }, { order: "asc" }],
-          take: 60,
+          ...(typeof options?.skip === "number" ? { skip: options.skip } : {}),
+          take: typeof options?.take === "number" ? options.take : 60,
         }),
+        prisma.questionBankFolder.count({ where: whereClause }),
         prisma.questionBankFolder.aggregate({
           where: { parentId: null, deletedAt: null },
           _sum: { totalQuestions: true },
@@ -2293,6 +2408,7 @@ export const hubDb = {
       return {
         folders: mapped,
         totalVaultQuestions: vaultAgg._sum.totalQuestions ?? 0,
+        totalCount,
       }
     },
 

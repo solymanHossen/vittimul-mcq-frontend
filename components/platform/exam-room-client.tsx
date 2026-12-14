@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useTheme } from "next-themes"
+import { useQueryClient } from "@tanstack/react-query"
 import api, { ApiError } from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
 import { applyBrandColorToDocument } from "@/lib/brand-colors"
 import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
@@ -108,6 +110,7 @@ export function ExamRoomClient({
     brandIcon: string
   }
 }) {
+  const queryClient = useQueryClient()
   const { resolvedTheme } = useTheme()
   const { activeCategory } = useWorkspaceCategory()
   const isDark = resolvedTheme === "dark"
@@ -263,6 +266,17 @@ export function ExamRoomClient({
         setIsFullscreen(false)
         await exitNativeFullscreen()
         setResult(data)
+        void Promise.all([
+          queryClient.invalidateQueries({ queryKey: queryKeys.attempts.all }),
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.workspaceSummary(true),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.workspaceSummary(false),
+          }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.curriculum.all }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all }),
+        ])
       } catch (err) {
         setError(
           err instanceof ApiError ? err.message : "Failed to submit exam."
@@ -271,7 +285,14 @@ export function ExamRoomClient({
         setSubmitting(false)
       }
     },
-    [attemptId, submitting, tabSwitches, questions, exitNativeFullscreen]
+    [
+      attemptId,
+      submitting,
+      tabSwitches,
+      questions,
+      exitNativeFullscreen,
+      queryClient,
+    ]
   )
 
   // Countdown timer + per-question time spent tracker + auto-submit on timeout
