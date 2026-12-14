@@ -35,6 +35,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Award,
+  BookOpen,
   Crosshair,
   Flame,
   GraduationCap,
@@ -742,12 +743,15 @@ export function DashboardHubClient() {
       </section>
 
       {/* Exams */}
-      <section className="flex flex-col gap-6">
-        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-3">
-            <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+      <section className="flex flex-col gap-5">
+        <div className="flex flex-col items-start justify-between gap-3.5 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
               Exams
             </h2>
+            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-card px-2 text-xs font-semibold text-muted-foreground shadow-xs tabular-nums">
+              {filteredExams.length}
+            </span>
             {filteringExams && (
               <span className="text-xs font-medium text-muted-foreground">
                 Updating...
@@ -755,15 +759,25 @@ export function DashboardHubClient() {
             )}
           </div>
 
-          <div className="relative w-full sm:w-88">
+          <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search exams..."
               aria-label="Search exams"
-              className="h-12 rounded-full pl-11"
+              className="h-11 rounded-full border-0 bg-card pr-10 pl-11 shadow-sm transition-shadow focus-visible:shadow-md"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearchQuery("")}
+                className="absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -779,45 +793,52 @@ export function DashboardHubClient() {
         >
           <ToggleGroupItem
             value="ALL"
-            className="h-10 rounded-full bg-secondary px-5 text-sm font-medium text-secondary-foreground hover:bg-accent data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+            className="h-10 rounded-full border-0 bg-card px-5 text-sm font-medium text-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-sm"
           >
-            ALL
+            All
           </ToggleGroupItem>
-          {dbCategories.map((cat) => (
-            <ToggleGroupItem
-              key={cat.id}
-              value={cat.code}
-              className="h-10 gap-2 rounded-full bg-secondary px-5 text-sm font-medium text-secondary-foreground hover:bg-accent data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-            >
-              <span
-                aria-hidden="true"
-                className="flex size-5 shrink-0 items-center justify-center rounded-full"
-                style={{
-                  backgroundColor:
-                    selectedTrack === cat.code
-                      ? "rgba(255,255,255,0.2)"
-                      : normalizeHexColor(cat.brandColor, DEFAULT_BRAND_COLOR),
-                  color: "#ffffff",
-                }}
+          {dbCategories.map((cat) => {
+            const swatch = normalizeHexColor(
+              cat.brandColor,
+              DEFAULT_BRAND_COLOR
+            )
+            const isSelected = selectedTrack === cat.code
+            return (
+              <ToggleGroupItem
+                key={cat.id}
+                value={cat.code}
+                className="h-10 gap-2 rounded-full border-0 bg-card pr-4.5 pl-2.5 text-sm font-medium text-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-sm"
               >
-                <CategoryBrandIcon
-                  iconKey={cat.brandIcon}
-                  className="size-3"
-                />
-              </span>
-              {cat.name}
-            </ToggleGroupItem>
-          ))}
+                <span
+                  aria-hidden="true"
+                  className="flex size-5.5 shrink-0 items-center justify-center rounded-full"
+                  style={{
+                    backgroundColor: isSelected
+                      ? "rgba(255,255,255,0.22)"
+                      : `${swatch}18`,
+                    color: isSelected ? "#ffffff" : swatch,
+                  }}
+                >
+                  <CategoryBrandIcon
+                    iconKey={cat.brandIcon}
+                    className="size-3.5"
+                  />
+                </span>
+                {cat.name}
+              </ToggleGroupItem>
+            )
+          })}
         </ToggleGroup>
 
         {filteredExams.length === 0 ? (
           <EmptyState
             icon={<Search className="size-5" />}
             title="No matching exams found"
-            description="Try switching the track filter or clearing your search."
+            description="Try switching the category filter or clearing your search."
             action={
               <Button
                 variant="outline"
+                className="rounded-full"
                 onClick={() => {
                   setSelectedTrack("ALL")
                   setSearchQuery("")
@@ -828,53 +849,83 @@ export function DashboardHubClient() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             {filteredExams.map((exam) => {
               const examCat = getCategoryForExam(exam)
               const examCatColor = normalizeHexColor(
                 examCat?.brandColor,
                 DEFAULT_BRAND_COLOR
               )
+              const isLive = exam.type === "LIVE_MODEL_TEST"
               return (
                 <div
                   key={exam.id}
-                  className="flex flex-col justify-between gap-6 rounded-3xl bg-card p-7 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg"
+                  className="group relative flex flex-col justify-between gap-5 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.045] p-5 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.095] hover:shadow-lg sm:p-6"
                 >
                   <div className="flex flex-col gap-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="secondary">
-                        {exam.type.replaceAll("_", " ")}
-                      </Badge>
-                      <Badge
-                        variant="outline"
-                        className="gap-1.5 rounded-full px-2.5 py-0.5"
-                        style={{
-                          borderColor: `${examCatColor}40`,
-                          color: examCatColor,
-                        }}
-                      >
-                        <CategoryBrandIcon
-                          iconKey={examCat?.brandIcon}
-                          className="size-3"
-                        />
-                        {examCat?.name ?? exam.categoryName ?? exam.targetTrack}
-                      </Badge>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                          style={{
+                            backgroundColor: `${examCatColor}16`,
+                            color: examCatColor,
+                          }}
+                        >
+                          <CategoryBrandIcon
+                            iconKey={examCat?.brandIcon}
+                            className="size-3.5"
+                          />
+                          {examCat?.name ??
+                            exam.categoryName ??
+                            exam.targetTrack}
+                        </span>
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium",
+                            isLive
+                              ? "bg-primary/12 text-primary"
+                              : "bg-secondary/80 text-muted-foreground"
+                          )}
+                        >
+                          {isLive && (
+                            <span
+                              aria-hidden="true"
+                              className="size-1.5 rounded-full bg-primary"
+                            />
+                          )}
+                          {isLive
+                            ? "Live Test"
+                            : exam.type.replaceAll("_", " ")}
+                        </span>
+                      </div>
+
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground tabular-nums">
+                        <Clock className="size-3.5" aria-hidden="true" />
+                        {exam.durationMin} min
+                      </span>
                     </div>
-                    <h3 className="text-xl font-semibold tracking-tight text-foreground">
+
+                    <h3 className="text-xl leading-snug font-semibold tracking-tight text-foreground sm:text-[22px]">
                       {exam.title}
                     </h3>
-                    <p className="text-sm text-muted-foreground">
-                      {exam.questionIds.length} Questions · {exam.durationMin}{" "}
-                      min · +{formatCentiMarks(exam.marksPerCorrectCenti)} / -
-                      {formatCentiMarks(exam.negativeMarkCenti)}
-                    </p>
                   </div>
 
-                  <div>
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground tabular-nums">
+                      <span className="rounded-full bg-secondary/75 px-3 py-1">
+                        {exam.questionIds.length} Questions
+                      </span>
+                      <span className="rounded-full bg-secondary/75 px-3 py-1">
+                        +{formatCentiMarks(exam.marksPerCorrectCenti)} / -
+                        {formatCentiMarks(exam.negativeMarkCenti)}
+                      </span>
+                    </div>
+
                     <Button
                       asChild
-                      size="lg"
-                      className="h-12 w-full rounded-full sm:w-auto sm:px-7"
+                      size="sm"
+                      className="h-10 w-full rounded-full px-5 text-sm font-medium shadow-xs transition-transform duration-200 group-hover:scale-[1.02] sm:w-auto"
                     >
                       <Link href={`/exams/${exam.id}`}>
                         Enter Exam Room
@@ -892,25 +943,49 @@ export function DashboardHubClient() {
       {/* Topic Mastery & Comparison Notes */}
       {(mastery.length > 0 || confusionGroups.length > 0) && (
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Card className="rounded-3xl border-0 shadow-sm">
-            <CardHeader className="px-7">
-              <CardTitle className="text-lg font-semibold tracking-tight">
-                Topic Mastery
-              </CardTitle>
+          <Card className="rounded-3xl border-0 bg-linear-to-br from-card via-card to-primary/[0.03] shadow-sm">
+            <CardHeader className="px-6 sm:px-7">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+                    <Target
+                      className="size-5"
+                      strokeWidth={1.85}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <CardTitle className="text-xl font-semibold tracking-tight">
+                    Topic Mastery
+                  </CardTitle>
+                </div>
+                <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-secondary/80 px-2.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                  {mastery.length}
+                </span>
+              </div>
             </CardHeader>
-            <CardContent className="flex flex-col gap-5 px-7">
+            <CardContent className="flex flex-col gap-2 px-4 sm:px-5">
               {mastery.length === 0 ? (
-                <p className="py-4 text-sm text-muted-foreground">
+                <p className="px-3 py-4 text-base text-muted-foreground">
                   No topic mastery data yet
                 </p>
               ) : (
                 mastery.map((m) => (
-                  <div key={m.topicId} className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between gap-2 text-sm">
-                      <span className="font-medium text-foreground">
+                  <div
+                    key={m.topicId}
+                    className="flex flex-col gap-2.5 rounded-2xl px-3.5 py-3 transition-colors hover:bg-secondary/50"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[15px] leading-snug font-medium text-foreground sm:text-base">
                         {m.topicName}
                       </span>
-                      <span className="font-mono text-muted-foreground">
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-full px-2.5 py-0.5 text-sm font-semibold tabular-nums",
+                          m.masteryScore > 0
+                            ? "bg-primary/12 text-primary"
+                            : "bg-secondary/80 text-muted-foreground"
+                        )}
+                      >
                         {m.masteryScore}%
                       </span>
                     </div>
@@ -924,27 +999,41 @@ export function DashboardHubClient() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-3xl border-0 shadow-sm">
-            <CardHeader className="px-7">
-              <CardTitle className="text-lg font-semibold tracking-tight">
-                Comparison Notes
-              </CardTitle>
+          <Card className="rounded-3xl border-0 bg-linear-to-br from-card via-card to-primary/[0.03] shadow-sm">
+            <CardHeader className="px-6 sm:px-7">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+                    <BookOpen
+                      className="size-5"
+                      strokeWidth={1.85}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <CardTitle className="text-xl font-semibold tracking-tight">
+                    Comparison Notes
+                  </CardTitle>
+                </div>
+                <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-secondary/80 px-2.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                  {confusionGroups.length}
+                </span>
+              </div>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4 px-7">
+            <CardContent className="flex flex-col gap-3.5 px-6 sm:px-7">
               {confusionGroups.length === 0 ? (
-                <p className="py-4 text-sm text-muted-foreground">
+                <p className="py-4 text-base text-muted-foreground">
                   No comparison notes yet
                 </p>
               ) : (
                 confusionGroups.map((cg) => (
                   <div
                     key={cg.id}
-                    className="rounded-2xl bg-secondary/45 p-5"
+                    className="rounded-2xl bg-secondary/45 p-5 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:bg-secondary/65 hover:shadow-sm"
                   >
-                    <p className="text-base font-semibold text-foreground">
+                    <p className="text-[17px] leading-snug font-semibold text-foreground sm:text-lg">
                       {cg.title}
                     </p>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                    <p className="study-copy mt-2 text-[15px] text-foreground/80">
                       {cg.comparisonNote}
                     </p>
                   </div>
