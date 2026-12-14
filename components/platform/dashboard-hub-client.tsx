@@ -411,7 +411,7 @@ export function DashboardHubClient() {
           <Link
             key={label}
             href={href}
-            className="group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl border border-border/65 bg-linear-to-br from-card via-card to-primary/[0.045] p-4 shadow-xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:border-primary/35 hover:to-primary/[0.1] hover:shadow-md active:scale-[0.98] sm:p-5"
+            className="group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.045] p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.1] hover:shadow-lg active:scale-[0.98] sm:p-5"
           >
             <div className="relative flex items-center justify-between gap-2">
               <h2 className="truncate text-sm font-medium text-muted-foreground">
@@ -448,10 +448,10 @@ export function DashboardHubClient() {
             key={href}
             href={href}
             className={cn(
-              "group relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border p-4 shadow-xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-md active:scale-[0.98] sm:px-5 sm:py-4",
+              "group relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg active:scale-[0.98] sm:px-5 sm:py-4",
               highlight
-                ? "border-primary/25 bg-linear-to-br from-card via-card to-primary/[0.11] hover:border-primary/45 hover:to-primary/[0.17]"
-                : "border-border/65 bg-linear-to-br from-card via-card to-primary/[0.04] hover:border-primary/35 hover:to-primary/[0.09]"
+                ? "bg-linear-to-br from-card via-card to-primary/[0.11] hover:to-primary/[0.17]"
+                : "bg-linear-to-br from-card via-card to-primary/[0.04] hover:to-primary/[0.09]"
             )}
           >
             <div className="flex min-w-0 items-center gap-3.5">
@@ -499,7 +499,7 @@ export function DashboardHubClient() {
         className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]"
         aria-label="Activity and rankings"
       >
-        <Card className="border-border/60">
+        <Card className="border-0 shadow-sm">
           <CardHeader>
             <CardTitle>
               <h2>Daily Output</h2>
@@ -579,7 +579,7 @@ export function DashboardHubClient() {
           </CardContent>
         </Card>
 
-        <Card className="border-border/60">
+        <Card className="border-0 shadow-sm">
           <CardHeader>
             <CardTitle>
               <h2>Leaderboard</h2>
@@ -786,7 +786,7 @@ export function DashboardHubClient() {
               return (
                 <div
                   key={exam.id}
-                  className="flex flex-col justify-between gap-6 rounded-3xl border border-border/70 bg-card p-7 transition-all hover:border-primary/35 hover:shadow-xs"
+                  className="flex flex-col justify-between gap-6 rounded-3xl bg-card p-7 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg"
                 >
                   <div className="flex flex-col gap-3">
                     <div className="flex flex-wrap items-center gap-2">
@@ -840,7 +840,7 @@ export function DashboardHubClient() {
       {/* Topic Mastery & Comparison Notes */}
       {(mastery.length > 0 || confusionGroups.length > 0) && (
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Card className="rounded-3xl border-border/70">
+          <Card className="rounded-3xl border-0 shadow-sm">
             <CardHeader className="px-7">
               <CardTitle className="text-lg font-semibold tracking-tight">
                 Topic Mastery
@@ -872,7 +872,7 @@ export function DashboardHubClient() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-3xl border-border/70">
+          <Card className="rounded-3xl border-0 shadow-sm">
             <CardHeader className="px-7">
               <CardTitle className="text-lg font-semibold tracking-tight">
                 Comparison Notes
@@ -887,7 +887,7 @@ export function DashboardHubClient() {
                 confusionGroups.map((cg) => (
                   <div
                     key={cg.id}
-                    className="rounded-2xl border border-border/70 bg-secondary/40 p-5"
+                    className="rounded-2xl bg-secondary/45 p-5"
                   >
                     <p className="text-base font-semibold text-foreground">
                       {cg.title}
@@ -922,7 +922,7 @@ export function DashboardHubClient() {
               <Link
                 key={item.id}
                 href={item.href}
-                className="flex items-center justify-between gap-4 rounded-2xl border border-border/70 bg-card p-5 transition-colors hover:bg-secondary/40"
+                className="flex items-center justify-between gap-4 rounded-2xl bg-card p-5 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md"
               >
                 <div className="flex min-w-0 items-center gap-3.5">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
