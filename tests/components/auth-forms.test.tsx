@@ -7,10 +7,12 @@ import { RegisterForm } from "@/components/auth/register-form"
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form"
 import { ResetPasswordForm } from "@/components/auth/reset-password-form"
 import { VerifyEmailForm } from "@/components/auth/verify-email-form"
+import { AuthShell } from "@/components/auth/auth-shell"
 
 const mockPush = vi.fn()
 const mockRefresh = vi.fn()
 const mockSetUser = vi.fn()
+let mockPathname = "/login"
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
@@ -18,6 +20,7 @@ vi.mock("next/navigation", () => ({
     refresh: mockRefresh,
   }),
   useSearchParams: () => new URLSearchParams(),
+  usePathname: () => mockPathname,
 }))
 
 vi.mock("@/components/auth-provider", () => ({
@@ -65,7 +68,8 @@ describe("React Hook Form Auth Components", () => {
 
     render(<LoginForm />)
 
-    // Submitting empty form triggers Zod validation errors
+    // Switch to Password tab and submit empty form to trigger Zod validation
+    await user.click(screen.getByRole("tab", { name: /password/i }))
     await user.click(screen.getByRole("button", { name: /sign in/i }))
     expect(
       await screen.findByText(/email address is required/i)
@@ -79,6 +83,63 @@ describe("React Hook Form Auth Components", () => {
     )
     await user.type(screen.getByLabelText(/^password$/i), "Student123!")
     await user.click(screen.getByRole("button", { name: /sign in/i }))
+
+    await waitFor(() => {
+      expect(mockSetUser).toHaveBeenCalledWith(
+        expect.objectContaining({ email: "student@vittimul.com" })
+      )
+      expect(mockPush).toHaveBeenCalledWith("/dashboard")
+    })
+  })
+
+  it("LoginForm supports Mobile OTP request and verification flow", async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: true,
+            message: "OTP sent",
+            data: {
+              phone: "+8801700000001",
+              expiresInSeconds: 300,
+              devOtp: "654321",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: true,
+            message: "Signed in",
+            data: {
+              user: {
+                id: "usr_1",
+                email: "student@vittimul.com",
+                name: "Demo Aspirant",
+                role: "STUDENT",
+                isActive: true,
+                emailVerified: true,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+              accessToken: "token_otp",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+
+    render(<LoginForm />)
+
+    await user.type(screen.getByLabelText(/mobile number/i), "01700000001")
+    await user.click(screen.getByRole("button", { name: /^login$/i }))
+
+    expect(await screen.findByText(/654321/)).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: /fill otp/i }))
+    await user.click(screen.getByRole("button", { name: /verify & sign in/i }))
 
     await waitFor(() => {
       expect(mockSetUser).toHaveBeenCalledWith(
@@ -116,6 +177,9 @@ describe("React Hook Form Auth Components", () => {
 
     render(<RegisterForm />)
 
+    expect(screen.queryByText(/1 uppercase letter/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/1 lowercase letter/i)).not.toBeInTheDocument()
+
     await user.type(screen.getByLabelText(/full name/i), "Solyman")
     await user.type(screen.getByLabelText(/email address/i), "new@vittimul.com")
     await user.type(screen.getByLabelText(/^password$/i), "StrongPass1")
@@ -138,9 +202,12 @@ describe("React Hook Form Auth Components", () => {
 
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith(
-        "/verify-email?email=new%40vittimul.com&devOtp=123456"
+        "/verify-email?email=new%40vittimul.com"
       )
     })
+    expect(window.sessionStorage.getItem("vittimul:devVerificationOtp")).toBe(
+      "123456"
+    )
   })
 
   it("ForgotPasswordForm submits email and shows confirmation message", async () => {
@@ -225,5 +292,50 @@ describe("React Hook Form Auth Components", () => {
 
     expect(await screen.findByText(/fresh otp sent!/i)).toBeInTheDocument()
     expect(screen.getByText("654321")).toBeInTheDocument()
+  })
+
+  it("AuthShell displays clean route-specific artwork without overlays and keeps home navigation across auth routes", () => {
+    mockPathname = "/login"
+    const { rerender } = render(
+      <AuthShell>
+        <div>Form Slot</div>
+      </AuthShell>
+    )
+    expect(
+      screen.getAllByAltText(
+        /Bangladeshi aspirant studying at a sunlit desk with BCS Prep/i
+      ).length
+    ).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /home/i })).toHaveAttribute(
+      "href",
+      "/"
+    )
+
+    mockPathname = "/register"
+    rerender(
+      <AuthShell>
+        <div>Form Slot</div>
+      </AuthShell>
+    )
+    expect(
+      screen.getAllByAltText(
+        /Job and BCS exam preparation books, Question Bank and Model Test/i
+      ).length
+    ).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument()
+
+    mockPathname = "/forgot-password"
+    rerender(
+      <AuthShell>
+        <div>Form Slot</div>
+      </AuthShell>
+    )
+    expect(
+      screen.getAllByAltText(
+        /Stack of BCS Guide and Study Archive hardcover books topped with a frosted-glass shield/i
+      ).length
+    ).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument()
   })
 })

@@ -1,22 +1,19 @@
+import "server-only"
 import { SignJWT, jwtVerify, type JWTPayload } from "jose"
+import { env } from "@/lib/env"
 import type { UserRole } from "@/types/auth"
+import {
+  getAccessSecret,
+  JWT_AUDIENCE,
+  JWT_ISSUER,
+  verifyAccessToken,
+  type AccessTokenPayload,
+} from "./jwt-verify"
 
-const ISSUER = "vittimul-mcq"
-const AUDIENCE = "vittimul-mcq-users"
+export { verifyAccessToken, type AccessTokenPayload }
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60 // 15 minutes
 export const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60 // 30 days
-
-export interface AccessTokenPayload extends JWTPayload {
-  sub: string
-  email: string
-  name: string | null
-  role: UserRole
-  isActive: boolean
-  emailVerified: boolean
-  tv: number
-  type: "access"
-}
 
 export interface RefreshTokenPayload extends JWTPayload {
   sub: string
@@ -26,20 +23,34 @@ export interface RefreshTokenPayload extends JWTPayload {
   type: "refresh"
 }
 
-function getAccessSecret(): Uint8Array {
-  const secret =
-    process.env.AUTH_SECRET ??
-    process.env.NEXTAUTH_SECRET ??
-    "vittimul-mcq-dev-access-secret-minimum-32-chars-key"
-  return new TextEncoder().encode(secret)
-}
+const DEV_ONLY_REFRESH_FALLBACK =
+  "vittimul-mcq-dev-refresh-secret-minimum-32-chars-key"
 
 function getRefreshSecret(): Uint8Array {
-  const secret =
-    process.env.AUTH_REFRESH_SECRET ??
-    process.env.AUTH_SECRET ??
-    "vittimul-mcq-dev-refresh-secret-minimum-32-chars-key"
-  return new TextEncoder().encode(secret)
+  const accessSecret =
+    env.AUTH_SECRET?.trim() || process.env.AUTH_SECRET?.trim()
+  const refreshSecret =
+    env.AUTH_REFRESH_SECRET?.trim() || process.env.AUTH_REFRESH_SECRET?.trim()
+
+  if (process.env.NODE_ENV === "production") {
+    if (!refreshSecret || refreshSecret.length < 32) {
+      throw new Error(
+        "FATAL: AUTH_REFRESH_SECRET must be set to a strong 32+ character secret in production."
+      )
+    }
+    if (accessSecret && refreshSecret === accessSecret) {
+      throw new Error(
+        "FATAL: AUTH_REFRESH_SECRET must be distinct from AUTH_SECRET in production."
+      )
+    }
+    return new TextEncoder().encode(refreshSecret)
+  }
+
+  return new TextEncoder().encode(
+    refreshSecret && refreshSecret.length >= 32
+      ? refreshSecret
+      : DEV_ONLY_REFRESH_FALLBACK
+  )
 }
 
 export async function signAccessToken(payload: {
@@ -62,36 +73,11 @@ export async function signAccessToken(payload: {
   })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setSubject(payload.userId)
-    .setIssuer(ISSUER)
-    .setAudience(AUDIENCE)
+    .setIssuer(JWT_ISSUER)
+    .setAudience(JWT_AUDIENCE)
     .setIssuedAt()
     .setExpirationTime(`${ACCESS_TOKEN_TTL_SECONDS}s`)
     .sign(getAccessSecret())
-}
-
-export async function verifyAccessToken(
-  token: string
-): Promise<AccessTokenPayload | null> {
-  try {
-    const { payload } = await jwtVerify(token, getAccessSecret(), {
-      issuer: ISSUER,
-      audience: AUDIENCE,
-      algorithms: ["HS256"],
-      requiredClaims: ["sub", "exp", "iat"],
-    })
-
-    if (
-      payload.type !== "access" ||
-      typeof payload.sub !== "string" ||
-      typeof payload.tv !== "number"
-    ) {
-      return null
-    }
-
-    return payload as AccessTokenPayload
-  } catch {
-    return null
-  }
 }
 
 export async function signRefreshToken(payload: {
@@ -108,8 +94,8 @@ export async function signRefreshToken(payload: {
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setSubject(payload.userId)
     .setJti(payload.jti)
-    .setIssuer(ISSUER)
-    .setAudience(AUDIENCE)
+    .setIssuer(JWT_ISSUER)
+    .setAudience(JWT_AUDIENCE)
     .setIssuedAt()
     .setExpirationTime(`${REFRESH_TOKEN_TTL_SECONDS}s`)
     .sign(getRefreshSecret())
@@ -120,8 +106,8 @@ export async function verifyRefreshToken(
 ): Promise<RefreshTokenPayload | null> {
   try {
     const { payload } = await jwtVerify(token, getRefreshSecret(), {
-      issuer: ISSUER,
-      audience: AUDIENCE,
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
       algorithms: ["HS256"],
       requiredClaims: ["sub", "jti", "exp", "iat"],
     })

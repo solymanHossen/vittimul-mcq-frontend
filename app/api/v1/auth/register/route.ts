@@ -2,20 +2,21 @@ import type { NextRequest } from "next/server"
 import { registerApiSchema } from "@/lib/validators"
 import { db, toSafeUser } from "@/lib/server/db"
 import { generateOtp, hashPassword, sha256 } from "@/lib/server/crypto"
+import { shouldExposeDevAuthHints } from "@/lib/server/auth-service"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 
 const OTP_TTL_MS = 10 * 60 * 1000 // 10 minutes
 
-export async function POST(request: NextRequest) {
+async function handleRegister(request: NextRequest) {
   const ip = getClientIp(request)
-  const limit = checkRateLimit(`register:${ip}`, {
+  const limit = await checkRateLimit(`register:${ip}`, {
     limit: 20,
     windowMs: 15 * 60 * 1000,
   })
@@ -35,17 +36,8 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return body.reason === "PAYLOAD_TOO_LARGE"
-      ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
-      : apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = registerApiSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const parsed = await parseValidatedBody(request, registerApiSchema)
+  if (!parsed.ok) return parsed.response
 
   const { email, password } = parsed.data
   const name = parsed.data.name?.trim() ? parsed.data.name.trim() : null
@@ -85,7 +77,7 @@ export async function POST(request: NextRequest) {
     metadata: { role: user.role },
   })
 
-  const includeDevPreview = process.env.NODE_ENV !== "production"
+  const includeDevPreview = shouldExposeDevAuthHints()
 
   return apiSuccess(
     {
@@ -97,3 +89,5 @@ export async function POST(request: NextRequest) {
     201
   )
 }
+
+export const POST = withApiGuard(handleRegister)

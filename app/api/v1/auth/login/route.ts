@@ -4,21 +4,21 @@ import { db, toSafeUser } from "@/lib/server/db"
 import { DUMMY_PASSWORD_HASH, verifyPassword } from "@/lib/server/crypto"
 import { issueTokenPair } from "@/lib/server/auth-service"
 import { setAuthCookies } from "@/lib/server/cookies"
-import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { checkRateLimit, getClientIp, rateLimitHeaders } from "@/lib/server/rate-limit"
+import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 
 const MAX_FAILED_LOGIN_ATTEMPTS = 5
 const ACCOUNT_LOCKOUT_MS = 15 * 60 * 1000 // 15 minutes
 
-export async function POST(request: NextRequest) {
+async function handleLogin(request: NextRequest) {
   const ip = getClientIp(request)
-  const limit = checkRateLimit(`login:${ip}`, {
+  const limit = await checkRateLimit(`login:${ip}`, {
     limit: 15,
     windowMs: 15 * 60 * 1000,
   })
@@ -34,23 +34,34 @@ export async function POST(request: NextRequest) {
       429,
       "RATE_LIMITED",
       undefined,
-      { "Retry-After": String(limit.retryAfterSeconds) }
+      rateLimitHeaders(limit)
     )
   }
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return body.reason === "PAYLOAD_TOO_LARGE"
-      ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
-      : apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = loginSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const parsed = await parseValidatedBody(request, loginSchema)
+  if (!parsed.ok) return parsed.response
 
   const { email, password } = parsed.data
+  const emailLimit = await checkRateLimit(`login:email:${email.toLowerCase()}`, {
+    limit: 15,
+    windowMs: 15 * 60 * 1000,
+  })
+  if (!emailLimit.allowed) {
+    await recordAuditEvent({
+      request,
+      action: "AUTH_RATE_LIMITED",
+      severity: "WARN",
+      actorEmail: email,
+      metadata: { endpoint: "/api/v1/auth/login", scope: "email" },
+    })
+    return apiError(
+      "Too many login attempts for this account. Please try again later.",
+      429,
+      "RATE_LIMITED",
+      undefined,
+      rateLimitHeaders(emailLimit)
+    )
+  }
   const user = await db.users.findByEmail(email)
 
   if (!user) {
@@ -91,16 +102,12 @@ export async function POST(request: NextRequest) {
 
   const isPasswordValid = await verifyPassword(password, user.passwordHash)
   if (!isPasswordValid) {
-    const nextAttempts = user.failedLoginAttempts + 1
-    const shouldLock = nextAttempts >= MAX_FAILED_LOGIN_ATTEMPTS
-    const lockedUntil = shouldLock
-      ? new Date(Date.now() + ACCOUNT_LOCKOUT_MS).toISOString()
-      : null
-
-    await db.users.update(user.id, {
-      failedLoginAttempts: nextAttempts,
-      lockedUntil,
-    })
+    const { failedAttempts: nextAttempts, locked: shouldLock } =
+      await db.users.recordFailedLogin(
+        user.id,
+        MAX_FAILED_LOGIN_ATTEMPTS,
+        ACCOUNT_LOCKOUT_MS
+      )
 
     await recordAuditEvent({
       request,
@@ -140,6 +147,22 @@ export async function POST(request: NextRequest) {
     )
   }
 
+  if (!user.emailVerified) {
+    await recordAuditEvent({
+      request,
+      action: "AUTH_LOGIN_FAILED",
+      severity: "WARN",
+      actorUserId: user.id,
+      actorEmail: user.email,
+      metadata: { reason: "EMAIL_NOT_VERIFIED" },
+    })
+    return apiError(
+      "Please verify your email address with the 6-digit OTP before signing in.",
+      403,
+      "EMAIL_NOT_VERIFIED"
+    )
+  }
+
   // Reset failed attempt counter upon successful authentication
   if (user.failedLoginAttempts > 0 || user.lockedUntil) {
     await db.users.update(user.id, {
@@ -173,3 +196,5 @@ export async function POST(request: NextRequest) {
 
   return response
 }
+
+export const POST = withApiGuard(handleLogin)

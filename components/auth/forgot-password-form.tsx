@@ -10,7 +10,7 @@ import {
   type ForgotPasswordInput,
 } from "@/lib/validators"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { AuthInput, AUTH_BUTTON_CLASS } from "@/components/auth/auth-input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
@@ -71,18 +71,26 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader className="text-center">
-        <CardTitle className="text-2xl font-semibold tracking-tight">
+    <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
+      <CardHeader className="gap-2 p-0 text-left">
+        <CardTitle
+          role="heading"
+          aria-level={1}
+          className="text-2xl font-semibold tracking-tight sm:text-3xl"
+        >
           Reset your password
         </CardTitle>
-        <CardDescription>
+        <CardDescription className="text-sm leading-relaxed sm:text-base">
           Enter your registered email address to receive a recovery link.
         </CardDescription>
       </CardHeader>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
-        <CardContent className="space-y-5">
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        className="flex flex-col gap-5"
+      >
+        <CardContent className="flex flex-col gap-5 p-0">
           {serverError && (
             <Alert variant="destructive" role="alert">
               <AlertDescription>{serverError}</AlertDescription>
@@ -90,9 +98,9 @@ export function ForgotPasswordForm() {
           )}
 
           {successMessage && (
-            <Alert className="border-border bg-secondary text-foreground">
-              <CheckCircle2 className="h-4 w-4" />
-              <AlertDescription className="space-y-1 text-sm font-medium">
+            <Alert className="border-border bg-success-subtle text-success">
+              <CheckCircle2 className="size-4" />
+              <AlertDescription className="flex flex-col gap-1 text-sm font-medium">
                 <p>{successMessage}</p>
                 {devResetUrl && (
                   <p>
@@ -108,35 +116,32 @@ export function ForgotPasswordForm() {
             </Alert>
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="email" className="text-sm font-medium">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="email" className="pl-1 text-sm font-medium">
               Registered Email
             </Label>
-            <div className="relative">
-              <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="email"
-                type="email"
-                placeholder="aspirant@example.com"
-                autoComplete="email"
-                className="pl-10"
-                aria-invalid={Boolean(errors.email)}
-                {...register("email")}
-              />
-            </div>
+            <AuthInput
+              id="email"
+              type="email"
+              placeholder="aspirant@example.com"
+              autoComplete="email"
+              icon={<Mail />}
+              aria-invalid={Boolean(errors.email)}
+              {...register("email")}
+            />
             {errors.email && (
-              <p className="text-xs text-destructive" role="alert">
+              <p className="pl-1 text-xs text-destructive" role="alert">
                 {errors.email.message}
               </p>
             )}
           </div>
         </CardContent>
 
-        <CardFooter className="flex-col gap-4 pt-6">
+        <CardFooter className="flex-col items-stretch gap-4 border-0 bg-transparent p-0">
           <Button
             type="submit"
             size="lg"
-            className="w-full"
+            className={AUTH_BUTTON_CLASS}
             disabled={isSubmitting}
           >
             {isSubmitting ? "Sending Link..." : "Send Password Reset Link"}
@@ -146,7 +151,7 @@ export function ForgotPasswordForm() {
             href="/login"
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="size-4" />
             Back to Sign In
           </Link>
         </CardFooter>

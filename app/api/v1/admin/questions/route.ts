@@ -1,110 +1,114 @@
-import { randomUUID } from "node:crypto"
 import type { NextRequest } from "next/server"
-import { authenticateRequest } from "@/lib/server/auth-service"
-import { getPlatformState } from "@/lib/server/platform-store"
+import { z } from "zod"
+import { isAdminRole } from "@/auth.config"
+import { requireRole } from "@/lib/server/auth-service"
+import { adminDb } from "@/lib/server/admin-db"
 import { createQuestionSchema } from "@/lib/validators/platform"
-import { computeContentHash } from "@/lib/engine/curriculum"
 import { recordAuditEvent } from "@/lib/server/audit"
-import {
-  apiError,
-  apiSuccess,
-  apiValidationError,
-  parseJsonBody,
-} from "@/lib/server/response"
-import type { Question } from "@/types/domain"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
+import { apiError, apiSuccess, parseValidatedBody } from "@/lib/server/response"
 
-function isStaff(role: string): boolean {
-  return role === "ADMIN" || role === "SUPER_ADMIN" || role === "TEACHER"
+const adminCreateQuestionSchema = createQuestionSchema.extend({
+  publishImmediately: z.boolean().optional(),
+})
+
+async function handleGetAdminQuestions(request: NextRequest) {
+  const auth = await requireRole(request, {
+    roles: "staff",
+    endpoint: "/api/v1/admin/questions",
+  })
+  if (!auth.ok) return auth.response
+
+  const cursor = request.nextUrl.searchParams.get("cursor") || undefined
+  const limitParam = Number(request.nextUrl.searchParams.get("limit"))
+  const limit = Number.isFinite(limitParam) && limitParam > 0 ? limitParam : 50
+
+  const { questions, nextCursor } = await adminDb.questions.listCursor({
+    cursor,
+    limit,
+  })
+  return apiSuccess({ questions, nextCursor }, "Studio questions retrieved.")
 }
 
-export async function GET(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (!isStaff(auth.user.role)) {
-    await recordAuditEvent({
-      request,
-      action: "AUTH_FORBIDDEN_ACCESS",
-      severity: "CRITICAL",
-      actorUserId: auth.user.id,
-      actorEmail: auth.user.email,
-      metadata: { endpoint: "/api/v1/admin/questions", method: "GET" },
-    })
-    return apiError("Staff privileges required.", 403, "FORBIDDEN")
+async function handleCreateAdminQuestion(request: NextRequest) {
+  const auth = await requireRole(request, {
+    roles: "staff",
+    endpoint: "/api/v1/admin/questions",
+  })
+  if (!auth.ok) return auth.response
+
+  const body = await parseValidatedBody(request, adminCreateQuestionSchema)
+  if (!body.ok) return body.response
+
+  const publishImmediately =
+    body.data.publishImmediately === true && isAdminRole(auth.user.role)
+
+  const created = await adminDb.questions.create(auth.user.id, {
+    ...body.data,
+    publishImmediately,
+  })
+  if (!created.ok) {
+    return apiError(created.message, created.status, created.code)
   }
 
-  const state = getPlatformState()
+  await recordAuditEvent({
+    request,
+    action: publishImmediately
+      ? "ADMIN_QUESTION_PUBLISHED"
+      : "ADMIN_QUESTION_DRAFT_CREATED",
+    severity: "INFO",
+    actorUserId: auth.user.id,
+    actorEmail: auth.user.email,
+    metadata: { questionId: created.question.id },
+  })
+
   return apiSuccess(
-    { questions: state.questions },
-    "Studio questions retrieved."
+    { question: created.question },
+    publishImmediately
+      ? "Question created and published."
+      : "Question draft created.",
+    201
   )
 }
 
-export async function POST(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
-  if (!isStaff(auth.user.role)) {
-    await recordAuditEvent({
-      request,
-      action: "AUTH_FORBIDDEN_ACCESS",
-      severity: "CRITICAL",
-      actorUserId: auth.user.id,
-      actorEmail: auth.user.email,
-      metadata: { endpoint: "/api/v1/admin/questions", method: "POST" },
-    })
-    return apiError("Staff privileges required.", 403, "FORBIDDEN")
+async function handleDeleteAdminQuestion(request: NextRequest) {
+  const auth = await requireRole(request, {
+    roles: "admin",
+    endpoint: "/api/v1/admin/questions",
+  })
+  if (!auth.ok) return auth.response
+
+  const id = request.nextUrl.searchParams.get("id")
+  if (!id) {
+    return apiError("Question id required.", 400, "INVALID_PARAMS")
   }
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
+  const ok = await adminDb.questions.archive(id)
+  if (!ok) {
+    return apiError("Question not found.", 404, "QUESTION_NOT_FOUND")
   }
 
-  const parsed = createQuestionSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  await recordAuditEvent({
+    request,
+    action: "ADMIN_QUESTION_ARCHIVED",
+    severity: "WARN",
+    actorUserId: auth.user.id,
+    actorEmail: auth.user.email,
+    metadata: { questionId: id },
+  })
 
-  const state = getPlatformState()
-  if (!state.topics.some((t) => t.id === parsed.data.topicId)) {
-    return apiError("Topic not found.", 404, "TOPIC_NOT_FOUND")
-  }
-
-  const contentHash = computeContentHash(
-    parsed.data.statement,
-    parsed.data.options.map((o) => o.label)
-  )
-
-  const question: Question = {
-    id: `q_${randomUUID().slice(0, 12)}`,
-    topicId: parsed.data.topicId,
-    statement: parsed.data.statement,
-    explanation: parsed.data.explanation,
-    difficulty: parsed.data.difficulty,
-    isVideoCheckpoint: false,
-    contentHash,
-    status: "IN_REVIEW",
-    latestVersion: 0,
-    createdById: auth.user.id,
-    reviewedById: null,
-    examSourceNames: parsed.data.examSourceNames,
-    options: parsed.data.options.map((o, idx) => ({
-      optionKey: o.optionKey,
-      label: o.label,
-      isCorrect: o.isCorrect,
-      order: idx + 1,
-    })),
-    revisions: [],
-    stats: {
-      totalAttempts: 0,
-      totalCorrect: 0,
-      avgTimeSec: 0,
-    },
-  }
-
-  state.questions.unshift(question)
-  return apiSuccess({ question }, "Question draft created.", 201)
+  return apiSuccess({ archived: true, id }, "Question archived.")
 }
+
+export const GET = withApiGuard(handleGetAdminQuestions, {
+  rateLimit: { scope: "admin-questions-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handleCreateAdminQuestion, {
+  rateLimit: { scope: "admin-questions-write", ...RATE_LIMIT_POLICIES.adminMutation },
+})
+
+export const DELETE = withApiGuard(handleDeleteAdminQuestion, {
+  rateLimit: { scope: "admin-questions-write", ...RATE_LIMIT_POLICIES.adminMutation },
+})

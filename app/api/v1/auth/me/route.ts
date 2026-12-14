@@ -3,14 +3,15 @@ import { updateProfileSchema } from "@/lib/validators"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { db, toSafeUser } from "@/lib/server/db"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 
-export async function GET(request: NextRequest) {
+async function handleGetMe(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
   )
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePatchMe(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     await recordAuditEvent({
@@ -34,20 +35,13 @@ export async function PATCH(request: NextRequest) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
   }
 
-  const body = await parseJsonBody(request)
+  const body = await parseValidatedBody(request, updateProfileSchema)
   if (!body.ok) {
-    return body.reason === "PAYLOAD_TOO_LARGE"
-      ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
-      : apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = updateProfileSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
+    return body.response
   }
 
   const updated = await db.users.update(auth.user.id, {
-    name: parsed.data.name,
+    name: body.data.name,
   })
 
   if (!updated) {
@@ -68,3 +62,11 @@ export async function PATCH(request: NextRequest) {
     "Profile updated successfully."
   )
 }
+
+export const GET = withApiGuard(handleGetMe, {
+  rateLimit: { scope: "auth-me", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const PATCH = withApiGuard(handlePatchMe, {
+  rateLimit: { scope: "auth-me-update", ...RATE_LIMIT_POLICIES.authStrict },
+})

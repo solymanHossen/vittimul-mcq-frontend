@@ -5,8 +5,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-google-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-google-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono:
+    var(--font-geist-mono), var(--font-google-sans), ui-monospace, monospace;
 
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
@@ -23,9 +25,33 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --color-overlay: var(--overlay);
+  --color-brand-google-blue: var(--brand-google-blue);
+  --color-brand-google-red: var(--brand-google-red);
+  --color-brand-google-yellow: var(--brand-google-yellow);
+  --color-brand-google-green: var(--brand-google-green);
+
+  --shadow-xs: 0 1px 3px var(--shadow-color);
+  --shadow-sm: 0 2px 8px var(--shadow-color);
+  --shadow-md: 0 4px 16px var(--shadow-color);
+  --shadow-lg: 0 8px 24px var(--shadow-color);
+  --shadow-xl: 0 12px 40px var(--shadow-color);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -33,50 +59,179 @@
   --radius-xl: calc(var(--radius) * 1.4);
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
+
+  --animate-accordion-down: accordion-down 0.28s ease-out;
+  --animate-accordion-up: accordion-up 0.28s ease-out;
 }
 
-/* Official shadcn/ui Neutral Theme */
+@keyframes accordion-down {
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+  }
+}
+
+@keyframes accordion-up {
+  from {
+    height: var(--radix-accordion-content-height);
+  }
+  to {
+    height: 0;
+  }
+}
+
+/* One semantic color system for the public site, learning workspace and admin.
+   Change these values to retheme the entire product, including portaled UI. */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --radius: 0.75rem;
+  color-scheme: light;
+  --background: #f0f4f9;
+  --foreground: #1f1f1f;
+  --card: #ffffff;
+  --card-foreground: #1f1f1f;
+  --popover: #ffffff;
+  --popover-foreground: #1f1f1f;
+  --primary: #0b57d0;
+  --primary-foreground: #ffffff;
+  --secondary: #e9eef6;
+  --secondary-foreground: #444746;
+  --muted: #e9eef6;
+  --muted-foreground: #444746;
+  --accent: #d3e3fd;
+  --accent-foreground: #0842a0;
+  --destructive: #b3261e;
+  --destructive-subtle: #f9dedc;
+  --border: #d5dbe3;
+  --input: #747775;
+  --ring: #0b57d0;
+  --success: #0f5223;
+  --success-subtle: #c4eed0;
+  --warning: #713f00;
+  --warning-subtle: #ffeed2;
+  --overlay: #000000;
+  --shadow-color: #1f1f1f14;
+  --brand-google-blue: #4285f4;
+  --brand-google-red: #ea4335;
+  --brand-google-yellow: #fbbc05;
+  --brand-google-green: #34a853;
+  --landing-glow-primary: color-mix(in srgb, var(--accent) 85%, transparent);
+  --landing-glow-secondary: color-mix(in srgb, var(--primary) 12%, transparent);
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1f1f1f;
+  --sidebar-primary: #0b57d0;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e9eef6;
+  --sidebar-accent-foreground: #0842a0;
+  --sidebar-border: #e5e9f0;
+  --sidebar-ring: #0b57d0;
+  --radius: 0.875rem;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  color-scheme: dark;
+  --background: #131314;
+  --foreground: #e3e3e3;
+  --card: #1e1f20;
+  --card-foreground: #e3e3e3;
+  --popover: #282a2c;
+  --popover-foreground: #e3e3e3;
+  --primary: #a8c7fa;
+  --primary-foreground: #062e6f;
+  --secondary: #282a2c;
+  --secondary-foreground: #c4c7c5;
+  --muted: #282a2c;
+  --muted-foreground: #c4c7c5;
+  --accent: #0842a0;
+  --accent-foreground: #d3e3fd;
+  --destructive: #f2b8b5;
+  --destructive-subtle: #601410;
+  --border: #444746;
+  --input: #8e918f;
+  --ring: #a8c7fa;
+  --success: #c4eed0;
+  --success-subtle: #0f3920;
+  --warning: #ffdfa6;
+  --warning-subtle: #493416;
+  --shadow-color: #00000033;
+  --landing-glow-primary: color-mix(in srgb, var(--accent) 28%, transparent);
+  --landing-glow-secondary: color-mix(in srgb, var(--primary) 7%, transparent);
+  --sidebar: #1e1f20;
+  --sidebar-foreground: #e3e3e3;
+  --sidebar-primary: #a8c7fa;
+  --sidebar-primary-foreground: #062e6f;
+  --sidebar-accent: #282a2c;
+  --sidebar-accent-foreground: #d3e3fd;
+  --sidebar-border: #333537;
+  --sidebar-ring: #a8c7fa;
+}
+
+/* Standard responsive container, shared by the entire landing page. */
+@utility landing-container {
+  @apply container mx-auto px-4 sm:px-6 lg:px-8;
+}
+
+/* Editorial landing typography and Gemini-inspired corner light. */
+@utility landing-hero-title {
+  font-size: clamp(2.5rem, 5.1vw, 5rem);
+  --tw-leading: 1.06;
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+}
+
+@utility landing-title {
+  font-size: clamp(2rem, 3.8vw, 3.5rem);
+  --tw-leading: 1.12;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  font-weight: 400;
+  text-wrap: balance;
+}
+
+@utility landing-lead {
+  font-size: clamp(1.125rem, 1.4vw, 1.25rem);
+  --tw-leading: 1.7;
+  line-height: 1.7;
+}
+
+@utility landing-kicker {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--primary);
+}
+
+@utility landing-section {
+  padding-block: clamp(3rem, 6vw, 6rem);
+}
+
+@utility landing-corner-glow {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    var(--overlay) 18%,
+    var(--overlay) 65%,
+    transparent
+  );
+  background:
+    radial-gradient(
+      ellipse at 15% 18%,
+      var(--landing-glow-primary),
+      transparent 56%
+    ),
+    radial-gradient(
+      ellipse at 88% 64%,
+      var(--landing-glow-secondary),
+      transparent 58%
+    );
+}
+
+/* Room for Bengali vowel marks and conjuncts without stretching UI controls. */
+@utility study-copy {
+  --tw-leading: 1.8;
+  line-height: 1.8;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 @layer base {
@@ -92,8 +247,31 @@
     @apply font-sans;
     scroll-behavior: smooth;
   }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [type="button"]:not(:disabled),
+  [type="submit"]:not(:disabled),
+  [type="reset"]:not(:disabled),
+  a[href],
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  :where(:focus-visible):not([data-slot]) {
+    outline: 2px solid color-mix(in srgb, var(--ring) 70%, transparent);
+    outline-offset: 2px;
+  }
+
+  [data-pointer-focus="true"]:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+    border-color: transparent !important;
+  }
 }
 
+#how-it-works,
 #live-demo,
 #categories,
 #upcoming-exams,

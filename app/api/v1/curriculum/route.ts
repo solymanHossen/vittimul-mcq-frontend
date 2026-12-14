@@ -1,33 +1,17 @@
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
-import {
-  getPlatformState,
-  getUserProgressMap,
-} from "@/lib/server/platform-store"
-import { computeTopicMastery } from "@/lib/engine/fsrs"
+import { hubDb } from "@/lib/server/hub-db"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import { apiSuccess } from "@/lib/server/response"
 
-export async function GET(request: NextRequest) {
+async function handleGetCurriculum(request: NextRequest) {
   const auth = await authenticateRequest(request)
-  const state = getPlatformState()
+  const graph = await hubDb.curriculum.getGraph(auth?.user.id)
 
-  const progressMap = auth ? getUserProgressMap(auth.user.id) : {}
-  const topicMastery = computeTopicMastery({
-    subjects: state.subjects,
-    topics: state.topics,
-    questions: state.questions,
-    progressMap,
-  })
-
-  return apiSuccess(
-    {
-      subjects: state.subjects,
-      topics: state.topics,
-      prerequisites: state.prerequisites,
-      videos: state.videos,
-      confusionGroups: state.confusionGroups,
-      topicMastery,
-    },
-    "Curriculum graph retrieved."
-  )
+  return apiSuccess(graph, "Curriculum graph retrieved.")
 }
+
+export const GET = withApiGuard(handleGetCurriculum, {
+  rateLimit: { scope: "curriculum-read", ...RATE_LIMIT_POLICIES.read },
+})

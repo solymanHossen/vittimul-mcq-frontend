@@ -17,9 +17,17 @@ export const authRoutes = [
 /** Routes requiring authentication. */
 export const protectedRoutes = [
   "/dashboard",
+  "/study-materials",
   "/exams",
+  "/quick-practice",
+  "/question-bank",
   "/practice",
   "/challenges",
+  "/ai-tutor",
+  "/community",
+  "/messages",
+  "/leaderboard",
+  "/analytics",
   "/profile",
   "/settings",
 ] as const
@@ -36,6 +44,18 @@ export function isProtectedRoute(pathname: string): boolean {
       (route) => pathname === route || pathname.startsWith(`${route}/`)
     ) || pathname.startsWith("/admin")
   )
+}
+
+export function isAdminRole(role?: string | null): boolean {
+  return role === "ADMIN" || role === "SUPER_ADMIN"
+}
+
+export function isStaffRole(role?: string | null): boolean {
+  return isAdminRole(role) || role === "TEACHER"
+}
+
+export function getDefaultWorkspaceRoute(role?: string | null): string {
+  return isStaffRole(role) ? "/admin" : "/dashboard"
 }
 
 export function isAdminRoute(pathname: string): boolean {

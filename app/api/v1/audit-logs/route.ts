@@ -1,15 +1,18 @@
 import type { NextRequest } from "next/server"
 import { auditLogQuerySchema } from "@/lib/validators"
 import { authenticateRequest } from "@/lib/server/auth-service"
+import { isAdminRole } from "@/auth.config"
 import { db } from "@/lib/server/db"
 import { recordAuditEvent } from "@/lib/server/audit"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
   apiError,
   apiSuccess,
   apiValidationError,
 } from "@/lib/server/response"
 
-export async function GET(request: NextRequest) {
+async function handleGetAuditLogs(request: NextRequest) {
   const auth = await authenticateRequest(request)
   if (!auth) {
     await recordAuditEvent({
@@ -21,7 +24,7 @@ export async function GET(request: NextRequest) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
   }
 
-  if (auth.user.role !== "ADMIN" && auth.user.role !== "SUPER_ADMIN") {
+  if (!isAdminRole(auth.user.role)) {
     await recordAuditEvent({
       request,
       action: "AUTH_FORBIDDEN_ACCESS",
@@ -55,3 +58,7 @@ export async function GET(request: NextRequest) {
 
   return apiSuccess(result, "Audit logs retrieved successfully.")
 }
+
+export const GET = withApiGuard(handleGetAuditLogs, {
+  rateLimit: { scope: "audit-logs-read", ...RATE_LIMIT_POLICIES.read },
+})

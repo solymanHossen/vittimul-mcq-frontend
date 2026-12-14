@@ -1,288 +1,411 @@
+import type { Metadata } from "next"
 import Link from "next/link"
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  BookOpenCheck,
+  BriefcaseBusiness,
+  ChartNoAxesCombined,
+  Check,
+  CirclePlay,
+  GraduationCap,
+  LibraryBig,
+  RotateCcw,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
+  CardDescription,
 } from "@/components/ui/card"
+import { Separator } from "@/components/ui/separator"
 import { Navbar } from "@/components/navbar"
+import { LandingSubjectDirectory } from "@/components/landing-subject-directory"
+import { LandingHero } from "@/components/landing-hero"
+import { LandingFaq } from "@/components/landing-faq"
+import { LandingFooter } from "@/components/landing-footer"
+import { LandingExams } from "@/components/landing-exams"
 import { InteractiveMcqDemo } from "@/components/interactive-mcq-demo"
-import { ArrowRight, Timer, BookOpen, BarChart2, ShieldCheck } from "lucide-react"
+import { SITE_CHANNEL } from "@/lib/site"
 
-const EXAM_TRACKS = [
-  {
-    tag: "BCS Preliminary",
-    title: "47th BCS Track",
-    summary: "200-mark full model tests with -0.50 negative marking.",
-    description:
-      "Weekly central live exams, subject-wise question archive, and detailed textbook explanations.",
-    href: "/register",
-    cta: "Start BCS Track",
-  },
-  {
-    tag: "Bank Recruitment",
-    title: "Bangladesh Bank & Combined",
-    summary: "Quantitative, English, Economy & ICT timed sprints.",
-    description:
-      "Practice under real exam pressure with instant score breakdowns and weak-topic drills.",
-    href: "/register",
-    cta: "Start Bank Track",
-  },
-  {
-    tag: "NTRCA & Primary",
-    title: "Teacher & Ministry Exams",
-    summary: "Chapter-wise MCQs and daily spaced review.",
-    description:
-      "Focused daily practice sets built from past-year official questions and clear notes.",
-    href: "/register",
-    cta: "Start NTRCA Track",
-  },
-] as const
+const title = "ভিত্তিমূল — চাকরি, ভর্তি ও বিষয়ভিত্তিক শেখার প্ল্যাটফর্ম"
+const description =
+  "চাকরির প্রস্তুতি, বিশ্ববিদ্যালয়ে ভর্তি ও বিষয়ভিত্তিক শেখা—এক ঠিকানায় পড়াশোনা, প্রশ্নব্যাংক, MCQ অনুশীলন, পরীক্ষা, রিভিশন এবং নিজের অগ্রগতি দেখুন।"
 
-const UPCOMING_EXAMS = [
+export const metadata: Metadata = {
+  title: { absolute: title },
+  description,
+  openGraph: { title, description, type: "website", locale: "bn_BD" },
+}
+
+const QUESTION_BANKS = [
   {
-    track: "BCS",
-    title: "47th BCS Preliminary — Central Model Test #01",
-    meta: "200 Questions · 120 Minutes · -0.50 Negative",
-    schedule: "Friday, 08:00 PM",
+    name: "BCS ও সরকারি চাকরি",
+    detail: "সাধারণ জ্ঞান ও বিষয়ভিত্তিক প্রশ্ন",
+    query: "BCS",
+    icon: BriefcaseBusiness,
+    label: "চাকরি",
   },
   {
-    track: "BANK",
-    title: "Bangladesh Bank AD — Full Mock Test",
-    meta: "100 Questions · 60 Minutes · -0.25 Negative",
-    schedule: "Sunday, 09:00 PM",
+    name: "বিশ্ববিদ্যালয় ভর্তি",
+    detail: "ইউনিট ও পরীক্ষাভিত্তিক প্রশ্নব্যাংক",
+    query: "University",
+    icon: GraduationCap,
+    label: "ভর্তি",
   },
   {
-    track: "NTRCA",
-    title: "19th NTRCA Preliminary — Subject Sprint",
-    meta: "100 Questions · 60 Minutes · -0.50 Negative",
-    schedule: "Tuesday, 08:30 PM",
+    name: "মেডিকেল ও ডেন্টাল",
+    detail: "বিজ্ঞানভিত্তিক প্রস্তুতির প্রশ্ন",
+    query: "Medical",
+    icon: BookOpenCheck,
+    label: "ভর্তি",
   },
-] as const
+  {
+    name: "ব্যাংক ও আর্থিক প্রতিষ্ঠান",
+    detail: "ব্যাংক নিয়োগের প্রশ্নব্যাংক",
+    query: "Bank",
+    icon: LibraryBig,
+    label: "চাকরি",
+  },
+]
+
+const FAQ = [
+  {
+    q: "কোন বিষয় দিয়ে শুরু করব?",
+    a: "নতুন কিছু শিখতে শিক্ষাসামগ্রী দেখুন। নির্দিষ্ট পরীক্ষার জন্য প্রশ্নব্যাংক খুঁজুন। আর নিজের অবস্থান বুঝতে অল্প কয়েকটি প্রশ্নের অনুশীলন দিয়ে শুরু করতে পারেন।",
+  },
+  {
+    q: "পড়াশোনা ও পরীক্ষার জন্য অ্যাকাউন্ট লাগবে?",
+    a: "এই পেজের নমুনা MCQ অনুশীলনে অ্যাকাউন্ট প্রয়োজন নেই। নিজের পড়াশোনা, পরীক্ষা ও অগ্রগতি এক জায়গায় রাখতে অ্যাকাউন্ট তৈরি করে লগইন করুন।",
+  },
+  {
+    q: "পরীক্ষায় নেগেটিভ মার্কিং কীভাবে কাজ করে?",
+    a: "প্রতিটি পরীক্ষার শুরুতে সময়, নম্বর ও নেগেটিভ মার্কিংয়ের নিয়ম দেখানো হয়। উত্তর দেওয়ার আগে সেই পরীক্ষার নিয়ম পড়ে নিন। ফলাফল থেকে সঠিক, ভুল ও বাদ দেওয়া উত্তর পর্যালোচনা করতে পারবেন।",
+  },
+  {
+    q: "মোবাইল থেকে পড়া ও পরীক্ষা দেওয়া যাবে?",
+    a: "হ্যাঁ। মোবাইল, ট্যাবলেট ও কম্পিউটারে পড়া, অনুশীলন এবং পরীক্ষার ব্যবস্থা আছে। আপনার পছন্দ অনুযায়ী লাইট বা ডার্ক থিমও বেছে নিতে পারবেন।",
+  },
+]
+
+const CONTAINER = "container mx-auto px-4 sm:px-6 lg:px-8"
+const SECTION = "py-12 sm:py-16 lg:py-20"
+
+function SectionHeading({
+  eyebrow,
+  title,
+  description,
+  id,
+}: {
+  eyebrow: string
+  title: string
+  description?: string
+  id: string
+}) {
+  return (
+    <div className="max-w-3xl">
+      <p className="mb-4 text-sm font-medium text-primary">{eyebrow}</p>
+      <h2
+        id={id}
+        className="text-3xl leading-snug font-semibold tracking-normal text-balance sm:text-4xl lg:text-5xl"
+      >
+        {title}
+      </h2>
+      {description && (
+        <p className="mt-5 max-w-2xl text-base leading-loose text-muted-foreground sm:text-lg">
+          {description}
+        </p>
+      )}
+    </div>
+  )
+}
 
 export default function HomePage() {
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div
+      lang="bn"
+      className="flex min-h-screen flex-col bg-background text-foreground"
+    >
       <Navbar />
+      <main id="main-content" tabIndex={-1} className="flex-1">
+        <LandingHero />
 
-      <main className="flex-1">
-        {/* Hero */}
-        <section className="mx-auto max-w-4xl px-4 pt-20 pb-20 text-center sm:px-6 md:pt-28 md:pb-24">
-          <Badge variant="secondary" className="mb-6">
-            BCS · Bank · NTRCA · Primary
-          </Badge>
-          <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl md:text-6xl">
-            Prepare for competitive MCQ exams with clarity.
-          </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Take timed live model tests, review missed questions on a schedule,
-            and measure your real accuracy with exact negative marking.
-          </p>
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link href="/register">
-              <Button size="lg">
-                Create Free Account
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-            <Link href="/login">
-              <Button size="lg" variant="outline">
-                Sign In
-              </Button>
-            </Link>
-          </div>
-        </section>
-
-        {/* 3-Column Exam Tracks */}
         <section
           id="categories"
-          className="mx-auto max-w-6xl px-4 pb-24 sm:px-6 lg:px-8"
+          aria-labelledby="subjects-title"
+          className={SECTION}
         >
-          <div className="mx-auto mb-12 max-w-2xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-              Choose your exam track
-            </h2>
-            <p className="mt-3 text-base text-muted-foreground">
-              Structured preparation built around official syllabus weights.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {EXAM_TRACKS.map((item) => (
-              <div
-                key={item.title}
-                className="flex flex-col items-center justify-between rounded-3xl border border-border bg-secondary/40 px-8 py-10 text-center"
-              >
-                <div className="space-y-4">
-                  <Badge variant="default">{item.tag}</Badge>
-                  <h3 className="text-2xl font-semibold tracking-tight text-foreground">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm font-medium text-foreground">
-                    {item.summary}
-                  </p>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    {item.description}
-                  </p>
-                </div>
-                <Link href={item.href} className="mt-8 w-full">
-                  <Button size="lg" className="w-full">
-                    {item.cta}
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-              </div>
-            ))}
+          <div className={CONTAINER}>
+            <LandingSubjectDirectory />
           </div>
         </section>
 
-        {/* Live Interactive Demo */}
+        <section id="features" aria-labelledby="bank-title" className={SECTION}>
+          <div className={CONTAINER}>
+            <div className="overflow-hidden rounded-3xl border border-border/50 bg-card shadow-sm">
+              <div className="grid lg:grid-cols-[0.85fr_1.15fr]">
+                <div className="flex flex-col items-start justify-between gap-8 bg-secondary/60 p-6 sm:p-9 lg:p-12">
+                  <div>
+                    <LibraryBig
+                      className="mb-6 size-8 text-primary"
+                      aria-hidden="true"
+                    />
+                    <SectionHeading
+                      id="bank-title"
+                      eyebrow="পরীক্ষাভিত্তিক প্রশ্নব্যাংক"
+                      title="প্রশ্নের ধরন বুঝুন। প্রস্তুতি গুছিয়ে নিন।"
+                      description="বিষয় শেখার পাশাপাশি পরীক্ষার প্রশ্নের সঙ্গে পরিচিত হোন। প্রয়োজনের প্রশ্ন খুঁজুন, ব্যাখ্যা পড়ে সমাধানের যুক্তি বুঝুন।"
+                    />
+                  </div>
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="h-auto min-h-12 max-w-full py-3 whitespace-normal"
+                  >
+                    <Link href="/question-bank">
+                      পুরো প্রশ্নব্যাংক দেখুন
+                      <ArrowRight data-icon="inline-end" />
+                    </Link>
+                  </Button>
+                </div>
+                <nav
+                  aria-label="পরীক্ষার প্রশ্নব্যাংক"
+                  className="flex flex-col justify-center p-4 sm:p-6 lg:p-9"
+                >
+                  {QUESTION_BANKS.map(
+                    ({ name, detail, query, icon: Icon, label }, index) => (
+                      <div key={query}>
+                        {index > 0 && <Separator />}
+                        <Link
+                          href={`/question-bank?q=${encodeURIComponent(query)}`}
+                          className="group flex items-center gap-3 rounded-2xl px-2 py-5 transition-colors hover:bg-muted/60 sm:gap-4 sm:px-4 sm:py-6"
+                        >
+                          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-background text-primary">
+                            <Icon className="size-5" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-base font-medium sm:text-lg">
+                              {name}
+                            </h3>
+                            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                              {detail}
+                            </p>
+                          </div>
+                          <Badge
+                            variant="secondary"
+                            className="hidden sm:inline-flex"
+                          >
+                            {label}
+                          </Badge>
+                          <ArrowUpRight
+                            className="size-4 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      </div>
+                    )
+                  )}
+                </nav>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section
           id="live-demo"
-          className="border-y border-border bg-secondary/30 py-24"
+          aria-labelledby="demo-title"
+          className={SECTION}
         >
-          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-            <div className="mb-12 text-center">
-              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                Try a live MCQ question
-              </h2>
-              <p className="mt-3 text-base text-muted-foreground">
-                Experience the countdown timer, negative marking, and instant
-                explanations.
-              </p>
+          <div className={CONTAINER}>
+            <div className="grid items-start gap-8 rounded-3xl bg-accent/20 p-5 sm:p-8 xl:grid-cols-[0.75fr_1.25fr] xl:gap-12 xl:p-10">
+              <div className="xl:pt-6">
+                <SectionHeading
+                  id="demo-title"
+                  eyebrow="পড়া থেকে প্রয়োগে"
+                  title="ব্যাখ্যাসহ MCQ অনুশীলন।"
+                  description="একটি উত্তর বেছে নিয়ে যাচাই করুন। ঠিক হলে কেন ঠিক, ভুল হলে কোথায় ভুল—ব্যাখ্যা থেকেই শিখুন।"
+                />
+                <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
+                  <Check
+                    className="size-4 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
+                  নমুনা অনুশীলনে অ্যাকাউন্ট লাগবে না
+                </p>
+              </div>
+              <InteractiveMcqDemo />
             </div>
-            <InteractiveMcqDemo />
           </div>
         </section>
 
-        {/* Upcoming Exams */}
         <section
           id="upcoming-exams"
-          className="mx-auto max-w-6xl px-4 py-24 sm:px-6 lg:px-8"
+          aria-labelledby="exams-title"
+          className={SECTION}
         >
-          <div className="mb-12 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                Upcoming Live Routine
-              </h2>
-              <p className="mt-2 text-base text-muted-foreground">
-                Join scheduled central exams and compare your rank.
-              </p>
-            </div>
-            <Link href="/register">
-              <Button size="lg" variant="outline">
-                View Full Schedule
-                <ArrowRight className="h-4 w-4" />
+          <div className={CONTAINER}>
+            <Separator className="mb-12 sm:mb-16" />
+            <div className="mb-9 flex flex-col justify-between gap-6 lg:mb-11 lg:flex-row lg:items-end">
+              <SectionHeading
+                id="exams-title"
+                eyebrow="প্রকাশিত পরীক্ষার সূচি"
+                title="লাইভ পরীক্ষায় অংশ নিন।"
+                description="সময়, প্রশ্নসংখ্যা ও পরীক্ষার নিয়ম জেনে অংশ নিন। এখানে প্রকাশিত লাইভ পরীক্ষাগুলো দেখুন।"
+              />
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className="self-start lg:shrink-0"
+              >
+                <Link href="/exams">
+                  সব পরীক্ষা দেখুন
+                  <ArrowRight data-icon="inline-end" />
+                </Link>
               </Button>
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {UPCOMING_EXAMS.map((exam) => (
-              <Card key={exam.title}>
-                <CardHeader>
-                  <Badge variant="outline" className="w-fit">
-                    {exam.track}
-                  </Badge>
-                  <CardTitle className="pt-2 text-xl">{exam.title}</CardTitle>
-                  <CardDescription>{exam.meta}</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-5">
-                  <p className="text-sm font-medium text-foreground">
-                    {exam.schedule}
-                  </p>
-                  <Link href="/register" className="block">
-                    <Button size="lg" className="w-full">
-                      Enroll Now
-                    </Button>
-                  </Link>
-                </CardContent>
-              </Card>
-            ))}
+            </div>
+            <LandingExams />
           </div>
         </section>
 
-        {/* Core Platform Capabilities */}
         <section
-          id="features"
-          className="border-t border-border bg-secondary/20 py-24"
+          id="how-it-works"
+          aria-labelledby="continuation-title"
+          className={SECTION}
         >
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="mx-auto mb-12 max-w-2xl text-center">
-              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                Built for serious preparation
-              </h2>
+          <div className={CONTAINER}>
+            <div className="overflow-hidden rounded-3xl border border-border/60 bg-card">
+              <div className="grid lg:grid-cols-2">
+                <div className="p-6 sm:p-9 lg:p-10">
+                  <p className="mb-4 text-sm font-medium text-primary">
+                    পরীক্ষার পরে, পরের প্রস্তুতি
+                  </p>
+                  <h2
+                    id="continuation-title"
+                    className="text-3xl leading-snug font-semibold sm:text-4xl"
+                  >
+                    ফল থেকে শিখুন।
+                    <br />
+                    প্রস্তুতি এগিয়ে নিন।
+                  </h2>
+                  <p className="mt-5 max-w-lg text-base leading-loose text-muted-foreground">
+                    নিজের ফলাফল বুঝুন, প্রয়োজনের প্রশ্নে ফিরে আসুন। পরের পড়ার সিদ্ধান্ত
+                    নিন নিজের অগ্রগতি দেখে।
+                  </p>
+                  <nav
+                    aria-label="পরের প্রস্তুতির পদক্ষেপ"
+                    className="mt-7 flex flex-col gap-3"
+                  >
+                    {[
+                      {
+                        icon: ChartNoAxesCombined,
+                        title: "অগ্রগতির বিশ্লেষণ",
+                        text: "কোন বিষয়ে আরও চর্চা দরকার, দেখুন।",
+                        href: "/analytics",
+                      },
+                      {
+                        icon: RotateCcw,
+                        title: "রিভিশন ও পুনরায় অনুশীলন",
+                        text: "আগের প্রশ্নে ফিরে শেখা বিষয় ঝালিয়ে নিন।",
+                        href: "/practice",
+                      },
+                    ].map(({ icon: Icon, title, text, href }) => (
+                      <Link
+                        key={href}
+                        href={href}
+                        className="group flex items-center gap-3 rounded-2xl border border-border/60 p-4 transition-colors hover:border-primary/30 hover:bg-accent/20 sm:gap-4 sm:p-5"
+                      >
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent/60 text-primary">
+                          <Icon className="size-5" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-base font-medium sm:text-lg">
+                            {title}
+                          </h3>
+                          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                            {text}
+                          </p>
+                        </div>
+                        <ArrowUpRight
+                          className="size-4 shrink-0 text-primary"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    ))}
+                  </nav>
+                </div>
+                <Card className="gap-6 rounded-none border-0 bg-secondary/35 py-8 sm:py-9 lg:border-l lg:border-border/60 lg:py-10">
+                  <CardHeader className="gap-4 px-6 sm:px-9 lg:px-10">
+                    <span className="flex size-12 items-center justify-center rounded-2xl bg-card text-primary">
+                      <BookOpen className="size-6" aria-hidden="true" />
+                    </span>
+                    <p className="text-sm font-medium text-primary">
+                      ধারণা পরিষ্কার করুন
+                    </p>
+                    <CardTitle
+                      role="heading"
+                      aria-level={3}
+                      className="text-2xl leading-snug sm:text-3xl"
+                    >
+                      পড়ুন, বুঝুন,
+                      <br />
+                      আবার চেষ্টা করুন।
+                    </CardTitle>
+                    <CardDescription className="max-w-lg text-base leading-loose">
+                      অধ্যায়, নোট ও ভিডিওতে প্রয়োজনের বিষয়টি পড়ে নিন। শুধু উত্তর মনে
+                      রাখার বদলে সমাধানের কারণটি বুঝুন।
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex flex-col items-start gap-6 px-6 sm:px-9 lg:px-10">
+                    <Button asChild size="lg">
+                      <Link href="/study-materials">
+                        শিক্ষাসামগ্রী দেখুন
+                        <ArrowRight data-icon="inline-end" />
+                      </Link>
+                    </Button>
+                    <Separator />
+                    <a
+                      href={SITE_CHANNEL.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-3 rounded-md py-1 text-sm font-medium text-primary hover:underline"
+                    >
+                      <CirclePlay
+                        className="size-5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      ভিত্তিমূলের YouTube ক্লাস
+                      <ArrowUpRight
+                        className="size-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </a>
+                  </CardContent>
+                </Card>
+              </div>
             </div>
+          </div>
+        </section>
 
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              <Card>
-                <CardHeader>
-                  <Timer className="mb-2 h-5 w-5 text-foreground" />
-                  <CardTitle>Timed Live Exams</CardTitle>
-                  <CardDescription>
-                    Server-verified timers and answer-key protection during active
-                    sessions.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <BookOpen className="mb-2 h-5 w-5 text-foreground" />
-                  <CardTitle>Spaced Review</CardTitle>
-                  <CardDescription>
-                    Missed questions return automatically at the right interval so
-                    you remember them.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <BarChart2 className="mb-2 h-5 w-5 text-foreground" />
-                  <CardTitle>Error Diagnostics</CardTitle>
-                  <CardDescription>
-                    See how guessing and second-guessing affect your real exam
-                    score.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <ShieldCheck className="mb-2 h-5 w-5 text-foreground" />
-                  <CardTitle>Verified Archive</CardTitle>
-                  <CardDescription>
-                    Peer-reviewed questions with clear explanations and past-exam
-                    references.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
+        <section aria-labelledby="faq-title" className={SECTION}>
+          <div className={CONTAINER}>
+            <Separator className="mb-12" />
+            <div className="grid gap-9 lg:grid-cols-[0.7fr_1.3fr] lg:gap-16">
+              <SectionHeading
+                id="faq-title"
+                eyebrow="সাধারণ জিজ্ঞাসা"
+                title="শুরুটা সহজ হোক।"
+              />
+              <LandingFaq items={FAQ} />
             </div>
           </div>
         </section>
       </main>
-
-      <footer className="border-t border-border bg-background py-10">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-sm text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
-          <span className="font-semibold text-foreground">Vittimul MCQ</span>
-          <div className="flex items-center gap-6">
-            <Link href="/login" className="hover:text-foreground">
-              Sign In
-            </Link>
-            <Link href="/register" className="hover:text-foreground">
-              Register
-            </Link>
-            <Link href="/dashboard" className="hover:text-foreground">
-              Dashboard
-            </Link>
-          </div>
-          <span>© {new Date().getFullYear()} Vittimul MCQ</span>
-        </div>
-      </footer>
+      <LandingFooter />
     </div>
   )
 }

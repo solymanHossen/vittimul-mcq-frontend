@@ -2,20 +2,21 @@ import type { NextRequest } from "next/server"
 import { resendVerificationSchema } from "@/lib/validators"
 import { db } from "@/lib/server/db"
 import { generateOtp, sha256 } from "@/lib/server/crypto"
+import { shouldExposeDevAuthHints } from "@/lib/server/auth-service"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 
 const OTP_TTL_MS = 10 * 60 * 1000 // 10 minutes
 
-export async function POST(request: NextRequest) {
+async function handleResendVerification(request: NextRequest) {
   const ip = getClientIp(request)
-  const limit = checkRateLimit(`resend-otp:${ip}`, {
+  const limit = await checkRateLimit(`resend-otp:${ip}`, {
     limit: 5,
     windowMs: 5 * 60 * 1000,
   })
@@ -35,17 +36,8 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return body.reason === "PAYLOAD_TOO_LARGE"
-      ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
-      : apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = resendVerificationSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const parsed = await parseValidatedBody(request, resendVerificationSchema)
+  if (!parsed.ok) return parsed.response
 
   const { email } = parsed.data
   const user = await db.users.findByEmail(email)
@@ -65,7 +57,7 @@ export async function POST(request: NextRequest) {
       actorUserId: user.id,
       actorEmail: user.email,
     })
-    if (process.env.NODE_ENV !== "production") {
+    if (shouldExposeDevAuthHints()) {
       devVerificationOtp = otp
     }
   }
@@ -78,3 +70,5 @@ export async function POST(request: NextRequest) {
     "If an unverified account exists for that email, a new 6-digit OTP has been sent."
   )
 }
+
+export const POST = withApiGuard(handleResendVerification)

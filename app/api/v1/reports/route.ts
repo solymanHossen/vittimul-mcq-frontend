@@ -1,72 +1,46 @@
-import { randomUUID } from "node:crypto"
 import type { NextRequest } from "next/server"
-import { authenticateRequest } from "@/lib/server/auth-service"
-import { getPlatformState } from "@/lib/server/platform-store"
+import { isStaffRole } from "@/auth.config"
+import { requireAuth } from "@/lib/server/auth-service"
+import { adminDb } from "@/lib/server/admin-db"
 import { createReportSchema } from "@/lib/validators/platform"
-import {
-  apiError,
-  apiSuccess,
-  apiValidationError,
-  parseJsonBody,
-} from "@/lib/server/response"
+import { withApiGuard } from "@/lib/server/api-guard"
+import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
+import { apiError, apiSuccess, parseValidatedBody } from "@/lib/server/response"
 
-export async function GET(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
+async function handleGetReports(request: NextRequest) {
+  const auth = await requireAuth(request)
+  if (!auth.ok) return auth.response
 
-  const state = getPlatformState()
-  const isStaff =
-    auth.user.role === "ADMIN" ||
-    auth.user.role === "SUPER_ADMIN" ||
-    auth.user.role === "TEACHER"
-
-  // Anti-scraping invariant: students can ONLY view reports they filed themselves
-  const reports = isStaff
-    ? state.reports
-    : state.reports.filter((r) => r.reportedById === auth.user.id)
-
+  const reports = await adminDb.reports.list(
+    auth.user.id,
+    isStaffRole(auth.user.role)
+  )
   return apiSuccess({ reports }, "Reports retrieved.")
 }
 
-export async function POST(request: NextRequest) {
-  const auth = await authenticateRequest(request)
-  if (!auth) {
-    return apiError("Authentication required.", 401, "UNAUTHORIZED")
-  }
+async function handlePostReport(request: NextRequest) {
+  const auth = await requireAuth(request)
+  if (!auth.ok) return auth.response
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
+  const parsed = await parseValidatedBody(request, createReportSchema)
+  if (!parsed.ok) return parsed.response
 
-  const parsed = createReportSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
-
-  const state = getPlatformState()
-  const question = state.questions.find((q) => q.id === parsed.data.questionId)
-  if (!question) {
+  const report = await adminDb.reports.create(
+    auth.user.id,
+    auth.user.name || auth.user.email,
+    parsed.data
+  )
+  if (!report) {
     return apiError("Question not found.", 404, "QUESTION_NOT_FOUND")
   }
 
-  // Always enforce status: PENDING on student report creation
-  const report = {
-    id: `rep_${randomUUID().slice(0, 12)}`,
-    questionId: question.id,
-    reportedById: auth.user.id,
-    reportedByName: auth.user.name || auth.user.email,
-    resolvedById: null,
-    reason: parsed.data.reason,
-    details: parsed.data.details,
-    status: "PENDING" as const,
-    resolutionNote: "",
-    createdAtMs: Date.now(),
-    resolvedAtMs: null,
-  }
-
-  state.reports.unshift(report)
   return apiSuccess({ report }, "Question report filed.", 201)
 }
+
+export const GET = withApiGuard(handleGetReports, {
+  rateLimit: { scope: "reports-read", ...RATE_LIMIT_POLICIES.read },
+})
+
+export const POST = withApiGuard(handlePostReport, {
+  rateLimit: { scope: "reports-write", ...RATE_LIMIT_POLICIES.mutation },
+})

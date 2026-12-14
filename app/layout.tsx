@@ -1,21 +1,22 @@
 import type { Metadata, Viewport } from "next"
-import { Geist_Mono, Inter } from "next/font/google"
+import { Geist_Mono, Google_Sans } from "next/font/google"
 import "./globals.css"
 import { Providers } from "@/components/providers"
 import { cn } from "@/lib/utils"
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })
+const fontSans = Google_Sans({
+  subsets: ["latin", "bengali"],
+  variable: "--font-google-sans",
+  display: "swap",
+})
 
 const fontMono = Geist_Mono({
   subsets: ["latin"],
-  variable: "--font-mono",
+  variable: "--font-geist-mono",
+  display: "swap",
 })
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
-  ],
   width: "device-width",
   initialScale: 1,
 }
@@ -61,10 +62,10 @@ export default function RootLayout({
         "antialiased",
         fontMono.variable,
         "font-sans",
-        inter.variable
+        fontSans.variable
       )}
     >
-      <body className="min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-primary">
+      <body className="min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-foreground">
         <Providers>{children}</Providers>
       </body>
     </html>

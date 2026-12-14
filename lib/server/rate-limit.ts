@@ -1,63 +1,226 @@
+import { Ratelimit } from "@upstash/ratelimit"
+import { Redis } from "@upstash/redis"
+
 interface RateLimitEntry {
   timestamps: number[]
+  expiresAt: number
+}
+
+export interface RateLimitOptions {
+  limit: number
+  windowMs: number
 }
 
 export interface RateLimitResult {
   allowed: boolean
+  limit: number
   remaining: number
+  resetEpochSeconds: number
   retryAfterSeconds: number
 }
 
-const buckets = new Map<string, RateLimitEntry>()
+export const RATE_LIMIT_POLICIES = {
+  authStrict: { limit: 15, windowMs: 15 * 60 * 1000 },
+  otp: { limit: 5, windowMs: 15 * 60 * 1000 },
+  authSession: { limit: 60, windowMs: 15 * 60 * 1000 },
+  aiTutor: { limit: 25, windowMs: 5 * 60 * 1000 },
+  mutation: { limit: 60, windowMs: 60 * 1000 },
+  read: { limit: 180, windowMs: 60 * 1000 },
+  adminMutation: { limit: 90, windowMs: 60 * 1000 },
+} as const satisfies Record<string, RateLimitOptions>
 
-/**
- * Sliding-window rate limiter keyed by `<action>:<identifier>`.
- */
-export function checkRateLimit(
+const MAX_BUCKET_COUNT = 2000
+const buckets = new Map<string, RateLimitEntry>()
+const upstashLimiters = new Map<string, Ratelimit>()
+const ephemeralCache = new Map<string, number>()
+
+let cachedRedisClient: Redis | null = null
+let cachedRedisSignature: string | null = null
+let warnedUpstashFallback = false
+
+function getUpstashCredentials(): { url: string; token: string } | null {
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim()
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim()
+  if (!url || !token) return null
+  return { url, token }
+}
+
+function getUpstashRedisClient(): Redis | null {
+  const creds = getUpstashCredentials()
+  if (!creds) {
+    cachedRedisClient = null
+    cachedRedisSignature = null
+    upstashLimiters.clear()
+    return null
+  }
+
+  const signature = `${creds.url}:${creds.token}`
+  if (cachedRedisClient && cachedRedisSignature === signature) {
+    return cachedRedisClient
+  }
+
+  cachedRedisClient = new Redis({
+    url: creds.url,
+    token: creds.token,
+  })
+  cachedRedisSignature = signature
+  upstashLimiters.clear()
+  return cachedRedisClient
+}
+
+function getUpstashRatelimiter(options: RateLimitOptions): Ratelimit | null {
+  const redis = getUpstashRedisClient()
+  if (!redis) return null
+
+  const cacheKey = `${options.limit}:${options.windowMs}`
+  const existing = upstashLimiters.get(cacheKey)
+  if (existing) return existing
+
+  const windowSeconds = Math.max(1, Math.ceil(options.windowMs / 1000))
+  const limiter = new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(options.limit, `${windowSeconds} s`),
+    prefix: "vittimul:rl",
+    analytics: true,
+    ephemeralCache,
+  })
+  upstashLimiters.set(cacheKey, limiter)
+  return limiter
+}
+
+export function getRateLimitBackend(): "upstash" | "memory" {
+  return getUpstashCredentials() ? "upstash" : "memory"
+}
+
+function pruneExpiredBuckets(now: number): void {
+  if (buckets.size <= MAX_BUCKET_COUNT) return
+  for (const [key, entry] of buckets.entries()) {
+    if (entry.expiresAt <= now) {
+      buckets.delete(key)
+    }
+  }
+}
+
+function checkInMemoryRateLimit(
   key: string,
-  options: { limit: number; windowMs: number }
+  options: RateLimitOptions
 ): RateLimitResult {
   const now = Date.now()
+  pruneExpiredBuckets(now)
+
   const windowStart = now - options.windowMs
   const existing = buckets.get(key)
-
   const timestamps = existing
     ? existing.timestamps.filter((ts) => ts > windowStart)
     : []
 
   if (timestamps.length >= options.limit) {
     const oldestInWindow = timestamps[0] ?? now
-    const retryAfterSeconds = Math.max(
-      1,
-      Math.ceil((oldestInWindow + options.windowMs - now) / 1000)
-    )
-    buckets.set(key, { timestamps })
+    const resetMs = oldestInWindow + options.windowMs
+    const retryAfterSeconds = Math.max(1, Math.ceil((resetMs - now) / 1000))
+    buckets.set(key, { timestamps, expiresAt: resetMs })
     return {
       allowed: false,
+      limit: options.limit,
       remaining: 0,
+      resetEpochSeconds: Math.ceil(resetMs / 1000),
       retryAfterSeconds,
     }
   }
 
   timestamps.push(now)
-  buckets.set(key, { timestamps })
+  const resetMs = (timestamps[0] ?? now) + options.windowMs
+  buckets.set(key, { timestamps, expiresAt: resetMs })
 
   return {
     allowed: true,
+    limit: options.limit,
     remaining: Math.max(0, options.limit - timestamps.length),
+    resetEpochSeconds: Math.ceil(resetMs / 1000),
     retryAfterSeconds: 0,
+  }
+}
+
+/**
+ * Sliding-window rate limiter powered by `@upstash/ratelimit` when
+ * `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN` are set, with
+ * automatic fallback to an in-memory sliding-window store in local dev/tests.
+ */
+export async function checkRateLimit(
+  key: string,
+  options: RateLimitOptions
+): Promise<RateLimitResult> {
+  const upstash = getUpstashRatelimiter(options)
+  if (upstash) {
+    try {
+      const response = await upstash.limit(key)
+      void response.pending.catch(() => {})
+      const retryAfterSeconds = response.success
+        ? 0
+        : Math.max(1, Math.ceil((response.reset - Date.now()) / 1000))
+
+      return {
+        allowed: response.success,
+        limit: response.limit,
+        remaining: Math.max(0, response.remaining),
+        resetEpochSeconds: Math.ceil(response.reset / 1000),
+        retryAfterSeconds,
+      }
+    } catch (error) {
+      if (!warnedUpstashFallback) {
+        warnedUpstashFallback = true
+        console.warn(
+          "[RATE_LIMIT_UPSTASH_FALLBACK] Falling back to in-memory limiter:",
+          error instanceof Error ? error.message : String(error)
+        )
+      }
+    }
+  }
+
+  return checkInMemoryRateLimit(key, options)
+}
+
+export function rateLimitHeaders(
+  result: RateLimitResult
+): Record<string, string> {
+  return {
+    "X-RateLimit-Limit": String(result.limit),
+    "X-RateLimit-Remaining": String(result.remaining),
+    "X-RateLimit-Reset": String(result.resetEpochSeconds),
+    ...(result.allowed
+      ? {}
+      : { "Retry-After": String(result.retryAfterSeconds) }),
   }
 }
 
 export function resetRateLimiter(): void {
   buckets.clear()
+  ephemeralCache.clear()
+  upstashLimiters.clear()
+  cachedRedisClient = null
+  cachedRedisSignature = null
+  warnedUpstashFallback = false
 }
 
 export function getClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim()
-    if (first) return first
+  // Prefer edge/reverse-proxy authenticated client IP headers that clients cannot trivially spoof
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim()
+  if (cfIp) return cfIp
+
+  const realIp = request.headers.get("x-real-ip")?.trim()
+  if (realIp) return realIp
+
+  // Only honor x-forwarded-for when behind a trusted proxy or in non-production dev/tests
+  const trustForwarded =
+    process.env.NODE_ENV !== "production" ||
+    process.env.TRUST_PROXY === "true"
+  if (trustForwarded) {
+    const forwarded = request.headers.get("x-forwarded-for")
+    if (forwarded) {
+      const first = forwarded.split(",")[0]?.trim()
+      if (first) return first
+    }
   }
-  return request.headers.get("x-real-ip")?.trim() || "127.0.0.1"
+
+  return "127.0.0.1"
 }

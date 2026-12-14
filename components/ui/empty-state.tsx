@@ -1,10 +1,18 @@
 import * as React from "react"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import { cn } from "@/lib/utils"
 
 interface EmptyStateProps {
   icon?: React.ReactNode
   title: string
-  description: string
+  description?: string
   action?: React.ReactNode
   className?: string
 }
@@ -17,24 +25,26 @@ export function EmptyState({
   className,
 }: EmptyStateProps) {
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-card/60 px-6 py-12 text-center",
-        className
-      )}
-    >
-      {icon && (
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-          {icon}
-        </div>
-      )}
-      <h3 className="text-base font-bold tracking-tight text-foreground">
-        {title}
-      </h3>
-      <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
-        {description}
-      </p>
-      {action && <div className="mt-5">{action}</div>}
-    </div>
+    <Empty className={cn("rounded-3xl bg-card px-6 py-14", className)}>
+      <EmptyHeader className="max-w-md">
+        {icon && (
+          <EmptyMedia
+            variant="icon"
+            className="mb-2 size-14 rounded-2xl bg-accent text-accent-foreground [&_svg:not([class*='size-'])]:size-6"
+          >
+            {icon}
+          </EmptyMedia>
+        )}
+        <EmptyTitle className="text-lg font-medium text-foreground">
+          {title}
+        </EmptyTitle>
+        {description && (
+          <EmptyDescription className="text-sm leading-relaxed text-muted-foreground">
+            {description}
+          </EmptyDescription>
+        )}
+      </EmptyHeader>
+      {action && <EmptyContent className="mt-1">{action}</EmptyContent>}
+    </Empty>
   )
 }

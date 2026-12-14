@@ -1,0 +1,80 @@
+name: Build & Deploy to Hostinger
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: hostinger-prod-deploy
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma 7 Client
+        run: npx prisma generate
+
+      - name: Run typecheck, lint & tests
+        env:
+          SKIP_ENV_VALIDATION: "1"
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+
+      - name: Build Next.js standalone bundle
+        env:
+          SKIP_ENV_VALIDATION: "1"
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://vittimul.com' }}
+        run: npm run build
+
+      - name: Assemble deploy_bundle/
+        run: |
+          rm -rf deploy_bundle
+          cp -r .next/standalone deploy_bundle
+          rm -f deploy_bundle/.env deploy_bundle/.env.*
+          mkdir -p deploy_bundle/.next
+          cp -r .next/static deploy_bundle/.next/static
+          if [ -d public ]; then
+            cp -r public deploy_bundle/public
+          fi
+
+      - name: Deploy deploy_bundle/ to Hostinger via rsync + SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '65002' }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HOSTINGER_APP_PATH: ${{ secrets.HOSTINGER_APP_PATH }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/hostinger_deploy_key
+          chmod 600 ~/.ssh/hostinger_deploy_key
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
+
+          rsync -avz --delete \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='tmp/' \
+            -e "ssh -i ~/.ssh/hostinger_deploy_key -p $SSH_PORT -o StrictHostKeyChecking=yes" \
+            deploy_bundle/ "$SSH_USER@$SSH_HOST:$HOSTINGER_APP_PATH/"
+
+          ssh -i ~/.ssh/hostinger_deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
+            "mkdir -p '$HOSTINGER_APP_PATH/tmp' && touch '$HOSTINGER_APP_PATH/tmp/restart.txt'"

@@ -76,7 +76,8 @@ describe("Auth Forms Negative & Resilience Tests", () => {
 
     render(<LoginForm />)
 
-    // Toggle password visibility
+    // Switch to Password tab and toggle password visibility
+    await user.click(screen.getByRole("tab", { name: /password/i }))
     const passwordInput = screen.getByLabelText(/^password$/i)
     expect(passwordInput).toHaveAttribute("type", "password")
     await user.click(screen.getByRole("button", { name: /show password/i }))

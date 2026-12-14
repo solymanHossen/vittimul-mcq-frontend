@@ -74,6 +74,7 @@ enum ReportStatus {
 enum AuthChallengePurpose {
   VERIFY_EMAIL
   RESET_PASSWORD
+  LOGIN_OTP
 }
 
 enum ChallengeStatus {
@@ -92,6 +93,7 @@ model User {
   id                   String                  @id @default(cuid()) @db.VarChar(30)
   name                 String?                 @db.VarChar(120)
   email                String                  @unique @db.VarChar(191)
+  phone                String?                 @db.VarChar(24)
   activeMarker         Boolean?                @default(true)
   passwordHash         String                  @db.VarChar(255)
   role                 UserRole                @default(STUDENT)
@@ -102,6 +104,7 @@ model User {
   failedLoginAttempts  Int                     @default(0)
   lockedUntil          DateTime?
   targetTrack          TargetTrack             @default(BCS)
+  categoryId           String?                 @db.VarChar(30)
   dailyGoalMin         Int                     @default(30) @db.SmallInt
   streakDays           Int                     @default(0) @db.SmallInt
   contributorPoints    Int                     @default(0)
@@ -132,10 +135,26 @@ model User {
   notifications        Notification[]
   auditLogs            AuditLog[]
   auditEvents          AuditEvent[]
+  battleMatches        BattleMatch[]
+  aiTutorSessions      AiTutorSession[]
+  communityPosts       CommunityPost[]
+  communityComments    CommunityComment[]
+  communityPostLikes   CommunityPostLike[]
+  communityBookmarks   CommunityPostBookmark[]
+  studyReels           StudyReel[]
+  following            UserFollow[]            @relation("UserFollowing")
+  followers            UserFollow[]            @relation("UserFollowers")
+  chatThreads          ChatThread[]
+  chatMessages         ChatMessage[]
+  categoryRef          ExamCategory?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@unique([email, activeMarker])
+  @@index([phone])
   @@index([role, deletedAt])
+  @@index([isActive, role, deletedAt])
   @@index([targetTrack, deletedAt])
+  @@index([categoryId, deletedAt])
+  @@index([isActive, deletedAt, contributorPoints(sort: Desc)])
   @@map("users")
 }
 
@@ -353,6 +372,7 @@ model Question {
   @@index([videoId, isVideoCheckpoint, videoStartSec])
   @@index([confusionGroupId])
   @@index([status, deletedAt])
+  @@index([status, deletedAt, createdAt(sort: Desc)])
   @@index([createdById])
   @@index([reviewedById])
   @@fulltext([statement])
@@ -420,6 +440,7 @@ model Exam {
   type                 ExamType          @default(PRACTICE)
   visibility           ExamVisibility    @default(PUBLIC)
   targetTrack          TargetTrack       @default(BCS)
+  categoryId           String?           @db.VarChar(30)
   status               ContentStatus     @default(DRAFT)
   latestVersion        Int               @default(0)
   durationMin          Int               @db.SmallInt
@@ -435,14 +456,18 @@ model Exam {
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
   createdBy            User?             @relation("ExamCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  categoryRef          ExamCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   draftQuestions       ExamQuestion[]
   revisions            ExamRevision[]
   attempts             ExamAttempt[]
   challenges           FriendChallenge[]
+  questionBankPapers   QuestionBankPaper[]
 
   @@unique([slug, activeMarker])
   @@index([type, status, deletedAt, startsAt])
+  @@index([status, deletedAt, startsAt(sort: Desc)])
   @@index([targetTrack, status, deletedAt])
+  @@index([categoryId, status, deletedAt])
   @@index([createdById])
   @@map("exams")
 }
@@ -563,9 +588,11 @@ model ExamAttempt {
   questions               AttemptQuestion[]
 
   @@unique([userId, examId, attemptNumber])
+  @@index([userId, examId, status, expiresAt])
   @@index([examId, status, isRanked, finalScoreCenti(sort: Desc), durationSec(sort: Asc)])
   @@index([challengeId, status, finalScoreCenti(sort: Desc), durationSec(sort: Asc)])
   @@index([userId, startedAt(sort: Desc)])
+  @@index([userId, status, submittedAt(sort: Desc)])
   @@index([status, expiresAt])
   @@index([examRevisionId])
   @@map("exam_attempts")
@@ -775,4 +802,241 @@ model AuditEvent {
   @@index([actorId, createdAt])
   @@index([createdAt])
   @@map("audit_events")
+}
+
+model ExamCategory {
+  id          String               @id @default(cuid()) @db.VarChar(30)
+  name        String               @db.VarChar(120)
+  slug        String               @unique @db.VarChar(120)
+  code        String               @unique @db.VarChar(32)
+  description String?              @db.VarChar(255)
+  order       Int                  @default(0) @db.SmallInt
+  isActive    Boolean              @default(true)
+  deletedAt   DateTime?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  folders     QuestionBankFolder[]
+  exams       Exam[]
+  users       User[]
+
+  @@index([isActive, deletedAt, order])
+  @@map("exam_categories")
+}
+
+model QuestionBankFolder {
+  id               String               @id @default(cuid()) @db.VarChar(30)
+  parentId         String?              @db.VarChar(30)
+  categoryId       String?              @db.VarChar(30)
+  name             String               @db.VarChar(160)
+  slug             String?              @db.VarChar(160)
+  shortCode        String               @unique @db.VarChar(20)
+  category         String               @db.VarChar(64)
+  subtitle         String               @db.VarChar(255)
+  path             String               @default("/") @db.VarChar(512)
+  depth            Int                  @default(0) @db.TinyInt
+  childFolderCount Int                  @default(0) @db.SmallInt
+  paperCount       Int                  @default(0) @db.SmallInt
+  totalQuestions   Int                  @default(0)
+  order            Int                  @default(0) @db.SmallInt
+  deletedAt        DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  parent           QuestionBankFolder?  @relation("QuestionBankFolderTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children         QuestionBankFolder[] @relation("QuestionBankFolderTree")
+  categoryRef      ExamCategory?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  papers           QuestionBankPaper[]
+
+  @@index([parentId, deletedAt, order])
+  @@index([categoryId, parentId, deletedAt, order])
+  @@index([category, parentId, order])
+  @@index([slug])
+  @@index([path])
+  @@map("question_bank_folders")
+}
+
+model QuestionBankPaper {
+  id             String             @id @default(cuid()) @db.VarChar(30)
+  folderId       String             @db.VarChar(30)
+  examId         String?            @db.VarChar(30)
+  title          String             @db.VarChar(200)
+  subtitle       String             @db.VarChar(255)
+  unitCode       String             @db.VarChar(32)
+  year           String             @db.VarChar(16)
+  questionCount  Int                @default(60) @db.SmallInt
+  durationMin    Int                @default(60) @db.SmallInt
+  sourceTag      String             @db.VarChar(120)
+  subjectIds     Json
+  isPracticeExam Boolean            @default(true)
+  order          Int                @default(0) @db.SmallInt
+  deletedAt      DateTime?
+  createdAt      DateTime           @default(now())
+  folder         QuestionBankFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  exam           Exam?              @relation(fields: [examId], references: [id], onDelete: SetNull)
+
+  @@index([folderId, deletedAt, order])
+  @@index([examId])
+  @@index([sourceTag])
+  @@map("question_bank_papers")
+}
+
+model BattleMatch {
+  id             String   @id @default(cuid()) @db.VarChar(30)
+  userId         String   @db.VarChar(30)
+  opponentName   String   @db.VarChar(120)
+  opponentHandle String   @db.VarChar(64)
+  subjectName    String   @db.VarChar(120)
+  topicName      String   @db.VarChar(160)
+  questionCount  Int      @db.SmallInt
+  userScore      Int      @db.SmallInt
+  opponentScore  Int      @db.SmallInt
+  outcome        String   @db.VarChar(16)
+  xpEarned       Int      @default(0)
+  playedAt       DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, playedAt(sort: Desc)])
+  @@index([userId, outcome])
+  @@map("battle_matches")
+}
+
+model AiTutorSession {
+  id        String           @id @default(cuid()) @db.VarChar(30)
+  userId    String           @db.VarChar(30)
+  title     String           @db.VarChar(160)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  AiTutorMessage[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("ai_tutor_sessions")
+}
+
+model AiTutorMessage {
+  id           String         @id @default(cuid()) @db.VarChar(30)
+  sessionId    String         @db.VarChar(30)
+  role         String         @db.VarChar(16)
+  content      String         @db.Text
+  relatedTopic String?        @db.VarChar(160)
+  createdAt    DateTime       @default(now())
+  session      AiTutorSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("ai_tutor_messages")
+}
+
+model CommunityPost {
+  id          String                  @id @default(cuid()) @db.VarChar(30)
+  authorId    String                  @db.VarChar(30)
+  authorBadge String                  @default("Aspirant") @db.VarChar(64)
+  content     String                  @db.Text
+  tags        Json
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+  author      User                    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments    CommunityComment[]
+  likes       CommunityPostLike[]
+  bookmarks   CommunityPostBookmark[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@map("community_posts")
+}
+
+model CommunityComment {
+  id        String        @id @default(cuid()) @db.VarChar(30)
+  postId    String        @db.VarChar(30)
+  authorId  String        @db.VarChar(30)
+  content   String        @db.Text
+  createdAt DateTime      @default(now())
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@map("community_comments")
+}
+
+model CommunityPostLike {
+  postId    String        @db.VarChar(30)
+  userId    String        @db.VarChar(30)
+  createdAt DateTime      @default(now())
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId])
+  @@map("community_post_likes")
+}
+
+model CommunityPostBookmark {
+  postId    String        @db.VarChar(30)
+  userId    String        @db.VarChar(30)
+  createdAt DateTime      @default(now())
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId])
+  @@map("community_post_bookmarks")
+}
+
+model StudyReel {
+  id            String   @id @default(cuid()) @db.VarChar(30)
+  authorId      String   @db.VarChar(30)
+  subject       String   @db.VarChar(80)
+  title         String   @db.VarChar(160)
+  tip           String   @db.Text
+  durationLabel String   @default("30s read") @db.VarChar(32)
+  views         Int      @default(0)
+  createdAt     DateTime @default(now())
+  author        User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([subject, createdAt(sort: Desc)])
+  @@map("study_reels")
+}
+
+model UserFollow {
+  followerId  String   @db.VarChar(30)
+  followingId String   @db.VarChar(30)
+  createdAt   DateTime @default(now())
+  follower    User     @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followingId])
+  @@map("user_follows")
+}
+
+model ChatThread {
+  id                 String        @id @default(cuid()) @db.VarChar(30)
+  ownerId            String        @db.VarChar(30)
+  participantName    String        @db.VarChar(120)
+  participantHandle  String        @db.VarChar(64)
+  participantBadge   String        @db.VarChar(80)
+  online             Boolean       @default(true)
+  isGroup            Boolean       @default(false)
+  lastMessagePreview String        @default("") @db.VarChar(255)
+  unreadCount        Int           @default(0) @db.SmallInt
+  updatedAt          DateTime      @updatedAt
+  createdAt          DateTime      @default(now())
+  owner              User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  messages           ChatMessage[]
+
+  @@index([ownerId, updatedAt(sort: Desc)])
+  @@map("chat_threads")
+}
+
+model ChatMessage {
+  id         String     @id @default(cuid()) @db.VarChar(30)
+  threadId   String     @db.VarChar(30)
+  senderId   String?    @db.VarChar(30)
+  senderName String     @db.VarChar(120)
+  content    String     @db.Text
+  createdAt  DateTime   @default(now())
+  thread     ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender     User?      @relation(fields: [senderId], references: [id], onDelete: SetNull)
+
+  @@index([threadId, createdAt])
+  @@map("chat_messages")
 }

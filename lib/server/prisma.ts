@@ -1,23 +1,50 @@
+import "server-only"
 import { PrismaMariaDb } from "@prisma/adapter-mariadb"
 import { PrismaClient } from "@/lib/generated/prisma/client"
+import { env } from "@/lib/env"
+
+const PRISMA_CLIENT_REVISION = "v6_mysql8_hostinger_pool_5"
 
 const globalForPrisma = globalThis as unknown as {
   __vittimulPrisma?: PrismaClient
+  __vittimulPrismaRev?: string
+}
+
+function getPoolLimit(): number {
+  return Math.min(env.DATABASE_CONNECTION_LIMIT ?? 5, 10)
 }
 
 function createPrismaClient(): PrismaClient {
   const databaseUrl =
-    process.env.DATABASE_URL ??
-    "mysql://root:root@127.0.0.1:3306/vittimul_mcq"
+    env.DATABASE_URL?.trim() || process.env.DATABASE_URL?.trim()
+  if (!databaseUrl) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("FATAL: DATABASE_URL must be configured in production.")
+    }
+    throw new Error(
+      "DATABASE_URL is not set. Configure DATABASE_URL in your .env file."
+    )
+  }
 
   const url = new URL(databaseUrl)
+  const allowPublicKeyParam = url.searchParams.get("allowPublicKeyRetrieval")
+  const isLocalHost =
+    url.hostname === "localhost" ||
+    url.hostname === "127.0.0.1" ||
+    url.hostname === "::1"
+  const allowPublicKeyRetrieval =
+    allowPublicKeyParam !== null
+      ? allowPublicKeyParam === "true"
+      : isLocalHost || process.env.NODE_ENV !== "production"
+
   const adapter = new PrismaMariaDb({
     host: url.hostname,
     port: url.port ? Number(url.port) : 3306,
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     database: url.pathname.replace(/^\//, ""),
-    connectionLimit: 10,
+    connectionLimit: getPoolLimit(),
+    allowPublicKeyRetrieval,
   })
 
   return new PrismaClient({
@@ -26,9 +53,43 @@ function createPrismaClient(): PrismaClient {
   })
 }
 
-export const prisma: PrismaClient =
-  globalForPrisma.__vittimulPrisma ?? createPrismaClient()
-
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.__vittimulPrisma = prisma
+function isFreshClient(client: PrismaClient | undefined): boolean {
+  if (!client) return false
+  if (globalForPrisma.__vittimulPrismaRev !== PRISMA_CLIENT_REVISION) {
+    return false
+  }
+  const c = client as unknown as Record<string, unknown>
+  return Boolean(
+    c.examCategory &&
+      c.questionBankFolder &&
+      c.questionBankPaper &&
+      c.battleMatch &&
+      c.aiTutorSession &&
+      c.communityPost &&
+      c.chatThread
+  )
 }
+
+function resolvePrismaClient(): PrismaClient {
+  const cached = globalForPrisma.__vittimulPrisma
+  if (cached && isFreshClient(cached)) {
+    return cached
+  }
+
+  if (cached) {
+    void cached.$disconnect().catch(() => {})
+  }
+
+  const nextClient = createPrismaClient()
+  globalForPrisma.__vittimulPrisma = nextClient
+  globalForPrisma.__vittimulPrismaRev = PRISMA_CLIENT_REVISION
+  return nextClient
+}
+
+export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_target, prop, receiver) {
+    const client = resolvePrismaClient()
+    const value = Reflect.get(client, prop, receiver)
+    return typeof value === "function" ? value.bind(client) : value
+  },
+})

@@ -2,19 +2,17 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
+import { cn } from "@/lib/utils"
 import api from "@/lib/api"
 import type { FsrsRating, QuestionOption } from "@/types/domain"
 import { Button } from "@/components/ui/button"
+import { PageHeader } from "@/components/ui/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { SafeRichText } from "@/components/ui/safe-rich-text"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { CheckCircle2, Eye } from "lucide-react"
 
 interface ReviewCard {
@@ -88,7 +86,10 @@ export function FsrsDeckClient() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4" aria-label="Loading review deck">
+      <div
+        className="mx-auto flex w-full max-w-4xl flex-col gap-4"
+        aria-label="Loading review deck"
+      >
         <Skeleton className="h-6 w-full" />
         <Skeleton className="h-80 w-full rounded-3xl" />
       </div>
@@ -97,25 +98,28 @@ export function FsrsDeckClient() {
 
   if (!current) {
     return (
-      <EmptyState
-        icon={<CheckCircle2 className="h-6 w-6 text-foreground" />}
-        title="All Due Cards Reviewed!"
-        description="Your review schedule is up to date."
-        action={
-          <Link href="/dashboard">
-            <Button size="lg">Return to Dashboard</Button>
-          </Link>
-        }
-        className="mx-auto max-w-2xl"
-      />
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
+        <PageHeader title="Spaced Review" />
+        <EmptyState
+          icon={<CheckCircle2 className="size-6 text-success" />}
+          title="All Due Cards Reviewed!"
+          action={
+            <Button asChild>
+              <Link href="/dashboard">Back to Dashboard</Link>
+            </Button>
+          }
+          className="mx-auto max-w-2xl"
+        />
+      </div>
     )
   }
 
   const correct = current.question.options.find((o) => o.isCorrect)
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <div className="space-y-2">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 sm:gap-8">
+      <PageHeader title="Spaced Review" />
+      <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
           <span>
             Reviewed {index} of {cards.length}
@@ -129,8 +133,8 @@ export function FsrsDeckClient() {
         />
       </div>
 
-      <Card>
-        <CardHeader className="space-y-3">
+      <Card className="border-border/50">
+        <CardHeader className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">
               Difficulty {current.question.difficulty}/5
@@ -141,26 +145,27 @@ export function FsrsDeckClient() {
               </Badge>
             ))}
           </div>
-          <CardTitle className="text-xl leading-relaxed font-semibold">
+          <CardTitle className="text-xl study-copy font-medium tracking-normal">
             {current.question.statement}
           </CardTitle>
         </CardHeader>
 
-        <CardContent className="space-y-5">
-          <div className="space-y-2.5">
+        <CardContent className="flex flex-col gap-5">
+          <div className="flex flex-col gap-2.5">
             {current.question.options.map((opt) => (
               <div
                 key={opt.optionKey}
-                className={`flex items-center gap-3 rounded-2xl border p-4 text-base ${
+                className={cn(
+                  "flex items-start gap-3 rounded-2xl border p-4 text-base sm:p-5",
                   revealed && opt.isCorrect
-                    ? "border-primary bg-secondary font-semibold text-foreground"
-                    : "border-border bg-background"
-                }`}
+                    ? "border-success/40 bg-success-subtle font-medium text-success"
+                    : "border-border/60 bg-secondary/25"
+                )}
               >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-medium text-secondary-foreground">
                   {opt.optionKey}
                 </span>
-                <span>{opt.label}</span>
+                <span className="study-copy">{opt.label}</span>
               </div>
             ))}
           </div>
@@ -170,46 +175,47 @@ export function FsrsDeckClient() {
               type="button"
               size="lg"
               onClick={() => setRevealed(true)}
+              aria-label="Reveal Answer & Explanation"
               className="w-full"
             >
-              <Eye className="h-4 w-4" /> Reveal Answer &amp; Explanation
+              <Eye data-icon="inline-start" /> Reveal Answer
             </Button>
           ) : (
-            <div className="space-y-5">
-              <div className="rounded-2xl border border-border bg-secondary/50 p-5 text-sm leading-relaxed">
-                <p className="font-semibold text-foreground">
+            <div className="flex flex-col gap-5">
+              <div className="rounded-2xl border border-border bg-secondary/50 p-5 text-sm study-copy">
+                <p className="font-medium text-foreground">
                   Correct Answer: {correct?.optionKey} — {correct?.label}
                 </p>
-                <p className="mt-2 text-muted-foreground">
-                  {current.question.explanation}
-                </p>
+                <SafeRichText
+                  as="p"
+                  className="mt-2 text-muted-foreground"
+                  content={current.question.explanation}
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {(
-                  [
-                    {
-                      rating: 1 as const,
-                      label: "Again",
-                      variant: "destructive" as const,
-                    },
-                    {
-                      rating: 2 as const,
-                      label: "Hard",
-                      variant: "outline" as const,
-                    },
-                    {
-                      rating: 3 as const,
-                      label: "Good",
-                      variant: "default" as const,
-                    },
-                    {
-                      rating: 4 as const,
-                      label: "Easy",
-                      variant: "secondary" as const,
-                    },
-                  ]
-                ).map((btn) => (
+                {[
+                  {
+                    rating: 1 as const,
+                    label: "Again",
+                    variant: "destructive" as const,
+                  },
+                  {
+                    rating: 2 as const,
+                    label: "Hard",
+                    variant: "outline" as const,
+                  },
+                  {
+                    rating: 3 as const,
+                    label: "Good",
+                    variant: "default" as const,
+                  },
+                  {
+                    rating: 4 as const,
+                    label: "Easy",
+                    variant: "secondary" as const,
+                  },
+                ].map((btn) => (
                   <Button
                     key={btn.rating}
                     type="button"

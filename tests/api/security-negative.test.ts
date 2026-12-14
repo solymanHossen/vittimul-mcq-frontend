@@ -79,12 +79,32 @@ describe("REST API Negative & Adversarial Security Suite", () => {
     expect(regBody.data.user.emailVerified).toBe(false)
     expect(regBody.data.user.isActive).toBe(true)
 
+    // Unverified accounts are blocked from logging in until OTP verification
+    const unverifiedLogin = await loginPost(
+      postJson("http://localhost:3000/api/v1/auth/login", {
+        email: "sneaky@vittimul.com",
+        password: "Password123",
+      })
+    )
+    expect(unverifiedLogin.status).toBe(403)
+    expect((await unverifiedLogin.json()).code).toBe("EMAIL_NOT_VERIFIED")
+
+    // Verify with OTP then test mass-assignment protection on PATCH /me
+    const verify = await verifyEmailPost(
+      postJson("http://localhost:3000/api/v1/auth/verify-email", {
+        email: "sneaky@vittimul.com",
+        otp: regBody.data.devVerificationOtp,
+      })
+    )
+    expect(verify.status).toBe(200)
+
     const login = await loginPost(
       postJson("http://localhost:3000/api/v1/auth/login", {
         email: "sneaky@vittimul.com",
         password: "Password123",
       })
     )
+    expect(login.status).toBe(200)
     const accessToken = (await login.json()).data.accessToken as string
 
     const patch = await mePatch(
@@ -97,7 +117,7 @@ describe("REST API Negative & Adversarial Security Suite", () => {
         body: JSON.stringify({
           name: "Still Student",
           role: "SUPER_ADMIN",
-          emailVerified: true,
+          emailVerified: false,
         }),
       })
     )
@@ -105,7 +125,21 @@ describe("REST API Negative & Adversarial Security Suite", () => {
     const patchBody = await patch.json()
     expect(patchBody.data.user.name).toBe("Still Student")
     expect(patchBody.data.user.role).toBe("STUDENT")
-    expect(patchBody.data.user.emailVerified).toBe(false)
+    expect(patchBody.data.user.emailVerified).toBe(true)
+
+    // Non-JSON Content-Type is rejected with 415 to prevent text/plain CSRF
+    const badCt = await loginPost(
+      new NextRequest("http://localhost:3000/api/v1/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({
+          email: "sneaky@vittimul.com",
+          password: "Password123",
+        }),
+      })
+    )
+    expect(badCt.status).toBe(415)
+    expect((await badCt.json()).code).toBe("UNSUPPORTED_MEDIA_TYPE")
   })
 
   it("locks account after 5 consecutive failed logins (423 Locked) and unlocks after password reset", async () => {

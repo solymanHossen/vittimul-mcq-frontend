@@ -1,7 +1,10 @@
 "use client"
 
 import * as React from "react"
+import { Moon, Sun } from "lucide-react"
 import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes"
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 function ThemeProvider({
   children,
@@ -38,6 +41,29 @@ function ThemeHotkey() {
   const { resolvedTheme, setTheme } = useTheme()
 
   React.useEffect(() => {
+    let meta = document.querySelector<HTMLMetaElement>(
+      'meta[name="theme-color"]'
+    )
+    if (!meta) {
+      meta = document.createElement("meta")
+      meta.name = "theme-color"
+      document.head.appendChild(meta)
+    }
+    const updateThemeColor = () => {
+      meta.content = getComputedStyle(document.documentElement)
+        .getPropertyValue("--background")
+        .trim()
+    }
+    updateThemeColor()
+    const observer = new MutationObserver(updateThemeColor)
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "style"],
+    })
+    return () => observer.disconnect()
+  }, [resolvedTheme])
+
+  React.useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat) {
         return
@@ -68,4 +94,42 @@ function ThemeHotkey() {
   return null
 }
 
-export { ThemeProvider }
+interface ThemeToggleProps {
+  className?: string
+  iconClassName?: string
+  title?: string
+}
+
+/**
+ * Renders the theme toggle immediately on SSR without hydration mismatch by
+ * switching Sun/Moon visibility via the `.dark` class applied before first paint.
+ */
+function ThemeToggle({ className, iconClassName, title }: ThemeToggleProps) {
+  const { resolvedTheme, setTheme } = useTheme()
+
+  function handleToggle() {
+    const isDark =
+      resolvedTheme === "dark" ||
+      (!resolvedTheme &&
+        typeof document !== "undefined" &&
+        document.documentElement.classList.contains("dark"))
+    setTheme(isDark ? "light" : "dark")
+  }
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      onClick={handleToggle}
+      title={title}
+      aria-label="Toggle theme"
+      className={className}
+    >
+      <Sun className={cn("hidden dark:block", iconClassName)} aria-hidden="true" />
+      <Moon className={cn("block dark:hidden", iconClassName)} aria-hidden="true" />
+    </Button>
+  )
+}
+
+export { ThemeProvider, ThemeToggle }

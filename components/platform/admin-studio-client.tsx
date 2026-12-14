@@ -1,19 +1,78 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { cn } from "@/lib/utils"
+import Link from "next/link"
 import api, { ApiError } from "@/lib/api"
-import type { Question, QuestionReport } from "@/types/domain"
+import type {
+  Exam,
+  ExamCategory,
+  OptionKey,
+  Question,
+  QuestionBankFolder,
+  QuestionReport,
+  Subject,
+  Topic,
+} from "@/types/domain"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
+import { Label } from "@/components/ui/label"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
+import { EmptyState } from "@/components/ui/empty-state"
+import { Separator } from "@/components/ui/separator"
+import { StatCard } from "@/components/ui/stat-card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  ArrowRight,
+  BookOpen,
+  ClipboardCheck,
+  LayoutDashboard,
+  RefreshCw,
+  CheckCircle2,
+  Database,
+  ExternalLink,
+  FilePlus2,
+  FolderPlus,
+  Layers,
+  Plus,
+  Shield,
+  Tags,
+  Timer,
+  Trash2,
+  Users,
+} from "lucide-react"
 
 interface AuditItem {
   id: string
@@ -24,44 +83,413 @@ interface AuditItem {
   ip: string
 }
 
-type StudioTab = "QUESTIONS" | "REPORTS" | "AUDIT"
+interface AdminUserItem {
+  id: string
+  name: string | null
+  email: string
+  phone: string | null
+  role: string
+  isActive: boolean
+  targetTrack: string
+  categoryName: string | null
+  contributorPoints: number
+  streakDays: number
+  attemptCount: number
+  createdAtMs: number
+}
 
-export function AdminStudioClient() {
-  const [activeTab, setActiveTab] = useState<StudioTab>("QUESTIONS")
+interface AdminOverviewStats {
+  totalUsers: number
+  activeCategories: number
+  totalSubjects: number
+  totalTopics: number
+  publishedQuestions: number
+  draftQuestions: number
+  totalFolders: number
+  totalTestSets: number
+  liveExams: number
+  totalAttempts: number
+  pendingReports: number
+}
+
+interface AdminFolderRow extends QuestionBankFolder {
+  parentName: string | null
+}
+
+interface AdminExamRow extends Exam {
+  attemptCount: number
+  isArchivePaper: boolean
+}
+
+type StudioTab =
+  | "OVERVIEW"
+  | "QUESTIONS"
+  | "CATEGORIES"
+  | "CURRICULUM"
+  | "QUESTION_BANK"
+  | "EXAMS"
+  | "USERS"
+  | "REPORTS"
+  | "AUDIT"
+
+const STUDIO_SECTIONS = [
+  {
+    value: "OVERVIEW",
+    slug: "overview",
+    label: "Overview",
+    icon: LayoutDashboard,
+  },
+  { value: "QUESTIONS", slug: "questions", label: "Questions", icon: Layers },
+  { value: "CATEGORIES", slug: "categories", label: "Categories", icon: Tags },
+  {
+    value: "CURRICULUM",
+    slug: "curriculum",
+    label: "Curriculum",
+    icon: BookOpen,
+  },
+  {
+    value: "QUESTION_BANK",
+    slug: "question-bank",
+    label: "Question bank",
+    icon: Database,
+  },
+  { value: "EXAMS", slug: "exams", label: "Exams", icon: Timer },
+  { value: "USERS", slug: "users", label: "Users", icon: Users },
+  { value: "REPORTS", slug: "reports", label: "Reports", icon: ClipboardCheck },
+  {
+    value: "AUDIT",
+    slug: "audit",
+    label: "Security Audit Trail",
+    icon: Shield,
+  },
+] as const
+
+function getStudioTab(value: string | null | undefined): StudioTab {
+  return (
+    STUDIO_SECTIONS.find(
+      (section) =>
+        section.slug === value?.toLowerCase() || section.value === value
+    )?.value ?? "OVERVIEW"
+  )
+}
+
+const MODAL_INPUT_CLASS =
+  "h-12 rounded-2xl border-border/80 bg-secondary/35 px-4 text-[15px] shadow-none focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:shadow-none"
+const MODAL_SELECT_CLASS =
+  "h-12 w-full rounded-2xl border-border/80 bg-secondary/35 px-4 text-sm data-[size=default]:h-12"
+const MODAL_TEXTAREA_CLASS =
+  "rounded-2xl border-border/80 bg-secondary/35 px-4 py-3 text-[15px] focus-visible:bg-card"
+const MODAL_BTN_CLASS = "h-11 rounded-full px-6"
+
+function QuestionPickerField({
+  label,
+  questions,
+  selectedIds,
+  onChange,
+}: {
+  label: string
+  questions: Question[]
+  selectedIds: string[]
+  onChange: (nextIds: string[]) => void
+}) {
+  const [query, setQuery] = useState("")
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return questions
+    return questions.filter(
+      (item) =>
+        item.statement.toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q)
+    )
+  }, [questions, query])
+
+  const toggleId = (id: string) => {
+    onChange(
+      selectedIds.includes(id)
+        ? selectedIds.filter((item) => item !== id)
+        : [...selectedIds, id]
+    )
+  }
+
+  return (
+    <Field className="gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <FieldLabel className="text-sm font-medium">{label}</FieldLabel>
+        <div className="flex items-center gap-2">
+          <Badge
+            variant="secondary"
+            className="rounded-full px-3 py-0.5 text-xs"
+          >
+            {selectedIds.length > 0
+              ? `${selectedIds.length} selected`
+              : "Auto: 10 latest"}
+          </Badge>
+          {selectedIds.length > 0 && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              onClick={() => onChange([])}
+              className="h-auto p-0 text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              Clear
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <SearchInput
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search published questions..."
+      />
+
+      <ScrollArea className="h-44 rounded-2xl border border-border/80 bg-secondary/25 p-2">
+        <div className="flex flex-col gap-1.5 pr-2">
+          {filtered.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              No matching published questions
+            </p>
+          ) : (
+            filtered.map((q) => {
+              const checked = selectedIds.includes(q.id)
+              const checkboxId = `q-select-${q.id}`
+              return (
+                <Label
+                  key={q.id}
+                  htmlFor={checkboxId}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 text-sm leading-snug font-normal transition-colors",
+                    checked
+                      ? "border-primary/40 bg-primary/5 text-foreground"
+                      : "border-transparent hover:bg-card"
+                  )}
+                >
+                  <Checkbox
+                    id={checkboxId}
+                    checked={checked}
+                    onCheckedChange={() => toggleId(q.id)}
+                    className="mt-0.5 shrink-0"
+                  />
+                  <span className="line-clamp-2">{q.statement}</span>
+                </Label>
+              )
+            })
+          )}
+        </div>
+      </ScrollArea>
+    </Field>
+  )
+}
+
+export function AdminStudioClient({
+  initialTab = "questions",
+  currentUserId,
+}: {
+  initialTab?: string
+  currentUserId?: string
+}) {
+  const [tabSelection, setTabSelection] = useState({
+    source: initialTab,
+    value: getStudioTab(initialTab),
+  })
+  const activeTab =
+    tabSelection.source === initialTab
+      ? tabSelection.value
+      : getStudioTab(initialTab)
+  const selectTab = useCallback(
+    (value: StudioTab) => {
+      setTabSelection({ source: initialTab, value })
+      const url = new URL(window.location.href)
+      url.searchParams.set(
+        "tab",
+        STUDIO_SECTIONS.find((section) => section.value === value)?.slug ??
+          "overview"
+      )
+      if (url.href !== window.location.href)
+        window.history.pushState(null, "", url)
+      window.dispatchEvent(new Event("vittimul:admin-tab-change"))
+    },
+    [initialTab]
+  )
+
+  useEffect(() => {
+    const onHistoryChange = () => {
+      const value = getStudioTab(
+        new URLSearchParams(window.location.search).get("tab") ?? initialTab
+      )
+      setTabSelection((previous) =>
+        previous.source === initialTab && previous.value === value
+          ? previous
+          : { source: initialTab, value }
+      )
+    }
+    window.addEventListener("popstate", onHistoryChange)
+    return () => window.removeEventListener("popstate", onHistoryChange)
+  }, [initialTab])
+
+  useEffect(() => {
+    window.dispatchEvent(new Event("vittimul:admin-tab-change"))
+  }, [activeTab])
+
   const [severityFilter, setSeverityFilter] = useState<
     "ALL" | "INFO" | "WARN" | "CRITICAL"
   >("ALL")
+  const [questionSearch, setQuestionSearch] = useState("")
+  const [questionStatusFilter, setQuestionStatusFilter] =
+    useState<string>("ALL")
+  const [userSearch, setUserSearch] = useState("")
+  const [userRoleFilter, setUserRoleFilter] = useState("ALL")
+  const [userStatusFilter, setUserStatusFilter] = useState("ALL")
+  const [reportStatusFilter, setReportStatusFilter] = useState("ALL")
+  const [examSearch, setExamSearch] = useState("")
+  const [refreshing, setRefreshing] = useState(false)
+  const [loadWarning, setLoadWarning] = useState("")
+  const [showArchiveExams, setShowArchiveExams] = useState(false)
+
+  // Live MySQL State
+  const [overview, setOverview] = useState<AdminOverviewStats | null>(null)
   const [questions, setQuestions] = useState<Question[]>([])
+  const [categories, setCategories] = useState<ExamCategory[]>([])
+  const [subjects, setSubjects] = useState<
+    Array<Subject & { topicCount?: number }>
+  >([])
+  const [topics, setTopics] = useState<
+    Array<Topic & { subjectName?: string; questionCount?: number }>
+  >([])
+  const [qbFolders, setQbFolders] = useState<AdminFolderRow[]>([])
+  const [exams, setExams] = useState<AdminExamRow[]>([])
+  const [users, setUsers] = useState<AdminUserItem[]>([])
   const [reports, setReports] = useState<QuestionReport[]>([])
   const [auditLogs, setAuditLogs] = useState<AuditItem[]>([])
+
   const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [info, setInfo] = useState("")
 
-  const reload = async () => {
-    const [qRes, rRes, aRes] = await Promise.all([
+  // Dialog states
+  const [catDialogOpen, setCatDialogOpen] = useState(false)
+  const [editingCat, setEditingCat] = useState<ExamCategory | null>(null)
+  const [catName, setCatName] = useState("")
+  const [catCode, setCatCode] = useState("")
+  const [catDesc, setCatDesc] = useState("")
+  const [catOrder, setCatOrder] = useState("1")
+
+  const [subjectDialogOpen, setSubjectDialogOpen] = useState(false)
+  const [subjectName, setSubjectName] = useState("")
+
+  const [topicDialogOpen, setTopicDialogOpen] = useState(false)
+  const [topicSubjectId, setTopicSubjectId] = useState("")
+  const [topicName, setTopicName] = useState("")
+  const [topicDesc, setTopicDesc] = useState("")
+
+  const [questionDialogOpen, setQuestionDialogOpen] = useState(false)
+  const [qTopicId, setQTopicId] = useState("")
+  const [qStatement, setQStatement] = useState("")
+  const [qExplanation, setQExplanation] = useState("")
+  const [qDifficulty, setQDifficulty] = useState("2")
+  const [qSources, setQSources] = useState("")
+  const [qOptA, setQOptA] = useState("")
+  const [qOptB, setQOptB] = useState("")
+  const [qOptC, setQOptC] = useState("")
+  const [qOptD, setQOptD] = useState("")
+  const [qCorrect, setQCorrect] = useState<OptionKey>("A")
+  const [qPublishNow, setQPublishNow] = useState(true)
+
+  const [folderDialogOpen, setFolderDialogOpen] = useState(false)
+  const [folderName, setFolderName] = useState("")
+  const [folderShortCode, setFolderShortCode] = useState("")
+  const [folderSubtitle, setFolderSubtitle] = useState("")
+  const [folderCategoryId, setFolderCategoryId] = useState("")
+  const [folderParentId, setFolderParentId] = useState<string>("ROOT")
+
+  const [paperDialogOpen, setPaperDialogOpen] = useState(false)
+  const [paperFolderId, setPaperFolderId] = useState("")
+  const [paperTitle, setPaperTitle] = useState("")
+  const [paperSubtitle, setPaperSubtitle] = useState("")
+  const [paperUnit, setPaperUnit] = useState("Set 1")
+  const [paperYear, setPaperYear] = useState("2025-26")
+  const [paperDuration, setPaperDuration] = useState("60")
+  const [paperNegCenti, setPaperNegCenti] = useState("25")
+  const [paperSelectedQIds, setPaperSelectedQIds] = useState<string[]>([])
+
+  const [examDialogOpen, setExamDialogOpen] = useState(false)
+  const [examTitle, setExamTitle] = useState("")
+  const [examType, setExamType] = useState<"LIVE_MODEL_TEST" | "PRACTICE">(
+    "LIVE_MODEL_TEST"
+  )
+  const [examCategoryId, setExamCategoryId] = useState("")
+  const [examDuration, setExamDuration] = useState("30")
+  const [examNegCenti, setExamNegCenti] = useState("25")
+  const [examStartsAt, setExamStartsAt] = useState("")
+  const [examSelectedQIds, setExamSelectedQIds] = useState<string[]>([])
+
+  const reload = useCallback(async () => {
+    const settled = await Promise.allSettled([
       api.get<{ questions: Question[] }>("/admin/questions"),
       api.get<{ reports: QuestionReport[] }>("/reports"),
-      api.get<{ items: AuditItem[] }>("/audit-logs?limit=25"),
+      api.get<{ items: AuditItem[] }>("/audit-logs?limit=40"),
+      api.get<{ stats: AdminOverviewStats }>("/admin/overview"),
+      api.get<{ categories: ExamCategory[] }>("/admin/categories"),
+      api.get<{
+        subjects: Array<Subject & { topicCount?: number }>
+        topics: Array<Topic & { subjectName?: string; questionCount?: number }>
+      }>("/admin/curriculum"),
+      api.get<{ folders: AdminFolderRow[] }>("/admin/question-bank"),
+      api.get<{ exams: AdminExamRow[] }>("/admin/exams"),
+      api.get<{ users: AdminUserItem[] }>("/admin/users"),
     ])
-    setQuestions(qRes.data.questions)
-    setReports(rRes.data.reports)
-    setAuditLogs(aRes.data.items)
-  }
+
+    const [qR, rR, aR, ovR, catR, curR, qbR, exR, uR] = settled
+    setLoadWarning(
+      settled.some((result) => result.status === "rejected")
+        ? "Some admin sections could not be loaded. Refresh to try again."
+        : ""
+    )
+
+    if (qR.status === "fulfilled" && Array.isArray(qR.value.data?.questions)) {
+      setQuestions(qR.value.data.questions)
+    }
+    if (rR.status === "fulfilled" && Array.isArray(rR.value.data?.reports)) {
+      setReports(rR.value.data.reports)
+    }
+    if (aR.status === "fulfilled" && Array.isArray(aR.value.data?.items)) {
+      setAuditLogs(aR.value.data.items)
+    }
+    if (ovR.status === "fulfilled" && ovR.value.data?.stats) {
+      setOverview(ovR.value.data.stats)
+    }
+    if (
+      catR.status === "fulfilled" &&
+      Array.isArray(catR.value.data?.categories)
+    ) {
+      setCategories(catR.value.data.categories)
+    }
+    if (curR.status === "fulfilled" && curR.value.data) {
+      if (Array.isArray(curR.value.data.subjects)) {
+        setSubjects(curR.value.data.subjects)
+      }
+      if (Array.isArray(curR.value.data.topics)) {
+        setTopics(curR.value.data.topics)
+      }
+    }
+    if (qbR.status === "fulfilled" && Array.isArray(qbR.value.data?.folders)) {
+      setQbFolders(qbR.value.data.folders)
+    }
+    if (exR.status === "fulfilled" && Array.isArray(exR.value.data?.exams)) {
+      setExams(exR.value.data.exams)
+    }
+    if (uR.status === "fulfilled" && Array.isArray(uR.value.data?.users)) {
+      setUsers(uR.value.data.users)
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
     async function init() {
       try {
-        const [qRes, rRes, aRes] = await Promise.all([
-          api.get<{ questions: Question[] }>("/admin/questions"),
-          api.get<{ reports: QuestionReport[] }>("/reports"),
-          api.get<{ items: AuditItem[] }>("/audit-logs?limit=25"),
-        ])
-        if (!active) return
-        setQuestions(qRes.data.questions)
-        setReports(rRes.data.reports)
-        setAuditLogs(aRes.data.items)
+        await reload()
       } finally {
         if (active) setLoading(false)
       }
@@ -70,261 +498,2466 @@ export function AdminStudioClient() {
     return () => {
       active = false
     }
-  }, [])
+  }, [reload])
+
+  const refreshData = async () => {
+    setRefreshing(true)
+    try {
+      await reload()
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  const notifyCategoriesChanged = () => {
+    try {
+      window.dispatchEvent(new CustomEvent("vittimul:categories-updated"))
+    } catch {
+      // ignore
+    }
+  }
+
+  const runAction = async (action: () => Promise<void>, successMsg: string) => {
+    setBusy(true)
+    setError("")
+    setInfo("")
+    try {
+      await action()
+      setInfo(successMsg)
+      await reload()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Operation failed.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /* ---- Handlers: Categories ---- */
+  const openCreateCategory = () => {
+    setEditingCat(null)
+    setCatName("")
+    setCatCode("")
+    setCatDesc("")
+    setCatOrder(String(categories.length + 1))
+    setCatDialogOpen(true)
+  }
+
+  const openEditCategory = (cat: ExamCategory) => {
+    setEditingCat(cat)
+    setCatName(cat.name)
+    setCatCode(cat.code)
+    setCatDesc(cat.description)
+    setCatOrder(String(cat.order))
+    setCatDialogOpen(true)
+  }
+
+  const saveCategory = async () => {
+    if (!catName.trim()) return
+    await runAction(
+      async () => {
+        if (editingCat) {
+          await api.patch(`/admin/categories/${editingCat.id}`, {
+            name: catName.trim(),
+            code: catCode.trim() || undefined,
+            description: catDesc.trim(),
+            order: Number(catOrder) || 0,
+          })
+        } else {
+          await api.post("/admin/categories", {
+            name: catName.trim(),
+            code: catCode.trim() || undefined,
+            description: catDesc.trim(),
+            order: Number(catOrder) || categories.length + 1,
+            isActive: true,
+          })
+        }
+        setCatDialogOpen(false)
+        notifyCategoriesChanged()
+      },
+      editingCat
+        ? "Category updated across the platform."
+        : "New dynamic category added."
+    )
+  }
+
+  const toggleCategoryActive = async (cat: ExamCategory) => {
+    await runAction(
+      async () => {
+        await api.patch(`/admin/categories/${cat.id}`, {
+          isActive: !cat.isActive,
+        })
+        notifyCategoriesChanged()
+      },
+      `${cat.name} ${cat.isActive ? "paused" : "activated"}.`
+    )
+  }
+
+  const deleteCategory = async (cat: ExamCategory) => {
+    await runAction(async () => {
+      await api.delete(`/admin/categories/${cat.id}`)
+      notifyCategoriesChanged()
+    }, `Category "${cat.name}" removed.`)
+  }
+
+  /* ---- Handlers: Curriculum ---- */
+  const createSubject = async () => {
+    if (!subjectName.trim()) return
+    await runAction(async () => {
+      await api.post("/admin/curriculum", {
+        entity: "SUBJECT",
+        name: subjectName.trim(),
+      })
+      setSubjectName("")
+      setSubjectDialogOpen(false)
+    }, "Subject created.")
+  }
+
+  const createTopic = async () => {
+    if (!topicSubjectId || !topicName.trim()) return
+    await runAction(async () => {
+      await api.post("/admin/curriculum", {
+        entity: "TOPIC",
+        subjectId: topicSubjectId,
+        name: topicName.trim(),
+        description: topicDesc.trim(),
+      })
+      setTopicName("")
+      setTopicDesc("")
+      setTopicDialogOpen(false)
+    }, "Topic / chapter created.")
+  }
+
+  /* ---- Handlers: Questions ---- */
+  const createQuestion = async () => {
+    if (!qTopicId || !qStatement.trim() || !qOptA.trim() || !qOptB.trim())
+      return
+    const opts: Array<{
+      optionKey: OptionKey
+      label: string
+      isCorrect: boolean
+    }> = [
+      { optionKey: "A", label: qOptA.trim(), isCorrect: qCorrect === "A" },
+      { optionKey: "B", label: qOptB.trim(), isCorrect: qCorrect === "B" },
+      ...(qOptC.trim()
+        ? [
+            {
+              optionKey: "C" as const,
+              label: qOptC.trim(),
+              isCorrect: qCorrect === "C",
+            },
+          ]
+        : []),
+      ...(qOptD.trim()
+        ? [
+            {
+              optionKey: "D" as const,
+              label: qOptD.trim(),
+              isCorrect: qCorrect === "D",
+            },
+          ]
+        : []),
+    ]
+    await runAction(
+      async () => {
+        await api.post("/admin/questions", {
+          topicId: qTopicId,
+          statement: qStatement.trim(),
+          explanation: qExplanation.trim() || "Verified explanation.",
+          difficulty: Number(qDifficulty) || 2,
+          examSourceNames: qSources
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          options: opts,
+          publishImmediately: qPublishNow,
+        })
+        setQStatement("")
+        setQExplanation("")
+        setQOptA("")
+        setQOptB("")
+        setQOptC("")
+        setQOptD("")
+        setQSources("")
+        setQuestionDialogOpen(false)
+      },
+      qPublishNow
+        ? "Question created and published."
+        : "Question draft submitted for review."
+    )
+  }
+
+  const publishQuestion = async (id: string) => {
+    await runAction(async () => {
+      await api.post(`/admin/questions/${id}/publish`)
+    }, "Question published.")
+  }
+
+  const archiveQuestion = async (id: string) => {
+    await runAction(async () => {
+      await api.delete(`/admin/questions?id=${encodeURIComponent(id)}`)
+    }, "Question archived.")
+  }
+
+  /* ---- Handlers: Question Bank Hierarchy ---- */
+  const createQbFolder = async () => {
+    if (!folderName.trim() || !folderShortCode.trim() || !folderCategoryId)
+      return
+    await runAction(async () => {
+      await api.post("/admin/question-bank", {
+        entity: "FOLDER",
+        name: folderName.trim(),
+        shortCode: folderShortCode.trim(),
+        subtitle: folderSubtitle.trim() || `${folderName.trim()} archive`,
+        categoryId: folderCategoryId,
+        parentId: folderParentId === "ROOT" ? null : folderParentId,
+      })
+      setFolderName("")
+      setFolderShortCode("")
+      setFolderSubtitle("")
+      setFolderParentId("ROOT")
+      setFolderDialogOpen(false)
+    }, "Question bank folder created.")
+  }
+
+  const createQbPaper = async () => {
+    if (!paperFolderId || !paperTitle.trim()) return
+    await runAction(async () => {
+      await api.post("/admin/question-bank", {
+        entity: "PAPER",
+        folderId: paperFolderId,
+        title: paperTitle.trim(),
+        subtitle: paperSubtitle.trim(),
+        unitCode: paperUnit.trim() || "Set",
+        year: paperYear.trim() || "2025",
+        durationMin: Number(paperDuration) || 60,
+        negativeMarkCenti: Number(paperNegCenti) || 25,
+        questionIds: paperSelectedQIds,
+      })
+      setPaperTitle("")
+      setPaperSubtitle("")
+      setPaperSelectedQIds([])
+      setPaperDialogOpen(false)
+    }, "Reusable test set created and linked to a canonical exam.")
+  }
+
+  /* ---- Handlers: Live Exams ---- */
+  const createLiveExam = async () => {
+    if (!examTitle.trim() || !examCategoryId) return
+    await runAction(async () => {
+      await api.post("/admin/exams", {
+        title: examTitle.trim(),
+        type: examType,
+        categoryId: examCategoryId,
+        durationMin: Number(examDuration) || 30,
+        marksPerCorrectCenti: 100,
+        negativeMarkCenti: Number(examNegCenti) || 25,
+        startsAtIso: examStartsAt ? new Date(examStartsAt).toISOString() : null,
+        questionIds: examSelectedQIds,
+      })
+      setExamTitle("")
+      setExamStartsAt("")
+      setExamSelectedQIds([])
+      setExamDialogOpen(false)
+    }, "Exam created and published.")
+  }
+
+  const toggleExamStatus = async (exam: AdminExamRow) => {
+    const nextStatus = exam.status === "PUBLISHED" ? "ARCHIVED" : "PUBLISHED"
+    await runAction(async () => {
+      await api.patch("/admin/exams", { id: exam.id, status: nextStatus })
+    }, `Exam marked as ${nextStatus}.`)
+  }
+
+  /* ---- Handlers: Users & Reports ---- */
+  const updateUserRole = async (userId: string, role: string) => {
+    await runAction(async () => {
+      await api.patch("/admin/users", { id: userId, role })
+    }, `User role updated to ${role}.`)
+  }
+
+  const toggleUserActive = async (u: AdminUserItem) => {
+    await runAction(
+      async () => {
+        await api.patch("/admin/users", { id: u.id, isActive: !u.isActive })
+      },
+      `User ${u.isActive ? "suspended" : "reactivated"}.`
+    )
+  }
+
+  const resolveReport = async (id: string, status: "RESOLVED" | "REJECTED") => {
+    await runAction(async () => {
+      await api.patch(`/reports/${id}`, {
+        status,
+        resolutionNote: `Marked ${status} by Admin`,
+      })
+    }, `Report ${status.toLowerCase()}.`)
+  }
+
+  /* ---- Derived / Filtered Collections ---- */
+  const publishedQuestions = useMemo(
+    () => questions.filter((q) => q.status === "PUBLISHED"),
+    [questions]
+  )
+
+  const filteredQuestions = useMemo(() => {
+    const q = questionSearch.trim().toLowerCase()
+    return questions.filter((item) => {
+      if (
+        questionStatusFilter !== "ALL" &&
+        item.status !== questionStatusFilter
+      ) {
+        return false
+      }
+      if (!q) return true
+      return (
+        item.statement.toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q)
+      )
+    })
+  }, [questions, questionSearch, questionStatusFilter])
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase()
+    return users.filter((u) => {
+      if (userRoleFilter !== "ALL" && u.role !== userRoleFilter) return false
+      if (userStatusFilter === "ACTIVE" && !u.isActive) return false
+      if (userStatusFilter === "SUSPENDED" && u.isActive) return false
+      return (
+        !q ||
+        [u.name ?? "", u.email, u.phone ?? "", u.role].some((value) =>
+          value.toLowerCase().includes(q)
+        )
+      )
+    })
+  }, [users, userSearch, userRoleFilter, userStatusFilter])
+
+  const filteredExams = useMemo(() => {
+    const q = examSearch.trim().toLowerCase()
+    return exams.filter(
+      (exam) =>
+        (showArchiveExams || !exam.isArchivePaper) &&
+        (!q ||
+          `${exam.title} ${exam.categoryName ?? exam.targetTrack}`
+            .toLowerCase()
+            .includes(q))
+    )
+  }, [exams, showArchiveExams, examSearch])
+
+  const filteredReports = useMemo(
+    () =>
+      reports.filter(
+        (report) =>
+          reportStatusFilter === "ALL" || report.status === reportStatusFilter
+      ),
+    [reports, reportStatusFilter]
+  )
 
   const filteredAuditLogs = useMemo(() => {
     if (severityFilter === "ALL") return auditLogs
     return auditLogs.filter((l) => l.severity === severityFilter)
   }, [auditLogs, severityFilter])
 
-  const publishQuestion = async (id: string) => {
-    setError("")
-    setInfo("")
-    try {
-      await api.post(`/admin/questions/${id}/publish`)
-      setInfo("Question published.")
-      await reload()
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Publish failed.")
-    }
-  }
-
-  const resolveReport = async (id: string, status: "RESOLVED" | "REJECTED") => {
-    setError("")
-    setInfo("")
-    try {
-      await api.patch(`/reports/${id}`, {
-        status,
-        resolutionNote: `Marked ${status} by Admin`,
-      })
-      setInfo(`Report ${status.toLowerCase()}.`)
-      await reload()
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Failed to update report."
-      )
-    }
-  }
-
   if (loading) {
     return (
-      <div className="space-y-4" aria-label="Loading Admin">
-        <Skeleton className="h-12 w-80 rounded-full" />
-        <Skeleton className="h-72 w-full rounded-3xl" />
+      <div className="flex flex-col gap-6" aria-label="Loading Admin">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-28 rounded-2xl" />
+          ))}
+        </div>
+        <Skeleton className="h-12 w-full rounded-2xl" />
+        <Skeleton className="h-80 w-full rounded-2xl" />
       </div>
     )
   }
 
   const pendingReports = reports.filter((r) => r.status === "PENDING").length
   const draftQuestions = questions.filter(
-    (q) => q.status !== "PUBLISHED"
+    (q) => q.status === "DRAFT" || q.status === "IN_REVIEW"
   ).length
+  const criticalEvents = auditLogs.filter(
+    (log) => log.severity === "CRITICAL"
+  ).length
+  const recentUsers = [...users]
+    .sort((a, b) => b.createdAtMs - a.createdAtMs)
+    .slice(0, 4)
 
   return (
-    <div className="space-y-8">
+    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
+      <h1 className="sr-only">Admin Studio</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {activeTab === "OVERVIEW" && (
+          <div className="flex flex-wrap gap-2.5">
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
+                setQuestionDialogOpen(true)
+              }}
+            >
+              <Plus data-icon="inline-start" />
+              New question
+            </Button>
+            <Button
+              onClick={() => {
+                if (!examCategoryId && categories[0])
+                  setExamCategoryId(categories[0].id)
+                setExamDialogOpen(true)
+              }}
+            >
+              <Timer data-icon="inline-start" />
+              Create exam
+            </Button>
+          </div>
+        )}
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void refreshData()}
+            disabled={refreshing || busy}
+          >
+            <RefreshCw
+              data-icon="inline-start"
+              className={cn(refreshing && "animate-spin")}
+            />
+            {refreshing ? "Refreshing…" : "Refresh"}
+          </Button>
+          <Button asChild variant="secondary" size="sm">
+            <Link href="/dashboard">
+              Student view
+              <ExternalLink data-icon="inline-end" />
+            </Link>
+          </Button>
+        </div>
+      </div>
+      {loadWarning && (
+        <Alert>
+          <AlertDescription>{loadWarning}</AlertDescription>
+        </Alert>
+      )}
       {error && (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
       {info && (
-        <Alert className="border-border bg-secondary text-foreground">
+        <Alert role="status">
           <AlertDescription className="font-medium">{info}</AlertDescription>
         </Alert>
       )}
 
-      <div
-        role="tablist"
-        aria-label="Admin sections"
-        className="inline-flex flex-wrap gap-2 rounded-2xl border border-border bg-secondary p-1.5"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "QUESTIONS"}
-          onClick={() => setActiveTab("QUESTIONS")}
-          className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors ${
-            activeTab === "QUESTIONS"
-              ? "bg-background text-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Questions
-          {draftQuestions > 0 && (
-            <Badge variant="secondary">{draftQuestions}</Badge>
-          )}
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "REPORTS"}
-          onClick={() => setActiveTab("REPORTS")}
-          className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors ${
-            activeTab === "REPORTS"
-              ? "bg-background text-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Reports
-          {pendingReports > 0 && (
-            <Badge variant="destructive">{pendingReports}</Badge>
-          )}
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "AUDIT"}
-          onClick={() => setActiveTab("AUDIT")}
-          className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors ${
-            activeTab === "AUDIT"
-              ? "bg-background text-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Security Audit Trail
-        </button>
-      </div>
-
-      {activeTab === "QUESTIONS" && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Question Review</CardTitle>
-            <CardDescription>
-              Review and publish question drafts.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {questions.map((q) => (
-              <div
-                key={q.id}
-                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-secondary/30 p-5"
-              >
-                <div className="max-w-2xl space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant={
-                        q.status === "PUBLISHED" ? "secondary" : "default"
-                      }
-                    >
-                      {q.status}
-                    </Badge>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      v{q.latestVersion} · {q.id}
-                    </span>
-                  </div>
-                  <p className="text-base font-medium">{q.statement}</p>
-                </div>
-                {q.status !== "PUBLISHED" && (
-                  <Button onClick={() => void publishQuestion(q.id)}>
-                    Publish Revision
-                  </Button>
-                )}
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+      {/* Real-Time Overview KPI Strip */}
+      {activeTab === "OVERVIEW" && overview && (
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+          <StatCard
+            label="Learners"
+            icon={<Users className="size-5" />}
+            value={overview.totalUsers}
+            hint={`${overview.activeCategories} categories`}
+            className="border border-border/50"
+          />
+          <StatCard
+            label="Published questions"
+            icon={<Layers className="size-5" />}
+            value={overview.publishedQuestions}
+            hint={`${overview.draftQuestions} drafts · ${overview.totalSubjects} subjects`}
+            className="border border-border/50"
+          />
+          <StatCard
+            label="Practice test sets"
+            icon={<Database className="size-5" />}
+            value={overview.totalTestSets}
+            hint={`${overview.totalFolders} folders`}
+            className="border border-border/50"
+          />
+          <StatCard
+            label="Active exams"
+            icon={<Timer className="size-5" />}
+            value={overview.liveExams}
+            hint={`${overview.totalAttempts} attempts · ${overview.pendingReports} reports`}
+            className="border border-border/50"
+          />
+        </div>
       )}
 
-      {activeTab === "REPORTS" && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Student Reports</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {reports.map((r) => (
-              <div
-                key={r.id}
-                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-secondary/30 p-5"
+      {/* Official shadcn Tabs Command Center */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => selectTab(v as StudioTab)}
+        className="flex flex-col gap-6"
+      >
+        <div className="max-w-full overflow-x-auto pb-1 lg:hidden">
+          <TabsList
+            aria-label="Admin sections"
+            className="h-auto min-w-max justify-start gap-1 rounded-3xl bg-card p-2 group-data-horizontal/tabs:h-auto"
+          >
+            {STUDIO_SECTIONS.map(({ value, label, icon: Icon }) => (
+              <TabsTrigger
+                key={value}
+                value={value}
+                className="min-h-11 flex-none gap-2 rounded-full px-4 py-2.5 text-sm"
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline">{r.status}</Badge>
-                    <span className="text-sm font-semibold text-foreground">
-                      {r.reason}
+                <Icon aria-hidden="true" />
+                {label}
+                {value === "QUESTIONS" && draftQuestions > 0 && (
+                  <Badge variant="warning" className="px-2 py-0">
+                    {draftQuestions}
+                  </Badge>
+                )}
+                {value === "REPORTS" && pendingReports > 0 && (
+                  <Badge variant="warning" className="px-2 py-0">
+                    {pendingReports}
+                  </Badge>
+                )}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+
+        <TabsContent value="OVERVIEW" className="flex flex-col gap-6">
+          <Card className="rounded-3xl border-border/70">
+            <CardHeader className="px-7">
+              <CardTitle className="text-lg font-semibold tracking-tight">
+                Needs attention
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-3 px-7 xl:grid-cols-3">
+              <Button
+                variant="outline"
+                className="h-auto min-h-24 items-center justify-start gap-3 rounded-2xl p-5 text-left whitespace-normal"
+                onClick={() => {
+                  setQuestionStatusFilter("IN_REVIEW")
+                  selectTab("QUESTIONS")
+                }}
+              >
+                <Layers data-icon="inline-start" />
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span className="text-lg">
+                    {questions.filter((q) => q.status === "IN_REVIEW").length}{" "}
+                    awaiting review
+                  </span>
+                </span>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-auto min-h-24 items-center justify-start gap-3 rounded-2xl p-5 text-left whitespace-normal"
+                onClick={() => {
+                  setReportStatusFilter("PENDING")
+                  selectTab("REPORTS")
+                }}
+              >
+                <ClipboardCheck data-icon="inline-start" />
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span className="text-lg">{pendingReports} open reports</span>
+                </span>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-auto min-h-24 items-center justify-start gap-3 rounded-2xl p-5 text-left whitespace-normal"
+                onClick={() => {
+                  setSeverityFilter("CRITICAL")
+                  selectTab("AUDIT")
+                }}
+              >
+                <Shield data-icon="inline-start" />
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span className="text-lg">
+                    {criticalEvents} critical events
+                  </span>
+                </span>
+              </Button>
+            </CardContent>
+          </Card>
+          <div className="grid items-start gap-6 xl:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Content</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                {[
+                  {
+                    title: "Categories",
+                    hint: `${categories.filter((c) => c.isActive).length} active categories`,
+                    ready: categories.some((c) => c.isActive),
+                    tab: "CATEGORIES" as const,
+                  },
+                  {
+                    title: "Curriculum",
+                    hint: `${subjects.length} subjects · ${topics.length} chapters`,
+                    ready: subjects.length > 0 && topics.length > 0,
+                    tab: "CURRICULUM" as const,
+                  },
+                  {
+                    title: "Questions",
+                    hint: `${publishedQuestions.length} published questions`,
+                    ready: publishedQuestions.length > 0,
+                    tab: "QUESTIONS" as const,
+                  },
+                  {
+                    title: "Exams",
+                    hint: `${exams.filter((exam) => exam.status === "PUBLISHED").length} published exams`,
+                    ready: exams.some((exam) => exam.status === "PUBLISHED"),
+                    tab: "EXAMS" as const,
+                  },
+                ].map((item) => (
+                  <Button
+                    key={item.title}
+                    type="button"
+                    variant="ghost"
+                    onClick={() => selectTab(item.tab)}
+                    className="h-auto w-full justify-start gap-4 rounded-2xl bg-background p-4 text-left whitespace-normal hover:bg-accent"
+                  >
+                    <span
+                      className={cn(
+                        "flex size-10 shrink-0 items-center justify-center rounded-full",
+                        item.ready
+                          ? "bg-secondary text-primary"
+                          : "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      <CheckCircle2 className="size-5" aria-hidden="true" />
                     </span>
-                  </div>
-                  <p className="text-sm">{r.details}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Question: {r.questionId} · By {r.reportedByName}
-                  </p>
-                </div>
-                {r.status === "PENDING" && (
-                  <div className="flex gap-2">
-                    <Button onClick={() => void resolveReport(r.id, "RESOLVED")}>
-                      Resolve
+                    <span className="flex flex-1 flex-col gap-1">
+                      <span className="font-medium">{item.title}</span>
+                      <span className="text-xs font-normal text-muted-foreground">
+                        {item.hint}
+                      </span>
+                    </span>
+                    <ArrowRight
+                      className="size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                  </Button>
+                ))}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Recent users</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                {recentUsers.length === 0 ? (
+                  <EmptyState
+                    icon={<Users className="size-5" />}
+                    title="No learners yet"
+                    description="Learners appear after registration."
+                  />
+                ) : (
+                  recentUsers.map((user) => (
+                    <div key={user.id} className="flex items-center gap-3">
+                      <span
+                        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent font-medium text-accent-foreground"
+                        aria-hidden="true"
+                      >
+                        {(user.name || user.email).charAt(0).toUpperCase()}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">
+                          {user.name || "New learner"}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {user.email}
+                        </p>
+                      </div>
+                      <Badge variant="secondary">
+                        {user.role.toLowerCase().replaceAll("_", " ")}
+                      </Badge>
+                    </div>
+                  ))
+                )}
+                <Separator />
+                <Button
+                  variant="ghost"
+                  className="justify-between"
+                  onClick={() => selectTab("USERS")}
+                >
+                  Open user directory
+                  <ArrowRight data-icon="inline-end" />
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* =================================================================== */}
+        {/* TAB 1: QUESTIONS POOL & AUTHORING                                   */}
+        {/* =================================================================== */}
+        <TabsContent value="QUESTIONS">
+          <Card>
+            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
+              <div>
+                <CardTitle>Questions &amp; review</CardTitle>
+              </div>
+              <Button
+                type="button"
+                className="rounded-full"
+                onClick={() => {
+                  if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
+                  setQuestionDialogOpen(true)
+                }}
+              >
+                <Plus className="size-4" />
+                New Question
+              </Button>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
+                <SearchInput
+                  value={questionSearch}
+                  onChange={(e) => setQuestionSearch(e.target.value)}
+                  aria-label="Search questions"
+                  placeholder="Search questions..."
+                  containerClassName="w-full rounded-full sm:w-80"
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {["ALL", "PUBLISHED", "IN_REVIEW", "DRAFT"].map((st) => (
+                    <Button
+                      key={st}
+                      type="button"
+                      size="sm"
+                      variant={
+                        questionStatusFilter === st ? "default" : "outline"
+                      }
+                      className="h-10 rounded-full px-4 text-sm"
+                      aria-pressed={questionStatusFilter === st}
+                      onClick={() => setQuestionStatusFilter(st)}
+                    >
+                      {st}
                     </Button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredQuestions.length === 0 && (
+                <EmptyState
+                  icon={<Layers className="size-5" />}
+                  title={
+                    questions.length
+                      ? "No matching questions"
+                      : "No questions yet"
+                  }
+                  description={
+                    questions.length
+                      ? "Try a different keyword or status to find what you need."
+                      : "Create a question to begin."
+                  }
+                  action={
                     <Button
                       variant="outline"
-                      onClick={() => void resolveReport(r.id, "REJECTED")}
+                      onClick={() => {
+                        if (questions.length) {
+                          setQuestionSearch("")
+                          setQuestionStatusFilter("ALL")
+                        } else {
+                          if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
+                          setQuestionDialogOpen(true)
+                        }
+                      }}
                     >
-                      Reject
+                      {questions.length ? "Reset filters" : "Create a question"}
                     </Button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
-      {activeTab === "AUDIT" && (
-        <Card>
-          <CardHeader className="gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <CardTitle>Security Audit Trail</CardTitle>
-              <div
-                className="flex gap-2"
-                role="group"
-                aria-label="Filter audit severity"
-              >
-                {(["ALL", "INFO", "WARN", "CRITICAL"] as const).map((sev) => (
-                  <button
-                    key={sev}
-                    type="button"
-                    onClick={() => setSeverityFilter(sev)}
-                    className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
-                      severityFilter === sev
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-secondary text-secondary-foreground"
-                    }`}
+                  }
+                />
+              )}
+              <div className="flex flex-col gap-3">
+                {filteredQuestions.map((q) => (
+                  <div
+                    key={q.id}
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/50 p-4"
                   >
-                    {sev}
-                  </button>
+                    <div className="flex max-w-3xl flex-col gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant={
+                            q.status === "PUBLISHED" ? "success" : "warning"
+                          }
+                          className="rounded-full text-xs"
+                        >
+                          {q.status}
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className="rounded-full text-xs"
+                        >
+                          Diff {q.difficulty}/5
+                        </Badge>
+                        <span
+                          className="text-sm text-muted-foreground tabular-nums"
+                          title={q.id}
+                        >
+                          v{q.latestVersion}
+                        </span>
+                      </div>
+                      <p className="text-base study-copy font-medium text-foreground">
+                        {q.statement}
+                      </p>
+                      <details className="mt-2 text-sm">
+                        <summary className="w-fit cursor-pointer rounded-full py-1 font-medium text-primary">
+                          Review answer &amp; explanation
+                        </summary>
+                        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                          {q.options.map((option) => (
+                            <div
+                              key={option.optionKey}
+                              className={cn(
+                                "flex items-start gap-2 rounded-xl p-3",
+                                option.isCorrect
+                                  ? "bg-success-subtle text-success"
+                                  : "bg-muted text-foreground"
+                              )}
+                            >
+                              <span className="font-medium">
+                                {option.optionKey}.
+                              </span>
+                              <span className="flex-1 study-copy">
+                                {option.label}
+                              </span>
+                              {option.isCorrect && (
+                                <CheckCircle2
+                                  className="mt-1 size-4 shrink-0"
+                                  aria-label="Correct answer"
+                                />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        <p className="mt-3 study-copy text-muted-foreground">
+                          {q.explanation ||
+                            "Add an explanation before publishing this question."}
+                        </p>
+                      </details>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {q.status !== "PUBLISHED" && (
+                        <Button
+                          size="sm"
+                          className="rounded-full"
+                          disabled={busy}
+                          onClick={() => void publishQuestion(q.id)}
+                        >
+                          Publish question
+                        </Button>
+                      )}
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-10 rounded-full text-muted-foreground hover:text-destructive"
+                        aria-label={`Archive ${q.id}`}
+                        disabled={busy}
+                        onClick={() => void archiveQuestion(q.id)}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  </div>
                 ))}
               </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-2.5">
-            {filteredAuditLogs.map((log) => (
-              <div
-                key={log.id}
-                className="flex flex-col justify-between gap-2 rounded-xl border border-border bg-secondary/20 px-4 py-3 text-sm sm:flex-row sm:items-center"
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* =================================================================== */}
+        {/* TAB 2: 100% DYNAMIC EXAM CATEGORIES                                 */}
+        {/* =================================================================== */}
+        <TabsContent value="CATEGORIES">
+          <Card>
+            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
+              <div>
+                <CardTitle>Exam categories</CardTitle>
+              </div>
+              <Button
+                type="button"
+                className="rounded-full"
+                onClick={openCreateCategory}
               >
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <Badge
-                    variant={
-                      log.severity === "CRITICAL" ? "destructive" : "secondary"
-                    }
-                  >
-                    {log.severity}
-                  </Badge>
-                  <span className="font-mono font-medium">{log.action}</span>
-                  {log.actorEmail && (
-                    <span className="text-muted-foreground">
-                      ({log.actorEmail})
-                    </span>
-                  )}
+                <Plus className="size-4" />
+                Add Category
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto rounded-2xl border border-border/50">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-16">Order</TableHead>
+                      <TableHead>Category Name</TableHead>
+                      <TableHead>Code</TableHead>
+                      <TableHead>Folders / Exams</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {categories.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={6}>
+                          <EmptyState
+                            title="No categories yet"
+                            description="Create an exam category to organize student tracks."
+                          />
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {categories.map((cat) => (
+                      <TableRow key={cat.id}>
+                        <TableCell className="text-sm text-muted-foreground tabular-nums">
+                          #{cat.order}
+                        </TableCell>
+                        <TableCell>
+                          <p className="text-base font-medium text-foreground">
+                            {cat.name}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            {cat.description || cat.slug}
+                          </p>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className="rounded-full font-mono text-xs"
+                          >
+                            {cat.code}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {cat.folderCount ?? 0} folders · {cat.examCount ?? 0}{" "}
+                          exams
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={cat.isActive ? "success" : "secondary"}
+                            className="rounded-full text-xs"
+                          >
+                            {cat.isActive ? "Active" : "Paused"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-10 rounded-full px-4 text-sm"
+                              onClick={() => openEditCategory(cat)}
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-10 rounded-full px-4 text-sm"
+                              disabled={busy}
+                              onClick={() => void toggleCategoryActive(cat)}
+                            >
+                              {cat.isActive ? "Pause" : "Activate"}
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="size-10 rounded-full text-muted-foreground hover:text-destructive"
+                              aria-label={`Delete ${cat.name}`}
+                              disabled={busy}
+                              onClick={() => void deleteCategory(cat)}
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* =================================================================== */}
+        {/* TAB 3: CURRICULUM (SUBJECTS & TOPICS)                               */}
+        {/* =================================================================== */}
+        <TabsContent value="CURRICULUM">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <Card>
+              <CardHeader className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <CardTitle className="text-lg">
+                    Subjects ({subjects.length})
+                  </CardTitle>
                 </div>
-                <span className="font-mono text-xs text-muted-foreground">
-                  {log.ip} · {new Date(log.timestamp).toLocaleTimeString()}
+                <Button
+                  size="sm"
+                  className="rounded-full"
+                  onClick={() => setSubjectDialogOpen(true)}
+                >
+                  <Plus className="size-4" />
+                  Add Subject
+                </Button>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2.5">
+                {subjects.map((sub) => (
+                  <div
+                    key={sub.id}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-border/50 px-4 py-3"
+                  >
+                    <div>
+                      <p className="text-base font-medium text-foreground">
+                        {sub.name}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {sub.topicCount ?? 0} chapters · {sub.slug}
+                      </p>
+                    </div>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="size-10 rounded-full text-muted-foreground hover:text-destructive"
+                      disabled={busy}
+                      onClick={() =>
+                        void runAction(async () => {
+                          await api.delete(
+                            `/admin/curriculum?entity=SUBJECT&id=${encodeURIComponent(sub.id)}`
+                          )
+                        }, "Subject removed.")
+                      }
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <CardTitle className="text-lg">
+                    Topics / Chapters ({topics.length})
+                  </CardTitle>
+                </div>
+                <Button
+                  size="sm"
+                  className="rounded-full"
+                  onClick={() => {
+                    if (!topicSubjectId && subjects[0]) {
+                      setTopicSubjectId(subjects[0].id)
+                    }
+                    setTopicDialogOpen(true)
+                  }}
+                >
+                  <Plus className="size-4" />
+                  Add Topic
+                </Button>
+              </CardHeader>
+              <CardContent>
+                <ScrollArea className="h-[420px] pr-3">
+                  <div className="flex flex-col gap-2.5">
+                    {topics.map((top) => (
+                      <div
+                        key={top.id}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-border/50 px-4 py-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-base font-medium text-foreground">
+                              {top.name}
+                            </p>
+                            <Badge
+                              variant="outline"
+                              className="rounded-full text-xs"
+                            >
+                              {top.subjectName}
+                            </Badge>
+                          </div>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {top.questionCount ?? 0} questions ·{" "}
+                            {top.description || top.slug}
+                          </p>
+                        </div>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="shrink-0"
+                          disabled={busy}
+                          onClick={() =>
+                            void runAction(async () => {
+                              await api.delete(
+                                `/admin/curriculum?entity=TOPIC&id=${encodeURIComponent(top.id)}`
+                              )
+                            }, "Topic removed.")
+                          }
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* =================================================================== */}
+        {/* TAB 4: HIERARCHICAL QUESTION BANK & REUSABLE TEST SETS              */}
+        {/* =================================================================== */}
+        <TabsContent value="QUESTION_BANK">
+          <Card>
+            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
+              <div>
+                <CardTitle>Question bank &amp; test sets</CardTitle>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="rounded-full"
+                  onClick={() => {
+                    if (!folderCategoryId && categories[0]) {
+                      setFolderCategoryId(categories[0].id)
+                    }
+                    setFolderDialogOpen(true)
+                  }}
+                >
+                  <FolderPlus className="size-4" />
+                  New Folder
+                </Button>
+                <Button
+                  type="button"
+                  className="rounded-full"
+                  onClick={() => {
+                    if (!paperFolderId && qbFolders[0]) {
+                      setPaperFolderId(qbFolders[0].id)
+                    }
+                    setPaperDialogOpen(true)
+                  }}
+                >
+                  <FilePlus2 className="size-4" />
+                  New Test Set
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto rounded-2xl border border-border/50">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Folder Hierarchy</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Code</TableHead>
+                      <TableHead>Subfolders / Sets</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {qbFolders.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={5}>
+                          <EmptyState
+                            title="No folders yet"
+                            description="Create a folder, then add past papers or reusable test sets."
+                          />
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {qbFolders.map((folder) => (
+                      <TableRow key={folder.id}>
+                        <TableCell>
+                          <div
+                            style={{
+                              paddingLeft: `${(folder.depth ?? 0) * 18}px`,
+                            }}
+                          >
+                            <p className="text-base font-medium text-foreground">
+                              {(folder.depth ?? 0) > 0 ? "↳ " : ""}
+                              {folder.name}
+                            </p>
+                            <p className="text-sm text-muted-foreground tabular-nums">
+                              {folder.path}
+                            </p>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="secondary"
+                            className="rounded-full text-xs"
+                          >
+                            {folder.categoryName ?? folder.category}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-sm tabular-nums">
+                          {folder.shortCode}
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {folder.childFolderCount ?? 0} folders ·{" "}
+                          {folder.paperCount} sets
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              asChild
+                              size="sm"
+                              variant="outline"
+                              className="h-10 rounded-full px-4 text-sm"
+                            >
+                              <Link href={`/question-bank/${folder.id}`}>
+                                Open
+                                <ExternalLink className="size-3" />
+                              </Link>
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="size-10 rounded-full text-muted-foreground hover:text-destructive"
+                              disabled={busy}
+                              onClick={() =>
+                                void runAction(async () => {
+                                  await api.delete(
+                                    `/admin/question-bank?entity=FOLDER&id=${encodeURIComponent(folder.id)}`
+                                  )
+                                }, "Folder archived.")
+                              }
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* =================================================================== */}
+        {/* TAB 5: LIVE & SCHEDULED EXAMS BUILDER                               */}
+        {/* =================================================================== */}
+        <TabsContent value="EXAMS">
+          <Card>
+            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
+              <div>
+                <CardTitle>Live &amp; scheduled exams</CardTitle>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={showArchiveExams ? "secondary" : "outline"}
+                  className="rounded-full text-xs"
+                  aria-pressed={showArchiveExams}
+                  onClick={() => setShowArchiveExams((v) => !v)}
+                >
+                  {showArchiveExams
+                    ? "Archive papers included"
+                    : "Include archive papers"}
+                </Button>
+                <Button
+                  type="button"
+                  className="rounded-full"
+                  onClick={() => {
+                    if (!examCategoryId && categories[0]) {
+                      setExamCategoryId(categories[0].id)
+                    }
+                    setExamDialogOpen(true)
+                  }}
+                >
+                  <Plus className="size-4" />
+                  Create Live Exam
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Input
+                  aria-label="Search exams"
+                  value={examSearch}
+                  onChange={(event) => setExamSearch(event.target.value)}
+                  placeholder="Search exams or categories"
+                  className="max-w-md"
+                />
+                <span className="text-sm text-muted-foreground">
+                  {filteredExams.length}{" "}
+                  {filteredExams.length === 1 ? "exam" : "exams"}
                 </span>
               </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
+              <div className="overflow-x-auto rounded-2xl border border-border/50">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Exam Title</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Questions / Duration</TableHead>
+                      <TableHead>Attempts</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredExams.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={6}>
+                          <EmptyState
+                            title="No matching exams"
+                            description="Create an exam or adjust your search and archive filter."
+                          />
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {filteredExams.map((ex) => (
+                      <TableRow key={ex.id}>
+                        <TableCell>
+                          <p className="text-base font-medium text-foreground">
+                            {ex.title}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            {ex.type}
+                            {ex.startsAtMs
+                              ? ` · Starts ${new Date(ex.startsAtMs).toLocaleString()}`
+                              : ""}
+                          </p>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className="rounded-full text-xs"
+                          >
+                            {ex.categoryName ?? ex.targetTrack}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {ex.questionIds.length} Qs · {ex.durationMin} min
+                        </TableCell>
+                        <TableCell className="text-sm tabular-nums">
+                          {ex.attemptCount}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              ex.status === "PUBLISHED"
+                                ? "success"
+                                : "secondary"
+                            }
+                            className="rounded-full text-xs"
+                          >
+                            {ex.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              asChild
+                              size="sm"
+                              variant="outline"
+                              className="h-10 rounded-full px-4 text-sm"
+                            >
+                              <Link href={`/exams/${ex.id}`}>Open</Link>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-10 rounded-full px-4 text-sm"
+                              disabled={busy}
+                              onClick={() => void toggleExamStatus(ex)}
+                            >
+                              {ex.status === "PUBLISHED"
+                                ? "Archive"
+                                : "Publish"}
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* =================================================================== */}
+        {/* TAB 6: USERS & ROLE MANAGEMENT                                      */}
+        {/* =================================================================== */}
+        <TabsContent value="USERS">
+          <Card>
+            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
+              <div>
+                <CardTitle>People &amp; permissions</CardTitle>
+              </div>
+              <SearchInput
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                aria-label="Search users"
+                placeholder="Search users..."
+                containerClassName="w-full rounded-full sm:w-72"
+              />
+            </CardHeader>
+            <CardContent className="flex flex-col gap-5">
+              <div className="flex flex-wrap items-end gap-4">
+                <Field className="w-full sm:w-48">
+                  <FieldLabel htmlFor="admin-user-role-filter">Role</FieldLabel>
+                  <Select
+                    value={userRoleFilter}
+                    onValueChange={setUserRoleFilter}
+                  >
+                    <SelectTrigger
+                      id="admin-user-role-filter"
+                      className="w-full"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {[
+                          "ALL",
+                          "STUDENT",
+                          "TEACHER",
+                          "INSTRUCTOR",
+                          "MODERATOR",
+                          "ADMIN",
+                          "SUPER_ADMIN",
+                        ].map((role) => (
+                          <SelectItem key={role} value={role}>
+                            {role === "ALL"
+                              ? "All roles"
+                              : role.toLowerCase().replaceAll("_", " ")}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field className="w-full sm:w-48">
+                  <FieldLabel htmlFor="admin-user-status-filter">
+                    Account status
+                  </FieldLabel>
+                  <Select
+                    value={userStatusFilter}
+                    onValueChange={setUserStatusFilter}
+                  >
+                    <SelectTrigger
+                      id="admin-user-status-filter"
+                      className="w-full"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="ALL">All accounts</SelectItem>
+                        <SelectItem value="ACTIVE">Active</SelectItem>
+                        <SelectItem value="SUSPENDED">Suspended</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <span className="pb-3 text-sm text-muted-foreground">
+                  {filteredUsers.length} of {users.length} people
+                </span>
+              </div>
+              <div className="overflow-x-auto rounded-2xl border border-border/50">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>User</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Activity</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredUsers.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={5}>
+                          <EmptyState
+                            title="No matching people"
+                            description="Try another name, email, role, or account status."
+                          />
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {filteredUsers.map((u) => (
+                      <TableRow key={u.id}>
+                        <TableCell>
+                          <p className="text-base font-medium text-foreground">
+                            {u.name || "Unnamed"}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            {u.email}
+                            {u.phone ? ` · ${u.phone}` : ""}
+                          </p>
+                        </TableCell>
+                        <TableCell>
+                          {u.role === "SUPER_ADMIN" ? (
+                            <Badge variant="secondary">Super admin</Badge>
+                          ) : (
+                            <Select
+                              disabled={busy || u.id === currentUserId}
+                              value={u.role}
+                              onValueChange={(val) =>
+                                void updateUserRole(u.id, val)
+                              }
+                            >
+                              <SelectTrigger
+                                aria-label={`Role for ${u.name || u.email}`}
+                                className="h-10 w-40 rounded-full text-sm"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectGroup>
+                                  {[
+                                    "STUDENT",
+                                    "TEACHER",
+                                    "INSTRUCTOR",
+                                    "MODERATOR",
+                                    "ADMIN",
+                                  ].map((role) => (
+                                    <SelectItem key={role} value={role}>
+                                      {role}
+                                    </SelectItem>
+                                  ))}
+                                </SelectGroup>
+                              </SelectContent>
+                            </Select>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {u.contributorPoints} XP · {u.attemptCount} exams ·{" "}
+                          {u.streakDays}d streak
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={u.isActive ? "success" : "warning"}
+                            className="rounded-full text-xs"
+                          >
+                            {u.isActive ? "Active" : "Suspended"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-10 rounded-full px-4 text-sm"
+                            disabled={
+                              busy ||
+                              u.id === currentUserId ||
+                              u.role === "SUPER_ADMIN"
+                            }
+                            onClick={() => void toggleUserActive(u)}
+                          >
+                            {u.id === currentUserId
+                              ? "Your account"
+                              : u.isActive
+                                ? "Suspend"
+                                : "Activate"}
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* =================================================================== */}
+        {/* TAB 7: STUDENT QUESTION REPORTS                                     */}
+        {/* =================================================================== */}
+        <TabsContent value="REPORTS">
+          <Card>
+            <CardHeader>
+              <CardTitle>Student Reports</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <Field className="max-w-xs">
+                <FieldLabel htmlFor="admin-report-status">
+                  Report status
+                </FieldLabel>
+                <Select
+                  value={reportStatusFilter}
+                  onValueChange={setReportStatusFilter}
+                >
+                  <SelectTrigger id="admin-report-status" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {["ALL", "PENDING", "RESOLVED", "REJECTED"].map(
+                        (status) => (
+                          <SelectItem key={status} value={status}>
+                            {status === "ALL"
+                              ? "All reports"
+                              : status.toLowerCase()}
+                          </SelectItem>
+                        )
+                      )}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              {filteredReports.length === 0 ? (
+                <EmptyState
+                  icon={<ClipboardCheck className="size-5" />}
+                  title={
+                    reports.length
+                      ? "No reports in this view"
+                      : "No reports yet"
+                  }
+                  description="Student feedback will appear here when someone flags a question."
+                />
+              ) : (
+                filteredReports.map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/50 p-5"
+                  >
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          variant={
+                            r.status === "PENDING" ? "warning" : "secondary"
+                          }
+                          className="rounded-full text-xs"
+                        >
+                          {r.status}
+                        </Badge>
+                        <span className="text-base font-medium text-foreground">
+                          {r.reason}
+                        </span>
+                      </div>
+                      <p className="text-sm">{r.details}</p>
+                      <p className="text-sm text-muted-foreground">
+                        Question: {r.questionId} · By {r.reportedByName}
+                      </p>
+                    </div>
+                    {r.status === "PENDING" && (
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          className="rounded-full"
+                          disabled={busy}
+                          onClick={() => void resolveReport(r.id, "RESOLVED")}
+                        >
+                          <CheckCircle2 className="size-3.5" />
+                          Resolve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="rounded-full"
+                          disabled={busy}
+                          onClick={() => void resolveReport(r.id, "REJECTED")}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* =================================================================== */}
+        {/* TAB 8: SECURITY AUDIT TRAIL                                         */}
+        {/* =================================================================== */}
+        <TabsContent value="AUDIT">
+          <Card>
+            <CardHeader className="gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <CardTitle>Security Audit Trail</CardTitle>
+                </div>
+                <div
+                  className="flex flex-wrap gap-2"
+                  role="group"
+                  aria-label="Filter audit severity"
+                >
+                  {(["ALL", "INFO", "WARN", "CRITICAL"] as const).map((sev) => (
+                    <Button
+                      key={sev}
+                      type="button"
+                      size="sm"
+                      variant={severityFilter === sev ? "default" : "secondary"}
+                      className="h-10 rounded-full px-4 text-sm"
+                      aria-pressed={severityFilter === sev}
+                      onClick={() => setSeverityFilter(sev)}
+                    >
+                      {sev}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2.5">
+              {filteredAuditLogs.length === 0 && (
+                <EmptyState
+                  icon={<Shield className="size-5" />}
+                  title="No matching security events"
+                  description="Choose another severity to review recent platform activity."
+                />
+              )}
+              {filteredAuditLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="flex flex-col justify-between gap-2 rounded-2xl border border-border/50 px-4 py-3 text-sm sm:flex-row sm:items-center"
+                >
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Badge
+                      variant={
+                        log.severity === "CRITICAL"
+                          ? "destructive"
+                          : log.severity === "WARN"
+                            ? "warning"
+                            : "secondary"
+                      }
+                      className="rounded-full text-xs"
+                    >
+                      {log.severity}
+                    </Badge>
+                    <span className="font-mono font-medium">{log.action}</span>
+                    {log.actorEmail && (
+                      <span className="text-muted-foreground">
+                        ({log.actorEmail})
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-sm text-muted-foreground tabular-nums">
+                    {log.ip} · {new Date(log.timestamp).toLocaleString()}
+                  </span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* ==================== DIALOGS (Official shadcn Dialog) ==================== */}
+
+      {/* 1. Category Create / Edit Dialog */}
+      <Dialog open={catDialogOpen} onOpenChange={setCatDialogOpen}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {editingCat ? "Edit Category" : "Create Category"}
+            </DialogTitle>
+          </DialogHeader>
+          <FieldGroup className="gap-5">
+            <Field>
+              <FieldLabel htmlFor="cat-name">Category Name</FieldLabel>
+              <Input
+                id="cat-name"
+                value={catName}
+                onChange={(e) => setCatName(e.target.value)}
+                placeholder="e.g. HSC Science, Medical & Dental, IELTS"
+                className={MODAL_INPUT_CLASS}
+              />
+            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="cat-code">Short Code</FieldLabel>
+                <Input
+                  id="cat-code"
+                  value={catCode}
+                  onChange={(e) => setCatCode(e.target.value)}
+                  placeholder="e.g. HSC_SCI"
+                  className={MODAL_INPUT_CLASS}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="cat-order">Display Order</FieldLabel>
+                <Input
+                  id="cat-order"
+                  type="number"
+                  value={catOrder}
+                  onChange={(e) => setCatOrder(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
+                />
+              </Field>
+            </div>
+            <Field>
+              <FieldLabel htmlFor="cat-desc">Description</FieldLabel>
+              <Textarea
+                id="cat-desc"
+                value={catDesc}
+                onChange={(e) => setCatDesc(e.target.value)}
+                placeholder="Short description shown to students"
+                rows={2}
+                className={MODAL_TEXTAREA_CLASS}
+              />
+            </Field>
+          </FieldGroup>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className={MODAL_BTN_CLASS}
+              onClick={() => setCatDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className={MODAL_BTN_CLASS}
+              disabled={busy || !catName.trim()}
+              onClick={() => void saveCategory()}
+            >
+              {editingCat ? "Save Changes" : "Create Category"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 2. Create Subject Dialog */}
+      <Dialog open={subjectDialogOpen} onOpenChange={setSubjectDialogOpen}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Add New Subject</DialogTitle>
+          </DialogHeader>
+          <Field className="gap-2.5">
+            <FieldLabel htmlFor="sub-name">Subject Name</FieldLabel>
+            <Input
+              id="sub-name"
+              value={subjectName}
+              onChange={(e) => setSubjectName(e.target.value)}
+              placeholder="e.g. উচ্চতর গণিত (Higher Math)"
+              className={MODAL_INPUT_CLASS}
+            />
+          </Field>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className={MODAL_BTN_CLASS}
+              onClick={() => setSubjectDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className={MODAL_BTN_CLASS}
+              disabled={busy || !subjectName.trim()}
+              onClick={() => void createSubject()}
+            >
+              Create Subject
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 3. Create Topic Dialog */}
+      <Dialog open={topicDialogOpen} onOpenChange={setTopicDialogOpen}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Add Topic / Chapter</DialogTitle>
+          </DialogHeader>
+          <FieldGroup className="gap-5">
+            <Field>
+              <FieldLabel htmlFor="admin-control-0">Parent Subject</FieldLabel>
+              <Select value={topicSubjectId} onValueChange={setTopicSubjectId}>
+                <SelectTrigger
+                  id="admin-control-0"
+                  className={MODAL_SELECT_CLASS}
+                >
+                  <SelectValue placeholder="Choose subject" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {subjects.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="top-name">Chapter Name</FieldLabel>
+              <Input
+                id="top-name"
+                value={topicName}
+                onChange={(e) => setTopicName(e.target.value)}
+                placeholder="e.g. জৈব রসায়ন (Organic Chemistry)"
+                className={MODAL_INPUT_CLASS}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="top-desc">Description</FieldLabel>
+              <Textarea
+                id="top-desc"
+                value={topicDesc}
+                onChange={(e) => setTopicDesc(e.target.value)}
+                rows={2}
+                className={MODAL_TEXTAREA_CLASS}
+              />
+            </Field>
+          </FieldGroup>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className={MODAL_BTN_CLASS}
+              onClick={() => setTopicDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className={MODAL_BTN_CLASS}
+              disabled={busy || !topicSubjectId || !topicName.trim()}
+              onClick={() => void createTopic()}
+            >
+              Create Topic
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 4. Create Question Dialog */}
+      <Dialog open={questionDialogOpen} onOpenChange={setQuestionDialogOpen}>
+        <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Author Reusable MCQ Question</DialogTitle>
+            <DialogDescription>
+              Published questions are immediately reusable across Quick
+              Practice, Question Bank sets, Live Exams, and Spaced Review.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+            <FieldGroup className="gap-5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="admin-control-1">
+                    Topic / Chapter
+                  </FieldLabel>
+                  <Select value={qTopicId} onValueChange={setQTopicId}>
+                    <SelectTrigger
+                      id="admin-control-1"
+                      className={MODAL_SELECT_CLASS}
+                    >
+                      <SelectValue placeholder="Select topic" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {topics.map((t) => (
+                          <SelectItem key={t.id} value={t.id}>
+                            {t.subjectName} — {t.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="admin-control-2">
+                    Difficulty (1–5)
+                  </FieldLabel>
+                  <Select value={qDifficulty} onValueChange={setQDifficulty}>
+                    <SelectTrigger
+                      id="admin-control-2"
+                      className={MODAL_SELECT_CLASS}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {["1", "2", "3", "4", "5"].map((d) => (
+                          <SelectItem key={d} value={d}>
+                            Level {d}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+
+              <Field>
+                <FieldLabel htmlFor="q-stmt">Question Statement</FieldLabel>
+                <Textarea
+                  id="q-stmt"
+                  value={qStatement}
+                  onChange={(e) => setQStatement(e.target.value)}
+                  placeholder="Write the MCQ statement in Bangla or English..."
+                  rows={3}
+                  className={MODAL_TEXTAREA_CLASS}
+                />
+              </Field>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="q-a">Option A</FieldLabel>
+                  <Input
+                    id="q-a"
+                    value={qOptA}
+                    onChange={(e) => setQOptA(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="q-b">Option B</FieldLabel>
+                  <Input
+                    id="q-b"
+                    value={qOptB}
+                    onChange={(e) => setQOptB(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="q-c">Option C</FieldLabel>
+                  <Input
+                    id="q-c"
+                    value={qOptC}
+                    onChange={(e) => setQOptC(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="q-d">Option D</FieldLabel>
+                  <Input
+                    id="q-d"
+                    value={qOptD}
+                    onChange={(e) => setQOptD(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="admin-control-3">
+                    Correct Option
+                  </FieldLabel>
+                  <Select
+                    value={qCorrect}
+                    onValueChange={(v) => setQCorrect(v as OptionKey)}
+                  >
+                    <SelectTrigger
+                      id="admin-control-3"
+                      className={MODAL_SELECT_CLASS}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {(["A", "B", "C", "D"] as const).map((k) => (
+                          <SelectItem key={k} value={k}>
+                            Option {k}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="q-src">
+                    Exam Source Tags (comma-separated)
+                  </FieldLabel>
+                  <Input
+                    id="q-src"
+                    value={qSources}
+                    onChange={(e) => setQSources(e.target.value)}
+                    placeholder="46th BCS, Dental 2024-25"
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+              </div>
+
+              <Field>
+                <FieldLabel htmlFor="q-exp">Detailed Explanation</FieldLabel>
+                <Textarea
+                  id="q-exp"
+                  value={qExplanation}
+                  onChange={(e) => setQExplanation(e.target.value)}
+                  rows={2}
+                  className={MODAL_TEXTAREA_CLASS}
+                />
+              </Field>
+
+              <Label
+                htmlFor="q-publish-now"
+                className="flex cursor-pointer items-center gap-2.5 text-sm font-normal text-foreground"
+              >
+                <Checkbox
+                  id="q-publish-now"
+                  checked={qPublishNow}
+                  onCheckedChange={(v) => setQPublishNow(v === true)}
+                />
+                Publish immediately
+              </Label>
+            </FieldGroup>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className={MODAL_BTN_CLASS}
+              onClick={() => setQuestionDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className={MODAL_BTN_CLASS}
+              disabled={
+                busy ||
+                !qTopicId ||
+                !qStatement.trim() ||
+                !qOptA.trim() ||
+                !qOptB.trim()
+              }
+              onClick={() => void createQuestion()}
+            >
+              Save Question
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 5. Create Nested Question Bank Folder Dialog */}
+      <Dialog open={folderDialogOpen} onOpenChange={setFolderDialogOpen}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Create Question Bank Folder</DialogTitle>
+          </DialogHeader>
+          <FieldGroup className="gap-5">
+            <Field>
+              <FieldLabel htmlFor="admin-control-4">Category</FieldLabel>
+              <Select
+                value={folderCategoryId}
+                onValueChange={setFolderCategoryId}
+              >
+                <SelectTrigger
+                  id="admin-control-4"
+                  className={MODAL_SELECT_CLASS}
+                >
+                  <SelectValue placeholder="Choose category" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {categories.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name} ({c.code})
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="admin-control-5">
+                Parent Folder (Optional)
+              </FieldLabel>
+              <Select value={folderParentId} onValueChange={setFolderParentId}>
+                <SelectTrigger
+                  id="admin-control-5"
+                  className={MODAL_SELECT_CLASS}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="ROOT">Root folder</SelectItem>
+                    {qbFolders.map((f) => (
+                      <SelectItem key={f.id} value={f.id}>
+                        {"— ".repeat(f.depth ?? 0)}
+                        {f.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Field className="sm:col-span-2">
+                <FieldLabel htmlFor="f-name">Folder Name</FieldLabel>
+                <Input
+                  id="f-name"
+                  value={folderName}
+                  onChange={(e) => setFolderName(e.target.value)}
+                  placeholder="e.g. AFMC Question Bank"
+                  className={MODAL_INPUT_CLASS}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="f-code">Short Code</FieldLabel>
+                <Input
+                  id="f-code"
+                  value={folderShortCode}
+                  onChange={(e) => setFolderShortCode(e.target.value)}
+                  placeholder="AFMC"
+                  className={MODAL_INPUT_CLASS}
+                />
+              </Field>
+            </div>
+            <Field>
+              <FieldLabel htmlFor="f-sub">Subtitle</FieldLabel>
+              <Input
+                id="f-sub"
+                value={folderSubtitle}
+                onChange={(e) => setFolderSubtitle(e.target.value)}
+                placeholder="Armed Forces Medical College past papers"
+                className={MODAL_INPUT_CLASS}
+              />
+            </Field>
+          </FieldGroup>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className={MODAL_BTN_CLASS}
+              onClick={() => setFolderDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className={MODAL_BTN_CLASS}
+              disabled={
+                busy ||
+                !folderName.trim() ||
+                !folderShortCode.trim() ||
+                !folderCategoryId
+              }
+              onClick={() => void createQbFolder()}
+            >
+              Create Folder
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 6. Create Reusable Question Bank Test Set Dialog */}
+      <Dialog open={paperDialogOpen} onOpenChange={setPaperDialogOpen}>
+        <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Create Reusable Practice Test Set</DialogTitle>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+            <FieldGroup className="gap-5">
+              <Field>
+                <FieldLabel htmlFor="admin-control-6">Target Folder</FieldLabel>
+                <Select value={paperFolderId} onValueChange={setPaperFolderId}>
+                  <SelectTrigger
+                    id="admin-control-6"
+                    className={MODAL_SELECT_CLASS}
+                  >
+                    <SelectValue placeholder="Choose folder" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {qbFolders.map((f) => (
+                        <SelectItem key={f.id} value={f.id}>
+                          {"— ".repeat(f.depth ?? 0)}
+                          {f.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="p-title">Test Set Title</FieldLabel>
+                <Input
+                  id="p-title"
+                  value={paperTitle}
+                  onChange={(e) => setPaperTitle(e.target.value)}
+                  placeholder="e.g. Dental 2025-26"
+                  className={MODAL_INPUT_CLASS}
+                />
+              </Field>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <Field>
+                  <FieldLabel htmlFor="p-unit">Unit</FieldLabel>
+                  <Input
+                    id="p-unit"
+                    value={paperUnit}
+                    onChange={(e) => setPaperUnit(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="p-year">Year</FieldLabel>
+                  <Input
+                    id="p-year"
+                    value={paperYear}
+                    onChange={(e) => setPaperYear(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="p-dur">Minutes</FieldLabel>
+                  <Input
+                    id="p-dur"
+                    type="number"
+                    value={paperDuration}
+                    onChange={(e) => setPaperDuration(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="p-neg">Neg (Centi)</FieldLabel>
+                  <Input
+                    id="p-neg"
+                    type="number"
+                    value={paperNegCenti}
+                    onChange={(e) => setPaperNegCenti(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+              </div>
+              <QuestionPickerField
+                label="Select Questions"
+                questions={publishedQuestions}
+                selectedIds={paperSelectedQIds}
+                onChange={setPaperSelectedQIds}
+              />
+            </FieldGroup>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className={MODAL_BTN_CLASS}
+              onClick={() => setPaperDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className={MODAL_BTN_CLASS}
+              disabled={busy || !paperFolderId || !paperTitle.trim()}
+              onClick={() => void createQbPaper()}
+            >
+              Create Test Set
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 7. Create Live / Upcoming Exam Dialog */}
+      <Dialog open={examDialogOpen} onOpenChange={setExamDialogOpen}>
+        <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Create Live or Scheduled Exam</DialogTitle>
+            <DialogDescription>
+              Leave Start Time empty to go live immediately, or pick a future
+              time to publish under Upcoming Exams.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+            <FieldGroup className="gap-5">
+              <Field>
+                <FieldLabel htmlFor="ex-title">Exam Title</FieldLabel>
+                <Input
+                  id="ex-title"
+                  value={examTitle}
+                  onChange={(e) => setExamTitle(e.target.value)}
+                  placeholder="e.g. ৪৮তম বিসিএস গ্র্যান্ড লাইভ টেস্ট #০৩"
+                  className={MODAL_INPUT_CLASS}
+                />
+              </Field>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="admin-control-7">Category</FieldLabel>
+                  <Select
+                    value={examCategoryId}
+                    onValueChange={setExamCategoryId}
+                  >
+                    <SelectTrigger
+                      id="admin-control-7"
+                      className={MODAL_SELECT_CLASS}
+                    >
+                      <SelectValue placeholder="Choose category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {categories.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="admin-control-8">Exam Type</FieldLabel>
+                  <Select
+                    value={examType}
+                    onValueChange={(v) =>
+                      setExamType(v as "LIVE_MODEL_TEST" | "PRACTICE")
+                    }
+                  >
+                    <SelectTrigger
+                      id="admin-control-8"
+                      className={MODAL_SELECT_CLASS}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="LIVE_MODEL_TEST">
+                          Live Model Test
+                        </SelectItem>
+                        <SelectItem value="PRACTICE">Practice Exam</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                <Field className="sm:col-span-3">
+                  <FieldLabel htmlFor="ex-dur">Duration (min)</FieldLabel>
+                  <Input
+                    id="ex-dur"
+                    type="number"
+                    value={examDuration}
+                    onChange={(e) => setExamDuration(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field className="sm:col-span-3">
+                  <FieldLabel htmlFor="ex-neg">Neg (Centi)</FieldLabel>
+                  <Input
+                    id="ex-neg"
+                    type="number"
+                    value={examNegCenti}
+                    onChange={(e) => setExamNegCenti(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field className="sm:col-span-6">
+                  <FieldLabel htmlFor="ex-start">
+                    Schedule Start (Optional)
+                  </FieldLabel>
+                  <Input
+                    id="ex-start"
+                    type="datetime-local"
+                    value={examStartsAt}
+                    onChange={(e) => setExamStartsAt(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+              </div>
+              <QuestionPickerField
+                label="Questions"
+                questions={publishedQuestions}
+                selectedIds={examSelectedQIds}
+                onChange={setExamSelectedQIds}
+              />
+            </FieldGroup>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className={MODAL_BTN_CLASS}
+              onClick={() => setExamDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className={MODAL_BTN_CLASS}
+              disabled={busy || !examTitle.trim() || !examCategoryId}
+              onClick={() => void createLiveExam()}
+            >
+              Publish Exam
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

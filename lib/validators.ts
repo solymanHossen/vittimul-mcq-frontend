@@ -83,6 +83,39 @@ export const resetPasswordApiSchema = z.object({
   password: passwordPolicySchema,
 })
 
+export function normalizePhoneNumber(raw: string): string {
+  const cleaned = raw.trim().replace(/[\s\-().]/g, "")
+  if (/^01\d{9}$/.test(cleaned)) {
+    return `+88${cleaned}`
+  }
+  if (/^8801\d{9}$/.test(cleaned)) {
+    return `+${cleaned}`
+  }
+  if (/^\+\d{8,15}$/.test(cleaned)) {
+    return cleaned
+  }
+  return cleaned
+}
+
+export const phoneSchema = z
+  .string()
+  .trim()
+  .min(1, "Mobile number is required")
+  .transform(normalizePhoneNumber)
+  .refine(
+    (value) => /^\+?\d{8,15}$/.test(value),
+    "Enter a valid mobile number (e.g. 01700000001)"
+  )
+
+export const mobileOtpRequestSchema = z.object({
+  phone: phoneSchema,
+})
+
+export const mobileOtpVerifySchema = z.object({
+  phone: phoneSchema,
+  otp: z.string().trim().regex(/^\d{6}$/, "OTP must be exactly 6 digits"),
+})
+
 export const verifyEmailSchema = z.object({
   email: emailSchema,
   otp: z.string().trim().regex(/^\d{6}$/, "OTP must be exactly 6 digits"),
@@ -137,6 +170,8 @@ export const auditLogQuerySchema = z.object({
 })
 
 export type LoginInput = z.infer<typeof loginSchema>
+export type MobileOtpRequestInput = z.infer<typeof mobileOtpRequestSchema>
+export type MobileOtpVerifyInput = z.infer<typeof mobileOtpVerifySchema>
 export type RegisterInput = z.infer<typeof registerSchema>
 export type RegisterApiInput = z.infer<typeof registerApiSchema>
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>

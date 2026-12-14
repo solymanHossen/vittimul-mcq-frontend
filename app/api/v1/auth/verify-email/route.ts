@@ -3,19 +3,19 @@ import { verifyEmailSchema } from "@/lib/validators"
 import { db, toSafeUser } from "@/lib/server/db"
 import { safeEqualHex, sha256 } from "@/lib/server/crypto"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
+import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
   apiError,
   apiSuccess,
-  apiValidationError,
-  parseJsonBody,
+  parseValidatedBody,
 } from "@/lib/server/response"
 
 const MAX_OTP_ATTEMPTS = 5
 
-export async function POST(request: NextRequest) {
+async function handleVerifyEmail(request: NextRequest) {
   const ip = getClientIp(request)
-  const limit = checkRateLimit(`verify-email:${ip}`, {
+  const limit = await checkRateLimit(`verify-email:${ip}`, {
     limit: 20,
     windowMs: 15 * 60 * 1000,
   })
@@ -35,19 +35,23 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  const body = await parseJsonBody(request)
-  if (!body.ok) {
-    return body.reason === "PAYLOAD_TOO_LARGE"
-      ? apiError("Request payload is too large.", 413, "PAYLOAD_TOO_LARGE")
-      : apiError("Invalid JSON request body", 400, "INVALID_JSON")
-  }
-
-  const parsed = verifyEmailSchema.safeParse(body.data)
-  if (!parsed.success) {
-    return apiValidationError(parsed.error)
-  }
+  const parsed = await parseValidatedBody(request, verifyEmailSchema)
+  if (!parsed.ok) return parsed.response
 
   const { email, otp } = parsed.data
+  const emailLimit = await checkRateLimit(
+    `verify-email:email:${email.toLowerCase()}`,
+    { limit: 15, windowMs: 15 * 60 * 1000 }
+  )
+  if (!emailLimit.allowed) {
+    return apiError(
+      "Too many verification attempts for this email. Please try again later.",
+      429,
+      "RATE_LIMITED",
+      undefined,
+      { "Retry-After": String(emailLimit.retryAfterSeconds) }
+    )
+  }
   const user = await db.users.findByEmail(email)
   if (!user) {
     await recordAuditEvent({
@@ -131,7 +135,17 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  await db.verificationOtps.markUsed(record.id)
+  const claimed = await db.verificationOtps.consumeAtomic(
+    record.id,
+    MAX_OTP_ATTEMPTS
+  )
+  if (!claimed) {
+    return apiError(
+      "Verification code is no longer valid or exceeded attempt limit.",
+      400,
+      "INVALID_OTP"
+    )
+  }
   const updated = await db.users.update(user.id, { emailVerified: true })
 
   await recordAuditEvent({
@@ -147,3 +161,5 @@ export async function POST(request: NextRequest) {
     "Email verified successfully. You can now sign in."
   )
 }
+
+export const POST = withApiGuard(handleVerifyEmail)
