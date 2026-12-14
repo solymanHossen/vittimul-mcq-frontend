@@ -4,6 +4,9 @@ import { Fragment, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import api, { ApiError } from "@/lib/api"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import type { PaginationMeta } from "@/lib/pagination"
+import { PaginationBar } from "@/components/ui/pagination-bar"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
@@ -88,8 +91,12 @@ export function QuestionBankClient({
     null
   )
   const [loading, setLoading] = useState(true)
+  const [fetching, setFetching] = useState(false)
   const [loadError, setLoadError] = useState("")
   const [search, setSearch] = useState(initialSearch)
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
   const [itemFilter, setItemFilter] = useState("")
 
   // Study Reader State (inline study mode with full question list & answer toggle)
@@ -104,31 +111,59 @@ export function QuestionBankClient({
   const [launchingPaperId, setLaunchingPaperId] = useState<string | null>(null)
 
   useEffect(() => {
-    let active = true
+    setPage(1)
+  }, [debouncedSearch, selectedCategory, folderId])
+
+  useEffect(() => {
+    const controller = new AbortController()
     async function load() {
       try {
-        setLoading(true)
+        if (!folders.length && !folderView) setLoading(true)
+        setFetching(true)
         setLoadError("")
         if (folderId) {
+          const params = new URLSearchParams({ folderId })
+          if (debouncedSearch) params.set("q", debouncedSearch)
           const res = await api.get<{
             folders: QuestionBankFolder[]
             folderView?: QuestionBankFolderView
-          }>(`/question-bank?folderId=${encodeURIComponent(folderId)}`)
-          if (!active) return
+          }>(`/question-bank?${params.toString()}`, {
+            signal: controller.signal,
+          })
+          if (controller.signal.aborted) return
           setFolderView(res.data.folderView ?? null)
           setFolders(res.data.folders ?? [])
+          setPagination(null)
         } else {
+          const params = new URLSearchParams({
+            page: String(page),
+            pageSize: "12",
+          })
+          if (debouncedSearch) params.set("q", debouncedSearch)
+          if (selectedCategory && selectedCategory !== "ALL") {
+            params.set("category", selectedCategory)
+          }
           const [res, catRes] = await Promise.all([
-            api.get<{ folders: QuestionBankFolder[] }>("/question-bank"),
-            api.get<{ categories: ExamCategory[] }>("/categories"),
+            api.get<{
+              folders: QuestionBankFolder[]
+              pagination?: PaginationMeta
+            }>(`/question-bank?${params.toString()}`, {
+              signal: controller.signal,
+            }),
+            categories.length === 0
+              ? api.get<{ categories: ExamCategory[] }>("/categories", {
+                  signal: controller.signal,
+                })
+              : Promise.resolve(null),
           ])
-          if (!active) return
+          if (controller.signal.aborted) return
           setFolderView(null)
           setFolders(res.data.folders ?? [])
-          setCategories(catRes.data.categories ?? [])
+          setPagination(res.data.pagination ?? null)
+          if (catRes) setCategories(catRes.data.categories ?? [])
         }
       } catch (err) {
-        if (active) {
+        if (!controller.signal.aborted) {
           setLoadError(
             err instanceof ApiError
               ? err.message
@@ -136,14 +171,18 @@ export function QuestionBankClient({
           )
         }
       } finally {
-        if (active) setLoading(false)
+        if (!controller.signal.aborted) {
+          setLoading(false)
+          setFetching(false)
+        }
       }
     }
     void load()
     return () => {
-      active = false
+      controller.abort()
     }
-  }, [folderId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [folderId, debouncedSearch, selectedCategory, page])
 
   // Support deep-link ?paper=<paperId> for study mode
   useEffect(() => {
@@ -182,25 +221,7 @@ export function QuestionBankClient({
     }
   }, [initialPaperId])
 
-  const filteredRootFolders = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const upperSelected = selectedCategory.toUpperCase()
-    return folders.filter((f) => {
-      const catMatch =
-        upperSelected === "ALL" ||
-        f.categoryId === selectedCategory ||
-        (globalActiveCategory && f.categoryId === globalActiveCategory.id) ||
-        f.category.toUpperCase() === upperSelected
-      if (!catMatch) return false
-      if (!q) return true
-      return (
-        f.name.toLowerCase().includes(q) ||
-        f.shortCode.toLowerCase().includes(q) ||
-        f.subtitle.toLowerCase().includes(q) ||
-        (f.categoryName ?? "").toLowerCase().includes(q)
-      )
-    })
-  }, [folders, search, selectedCategory, globalActiveCategory])
+  const filteredRootFolders = folders
 
   const filteredChildFolders = useMemo(() => {
     if (!folderView) return []
@@ -880,6 +901,12 @@ export function QuestionBankClient({
           ))}
         </div>
       )}
+
+      <PaginationBar
+        pagination={pagination}
+        onPageChange={setPage}
+        loading={fetching}
+      />
     </div>
   )
 }

@@ -699,6 +699,214 @@ export const hubDb = {
       return runQuery()
     },
 
+    async listPaginated(
+      userId: string | null,
+      filters?: {
+        track?: string | null
+        type?: string | null
+        tab?: string | null
+        q?: string | null
+        page?: number
+        pageSize?: number
+      }
+    ): Promise<{
+      exams: Exam[]
+      total: number
+      page: number
+      pageSize: number
+      counts: { live: number; upcoming: number; all: number }
+    }> {
+      const normalizedTrack = filters?.track?.trim().toUpperCase()
+      const trackFilter =
+        normalizedTrack && normalizedTrack !== "ALL" ? normalizedTrack : null
+      const normalizedType = filters?.type?.trim().toUpperCase() ?? null
+      const normalizedTab = (filters?.tab ?? "ALL").trim().toUpperCase()
+      const searchTerm = filters?.q?.trim().slice(0, 80) || null
+      const page = Math.max(1, Math.trunc(filters?.page ?? 1))
+      const pageSize = Math.min(Math.max(Math.trunc(filters?.pageSize ?? 8), 1), 60)
+      const skip = (page - 1) * pageSize
+      const now = new Date()
+
+      if (isMemoryTestMode()) {
+        const all = await this.list(userId, {
+          track: trackFilter,
+          type: normalizedType,
+          q: searchTerm,
+          limit: 60,
+        })
+        const nowMs = now.getTime()
+        const upcoming = all.filter(
+          (e) => typeof e.startsAtMs === "number" && e.startsAtMs > nowMs
+        )
+        const live = all.filter(
+          (e) =>
+            e.type === "LIVE_MODEL_TEST" &&
+            !(typeof e.startsAtMs === "number" && e.startsAtMs > nowMs)
+        )
+        const scoped =
+          normalizedTab === "LIVE"
+            ? live
+            : normalizedTab === "UPCOMING"
+              ? upcoming
+              : all
+        return {
+          exams: scoped.slice(skip, skip + pageSize),
+          total: scoped.length,
+          page,
+          pageSize,
+          counts: {
+            live: live.length,
+            upcoming: upcoming.length,
+            all: all.length,
+          },
+        }
+      }
+
+      const VALID_TRACKS = new Set<Exam["targetTrack"]>([
+        "BCS",
+        "BANK",
+        "PRIMARY",
+        "NTRCA",
+        "GENERAL",
+      ])
+      const VALID_TYPES = new Set<Exam["type"]>([
+        "PRACTICE",
+        "LIVE_MODEL_TEST",
+        "FIX_IT_CUSTOM",
+        "FRIEND_CHALLENGE",
+        "MICRO_DRILL",
+      ])
+
+      const baseAnd: Record<string, unknown>[] = [
+        {
+          OR: [
+            { visibility: "PUBLIC" },
+            ...(userId ? [{ createdById: userId }] : []),
+          ],
+        },
+      ]
+
+      if (trackFilter) {
+        if (VALID_TRACKS.has(trackFilter as Exam["targetTrack"])) {
+          baseAnd.push({
+            OR: [
+              { targetTrack: trackFilter as Exam["targetTrack"] },
+              { categoryRef: { code: trackFilter } },
+            ],
+          })
+        } else {
+          baseAnd.push({
+            categoryRef: {
+              OR: [
+                { code: trackFilter },
+                { name: { contains: filters?.track?.trim() ?? "" } },
+              ],
+            },
+          })
+        }
+      }
+
+      if (normalizedType && VALID_TYPES.has(normalizedType as Exam["type"])) {
+        baseAnd.push({ type: normalizedType as Exam["type"] })
+      }
+
+      if (searchTerm) {
+        baseAnd.push({
+          OR: [
+            { title: { contains: searchTerm } },
+            { categoryRef: { name: { contains: searchTerm } } },
+          ],
+        })
+      }
+
+      const baseWhere = {
+        status: "PUBLISHED" as const,
+        deletedAt: null,
+        questionBankPapers: { none: {} },
+        AND: baseAnd,
+      }
+
+      const liveWhere = {
+        ...baseWhere,
+        AND: [
+          ...baseAnd,
+          { type: "LIVE_MODEL_TEST" as const },
+          { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+        ],
+      }
+
+      const upcomingWhere = {
+        ...baseWhere,
+        AND: [...baseAnd, { startsAt: { gt: now } }],
+      }
+
+      const activeWhere =
+        normalizedTab === "LIVE"
+          ? liveWhere
+          : normalizedTab === "UPCOMING"
+            ? upcomingWhere
+            : baseWhere
+
+      const [rows, allCount, liveCount, upcomingCount] = await Promise.all([
+        prisma.exam.findMany({
+          where: activeWhere,
+          include: {
+            categoryRef: { select: { id: true, code: true, name: true } },
+            draftQuestions: {
+              select: { questionId: true },
+              orderBy: { order: "asc" },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          skip,
+          take: pageSize,
+        }),
+        prisma.exam.count({ where: baseWhere }),
+        prisma.exam.count({ where: liveWhere }),
+        prisma.exam.count({ where: upcomingWhere }),
+      ])
+
+      const total =
+        normalizedTab === "LIVE"
+          ? liveCount
+          : normalizedTab === "UPCOMING"
+            ? upcomingCount
+            : allCount
+
+      return {
+        exams: rows.map((e) => ({
+          id: e.id,
+          title: e.title,
+          slug: e.slug,
+          type: e.type,
+          targetTrack: e.targetTrack,
+          categoryId: e.categoryId,
+          categoryCode: e.categoryRef?.code ?? e.targetTrack,
+          categoryName: e.categoryRef?.name ?? e.targetTrack,
+          visibility: e.visibility,
+          ownerId: e.createdById,
+          status: e.status,
+          latestVersion: e.latestVersion,
+          durationMin: e.durationMin,
+          marksPerCorrectCenti: e.marksPerCorrectCenti,
+          negativeMarkCenti: e.negativeMarkCenti,
+          shuffleQuestions: e.shuffleQuestions,
+          shuffleOptions: e.shuffleOptions,
+          startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
+          endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
+          questionIds: e.draftQuestions.map((dq) => dq.questionId),
+        })),
+        total,
+        page,
+        pageSize,
+        counts: {
+          live: liveCount,
+          upcoming: upcomingCount,
+          all: allCount,
+        },
+      }
+    },
+
     async createCustom(
       userId: string,
       input: {

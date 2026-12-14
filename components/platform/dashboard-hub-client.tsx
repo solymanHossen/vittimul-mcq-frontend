@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import api from "@/lib/api"
 import { cn, getInitials } from "@/lib/utils"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import type { PaginationMeta } from "@/lib/pagination"
+import { PaginationBar } from "@/components/ui/pagination-bar"
 import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
 import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
@@ -105,17 +108,20 @@ export function DashboardHubClient() {
   const selectedTrack = globalCategoryCode
   const setSelectedTrack = setGlobalCategoryCode
   const [searchQuery, setSearchQuery] = useState("")
-  const [debouncedSearch, setDebouncedSearch] = useState("")
+  const debouncedSearch = useDebouncedValue(searchQuery.trim(), 300)
+  const [examPage, setExamPage] = useState(1)
+  const [examPagination, setExamPagination] = useState<PaginationMeta | null>(
+    null
+  )
   const [filteringExams, setFilteringExams] = useState(false)
-  const examQueryCacheRef = useRef<Map<string, Exam[]>>(new Map())
+  const examQueryCacheRef = useRef<
+    Map<string, { exams: Exam[]; pagination: PaginationMeta | null }>
+  >(new Map())
   const hasHydratedExamsRef = useRef(false)
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchQuery.trim())
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [searchQuery])
+    setExamPage(1)
+  }, [selectedTrack, debouncedSearch])
 
   useEffect(() => {
     let active = true
@@ -123,7 +129,9 @@ export function DashboardHubClient() {
       try {
         const [examsRes, attemptsRes, curriculumRes, reviewsRes, summaryRes] =
           await Promise.all([
-            api.get<{ exams: Exam[] }>("/exams"),
+            api.get<{ exams: Exam[]; pagination?: PaginationMeta }>(
+              "/exams?page=1&pageSize=6"
+            ),
             api.get<{ attempts: AttemptSummary[] }>("/attempts"),
             api.get<{
               topicMastery: TopicMastery[]
@@ -136,9 +144,14 @@ export function DashboardHubClient() {
           ])
         if (!active) return
         const initialExams = examsRes.data.exams ?? []
-        examQueryCacheRef.current.set("ALL::", initialExams)
+        const initialPagination = examsRes.data.pagination ?? null
+        examQueryCacheRef.current.set("ALL::::1", {
+          exams: initialExams,
+          pagination: initialPagination,
+        })
         hasHydratedExamsRef.current = true
         setExams(initialExams)
+        setExamPagination(initialPagination)
         setAttempts(attemptsRes.data.attempts ?? [])
         setMastery(curriculumRes.data.topicMastery ?? [])
         setConfusionGroups(curriculumRes.data.confusionGroups ?? [])
@@ -159,10 +172,11 @@ export function DashboardHubClient() {
   useEffect(() => {
     if (!hasHydratedExamsRef.current) return
 
-    const cacheKey = `${selectedTrack}::${debouncedSearch.toLowerCase()}`
+    const cacheKey = `${selectedTrack}::${debouncedSearch.toLowerCase()}::${examPage}`
     const cached = examQueryCacheRef.current.get(cacheKey)
     if (cached) {
-      setExams(cached)
+      setExams(cached.exams)
+      setExamPagination(cached.pagination)
       setFilteringExams(false)
       return
     }
@@ -171,26 +185,35 @@ export function DashboardHubClient() {
     const params = new URLSearchParams()
     if (selectedTrack !== "ALL") params.set("track", selectedTrack)
     if (debouncedSearch) params.set("q", debouncedSearch)
-    params.set("limit", "24")
+    params.set("page", String(examPage))
+    params.set("pageSize", "6")
 
     setFilteringExams(true)
     api
-      .get<{ exams: Exam[] }>(`/exams?${params.toString()}`, {
-        signal: controller.signal,
-      })
+      .get<{ exams: Exam[]; pagination?: PaginationMeta }>(
+        `/exams?${params.toString()}`,
+        {
+          signal: controller.signal,
+        }
+      )
       .then(({ data }) => {
         if (controller.signal.aborted || !Array.isArray(data?.exams)) return
-        if (examQueryCacheRef.current.size >= 25) {
+        if (examQueryCacheRef.current.size >= 30) {
           const oldestKey = examQueryCacheRef.current.keys().next().value
           if (oldestKey !== undefined) {
             examQueryCacheRef.current.delete(oldestKey)
           }
         }
-        examQueryCacheRef.current.set(cacheKey, data.exams)
+        const nextPagination = data.pagination ?? null
+        examQueryCacheRef.current.set(cacheKey, {
+          exams: data.exams,
+          pagination: nextPagination,
+        })
         setExams(data.exams)
+        setExamPagination(nextPagination)
       })
       .catch(() => {
-        // ignore aborted or transient filter errors while preserving local results
+        // ignore aborted or transient filter errors
       })
       .finally(() => {
         if (!controller.signal.aborted) setFilteringExams(false)
@@ -199,25 +222,9 @@ export function DashboardHubClient() {
     return () => {
       controller.abort()
     }
-  }, [selectedTrack, debouncedSearch])
+  }, [selectedTrack, debouncedSearch, examPage])
 
-  const filteredExams = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    const upperTrack = selectedTrack.toUpperCase()
-    return exams.filter((exam) => {
-      const trackOk =
-        upperTrack === "ALL" ||
-        exam.targetTrack.toUpperCase() === upperTrack ||
-        (exam.categoryCode ?? "").toUpperCase() === upperTrack ||
-        (activeCategory && exam.categoryId === activeCategory.id)
-      const searchOk =
-        !q ||
-        exam.title.toLowerCase().includes(q) ||
-        exam.type.toLowerCase().includes(q) ||
-        (exam.categoryName ?? "").toLowerCase().includes(q)
-      return trackOk && searchOk
-    })
-  }, [exams, selectedTrack, activeCategory, searchQuery])
+  const filteredExams = exams
 
   const metrics = useMemo(() => {
     const totalAttempts = attempts.length
@@ -750,7 +757,7 @@ export function DashboardHubClient() {
               Exams
             </h2>
             <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-card px-2 text-xs font-semibold text-muted-foreground shadow-xs tabular-nums">
-              {filteredExams.length}
+              {examPagination?.total ?? filteredExams.length}
             </span>
             {filteringExams && (
               <span className="text-xs font-medium text-muted-foreground">
@@ -938,6 +945,11 @@ export function DashboardHubClient() {
             })}
           </div>
         )}
+        <PaginationBar
+          pagination={examPagination}
+          onPageChange={setExamPage}
+          loading={filteringExams}
+        />
       </section>
 
       {/* Topic Mastery & Comparison Notes */}

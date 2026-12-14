@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import api from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import type { PaginationMeta } from "@/lib/pagination"
+import { PaginationBar } from "@/components/ui/pagination-bar"
 import type {
   ConfusionGroup,
   Exam,
@@ -36,76 +39,85 @@ interface CurriculumPayload {
   videos: VideoLesson[]
   confusionGroups: ConfusionGroup[]
   topicMastery: TopicMastery[]
+  pagination?: PaginationMeta
 }
 
 export function StudyMaterialsClient() {
   const router = useRouter()
   const [data, setData] = useState<CurriculumPayload | null>(null)
   const [loading, setLoading] = useState(true)
+  const [fetching, setFetching] = useState(false)
   const [search, setSearch] = useState("")
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  const [page, setPage] = useState(1)
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(
     null
   )
   const [launchingId, setLaunchingId] = useState<string | null>(null)
 
   useEffect(() => {
-    let active = true
-    async function load() {
-      try {
-        const res = await api.get<CurriculumPayload>("/curriculum")
-        if (active) setData(res.data)
-      } catch {
-        if (active) setData(null)
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void load()
+    setPage(1)
+  }, [debouncedSearch])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const params = new URLSearchParams()
+    if (debouncedSearch) params.set("q", debouncedSearch)
+    params.set("page", String(page))
+    params.set("pageSize", "8")
+
+    setFetching(true)
+    api
+      .get<CurriculumPayload>(`/curriculum?${params.toString()}`, {
+        signal: controller.signal,
+      })
+      .then((res) => {
+        if (!controller.signal.aborted) setData(res.data)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted && !data) setData(null)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+          setFetching(false)
+        }
+      })
+
     return () => {
-      active = false
+      controller.abort()
     }
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch, page])
 
   const subjects = useMemo(() => {
     if (!data) return []
-    const q = search.trim().toLowerCase()
-    return data.subjects
-      .map((subject) => {
-        const subjectTopics = data.topics.filter(
-          (t) => t.subjectId === subject.id
-        )
-        const topicIds = new Set(subjectTopics.map((t) => t.id))
-        const masteryItems = data.topicMastery.filter((m) =>
-          topicIds.has(m.topicId)
-        )
-        const avgMastery =
-          masteryItems.length > 0
-            ? Math.round(
-                masteryItems.reduce((s, m) => s + m.masteryScore, 0) /
-                  masteryItems.length
-              )
-            : 0
-        const videoCount = data.videos.filter((v) =>
-          topicIds.has(v.topicId)
-        ).length
-        return {
-          ...subject,
-          topics: subjectTopics,
-          avgMastery,
-          videoCount,
-        }
-      })
-      .filter(
-        (s) =>
-          !q ||
-          s.name.toLowerCase().includes(q) ||
-          s.topics.some(
-            (t) =>
-              t.name.toLowerCase().includes(q) ||
-              t.description.toLowerCase().includes(q)
-          )
+    return data.subjects.map((subject) => {
+      const subjectTopics = data.topics.filter(
+        (t) => t.subjectId === subject.id
       )
-  }, [data, search])
+      const topicIds = new Set(subjectTopics.map((t) => t.id))
+      const masteryItems = data.topicMastery.filter((m) =>
+        topicIds.has(m.topicId)
+      )
+      const avgMastery =
+        masteryItems.length > 0
+          ? Math.round(
+              masteryItems.reduce((s, m) => s + m.masteryScore, 0) /
+                masteryItems.length
+            )
+          : 0
+      const videoCount = data.videos.filter((v) =>
+        topicIds.has(v.topicId)
+      ).length
+      return {
+        ...subject,
+        topics: subjectTopics,
+        avgMastery,
+        videoCount,
+      }
+    })
+  }, [data])
 
   const selectedSubject = useMemo(
     () => subjects.find((s) => s.id === selectedSubjectId) ?? null,
@@ -333,7 +345,7 @@ export function StudyMaterialsClient() {
             Study Materials
           </h1>
           <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-card px-2.5 text-xs font-semibold text-muted-foreground shadow-xs tabular-nums">
-            {subjects.length}
+            {data.pagination?.total ?? subjects.length}
           </span>
         </div>
 
@@ -375,7 +387,12 @@ export function StudyMaterialsClient() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-5 transition-opacity sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4",
+            fetching && "opacity-60"
+          )}
+        >
           {subjects.map((subject) => (
             <button
               key={subject.id}
@@ -436,6 +453,12 @@ export function StudyMaterialsClient() {
           ))}
         </div>
       )}
+
+      <PaginationBar
+        pagination={data.pagination}
+        onPageChange={setPage}
+        loading={fetching}
+      />
     </div>
   )
 }

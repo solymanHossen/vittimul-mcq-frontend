@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
 import api, { ApiError } from "@/lib/api"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import type { PaginationMeta } from "@/lib/pagination"
+import { PaginationBar } from "@/components/ui/pagination-bar"
 import {
   BRAND_COLOR_PRESETS,
   DEFAULT_BRAND_COLOR,
@@ -352,6 +355,12 @@ export function AdminStudioClient({
   const [questionStatusFilter, setQuestionStatusFilter] =
     useState<string>("ALL")
   const [userSearch, setUserSearch] = useState("")
+  const debouncedUserSearch = useDebouncedValue(userSearch.trim(), 300)
+  const [userPage, setUserPage] = useState(1)
+  const [userPagination, setUserPagination] = useState<PaginationMeta | null>(
+    null
+  )
+  const [loadingUsers, setLoadingUsers] = useState(false)
   const [userRoleFilter, setUserRoleFilter] = useState("ALL")
   const [userStatusFilter, setUserStatusFilter] = useState("ALL")
   const [reportStatusFilter, setReportStatusFilter] = useState("ALL")
@@ -548,6 +557,38 @@ export function AdminStudioClient({
   }
 
   /* ---- Handlers: Categories ---- */
+  useEffect(() => {
+    setUserPage(1)
+  }, [debouncedUserSearch])
+
+  useEffect(() => {
+    if (activeTab !== "USERS") return
+    const controller = new AbortController()
+    const params = new URLSearchParams({
+      page: String(userPage),
+      pageSize: "20",
+    })
+    if (debouncedUserSearch) params.set("q", debouncedUserSearch)
+    setLoadingUsers(true)
+    api
+      .get<{ users: AdminUserItem[]; pagination?: PaginationMeta }>(
+        `/admin/users?${params.toString()}`,
+        { signal: controller.signal }
+      )
+      .then((res) => {
+        if (controller.signal.aborted) return
+        if (Array.isArray(res.data?.users)) setUsers(res.data.users)
+        setUserPagination(res.data?.pagination ?? null)
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingUsers(false)
+      })
+    return () => {
+      controller.abort()
+    }
+  }, [activeTab, debouncedUserSearch, userPage])
+
   const openCreateCategory = () => {
     setEditingCat(null)
     setCatName("")
@@ -2118,6 +2159,11 @@ export function AdminStudioClient({
                   </TableBody>
                 </Table>
               </div>
+              <PaginationBar
+                pagination={userPagination}
+                onPageChange={setUserPage}
+                loading={loadingUsers}
+              />
             </CardContent>
           </Card>
         </TabsContent>

@@ -7,6 +7,7 @@ import { recordAuditEvent } from "@/lib/server/audit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import { apiError, apiSuccess, parseValidatedBody } from "@/lib/server/response"
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination"
 
 const updateUserSchema = z.object({
   id: z.string().trim().min(2).max(60),
@@ -24,8 +25,20 @@ async function handleGetUsers(request: NextRequest) {
   if (!auth.ok) return auth.response
 
   const q = (request.nextUrl.searchParams.get("q") ?? "").trim() || undefined
-  const users = await adminDb.users.list(q)
-  return apiSuccess({ users }, "Users retrieved.")
+  const { page, pageSize, skip } = parsePaginationParams(
+    request.nextUrl.searchParams,
+    20,
+    100
+  )
+  const allUsers = await adminDb.users.list(q)
+  const pagedUsers = allUsers.slice(skip, skip + pageSize)
+  return apiSuccess(
+    {
+      users: pagedUsers,
+      pagination: buildPaginationMeta(allUsers.length, page, pageSize),
+    },
+    "Users retrieved."
+  )
 }
 
 async function handlePatchUser(request: NextRequest) {

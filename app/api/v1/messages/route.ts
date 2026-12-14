@@ -9,6 +9,7 @@ import {
   apiSuccess,
   parseValidatedBody,
 } from "@/lib/server/response"
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination"
 
 const sendMessageSchema = z.object({
   threadId: z.string().min(1),
@@ -22,8 +23,20 @@ async function handleGetMessages(request: NextRequest) {
   }
 
   const q = (request.nextUrl.searchParams.get("q") ?? "").trim() || undefined
-  const threads = await hubDb.messages.listThreads(auth.user.id, q)
-  return apiSuccess({ threads }, "Chat threads retrieved.")
+  const { page, pageSize, skip } = parsePaginationParams(
+    request.nextUrl.searchParams,
+    15,
+    50
+  )
+  const allThreads = await hubDb.messages.listThreads(auth.user.id, q)
+  const pagedThreads = allThreads.slice(skip, skip + pageSize)
+  return apiSuccess(
+    {
+      threads: pagedThreads,
+      pagination: buildPaginationMeta(allThreads.length, page, pageSize),
+    },
+    "Chat threads retrieved."
+  )
 }
 
 async function handlePostMessage(request: NextRequest) {

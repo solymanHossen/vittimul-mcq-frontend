@@ -1,7 +1,11 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
+import api from "@/lib/api"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import type { PaginationMeta } from "@/lib/pagination"
+import { PaginationBar } from "@/components/ui/pagination-bar"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
 import { CategoryBrandIcon } from "@/lib/category-icons"
@@ -28,7 +32,9 @@ interface ExamsCatalogClientProps {
 
 type ExamTab = "LIVE" | "UPCOMING" | "ALL"
 
-export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
+export function ExamsCatalogClient({
+  exams: initialExams,
+}: ExamsCatalogClientProps) {
   const {
     selectedCode,
     activeCategory,
@@ -37,55 +43,67 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
   } = useWorkspaceCategory()
   const [tab, setTab] = useState<ExamTab>("LIVE")
   const [search, setSearch] = useState("")
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  const [page, setPage] = useState(1)
+  const [exams, setExams] = useState<Exam[]>(initialExams)
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null)
+  const [counts, setCounts] = useState<{
+    live: number
+    upcoming: number
+    all: number
+  }>(() => {
+    const now = Date.now()
+    const upcoming = initialExams.filter(
+      (e) => typeof e.startsAtMs === "number" && e.startsAtMs > now
+    ).length
+    const live = initialExams.filter(
+      (e) =>
+        e.type === "LIVE_MODEL_TEST" &&
+        !(typeof e.startsAtMs === "number" && e.startsAtMs > now)
+    ).length
+    return { live, upcoming, all: initialExams.length }
+  })
+  const [loading, setLoading] = useState(false)
   const [remindedIds, setRemindedIds] = useState<string[]>([])
   const [nowMs] = useState(() => Date.now())
 
-  const categoryFilteredExams = useMemo(() => {
-    const upper = selectedCode.toUpperCase()
-    if (!upper || upper === "ALL") return exams
-    return exams.filter(
-      (e) =>
-        e.targetTrack.toUpperCase() === upper ||
-        (e.categoryCode ?? "").toUpperCase() === upper ||
-        (activeCategory && e.categoryId === activeCategory.id)
-    )
-  }, [exams, selectedCode, activeCategory])
+  useEffect(() => {
+    setPage(1)
+  }, [selectedCode, tab, debouncedSearch])
 
-  const upcomingExams = useMemo(
-    () =>
-      categoryFilteredExams.filter(
-        (e) => typeof e.startsAtMs === "number" && e.startsAtMs > nowMs
-      ),
-    [categoryFilteredExams, nowMs]
-  )
+  useEffect(() => {
+    const controller = new AbortController()
+    const params = new URLSearchParams()
+    if (selectedCode && selectedCode !== "ALL") params.set("track", selectedCode)
+    params.set("tab", tab)
+    if (debouncedSearch) params.set("q", debouncedSearch)
+    params.set("page", String(page))
+    params.set("pageSize", "9")
 
-  const liveExams = useMemo(
-    () =>
-      categoryFilteredExams.filter(
-        (e) =>
-          e.type === "LIVE_MODEL_TEST" &&
-          !(typeof e.startsAtMs === "number" && e.startsAtMs > nowMs)
-      ),
-    [categoryFilteredExams, nowMs]
-  )
+    setLoading(true)
+    api
+      .get<{
+        exams: Exam[]
+        counts?: { live: number; upcoming: number; all: number }
+        pagination?: PaginationMeta
+      }>(`/exams?${params.toString()}`, { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return
+        setExams(Array.isArray(data?.exams) ? data.exams : [])
+        if (data?.counts) setCounts(data.counts)
+        setPagination(data?.pagination ?? null)
+      })
+      .catch(() => {
+        // ignore aborted requests
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
 
-  const displayedExams = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const base =
-      tab === "LIVE"
-        ? liveExams
-        : tab === "UPCOMING"
-          ? upcomingExams
-          : categoryFilteredExams
-    return base.filter(
-      (e) =>
-        !q ||
-        e.title.toLowerCase().includes(q) ||
-        e.targetTrack.toLowerCase().includes(q) ||
-        (e.categoryName ?? "").toLowerCase().includes(q) ||
-        e.type.toLowerCase().includes(q)
-    )
-  }, [categoryFilteredExams, liveExams, upcomingExams, tab, search])
+    return () => {
+      controller.abort()
+    }
+  }, [selectedCode, tab, debouncedSearch, page])
 
   const toggleReminder = (id: string) => {
     setRemindedIds((prev) =>
@@ -107,9 +125,9 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
               Live exams
               <Badge
                 variant="secondary"
-                className="rounded-full px-1.5 py-0 text-xs"
+                className="rounded-full px-1.5 py-0 text-xs tabular-nums"
               >
-                {liveExams.length}
+                {counts.live}
               </Badge>
             </TabsTrigger>
             <TabsTrigger
@@ -119,9 +137,9 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
               Upcoming
               <Badge
                 variant="secondary"
-                className="rounded-full px-1.5 py-0 text-xs"
+                className="rounded-full px-1.5 py-0 text-xs tabular-nums"
               >
-                {upcomingExams.length}
+                {counts.upcoming}
               </Badge>
             </TabsTrigger>
             <TabsTrigger
@@ -131,9 +149,9 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
               All exams
               <Badge
                 variant="secondary"
-                className="rounded-full px-1.5 py-0 text-xs"
+                className="rounded-full px-1.5 py-0 text-xs tabular-nums"
               >
-                {categoryFilteredExams.length}
+                {counts.all}
               </Badge>
             </TabsTrigger>
           </TabsList>
@@ -148,7 +166,7 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
         />
       </div>
 
-      {displayedExams.length === 0 ? (
+      {exams.length === 0 ? (
         <EmptyState
           icon={
             tab === "UPCOMING" ? (
@@ -183,8 +201,14 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 2xl:grid-cols-3">
-          {displayedExams.map((exam) => {
+        <div
+          className={
+            loading
+              ? "grid grid-cols-1 gap-5 opacity-60 transition-opacity xl:grid-cols-2 2xl:grid-cols-3"
+              : "grid grid-cols-1 gap-5 transition-opacity xl:grid-cols-2 2xl:grid-cols-3"
+          }
+        >
+          {exams.map((exam) => {
             const isUpcoming =
               typeof exam.startsAtMs === "number" && exam.startsAtMs > nowMs
             const reminded = remindedIds.includes(exam.id)
@@ -198,16 +222,15 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
             return (
               <Card
                 key={exam.id}
-                className="flex min-w-0 flex-col justify-between rounded-2xl border-border/70 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-sm"
+                className="flex min-w-0 flex-col justify-between rounded-2xl border-0 bg-linear-to-br from-card via-card to-primary/[0.04] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg"
               >
                 <CardHeader>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge
-                        variant="outline"
-                        className="gap-1.5 rounded-full text-xs"
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold"
                         style={{
-                          borderColor: `${examCatColor}40`,
+                          backgroundColor: `${examCatColor}16`,
                           color: examCatColor,
                         }}
                       >
@@ -216,7 +239,7 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
                           className="size-3"
                         />
                         {categoryLabel}
-                      </Badge>
+                      </span>
                       <Badge
                         variant={isUpcoming ? "secondary" : "default"}
                         className="rounded-full text-xs"
@@ -271,6 +294,12 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
           })}
         </div>
       )}
+
+      <PaginationBar
+        pagination={pagination}
+        onPageChange={setPage}
+        loading={loading}
+      />
     </div>
   )
 }

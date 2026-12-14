@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import api from "@/lib/api"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import type { PaginationMeta } from "@/lib/pagination"
+import { PaginationBar } from "@/components/ui/pagination-bar"
 import type { Exam, Subject, Topic, TopicMastery } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import {
@@ -76,6 +79,7 @@ interface CurriculumPayload {
   subjects: Subject[]
   topics: Topic[]
   topicMastery: TopicMastery[]
+  pagination?: PaginationMeta
 }
 
 interface TestModalTarget {
@@ -110,7 +114,10 @@ export function QuickPracticeClient({
   const router = useRouter()
   const [data, setData] = useState<CurriculumPayload | null>(null)
   const [loading, setLoading] = useState(true)
+  const [fetching, setFetching] = useState(false)
   const [search, setSearch] = useState(initialSearch)
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  const [page, setPage] = useState(1)
   const [chapterSearch, setChapterSearch] = useState("")
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(
     null
@@ -126,22 +133,40 @@ export function QuickPracticeClient({
   const [errorMsg, setErrorMsg] = useState("")
 
   useEffect(() => {
-    let active = true
-    async function load() {
-      try {
-        const res = await api.get<CurriculumPayload>("/curriculum")
-        if (active) setData(res.data)
-      } catch {
-        if (active) setData(null)
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void load()
+    setPage(1)
+  }, [debouncedSearch])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: "8",
+    })
+    if (debouncedSearch) params.set("q", debouncedSearch)
+
+    setFetching(true)
+    api
+      .get<CurriculumPayload>(`/curriculum?${params.toString()}`, {
+        signal: controller.signal,
+      })
+      .then((res) => {
+        if (!controller.signal.aborted) setData(res.data)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted && !data) setData(null)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+          setFetching(false)
+        }
+      })
+
     return () => {
-      active = false
+      controller.abort()
     }
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch, page])
 
   const masteryByTopic = useMemo(() => {
     const map = new Map<string, number>()
@@ -154,34 +179,22 @@ export function QuickPracticeClient({
 
   const subjects = useMemo(() => {
     if (!data) return []
-    const q = search.trim().toLowerCase()
-    return data.subjects
-      .map((subject) => {
-        const topics = data.topics.filter((t) => t.subjectId === subject.id)
-        const topicIds = new Set(topics.map((t) => t.id))
-        const masteryItems = data.topicMastery.filter((m) =>
-          topicIds.has(m.topicId)
-        )
-        const avgMastery =
-          masteryItems.length > 0
-            ? Math.round(
-                masteryItems.reduce((s, m) => s + m.masteryScore, 0) /
-                  masteryItems.length
-              )
-            : 0
-        return { ...subject, topics, avgMastery }
-      })
-      .filter(
-        (s) =>
-          !q ||
-          s.name.toLowerCase().includes(q) ||
-          s.topics.some(
-            (t) =>
-              t.name.toLowerCase().includes(q) ||
-              t.description.toLowerCase().includes(q)
-          )
+    return data.subjects.map((subject) => {
+      const topics = data.topics.filter((t) => t.subjectId === subject.id)
+      const topicIds = new Set(topics.map((t) => t.id))
+      const masteryItems = data.topicMastery.filter((m) =>
+        topicIds.has(m.topicId)
       )
-  }, [data, search])
+      const avgMastery =
+        masteryItems.length > 0
+          ? Math.round(
+              masteryItems.reduce((s, m) => s + m.masteryScore, 0) /
+                masteryItems.length
+            )
+          : 0
+      return { ...subject, topics, avgMastery }
+    })
+  }, [data])
 
   const selectedSubject = useMemo(
     () => subjects.find((s) => s.id === selectedSubjectId) ?? null,
@@ -599,6 +612,11 @@ export function QuickPracticeClient({
               })}
             </div>
           )}
+          <PaginationBar
+            pagination={data?.pagination}
+            onPageChange={setPage}
+            loading={fetching}
+          />
         </>
       )}
 
