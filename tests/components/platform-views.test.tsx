@@ -44,42 +44,49 @@ describe("Platform Interactive UI Views", () => {
 
   it("DashboardHubClient renders KPIs, filters by track/search, and launches Fix-It Drill", async () => {
     const user = userEvent.setup()
+    const allExams = [
+      {
+        id: "exam_bcs",
+        title: "47th BCS Central Model Test",
+        type: "LIVE_MODEL_TEST",
+        targetTrack: "BCS",
+        visibility: "PUBLIC",
+        status: "PUBLISHED",
+        latestVersion: 1,
+        durationMin: 15,
+        marksPerCorrectCenti: 100,
+        negativeMarkCenti: 50,
+        shuffleQuestions: true,
+        shuffleOptions: true,
+        questionIds: ["q1", "q2"],
+      },
+      {
+        id: "exam_bank",
+        title: "Bangladesh Bank AD Sprint",
+        type: "PRACTICE",
+        targetTrack: "BANK",
+        visibility: "PUBLIC",
+        status: "PUBLISHED",
+        latestVersion: 1,
+        durationMin: 10,
+        marksPerCorrectCenti: 100,
+        negativeMarkCenti: 25,
+        shuffleQuestions: true,
+        shuffleOptions: true,
+        questionIds: ["q3"],
+      },
+    ]
+
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input)
       if (url.includes("/api/v1/exams")) {
+        const parsed = new URL(url, "http://localhost")
+        const q = (parsed.searchParams.get("q") ?? "").toLowerCase()
+        const filtered = q
+          ? allExams.filter((e) => e.title.toLowerCase().includes(q))
+          : allExams
         return jsonRes({
-          exams: [
-            {
-              id: "exam_bcs",
-              title: "47th BCS Central Model Test",
-              type: "LIVE_MODEL_TEST",
-              targetTrack: "BCS",
-              visibility: "PUBLIC",
-              status: "PUBLISHED",
-              latestVersion: 1,
-              durationMin: 15,
-              marksPerCorrectCenti: 100,
-              negativeMarkCenti: 50,
-              shuffleQuestions: true,
-              shuffleOptions: true,
-              questionIds: ["q1", "q2"],
-            },
-            {
-              id: "exam_bank",
-              title: "Bangladesh Bank AD Sprint",
-              type: "PRACTICE",
-              targetTrack: "BANK",
-              visibility: "PUBLIC",
-              status: "PUBLISHED",
-              latestVersion: 1,
-              durationMin: 10,
-              marksPerCorrectCenti: 100,
-              negativeMarkCenti: 25,
-              shuffleQuestions: true,
-              shuffleOptions: true,
-              questionIds: ["q3"],
-            },
-          ],
+          exams: filtered,
           exam: { id: "exam_fixit_1" },
         })
       }
@@ -134,25 +141,18 @@ describe("Platform Interactive UI Views", () => {
     ).toBeInTheDocument()
     expect(screen.getByText("Bangladesh Bank AD Sprint")).toBeInTheDocument()
 
-    // Track filter hides BCS exam when BANK is selected
-    await user.click(screen.getByRole("radio", { name: "BANK" }))
-    expect(
-      screen.queryByText("47th BCS Central Model Test")
-    ).not.toBeInTheDocument()
-    expect(screen.getByText("Bangladesh Bank AD Sprint")).toBeInTheDocument()
-
-    // Search with no match shows EmptyState and Reset Filters restores list
+    // Search with no match shows EmptyState and Clear search restores list
     await user.type(screen.getByLabelText(/search exams/i), "nonexistent")
-    expect(screen.getByText(/no matching exams found/i)).toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: /reset filters/i }))
     expect(
-      screen.getByText("47th BCS Central Model Test")
+      await screen.findByText(/no matching exams found/i)
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: /clear search/i }))
+    expect(
+      await screen.findByText("47th BCS Central Model Test")
     ).toBeInTheDocument()
 
     // Launching Fix-It Drill redirects to new custom exam room
-    await user.click(
-      screen.getByRole("button", { name: /launch fix-it drill/i })
-    )
+    await user.click(screen.getByRole("button", { name: /fix-it drill/i }))
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith("/exams/exam_fixit_1")
     })
@@ -252,15 +252,13 @@ describe("Platform Interactive UI Views", () => {
       await screen.findByText("Which article covers supremacy?")
     ).toBeInTheDocument()
 
-    // Select option A and toggle confidence to GUESSED
-    await user.click(screen.getByRole("button", { name: /A\s*Article 7\s*\[1\]/i }))
-    await user.click(screen.getByRole("button", { name: /confidence: sure/i }))
-    expect(
-      screen.getByRole("button", { name: /confidence: guessed/i })
-    ).toBeInTheDocument()
+    // Select option A and submit exam
+    const optionA = screen.getByRole("button", { name: /A\s*Article 7/i })
+    await user.click(optionA)
+    expect(optionA).toHaveAttribute("aria-pressed", "true")
 
     // Submit exam and verify graded result dashboard
-    await user.click(screen.getByRole("button", { name: /^submit exam$/i }))
+    await user.click(screen.getByRole("button", { name: /^submit$/i }))
     expect(
       await screen.findByText("Article 7 declares constitutional supremacy.")
     ).toBeInTheDocument()

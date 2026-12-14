@@ -299,7 +299,9 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   )
   const [notifOpen, setNotifOpen] = useState(false)
 
-  const selectedTrack = useWorkspaceStore((s) => s.selectedCategoryCode)
+  const hasHydrated = useWorkspaceStore((s) => s.hasHydrated)
+  const storedTrack = useWorkspaceStore((s) => s.selectedCategoryCode)
+  const selectedTrack = hasHydrated ? storedTrack : "ALL"
   const handleTrackChange = useWorkspaceStore((s) => s.setSelectedCategoryCode)
 
   const { data: shellSummary } = useQuery({

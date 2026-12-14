@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import {
   keepPreviousData,
   useMutation,
@@ -10,6 +10,7 @@ import {
 import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
 import type { ChatThread, RisingStar } from "@/types/domain"
 import { Button } from "@/components/ui/button"
@@ -41,15 +42,11 @@ export function MessagesClient({
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null)
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useResettablePage(debouncedSearch)
   const [draft, setDraft] = useState("")
 
-  useEffect(() => {
-    setPage(1)
-  }, [debouncedSearch])
-
   const communityQuery = useQuery({
-    queryKey: ["community-sidebar"] as const,
+    queryKey: [...queryKeys.community.all, ""] as const,
     queryFn: async ({ signal }) => {
       const res = await api.get<{
         risingStars: RisingStar[]

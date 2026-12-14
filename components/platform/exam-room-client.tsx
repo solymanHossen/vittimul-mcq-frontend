@@ -21,12 +21,9 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
 import { Badge } from "@/components/ui/badge"
-import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { StatCard } from "@/components/ui/stat-card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { Separator } from "@/components/ui/separator"
 import {
   Dialog,
   DialogContent,
@@ -41,13 +38,10 @@ import {
   CheckCircle2,
   XCircle,
   ArrowLeft,
-  EyeOff,
   HelpCircle,
   Maximize2,
   Minimize2,
-  ListChecks,
   RotateCcw,
-  Flag,
   Send,
   Database,
 } from "lucide-react"
@@ -94,7 +88,6 @@ interface SubmitAttemptResponse {
 }
 
 type ResultFilter = "ALL" | "CORRECT" | "WRONG" | "SKIPPED"
-type QuestionFilter = "ALL" | "UNANSWERED" | "ANSWERED" | "GUESSED"
 
 export function ExamRoomClient({
   examId,
@@ -135,7 +128,6 @@ export function ExamRoomClient({
   const [submitting, setSubmitting] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
-  const [questionFilter, setQuestionFilter] = useState<QuestionFilter>("ALL")
   const [error, setError] = useState("")
   const [result, setResult] = useState<SubmitAttemptResponse | null>(null)
   const [resultFilter, setResultFilter] = useState<ResultFilter>("ALL")
@@ -344,36 +336,6 @@ export function ExamRoomClient({
     )
   }, [])
 
-  const toggleConfidenceForQuestion = useCallback((qIndex: number) => {
-    setActiveIdx(qIndex)
-    setQuestions((prev) =>
-      prev.map((q, idx) =>
-        idx === qIndex
-          ? { ...q, confidence: q.confidence === "SURE" ? "GUESSED" : "SURE" }
-          : q
-      )
-    )
-  }, [])
-
-  const toggleEliminateForQuestion = useCallback(
-    (qIndex: number, key: OptionKey) => {
-      setActiveIdx(qIndex)
-      setQuestions((prev) =>
-        prev.map((q, idx) => {
-          if (idx !== qIndex) return q
-          const exists = q.eliminatedOptionKeys.includes(key)
-          return {
-            ...q,
-            eliminatedOptionKeys: exists
-              ? q.eliminatedOptionKeys.filter((k) => k !== key)
-              : [...q.eliminatedOptionKeys, key],
-          }
-        })
-      )
-    },
-    []
-  )
-
   const jumpToQuestion = useCallback((idx: number) => {
     setActiveIdx(idx)
     const el = document.getElementById(`exam-question-${idx}`)
@@ -392,20 +354,6 @@ export function ExamRoomClient({
   )
   const unansweredCount = Math.max(0, questions.length - answeredCount)
 
-  const visibleQuestionEntries = useMemo(
-    () =>
-      questions
-        .map((q, idx) => ({ q, idx }))
-        .filter(({ q }) => {
-          if (questionFilter === "ANSWERED") return q.selectedOptionKey !== null
-          if (questionFilter === "UNANSWERED")
-            return q.selectedOptionKey === null
-          if (questionFilter === "GUESSED") return q.confidence === "GUESSED"
-          return true
-        }),
-    [questions, questionFilter]
-  )
-
   const handleRequestSubmit = () => {
     if (unansweredCount === 0) {
       void performSubmit("SUBMITTED")
@@ -416,7 +364,6 @@ export function ExamRoomClient({
 
   const jumpToFirstUnanswered = () => {
     setConfirmOpen(false)
-    setQuestionFilter("ALL")
     const firstIdx = questions.findIndex((q) => q.selectedOptionKey === null)
     if (firstIdx >= 0) {
       setTimeout(() => jumpToQuestion(firstIdx), 50)

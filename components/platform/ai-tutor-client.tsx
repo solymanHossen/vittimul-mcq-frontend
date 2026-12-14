@@ -1,7 +1,9 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import api from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
 import type { AiTutorSession } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
@@ -38,40 +40,32 @@ const STARTER_PROMPTS = [
   },
 ] as const
 
+interface AiTutorResponse {
+  sessions: AiTutorSession[]
+  usageCount: number
+  dailyLimit: number
+}
+
+const EMPTY_SESSIONS: AiTutorSession[] = []
+
 export function AiTutorClient() {
-  const [sessions, setSessions] = useState<AiTutorSession[]>([])
+  const queryClient = useQueryClient()
   const [activeSessionId, setActiveSessionId] = useState<string>("")
-  const [usageCount, setUsageCount] = useState(0)
-  const [dailyLimit, setDailyLimit] = useState(50)
   const [prompt, setPrompt] = useState("")
-  const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
 
-  useEffect(() => {
-    let active = true
-    async function load() {
-      try {
-        const res = await api.get<{
-          sessions: AiTutorSession[]
-          usageCount: number
-          dailyLimit: number
-        }>("/ai-tutor")
-        if (!active) return
-        setSessions(res.data.sessions ?? [])
-        setActiveSessionId(res.data.sessions?.[0]?.id ?? "")
-        setUsageCount(res.data.usageCount ?? 0)
-        setDailyLimit(res.data.dailyLimit ?? 50)
-      } catch {
-        if (active) setSessions([])
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void load()
-    return () => {
-      active = false
-    }
-  }, [])
+  const tutorQuery = useQuery({
+    queryKey: queryKeys.aiTutor.all,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<AiTutorResponse>("/ai-tutor", { signal })
+      return res.data
+    },
+  })
+
+  const sessions = tutorQuery.data?.sessions ?? EMPTY_SESSIONS
+  const usageCount = tutorQuery.data?.usageCount ?? 0
+  const dailyLimit = tutorQuery.data?.dailyLimit ?? 50
+  const loading = tutorQuery.isPending && !tutorQuery.data
 
   const activeSession =
     sessions.find((s) => s.id === activeSessionId) ?? sessions[0] ?? null
@@ -80,7 +74,11 @@ export function AiTutorClient() {
     const res = await api.post<{ session: AiTutorSession }>("/ai-tutor", {
       action: "NEW_SESSION",
     })
-    setSessions((prev) => [res.data.session, ...prev])
+    queryClient.setQueryData<AiTutorResponse>(queryKeys.aiTutor.all, (prev) =>
+      prev
+        ? { ...prev, sessions: [res.data.session, ...prev.sessions] }
+        : { sessions: [res.data.session], usageCount: 0, dailyLimit: 50 }
+    )
     setActiveSessionId(res.data.session.id)
   }
 
@@ -95,15 +93,24 @@ export function AiTutorClient() {
         sessionId: activeSession?.id,
         message: content,
       })
-      setSessions((prev) => {
-        const exists = prev.some((s) => s.id === res.data.session.id)
-        if (!exists) return [res.data.session, ...prev]
-        return prev.map((s) =>
-          s.id === res.data.session.id ? res.data.session : s
-        )
-      })
+      queryClient.setQueryData<AiTutorResponse>(
+        queryKeys.aiTutor.all,
+        (prev) => {
+          const prevSessions = prev?.sessions ?? []
+          const exists = prevSessions.some((s) => s.id === res.data.session.id)
+          const nextSessions = exists
+            ? prevSessions.map((s) =>
+                s.id === res.data.session.id ? res.data.session : s
+              )
+            : [res.data.session, ...prevSessions]
+          return {
+            sessions: nextSessions,
+            usageCount: (prev?.usageCount ?? 0) + 1,
+            dailyLimit: prev?.dailyLimit ?? 50,
+          }
+        }
+      )
       setActiveSessionId(res.data.session.id)
-      setUsageCount((c) => c + 1)
     } finally {
       setSending(false)
     }

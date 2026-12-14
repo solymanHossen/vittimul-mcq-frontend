@@ -11,6 +11,7 @@ import Link from "next/link"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import {
@@ -363,7 +364,7 @@ export function AdminStudioClient({
     useState<string>("ALL")
   const [userSearch, setUserSearch] = useState("")
   const debouncedUserSearch = useDebouncedValue(userSearch.trim(), 300)
-  const [userPage, setUserPage] = useState(1)
+  const [userPage, setUserPage] = useResettablePage(debouncedUserSearch)
   const [userRoleFilter, setUserRoleFilter] = useState("ALL")
   const [userStatusFilter, setUserStatusFilter] = useState("ALL")
   const [reportStatusFilter, setReportStatusFilter] = useState("ALL")
@@ -574,10 +575,6 @@ export function AdminStudioClient({
   }
 
   /* ---- Handlers: Categories ---- */
-  useEffect(() => {
-    setUserPage(1)
-  }, [debouncedUserSearch])
-
   const adminUsersQuery = useQuery({
     queryKey: queryKeys.admin.users({
       q: debouncedUserSearch,
@@ -600,12 +597,10 @@ export function AdminStudioClient({
     placeholderData: keepPreviousData,
   })
 
-  useEffect(() => {
-    if (Array.isArray(adminUsersQuery.data?.users)) {
-      setUsers(adminUsersQuery.data.users)
-    }
-  }, [adminUsersQuery.data])
-
+  const activeUsers =
+    activeTab === "USERS" && Array.isArray(adminUsersQuery.data?.users)
+      ? adminUsersQuery.data.users
+      : users
   const userPagination = adminUsersQuery.data?.pagination ?? null
   const loadingUsers = adminUsersQuery.isFetching
 
@@ -908,7 +903,7 @@ export function AdminStudioClient({
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase()
-    return users.filter((u) => {
+    return activeUsers.filter((u) => {
       if (userRoleFilter !== "ALL" && u.role !== userRoleFilter) return false
       if (userStatusFilter === "ACTIVE" && !u.isActive) return false
       if (userStatusFilter === "SUSPENDED" && u.isActive) return false
@@ -919,7 +914,7 @@ export function AdminStudioClient({
         )
       )
     })
-  }, [users, userSearch, userRoleFilter, userStatusFilter])
+  }, [activeUsers, userSearch, userRoleFilter, userStatusFilter])
 
   const filteredExams = useMemo(() => {
     const q = examSearch.trim().toLowerCase()

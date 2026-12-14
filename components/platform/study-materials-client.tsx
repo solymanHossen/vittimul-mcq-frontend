@@ -1,12 +1,13 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import type {
@@ -48,15 +49,11 @@ export function StudyMaterialsClient() {
   const router = useRouter()
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useResettablePage(debouncedSearch)
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(
     null
   )
   const [launchingId, setLaunchingId] = useState<string | null>(null)
-
-  useEffect(() => {
-    setPage(1)
-  }, [debouncedSearch])
 
   const curriculumQuery = useQuery({
     queryKey: queryKeys.curriculum.list({

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
@@ -8,6 +8,7 @@ import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn, getInitials } from "@/lib/utils"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
@@ -19,7 +20,6 @@ import type {
   DailyOutputPoint,
   Exam,
   LeaderboardEntry,
-  TargetTrack,
   TopicMastery,
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
@@ -90,6 +90,12 @@ interface WorkspaceSummaryData {
   recentActivities?: RecentActivityItem[]
 }
 
+const EMPTY_EXAMS: Exam[] = []
+const EMPTY_ATTEMPTS: AttemptSummary[] = []
+const EMPTY_MASTERY: TopicMastery[] = []
+const EMPTY_CONFUSION: ConfusionGroup[] = []
+const EMPTY_SUMMARY: WorkspaceSummaryData = {}
+
 export function DashboardHubClient() {
   const router = useRouter()
   const {
@@ -104,11 +110,9 @@ export function DashboardHubClient() {
   const setSelectedTrack = setGlobalCategoryCode
   const [searchQuery, setSearchQuery] = useState("")
   const debouncedSearch = useDebouncedValue(searchQuery.trim(), 300)
-  const [examPage, setExamPage] = useState(1)
-
-  useEffect(() => {
-    setExamPage(1)
-  }, [selectedTrack, debouncedSearch])
+  const [examPage, setExamPage] = useResettablePage(
+    `${selectedTrack}::${debouncedSearch}`
+  )
 
   const examsQuery = useQuery({
     queryKey: queryKeys.exams.list({
@@ -156,8 +160,11 @@ export function DashboardHubClient() {
   const reviewsQuery = useQuery({
     queryKey: queryKeys.reviews.all,
     queryFn: async ({ signal }) => {
-      const res = await api.get<{ dueCount: number }>("/reviews", { signal })
-      return res.data.dueCount ?? 0
+      const res = await api.get<{ dueCount?: number; cards?: unknown[] }>(
+        "/reviews",
+        { signal }
+      )
+      return res.data
     },
   })
 
@@ -167,17 +174,18 @@ export function DashboardHubClient() {
       const res = await api.get<WorkspaceSummaryData>("/workspace/summary", {
         signal,
       })
-      return res.data ?? {}
+      return res.data ?? EMPTY_SUMMARY
     },
   })
 
-  const exams = examsQuery.data?.exams ?? []
+  const exams = examsQuery.data?.exams ?? EMPTY_EXAMS
   const examPagination = examsQuery.data?.pagination ?? null
-  const attempts = attemptsQuery.data ?? []
-  const mastery = curriculumQuery.data?.topicMastery ?? []
-  const confusionGroups = curriculumQuery.data?.confusionGroups ?? []
-  const dueCount = reviewsQuery.data ?? 0
-  const summary = summaryQuery.data ?? {}
+  const attempts = attemptsQuery.data ?? EMPTY_ATTEMPTS
+  const mastery = curriculumQuery.data?.topicMastery ?? EMPTY_MASTERY
+  const confusionGroups =
+    curriculumQuery.data?.confusionGroups ?? EMPTY_CONFUSION
+  const dueCount = reviewsQuery.data?.dueCount ?? 0
+  const summary = summaryQuery.data ?? EMPTY_SUMMARY
 
   const loading =
     (examsQuery.isPending && !examsQuery.data) ||

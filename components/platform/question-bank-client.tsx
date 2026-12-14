@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, useEffect, useMemo, useState } from "react"
+import { Fragment, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
 import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
@@ -24,26 +25,12 @@ import type {
   QuestionOption,
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
-import { PageHeader } from "@/components/ui/page-header"
-import { SearchInput } from "@/components/ui/search-input"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Separator } from "@/components/ui/separator"
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  ChevronRight,
   Clock,
   Database,
   Eye,
@@ -51,8 +38,6 @@ import {
   FileText,
   Folder,
   FolderOpen,
-  HelpCircle,
-  Home,
   Play,
   Search,
   X,
@@ -84,7 +69,6 @@ export function QuestionBankClient({
   const {
     categories,
     selectedCode: globalCategoryCode,
-    activeCategory: globalActiveCategory,
     setSelectedCode: setGlobalCategoryCode,
   } = useWorkspaceCategory()
   const selectedCategory = globalCategoryCode
@@ -97,7 +81,9 @@ export function QuestionBankClient({
   const [actionError, setActionError] = useState("")
   const [search, setSearch] = useState(initialSearch)
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useResettablePage(
+    `${folderId ?? ""}::${selectedCategory}::${debouncedSearch}`
+  )
   const [itemFilter, setItemFilter] = useState("")
 
   // Study Reader State (inline study mode with full question list & answer toggle)
@@ -109,10 +95,6 @@ export function QuestionBankClient({
   const [revealedIds, setRevealedIds] = useState<string[]>([])
   const [revealAll, setRevealAll] = useState(false)
   const [launchingPaperId, setLaunchingPaperId] = useState<string | null>(null)
-
-  useEffect(() => {
-    setPage(1)
-  }, [debouncedSearch, selectedCategory, folderId])
 
   const vaultQuery = useQuery({
     queryKey: queryKeys.questionBank.list({
@@ -176,8 +158,6 @@ export function QuestionBankClient({
   const activePaper = selectedPaperId
     ? (paperQuery.data?.paper ?? optimisticPaper)
     : null
-  const paperBreadcrumbs =
-    paperQuery.data?.breadcrumbs ?? folderView?.breadcrumbs ?? []
   const paperQuestions = paperQuery.data?.questions ?? []
   const loadingPaper = Boolean(selectedPaperId) && paperQuery.isPending
 

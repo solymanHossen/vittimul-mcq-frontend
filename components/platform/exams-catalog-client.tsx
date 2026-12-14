@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import Link from "next/link"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
@@ -8,6 +8,7 @@ import { queryKeys } from "@/lib/query-client"
 import { useWorkspaceStore } from "@/stores/use-workspace-store"
 import { cn } from "@/lib/utils"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import { formatCentiMarks } from "@/lib/engine/scoring"
@@ -39,7 +40,9 @@ export function ExamsCatalogClient({
   const [tab, setTab] = useState<ExamTab>("LIVE")
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useResettablePage(
+    `${selectedCode}::${tab}::${debouncedSearch}`
+  )
   const remindedIds = useWorkspaceStore((s) => s.remindedExamIds)
   const toggleExamReminder = useWorkspaceStore((s) => s.toggleExamReminder)
   const [nowMs] = useState(() => Date.now())
@@ -55,10 +58,6 @@ export function ExamsCatalogClient({
     ).length
     return { live, upcoming, all: initialExams.length }
   }, [initialExams, nowMs])
-
-  useEffect(() => {
-    setPage(1)
-  }, [selectedCode, tab, debouncedSearch])
 
   const examsQuery = useQuery({
     queryKey: queryKeys.exams.list({

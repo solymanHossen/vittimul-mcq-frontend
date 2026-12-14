@@ -70,6 +70,21 @@ export const queryKeys = {
     list: (params: { q?: string; page?: number; pageSize?: number }) =>
       ["messages", "list", params] as const,
   },
+  community: {
+    all: ["community"] as const,
+  },
+  leaderboard: {
+    all: ["leaderboard"] as const,
+  },
+  challenges: {
+    all: ["challenges"] as const,
+  },
+  mnemonics: {
+    all: ["mnemonics"] as const,
+  },
+  aiTutor: {
+    all: ["ai-tutor"] as const,
+  },
   admin: {
     all: ["admin"] as const,
     users: (params: { q?: string; page?: number; pageSize?: number }) =>

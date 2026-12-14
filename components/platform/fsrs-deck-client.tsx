@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { cn } from "@/lib/utils"
 import api from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
 import type { FsrsRating, QuestionOption } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
@@ -27,47 +29,55 @@ interface ReviewCard {
   intervalPreviews: Record<FsrsRating, string>
 }
 
+const EMPTY_CARDS: ReviewCard[] = []
+
 export function FsrsDeckClient() {
-  const [cards, setCards] = useState<ReviewCard[]>([])
+  const queryClient = useQueryClient()
   const [index, setIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [submitting, setSubmitting] = useState(false)
 
-  useEffect(() => {
-    let active = true
-    async function load() {
-      try {
-        const { data } = await api.get<{ cards: ReviewCard[] }>("/reviews")
-        if (active) setCards(data.cards)
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void load()
-    return () => {
-      active = false
-    }
-  }, [])
+  const reviewsQuery = useQuery({
+    queryKey: queryKeys.reviews.all,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.get<{ dueCount?: number; cards: ReviewCard[] }>(
+        "/reviews",
+        { signal }
+      )
+      return data
+    },
+  })
 
+  const cards = reviewsQuery.data?.cards ?? EMPTY_CARDS
+  const loading = reviewsQuery.isPending && !reviewsQuery.data
   const current = cards[index]
+
+  const rateMutation = useMutation({
+    mutationFn: async (payload: { questionId: string; rating: FsrsRating }) => {
+      await api.post("/reviews", payload)
+    },
+    onSuccess: () => {
+      setRevealed(false)
+      setIndex((i) => i + 1)
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.workspaceSummary(true),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.workspaceSummary(false),
+      })
+    },
+  })
+
+  const submitting = rateMutation.isPending
 
   const rateCard = useCallback(
     async (rating: FsrsRating) => {
       if (!current || submitting) return
-      setSubmitting(true)
-      try {
-        await api.post("/reviews", {
-          questionId: current.question.id,
-          rating,
-        })
-        setRevealed(false)
-        setIndex((i) => i + 1)
-      } finally {
-        setSubmitting(false)
-      }
+      rateMutation.mutate({
+        questionId: current.question.id,
+        rating,
+      })
     },
-    [current, submitting]
+    [current, submitting, rateMutation]
   )
 
   useEffect(() => {

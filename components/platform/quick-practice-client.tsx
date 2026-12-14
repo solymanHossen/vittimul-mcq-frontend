@@ -1,45 +1,22 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import type { Exam, Subject, Topic, TopicMastery } from "@/types/domain"
 import { Button } from "@/components/ui/button"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
-import { PageHeader } from "@/components/ui/page-header"
 import { Input } from "@/components/ui/input"
-import { SearchInput } from "@/components/ui/search-input"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -116,7 +93,7 @@ export function QuickPracticeClient({
   const router = useRouter()
   const [search, setSearch] = useState(initialSearch)
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useResettablePage(debouncedSearch)
   const [chapterSearch, setChapterSearch] = useState("")
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(
     null
@@ -130,10 +107,6 @@ export function QuickPracticeClient({
   const [creating, setCreating] = useState(false)
   const [quickLaunchingId, setQuickLaunchingId] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState("")
-
-  useEffect(() => {
-    setPage(1)
-  }, [debouncedSearch])
 
   const curriculumQuery = useQuery({
     queryKey: queryKeys.curriculum.list({
