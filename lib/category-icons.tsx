@@ -66,6 +66,38 @@ export function CategoryBrandIcon({
   className?: string
   strokeWidth?: number
 }) {
-  const Icon = getCategoryIcon(iconKey)
-  return <Icon className={className} strokeWidth={strokeWidth} aria-hidden="true" />
+  const props = { className, strokeWidth, "aria-hidden": true as const }
+  switch (normalizeBrandIcon(iconKey)) {
+    case "landmark":
+      return <Landmark {...props} />
+    case "school":
+      return <School {...props} />
+    case "building-2":
+      return <Building2 {...props} />
+    case "award":
+      return <Award {...props} />
+    case "stethoscope":
+      return <Stethoscope {...props} />
+    case "cpu":
+      return <Cpu {...props} />
+    case "compass":
+      return <Compass {...props} />
+    case "briefcase":
+      return <BriefcaseBusiness {...props} />
+    case "book-open":
+      return <BookOpen {...props} />
+    case "flask":
+      return <FlaskConical {...props} />
+    case "scale":
+      return <Scale {...props} />
+    case "globe":
+      return <Globe {...props} />
+    case "shield":
+      return <Shield {...props} />
+    case "bookmark":
+      return <Bookmark {...props} />
+    case "graduation-cap":
+    default:
+      return <GraduationCap {...props} />
+  }
 }

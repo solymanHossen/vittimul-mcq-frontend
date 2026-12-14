@@ -18,6 +18,10 @@ export const env = createEnv({
     UPSTASH_REDIS_REST_URL: z.string().url().optional(),
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
     ENABLE_DEV_AUTH_HINTS: z.enum(["true", "false"]).optional(),
+    PAYMENT_WEBHOOK_SECRET: z.string().min(16).optional(),
+    MFS_BKASH_NUMBER: z.string().min(10).max(20).optional(),
+    MFS_NAGAD_NUMBER: z.string().min(10).max(20).optional(),
+    MFS_ROCKET_NUMBER: z.string().min(10).max(20).optional(),
   },
   client: {
     NEXT_PUBLIC_APP_URL: z

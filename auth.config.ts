@@ -28,6 +28,7 @@ export const protectedRoutes = [
   "/messages",
   "/leaderboard",
   "/analytics",
+  "/plans",
   "/profile",
   "/settings",
 ] as const

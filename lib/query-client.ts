@@ -85,9 +85,22 @@ export const queryKeys = {
   aiTutor: {
     all: ["ai-tutor"] as const,
   },
+  plans: {
+    all: ["plans"] as const,
+    catalog: ["plans", "catalog"] as const,
+    subscription: (params?: { page?: number; pageSize?: number }) =>
+      ["plans", "subscription", params ?? {}] as const,
+  },
   admin: {
     all: ["admin"] as const,
     users: (params: { q?: string; page?: number; pageSize?: number }) =>
       ["admin", "users", params] as const,
+    billingPlans: ["admin", "billing", "plans"] as const,
+    billingPayments: (params: {
+      status?: string
+      q?: string
+      page?: number
+      pageSize?: number
+    }) => ["admin", "billing", "payments", params] as const,
   },
 } as const

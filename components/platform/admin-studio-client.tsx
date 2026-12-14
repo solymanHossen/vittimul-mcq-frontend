@@ -76,10 +76,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { AdminBillingPanel } from "@/components/platform/admin-billing-panel"
 import {
   ArrowRight,
   BookOpen,
   ClipboardCheck,
+  CreditCard,
   LayoutDashboard,
   RefreshCw,
   Check,
@@ -152,6 +154,7 @@ type StudioTab =
   | "QUESTION_BANK"
   | "EXAMS"
   | "USERS"
+  | "BILLING"
   | "REPORTS"
   | "AUDIT"
 
@@ -178,6 +181,12 @@ const STUDIO_SECTIONS = [
   },
   { value: "EXAMS", slug: "exams", label: "Exams", icon: Timer },
   { value: "USERS", slug: "users", label: "Users", icon: Users },
+  {
+    value: "BILLING",
+    slug: "billing",
+    label: "Plans & Billing",
+    icon: CreditCard,
+  },
   { value: "REPORTS", slug: "reports", label: "Reports", icon: ClipboardCheck },
   {
     value: "AUDIT",
@@ -2353,6 +2362,10 @@ export function AdminStudioClient({
               ))}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="BILLING">
+          <AdminBillingPanel />
         </TabsContent>
       </Tabs>
 

@@ -1,8 +1,9 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import api from "@/lib/api"
+import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import type { AiTutorSession } from "@/types/domain"
 import { Button } from "@/components/ui/button"
@@ -18,7 +19,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Plus, Send } from "lucide-react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Crown, Plus, Send } from "lucide-react"
 
 const STARTER_PROMPTS = [
   {
@@ -43,7 +45,8 @@ const STARTER_PROMPTS = [
 interface AiTutorResponse {
   sessions: AiTutorSession[]
   usageCount: number
-  dailyLimit: number
+  dailyLimit: number | null
+  planName?: string
 }
 
 const EMPTY_SESSIONS: AiTutorSession[] = []
@@ -53,6 +56,7 @@ export function AiTutorClient() {
   const [activeSessionId, setActiveSessionId] = useState<string>("")
   const [prompt, setPrompt] = useState("")
   const [sending, setSending] = useState(false)
+  const [limitError, setLimitError] = useState<string | null>(null)
 
   const tutorQuery = useQuery({
     queryKey: queryKeys.aiTutor.all,
@@ -64,7 +68,10 @@ export function AiTutorClient() {
 
   const sessions = tutorQuery.data?.sessions ?? EMPTY_SESSIONS
   const usageCount = tutorQuery.data?.usageCount ?? 0
-  const dailyLimit = tutorQuery.data?.dailyLimit ?? 50
+  const dailyLimit =
+    tutorQuery.data && "dailyLimit" in tutorQuery.data
+      ? tutorQuery.data.dailyLimit
+      : 50
   const loading = tutorQuery.isPending && !tutorQuery.data
 
   const activeSession =
@@ -86,6 +93,7 @@ export function AiTutorClient() {
     const content = (text ?? prompt).trim()
     if (!content || sending) return
     setSending(true)
+    setLimitError(null)
     setPrompt("")
     try {
       const res = await api.post<{ session: AiTutorSession }>("/ai-tutor", {
@@ -106,11 +114,19 @@ export function AiTutorClient() {
           return {
             sessions: nextSessions,
             usageCount: (prev?.usageCount ?? 0) + 1,
-            dailyLimit: prev?.dailyLimit ?? 50,
+            dailyLimit: prev ? prev.dailyLimit : 50,
+            planName: prev?.planName,
           }
         }
       )
       setActiveSessionId(res.data.session.id)
+    } catch (err) {
+      setPrompt(content)
+      if (err instanceof ApiError) {
+        setLimitError(err.message)
+      } else {
+        setLimitError("Could not send message. Please try again.")
+      }
     } finally {
       setSending(false)
     }
@@ -132,7 +148,9 @@ export function AiTutorClient() {
         actions={
           <>
             <Badge variant="secondary">
-              {usageCount} / {dailyLimit} today
+              {dailyLimit === null
+                ? `${usageCount} today · Unlimited`
+                : `${usageCount} / ${dailyLimit} today`}
             </Badge>
             <Button
               type="button"
@@ -145,6 +163,18 @@ export function AiTutorClient() {
           </>
         }
       />
+      {limitError && (
+        <Alert variant="destructive">
+          <Crown />
+          <AlertTitle>AI Tutor Limit Reached</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>{limitError}</span>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/plans">Upgrade Plan</Link>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       <div className="grid min-w-0 gap-5 xl:grid-cols-12">
         <Card className="order-last min-w-0 border-border/50 xl:order-first xl:col-span-3">
           <CardHeader>

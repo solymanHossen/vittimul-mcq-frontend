@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
+import { planService } from "@/lib/server/plan-service"
 import { startAttemptSchema } from "@/lib/validators/platform"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
@@ -42,6 +43,11 @@ async function handleStartAttempt(request: NextRequest, context: RouteContext) {
       return apiValidationError(parsed.error)
     }
     challengeId = parsed.data.challengeId ?? null
+  }
+
+  const quota = await planService.assertDailyQuota(auth.user, "EXAM")
+  if (!quota.allowed) {
+    return apiError(quota.message, quota.status, quota.code)
   }
 
   const result = await hubDb.attempts.startForExam(

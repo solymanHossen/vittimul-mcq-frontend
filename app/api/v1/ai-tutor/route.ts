@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server"
 import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
+import { planService } from "@/lib/server/plan-service"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
@@ -27,8 +28,19 @@ async function handleGetSessions(request: NextRequest) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
   }
 
-  const result = await hubDb.aiTutor.listSessions(auth.user.id)
-  return apiSuccess(result, "AI Tutor sessions retrieved.")
+  const [result, entitlements] = await Promise.all([
+    hubDb.aiTutor.listSessions(auth.user.id),
+    planService.getUserEntitlements(auth.user),
+  ])
+  return apiSuccess(
+    {
+      ...result,
+      usageCount: entitlements.usage.aiTutorUsedToday,
+      dailyLimit: entitlements.entitlements.dailyAiTutorLimit,
+      planName: entitlements.plan.name,
+    },
+    "AI Tutor sessions retrieved."
+  )
 }
 
 async function handlePostMessage(request: NextRequest) {
@@ -45,6 +57,11 @@ async function handlePostMessage(request: NextRequest) {
   if (body.data.action === "NEW_SESSION") {
     const session = await hubDb.aiTutor.createSession(auth.user.id)
     return apiSuccess({ session }, "New AI Tutor session created.", 201)
+  }
+
+  const quota = await planService.assertDailyQuota(auth.user, "AI_TUTOR")
+  if (!quota.allowed) {
+    return apiError(quota.message, quota.status, quota.code)
   }
 
   const { sessionId, message } = body.data

@@ -33,6 +33,10 @@ const NAV_LINKS: NavLink[] = [
     label: "অনুশীলন",
     href: "/quick-practice",
   },
+  {
+    label: "প্ল্যান",
+    href: "/pricing",
+  },
 ]
 
 function subscribeScroll(callback: () => void) {

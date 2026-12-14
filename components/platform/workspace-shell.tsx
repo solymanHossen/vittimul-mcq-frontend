@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { isStaffRole } from "@/auth.config"
+import { isAdminRole, isStaffRole } from "@/auth.config"
 import { ThemeToggle } from "@/components/theme-provider"
 import { SignOutButton } from "@/components/sign-out-button"
 import { Button } from "@/components/ui/button"
@@ -76,6 +76,8 @@ import {
   FileQuestion,
   ClipboardCheck,
   ScrollText,
+  Crown,
+  CreditCard,
   type LucideIcon,
 } from "lucide-react"
 
@@ -97,6 +99,11 @@ interface ShellSummaryResponse {
   xp: number
   streakDays: number
   notifications: WorkspaceNotification[]
+  plan?: {
+    code: string
+    name: string
+    tier: "FREE" | "PRO" | "ULTIMATE"
+  }
 }
 
 const PAGE_TITLES: Record<string, string> = {
@@ -112,6 +119,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/messages": "Messages",
   "/leaderboard": "Leaderboard",
   "/analytics": "Analytics",
+  "/plans": "Plans & Billing",
   "/profile": "Profile",
   "/settings": "Settings",
   "/admin": "Admin Studio",
@@ -125,6 +133,7 @@ const ADMIN_SECTION_TITLES: Record<string, string> = {
   categories: "Categories",
   curriculum: "Curriculum",
   users: "People",
+  billing: "Plans & Billing",
   reports: "Moderation",
   audit: "Activity Log",
 }
@@ -395,6 +404,8 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   }
 
   const isStaff = isStaffRole(user.role)
+  const isAdmin = isAdminRole(user.role)
+  const activePlan = shellSummary?.plan
 
   const studentNavGroups: NavGroup[] = [
     {
@@ -418,10 +429,11 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
       ],
     },
     {
-      label: "Community",
+      label: "Community & Plans",
       items: [
         { href: "/community", label: "Community", icon: Users },
         { href: "/messages", label: "Messages", icon: MessageSquare },
+        { href: "/plans", label: "Plans & Billing", icon: Crown },
         ...(isStaff
           ? [{ href: "/admin", label: "Admin Studio", icon: Shield }]
           : []),
@@ -461,6 +473,15 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               icon: BookOpen,
             },
             { href: "/admin?tab=users", label: "People", icon: Users },
+            ...(isAdmin
+              ? [
+                  {
+                    href: "/admin?tab=billing",
+                    label: "Plans & Billing",
+                    icon: CreditCard,
+                  },
+                ]
+              : []),
             {
               href: "/admin?tab=reports",
               label: "Moderation",
@@ -735,6 +756,23 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
+
+            {/* Plan Pill */}
+            {!isAdminPage && activePlan && (
+              <Button
+                asChild
+                variant={activePlan.tier === "FREE" ? "outline" : "secondary"}
+                size="sm"
+                className="hidden h-9 rounded-full px-3 text-xs font-medium lg:inline-flex"
+              >
+                <Link href="/plans" title="Manage subscription plan">
+                  <Crown className="size-3.5 text-primary" aria-hidden="true" />
+                  <span>
+                    {activePlan.tier === "FREE" ? "Upgrade" : activePlan.tier}
+                  </span>
+                </Link>
+              </Button>
+            )}
 
             {/* XP Pill */}
             <Button

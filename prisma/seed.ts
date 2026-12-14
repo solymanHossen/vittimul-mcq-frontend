@@ -14,6 +14,10 @@ import {
   EXTENDED_EXAMS,
   seedExtendedPlatformData,
 } from "./seed-extended-data"
+import {
+  DEFAULT_PROMO_COUPONS,
+  DEFAULT_SUBSCRIPTION_PLANS,
+} from "../lib/server/plan-service"
 import type { TargetTrack, UserRole } from "../lib/generated/prisma/client"
 
 const PEER_SEEDS: Array<{
@@ -1579,8 +1583,169 @@ async function main() {
     categoryIdByCode,
   })
 
+  // 16. Subscription Plans, Promo Coupons & Realistic Demo Billing Orders
+  const seededPlansByCode = new Map<string, string>()
+  for (const planDef of DEFAULT_SUBSCRIPTION_PLANS) {
+    const row = await prisma.subscriptionPlan.upsert({
+      where: { code: planDef.code },
+      update: {
+        name: planDef.name,
+        tagline: planDef.tagline,
+        description: planDef.description,
+        tier: planDef.tier,
+        badgeText: planDef.badgeText,
+        accentColor: planDef.accentColor,
+        monthlyPricePaisa: planDef.monthlyPricePaisa,
+        quarterlyPricePaisa: planDef.quarterlyPricePaisa,
+        yearlyPricePaisa: planDef.yearlyPricePaisa,
+        lifetimePricePaisa: planDef.lifetimePricePaisa,
+        dailyExamLimit: planDef.dailyExamLimit,
+        dailyAiTutorLimit: planDef.dailyAiTutorLimit,
+        maxFriendChallengesPerDay: planDef.maxFriendChallengesPerDay,
+        canAccessPremiumQuestionBank: planDef.canAccessPremiumQuestionBank,
+        canAccessLiveModelTests: planDef.canAccessLiveModelTests,
+        canAccessDetailedAnalytics: planDef.canAccessDetailedAnalytics,
+        canAccessCustomDrills: planDef.canAccessCustomDrills,
+        canAccessPrioritySupport: planDef.canAccessPrioritySupport,
+        adFree: planDef.adFree,
+        features: planDef.features,
+        sortOrder: planDef.sortOrder,
+        isPopular: planDef.isPopular,
+        isActive: planDef.isActive,
+      },
+      create: {
+        code: planDef.code,
+        slug: planDef.slug,
+        name: planDef.name,
+        tagline: planDef.tagline,
+        description: planDef.description,
+        tier: planDef.tier,
+        badgeText: planDef.badgeText,
+        accentColor: planDef.accentColor,
+        monthlyPricePaisa: planDef.monthlyPricePaisa,
+        quarterlyPricePaisa: planDef.quarterlyPricePaisa,
+        yearlyPricePaisa: planDef.yearlyPricePaisa,
+        lifetimePricePaisa: planDef.lifetimePricePaisa,
+        dailyExamLimit: planDef.dailyExamLimit,
+        dailyAiTutorLimit: planDef.dailyAiTutorLimit,
+        maxFriendChallengesPerDay: planDef.maxFriendChallengesPerDay,
+        canAccessPremiumQuestionBank: planDef.canAccessPremiumQuestionBank,
+        canAccessLiveModelTests: planDef.canAccessLiveModelTests,
+        canAccessDetailedAnalytics: planDef.canAccessDetailedAnalytics,
+        canAccessCustomDrills: planDef.canAccessCustomDrills,
+        canAccessPrioritySupport: planDef.canAccessPrioritySupport,
+        adFree: planDef.adFree,
+        features: planDef.features,
+        sortOrder: planDef.sortOrder,
+        isPopular: planDef.isPopular,
+        isActive: planDef.isActive,
+      },
+    })
+    seededPlansByCode.set(planDef.code, row.id)
+  }
+
+  for (const couponDef of DEFAULT_PROMO_COUPONS) {
+    await prisma.promoCoupon.upsert({
+      where: { code: couponDef.code },
+      update: {
+        title: couponDef.title,
+        discountType: couponDef.discountType,
+        discountValue: couponDef.discountValue,
+        minOrderPaisa: couponDef.minOrderPaisa,
+        maxDiscountPaisa: couponDef.maxDiscountPaisa,
+        maxRedemptions: couponDef.maxRedemptions,
+        maxPerUser: couponDef.maxPerUser,
+        isActive: couponDef.isActive,
+      },
+      create: {
+        code: couponDef.code,
+        title: couponDef.title,
+        discountType: couponDef.discountType,
+        discountValue: couponDef.discountValue,
+        minOrderPaisa: couponDef.minOrderPaisa,
+        maxDiscountPaisa: couponDef.maxDiscountPaisa,
+        applicablePlanCodes: couponDef.applicablePlanCodes ?? undefined,
+        maxRedemptions: couponDef.maxRedemptions,
+        maxPerUser: couponDef.maxPerUser,
+        expiresAt: couponDef.expiresInDays
+          ? new Date(Date.now() + couponDef.expiresInDays * 86_400_000)
+          : null,
+        isActive: couponDef.isActive,
+        createdById: admin.id,
+      },
+    })
+  }
+
+  const proPlanId = seededPlansByCode.get("PRO")
+  const ultimatePlanId = seededPlansByCode.get("ULTIMATE")
+  const peerBaizidId = peerUsers.get("baizid@vittimul.com")
+  const peerSouravId = peerUsers.get("sourav@vittimul.com")
+
+  if (proPlanId && peerBaizidId) {
+    const paidOrder = await prisma.paymentOrder.upsert({
+      where: { invoiceNumber: "VTM-202612-SEEDPRO1" },
+      update: {},
+      create: {
+        invoiceNumber: "VTM-202612-SEEDPRO1",
+        userId: peerBaizidId,
+        planId: proPlanId,
+        billingCycle: "YEARLY",
+        paymentMethod: "BKASH",
+        status: "PAID",
+        subtotalPaisa: 249900,
+        discountPaisa: 0,
+        finalAmountPaisa: 249900,
+        currency: "BDT",
+        senderNumber: "01700000101",
+        transactionId: "BKS9SEEDPRO01",
+        paymentNote: "Seeded annual Pro subscription",
+        reviewedById: admin.id,
+        reviewedAt: new Date(Date.now() - 5 * 86_400_000),
+        paidAt: new Date(Date.now() - 5 * 86_400_000),
+      },
+    })
+
+    await prisma.userSubscription.upsert({
+      where: { sourceOrderId: paidOrder.id },
+      update: {},
+      create: {
+        userId: peerBaizidId,
+        planId: proPlanId,
+        status: "ACTIVE",
+        billingCycle: "YEARLY",
+        startedAt: new Date(Date.now() - 5 * 86_400_000),
+        currentPeriodStart: new Date(Date.now() - 5 * 86_400_000),
+        currentPeriodEnd: new Date(Date.now() + 360 * 86_400_000),
+        sourceOrderId: paidOrder.id,
+        grantedById: admin.id,
+      },
+    })
+  }
+
+  if (ultimatePlanId && peerSouravId) {
+    await prisma.paymentOrder.upsert({
+      where: { invoiceNumber: "VTM-202612-SEEDREV1" },
+      update: {},
+      create: {
+        invoiceNumber: "VTM-202612-SEEDREV1",
+        userId: peerSouravId,
+        planId: ultimatePlanId,
+        billingCycle: "MONTHLY",
+        paymentMethod: "NAGAD",
+        status: "UNDER_REVIEW",
+        subtotalPaisa: 59900,
+        discountPaisa: 0,
+        finalAmountPaisa: 59900,
+        currency: "BDT",
+        senderNumber: "01700000102",
+        transactionId: "NGD9SEEDREV02",
+        paymentNote: "Pending Nagad verification demo order",
+      },
+    })
+  }
+
   console.log(
-    `Seeded complete Vittimul MCQ MySQL database (${allQuestionsToSeed.length} real questions across 8 subjects & 16 chapters, ${extraExams.length} exams, RBAC staff accounts, ranked leaderboards, topic mastery, study chats, notifications, community, reels, AI tutor & audit logs).`
+    `Seeded complete Vittimul MCQ MySQL database (${allQuestionsToSeed.length} real questions across 8 subjects & 16 chapters, ${extraExams.length} exams, 3 subscription plans, 3 promo coupons, RBAC staff accounts, ranked leaderboards, topic mastery, study chats, notifications, community, reels, AI tutor & audit logs).`
   )
 }
 

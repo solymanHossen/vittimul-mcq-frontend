@@ -3,7 +3,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb"
 import { PrismaClient } from "@/lib/generated/prisma/client"
 import { env } from "@/lib/env"
 
-const PRISMA_CLIENT_REVISION = "v7_category_brand_color_icon"
+const PRISMA_CLIENT_REVISION = "v8_subscription_billing_plans"
 
 const globalForPrisma = globalThis as unknown as {
   __vittimulPrisma?: PrismaClient
@@ -66,7 +66,12 @@ function isFreshClient(client: PrismaClient | undefined): boolean {
       c.battleMatch &&
       c.aiTutorSession &&
       c.communityPost &&
-      c.chatThread
+      c.chatThread &&
+      c.subscriptionPlan &&
+      c.promoCoupon &&
+      c.userSubscription &&
+      c.paymentOrder &&
+      c.paymentWebhookEvent
   )
 }
 
