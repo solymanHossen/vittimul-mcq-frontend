@@ -35,7 +35,10 @@ import {
   ArrowRight,
   ArrowUpRight,
   Award,
+  Crosshair,
+  Flame,
   GraduationCap,
+  Layers,
   Search,
   Radio,
   RotateCcw,
@@ -657,36 +660,85 @@ export function DashboardHubClient() {
 
       <section
         aria-label="Study modes"
-        className="grid grid-cols-1 gap-3 sm:gap-5 xl:grid-cols-3"
+        className="grid grid-cols-1 gap-3.5 sm:gap-4 xl:grid-cols-3"
       >
-        <Button
-          variant="outline"
-          size="lg"
-          className="w-full"
+        <button
+          type="button"
           disabled={creatingMode !== null}
           onClick={() => void launchCustomDrill("FIX_IT_CUSTOM")}
+          className="group relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.055] p-4 text-left shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.12] hover:shadow-lg active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 sm:px-5 sm:py-4.5"
         >
-          {creatingMode === "FIX_IT_CUSTOM"
-            ? "Building..."
-            : "Launch Fix-It Drill"}
-          <ArrowRight data-icon="inline-end" />
-        </Button>
-        <Button
-          variant="outline"
-          size="lg"
-          className="w-full"
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:bg-primary group-hover:text-primary-foreground">
+              <Crosshair
+                className="size-5"
+                strokeWidth={1.85}
+                aria-hidden="true"
+              />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-semibold tracking-tight text-foreground">
+                {creatingMode === "FIX_IT_CUSTOM"
+                  ? "Building drill..."
+                  : "Fix-It Drill"}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                Weakest topics · 6 Qs
+              </p>
+            </div>
+          </div>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary/80 text-muted-foreground transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-0.5 group-hover:bg-primary group-hover:text-primary-foreground">
+            <ArrowRight className="size-4" strokeWidth={1.9} aria-hidden="true" />
+          </span>
+        </button>
+
+        <button
+          type="button"
           disabled={creatingMode !== null}
           onClick={() => void launchCustomDrill("MICRO_DRILL")}
+          className="group relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-warning/[0.06] p-4 text-left shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-warning/[0.13] hover:shadow-lg active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 sm:px-5 sm:py-4.5"
         >
-          {creatingMode === "MICRO_DRILL" ? "Building..." : "Start Micro-Drill"}
-          <ArrowRight data-icon="inline-end" />
-        </Button>
-        <Button asChild variant="outline" size="lg" className="w-full">
-          <Link href="/practice">
-            Open Review Deck
-            <ArrowRight data-icon="inline-end" />
-          </Link>
-        </Button>
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-warning-subtle text-warning transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110">
+              <Flame className="size-5" strokeWidth={1.85} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-semibold tracking-tight text-foreground">
+                {creatingMode === "MICRO_DRILL"
+                  ? "Building sprint..."
+                  : "Micro-Drill"}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                5-min rapid sprint
+              </p>
+            </div>
+          </div>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary/80 text-muted-foreground transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-0.5 group-hover:bg-primary group-hover:text-primary-foreground">
+            <ArrowRight className="size-4" strokeWidth={1.9} aria-hidden="true" />
+          </span>
+        </button>
+
+        <Link
+          href="/practice"
+          className="group relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-success/[0.06] p-4 text-left shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-success/[0.13] hover:shadow-lg active:scale-[0.98] sm:px-5 sm:py-4.5"
+        >
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-success-subtle text-success transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110">
+              <Layers className="size-5" strokeWidth={1.85} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-semibold tracking-tight text-foreground">
+                Review Deck
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {dueCount > 0 ? `${dueCount} due today` : "Spaced revision"}
+              </p>
+            </div>
+          </div>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary/80 text-muted-foreground transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-0.5 group-hover:bg-primary group-hover:text-primary-foreground">
+            <ArrowRight className="size-4" strokeWidth={1.9} aria-hidden="true" />
+          </span>
+        </Link>
       </section>
 
       {/* Exams */}
