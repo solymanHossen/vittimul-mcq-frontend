@@ -642,182 +642,222 @@ export function ExamRoomClient({
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-5 pb-10">
-      {/* Clean Exam Title Header (scrolls naturally, never blocks questions) */}
-      <header className="flex flex-col gap-2 px-1">
-        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground sm:text-sm">
-          {examCategory && (
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
-              style={{
-                backgroundColor: `${examCategory.brandColor}16`,
-                color: examCategory.brandColor,
-              }}
-            >
-              <CategoryBrandIcon
-                iconKey={examCategory.brandIcon}
-                className="size-3.5"
-              />
-              {examCategory.name}
-            </span>
-          )}
-          <span className="tabular-nums">
-            {questions.length} Questions · +
-            {formatCentiMarks(marksPerCorrectCenti)} / -
-            {formatCentiMarks(negativeMarkCenti)}
-          </span>
-        </div>
-        <h1 className="text-xl leading-snug font-semibold tracking-tight wrap-anywhere text-foreground sm:text-2xl">
-          {examTitle}
-        </h1>
-      </header>
-
-      {/* Razor-Slim Sticky Action Bar (Mobile & Desktop Responsive) */}
-      <div className="sticky top-[4.25rem] z-20 flex items-center justify-between gap-3 rounded-full bg-card/95 px-3 py-2 shadow-md backdrop-blur-md sm:px-4">
-        <span
-          aria-label="Remaining time"
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold tabular-nums sm:text-base ${
-            remainingSec <= 60
-              ? "bg-destructive/12 text-destructive"
-              : "bg-secondary/80 text-foreground"
-          }`}
-        >
-          <Timer className="size-4 shrink-0" />
-          {mins}:{secs}
-        </span>
-
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <Progress
-            value={answeredCount}
-            max={Math.max(1, questions.length)}
-            label="Exam progress"
-            className="flex-1"
-          />
-          <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
-            {answeredCount}/{questions.length}
-          </span>
-        </div>
-
-        <Button
-          type="button"
-          size="sm"
-          className="h-9 shrink-0 rounded-full px-4 text-sm font-medium shadow-xs sm:px-5"
-          onClick={handleRequestSubmit}
-          disabled={submitting}
-        >
-          <Send className="size-3.5" />
-          {submitting ? "Submitting..." : "Submit"}
-        </Button>
+    <div
+      data-fullscreen={isFullscreen ? "true" : "false"}
+      className={
+        isFullscreen
+          ? "fixed inset-0 z-50 overflow-y-auto bg-background px-4 pt-6 pb-28 sm:px-6"
+          : "pb-24"
+      }
+    >
+      {/* Whisper-thin progress indicator (never looks like a second navbar) */}
+      <div
+        aria-hidden="true"
+        className={
+          isFullscreen
+            ? "fixed inset-x-0 top-0 z-50 h-1 bg-secondary/70"
+            : "sticky top-16 z-20 -mx-4 mb-5 h-1 bg-secondary/70 sm:-mx-6 lg:-mx-8"
+        }
+      >
+        <div
+          className="h-full bg-primary transition-[width] duration-300 ease-out"
+          style={{ width: `${progressPct}%` }}
+        />
       </div>
 
-      {error && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-5">
+        {/* Clean Editorial Exam Paper Header (scrolls naturally) */}
+        <header className="flex items-start justify-between gap-4 px-1">
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground sm:text-sm">
+              {examCategory && (
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+                  style={{
+                    backgroundColor: `${examCategory.brandColor}16`,
+                    color: examCategory.brandColor,
+                  }}
+                >
+                  <CategoryBrandIcon
+                    iconKey={examCategory.brandIcon}
+                    className="size-3.5"
+                  />
+                  {examCategory.name}
+                </span>
+              )}
+              <span className="tabular-nums">
+                {questions.length} Questions · +
+                {formatCentiMarks(marksPerCorrectCenti)} / -
+                {formatCentiMarks(negativeMarkCenti)}
+              </span>
+            </div>
+            <h1 className="text-xl leading-snug font-semibold tracking-tight wrap-anywhere text-foreground sm:text-2xl">
+              {examTitle}
+            </h1>
+          </div>
 
-      {/* Pure Centered Vertical Question List */}
-      <div className="flex flex-col gap-4">
-        {questions.map((q, idx) => {
-          const isAnswered = q.selectedOptionKey !== null
-          return (
-            <article
-              key={q.questionId}
-              id={`exam-question-${idx}`}
-              onClick={() => setActiveIdx(idx)}
-              className="scroll-mt-36 rounded-3xl bg-card p-5 shadow-sm transition-shadow sm:p-7"
-            >
-              <div className="mb-3.5 flex items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2.5 text-xs font-semibold tabular-nums transition-colors ${
-                      isAnswered
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-primary/12 text-primary"
-                    }`}
-                  >
-                    {String(idx + 1).padStart(2, "0")}
-                  </span>
-                  {q.examSourceNames[0] && (
-                    <span className="rounded-full bg-secondary/75 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                      {q.examSourceNames[0]}
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            title={isFullscreen ? "Exit Fullscreen" : "Fullscreen Mode"}
+            aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen Mode"}
+            aria-pressed={isFullscreen}
+            onClick={() => void toggleFullscreen()}
+            className="size-10 shrink-0 rounded-full bg-card text-muted-foreground shadow-sm transition-all hover:bg-card hover:text-foreground hover:shadow-md"
+          >
+            {isFullscreen ? (
+              <Minimize2 className="size-4.5" />
+            ) : (
+              <Maximize2 className="size-4.5" />
+            )}
+          </Button>
+        </header>
+
+        {error && (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        {/* Pure Centered Vertical Question List */}
+        <div className="flex flex-col gap-4">
+          {questions.map((q, idx) => {
+            const isAnswered = q.selectedOptionKey !== null
+            return (
+              <article
+                key={q.questionId}
+                id={`exam-question-${idx}`}
+                onClick={() => setActiveIdx(idx)}
+                className="scroll-mt-24 rounded-3xl bg-card p-5 shadow-sm transition-shadow sm:p-7"
+              >
+                <div className="mb-3.5 flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2.5 text-xs font-semibold tabular-nums transition-colors ${
+                        isAnswered
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-primary/12 text-primary"
+                      }`}
+                    >
+                      {String(idx + 1).padStart(2, "0")}
                     </span>
+                    {q.examSourceNames[0] && (
+                      <span className="rounded-full bg-secondary/75 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                        {q.examSourceNames[0]}
+                      </span>
+                    )}
+                  </div>
+
+                  {isAnswered && (
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        clearSelectionForQuestion(idx)
+                      }}
+                    >
+                      <RotateCcw className="size-3" />
+                      Clear
+                    </button>
                   )}
                 </div>
 
-                {isAnswered && (
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      clearSelectionForQuestion(idx)
-                    }}
-                  >
-                    <RotateCcw className="size-3" />
-                    Clear
-                  </button>
-                )}
-              </div>
+                <h2 className="study-copy mb-5 text-lg leading-relaxed font-medium text-foreground sm:text-[20px]">
+                  {q.statement}
+                </h2>
 
-              <h2 className="study-copy mb-5 text-lg leading-relaxed font-medium text-foreground sm:text-[20px]">
-                {q.statement}
-              </h2>
-
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
-                {q.optionOrder.map((opt) => {
-                  const selected = q.selectedOptionKey === opt.optionKey
-                  return (
-                    <button
-                      key={opt.optionKey}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        selectOptionForQuestion(idx, opt.optionKey)
-                      }}
-                      aria-pressed={selected}
-                      className={`flex min-h-13 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-[15px] transition-all duration-150 active:scale-[0.98] sm:text-base ${
-                        selected
-                          ? "bg-primary/12 font-semibold text-foreground ring-2 ring-primary"
-                          : "bg-secondary/55 font-normal text-foreground hover:bg-secondary"
-                      }`}
-                    >
-                      <span
-                        className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors ${
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+                  {q.optionOrder.map((opt) => {
+                    const selected = q.selectedOptionKey === opt.optionKey
+                    return (
+                      <button
+                        key={opt.optionKey}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          selectOptionForQuestion(idx, opt.optionKey)
+                        }}
+                        aria-pressed={selected}
+                        className={`flex min-h-13 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-[15px] transition-all duration-150 active:scale-[0.98] sm:text-base ${
                           selected
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-card text-foreground shadow-xs"
+                            ? "bg-primary/12 font-semibold text-foreground ring-2 ring-primary"
+                            : "bg-secondary/55 font-normal text-foreground hover:bg-secondary"
                         }`}
                       >
-                        {opt.optionKey}
-                      </span>
-                      <span className="study-copy flex-1 leading-snug">
-                        {opt.label}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </article>
-          )
-        })}
+                        <span
+                          className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors ${
+                            selected
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-card text-foreground shadow-xs"
+                          }`}
+                        >
+                          {opt.optionKey}
+                        </span>
+                        <span className="study-copy flex-1 leading-snug">
+                          {opt.label}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </article>
+            )
+          })}
+        </div>
       </div>
 
-      {/* Clean Bottom Submit Bar */}
-      <div className="flex flex-col items-center justify-between gap-4 rounded-3xl bg-card p-5 shadow-sm sm:flex-row sm:px-7">
-        <p className="text-sm font-medium text-muted-foreground tabular-nums sm:text-base">
-          {answeredCount} of {questions.length} answered ({progressPct}%)
-        </p>
-        <Button
-          type="button"
-          size="lg"
-          className="h-11 w-full rounded-full px-7 text-[15px] font-medium shadow-xs sm:w-auto"
-          onClick={handleRequestSubmit}
-          disabled={submitting}
-        >
-          <Send className="size-4" />
-          {submitting ? "Submitting..." : "Submit Exam"}
-        </Button>
+      {/* Minimal Floating Bottom Focus Dock (Thumb-Friendly, Zero Top-Menu Clutter) */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4 sm:bottom-6">
+        <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-card/95 p-1.5 pl-3.5 shadow-xl ring-1 ring-border/50 backdrop-blur-xl sm:gap-2.5 sm:pl-4">
+          <span
+            aria-label="Remaining time"
+            className={`inline-flex items-center gap-1.5 text-sm font-semibold tabular-nums sm:text-base ${
+              remainingSec <= 60 ? "text-destructive" : "text-foreground"
+            }`}
+          >
+            <Timer className="size-4 shrink-0 text-primary" />
+            {mins}:{secs}
+          </span>
+
+          <span
+            aria-hidden="true"
+            className="h-4 w-px bg-border/80"
+          />
+
+          <span className="text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
+            {answeredCount}/{questions.length}
+          </span>
+
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+            aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+            aria-pressed={isFullscreen}
+            onClick={() => void toggleFullscreen()}
+            className="size-9 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+          >
+            {isFullscreen ? (
+              <Minimize2 className="size-4" />
+            ) : (
+              <Maximize2 className="size-4" />
+            )}
+          </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            className="h-9 rounded-full px-4 text-sm font-medium shadow-xs sm:px-5"
+            onClick={handleRequestSubmit}
+            disabled={submitting}
+          >
+            <Send className="size-3.5" />
+            {submitting ? "Submitting..." : "Submit"}
+          </Button>
+        </div>
       </div>
 
       {/* Unanswered Questions Confirmation Dialog */}
