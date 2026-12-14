@@ -198,21 +198,21 @@ export function StudyMaterialsClient() {
             return (
               <div
                 key={topic.id}
-                className="group flex min-w-0 flex-col justify-between gap-5 rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.04] p-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.09] hover:shadow-lg"
+                className="group flex min-w-0 flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.04] p-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.09] hover:shadow-lg sm:p-7"
               >
                 <div className="flex flex-col gap-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3.5">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-sm font-semibold text-primary tabular-nums transition-transform duration-300 group-hover:scale-105">
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-base font-semibold text-primary tabular-nums transition-transform duration-300 group-hover:scale-105">
                         {String(topic.order || idx + 1).padStart(2, "0")}
                       </span>
-                      <h2 className="text-lg leading-snug font-semibold tracking-tight text-foreground sm:text-xl">
+                      <h2 className="text-xl leading-snug font-semibold tracking-tight text-foreground sm:text-[22px]">
                         {topic.name}
                       </h2>
                     </div>
                     <span
                       className={cn(
-                        "shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums",
+                        "shrink-0 rounded-full px-3 py-1 text-sm font-semibold tabular-nums",
                         mastery > 0
                           ? "bg-primary/12 text-primary"
                           : "bg-secondary/80 text-muted-foreground"
@@ -223,7 +223,7 @@ export function StudyMaterialsClient() {
                   </div>
 
                   {topic.description && (
-                    <p className="study-copy text-[15px] text-foreground/80">
+                    <p className="study-copy text-base text-foreground/80">
                       {topic.description}
                     </p>
                   )}
@@ -234,8 +234,8 @@ export function StudyMaterialsClient() {
                   />
 
                   {prereqs.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <GitBranch className="size-3.5 shrink-0 text-primary" />
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                      <GitBranch className="size-4 shrink-0 text-primary" />
                       {prereqs.map((name) => (
                         <span
                           key={name}
@@ -248,20 +248,20 @@ export function StudyMaterialsClient() {
                   )}
 
                   {topicVideos.length > 0 && (
-                    <div className="flex flex-col gap-1.5 rounded-2xl bg-secondary/50 p-3.5">
+                    <div className="flex flex-col gap-2 rounded-2xl bg-secondary/50 p-4">
                       {topicVideos.map((vid) => (
                         <div
                           key={vid.id}
-                          className="flex items-center justify-between gap-3 text-sm"
+                          className="flex items-center justify-between gap-3 text-[15px]"
                         >
                           <span className="flex min-w-0 items-center gap-2.5 font-medium text-foreground">
                             <PlayCircle
-                              className="size-4 shrink-0 text-primary"
+                              className="size-4.5 shrink-0 text-primary"
                               strokeWidth={1.85}
                             />
                             <span className="truncate">{vid.title}</span>
                           </span>
-                          <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+                          <span className="shrink-0 text-sm font-medium text-muted-foreground tabular-nums">
                             {Math.round(vid.durationSec / 60)}m
                           </span>
                         </div>
@@ -273,7 +273,7 @@ export function StudyMaterialsClient() {
                 <div>
                   <Button
                     type="button"
-                    className="h-11 w-full rounded-full text-sm font-medium shadow-xs sm:w-auto sm:px-6"
+                    className="h-11 w-full rounded-full text-[15px] font-medium shadow-xs sm:w-auto sm:px-6"
                     disabled={launchingId !== null}
                     onClick={() => void handlePracticeTopic(topic)}
                   >
@@ -310,10 +310,10 @@ export function StudyMaterialsClient() {
                   key={cg.id}
                   className="rounded-2xl bg-secondary/45 p-5 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:bg-secondary/65 hover:shadow-sm"
                 >
-                  <p className="text-[17px] leading-snug font-semibold text-foreground sm:text-lg">
+                  <p className="text-lg leading-snug font-semibold text-foreground sm:text-[19px]">
                     {cg.title}
                   </p>
-                  <p className="study-copy mt-2 text-[15px] text-foreground/80">
+                  <p className="study-copy mt-2 text-base text-foreground/80">
                     {cg.comparisonNote}
                   </p>
                 </div>
@@ -375,23 +375,23 @@ export function StudyMaterialsClient() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {subjects.map((subject) => (
             <button
               key={subject.id}
               type="button"
               onClick={() => setSelectedSubjectId(subject.id)}
-              className="group flex flex-col justify-between gap-5 rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.045] p-5 text-left shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.1] hover:shadow-lg active:scale-[0.98]"
+              className="group flex flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 text-left shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.1] hover:shadow-lg active:scale-[0.98]"
             >
-              <div className="flex flex-col gap-3.5">
+              <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex size-10 items-center justify-center rounded-xl bg-primary/12 text-primary transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:bg-primary group-hover:text-primary-foreground">
-                    <BookOpen className="size-5" strokeWidth={1.85} />
+                  <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:bg-primary group-hover:text-primary-foreground">
+                    <BookOpen className="size-5.5" strokeWidth={1.85} />
                   </span>
                   {subject.videoCount > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-secondary/80 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/80 px-3 py-1 text-sm font-medium text-muted-foreground">
                       <PlayCircle
-                        className="size-3.5 text-primary"
+                        className="size-4 text-primary"
                         strokeWidth={1.9}
                       />
                       {subject.videoCount}
@@ -400,22 +400,22 @@ export function StudyMaterialsClient() {
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <h2 className="text-lg leading-snug font-semibold tracking-tight text-foreground">
+                  <h2 className="text-xl leading-snug font-semibold tracking-tight text-foreground">
                     {subject.name}
                   </h2>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-[15px] text-muted-foreground">
                     {subject.topics.length}{" "}
                     {subject.topics.length === 1 ? "Topic" : "Topics"}
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2.5">
                 <Progress
                   value={subject.avgMastery}
                   label={`${subject.name} progress`}
                 />
-                <div className="flex items-center justify-between text-xs font-semibold tabular-nums">
+                <div className="flex items-center justify-between text-sm font-semibold tabular-nums">
                   <span
                     className={
                       subject.avgMastery > 0
@@ -426,7 +426,7 @@ export function StudyMaterialsClient() {
                     {subject.avgMastery}%
                   </span>
                   <ArrowRight
-                    className="size-4 text-muted-foreground/70 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-1 group-hover:text-primary"
+                    className="size-4.5 text-muted-foreground/70 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-1 group-hover:text-primary"
                     strokeWidth={1.9}
                     aria-hidden="true"
                   />
