@@ -534,7 +534,16 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
       />
 
       <SidebarInset className="min-w-0 bg-background">
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 sm:px-6">
+        <header
+          className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 transition-colors sm:px-6"
+          style={
+            !isAdminPage && activeCategory
+              ? {
+                  borderBottomColor: `${normalizeHexColor(activeCategory.brandColor, DEFAULT_BRAND_COLOR)}45`,
+                }
+              : undefined
+          }
+        >
           <div className="flex min-w-0 items-center gap-2">
             <SidebarTrigger
               className="-ml-1 size-9 rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground"

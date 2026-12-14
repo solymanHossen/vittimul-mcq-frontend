@@ -42,6 +42,7 @@ import {
   Trophy,
   ChevronRight,
   Clock,
+  X,
 } from "lucide-react"
 
 interface AttemptSummary {
@@ -341,11 +342,11 @@ export function DashboardHubClient() {
     <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
       <h1 className="sr-only">Dashboard</h1>
       {activeCategory && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-linear-to-r from-accent/45 via-card to-card px-4 py-3 shadow-xs">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3.5">
             <span
               aria-hidden="true"
-              className="flex size-9 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
+              className="flex size-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-xs"
               style={{
                 backgroundColor: normalizeHexColor(
                   activeCategory.brandColor,
@@ -355,15 +356,15 @@ export function DashboardHubClient() {
             >
               <CategoryBrandIcon
                 iconKey={activeCategory.brandIcon}
-                className="size-4.5"
+                className="size-5"
               />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground">
-                {activeCategory.name} Workspace
-              </p>
+              <h2 className="truncate text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                {activeCategory.name}
+              </h2>
               {activeCategory.description && (
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="truncate text-sm text-muted-foreground">
                   {activeCategory.description}
                 </p>
               )}
@@ -371,12 +372,13 @@ export function DashboardHubClient() {
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
-            className="h-8 rounded-full px-3 text-xs"
+            className="h-9 gap-1.5 rounded-full px-3.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
             onClick={() => setSelectedTrack("ALL")}
           >
-            Show All Categories
+            <X className="size-3.5" aria-hidden="true" />
+            All Categories
           </Button>
         </div>
       )}
