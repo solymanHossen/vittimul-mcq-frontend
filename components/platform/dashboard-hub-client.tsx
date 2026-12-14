@@ -34,11 +34,15 @@ import {
 import {
   ArrowRight,
   ArrowUpRight,
+  Award,
+  GraduationCap,
   Search,
   Radio,
+  RotateCcw,
+  Target,
+  TrendingUp,
   Zap,
   Database,
-  Bot,
   Trophy,
   ChevronRight,
   Clock,
@@ -321,25 +325,42 @@ export function DashboardHubClient() {
       href: "/ai-tutor",
       label: "AI Tutor",
       meta: null,
-      icon: Bot,
+      icon: GraduationCap,
       highlight: false,
     },
   ]
 
   const performanceMetrics = [
-    { label: "Total Points", value: displayXp.toLocaleString() },
-    { label: "Accuracy", value: `${displayAccuracy}%` },
+    {
+      label: "Total Points",
+      value: displayXp.toLocaleString(),
+      href: "/leaderboard",
+      icon: TrendingUp,
+    },
+    {
+      label: "Accuracy",
+      value: `${displayAccuracy}%`,
+      href: "/analytics",
+      icon: Target,
+    },
     {
       label: "Best Score",
       value:
         metrics.totalAttempts > 0 ? formatCentiMarks(metrics.bestScore) : "—",
       unit: metrics.totalAttempts > 0 ? "pts" : undefined,
+      href: "/exams",
+      icon: Award,
     },
-    { label: "Due Reviews", value: dueCount.toLocaleString() },
+    {
+      label: "Due Reviews",
+      value: dueCount.toLocaleString(),
+      href: "/practice",
+      icon: RotateCcw,
+    },
   ]
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
+    <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
       <h1 className="sr-only">Dashboard</h1>
       {activeCategory && (
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -384,59 +405,92 @@ export function DashboardHubClient() {
       )}
       <section
         aria-label="Performance metrics"
-        className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4"
+        className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
       >
-        {performanceMetrics.map(({ label, value, unit }) => (
-          <Card
+        {performanceMetrics.map(({ label, value, unit, href, icon: Icon }) => (
+          <Link
             key={label}
-            className="min-w-0 gap-4 border-border/50 py-6 sm:py-8"
+            href={href}
+            className="group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl border border-border/65 bg-linear-to-br from-card via-card to-primary/[0.045] p-4 shadow-xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:border-primary/35 hover:to-primary/[0.1] hover:shadow-md active:scale-[0.98] sm:p-5"
           >
-            <CardHeader className="px-5 sm:px-7">
-              <h2 className="text-sm font-medium text-muted-foreground sm:text-base">
+            <div className="relative flex items-center justify-between gap-2">
+              <h2 className="truncate text-sm font-medium text-muted-foreground">
                 {label}
               </h2>
-            </CardHeader>
-            <CardContent className="flex flex-wrap items-baseline gap-2 px-5 sm:px-7">
-              <p className="text-4xl font-medium tracking-tight wrap-anywhere tabular-nums sm:text-5xl 2xl:text-6xl">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-secondary/80 text-muted-foreground transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:bg-primary/14 group-hover:text-primary">
+                <Icon
+                  className="size-4"
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+              </span>
+            </div>
+            <div className="relative flex flex-wrap items-baseline gap-1.5">
+              <p className="text-3xl font-semibold tracking-tight wrap-anywhere text-foreground tabular-nums sm:text-4xl">
                 {value}
               </p>
               {unit && (
-                <span className="text-base text-muted-foreground sm:text-lg">
+                <span className="text-sm font-medium text-muted-foreground">
                   {unit}
                 </span>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </Link>
         ))}
       </section>
 
       <section
         aria-label="Quick launch modules"
-        className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4"
+        className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
       >
         {quickActions.map(({ href, label, meta, icon: Icon, highlight }) => (
           <Link
             key={href}
             href={href}
-            className="group flex min-h-36 flex-col gap-5 rounded-3xl border border-border/50 bg-card p-5 transition-colors hover:border-primary/30 hover:bg-accent/15 sm:min-h-40 sm:p-6"
+            className={cn(
+              "group relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border p-4 shadow-xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-md active:scale-[0.98] sm:px-5 sm:py-4",
+              highlight
+                ? "border-primary/25 bg-linear-to-br from-card via-card to-primary/[0.11] hover:border-primary/45 hover:to-primary/[0.17]"
+                : "border-border/65 bg-linear-to-br from-card via-card to-primary/[0.04] hover:border-primary/35 hover:to-primary/[0.09]"
+            )}
           >
-            <div className="flex items-center justify-between gap-3">
-              <Icon
+            <div className="flex min-w-0 items-center gap-3.5">
+              <span
                 className={cn(
-                  "size-6",
-                  highlight ? "text-primary" : "text-muted-foreground"
+                  "flex size-10 shrink-0 items-center justify-center rounded-xl transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110",
+                  highlight
+                    ? "bg-linear-to-br from-primary to-primary/80 text-primary-foreground shadow-xs"
+                    : "bg-secondary/85 text-foreground group-hover:bg-primary/14 group-hover:text-primary"
                 )}
-                aria-hidden="true"
-              />
-              <ArrowUpRight
-                className="size-4 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                aria-hidden="true"
-              />
+              >
+                <Icon
+                  className="size-4.5"
+                  strokeWidth={1.85}
+                  aria-hidden="true"
+                />
+              </span>
+              <div className="flex min-w-0 flex-col">
+                <h2 className="truncate text-[15px] font-semibold tracking-tight text-foreground">
+                  {label}
+                </h2>
+                {meta && (
+                  <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                    {highlight && (
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 shrink-0 rounded-full bg-primary"
+                      />
+                    )}
+                    <span className="truncate">{meta}</span>
+                  </p>
+                )}
+              </div>
             </div>
-            <div className="flex min-h-13 flex-col gap-1">
-              <h2 className="text-lg font-medium tracking-tight">{label}</h2>
-              {meta && <p className="text-sm text-muted-foreground">{meta}</p>}
-            </div>
+            <ArrowUpRight
+              className="size-4 shrink-0 text-muted-foreground/60 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
+              strokeWidth={1.85}
+              aria-hidden="true"
+            />
           </Link>
         ))}
       </section>

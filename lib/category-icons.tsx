@@ -1,5 +1,6 @@
 import {
   Award,
+  Bookmark,
   BookOpen,
   BriefcaseBusiness,
   Building2,
@@ -12,7 +13,6 @@ import {
   Scale,
   School,
   Shield,
-  Sparkles,
   Stethoscope,
   type LucideIcon,
 } from "lucide-react"
@@ -40,7 +40,7 @@ export const CATEGORY_ICON_OPTIONS: CategoryIconOption[] = [
   { key: "scale", label: "Law / Judiciary", icon: Scale },
   { key: "globe", label: "IELTS / Global", icon: Globe },
   { key: "shield", label: "Defense / Cadet", icon: Shield },
-  { key: "sparkles", label: "Special / Featured", icon: Sparkles },
+  { key: "bookmark", label: "Special / Featured", icon: Bookmark },
 ]
 
 const ICON_BY_KEY = new Map<string, LucideIcon>(
