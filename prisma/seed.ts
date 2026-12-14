@@ -9,6 +9,11 @@ import {
   BANGLA_REAL_QUESTIONS,
   getSeedQuestionHash,
 } from "./seed-bangla-data"
+import {
+  EXTENDED_BANGLA_QUESTIONS,
+  EXTENDED_EXAMS,
+  seedExtendedPlatformData,
+} from "./seed-extended-data"
 import type { TargetTrack, UserRole } from "../lib/generated/prisma/client"
 
 const PEER_SEEDS: Array<{
@@ -325,22 +330,31 @@ async function main() {
       topicId: "top_bio_cell",
     },
   ]
+  const seenVideoKeys = new Set<string>()
+  const seededVideoIds = new Set<string>()
   for (const vid of videoSeeds) {
+    let ytId = vid.youtubeVideoId
+    if (seenVideoKeys.has(ytId)) {
+      ytId = `${ytId.slice(0, 14)}_${vid.id.slice(-4)}`
+    }
+    seenVideoKeys.add(ytId)
     await prisma.videoLesson.upsert({
       where: { id: vid.id },
       update: {
+        youtubeVideoId: ytId,
         title: vid.title,
         durationSec: vid.durationSec,
         topicId: vid.topicId,
       },
       create: {
         id: vid.id,
-        youtubeVideoId: vid.youtubeVideoId,
+        youtubeVideoId: ytId,
         title: vid.title,
         durationSec: vid.durationSec,
         topicId: vid.topicId,
       },
     })
+    seededVideoIds.add(vid.id)
   }
 
   // 6. Confusion Groups
@@ -395,7 +409,7 @@ async function main() {
       totalCorrect: q.stats.totalCorrect,
       avgTimeSec: q.stats.avgTimeSec,
     })),
-    ...BANGLA_REAL_QUESTIONS.map((q) => ({
+    ...[...BANGLA_REAL_QUESTIONS, ...EXTENDED_BANGLA_QUESTIONS].map((q) => ({
       id: q.id,
       topicId: q.topicId,
       videoId: null as string | null,
@@ -652,6 +666,7 @@ async function main() {
         "q_bn_real_28",
       ],
     },
+    ...EXTENDED_EXAMS,
   ]
 
   const examRevisionIds = new Map<string, string>()
@@ -1551,8 +1566,17 @@ async function main() {
     })
   }
 
+  // 15. Extended Modern Seeder (RBAC Staff, Leaderboards, AttemptQuestions, Topic Mastery, Chat, Notifications, Audit Logs)
+  await seedExtendedPlatformData({
+    studentId: student.id,
+    adminId: admin.id,
+    peerUsers,
+    examRevisionIds,
+    categoryIdByCode,
+  })
+
   console.log(
-    `Seeded complete Vittimul MCQ MySQL database (${allQuestionsToSeed.length} real questions across 8 subjects & 16 chapters, 5 exams, 10 question bank vaults, battles, community, reels, AI tutor & analytics).`
+    `Seeded complete Vittimul MCQ MySQL database (${allQuestionsToSeed.length} real questions across 8 subjects & 16 chapters, ${extraExams.length} exams, RBAC staff accounts, ranked leaderboards, topic mastery, study chats, notifications, community, reels, AI tutor & audit logs).`
   )
 }
 
