@@ -44,6 +44,8 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import api from "@/lib/api"
+import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
+import { WorkspaceCategoryProvider } from "@/components/platform/workspace-category-context"
 import { cn, getInitials } from "@/lib/utils"
 import type { SafeUser } from "@/types/auth"
 import type { ExamCategory, WorkspaceNotification } from "@/types/domain"
@@ -100,9 +102,9 @@ function subscribeTrack(callback: () => void) {
 
 function getTrackSnapshot(): string {
   try {
-    return window.localStorage.getItem(TRACK_STORAGE_KEY) || "BCS"
+    return window.localStorage.getItem(TRACK_STORAGE_KEY) || "ALL"
   } catch {
-    return "BCS"
+    return "ALL"
   }
 }
 
@@ -314,7 +316,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   const selectedTrack = useSyncExternalStore(
     subscribeTrack,
     getTrackSnapshot,
-    () => "BCS"
+    () => "ALL"
   )
 
   useEffect(() => {
@@ -493,15 +495,35 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           ? "Question Bank"
           : "Workspace"))
 
+  const activeCategory = React.useMemo(() => {
+    if (!selectedTrack || selectedTrack.toUpperCase() === "ALL") return null
+    const needle = selectedTrack.trim().toLowerCase()
+    return (
+      categories.find(
+        (c) =>
+          c.code.toLowerCase() === needle ||
+          c.name.toLowerCase() === needle ||
+          c.slug.toLowerCase() === needle ||
+          c.id === selectedTrack
+      ) ?? null
+    )
+  }, [categories, selectedTrack])
+
   return (
-    <SidebarProvider
-      style={
-        {
-          "--sidebar-width": "17rem",
-          "--sidebar-width-icon": "3.75rem",
-        } as React.CSSProperties
-      }
+    <WorkspaceCategoryProvider
+      categories={categories}
+      selectedCode={activeCategory ? activeCategory.code : "ALL"}
+      setSelectedCode={handleTrackChange}
+      isAdminPage={isAdminPage}
     >
+      <SidebarProvider
+        style={
+          {
+            "--sidebar-width": "17rem",
+            "--sidebar-width-icon": "3.75rem",
+          } as React.CSSProperties
+        }
+      >
       <WorkspaceSidebar
         isAdminPage={isAdminPage}
         adminTab={adminTab}
@@ -550,47 +572,89 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               </Button>
             )}
 
-            {/* Official shadcn DropdownMenu for Target Track */}
-            <div className={cn("hidden md:block", isAdminPage && "md:hidden")}>
+            {/* Global Exam Category & Brand Theme Switcher */}
+            <div className={cn("block", isAdminPage && "hidden")}>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    aria-label="Select target track"
-                    className="h-9 gap-1.5 rounded-full bg-secondary/50 px-3.5 text-xs font-medium"
+                    aria-label="Select exam category"
+                    className="h-9 gap-2 rounded-full border-border/70 bg-secondary/45 px-3 text-xs font-medium shadow-xs hover:border-primary/40"
                   >
-                    <span className="max-w-[90px] truncate sm:max-w-none">
-                      {selectedTrack}
+                    <span
+                      aria-hidden="true"
+                      className="size-2.5 shrink-0 rounded-full shadow-xs"
+                      style={{
+                        backgroundColor: activeCategory
+                          ? normalizeHexColor(
+                              activeCategory.brandColor,
+                              DEFAULT_BRAND_COLOR
+                            )
+                          : DEFAULT_BRAND_COLOR,
+                      }}
+                    />
+                    <span className="max-w-[100px] truncate sm:max-w-[160px]">
+                      {activeCategory ? activeCategory.name : "All Categories"}
                     </span>
                     <ChevronDown className="size-3.5 text-muted-foreground" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52">
-                  <DropdownMenuLabel className="text-xs">
-                    Exam Category / Track
+                <DropdownMenuContent align="end" className="w-60 rounded-2xl p-1.5">
+                  <DropdownMenuLabel className="px-2.5 py-1.5 text-xs font-semibold text-muted-foreground">
+                    Switch Category &amp; Theme
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      onClick={() => handleTrackChange("ALL")}
+                      className="flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-medium"
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <span
+                          aria-hidden="true"
+                          className="size-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: DEFAULT_BRAND_COLOR }}
+                        />
+                        <span className="truncate">All Categories</span>
+                      </span>
+                      {!activeCategory && (
+                        <Check className="size-3.5 shrink-0 text-primary" />
+                      )}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     {categories.length === 0 ? (
                       <DropdownMenuItem disabled className="text-xs">
                         Loading categories...
                       </DropdownMenuItem>
                     ) : (
-                      categories.map((cat) => (
-                        <DropdownMenuItem
-                          key={cat.id}
-                          onClick={() => handleTrackChange(cat.name)}
-                          className="flex items-center justify-between text-xs"
-                        >
-                          <span className="truncate">{cat.name}</span>
-                          {(selectedTrack === cat.name ||
-                            selectedTrack === cat.code) && (
-                            <Check className="size-3.5 shrink-0" />
-                          )}
-                        </DropdownMenuItem>
-                      ))
+                      categories.map((cat) => {
+                        const isSelected = activeCategory?.id === cat.id
+                        const swatch = normalizeHexColor(
+                          cat.brandColor,
+                          DEFAULT_BRAND_COLOR
+                        )
+                        return (
+                          <DropdownMenuItem
+                            key={cat.id}
+                            onClick={() => handleTrackChange(cat.code)}
+                            className="flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-medium"
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span
+                                aria-hidden="true"
+                                className="size-2.5 shrink-0 rounded-full shadow-xs"
+                                style={{ backgroundColor: swatch }}
+                              />
+                              <span className="truncate">{cat.name}</span>
+                            </span>
+                            {isSelected && (
+                              <Check className="size-3.5 shrink-0 text-primary" />
+                            )}
+                          </DropdownMenuItem>
+                        )
+                      })
                     )}
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
@@ -767,5 +831,6 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
         </div>
       </SidebarInset>
     </SidebarProvider>
+    </WorkspaceCategoryProvider>
   )
 }

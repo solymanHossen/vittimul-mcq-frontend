@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import api, { ApiError } from "@/lib/api"
+import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import type {
@@ -69,9 +70,20 @@ export function QuestionBankClient({
   initialSearch = "",
 }: QuestionBankClientProps) {
   const router = useRouter()
+  const {
+    selectedCode: globalCategoryCode,
+    activeCategory: globalActiveCategory,
+    setSelectedCode: setGlobalCategoryCode,
+  } = useWorkspaceCategory()
   const [folders, setFolders] = useState<QuestionBankFolder[]>([])
   const [categories, setCategories] = useState<ExamCategory[]>([])
-  const [selectedCategory, setSelectedCategory] = useState<string>("ALL")
+  const selectedCategory = globalCategoryCode
+  const setSelectedCategory = (val: string) => {
+    const matched = categories.find(
+      (c) => c.id === val || c.code === val || c.name === val
+    )
+    setGlobalCategoryCode(matched ? matched.code : val)
+  }
   const [folderView, setFolderView] = useState<QuestionBankFolderView | null>(
     null
   )
@@ -172,11 +184,13 @@ export function QuestionBankClient({
 
   const filteredRootFolders = useMemo(() => {
     const q = search.trim().toLowerCase()
+    const upperSelected = selectedCategory.toUpperCase()
     return folders.filter((f) => {
       const catMatch =
-        selectedCategory === "ALL" ||
+        upperSelected === "ALL" ||
         f.categoryId === selectedCategory ||
-        f.category === selectedCategory
+        (globalActiveCategory && f.categoryId === globalActiveCategory.id) ||
+        f.category.toUpperCase() === upperSelected
       if (!catMatch) return false
       if (!q) return true
       return (
@@ -186,7 +200,7 @@ export function QuestionBankClient({
         (f.categoryName ?? "").toLowerCase().includes(q)
       )
     })
-  }, [folders, search, selectedCategory])
+  }, [folders, search, selectedCategory, globalActiveCategory])
 
   const filteredChildFolders = useMemo(() => {
     if (!folderView) return []

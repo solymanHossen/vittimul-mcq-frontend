@@ -809,6 +809,7 @@ model ExamCategory {
   name        String               @db.VarChar(120)
   slug        String               @unique @db.VarChar(120)
   code        String               @unique @db.VarChar(32)
+  brandColor  String               @default("#4736e6") @db.VarChar(16)
   description String?              @db.VarChar(255)
   order       Int                  @default(0) @db.SmallInt
   isActive    Boolean              @default(true)

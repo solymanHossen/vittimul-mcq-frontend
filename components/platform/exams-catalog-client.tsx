@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { formatCentiMarks } from "@/lib/engine/scoring"
+import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
+import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import type { Exam } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
@@ -26,33 +28,54 @@ interface ExamsCatalogClientProps {
 type ExamTab = "LIVE" | "UPCOMING" | "ALL"
 
 export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
+  const {
+    selectedCode,
+    activeCategory,
+    setSelectedCode,
+    getCategoryForExam,
+  } = useWorkspaceCategory()
   const [tab, setTab] = useState<ExamTab>("LIVE")
   const [search, setSearch] = useState("")
   const [remindedIds, setRemindedIds] = useState<string[]>([])
   const [nowMs] = useState(() => Date.now())
 
+  const categoryFilteredExams = useMemo(() => {
+    const upper = selectedCode.toUpperCase()
+    if (!upper || upper === "ALL") return exams
+    return exams.filter(
+      (e) =>
+        e.targetTrack.toUpperCase() === upper ||
+        (e.categoryCode ?? "").toUpperCase() === upper ||
+        (activeCategory && e.categoryId === activeCategory.id)
+    )
+  }, [exams, selectedCode, activeCategory])
+
   const upcomingExams = useMemo(
     () =>
-      exams.filter(
+      categoryFilteredExams.filter(
         (e) => typeof e.startsAtMs === "number" && e.startsAtMs > nowMs
       ),
-    [exams, nowMs]
+    [categoryFilteredExams, nowMs]
   )
 
   const liveExams = useMemo(
     () =>
-      exams.filter(
+      categoryFilteredExams.filter(
         (e) =>
           e.type === "LIVE_MODEL_TEST" &&
           !(typeof e.startsAtMs === "number" && e.startsAtMs > nowMs)
       ),
-    [exams, nowMs]
+    [categoryFilteredExams, nowMs]
   )
 
   const displayedExams = useMemo(() => {
     const q = search.trim().toLowerCase()
     const base =
-      tab === "LIVE" ? liveExams : tab === "UPCOMING" ? upcomingExams : exams
+      tab === "LIVE"
+        ? liveExams
+        : tab === "UPCOMING"
+          ? upcomingExams
+          : categoryFilteredExams
     return base.filter(
       (e) =>
         !q ||
@@ -61,7 +84,7 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
         (e.categoryName ?? "").toLowerCase().includes(q) ||
         e.type.toLowerCase().includes(q)
     )
-  }, [exams, liveExams, upcomingExams, tab, search])
+  }, [categoryFilteredExams, liveExams, upcomingExams, tab, search])
 
   const toggleReminder = (id: string) => {
     setRemindedIds((prev) =>
@@ -109,7 +132,7 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
                 variant="secondary"
                 className="rounded-full px-1.5 py-0 text-xs"
               >
-                {exams.length}
+                {categoryFilteredExams.length}
               </Badge>
             </TabsTrigger>
           </TabsList>
@@ -139,9 +162,23 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
               : "No exams match your search"
           }
           description={
-            tab === "UPCOMING"
-              ? "Explore the available practice tests."
-              : "Clear your search or switch tabs."
+            activeCategory
+              ? `No exams found under ${activeCategory.name} in this tab.`
+              : tab === "UPCOMING"
+                ? "Explore the available practice tests."
+                : "Clear your search or switch tabs."
+          }
+          action={
+            activeCategory ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-full"
+                onClick={() => setSelectedCode("ALL")}
+              >
+                Show All Categories
+              </Button>
+            ) : undefined
           }
         />
       ) : (
@@ -150,16 +187,30 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
             const isUpcoming =
               typeof exam.startsAtMs === "number" && exam.startsAtMs > nowMs
             const reminded = remindedIds.includes(exam.id)
-            const categoryLabel = exam.categoryName ?? exam.targetTrack
+            const examCat = getCategoryForExam(exam)
+            const examCatColor = normalizeHexColor(
+              examCat?.brandColor,
+              DEFAULT_BRAND_COLOR
+            )
+            const categoryLabel =
+              examCat?.name ?? exam.categoryName ?? exam.targetTrack
             return (
               <Card
                 key={exam.id}
-                className="flex min-w-0 flex-col justify-between rounded-3xl border-border/50"
+                className="flex min-w-0 flex-col justify-between rounded-2xl border-border/70 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-sm"
               >
                 <CardHeader>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline" className="rounded-full text-xs">
+                      <Badge
+                        variant="outline"
+                        className="gap-1.5 rounded-full text-xs"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="size-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: examCatColor }}
+                        />
                         {categoryLabel}
                       </Badge>
                       <Badge

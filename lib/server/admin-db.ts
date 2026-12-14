@@ -6,6 +6,10 @@ import { isMemoryTestMode } from "@/lib/server/hub-db"
 import { getHubState } from "@/lib/server/hub-store"
 import { getPlatformState } from "@/lib/server/platform-store"
 import {
+  DEFAULT_BRAND_COLOR,
+  normalizeHexColor,
+} from "@/lib/brand-colors"
+import {
   computeContentHash,
   publishQuestionImmutable,
   validateQuestionPublish,
@@ -125,6 +129,7 @@ export const adminDb = {
         name: r.name,
         slug: r.slug,
         code: r.code,
+        brandColor: normalizeHexColor(r.brandColor, DEFAULT_BRAND_COLOR),
         description: r.description ?? "",
         order: r.order,
         isActive: r.isActive,
@@ -136,12 +141,17 @@ export const adminDb = {
     async create(input: {
       name: string
       code?: string
+      brandColor?: string
       description?: string
       order?: number
       isActive?: boolean
     }): Promise<ExamCategory> {
       const code = normalizeCode(input.code || input.name)
       const slug = slugify(input.name)
+      const brandColor = normalizeHexColor(
+        input.brandColor,
+        DEFAULT_BRAND_COLOR
+      )
 
       if (isMemoryTestMode()) {
         const hub = getHubState()
@@ -150,6 +160,7 @@ export const adminDb = {
           name: input.name.trim(),
           slug,
           code,
+          brandColor,
           description: (input.description ?? "").trim(),
           order: input.order ?? hub.categories.length + 1,
           isActive: input.isActive ?? true,
@@ -176,6 +187,7 @@ export const adminDb = {
           name: input.name.trim(),
           slug: uniqueSlug,
           code: uniqueCode,
+          brandColor,
           description: (input.description ?? "").trim() || null,
           order: input.order ?? count + 1,
           isActive: input.isActive ?? true,
@@ -187,6 +199,7 @@ export const adminDb = {
         name: created.name,
         slug: created.slug,
         code: created.code,
+        brandColor: normalizeHexColor(created.brandColor, DEFAULT_BRAND_COLOR),
         description: created.description ?? "",
         order: created.order,
         isActive: created.isActive,
@@ -200,11 +213,17 @@ export const adminDb = {
       input: {
         name?: string
         code?: string
+        brandColor?: string
         description?: string
         order?: number
         isActive?: boolean
       }
     ): Promise<ExamCategory | null> {
+      const normalizedBrandColor =
+        input.brandColor !== undefined
+          ? normalizeHexColor(input.brandColor, DEFAULT_BRAND_COLOR)
+          : undefined
+
       if (isMemoryTestMode()) {
         const hub = getHubState()
         const cat = hub.categories.find((c) => c.id === id)
@@ -214,6 +233,8 @@ export const adminDb = {
           cat.slug = slugify(input.name)
         }
         if (input.code !== undefined) cat.code = normalizeCode(input.code)
+        if (normalizedBrandColor !== undefined)
+          cat.brandColor = normalizedBrandColor
         if (input.description !== undefined)
           cat.description = input.description.trim()
         if (input.order !== undefined) cat.order = input.order
@@ -235,6 +256,9 @@ export const adminDb = {
             ? { name: input.name.trim(), slug: slugify(input.name) }
             : {}),
           ...(input.code !== undefined ? { code: nextCode } : {}),
+          ...(normalizedBrandColor !== undefined
+            ? { brandColor: normalizedBrandColor }
+            : {}),
           ...(input.description !== undefined
             ? { description: input.description.trim() || null }
             : {}),
@@ -263,6 +287,7 @@ export const adminDb = {
         name: updated.name,
         slug: updated.slug,
         code: updated.code,
+        brandColor: normalizeHexColor(updated.brandColor, DEFAULT_BRAND_COLOR),
         description: updated.description ?? "",
         order: updated.order,
         isActive: updated.isActive,

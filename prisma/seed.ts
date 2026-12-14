@@ -218,6 +218,7 @@ async function main() {
       update: {
         name: cat.name,
         slug: cat.slug,
+        brandColor: cat.brandColor,
         description: cat.description,
         order: cat.order,
         isActive: cat.isActive,
@@ -228,6 +229,7 @@ async function main() {
         name: cat.name,
         slug: cat.slug,
         code: cat.code,
+        brandColor: cat.brandColor,
         description: cat.description,
         order: cat.order,
         isActive: cat.isActive,

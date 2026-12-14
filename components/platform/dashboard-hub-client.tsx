@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import api from "@/lib/api"
 import { cn, getInitials } from "@/lib/utils"
+import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
+import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import type {
   ConfusionGroup,
@@ -73,16 +75,15 @@ interface WorkspaceSummaryData {
   recentActivities?: RecentActivityItem[]
 }
 
-const TRACK_FILTERS: Array<"ALL" | TargetTrack> = [
-  "ALL",
-  "BCS",
-  "BANK",
-  "NTRCA",
-  "PRIMARY",
-]
-
 export function DashboardHubClient() {
   const router = useRouter()
+  const {
+    categories: dbCategories,
+    selectedCode: globalCategoryCode,
+    activeCategory,
+    setSelectedCode: setGlobalCategoryCode,
+    getCategoryForExam,
+  } = useWorkspaceCategory()
   const [exams, setExams] = useState<Exam[]>([])
   const [attempts, setAttempts] = useState<AttemptSummary[]>([])
   const [mastery, setMastery] = useState<TopicMastery[]>([])
@@ -91,7 +92,8 @@ export function DashboardHubClient() {
   const [summary, setSummary] = useState<WorkspaceSummaryData>({})
   const [loading, setLoading] = useState(true)
   const [creatingMode, setCreatingMode] = useState<string | null>(null)
-  const [selectedTrack, setSelectedTrack] = useState<"ALL" | TargetTrack>("ALL")
+  const selectedTrack = globalCategoryCode
+  const setSelectedTrack = setGlobalCategoryCode
   const [searchQuery, setSearchQuery] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [filteringExams, setFilteringExams] = useState(false)
@@ -191,16 +193,21 @@ export function DashboardHubClient() {
 
   const filteredExams = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
+    const upperTrack = selectedTrack.toUpperCase()
     return exams.filter((exam) => {
       const trackOk =
-        selectedTrack === "ALL" || exam.targetTrack === selectedTrack
+        upperTrack === "ALL" ||
+        exam.targetTrack.toUpperCase() === upperTrack ||
+        (exam.categoryCode ?? "").toUpperCase() === upperTrack ||
+        (activeCategory && exam.categoryId === activeCategory.id)
       const searchOk =
         !q ||
         exam.title.toLowerCase().includes(q) ||
-        exam.type.toLowerCase().includes(q)
+        exam.type.toLowerCase().includes(q) ||
+        (exam.categoryName ?? "").toLowerCase().includes(q)
       return trackOk && searchOk
     })
-  }, [exams, selectedTrack, searchQuery])
+  }, [exams, selectedTrack, activeCategory, searchQuery])
 
   const metrics = useMemo(() => {
     const totalAttempts = attempts.length
@@ -332,6 +339,41 @@ export function DashboardHubClient() {
   return (
     <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
       <h1 className="sr-only">Dashboard</h1>
+      {activeCategory && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-linear-to-r from-accent/45 via-card to-card px-4 py-3 shadow-xs">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="size-3 shrink-0 rounded-full ring-4 ring-primary/15"
+              style={{
+                backgroundColor: normalizeHexColor(
+                  activeCategory.brandColor,
+                  DEFAULT_BRAND_COLOR
+                ),
+              }}
+            />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-foreground">
+                {activeCategory.name} Workspace
+              </p>
+              {activeCategory.description && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {activeCategory.description}
+                </p>
+              )}
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-full px-3 text-xs"
+            onClick={() => setSelectedTrack("ALL")}
+          >
+            Show All Categories
+          </Button>
+        </div>
+      )}
       <section
         aria-label="Performance metrics"
         className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4"
@@ -615,19 +657,35 @@ export function DashboardHubClient() {
           type="single"
           value={selectedTrack}
           onValueChange={(value) => {
-            if (value) setSelectedTrack(value as (typeof TRACK_FILTERS)[number])
+            if (value) setSelectedTrack(value)
           }}
           spacing={2}
           className="flex-wrap"
-          aria-label="Filter by exam track"
+          aria-label="Filter by exam category"
         >
-          {TRACK_FILTERS.map((track) => (
+          <ToggleGroupItem
+            value="ALL"
+            className="h-10 rounded-full bg-secondary px-5 text-sm font-medium text-secondary-foreground hover:bg-accent data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+          >
+            ALL
+          </ToggleGroupItem>
+          {dbCategories.map((cat) => (
             <ToggleGroupItem
-              key={track}
-              value={track}
-              className="h-10 rounded-full bg-secondary px-5 text-sm font-medium text-secondary-foreground hover:bg-accent data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+              key={cat.id}
+              value={cat.code}
+              className="h-10 gap-2 rounded-full bg-secondary px-5 text-sm font-medium text-secondary-foreground hover:bg-accent data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
             >
-              {track}
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 rounded-full"
+                style={{
+                  backgroundColor:
+                    selectedTrack === cat.code
+                      ? "currentColor"
+                      : normalizeHexColor(cat.brandColor, DEFAULT_BRAND_COLOR),
+                }}
+              />
+              {cat.name}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -651,42 +709,56 @@ export function DashboardHubClient() {
           />
         ) : (
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            {filteredExams.map((exam) => (
-              <div
-                key={exam.id}
-                className="flex flex-col justify-between gap-6 rounded-3xl border border-border/70 bg-card p-7"
-              >
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="secondary">
-                      {exam.type.replaceAll("_", " ")}
-                    </Badge>
-                    <Badge variant="outline">{exam.targetTrack}</Badge>
+            {filteredExams.map((exam) => {
+              const examCat = getCategoryForExam(exam)
+              const examCatColor = normalizeHexColor(
+                examCat?.brandColor,
+                DEFAULT_BRAND_COLOR
+              )
+              return (
+                <div
+                  key={exam.id}
+                  className="flex flex-col justify-between gap-6 rounded-3xl border border-border/70 bg-card p-7 transition-all hover:border-primary/35 hover:shadow-xs"
+                >
+                  <div className="flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="secondary">
+                        {exam.type.replaceAll("_", " ")}
+                      </Badge>
+                      <Badge variant="outline" className="gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className="size-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: examCatColor }}
+                        />
+                        {examCat?.name ?? exam.categoryName ?? exam.targetTrack}
+                      </Badge>
+                    </div>
+                    <h3 className="text-xl font-semibold tracking-tight text-foreground">
+                      {exam.title}
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      {exam.questionIds.length} Questions · {exam.durationMin}{" "}
+                      min · +{formatCentiMarks(exam.marksPerCorrectCenti)} / -
+                      {formatCentiMarks(exam.negativeMarkCenti)}
+                    </p>
                   </div>
-                  <h3 className="text-xl font-semibold tracking-tight text-foreground">
-                    {exam.title}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    {exam.questionIds.length} Questions · {exam.durationMin} min
-                    · +{formatCentiMarks(exam.marksPerCorrectCenti)} / -
-                    {formatCentiMarks(exam.negativeMarkCenti)}
-                  </p>
-                </div>
 
-                <div>
-                  <Button
-                    asChild
-                    size="lg"
-                    className="h-12 w-full rounded-full sm:w-auto sm:px-7"
-                  >
-                    <Link href={`/exams/${exam.id}`}>
-                      Enter Exam Room
-                      <ArrowRight data-icon="inline-end" />
-                    </Link>
-                  </Button>
+                  <div>
+                    <Button
+                      asChild
+                      size="lg"
+                      className="h-12 w-full rounded-full sm:w-auto sm:px-7"
+                    >
+                      <Link href={`/exams/${exam.id}`}>
+                        Enter Exam Room
+                        <ArrowRight data-icon="inline-end" />
+                      </Link>
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </section>

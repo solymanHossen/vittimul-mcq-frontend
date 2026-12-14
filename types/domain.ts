@@ -118,6 +118,7 @@ export interface ExamCategory {
   name: string
   slug: string
   code: string
+  brandColor: string
   description: string
   order: number
   isActive: boolean
