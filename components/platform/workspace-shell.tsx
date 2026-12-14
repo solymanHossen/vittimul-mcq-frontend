@@ -580,21 +580,12 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
                     aria-label="Select exam category"
-                    className="h-9 gap-2 rounded-full border-border/70 bg-card px-2.5 pr-3 text-xs font-semibold shadow-xs transition-all hover:border-primary/40"
-                    style={
-                      activeCategory
-                        ? {
-                            borderColor: `${normalizeHexColor(activeCategory.brandColor, DEFAULT_BRAND_COLOR)}45`,
-                            backgroundColor: `${normalizeHexColor(activeCategory.brandColor, DEFAULT_BRAND_COLOR)}0d`,
-                          }
-                        : undefined
-                    }
+                    className="h-10 gap-2.5 rounded-full border-border/80 bg-card pr-3.5 pl-2 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-secondary/60"
                   >
                     <span
                       aria-hidden="true"
-                      className="flex size-5.5 shrink-0 items-center justify-center rounded-full text-white shadow-xs"
+                      className="flex size-6 shrink-0 items-center justify-center rounded-full text-white"
                       style={{
                         backgroundColor: activeCategory
                           ? normalizeHexColor(
@@ -604,59 +595,62 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                           : DEFAULT_BRAND_COLOR,
                       }}
                     >
-                      <CategoryBrandIcon
-                        iconKey={activeCategory?.brandIcon ?? "layers"}
-                        className="size-3"
-                      />
+                      {activeCategory ? (
+                        <CategoryBrandIcon
+                          iconKey={activeCategory.brandIcon}
+                          className="size-3.5"
+                        />
+                      ) : (
+                        <Layers className="size-3.5" strokeWidth={1.9} />
+                      )}
                     </span>
-                    <span className="max-w-[110px] truncate sm:max-w-[170px]">
+                    <span className="max-w-[130px] truncate sm:max-w-[190px]">
                       {activeCategory ? activeCategory.name : "All Categories"}
                     </span>
-                    <ChevronDown className="size-3.5 text-muted-foreground" />
+                    <ChevronDown className="size-4 text-muted-foreground" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="end"
-                  className="w-72 rounded-2xl border-border/70 p-2 shadow-lg"
+                  sideOffset={8}
+                  className="w-80 rounded-2xl border border-border/80 bg-popover p-2 shadow-xl"
                 >
-                  <DropdownMenuLabel className="flex items-center justify-between px-2.5 py-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                    <span>Switch Category &amp; Theme</span>
-                    <span className="font-mono text-[10px] font-normal">
-                      {categories.length} Tracks
-                    </span>
+                  <DropdownMenuLabel className="px-3 py-2 text-xs font-medium text-muted-foreground">
+                    Select Category
                   </DropdownMenuLabel>
-                  <DropdownMenuSeparator className="my-1" />
                   <DropdownMenuGroup className="flex flex-col gap-0.5">
                     <DropdownMenuItem
                       onClick={() => handleTrackChange("ALL")}
                       className={cn(
-                        "flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium transition-colors",
-                        !activeCategory && "bg-primary/10"
+                        "flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors",
+                        !activeCategory
+                          ? "bg-secondary/80 font-semibold text-foreground"
+                          : "font-medium text-foreground"
                       )}
                     >
-                      <span className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex min-w-0 items-center gap-3">
                         <span
                           aria-hidden="true"
-                          className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/12 text-primary"
+                          className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground"
                         >
-                          <Layers className="size-3.5" strokeWidth={1.85} />
+                          <Layers className="size-4" strokeWidth={1.85} />
                         </span>
-                        <span className="flex min-w-0 flex-col">
-                          <span className="truncate font-semibold text-foreground">
-                            All Categories
-                          </span>
-                          <span className="truncate text-[11px] text-muted-foreground">
-                            Show all exams &amp; default theme
-                          </span>
+                        <span className="truncate text-[15px] leading-snug">
+                          All Categories
                         </span>
                       </span>
                       {!activeCategory && (
-                        <Check className="size-4 shrink-0 text-primary" />
+                        <Check
+                          className="size-4 shrink-0 text-primary"
+                          strokeWidth={2.25}
+                        />
                       )}
                     </DropdownMenuItem>
-                    <DropdownMenuSeparator className="my-1" />
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator className="my-1.5" />
+                  <DropdownMenuGroup className="flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto">
                     {categories.length === 0 ? (
-                      <DropdownMenuItem disabled className="text-xs">
+                      <DropdownMenuItem disabled className="px-3 py-2.5 text-sm">
                         Loading categories...
                       </DropdownMenuItem>
                     ) : (
@@ -670,48 +664,55 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                           <DropdownMenuItem
                             key={cat.id}
                             onClick={() => handleTrackChange(cat.code)}
-                            className="flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium transition-colors"
+                            className="flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors"
                             style={
                               isSelected
                                 ? { backgroundColor: `${swatch}14` }
                                 : undefined
                             }
                           >
-                            <span className="flex min-w-0 items-center gap-2.5">
+                            <span className="flex min-w-0 items-center gap-3">
                               <span
                                 aria-hidden="true"
-                                className="flex size-7 shrink-0 items-center justify-center rounded-lg border shadow-xs transition-transform"
+                                className="flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors"
                                 style={
                                   isSelected
                                     ? {
                                         backgroundColor: swatch,
-                                        borderColor: swatch,
                                         color: "#ffffff",
                                       }
                                     : {
-                                        backgroundColor: `${swatch}18`,
-                                        borderColor: `${swatch}35`,
+                                        backgroundColor: `${swatch}16`,
                                         color: swatch,
                                       }
                                 }
                               >
                                 <CategoryBrandIcon
                                   iconKey={cat.brandIcon}
-                                  className="size-3.5"
+                                  className="size-4"
+                                  strokeWidth={1.9}
                                 />
                               </span>
                               <span className="flex min-w-0 flex-col">
-                                <span className="truncate font-semibold text-foreground">
+                                <span
+                                  className={cn(
+                                    "truncate text-[15px] leading-snug text-foreground",
+                                    isSelected ? "font-semibold" : "font-medium"
+                                  )}
+                                >
                                   {cat.name}
                                 </span>
-                                <span className="truncate font-mono text-[10px] text-muted-foreground">
-                                  {cat.code}
-                                </span>
+                                {cat.description && (
+                                  <span className="truncate text-xs text-muted-foreground">
+                                    {cat.description}
+                                  </span>
+                                )}
                               </span>
                             </span>
                             {isSelected && (
                               <Check
                                 className="size-4 shrink-0"
+                                strokeWidth={2.25}
                                 style={{ color: swatch }}
                               />
                             )}
