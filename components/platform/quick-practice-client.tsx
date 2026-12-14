@@ -642,33 +642,40 @@ export function QuickPracticeClient({
         </>
       )}
 
-      {/* Official shadcn Dialog + Select for Create Test */}
+      {/* Create Test Dialog */}
       <Dialog
         open={Boolean(modalTarget)}
         onOpenChange={(open) => {
           if (!open) setModalTarget(null)
         }}
       >
-        <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto rounded-3xl sm:max-w-md">
-          <DialogHeader>
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-                <Target className="size-5" />
+        <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto rounded-3xl border-0 bg-card p-6 shadow-xl sm:max-w-md sm:p-7">
+          <DialogHeader className="pb-1">
+            <div className="flex items-center gap-3.5">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+                <Target className="size-5.5" strokeWidth={1.85} />
               </span>
-              <div className="flex flex-col gap-0.5 text-left">
-                <DialogTitle>Create Test</DialogTitle>
-                <DialogDescription className="text-sm">
+              <div className="flex min-w-0 flex-col gap-0.5 text-left">
+                <DialogTitle className="text-xl font-semibold tracking-tight">
+                  Create Test
+                </DialogTitle>
+                <DialogDescription className="truncate text-sm text-muted-foreground">
                   {modalTarget?.title}
                 </DialogDescription>
               </div>
             </div>
           </DialogHeader>
 
-          <FieldGroup className="py-2">
+          <FieldGroup className="gap-4 py-1">
             {modalTarget?.showSelectors && data && (
               <>
                 <Field>
-                  <FieldLabel htmlFor="practice-subject">Subject</FieldLabel>
+                  <FieldLabel
+                    htmlFor="practice-subject"
+                    className="text-sm font-medium text-foreground"
+                  >
+                    Subject
+                  </FieldLabel>
                   <Select
                     value={modalSubjectId}
                     onValueChange={(v) => {
@@ -678,11 +685,11 @@ export function QuickPracticeClient({
                   >
                     <SelectTrigger
                       id="practice-subject"
-                      className="h-11 w-full rounded-2xl"
+                      className="h-11 w-full rounded-2xl border-0 bg-secondary/65 px-4 text-[15px] font-medium shadow-none focus:ring-2 focus:ring-primary/30"
                     >
                       <SelectValue placeholder="All Subjects" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="rounded-2xl border-0 shadow-xl">
                       <SelectGroup>
                         <SelectItem value="ALL">All Subjects</SelectItem>
                         {data.subjects.map((s) => (
@@ -697,18 +704,23 @@ export function QuickPracticeClient({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="practice-chapter">Chapter</FieldLabel>
+                    <FieldLabel
+                      htmlFor="practice-chapter"
+                      className="text-sm font-medium text-foreground"
+                    >
+                      Chapter
+                    </FieldLabel>
                     <Select
                       value={modalTopicId}
                       onValueChange={setModalTopicId}
                     >
                       <SelectTrigger
                         id="practice-chapter"
-                        className="h-11 w-full rounded-2xl"
+                        className="h-11 w-full rounded-2xl border-0 bg-secondary/65 px-4 text-[15px] font-medium shadow-none focus:ring-2 focus:ring-primary/30"
                       >
                         <SelectValue placeholder="All Chapters" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="rounded-2xl border-0 shadow-xl">
                         <SelectGroup>
                           <SelectItem value="ALL">All Chapters</SelectItem>
                           {modalTopics.map((t) => (
@@ -722,7 +734,10 @@ export function QuickPracticeClient({
                   </Field>
 
                   <Field>
-                    <FieldLabel htmlFor="practice-difficulty">
+                    <FieldLabel
+                      htmlFor="practice-difficulty"
+                      className="text-sm font-medium text-foreground"
+                    >
                       Difficulty
                     </FieldLabel>
                     <Select
@@ -731,17 +746,17 @@ export function QuickPracticeClient({
                     >
                       <SelectTrigger
                         id="practice-difficulty"
-                        className="h-11 w-full rounded-2xl"
+                        className="h-11 w-full rounded-2xl border-0 bg-secondary/65 px-4 text-[15px] font-medium shadow-none focus:ring-2 focus:ring-primary/30"
                       >
                         <SelectValue placeholder="Mixed" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="rounded-2xl border-0 shadow-xl">
                         <SelectGroup>
                           <SelectItem value="ALL">Mixed</SelectItem>
-                          <SelectItem value="1">Easy (1)</SelectItem>
-                          <SelectItem value="2">Standard (2)</SelectItem>
-                          <SelectItem value="3">Medium (3)</SelectItem>
-                          <SelectItem value="4">Hard (4)</SelectItem>
+                          <SelectItem value="1">Easy</SelectItem>
+                          <SelectItem value="2">Standard</SelectItem>
+                          <SelectItem value="3">Medium</SelectItem>
+                          <SelectItem value="4">Hard</SelectItem>
                         </SelectGroup>
                       </SelectContent>
                     </Select>
@@ -750,16 +765,16 @@ export function QuickPracticeClient({
               </>
             )}
 
-            <Field>
+            <Field className="gap-2.5">
               <div className="flex items-center justify-between">
                 <FieldLabel
                   htmlFor="question-count"
-                  className="text-sm font-medium text-muted-foreground"
+                  className="text-sm font-medium text-foreground"
                 >
-                  Question Count
+                  Questions
                 </FieldLabel>
-                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                  <Clock className="size-3.5" />~{estimatedMinutes} mins
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary tabular-nums">
+                  <Clock className="size-3.5" />~{estimatedMinutes} min
                 </span>
               </div>
 
@@ -769,60 +784,54 @@ export function QuickPracticeClient({
                 onValueChange={(value) => {
                   if (value) setQuestionCount(Number(value))
                 }}
-                variant="outline"
+                spacing={2}
                 aria-label="Question count presets"
-                className="w-full"
+                className="grid w-full grid-cols-5 gap-2"
               >
                 {QUESTION_PRESETS.map((preset) => (
                   <ToggleGroupItem
                     key={preset}
                     value={String(preset)}
-                    className="min-w-0 flex-1 px-2"
+                    className="h-10 min-w-0 rounded-2xl border-0 bg-secondary/65 text-sm font-semibold text-foreground tabular-nums transition-all hover:bg-secondary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-sm"
                   >
                     {preset}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
 
-              <Input
-                id="question-count"
-                type="number"
-                min={1}
-                max={100}
-                value={questionCount}
-                onChange={(e) => setQuestionCount(Number(e.target.value))}
-                className="h-11 rounded-2xl text-base font-medium"
-              />
-              <p className="text-sm font-medium text-muted-foreground">
-                1–100 questions · −0.50 per wrong answer
-              </p>
+              <div className="flex items-center gap-3">
+                <Input
+                  id="question-count"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={questionCount}
+                  onChange={(e) => setQuestionCount(Number(e.target.value))}
+                  className="h-11 rounded-2xl border-0 bg-secondary/65 px-4 text-base font-semibold tabular-nums shadow-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                />
+                <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                  −0.50 negative
+                </span>
+              </div>
             </Field>
 
             {errorMsg && (
-              <p className="text-xs text-destructive" role="alert">
+              <p className="text-sm font-medium text-destructive" role="alert">
                 {errorMsg}
               </p>
             )}
           </FieldGroup>
 
-          <DialogFooter className="flex-col gap-2 sm:flex-col">
+          <DialogFooter className="pt-2">
             <Button
               type="button"
               size="lg"
-              className="h-11 w-full rounded-full font-medium"
+              className="h-12 w-full rounded-full text-base font-semibold shadow-sm transition-transform duration-200 active:scale-[0.98]"
               disabled={creating}
               onClick={() => void handleStartPractice()}
             >
-              {creating ? "Starting Practice..." : "Start Practice"}
+              {creating ? "Starting..." : "Start Practice"}
               {!creating && <ArrowRight data-icon="inline-end" />}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="w-full rounded-full"
-              onClick={() => setModalTarget(null)}
-            >
-              Cancel
             </Button>
           </DialogFooter>
         </DialogContent>
