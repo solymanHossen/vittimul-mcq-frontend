@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
+import { cn } from "@/lib/utils"
 import api from "@/lib/api"
 import type { FsrsRating, QuestionOption } from "@/types/domain"
 import { Button } from "@/components/ui/button"
@@ -86,7 +87,7 @@ export function FsrsDeckClient() {
   if (loading) {
     return (
       <div
-        className="mx-auto flex max-w-3xl flex-col gap-4"
+        className="mx-auto flex w-full max-w-4xl flex-col gap-4"
         aria-label="Loading review deck"
       >
         <Skeleton className="h-6 w-full" />
@@ -97,20 +98,15 @@ export function FsrsDeckClient() {
 
   if (!current) {
     return (
-      <div className="mx-auto flex max-w-3xl flex-col gap-8">
-        <PageHeader
-          eyebrow="Spaced review"
-          title="You’re ready for a fresh start."
-          description="Each review makes the next answer a little more familiar."
-        />
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
+        <PageHeader title="Spaced Review" />
         <EmptyState
           icon={<CheckCircle2 className="size-6 text-success" />}
           title="All Due Cards Reviewed!"
-          description="Your review schedule is up to date."
           action={
-            <Link href="/dashboard">
-              <Button size="lg">Return to Dashboard</Button>
-            </Link>
+            <Button asChild>
+              <Link href="/dashboard">Back to Dashboard</Link>
+            </Button>
           }
           className="mx-auto max-w-2xl"
         />
@@ -121,12 +117,8 @@ export function FsrsDeckClient() {
   const correct = current.question.options.find((o) => o.isCorrect)
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-5">
-      <PageHeader
-        eyebrow="Spaced review"
-        title="A little review, better recall."
-        description="Take a moment to recall each answer before revealing it. Your rating helps plan the next review."
-      />
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 sm:gap-8">
+      <PageHeader title="Spaced Review" />
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
           <span>
@@ -141,7 +133,7 @@ export function FsrsDeckClient() {
         />
       </div>
 
-      <Card>
+      <Card className="border-border/50">
         <CardHeader className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">
@@ -163,13 +155,14 @@ export function FsrsDeckClient() {
             {current.question.options.map((opt) => (
               <div
                 key={opt.optionKey}
-                className={`flex items-center gap-3 rounded-2xl border p-4 text-base ${
+                className={cn(
+                  "flex items-start gap-3 rounded-2xl border p-4 text-base sm:p-5",
                   revealed && opt.isCorrect
                     ? "border-success/40 bg-success-subtle font-medium text-success"
-                    : "border-border bg-background"
-                }`}
+                    : "border-border/60 bg-secondary/25"
+                )}
               >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-medium text-secondary-foreground">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-medium text-secondary-foreground">
                   {opt.optionKey}
                 </span>
                 <span className="study-copy">{opt.label}</span>
@@ -182,9 +175,10 @@ export function FsrsDeckClient() {
               type="button"
               size="lg"
               onClick={() => setRevealed(true)}
+              aria-label="Reveal Answer & Explanation"
               className="w-full"
             >
-              <Eye className="h-4 w-4" /> Reveal Answer &amp; Explanation
+              <Eye data-icon="inline-start" /> Reveal Answer
             </Button>
           ) : (
             <div className="flex flex-col gap-5">

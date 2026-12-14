@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
 interface StatCardProps {
@@ -20,34 +20,44 @@ export function StatCard({
   className,
 }: StatCardProps) {
   return (
-    <Card className={cn("min-w-0 rounded-3xl border-0 shadow-none", className)}>
-      <CardContent className="p-6 sm:p-7">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-3">
-            <p className="text-sm font-medium text-muted-foreground">{label}</p>
-            <p
-              className={cn(
-                "text-3xl font-normal tracking-tight wrap-anywhere tabular-nums sm:text-4xl",
-                {
-                  default: "text-foreground",
-                  primary: "text-primary",
-                  success: "text-success",
-                  warning: "text-warning",
-                  destructive: "text-destructive",
-                }[tone]
-              )}
-            >
-              {value}
-            </p>
-          </div>
+    <Card
+      className={cn(
+        "min-w-0 gap-4 border-border/50 py-6 shadow-none sm:py-8",
+        className
+      )}
+    >
+      <CardHeader className="px-5 sm:px-7">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-medium text-muted-foreground sm:text-base">
+            {label}
+          </p>
           {icon && (
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+            <span
+              className="shrink-0 text-muted-foreground [&_svg]:size-4"
+              aria-hidden="true"
+            >
               {icon}
-            </div>
+            </span>
           )}
         </div>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 px-5 sm:px-7">
+        <p
+          className={cn(
+            "text-4xl font-medium tracking-tight wrap-anywhere tabular-nums sm:text-5xl",
+            {
+              default: "text-foreground",
+              primary: "text-primary",
+              success: "text-success",
+              warning: "text-warning",
+              destructive: "text-destructive",
+            }[tone]
+          )}
+        >
+          {value}
+        </p>
         {hint && (
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             {hint}
           </p>
         )}

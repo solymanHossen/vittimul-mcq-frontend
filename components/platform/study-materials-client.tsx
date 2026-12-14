@@ -14,7 +14,7 @@ import type {
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -148,7 +148,7 @@ export function StudyMaterialsClient() {
   if (!data) {
     return (
       <EmptyState
-        icon={<BookOpen className="h-5 w-5" />}
+        icon={<BookOpen className="size-5" />}
         title="Unable to load study materials"
         description="Please refresh the page to reload your curriculum."
       />
@@ -162,13 +162,9 @@ export function StudyMaterialsClient() {
     )
 
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <PageHeader
-            eyebrow="Chapters & notes"
-            title={selectedSubject.name}
-            description={`${selectedSubject.topics.length} chapters to explore · ${selectedSubject.avgMastery}% overall completion`}
-          />
+          <PageHeader title={selectedSubject.name} />
 
           <Button
             type="button"
@@ -176,12 +172,12 @@ export function StudyMaterialsClient() {
             className="w-fit rounded-full"
             onClick={() => setSelectedSubjectId(null)}
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft data-icon="inline-start" />
             Back to Subjects
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           {selectedSubject.topics.map((topic) => {
             const mastery = masteryByTopic.get(topic.id) ?? 0
             const prereqs = data.prerequisites
@@ -195,20 +191,18 @@ export function StudyMaterialsClient() {
             return (
               <Card
                 key={topic.id}
-                className="flex flex-col justify-between rounded-3xl"
+                className="flex min-w-0 flex-col justify-between rounded-3xl border-border/50"
               >
                 <CardHeader className="flex flex-col gap-3">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-secondary text-foreground">
-                        <Layers className="h-4 w-4" />
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-secondary text-foreground">
+                        <Layers className="size-4" />
                       </span>
                       <div>
-                        <CardTitle className="text-base font-medium">
-                          {topic.name}
-                        </CardTitle>
+                        <CardTitle>{topic.name}</CardTitle>
                         <CardDescription className="text-sm">
-                          Chapter {topic.order} · {mastery}% mastered
+                          Chapter {topic.order}
                         </CardDescription>
                       </div>
                     </div>
@@ -233,7 +227,7 @@ export function StudyMaterialsClient() {
                 <CardContent className="flex flex-col gap-4">
                   {prereqs.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <GitBranch className="h-3.5 w-3.5" />
+                      <GitBranch className="size-3.5" />
                       <span>Prerequisite:</span>
                       {prereqs.map((name) => (
                         <Badge
@@ -255,7 +249,7 @@ export function StudyMaterialsClient() {
                           className="flex items-center justify-between gap-2 text-xs"
                         >
                           <span className="flex items-center gap-2 font-medium text-foreground">
-                            <PlayCircle className="h-3.5 w-3.5 shrink-0" />
+                            <PlayCircle className="size-3.5 shrink-0" />
                             <span className="line-clamp-1">{vid.title}</span>
                           </span>
                           <span className="shrink-0 font-mono text-muted-foreground">
@@ -275,7 +269,7 @@ export function StudyMaterialsClient() {
                     {launchingId === topic.id
                       ? "Preparing Session..."
                       : "Practice Chapter"}
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight data-icon="inline-end" />
                   </Button>
                 </CardContent>
               </Card>
@@ -284,15 +278,12 @@ export function StudyMaterialsClient() {
         </div>
 
         {data.confusionGroups.length > 0 && (
-          <Card className="rounded-3xl">
+          <Card className="rounded-3xl border-border/50">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <AlertCircle className="h-4 w-4" />
-                High-Yield Confusion Notes
+                <AlertCircle className="size-4" />
+                Comparison Notes
               </CardTitle>
-              <CardDescription>
-                Frequently mixed-up concepts to review alongside your chapters.
-              </CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {data.confusionGroups.map((cg) => (
@@ -316,23 +307,16 @@ export function StudyMaterialsClient() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow="Study materials"
-        title="Make every topic a little clearer."
-        description="Explore subjects, follow chapters, and keep useful notes close to your practice."
-      />
+    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
+      <PageHeader title="Study Materials" />
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="relative flex w-full max-w-md items-center gap-2">
-          <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search subjects or chapters..."
-            aria-label="Search study materials"
-            className="h-11 rounded-full pl-11"
-          />
-        </div>
+        <SearchInput
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search subjects or chapters..."
+          aria-label="Search study materials"
+          containerClassName="w-full max-w-md"
+        />
         <Badge
           variant="secondary"
           className="w-fit rounded-full px-3.5 py-1.5 text-xs"
@@ -343,7 +327,7 @@ export function StudyMaterialsClient() {
 
       {subjects.length === 0 ? (
         <EmptyState
-          icon={<Search className="h-5 w-5" />}
+          icon={<Search className="size-5" />}
           title="No subjects match your search"
           description="Try searching with a broader keyword."
           action={
@@ -357,19 +341,19 @@ export function StudyMaterialsClient() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {subjects.map((subject) => (
             <Button
               key={subject.id}
               type="button"
               variant="outline"
               onClick={() => setSelectedSubjectId(subject.id)}
-              className="group h-auto flex-col items-stretch justify-between rounded-3xl border-border/80 bg-card p-6 text-left whitespace-normal shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-card hover:shadow-sm"
+              className="group h-auto flex-col items-stretch justify-between rounded-3xl border-border/80 bg-card p-6 text-left whitespace-normal shadow-none transition-colors hover:border-primary/30 hover:bg-card"
             >
               <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
-                    <BookOpen className="h-5 w-5" />
+                  <span className="flex size-11 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors duration-200 group-hover:bg-accent group-hover:text-accent-foreground">
+                    <BookOpen className="size-5" />
                   </span>
                   {subject.videoCount > 0 && (
                     <Badge variant="outline" className="rounded-full text-xs">
@@ -380,13 +364,12 @@ export function StudyMaterialsClient() {
                 </div>
 
                 <div>
-                  <h2 className="text-base font-medium tracking-tight text-foreground">
+                  <h2 className="text-lg font-medium tracking-tight text-foreground">
                     {subject.name}
                   </h2>
-                  <p className="mt-1 text-xs font-normal text-muted-foreground">
+                  <p className="mt-1 text-sm font-normal text-muted-foreground">
                     {subject.topics.length}{" "}
-                    {subject.topics.length === 1 ? "Topic" : "Topics"} ·
-                    Structured Notes &amp; MCQs
+                    {subject.topics.length === 1 ? "Topic" : "Topics"}
                   </p>
                 </div>
               </div>
@@ -402,7 +385,7 @@ export function StudyMaterialsClient() {
                   </span>
                   <span className="inline-flex items-center gap-1 font-normal text-muted-foreground group-hover:text-foreground">
                     Open
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <ArrowRight className="size-3.5" />
                   </span>
                 </div>
               </div>

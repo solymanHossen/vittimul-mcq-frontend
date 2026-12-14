@@ -7,6 +7,11 @@ import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
@@ -28,7 +33,6 @@ import {
   MessageCircle,
   Plus,
   Send,
-  Sparkles,
   UserPlus,
 } from "lucide-react"
 
@@ -167,69 +171,66 @@ export function CommunityClient({
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Skeleton className="h-[520px] rounded-3xl lg:col-span-8" />
-        <Skeleton className="h-[520px] rounded-3xl lg:col-span-4" />
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <Skeleton className="h-[520px] rounded-3xl xl:col-span-8" />
+        <Skeleton className="h-[520px] rounded-3xl xl:col-span-4" />
       </div>
     )
   }
 
-  const firstName = currentUserName.split(" ")[0] || "Aspirant"
   const userInitials = currentUserName.slice(0, 2).toUpperCase()
 
   return (
-    <div className="flex flex-col gap-8">
-      <PageHeader
-        eyebrow="Community"
-        title="Good ideas grow when shared."
-        description="Share what you’re learning, ask a question, and find encouragement from fellow learners."
-      />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="flex flex-col gap-6 lg:col-span-8">
+    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
+      <PageHeader title="Community" />
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <div className="flex min-w-0 flex-col gap-6 xl:col-span-8">
           {/* Post Composer */}
           <form
             onSubmit={(e) => {
               e.preventDefault()
               void handlePublishPost()
             }}
-            className="flex items-center gap-3 rounded-full border border-border bg-card p-2 pl-4 shadow-xs"
+            className="min-w-0"
           >
-            <Avatar className="size-9 shrink-0">
-              <AvatarFallback className="bg-primary text-xs font-medium text-primary-foreground">
-                {userInitials}
-              </AvatarFallback>
-            </Avatar>
-            <Input
-              value={postText}
-              onChange={(e) => setPostText(e.target.value)}
-              placeholder={`What are you learning today, ${firstName}? (use #tags)`}
-              aria-label="Create community post"
-              className="h-10 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
-            />
-            <Button
-              type="submit"
-              size="icon"
-              disabled={posting || !postText.trim()}
-              aria-label="Publish post"
-              className="size-10 shrink-0 rounded-full"
-            >
-              <Send className="size-4" />
-            </Button>
+            <InputGroup className="h-16 rounded-3xl border-border/50 bg-card">
+              <InputGroupAddon align="inline-start" className="pl-4">
+                <Avatar className="size-9">
+                  <AvatarFallback>{userInitials}</AvatarFallback>
+                </Avatar>
+              </InputGroupAddon>
+              <InputGroupInput
+                value={postText}
+                onChange={(e) => setPostText(e.target.value)}
+                placeholder="Share a question or study tip…"
+                aria-label="Create community post"
+              />
+              <InputGroupAddon align="inline-end" className="pr-3">
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={posting || !postText.trim()}
+                  aria-label="Publish post"
+                >
+                  <Send />
+                </Button>
+              </InputGroupAddon>
+            </InputGroup>
           </form>
 
           {/* Study Reels Strip */}
-          <div className="flex gap-3 overflow-x-auto pb-2">
+          <div className="flex min-w-0 gap-3 overflow-x-auto pb-2">
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               onClick={() => setReelModalOpen(true)}
-              className="h-40 w-32 shrink-0 flex-col items-center justify-center gap-2 rounded-3xl bg-accent p-4 text-center whitespace-normal text-accent-foreground hover:bg-secondary"
+              className="h-28 w-32 shrink-0 flex-col items-center justify-center gap-2 rounded-2xl p-4 whitespace-normal"
             >
-              <span className="flex size-10 items-center justify-center rounded-full border border-primary-foreground/30">
+              <span className="flex items-center justify-center">
                 <Plus className="size-5" />
               </span>
               <span className="text-xs leading-snug font-medium">
-                Share a Study Reel
+                Share a Reel
               </span>
             </Button>
 
@@ -239,16 +240,15 @@ export function CommunityClient({
                 type="button"
                 variant="outline"
                 onClick={() => setActiveReel(reel)}
-                className="h-40 w-44 shrink-0 flex-col items-stretch justify-between rounded-3xl border-border bg-card p-4 text-left whitespace-normal transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-card hover:shadow-sm"
+                className="h-28 w-56 shrink-0 flex-col items-stretch justify-between rounded-2xl border-border/50 bg-card p-4 text-left whitespace-normal"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <Badge variant="secondary" className="rounded-full text-xs">
                     {reel.subject}
                   </Badge>
-                  <Sparkles className="size-3.5 text-muted-foreground" />
                 </div>
                 <div>
-                  <p className="line-clamp-2 text-xs font-medium text-foreground">
+                  <p className="line-clamp-2 text-sm font-medium text-foreground">
                     {reel.title}
                   </p>
                   <p className="mt-1 text-xs font-normal text-muted-foreground">
@@ -261,7 +261,6 @@ export function CommunityClient({
 
           {activeTag && (
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-muted-foreground">Filtering by tag:</span>
               <Badge variant="default" className="rounded-full">
                 #{activeTag}
               </Badge>
@@ -281,8 +280,8 @@ export function CommunityClient({
           <div className="flex flex-col gap-4">
             {posts.length === 0 && (
               <EmptyState
-                title="A good conversation starts with you."
-                description="Share a question or a useful study tip using the composer above."
+                title="No posts yet"
+                description="Share a question using the composer above."
               />
             )}
             {posts.map((post) => {
@@ -290,18 +289,18 @@ export function CommunityClient({
               const isBookmarked = post.bookmarkedBy.includes(currentUserId)
               const isFollowingAuthor = followingIds.includes(post.authorId)
               return (
-                <Card key={post.id} className="rounded-3xl">
-                  <CardContent className="flex flex-col gap-4 p-6">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
+                <Card key={post.id} className="border-border/50 py-0">
+                  <CardContent className="flex flex-col gap-5 p-5 sm:p-7">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
                         <Avatar className="size-10">
                           <AvatarFallback className="bg-secondary text-xs font-medium text-foreground">
                             {post.authorName.slice(0, 2).toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
                         <div>
-                          <div className="flex items-center gap-2">
-                            <p className="text-sm font-medium text-foreground">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-base font-medium text-foreground">
                               {post.authorName}
                             </p>
                             <Badge
@@ -322,7 +321,7 @@ export function CommunityClient({
                         <Button
                           type="button"
                           size="sm"
-                          variant={isFollowingAuthor ? "secondary" : "default"}
+                          variant={isFollowingAuthor ? "secondary" : "outline"}
                           className="rounded-full text-xs"
                           onClick={() => void toggleFollow(post.authorId)}
                         >
@@ -354,7 +353,7 @@ export function CommunityClient({
                     <Separator />
 
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button
                           type="button"
                           variant="ghost"
@@ -418,7 +417,8 @@ export function CommunityClient({
                           <Input
                             value={commentText}
                             onChange={(e) => setCommentText(e.target.value)}
-                            placeholder="Write a helpful reply..."
+                            placeholder="Write a reply…"
+                            aria-label="Write a reply"
                             className="h-9 rounded-full text-xs"
                           />
                           <Button
@@ -440,43 +440,30 @@ export function CommunityClient({
         </div>
 
         {/* Right Social Sidebar */}
-        <aside className="flex flex-col gap-5 lg:col-span-4">
-          <Card className="rounded-3xl text-center">
-            <CardContent className="flex flex-col items-center gap-4 p-6">
-              <Avatar className="size-16">
-                <AvatarFallback className="bg-primary text-lg font-medium text-primary-foreground">
-                  {userInitials}
-                </AvatarFallback>
-              </Avatar>
-              <div>
-                <p className="text-base font-medium text-foreground">
-                  {currentUserName}
+        <aside className="flex min-w-0 flex-col gap-5 xl:col-span-4">
+          <Card className="border-border/50">
+            <CardHeader>
+              <CardTitle>{currentUserName}</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1">
+                <p className="text-3xl font-medium tracking-tight tabular-nums">
+                  {followersCount}
                 </p>
-                <p className="text-xs text-muted-foreground">Active Aspirant</p>
+                <p className="text-sm text-muted-foreground">Followers</p>
               </div>
-              <Separator />
-              <div className="grid w-full grid-cols-2 text-center">
-                <div>
-                  <p className="text-base font-medium text-foreground">
-                    {followersCount}
-                  </p>
-                  <p className="text-xs text-muted-foreground">Followers</p>
-                </div>
-                <div>
-                  <p className="text-base font-medium text-foreground">
-                    {followingIds.length}
-                  </p>
-                  <p className="text-xs text-muted-foreground">Following</p>
-                </div>
+              <div className="flex flex-col gap-1">
+                <p className="text-3xl font-medium tracking-tight tabular-nums">
+                  {followingIds.length}
+                </p>
+                <p className="text-sm text-muted-foreground">Following</p>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="rounded-3xl">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">
-                Trending Tags
-              </CardTitle>
+          <Card className="border-border/50">
+            <CardHeader>
+              <CardTitle>Trending Tags</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2">
               {trendingTags.map((tag) => (
@@ -494,11 +481,9 @@ export function CommunityClient({
             </CardContent>
           </Card>
 
-          <Card className="rounded-3xl">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">
-                Rising Stars
-              </CardTitle>
+          <Card className="border-border/50">
+            <CardHeader>
+              <CardTitle>Rising Stars</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               {risingStars.map((star) => {
@@ -506,7 +491,7 @@ export function CommunityClient({
                 return (
                   <div
                     key={star.id}
-                    className="flex items-center justify-between gap-2"
+                    className="flex flex-wrap items-center justify-between gap-2"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <Avatar className="size-9 shrink-0">
@@ -515,7 +500,7 @@ export function CommunityClient({
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-medium text-foreground">
+                        <p className="truncate text-sm font-medium text-foreground">
                           {star.name}
                         </p>
                         <p className="truncate text-xs tracking-wider text-muted-foreground uppercase">
@@ -526,7 +511,7 @@ export function CommunityClient({
                     <Button
                       type="button"
                       size="sm"
-                      variant={isFollowing ? "secondary" : "default"}
+                      variant={isFollowing ? "secondary" : "outline"}
                       className="h-8 rounded-full px-3 text-xs"
                       onClick={() => void toggleFollow(star.id)}
                     >
@@ -544,10 +529,6 @@ export function CommunityClient({
           <DialogContent className="rounded-3xl sm:max-w-md">
             <DialogHeader>
               <DialogTitle>Share a Study Reel</DialogTitle>
-              <DialogDescription className="text-xs">
-                Post a crisp 30-second memory trick or formula shortcut for
-                fellow aspirants.
-              </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-3 py-2">
               <div className="flex flex-col gap-1.5">
@@ -579,7 +560,7 @@ export function CommunityClient({
                 <Textarea
                   id="reel-tip"
                   rows={4}
-                  placeholder="Write a crisp high-yield shortcut..."
+                  placeholder="Write your study tip…"
                   value={reelTip}
                   onChange={(e) => setReelTip(e.target.value)}
                 />

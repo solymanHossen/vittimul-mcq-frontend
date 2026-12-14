@@ -29,13 +29,7 @@ import { StatCard } from "@/components/ui/stat-card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -222,7 +216,10 @@ function QuestionPickerField({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <FieldLabel className="text-sm font-medium">{label}</FieldLabel>
         <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="rounded-full px-3 py-0.5 text-xs">
+          <Badge
+            variant="secondary"
+            className="rounded-full px-3 py-0.5 text-xs"
+          >
             {selectedIds.length > 0
               ? `${selectedIds.length} selected`
               : "Auto: 10 latest"}
@@ -262,7 +259,7 @@ function QuestionPickerField({
                   key={q.id}
                   htmlFor={checkboxId}
                   className={cn(
-                    "flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-normal leading-snug transition-colors",
+                    "flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 text-sm leading-snug font-normal transition-colors",
                     checked
                       ? "border-primary/40 bg-primary/5 text-foreground"
                       : "border-transparent hover:bg-card"
@@ -886,31 +883,34 @@ export function AdminStudioClient({
     .slice(0, 4)
 
   return (
-    <div className="flex min-w-0 flex-col gap-7">
+    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
+      <h1 className="sr-only">Admin Studio</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2.5">
-          <Button
-            variant="outline"
-            onClick={() => {
-              if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
-              setQuestionDialogOpen(true)
-            }}
-          >
-            <Plus data-icon="inline-start" />
-            New question
-          </Button>
-          <Button
-            onClick={() => {
-              if (!examCategoryId && categories[0])
-                setExamCategoryId(categories[0].id)
-              setExamDialogOpen(true)
-            }}
-          >
-            <Timer data-icon="inline-start" />
-            Create exam
-          </Button>
-        </div>
-        <div className="flex flex-wrap gap-2">
+        {activeTab === "OVERVIEW" && (
+          <div className="flex flex-wrap gap-2.5">
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
+                setQuestionDialogOpen(true)
+              }}
+            >
+              <Plus data-icon="inline-start" />
+              New question
+            </Button>
+            <Button
+              onClick={() => {
+                if (!examCategoryId && categories[0])
+                  setExamCategoryId(categories[0].id)
+                setExamDialogOpen(true)
+              }}
+            >
+              <Timer data-icon="inline-start" />
+              Create exam
+            </Button>
+          </div>
+        )}
+        <div className="ml-auto flex flex-wrap gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -948,35 +948,35 @@ export function AdminStudioClient({
       )}
 
       {/* Real-Time Overview KPI Strip */}
-      {overview && (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      {activeTab === "OVERVIEW" && overview && (
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
           <StatCard
             label="Learners"
             icon={<Users className="size-5" />}
             value={overview.totalUsers}
             hint={`${overview.activeCategories} categories`}
-            className="border border-border/70"
+            className="border border-border/50"
           />
           <StatCard
             label="Published questions"
             icon={<Layers className="size-5" />}
             value={overview.publishedQuestions}
             hint={`${overview.draftQuestions} drafts · ${overview.totalSubjects} subjects`}
-            className="border border-border/70"
+            className="border border-border/50"
           />
           <StatCard
             label="Practice test sets"
             icon={<Database className="size-5" />}
             value={overview.totalTestSets}
             hint={`${overview.totalFolders} folders`}
-            className="border border-border/70"
+            className="border border-border/50"
           />
           <StatCard
             label="Active exams"
             icon={<Timer className="size-5" />}
             value={overview.liveExams}
             hint={`${overview.totalAttempts} attempts · ${overview.pendingReports} reports`}
-            className="border border-border/70"
+            className="border border-border/50"
           />
         </div>
       )}
@@ -1017,15 +1017,15 @@ export function AdminStudioClient({
 
         <TabsContent value="OVERVIEW" className="flex flex-col gap-6">
           <Card className="rounded-3xl border-border/70">
-            <CardHeader className="px-7 pt-7 pb-3">
+            <CardHeader className="px-7">
               <CardTitle className="text-lg font-semibold tracking-tight">
-                Priority Queue
+                Needs attention
               </CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-4 px-7 pb-7 sm:grid-cols-3">
+            <CardContent className="grid gap-3 px-7 xl:grid-cols-3">
               <Button
-                variant="secondary"
-                className="h-auto items-start justify-start gap-4 rounded-2xl p-5 text-left"
+                variant="outline"
+                className="h-auto min-h-24 items-center justify-start gap-3 rounded-2xl p-5 text-left whitespace-normal"
                 onClick={() => {
                   setQuestionStatusFilter("IN_REVIEW")
                   selectTab("QUESTIONS")
@@ -1037,14 +1037,11 @@ export function AdminStudioClient({
                     {questions.filter((q) => q.status === "IN_REVIEW").length}{" "}
                     awaiting review
                   </span>
-                  <span className="text-xs font-normal">
-                    Review the question queue
-                  </span>
                 </span>
               </Button>
               <Button
-                variant="secondary"
-                className="h-auto items-start justify-start gap-4 rounded-2xl p-5 text-left"
+                variant="outline"
+                className="h-auto min-h-24 items-center justify-start gap-3 rounded-2xl p-5 text-left whitespace-normal"
                 onClick={() => {
                   setReportStatusFilter("PENDING")
                   selectTab("REPORTS")
@@ -1053,14 +1050,11 @@ export function AdminStudioClient({
                 <ClipboardCheck data-icon="inline-start" />
                 <span className="flex min-w-0 flex-col gap-1">
                   <span className="text-lg">{pendingReports} open reports</span>
-                  <span className="text-xs font-normal">
-                    Help students with flagged content
-                  </span>
                 </span>
               </Button>
               <Button
-                variant="secondary"
-                className="h-auto items-start justify-start gap-4 rounded-2xl p-5 text-left"
+                variant="outline"
+                className="h-auto min-h-24 items-center justify-start gap-3 rounded-2xl p-5 text-left whitespace-normal"
                 onClick={() => {
                   setSeverityFilter("CRITICAL")
                   selectTab("AUDIT")
@@ -1071,43 +1065,37 @@ export function AdminStudioClient({
                   <span className="text-lg">
                     {criticalEvents} critical events
                   </span>
-                  <span className="text-xs font-normal">
-                    Review recent security activity
-                  </span>
                 </span>
               </Button>
             </CardContent>
           </Card>
-          <div className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="grid items-start gap-6 xl:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>Ready for learners</CardTitle>
-                <CardDescription>
-                  Build your content in a clear, connected sequence.
-                </CardDescription>
+                <CardTitle>Content</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 {[
                   {
-                    title: "Set up exam categories",
+                    title: "Categories",
                     hint: `${categories.filter((c) => c.isActive).length} active categories`,
                     ready: categories.some((c) => c.isActive),
                     tab: "CATEGORIES" as const,
                   },
                   {
-                    title: "Organize your curriculum",
+                    title: "Curriculum",
                     hint: `${subjects.length} subjects · ${topics.length} chapters`,
                     ready: subjects.length > 0 && topics.length > 0,
                     tab: "CURRICULUM" as const,
                   },
                   {
-                    title: "Publish reusable questions",
+                    title: "Questions",
                     hint: `${publishedQuestions.length} published questions`,
                     ready: publishedQuestions.length > 0,
                     tab: "QUESTIONS" as const,
                   },
                   {
-                    title: "Create practice and live exams",
+                    title: "Exams",
                     hint: `${exams.filter((exam) => exam.status === "PUBLISHED").length} published exams`,
                     ready: exams.some((exam) => exam.status === "PUBLISHED"),
                     tab: "EXAMS" as const,
@@ -1124,7 +1112,7 @@ export function AdminStudioClient({
                       className={cn(
                         "flex size-10 shrink-0 items-center justify-center rounded-full",
                         item.ready
-                          ? "bg-success-subtle text-success"
+                          ? "bg-secondary text-primary"
                           : "bg-muted text-muted-foreground"
                       )}
                     >
@@ -1146,17 +1134,14 @@ export function AdminStudioClient({
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle>New to the community</CardTitle>
-                <CardDescription>
-                  The latest people to join your learning platform.
-                </CardDescription>
+                <CardTitle>Recent users</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 {recentUsers.length === 0 ? (
                   <EmptyState
                     icon={<Users className="size-5" />}
-                    title="Your learners will appear here"
-                    description="New accounts show up automatically as people join."
+                    title="No learners yet"
+                    description="Learners appear after registration."
                   />
                 ) : (
                   recentUsers.map((user) => (
@@ -1200,13 +1185,9 @@ export function AdminStudioClient({
         {/* =================================================================== */}
         <TabsContent value="QUESTIONS">
           <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
               <div>
                 <CardTitle>Questions &amp; review</CardTitle>
-                <CardDescription>
-                  Write clear Bangla and English questions, review answers, and
-                  publish content for learners.
-                </CardDescription>
               </div>
               <Button
                 type="button"
@@ -1221,7 +1202,7 @@ export function AdminStudioClient({
               </Button>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
                 <SearchInput
                   value={questionSearch}
                   onChange={(e) => setQuestionSearch(e.target.value)}
@@ -1254,12 +1235,12 @@ export function AdminStudioClient({
                   title={
                     questions.length
                       ? "No matching questions"
-                      : "Build your first question"
+                      : "No questions yet"
                   }
                   description={
                     questions.length
                       ? "Try a different keyword or status to find what you need."
-                      : "Start with a clear question, answer choices, and an explanation learners can understand."
+                      : "Create a question to begin."
                   }
                   action={
                     <Button
@@ -1283,7 +1264,7 @@ export function AdminStudioClient({
                 {filteredQuestions.map((q) => (
                   <div
                     key={q.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-secondary/20 p-4"
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/50 p-4"
                   >
                     <div className="flex max-w-3xl flex-col gap-1.5">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1291,18 +1272,21 @@ export function AdminStudioClient({
                           variant={
                             q.status === "PUBLISHED" ? "success" : "warning"
                           }
-                          className="rounded-full text-[11px]"
+                          className="rounded-full text-xs"
                         >
                           {q.status}
                         </Badge>
                         <Badge
                           variant="outline"
-                          className="rounded-full text-[11px]"
+                          className="rounded-full text-xs"
                         >
                           Diff {q.difficulty}/5
                         </Badge>
-                        <span className="font-mono text-xs text-muted-foreground">
-                          v{q.latestVersion} · {q.id}
+                        <span
+                          className="text-sm text-muted-foreground tabular-nums"
+                          title={q.id}
+                        >
+                          v{q.latestVersion}
                         </span>
                       </div>
                       <p className="text-base study-copy font-medium text-foreground">
@@ -1378,13 +1362,9 @@ export function AdminStudioClient({
         {/* =================================================================== */}
         <TabsContent value="CATEGORIES">
           <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
               <div>
                 <CardTitle>Exam categories</CardTitle>
-                <CardDescription>
-                  Organize exam tracks in one place. Updates appear in student
-                  track choices, question banks, and live exams.
-                </CardDescription>
               </div>
               <Button
                 type="button"
@@ -1396,7 +1376,7 @@ export function AdminStudioClient({
               </Button>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto rounded-xl border border-border">
+              <div className="overflow-x-auto rounded-2xl border border-border/50">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -1421,33 +1401,33 @@ export function AdminStudioClient({
                     )}
                     {categories.map((cat) => (
                       <TableRow key={cat.id}>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
+                        <TableCell className="text-sm text-muted-foreground tabular-nums">
                           #{cat.order}
                         </TableCell>
                         <TableCell>
-                          <p className="font-medium text-foreground">
+                          <p className="text-base font-medium text-foreground">
                             {cat.name}
                           </p>
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-sm text-muted-foreground">
                             {cat.description || cat.slug}
                           </p>
                         </TableCell>
                         <TableCell>
                           <Badge
                             variant="outline"
-                            className="rounded-full font-mono text-[11px]"
+                            className="rounded-full font-mono text-xs"
                           >
                             {cat.code}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
+                        <TableCell className="text-sm text-muted-foreground">
                           {cat.folderCount ?? 0} folders · {cat.examCount ?? 0}{" "}
                           exams
                         </TableCell>
                         <TableCell>
                           <Badge
                             variant={cat.isActive ? "success" : "secondary"}
-                            className="rounded-full text-[11px]"
+                            className="rounded-full text-xs"
                           >
                             {cat.isActive ? "Active" : "Paused"}
                           </Badge>
@@ -1496,17 +1476,13 @@ export function AdminStudioClient({
         {/* TAB 3: CURRICULUM (SUBJECTS & TOPICS)                               */}
         {/* =================================================================== */}
         <TabsContent value="CURRICULUM">
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <CardHeader className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <CardTitle className="text-lg">
                     Subjects ({subjects.length})
                   </CardTitle>
-                  <CardDescription>
-                    Core study subjects shared across Study Materials &amp;
-                    Quick Practice.
-                  </CardDescription>
                 </div>
                 <Button
                   size="sm"
@@ -1521,13 +1497,13 @@ export function AdminStudioClient({
                 {subjects.map((sub) => (
                   <div
                     key={sub.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/20 px-4 py-3"
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-border/50 px-4 py-3"
                   >
                     <div>
-                      <p className="text-sm font-semibold text-foreground">
+                      <p className="text-base font-medium text-foreground">
                         {sub.name}
                       </p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         {sub.topicCount ?? 0} chapters · {sub.slug}
                       </p>
                     </div>
@@ -1552,15 +1528,11 @@ export function AdminStudioClient({
             </Card>
 
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <CardHeader className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <CardTitle className="text-lg">
                     Topics / Chapters ({topics.length})
                   </CardTitle>
-                  <CardDescription>
-                    Connect chapters to questions, practice sessions, and
-                    learning progress.
-                  </CardDescription>
                 </div>
                 <Button
                   size="sm"
@@ -1582,16 +1554,16 @@ export function AdminStudioClient({
                     {topics.map((top) => (
                       <div
                         key={top.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/20 px-4 py-3"
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-border/50 px-4 py-3"
                       >
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-semibold text-foreground">
+                            <p className="text-base font-medium text-foreground">
                               {top.name}
                             </p>
                             <Badge
                               variant="outline"
-                              className="rounded-full text-[10px]"
+                              className="rounded-full text-xs"
                             >
                               {top.subjectName}
                             </Badge>
@@ -1604,7 +1576,7 @@ export function AdminStudioClient({
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="size-8 shrink-0 rounded-full text-muted-foreground hover:text-destructive"
+                          className="shrink-0"
                           disabled={busy}
                           onClick={() =>
                             void runAction(async () => {
@@ -1630,13 +1602,9 @@ export function AdminStudioClient({
         {/* =================================================================== */}
         <TabsContent value="QUESTION_BANK">
           <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
               <div>
                 <CardTitle>Question bank &amp; test sets</CardTitle>
-                <CardDescription>
-                  Keep past papers and practice sets organized in folders
-                  learners can browse.
-                </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -1669,7 +1637,7 @@ export function AdminStudioClient({
               </div>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto rounded-xl border border-border">
+              <div className="overflow-x-auto rounded-2xl border border-border/50">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -1699,11 +1667,11 @@ export function AdminStudioClient({
                               paddingLeft: `${(folder.depth ?? 0) * 18}px`,
                             }}
                           >
-                            <p className="font-medium text-foreground">
+                            <p className="text-base font-medium text-foreground">
                               {(folder.depth ?? 0) > 0 ? "↳ " : ""}
                               {folder.name}
                             </p>
-                            <p className="font-mono text-[11px] text-muted-foreground">
+                            <p className="text-sm text-muted-foreground tabular-nums">
                               {folder.path}
                             </p>
                           </div>
@@ -1711,15 +1679,15 @@ export function AdminStudioClient({
                         <TableCell>
                           <Badge
                             variant="secondary"
-                            className="rounded-full text-[11px]"
+                            className="rounded-full text-xs"
                           >
                             {folder.categoryName ?? folder.category}
                           </Badge>
                         </TableCell>
-                        <TableCell className="font-mono text-xs">
+                        <TableCell className="text-sm tabular-nums">
                           {folder.shortCode}
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
+                        <TableCell className="text-sm text-muted-foreground">
                           {folder.childFolderCount ?? 0} folders ·{" "}
                           {folder.paperCount} sets
                         </TableCell>
@@ -1767,13 +1735,9 @@ export function AdminStudioClient({
         {/* =================================================================== */}
         <TabsContent value="EXAMS">
           <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
               <div>
                 <CardTitle>Live &amp; scheduled exams</CardTitle>
-                <CardDescription>
-                  Publish immediate Live Model Tests or set a future start time
-                  to schedule Upcoming Exams dynamically.
-                </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -1817,7 +1781,7 @@ export function AdminStudioClient({
                   {filteredExams.length === 1 ? "exam" : "exams"}
                 </span>
               </div>
-              <div className="overflow-x-auto rounded-xl border border-border">
+              <div className="overflow-x-auto rounded-2xl border border-border/50">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -1843,10 +1807,10 @@ export function AdminStudioClient({
                     {filteredExams.map((ex) => (
                       <TableRow key={ex.id}>
                         <TableCell>
-                          <p className="font-medium text-foreground">
+                          <p className="text-base font-medium text-foreground">
                             {ex.title}
                           </p>
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-sm text-muted-foreground">
                             {ex.type}
                             {ex.startsAtMs
                               ? ` · Starts ${new Date(ex.startsAtMs).toLocaleString()}`
@@ -1856,15 +1820,15 @@ export function AdminStudioClient({
                         <TableCell>
                           <Badge
                             variant="outline"
-                            className="rounded-full text-[11px]"
+                            className="rounded-full text-xs"
                           >
                             {ex.categoryName ?? ex.targetTrack}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
+                        <TableCell className="text-sm text-muted-foreground">
                           {ex.questionIds.length} Qs · {ex.durationMin} min
                         </TableCell>
-                        <TableCell className="font-mono text-xs">
+                        <TableCell className="text-sm tabular-nums">
                           {ex.attemptCount}
                         </TableCell>
                         <TableCell>
@@ -1874,7 +1838,7 @@ export function AdminStudioClient({
                                 ? "success"
                                 : "secondary"
                             }
-                            className="rounded-full text-[11px]"
+                            className="rounded-full text-xs"
                           >
                             {ex.status}
                           </Badge>
@@ -1916,13 +1880,9 @@ export function AdminStudioClient({
         {/* =================================================================== */}
         <TabsContent value="USERS">
           <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
               <div>
                 <CardTitle>People &amp; permissions</CardTitle>
-                <CardDescription>
-                  Find learners and staff, review activity, and manage account
-                  access.
-                </CardDescription>
               </div>
               <SearchInput
                 value={userSearch}
@@ -1994,7 +1954,7 @@ export function AdminStudioClient({
                   {filteredUsers.length} of {users.length} people
                 </span>
               </div>
-              <div className="overflow-x-auto rounded-xl border border-border">
+              <div className="overflow-x-auto rounded-2xl border border-border/50">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -2019,10 +1979,10 @@ export function AdminStudioClient({
                     {filteredUsers.map((u) => (
                       <TableRow key={u.id}>
                         <TableCell>
-                          <p className="font-medium text-foreground">
+                          <p className="text-base font-medium text-foreground">
                             {u.name || "Unnamed"}
                           </p>
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-sm text-muted-foreground">
                             {u.email}
                             {u.phone ? ` · ${u.phone}` : ""}
                           </p>
@@ -2062,14 +2022,14 @@ export function AdminStudioClient({
                             </Select>
                           )}
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
+                        <TableCell className="text-sm text-muted-foreground">
                           {u.contributorPoints} XP · {u.attemptCount} exams ·{" "}
                           {u.streakDays}d streak
                         </TableCell>
                         <TableCell>
                           <Badge
                             variant={u.isActive ? "success" : "warning"}
-                            className="rounded-full text-[11px]"
+                            className="rounded-full text-xs"
                           >
                             {u.isActive ? "Active" : "Suspended"}
                           </Badge>
@@ -2109,9 +2069,6 @@ export function AdminStudioClient({
           <Card>
             <CardHeader>
               <CardTitle>Student Reports</CardTitle>
-              <CardDescription>
-                Review question feedback and keep learning content accurate.
-              </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <Field className="max-w-xs">
@@ -2146,7 +2103,7 @@ export function AdminStudioClient({
                   title={
                     reports.length
                       ? "No reports in this view"
-                      : "Nothing waiting for review"
+                      : "No reports yet"
                   }
                   description="Student feedback will appear here when someone flags a question."
                 />
@@ -2154,7 +2111,7 @@ export function AdminStudioClient({
                 filteredReports.map((r) => (
                   <div
                     key={r.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-secondary/20 p-5"
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/50 p-5"
                   >
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center gap-2">
@@ -2162,16 +2119,16 @@ export function AdminStudioClient({
                           variant={
                             r.status === "PENDING" ? "warning" : "secondary"
                           }
-                          className="rounded-full text-[11px]"
+                          className="rounded-full text-xs"
                         >
                           {r.status}
                         </Badge>
-                        <span className="text-sm font-semibold text-foreground">
+                        <span className="text-base font-medium text-foreground">
                           {r.reason}
                         </span>
                       </div>
                       <p className="text-sm">{r.details}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         Question: {r.questionId} · By {r.reportedByName}
                       </p>
                     </div>
@@ -2213,13 +2170,9 @@ export function AdminStudioClient({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <CardTitle>Security Audit Trail</CardTitle>
-                  <CardDescription>
-                    Review sign-ins, permission checks, and recent changes to
-                    the platform.
-                  </CardDescription>
                 </div>
                 <div
-                  className="flex gap-2"
+                  className="flex flex-wrap gap-2"
                   role="group"
                   aria-label="Filter audit severity"
                 >
@@ -2250,7 +2203,7 @@ export function AdminStudioClient({
               {filteredAuditLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="flex flex-col justify-between gap-2 rounded-xl border border-border bg-secondary/20 px-4 py-3 text-sm sm:flex-row sm:items-center"
+                  className="flex flex-col justify-between gap-2 rounded-2xl border border-border/50 px-4 py-3 text-sm sm:flex-row sm:items-center"
                 >
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Badge
@@ -2261,7 +2214,7 @@ export function AdminStudioClient({
                             ? "warning"
                             : "secondary"
                       }
-                      className="rounded-full text-[11px]"
+                      className="rounded-full text-xs"
                     >
                       {log.severity}
                     </Badge>
@@ -2272,7 +2225,7 @@ export function AdminStudioClient({
                       </span>
                     )}
                   </div>
-                  <span className="font-mono text-xs text-muted-foreground">
+                  <span className="text-sm text-muted-foreground tabular-nums">
                     {log.ip} · {new Date(log.timestamp).toLocaleString()}
                   </span>
                 </div>
@@ -2284,17 +2237,13 @@ export function AdminStudioClient({
 
       {/* ==================== DIALOGS (Official shadcn Dialog) ==================== */}
 
-      {/* 1. Dynamic Category Create / Edit Dialog */}
+      {/* 1. Category Create / Edit Dialog */}
       <Dialog open={catDialogOpen} onOpenChange={setCatDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              {editingCat ? "Edit Category" : "Create Dynamic Category"}
+              {editingCat ? "Edit Category" : "Create Category"}
             </DialogTitle>
-            <DialogDescription>
-              Categories power the top-bar track picker, Question Bank filters,
-              and Live Exams automatically.
-            </DialogDescription>
           </DialogHeader>
           <FieldGroup className="gap-5">
             <Field>
@@ -2362,7 +2311,7 @@ export function AdminStudioClient({
 
       {/* 2. Create Subject Dialog */}
       <Dialog open={subjectDialogOpen} onOpenChange={setSubjectDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Add New Subject</DialogTitle>
           </DialogHeader>
@@ -2397,7 +2346,7 @@ export function AdminStudioClient({
 
       {/* 3. Create Topic Dialog */}
       <Dialog open={topicDialogOpen} onOpenChange={setTopicDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Add Topic / Chapter</DialogTitle>
           </DialogHeader>
@@ -2405,7 +2354,10 @@ export function AdminStudioClient({
             <Field>
               <FieldLabel htmlFor="admin-control-0">Parent Subject</FieldLabel>
               <Select value={topicSubjectId} onValueChange={setTopicSubjectId}>
-                <SelectTrigger id="admin-control-0" className={MODAL_SELECT_CLASS}>
+                <SelectTrigger
+                  id="admin-control-0"
+                  className={MODAL_SELECT_CLASS}
+                >
                   <SelectValue placeholder="Choose subject" />
                 </SelectTrigger>
                 <SelectContent>
@@ -2471,158 +2423,167 @@ export function AdminStudioClient({
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
             <FieldGroup className="gap-5">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="admin-control-1">
-                  Topic / Chapter
-                </FieldLabel>
-                <Select value={qTopicId} onValueChange={setQTopicId}>
-                  <SelectTrigger id="admin-control-1" className={MODAL_SELECT_CLASS}>
-                    <SelectValue placeholder="Select topic" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {topics.map((t) => (
-                        <SelectItem key={t.id} value={t.id}>
-                          {t.subjectName} — {t.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="admin-control-2">
-                  Difficulty (1–5)
-                </FieldLabel>
-                <Select value={qDifficulty} onValueChange={setQDifficulty}>
-                  <SelectTrigger id="admin-control-2" className={MODAL_SELECT_CLASS}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {["1", "2", "3", "4", "5"].map((d) => (
-                        <SelectItem key={d} value={d}>
-                          Level {d}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-            </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="admin-control-1">
+                    Topic / Chapter
+                  </FieldLabel>
+                  <Select value={qTopicId} onValueChange={setQTopicId}>
+                    <SelectTrigger
+                      id="admin-control-1"
+                      className={MODAL_SELECT_CLASS}
+                    >
+                      <SelectValue placeholder="Select topic" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {topics.map((t) => (
+                          <SelectItem key={t.id} value={t.id}>
+                            {t.subjectName} — {t.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="admin-control-2">
+                    Difficulty (1–5)
+                  </FieldLabel>
+                  <Select value={qDifficulty} onValueChange={setQDifficulty}>
+                    <SelectTrigger
+                      id="admin-control-2"
+                      className={MODAL_SELECT_CLASS}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {["1", "2", "3", "4", "5"].map((d) => (
+                          <SelectItem key={d} value={d}>
+                            Level {d}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
 
-            <Field>
-              <FieldLabel htmlFor="q-stmt">Question Statement</FieldLabel>
-              <Textarea
-                id="q-stmt"
-                value={qStatement}
-                onChange={(e) => setQStatement(e.target.value)}
-                placeholder="Write the MCQ statement in Bangla or English..."
-                rows={3}
-                className={MODAL_TEXTAREA_CLASS}
-              />
-            </Field>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="q-a">Option A</FieldLabel>
-                <Input
-                  id="q-a"
-                  value={qOptA}
-                  onChange={(e) => setQOptA(e.target.value)}
-                  className={MODAL_INPUT_CLASS}
+                <FieldLabel htmlFor="q-stmt">Question Statement</FieldLabel>
+                <Textarea
+                  id="q-stmt"
+                  value={qStatement}
+                  onChange={(e) => setQStatement(e.target.value)}
+                  placeholder="Write the MCQ statement in Bangla or English..."
+                  rows={3}
+                  className={MODAL_TEXTAREA_CLASS}
                 />
               </Field>
-              <Field>
-                <FieldLabel htmlFor="q-b">Option B</FieldLabel>
-                <Input
-                  id="q-b"
-                  value={qOptB}
-                  onChange={(e) => setQOptB(e.target.value)}
-                  className={MODAL_INPUT_CLASS}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="q-c">Option C</FieldLabel>
-                <Input
-                  id="q-c"
-                  value={qOptC}
-                  onChange={(e) => setQOptC(e.target.value)}
-                  className={MODAL_INPUT_CLASS}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="q-d">Option D</FieldLabel>
-                <Input
-                  id="q-d"
-                  value={qOptD}
-                  onChange={(e) => setQOptD(e.target.value)}
-                  className={MODAL_INPUT_CLASS}
-                />
-              </Field>
-            </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="q-a">Option A</FieldLabel>
+                  <Input
+                    id="q-a"
+                    value={qOptA}
+                    onChange={(e) => setQOptA(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="q-b">Option B</FieldLabel>
+                  <Input
+                    id="q-b"
+                    value={qOptB}
+                    onChange={(e) => setQOptB(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="q-c">Option C</FieldLabel>
+                  <Input
+                    id="q-c"
+                    value={qOptC}
+                    onChange={(e) => setQOptC(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="q-d">Option D</FieldLabel>
+                  <Input
+                    id="q-d"
+                    value={qOptD}
+                    onChange={(e) => setQOptD(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="admin-control-3">
+                    Correct Option
+                  </FieldLabel>
+                  <Select
+                    value={qCorrect}
+                    onValueChange={(v) => setQCorrect(v as OptionKey)}
+                  >
+                    <SelectTrigger
+                      id="admin-control-3"
+                      className={MODAL_SELECT_CLASS}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {(["A", "B", "C", "D"] as const).map((k) => (
+                          <SelectItem key={k} value={k}>
+                            Option {k}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="q-src">
+                    Exam Source Tags (comma-separated)
+                  </FieldLabel>
+                  <Input
+                    id="q-src"
+                    value={qSources}
+                    onChange={(e) => setQSources(e.target.value)}
+                    placeholder="46th BCS, Dental 2024-25"
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+              </div>
+
               <Field>
-                <FieldLabel htmlFor="admin-control-3">
-                  Correct Option
-                </FieldLabel>
-                <Select
-                  value={qCorrect}
-                  onValueChange={(v) => setQCorrect(v as OptionKey)}
-                >
-                  <SelectTrigger id="admin-control-3" className={MODAL_SELECT_CLASS}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {(["A", "B", "C", "D"] as const).map((k) => (
-                        <SelectItem key={k} value={k}>
-                          Option {k}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="q-src">
-                  Exam Source Tags (comma-separated)
-                </FieldLabel>
-                <Input
-                  id="q-src"
-                  value={qSources}
-                  onChange={(e) => setQSources(e.target.value)}
-                  placeholder="46th BCS, Dental 2024-25"
-                  className={MODAL_INPUT_CLASS}
+                <FieldLabel htmlFor="q-exp">Detailed Explanation</FieldLabel>
+                <Textarea
+                  id="q-exp"
+                  value={qExplanation}
+                  onChange={(e) => setQExplanation(e.target.value)}
+                  rows={2}
+                  className={MODAL_TEXTAREA_CLASS}
                 />
               </Field>
-            </div>
 
-            <Field>
-              <FieldLabel htmlFor="q-exp">Detailed Explanation</FieldLabel>
-              <Textarea
-                id="q-exp"
-                value={qExplanation}
-                onChange={(e) => setQExplanation(e.target.value)}
-                rows={2}
-                className={MODAL_TEXTAREA_CLASS}
-              />
-            </Field>
-
-            <Label
-              htmlFor="q-publish-now"
-              className="flex cursor-pointer items-center gap-2.5 text-sm font-normal text-foreground"
-            >
-              <Checkbox
-                id="q-publish-now"
-                checked={qPublishNow}
-                onCheckedChange={(v) => setQPublishNow(v === true)}
-              />
-              Publish immediately so learners can use this question
-            </Label>
-          </FieldGroup>
+              <Label
+                htmlFor="q-publish-now"
+                className="flex cursor-pointer items-center gap-2.5 text-sm font-normal text-foreground"
+              >
+                <Checkbox
+                  id="q-publish-now"
+                  checked={qPublishNow}
+                  onCheckedChange={(v) => setQPublishNow(v === true)}
+                />
+                Publish immediately
+              </Label>
+            </FieldGroup>
           </div>
           <DialogFooter>
             <Button
@@ -2651,25 +2612,22 @@ export function AdminStudioClient({
 
       {/* 5. Create Nested Question Bank Folder Dialog */}
       <Dialog open={folderDialogOpen} onOpenChange={setFolderDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Create Question Bank Folder</DialogTitle>
-            <DialogDescription>
-              Create a root vault or nest inside any existing folder at
-              unlimited depth.
-            </DialogDescription>
           </DialogHeader>
           <FieldGroup className="gap-5">
             <Field>
-              <FieldLabel htmlFor="admin-control-4">
-                Dynamic Category
-              </FieldLabel>
+              <FieldLabel htmlFor="admin-control-4">Category</FieldLabel>
               <Select
                 value={folderCategoryId}
                 onValueChange={setFolderCategoryId}
               >
-                <SelectTrigger id="admin-control-4" className={MODAL_SELECT_CLASS}>
-                  <SelectValue placeholder="Choose dynamic category" />
+                <SelectTrigger
+                  id="admin-control-4"
+                  className={MODAL_SELECT_CLASS}
+                >
+                  <SelectValue placeholder="Choose category" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -2684,15 +2642,18 @@ export function AdminStudioClient({
             </Field>
             <Field>
               <FieldLabel htmlFor="admin-control-5">
-                Parent Folder (Optional Nesting)
+                Parent Folder (Optional)
               </FieldLabel>
               <Select value={folderParentId} onValueChange={setFolderParentId}>
-                <SelectTrigger id="admin-control-5" className={MODAL_SELECT_CLASS}>
+                <SelectTrigger
+                  id="admin-control-5"
+                  className={MODAL_SELECT_CLASS}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="ROOT">Root (Top Level Vault)</SelectItem>
+                    <SelectItem value="ROOT">Root folder</SelectItem>
                     {qbFolders.map((f) => (
                       <SelectItem key={f.id} value={f.id}>
                         {"— ".repeat(f.depth ?? 0)}
@@ -2765,88 +2726,87 @@ export function AdminStudioClient({
         <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Create Reusable Practice Test Set</DialogTitle>
-            <DialogDescription>
-              Automatically mints ONE canonical reusable Exam shared across all
-              students — zero duplicate exam records.
-            </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
             <FieldGroup className="gap-5">
-            <Field>
-              <FieldLabel htmlFor="admin-control-6">Target Folder</FieldLabel>
-              <Select value={paperFolderId} onValueChange={setPaperFolderId}>
-                <SelectTrigger id="admin-control-6" className={MODAL_SELECT_CLASS}>
-                  <SelectValue placeholder="Choose folder" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {qbFolders.map((f) => (
-                      <SelectItem key={f.id} value={f.id}>
-                        {"— ".repeat(f.depth ?? 0)}
-                        {f.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="p-title">Test Set Title</FieldLabel>
-              <Input
-                id="p-title"
-                value={paperTitle}
-                onChange={(e) => setPaperTitle(e.target.value)}
-                placeholder="e.g. Dental 2025-26"
-                className={MODAL_INPUT_CLASS}
+              <Field>
+                <FieldLabel htmlFor="admin-control-6">Target Folder</FieldLabel>
+                <Select value={paperFolderId} onValueChange={setPaperFolderId}>
+                  <SelectTrigger
+                    id="admin-control-6"
+                    className={MODAL_SELECT_CLASS}
+                  >
+                    <SelectValue placeholder="Choose folder" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {qbFolders.map((f) => (
+                        <SelectItem key={f.id} value={f.id}>
+                          {"— ".repeat(f.depth ?? 0)}
+                          {f.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="p-title">Test Set Title</FieldLabel>
+                <Input
+                  id="p-title"
+                  value={paperTitle}
+                  onChange={(e) => setPaperTitle(e.target.value)}
+                  placeholder="e.g. Dental 2025-26"
+                  className={MODAL_INPUT_CLASS}
+                />
+              </Field>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <Field>
+                  <FieldLabel htmlFor="p-unit">Unit</FieldLabel>
+                  <Input
+                    id="p-unit"
+                    value={paperUnit}
+                    onChange={(e) => setPaperUnit(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="p-year">Year</FieldLabel>
+                  <Input
+                    id="p-year"
+                    value={paperYear}
+                    onChange={(e) => setPaperYear(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="p-dur">Minutes</FieldLabel>
+                  <Input
+                    id="p-dur"
+                    type="number"
+                    value={paperDuration}
+                    onChange={(e) => setPaperDuration(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="p-neg">Neg (Centi)</FieldLabel>
+                  <Input
+                    id="p-neg"
+                    type="number"
+                    value={paperNegCenti}
+                    onChange={(e) => setPaperNegCenti(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+              </div>
+              <QuestionPickerField
+                label="Select Questions"
+                questions={publishedQuestions}
+                selectedIds={paperSelectedQIds}
+                onChange={setPaperSelectedQIds}
               />
-            </Field>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <Field>
-                <FieldLabel htmlFor="p-unit">Unit</FieldLabel>
-                <Input
-                  id="p-unit"
-                  value={paperUnit}
-                  onChange={(e) => setPaperUnit(e.target.value)}
-                  className={MODAL_INPUT_CLASS}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="p-year">Year</FieldLabel>
-                <Input
-                  id="p-year"
-                  value={paperYear}
-                  onChange={(e) => setPaperYear(e.target.value)}
-                  className={MODAL_INPUT_CLASS}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="p-dur">Minutes</FieldLabel>
-                <Input
-                  id="p-dur"
-                  type="number"
-                  value={paperDuration}
-                  onChange={(e) => setPaperDuration(e.target.value)}
-                  className={MODAL_INPUT_CLASS}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="p-neg">Neg (Centi)</FieldLabel>
-                <Input
-                  id="p-neg"
-                  type="number"
-                  value={paperNegCenti}
-                  onChange={(e) => setPaperNegCenti(e.target.value)}
-                  className={MODAL_INPUT_CLASS}
-                />
-              </Field>
-            </div>
-            <QuestionPickerField
-              label="Select Questions"
-              questions={publishedQuestions}
-              selectedIds={paperSelectedQIds}
-              onChange={setPaperSelectedQIds}
-            />
-          </FieldGroup>
+            </FieldGroup>
           </div>
           <DialogFooter>
             <Button
@@ -2879,102 +2839,106 @@ export function AdminStudioClient({
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
             <FieldGroup className="gap-5">
-            <Field>
-              <FieldLabel htmlFor="ex-title">Exam Title</FieldLabel>
-              <Input
-                id="ex-title"
-                value={examTitle}
-                onChange={(e) => setExamTitle(e.target.value)}
-                placeholder="e.g. ৪৮তম বিসিএস গ্র্যান্ড লাইভ টেস্ট #০৩"
-                className={MODAL_INPUT_CLASS}
-              />
-            </Field>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="admin-control-7">
-                  Dynamic Category
-                </FieldLabel>
-                <Select
-                  value={examCategoryId}
-                  onValueChange={setExamCategoryId}
-                >
-                  <SelectTrigger id="admin-control-7" className={MODAL_SELECT_CLASS}>
-                    <SelectValue placeholder="Choose category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {categories.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name}
+                <FieldLabel htmlFor="ex-title">Exam Title</FieldLabel>
+                <Input
+                  id="ex-title"
+                  value={examTitle}
+                  onChange={(e) => setExamTitle(e.target.value)}
+                  placeholder="e.g. ৪৮তম বিসিএস গ্র্যান্ড লাইভ টেস্ট #০৩"
+                  className={MODAL_INPUT_CLASS}
+                />
+              </Field>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="admin-control-7">Category</FieldLabel>
+                  <Select
+                    value={examCategoryId}
+                    onValueChange={setExamCategoryId}
+                  >
+                    <SelectTrigger
+                      id="admin-control-7"
+                      className={MODAL_SELECT_CLASS}
+                    >
+                      <SelectValue placeholder="Choose category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {categories.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="admin-control-8">Exam Type</FieldLabel>
+                  <Select
+                    value={examType}
+                    onValueChange={(v) =>
+                      setExamType(v as "LIVE_MODEL_TEST" | "PRACTICE")
+                    }
+                  >
+                    <SelectTrigger
+                      id="admin-control-8"
+                      className={MODAL_SELECT_CLASS}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="LIVE_MODEL_TEST">
+                          Live Model Test
                         </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="admin-control-8">Exam Type</FieldLabel>
-                <Select
-                  value={examType}
-                  onValueChange={(v) =>
-                    setExamType(v as "LIVE_MODEL_TEST" | "PRACTICE")
-                  }
-                >
-                  <SelectTrigger id="admin-control-8" className={MODAL_SELECT_CLASS}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="LIVE_MODEL_TEST">
-                        Live Model Test
-                      </SelectItem>
-                      <SelectItem value="PRACTICE">Practice Exam</SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-              <Field className="sm:col-span-3">
-                <FieldLabel htmlFor="ex-dur">Duration (min)</FieldLabel>
-                <Input
-                  id="ex-dur"
-                  type="number"
-                  value={examDuration}
-                  onChange={(e) => setExamDuration(e.target.value)}
-                  className={MODAL_INPUT_CLASS}
-                />
-              </Field>
-              <Field className="sm:col-span-3">
-                <FieldLabel htmlFor="ex-neg">Neg (Centi)</FieldLabel>
-                <Input
-                  id="ex-neg"
-                  type="number"
-                  value={examNegCenti}
-                  onChange={(e) => setExamNegCenti(e.target.value)}
-                  className={MODAL_INPUT_CLASS}
-                />
-              </Field>
-              <Field className="sm:col-span-6">
-                <FieldLabel htmlFor="ex-start">
-                  Schedule Start (Optional)
-                </FieldLabel>
-                <Input
-                  id="ex-start"
-                  type="datetime-local"
-                  value={examStartsAt}
-                  onChange={(e) => setExamStartsAt(e.target.value)}
-                  className={MODAL_INPUT_CLASS}
-                />
-              </Field>
-            </div>
-            <QuestionPickerField
-              label="Questions"
-              questions={publishedQuestions}
-              selectedIds={examSelectedQIds}
-              onChange={setExamSelectedQIds}
-            />
-          </FieldGroup>
+                        <SelectItem value="PRACTICE">Practice Exam</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                <Field className="sm:col-span-3">
+                  <FieldLabel htmlFor="ex-dur">Duration (min)</FieldLabel>
+                  <Input
+                    id="ex-dur"
+                    type="number"
+                    value={examDuration}
+                    onChange={(e) => setExamDuration(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field className="sm:col-span-3">
+                  <FieldLabel htmlFor="ex-neg">Neg (Centi)</FieldLabel>
+                  <Input
+                    id="ex-neg"
+                    type="number"
+                    value={examNegCenti}
+                    onChange={(e) => setExamNegCenti(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field className="sm:col-span-6">
+                  <FieldLabel htmlFor="ex-start">
+                    Schedule Start (Optional)
+                  </FieldLabel>
+                  <Input
+                    id="ex-start"
+                    type="datetime-local"
+                    value={examStartsAt}
+                    onChange={(e) => setExamStartsAt(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+              </div>
+              <QuestionPickerField
+                label="Questions"
+                questions={publishedQuestions}
+                selectedIds={examSelectedQIds}
+                onChange={setExamSelectedQIds}
+              />
+            </FieldGroup>
           </div>
           <DialogFooter>
             <Button

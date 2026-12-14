@@ -5,13 +5,18 @@ import api from "@/lib/api"
 import type { AiTutorSession } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
-import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
-import { Card, CardContent } from "@/components/ui/card"
-import { Bot, Clock, Plus, Send, Sparkles } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Plus, Send } from "lucide-react"
 
 const STARTER_PROMPTS = [
   {
@@ -106,43 +111,44 @@ export function AiTutorClient() {
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Skeleton className="h-[520px] rounded-3xl lg:col-span-3" />
-        <Skeleton className="h-[520px] rounded-3xl lg:col-span-9" />
+      <div className="grid gap-5 xl:grid-cols-12" aria-label="Loading AI Tutor">
+        <Skeleton className="h-[30rem] rounded-3xl xl:col-span-9 xl:col-start-4" />
+        <Skeleton className="h-48 rounded-3xl xl:col-span-3 xl:col-start-1 xl:row-start-1 xl:h-[30rem]" />
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
       <PageHeader
-        eyebrow="AI tutor"
-        title="A little clarity goes a long way."
-        description="Work through a question, explore a topic, or build a study plan in বাংলা or English."
-      />
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <Card className="flex flex-col rounded-3xl lg:col-span-3">
-          <CardContent className="flex flex-1 flex-col gap-4 p-5">
-            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <Clock className="size-4 text-muted-foreground" />
-              <span>Recent Sessions</span>
-            </div>
-
+        title="AI Tutor"
+        actions={
+          <>
+            <Badge variant="secondary">
+              {usageCount} / {dailyLimit} today
+            </Badge>
             <Button
               type="button"
-              className="w-full rounded-full"
+              variant="outline"
               onClick={() => void createNewSession()}
             >
               <Plus data-icon="inline-start" />
-              New Session
+              New Chat
             </Button>
-
-            <ScrollArea className="max-h-[420px] flex-1">
-              <div className="flex flex-col gap-2 pr-2">
+          </>
+        }
+      />
+      <div className="grid min-w-0 gap-5 xl:grid-cols-12">
+        <Card className="order-last min-w-0 border-border/50 xl:order-first xl:col-span-3">
+          <CardHeader>
+            <CardTitle>Sessions</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ScrollArea className="h-48 xl:h-[32rem]">
+              <div className="flex flex-col gap-2 pr-3">
                 {sessions.length === 0 && (
-                  <p className="px-2 py-4 text-sm leading-relaxed text-muted-foreground">
-                    Your conversations will appear here. Start with a question
-                    whenever you’re ready.
+                  <p className="py-4 text-sm text-muted-foreground">
+                    No sessions yet.
                   </p>
                 )}
                 {sessions.map((session) => {
@@ -153,16 +159,10 @@ export function AiTutorClient() {
                       type="button"
                       variant={isActive ? "secondary" : "ghost"}
                       onClick={() => setActiveSessionId(session.id)}
-                      className={`h-auto w-full flex-col items-stretch rounded-2xl border p-3 text-left whitespace-normal ${
-                        isActive
-                          ? "border-primary/40 bg-accent text-accent-foreground hover:bg-accent"
-                          : "border-transparent text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
-                      }`}
+                      className="h-auto w-full flex-col items-stretch rounded-2xl p-4 text-left whitespace-normal"
                     >
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {session.title}
-                      </p>
-                      <div className="mt-1.5 flex items-center justify-between text-xs font-normal text-muted-foreground">
+                      <span className="truncate">{session.title}</span>
+                      <span className="flex flex-wrap justify-between gap-2 text-xs font-normal text-muted-foreground">
                         <span>{session.messages.length} messages</span>
                         <span>
                           {new Date(session.updatedAtMs).toLocaleDateString(
@@ -170,7 +170,7 @@ export function AiTutorClient() {
                             { month: "short", day: "numeric" }
                           )}
                         </span>
-                      </div>
+                      </span>
                     </Button>
                   )
                 })}
@@ -179,99 +179,51 @@ export function AiTutorClient() {
           </CardContent>
         </Card>
 
-        <Card className="flex min-h-[540px] flex-col justify-between rounded-3xl lg:col-span-9">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-                <Bot className="size-5" />
+        <Card className="flex h-[min(70svh,44rem)] min-h-[30rem] min-w-0 flex-col gap-0 border-border/50 py-0 xl:col-span-9">
+          <CardHeader className="px-5 py-5 sm:px-7">
+            <CardTitle>
+              <span className="block truncate">
+                {activeSession?.title || "New Chat"}
               </span>
-              <div>
-                <h2 className="text-sm font-medium text-foreground">
-                  AI Personal Tutor
-                </h2>
-                <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <span className="size-1.5 rounded-full bg-foreground" />
-                  Here to help you understand
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <Badge
-                variant="outline"
-                className="rounded-full font-mono text-xs"
-              >
-                USAGE: {usageCount} / {dailyLimit}
-              </Badge>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="rounded-full text-xs"
-                onClick={() => void createNewSession()}
-              >
-                <Plus data-icon="inline-start" />
-                New Chat
-              </Button>
-            </div>
-          </div>
-
+            </CardTitle>
+          </CardHeader>
           <Separator />
-
-          <ScrollArea className="flex-1 px-6 py-6">
+          <ScrollArea className="min-h-0 flex-1 px-5 py-6 sm:px-7">
             {!activeSession || activeSession.messages.length === 0 ? (
-              <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center py-8 text-center">
-                <span className="mb-4 flex size-14 items-center justify-center rounded-3xl bg-primary text-primary-foreground">
-                  <Sparkles className="size-6" />
-                </span>
-                <h3 className="text-2xl font-medium tracking-tight text-foreground">
-                  Your AI Learning Partner
-                </h3>
-                <p className="mt-3 max-w-md text-base study-copy text-muted-foreground">
-                  যেকোনো বাংলা বা ইংরেজি MCQ, সংবিধানের অনুচ্ছেদ, গণিতের শর্টকাট বা
-                  পড়াশোনার প্ল্যান জিজ্ঞাসা করুন।
-                </p>
-
-                <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:grid-cols-3">
-                  {STARTER_PROMPTS.map((item) => (
-                    <Button
-                      key={item.title}
-                      type="button"
-                      variant="outline"
-                      onClick={() => void sendMessage(item.prompt)}
-                      className="h-auto flex-col items-start rounded-2xl border-border bg-secondary/40 p-4 text-left whitespace-normal hover:border-primary/30 hover:bg-secondary"
-                    >
-                      <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                        {item.category}
-                      </p>
-                      <p className="mt-1 text-sm font-medium text-foreground">
-                        {item.title}
-                      </p>
-                    </Button>
-                  ))}
-                </div>
+              <div className="mx-auto flex max-w-xl flex-col gap-3 py-6">
+                {STARTER_PROMPTS.map((item) => (
+                  <Button
+                    key={item.title}
+                    type="button"
+                    variant="outline"
+                    disabled={sending}
+                    onClick={() => void sendMessage(item.prompt)}
+                    className="h-auto min-h-14 justify-start rounded-2xl px-5 py-4 text-left whitespace-normal"
+                  >
+                    <span className="study-copy">{item.title}</span>
+                  </Button>
+                ))}
               </div>
             ) : (
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-5">
                 {activeSession.messages.map((msg) => (
                   <div
                     key={msg.id}
-                    className={`flex ${
+                    className={cn(
+                      "flex",
                       msg.role === "user" ? "justify-end" : "justify-start"
-                    }`}
+                    )}
                   >
                     <div
-                      className={`flex max-w-[85%] flex-col gap-2 rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                      className={cn(
+                        "flex max-w-[95%] min-w-0 flex-col gap-2 rounded-2xl px-5 py-4 text-base sm:max-w-[85%]",
                         msg.role === "user"
-                          ? "bg-accent text-accent-foreground"
-                          : "border border-border bg-secondary/50 text-foreground"
-                      }`}
+                          ? "bg-accent/60 text-foreground"
+                          : "bg-secondary/50 text-foreground"
+                      )}
                     >
                       {msg.relatedTopic && (
-                        <Badge
-                          variant="outline"
-                          className="w-fit rounded-full text-xs"
-                        >
+                        <Badge variant="outline" className="w-fit">
                           {msg.relatedTopic}
                         </Badge>
                       )}
@@ -281,44 +233,40 @@ export function AiTutorClient() {
                     </div>
                   </div>
                 ))}
-                {sending && (
-                  <div className="flex justify-start">
-                    <div className="rounded-2xl border border-border bg-secondary/50 px-4 py-3 text-xs text-muted-foreground">
-                      Working through your question…
-                    </div>
-                  </div>
-                )}
               </div>
             )}
+            {sending && (
+              <p role="status" className="py-4 text-sm text-muted-foreground">
+                Thinking…
+              </p>
+            )}
           </ScrollArea>
-
           <Separator />
-
           <form
             onSubmit={(e) => {
               e.preventDefault()
               void sendMessage()
             }}
-            className="p-4"
+            className="p-4 sm:p-5"
           >
-            <div className="flex items-center gap-2 rounded-full border border-input bg-secondary/40 p-1.5 pl-4">
-              <Input
+            <InputGroup className="h-12 rounded-2xl border-border">
+              <InputGroupInput
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="যেকোনো প্রশ্ন লিখুন... (যেমন: অনুচ্ছেদ ৭ক বা 5x^2 + 5x + 6 = 0)"
+                placeholder="আপনার প্রশ্ন লিখুন…"
                 aria-label="Ask AI Tutor"
-                className="h-10 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
               />
-              <Button
-                type="submit"
-                size="icon"
-                disabled={sending || !prompt.trim()}
-                aria-label="Send message"
-                className="size-10 shrink-0 rounded-full"
-              >
-                <Send className="size-4" />
-              </Button>
-            </div>
+              <InputGroupAddon align="inline-end">
+                <Button
+                  type="submit"
+                  size="icon-sm"
+                  disabled={sending || !prompt.trim()}
+                  aria-label="Send message"
+                >
+                  <Send />
+                </Button>
+              </InputGroupAddon>
+            </InputGroup>
           </form>
         </Card>
       </div>

@@ -11,6 +11,7 @@ import type {
   LiveAttemptQuestion,
   OptionKey,
 } from "@/types/domain"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
 import { Badge } from "@/components/ui/badge"
@@ -28,13 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Timer,
   CheckCircle2,
@@ -388,12 +383,12 @@ export function ExamRoomClient({
     return (
       <div className="flex flex-col gap-6" aria-label="Loading exam">
         <Skeleton className="h-24 w-full rounded-2xl" />
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="flex flex-col gap-4 lg:col-span-9">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="flex flex-col gap-4 xl:col-span-9">
             <Skeleton className="h-64 rounded-2xl" />
             <Skeleton className="h-64 rounded-2xl" />
           </div>
-          <Skeleton className="h-72 rounded-2xl lg:col-span-3" />
+          <Skeleton className="h-72 rounded-2xl xl:col-span-3" />
         </div>
       </div>
     )
@@ -439,17 +434,13 @@ export function ExamRoomClient({
 
     return (
       <div className="flex flex-col gap-8">
-        <PageHeader
-          eyebrow="Your exam review"
-          title={attempt.examTitle}
-          description="Take a closer look at your score, understand each answer, and discover what to practice next."
-        >
+        <PageHeader title={attempt.examTitle}>
           <Badge variant="outline">
             Tab switches: {attempt.tabSwitchCount}
           </Badge>
         </PageHeader>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
           <StatCard
             label="Final Score"
             value={`${formatCentiMarks(attempt.finalScoreCenti)} pts`}
@@ -471,9 +462,13 @@ export function ExamRoomClient({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div
-            className="flex flex-wrap gap-2"
-            role="group"
+          <ToggleGroup
+            type="single"
+            value={resultFilter}
+            onValueChange={(value) => {
+              if (value) setResultFilter(value as ResultFilter)
+            }}
+            className="flex-wrap"
             aria-label="Filter graded questions"
           >
             {(
@@ -493,18 +488,11 @@ export function ExamRoomClient({
                 },
               ] as const
             ).map((tab) => (
-              <Button
-                key={tab.key}
-                type="button"
-                variant={resultFilter === tab.key ? "default" : "secondary"}
-                size="sm"
-                className="rounded-full px-4"
-                onClick={() => setResultFilter(tab.key)}
-              >
+              <ToggleGroupItem key={tab.key} value={tab.key}>
                 {tab.label}
-              </Button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" className="rounded-full">
@@ -633,7 +621,7 @@ export function ExamRoomClient({
       className={
         isFullscreen
           ? "fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background"
-          : "space-y-6"
+          : "flex min-w-0 flex-col gap-6"
       }
     >
       {/* Sticky Exam Header Bar */}
@@ -641,7 +629,7 @@ export function ExamRoomClient({
         className={
           isFullscreen
             ? "sticky top-0 z-30 border-b border-border bg-card"
-            : "sticky top-20 z-20 rounded-2xl border border-border bg-card shadow-xs"
+            : "sticky top-16 z-20 rounded-3xl border border-border/60 bg-card"
         }
       >
         <div
@@ -654,9 +642,6 @@ export function ExamRoomClient({
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
             <div className="flex min-w-0 flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="default" className="rounded-full text-xs">
-                  Live Exam
-                </Badge>
                 <Badge variant="secondary" className="rounded-full text-xs">
                   <ListChecks className="mr-1 size-3" />
                   All {questions.length} Questions
@@ -669,7 +654,7 @@ export function ExamRoomClient({
                   Tab Switches: {tabSwitches}
                 </Badge>
               </div>
-              <h1 className="truncate text-lg font-medium tracking-tight sm:text-xl">
+              <h1 className="text-xl font-medium tracking-tight wrap-anywhere sm:text-2xl">
                 {examTitle}
               </h1>
             </div>
@@ -677,7 +662,7 @@ export function ExamRoomClient({
             <div className="flex flex-wrap items-center gap-2.5">
               <span
                 aria-label="Remaining time"
-                className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 font-mono text-sm font-medium sm:text-base ${
+                className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xl font-medium tabular-nums sm:text-2xl ${
                   remainingSec <= 60
                     ? "border-destructive bg-destructive/10 text-destructive"
                     : "border-border bg-secondary text-foreground"
@@ -751,12 +736,20 @@ export function ExamRoomClient({
           </Alert>
         )}
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           {/* Left / Main: ALL Questions Displayed Together as a Full Vertical List */}
-          <div className="flex flex-col gap-5 lg:col-span-8 xl:col-span-9">
+          <div className="flex flex-col gap-6 xl:col-span-9">
             {/* Quick View Filter Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
-              <div className="flex flex-wrap items-center gap-1.5">
+              <ToggleGroup
+                type="single"
+                value={questionFilter}
+                onValueChange={(value) => {
+                  if (value) setQuestionFilter(value as QuestionFilter)
+                }}
+                className="flex-wrap"
+                aria-label="Filter exam questions"
+              >
                 {(
                   [
                     { key: "ALL", label: `All (${questions.length})` },
@@ -768,18 +761,11 @@ export function ExamRoomClient({
                     { key: "GUESSED", label: `Guessed (${guessedCount})` },
                   ] as const
                 ).map((item) => (
-                  <Button
-                    key={item.key}
-                    type="button"
-                    size="sm"
-                    variant={questionFilter === item.key ? "default" : "ghost"}
-                    className="h-8 rounded-full px-3 text-xs"
-                    onClick={() => setQuestionFilter(item.key)}
-                  >
+                  <ToggleGroupItem key={item.key} value={item.key}>
                     {item.label}
-                  </Button>
+                  </ToggleGroupItem>
                 ))}
-              </div>
+              </ToggleGroup>
 
               {!isFullscreen && (
                 <Button
@@ -790,7 +776,7 @@ export function ExamRoomClient({
                   className="h-8 gap-1.5 rounded-full px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
                 >
                   <Maximize2 className="size-3.5" />
-                  Focus in Fullscreen
+                  Fullscreen
                 </Button>
               )}
             </div>
@@ -822,10 +808,8 @@ export function ExamRoomClient({
                     key={q.questionId}
                     id={`exam-question-${idx}`}
                     onClick={() => setActiveIdx(idx)}
-                    className={`scroll-mt-40 rounded-2xl transition-all ${
-                      isFocused
-                        ? "border-primary/60 shadow-xs"
-                        : "border-border"
+                    className={`scroll-mt-40 rounded-3xl transition-colors ${
+                      isFocused ? "border-primary/40" : "border-border/50"
                     }`}
                   >
                     <CardHeader className="flex flex-col gap-3 pb-4">
@@ -893,7 +877,7 @@ export function ExamRoomClient({
                     </CardHeader>
 
                     <CardContent className="flex flex-col gap-2.5">
-                      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
                         {q.optionOrder.map((opt, optIdx) => {
                           const selected = q.selectedOptionKey === opt.optionKey
                           const eliminated = q.eliminatedOptionKeys.includes(
@@ -960,12 +944,9 @@ export function ExamRoomClient({
 
             {/* Bottom Submit Strip after completing the full list */}
             <Card className="rounded-2xl border-border bg-card">
-              <CardContent className="flex flex-col items-start justify-between gap-4 p-5 sm:flex-row sm:items-center">
+              <CardContent className="flex flex-col items-start justify-between gap-4 px-5 sm:flex-row sm:items-center">
                 <div>
-                  <p className="text-sm font-medium text-foreground">
-                    Finished reviewing all {questions.length} questions?
-                  </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     {answeredCount} answered · {unansweredCount} unanswered ·{" "}
                     {guessedCount} marked as guessed
                   </p>
@@ -985,17 +966,14 @@ export function ExamRoomClient({
           </div>
 
           {/* Right Sticky OMR / Quick Jump Navigator */}
-          <div className="lg:col-span-4 xl:col-span-3">
+          <div className="xl:col-span-3">
             <Card
-              className={`rounded-2xl lg:sticky ${
-                isFullscreen ? "lg:top-36" : "lg:top-52"
+              className={`rounded-3xl border-border/50 xl:sticky ${
+                isFullscreen ? "xl:top-36" : "xl:top-52"
               }`}
             >
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">OMR Navigator</CardTitle>
-                <CardDescription className="text-sm">
-                  Tap any number to scroll directly to that question.
-                </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 <ScrollArea className="max-h-80 pr-2">
@@ -1068,7 +1046,7 @@ export function ExamRoomClient({
                   ) : (
                     <>
                       <Maximize2 className="size-4" />
-                      Switch to Fullscreen
+                      Fullscreen
                     </>
                   )}
                 </Button>

@@ -21,12 +21,10 @@ import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Progress } from "@/components/ui/progress"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Slider } from "@/components/ui/slider"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -46,7 +44,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { ThumbsUp, Copy, Check, Swords, Trophy, User } from "lucide-react"
+import { ThumbsUp, Copy, Check, Swords, Trophy } from "lucide-react"
 
 interface MnemonicItem {
   id: string
@@ -328,15 +326,9 @@ export function ChallengesClient({
     )
   }
 
-  const userInitials = currentUserName.slice(0, 2).toUpperCase()
-
   return (
-    <div className="flex flex-col gap-7">
-      <PageHeader
-        eyebrow="Challenges"
-        title="A friendly challenge. A sharper you."
-        description="Practice under a little pressure, compare your progress, and learn alongside a friend."
-      />
+    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
+      <PageHeader title="Battle Arena" />
       {error && (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{error}</AlertDescription>
@@ -349,9 +341,12 @@ export function ChallengesClient({
       )}
 
       {/* 1v1 Live Battle Arena Stage + Recent Matches */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Card className="rounded-3xl lg:col-span-8">
-          <CardContent className="p-6 sm:p-8">
+      <section className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
+        <Card className="min-w-0 border-border/50 xl:col-span-8">
+          <CardHeader>
+            <CardTitle>1v1 Battle</CardTitle>
+          </CardHeader>
+          <CardContent>
             {activeBattle ? (
               activeBattle.finished ? (
                 <div className="flex flex-col items-center gap-5 py-4 text-center">
@@ -405,7 +400,7 @@ export function ChallengesClient({
                   )
                   return (
                     <div className="flex flex-col gap-5">
-                      <div className="flex items-center justify-between gap-4 rounded-2xl bg-secondary/50 px-4 py-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-secondary/50 px-4 py-4 text-sm">
                         <div>
                           <p className="font-medium text-foreground">
                             {currentUserName}
@@ -433,11 +428,11 @@ export function ChallengesClient({
 
                       <Progress value={progressPct} label="Battle progress" />
 
-                      <p className="text-base leading-relaxed font-medium text-foreground">
+                      <p className="text-lg study-copy font-medium text-foreground">
                         {q.statement}
                       </p>
 
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3 2xl:grid-cols-2">
                         {q.options.map((opt) => {
                           const isSelected =
                             activeBattle.selectedKey === opt.optionKey
@@ -457,7 +452,7 @@ export function ChallengesClient({
                               onClick={() =>
                                 void answerBattleQuestion(opt.optionKey)
                               }
-                              className="h-auto justify-start gap-3 rounded-2xl px-4 py-3 text-left text-sm whitespace-normal"
+                              className="h-auto min-h-14 justify-start gap-3 rounded-2xl px-5 py-4 text-left whitespace-normal"
                             >
                               <span className="font-mono text-xs font-medium">
                                 {opt.optionKey}.
@@ -472,7 +467,7 @@ export function ChallengesClient({
                         <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-border bg-secondary/40 p-4 sm:flex-row sm:items-center">
                           <SafeRichText
                             as="p"
-                            className="text-xs leading-relaxed text-muted-foreground"
+                            className="text-sm study-copy text-muted-foreground"
                             content={q.explanation}
                           />
                           <Button
@@ -489,39 +484,10 @@ export function ChallengesClient({
                 })()
               )
             ) : (
-              <div className="flex flex-col items-center justify-center gap-7 py-6 text-center">
-                <div className="flex items-center gap-8 sm:gap-12">
-                  <div className="flex flex-col items-center gap-2">
-                    <Avatar className="size-20 border-2 border-border">
-                      <AvatarFallback className="bg-primary text-xl font-medium text-primary-foreground">
-                        {userInitials}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="text-sm font-medium text-foreground">
-                      {currentUserName}
-                    </span>
-                  </div>
-
-                  <span className="text-2xl font-medium tracking-tight text-foreground">
-                    VS
-                  </span>
-
-                  <div className="flex flex-col items-center gap-2">
-                    <Avatar className="size-20 border-2 border-dashed border-muted-foreground/50">
-                      <AvatarFallback className="bg-secondary/40 text-muted-foreground">
-                        <User className="size-8" />
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="text-sm font-medium text-muted-foreground">
-                      Unknown
-                    </span>
-                  </div>
-                </div>
-
+              <div className="flex min-h-32 items-center">
                 <Button
                   type="button"
                   size="lg"
-                  className="h-12 rounded-full px-10 font-medium"
                   onClick={() => setSetupOpen(true)}
                 >
                   <Swords data-icon="inline-start" />
@@ -532,14 +498,11 @@ export function ChallengesClient({
           </CardContent>
         </Card>
 
-        <Card className="rounded-3xl lg:col-span-4">
+        <Card className="min-w-0 border-border/50 xl:col-span-4">
           <CardHeader>
             <CardTitle className="text-base font-medium">
               Recent Matches
             </CardTitle>
-            <CardDescription className="text-sm">
-              Your latest 1v1 arena outcomes
-            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             {matches.length === 0 ? (
@@ -547,9 +510,6 @@ export function ChallengesClient({
                 <Trophy className="mb-2 size-6 text-muted-foreground" />
                 <p className="text-sm font-medium text-foreground">
                   No recent matches
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Start matchmaking to battle!
                 </p>
               </div>
             ) : (
@@ -559,7 +519,7 @@ export function ChallengesClient({
                   className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-secondary/40 px-3.5 py-3"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-foreground">
+                    <p className="truncate text-sm font-medium text-foreground">
                       vs {m.opponentName}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
@@ -585,15 +545,12 @@ export function ChallengesClient({
       </section>
 
       {/* Friend Challenge Rooms */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <Card className="rounded-3xl">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <Card className="border-border/50">
           <CardHeader>
             <CardTitle>Join by Invite Code</CardTitle>
-            <CardDescription>
-              Enter a room code to join a friend&apos;s exam.
-            </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3 sm:flex-row">
+          <CardContent className="flex min-w-0 flex-col gap-3 2xl:flex-row">
             <Input
               placeholder="e.g. BCS47LIVE"
               aria-label="Challenge invite code"
@@ -610,14 +567,11 @@ export function ChallengesClient({
           </CardContent>
         </Card>
 
-        <Card className="rounded-3xl">
+        <Card className="border-border/50">
           <CardHeader>
             <CardTitle>Create Challenge Room</CardTitle>
-            <CardDescription>
-              Pick an exam and share the generated invite code.
-            </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3 sm:flex-row">
+          <CardContent className="flex min-w-0 flex-col gap-3 2xl:flex-row">
             <Select value={selectedExamId} onValueChange={setSelectedExamId}>
               <SelectTrigger
                 aria-label="Select exam for challenge"
@@ -647,9 +601,9 @@ export function ChallengesClient({
       </div>
 
       {challenges.length > 0 && (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           {challenges.map((c) => (
-            <Card key={c.id} className="rounded-3xl">
+            <Card key={c.id} className="border-border/50">
               <CardHeader>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -687,7 +641,7 @@ export function ChallengesClient({
                 {c.entries.slice(0, 3).map((e, idx) => (
                   <div
                     key={e.userId}
-                    className="flex items-center justify-between rounded-xl bg-secondary/60 px-4 py-2.5 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/60 px-4 py-3 text-sm"
                   >
                     <span className="font-medium">
                       #{idx + 1} {e.displayName}
@@ -715,83 +669,52 @@ export function ChallengesClient({
       )}
 
       {/* Community Mnemonics Vault */}
-      <Card className="rounded-3xl">
-        <CardHeader>
-          <CardTitle>Community Mnemonics</CardTitle>
-          <CardDescription>
-            Memory tricks shared and voted on by students.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {mnemonics.map((m) => (
-            <div
-              key={m.id}
-              className="flex items-start justify-between gap-4 rounded-2xl border border-border bg-secondary/30 p-5"
-            >
-              <div className="flex flex-col gap-2">
-                <p className="text-base leading-relaxed text-foreground">
-                  {m.content}
-                </p>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>By {m.authorName}</span>
-                  <Badge variant="outline">{m.status}</Badge>
-                </div>
-              </div>
-              <Button
-                variant={m.upvotedByMe ? "default" : "outline"}
-                aria-label={`Upvote mnemonic by ${m.authorName}`}
-                onClick={() => void toggleVote(m.id)}
-                className="shrink-0 rounded-full"
+      {mnemonics.length > 0 && (
+        <Card className="border-border/50">
+          <CardHeader>
+            <CardTitle>Community Mnemonics</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {mnemonics.map((m) => (
+              <div
+                key={m.id}
+                className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-border/60 p-5"
               >
-                <ThumbsUp data-icon="inline-start" />
-                {m.upvotesCount}
-              </Button>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+                <div className="flex flex-col gap-2">
+                  <p className="text-base leading-relaxed text-foreground">
+                    {m.content}
+                  </p>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span>By {m.authorName}</span>
+                    <Badge variant="outline">{m.status}</Badge>
+                  </div>
+                </div>
+                <Button
+                  variant={m.upvotedByMe ? "default" : "outline"}
+                  aria-label={`Upvote mnemonic by ${m.authorName}`}
+                  onClick={() => void toggleVote(m.id)}
+                  className="shrink-0 rounded-full"
+                >
+                  <ThumbsUp data-icon="inline-start" />
+                  {m.upvotesCount}
+                </Button>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
-      {/* Official shadcn Dialog + Select + Slider for Battle Setup */}
+      {/* Battle setup */}
       <Dialog open={setupOpen} onOpenChange={setSetupOpen}>
         <DialogContent className="rounded-3xl sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-center">
-              1v1 Battle Matchmaking
-            </DialogTitle>
-            <DialogDescription className="text-center text-xs">
-              Configure subject, chapter, and question count to challenge a
-              peer.
-            </DialogDescription>
+            <DialogTitle>1v1 Battle Matchmaking</DialogTitle>
           </DialogHeader>
 
-          <div className="flex items-center justify-center gap-6 py-2">
-            <div className="flex flex-col items-center gap-1.5">
-              <Avatar className="size-14">
-                <AvatarFallback className="bg-primary text-sm font-medium text-primary-foreground">
-                  {userInitials}
-                </AvatarFallback>
-              </Avatar>
-              <span className="text-xs font-medium text-foreground">
-                {currentUserName}
-              </span>
-            </div>
-            <span className="text-xl font-medium text-foreground">VS</span>
-            <div className="flex flex-col items-center gap-1.5">
-              <Avatar className="size-14 border-2 border-dashed border-muted-foreground/50">
-                <AvatarFallback className="bg-secondary/40 text-muted-foreground">
-                  <User className="size-6" />
-                </AvatarFallback>
-              </Avatar>
-              <span className="text-xs font-medium text-muted-foreground">
-                Unknown
-              </span>
-            </div>
-          </div>
-
           <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <Label className="text-xs">Subject Selection</Label>
+                <Label className="text-sm">Subject Selection</Label>
                 <Select
                   value={battleSubjectId}
                   onValueChange={(v) => {
@@ -816,7 +739,7 @@ export function ChallengesClient({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <Label className="text-xs">Subject Part</Label>
+                <Label className="text-sm">Subject Part</Label>
                 <Select value={battlePart} onValueChange={setBattlePart}>
                   <SelectTrigger className="h-10 w-full rounded-full text-xs">
                     <SelectValue />
@@ -833,7 +756,7 @@ export function ChallengesClient({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label className="text-xs">Chapter / Topic</Label>
+              <Label className="text-sm">Chapter / Topic</Label>
               <Select value={battleTopicId} onValueChange={setBattleTopicId}>
                 <SelectTrigger className="h-10 w-full rounded-full text-xs">
                   <SelectValue placeholder="All Chapters" />
@@ -853,7 +776,7 @@ export function ChallengesClient({
 
             <div className="flex flex-col gap-2.5 pt-1">
               <div className="flex items-center justify-between text-xs">
-                <Label className="text-xs">Number of Questions</Label>
+                <Label className="text-sm">Number of Questions</Label>
                 <span className="font-mono text-base font-medium text-foreground">
                   {battleQuestionCount}
                 </span>

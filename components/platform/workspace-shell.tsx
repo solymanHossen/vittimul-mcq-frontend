@@ -65,7 +65,6 @@ import {
   Flame,
   ChevronDown,
   Check,
-  Sparkles,
   GraduationCap,
   FolderTree,
   FileQuestion,
@@ -255,46 +254,18 @@ function WorkspaceSidebar({
       </SidebarContent>
 
       <SidebarFooter className="border-t border-border/50 p-3 group-data-[collapsible=icon]:p-2">
-        {pathname === "/dashboard" ? (
-          <Button
-            asChild
-            variant="outline"
-            className="w-full group-data-[collapsible=icon]:hidden"
+        <Button
+          asChild
+          variant="outline"
+          className="w-full group-data-[collapsible=icon]:hidden"
+        >
+          <Link
+            href={isAdminPage ? "/admin?tab=reports" : "/practice"}
+            onClick={closeMobile}
           >
-            <Link href="/practice" onClick={closeMobile}>
-              Start a review
-            </Link>
-          </Button>
-        ) : (
-          <div className="flex flex-col gap-2.5 rounded-2xl border border-border/60 bg-secondary/45 p-3.5 group-data-[collapsible=icon]:hidden">
-            <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-              <Sparkles className="size-3.5 text-primary" />
-              <span>
-                {isAdminPage
-                  ? "A thoughtful learning space"
-                  : "A little progress, every day"}
-              </span>
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {isAdminPage
-                ? "Keep questions accurate, exams ready, and your learning community supported."
-                : `${streakDays} day study streak. A short review is a good place to begin today.`}
-            </p>
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="w-full rounded-full bg-card text-xs"
-            >
-              <Link
-                href={isAdminPage ? "/admin?tab=reports" : "/practice"}
-                onClick={closeMobile}
-              >
-                {isAdminPage ? "Review reports" : "Start a review"}
-              </Link>
-            </Button>
-          </div>
-        )}
+            {isAdminPage ? "Review reports" : "Start a review"}
+          </Link>
+        </Button>
 
         <SidebarMenu className="hidden group-data-[collapsible=icon]:flex">
           <SidebarMenuItem>
@@ -311,7 +282,7 @@ function WorkspaceSidebar({
                 href={isAdminPage ? "/admin?tab=reports" : "/practice"}
                 onClick={closeMobile}
               >
-                <Sparkles className="size-4" aria-hidden="true" />
+                <Layers aria-hidden="true" />
                 <span>{isAdminPage ? "Review reports" : "Start a review"}</span>
               </Link>
             </SidebarMenuButton>

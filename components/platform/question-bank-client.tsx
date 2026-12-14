@@ -284,7 +284,7 @@ export function QuestionBankClient({
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
         <Skeleton className="h-10 w-72 rounded-full" />
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 9 }).map((_, i) => (
@@ -319,7 +319,7 @@ export function QuestionBankClient({
         : (folderView?.breadcrumbs ?? [])
 
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <nav
             aria-label="Breadcrumb"
@@ -398,9 +398,6 @@ export function QuestionBankClient({
         <Card className="rounded-2xl">
           <CardContent className="p-6">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary" className="rounded-full text-xs">
-                STUDY READER
-              </Badge>
               <Badge variant="outline" className="rounded-full text-xs">
                 {activePaper.unitCode}
               </Badge>
@@ -411,11 +408,7 @@ export function QuestionBankClient({
                 {activePaper.durationMin} mins · {paperQuestions.length} Qs
               </Badge>
             </div>
-            <PageHeader
-              className="mt-5"
-              title={activePaper.title}
-              description={`${activePaper.subtitle} · Explore every question and reveal clear explanations as you go.`}
-            />
+            <PageHeader className="mt-5" title={activePaper.title} />
           </CardContent>
         </Card>
 
@@ -430,7 +423,7 @@ export function QuestionBankClient({
             {paperQuestions.map((q, index) => {
               const revealed = revealedIds.includes(q.id)
               return (
-                <Card key={q.id} className="rounded-2xl">
+                <Card key={q.id} className="rounded-3xl border-border/50 py-0">
                   <CardContent className="flex flex-col gap-4 p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -465,7 +458,7 @@ export function QuestionBankClient({
                       </Button>
                     </div>
 
-                    <p className="text-base study-copy font-medium text-foreground">
+                    <p className="text-lg study-copy font-medium text-foreground">
                       {q.statement}
                     </p>
 
@@ -516,7 +509,7 @@ export function QuestionBankClient({
       : "/question-bank"
 
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
         {loadError && (
           <Alert variant="destructive" role="alert">
             <AlertDescription>{loadError}</AlertDescription>
@@ -585,35 +578,31 @@ export function QuestionBankClient({
             onChange={(e) => setItemFilter(e.target.value)}
             placeholder="Filter sets or folders..."
             aria-label="Filter items"
-            containerClassName="h-10 w-full rounded-full sm:w-72"
+            containerClassName="w-full sm:w-72"
           />
         </div>
 
         {/* Folder Header */}
-        <PageHeader
-          eyebrow="Question collection"
-          title={folderView.folder.name}
-          description={folderView.folder.subtitle}
-        />
+        <PageHeader title={folderView.folder.name} />
 
         {/* Nested Sub-Folders Section */}
         {filteredChildFolders.length > 0 && (
           <section className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                Sub-Folders ({filteredChildFolders.length})
+              <h2 className="text-lg font-medium tracking-tight text-foreground">
+                Folders ({filteredChildFolders.length})
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {filteredChildFolders.map((child) => (
                 <Link
                   key={child.id}
                   href={`/question-bank/${child.id}`}
-                  className="group block rounded-2xl border border-border bg-card p-5 transition-all hover:border-primary/30 hover:shadow-sm"
+                  className="group block min-w-0 rounded-3xl border border-border/50 bg-card p-6 transition-colors hover:border-primary/30"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex size-11 items-center justify-center rounded-xl border border-border bg-secondary text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                    <div className="flex size-11 items-center justify-center rounded-xl border border-border bg-secondary text-foreground transition-colors group-hover:bg-accent group-hover:text-accent-foreground">
                       <FolderOpen className="size-5" />
                     </div>
                     <Badge
@@ -624,12 +613,9 @@ export function QuestionBankClient({
                     </Badge>
                   </div>
 
-                  <h3 className="mt-4 text-base font-medium tracking-tight text-foreground">
+                  <h3 className="mt-5 text-lg font-medium tracking-tight text-foreground">
                     {child.name}
                   </h3>
-                  <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-                    {child.subtitle}
-                  </p>
 
                   <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
                     <span>
@@ -654,55 +640,49 @@ export function QuestionBankClient({
         {filteredPapers.length > 0 && (
           <section className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                Practice Test Sets ({filteredPapers.length})
+              <h2 className="text-lg font-medium tracking-tight text-foreground">
+                Test Sets ({filteredPapers.length})
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 2xl:grid-cols-3">
               {filteredPapers.map((paper) => {
                 const isLaunching = launchingPaperId === paper.id
                 return (
                   <Card
                     key={paper.id}
-                    className="flex flex-col justify-between rounded-2xl border-border bg-card transition-all hover:border-primary/30 hover:shadow-sm"
+                    className="flex min-w-0 flex-col justify-between rounded-3xl border-border/50 bg-card py-0 transition-colors hover:border-primary/30"
                   >
-                    <CardContent className="flex h-full flex-col justify-between gap-5 p-5">
+                    <CardContent className="flex h-full flex-col justify-between gap-6 p-6">
                       <div className="flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex size-9 items-center justify-center rounded-xl border border-border bg-secondary/70 text-foreground">
                             <FileText className="size-4" />
                           </div>
-                          <Badge
-                            variant="secondary"
-                            className="rounded-full text-xs font-medium tracking-wider uppercase"
-                          >
-                            PRACTICE EXAM
-                          </Badge>
                         </div>
 
                         <div>
-                          <h3 className="text-base font-medium tracking-tight text-foreground">
+                          <h3 className="text-lg font-medium tracking-tight text-foreground">
                             {paper.title}
                           </h3>
-                          <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
+                          <p className="mt-1 line-clamp-1 text-sm text-muted-foreground">
                             {paper.subtitle}
                           </p>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                           <span className="inline-flex items-center gap-1">
                             <Clock className="size-3.5" />
-                            {paper.durationMin} MINS
+                            {paper.durationMin} min
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <HelpCircle className="size-3.5" />
-                            {paper.questionCount} QS
+                            {paper.questionCount} questions
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
                         {paper.examId ? (
                           <Button
                             asChild
@@ -773,12 +753,8 @@ export function QuestionBankClient({
 
   /* Root Vault Grid (/question-bank) */
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow="Question bank"
-        title="Every question opens a possibility."
-        description="Explore past papers and organized collections, then build understanding with clear explanations."
-      />
+    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
+      <PageHeader title="Question Bank" />
       {loadError && (
         <Alert variant="destructive" role="alert">
           <AlertDescription>{loadError}</AlertDescription>
@@ -786,20 +762,12 @@ export function QuestionBankClient({
       )}
 
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Database className="size-4 text-foreground" />
-          <span>
-            Browse hierarchical university, medical, BCS &amp; bank question
-            archives
-          </span>
-        </div>
-
         <SearchInput
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search question banks..."
           aria-label="Search question banks"
-          containerClassName="h-10 w-full rounded-full sm:w-80"
+          containerClassName="w-full sm:w-80"
         />
       </div>
 
@@ -814,6 +782,7 @@ export function QuestionBankClient({
             size="sm"
             variant={selectedCategory === "ALL" ? "default" : "outline"}
             className="h-8 rounded-full px-3.5 text-xs"
+            aria-pressed={selectedCategory === "ALL"}
             onClick={() => setSelectedCategory("ALL")}
           >
             All Categories
@@ -829,6 +798,9 @@ export function QuestionBankClient({
                   : "outline"
               }
               className="h-8 rounded-full px-3.5 text-xs"
+              aria-pressed={
+                selectedCategory === cat.id || selectedCategory === cat.code
+              }
               onClick={() => setSelectedCategory(cat.id)}
             >
               {cat.name}
@@ -841,7 +813,7 @@ export function QuestionBankClient({
         <EmptyState
           icon={<Database className="size-6" />}
           title="No question banks match your search"
-          description="Try searching for Medical, Dental, BCS, DU, GST, BUP, KU, RU, JU, or Bank."
+          description="Clear your search or choose another category."
           action={
             <Button
               type="button"
@@ -854,32 +826,26 @@ export function QuestionBankClient({
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {filteredRootFolders.map((folder) => (
             <Link
               key={folder.id}
               href={`/question-bank/${folder.id}`}
-              className="group flex flex-col justify-between rounded-2xl border border-border bg-card p-5 text-left transition-all hover:border-primary/30 hover:shadow-sm"
+              className="group flex min-w-0 flex-col gap-6 rounded-3xl border border-border/50 bg-card p-6 text-left transition-colors hover:border-primary/30"
             >
-              <div className="flex h-28 flex-col justify-between rounded-2xl bg-accent/60 p-4 text-accent-foreground transition-colors group-hover:bg-accent">
-                <div className="flex items-center justify-between">
-                  <Folder className="size-5" />
-                  <span className="font-mono text-xs font-medium uppercase opacity-80">
-                    {folder.shortCode}
-                  </span>
-                </div>
-                <p className="text-lg font-medium tracking-tight">
-                  {folder.shortCode} Bank
-                </p>
+              <div className="flex items-center justify-between gap-3">
+                <Folder
+                  className="size-6 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span className="text-xs font-medium text-muted-foreground">
+                  {folder.shortCode}
+                </span>
               </div>
-
-              <div className="mt-4 flex flex-col gap-1.5">
-                <h3 className="text-sm font-medium text-foreground">
+              <div className="flex flex-col gap-2">
+                <h2 className="text-lg font-medium tracking-tight text-foreground">
                   {folder.name}
-                </h3>
-                <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-                  {folder.subtitle}
-                </p>
+                </h2>
                 <div className="flex flex-wrap items-center gap-1.5 pt-2">
                   {folder.categoryName && (
                     <Badge variant="secondary" className="rounded-full text-xs">

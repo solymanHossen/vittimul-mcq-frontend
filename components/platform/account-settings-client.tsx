@@ -9,7 +9,6 @@ import type { SafeUser } from "@/types/auth"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Separator } from "@/components/ui/separator"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
   Card,
@@ -113,16 +112,17 @@ export function AccountSettingsClient({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <Card className="rounded-3xl">
-        <CardHeader className="flex flex-row items-center gap-4">
-          <Avatar className="size-14">
+    <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6 sm:gap-8">
+      <h1 className="sr-only">Account settings</h1>
+      <Card className="border-border/50">
+        <CardHeader className="flex flex-row items-center gap-4 sm:gap-5">
+          <Avatar className="size-14 shrink-0 sm:size-16">
             <AvatarFallback className="bg-accent text-lg font-semibold text-accent-foreground">
               {initials}
             </AvatarFallback>
           </Avatar>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <CardTitle className="truncate text-xl">
+            <CardTitle className="truncate">
               {user.name || "Your Account"}
             </CardTitle>
             <CardDescription className="truncate">{user.email}</CardDescription>
@@ -133,7 +133,7 @@ export function AccountSettingsClient({
               {user.emailVerified && (
                 <Badge variant="outline" className="gap-1 rounded-full">
                   <CheckCircle2 className="size-3 text-success" />
-                  Verified Email
+                  Verified
                 </Badge>
               )}
             </div>
@@ -141,27 +141,23 @@ export function AccountSettingsClient({
         </CardHeader>
       </Card>
 
-      <Tabs defaultValue={defaultTab} className="flex flex-col gap-5">
-        <TabsList className="w-fit rounded-full">
-          <TabsTrigger value="profile" className="gap-2 rounded-full">
+      <Tabs defaultValue={defaultTab} className="flex min-w-0 flex-col gap-6">
+        <TabsList className="max-w-full">
+          <TabsTrigger value="profile" className="gap-2">
             <User className="size-4" />
             Profile
           </TabsTrigger>
-          <TabsTrigger value="security" className="gap-2 rounded-full">
+          <TabsTrigger value="security" className="gap-2">
             <ShieldCheck className="size-4" />
             Security &amp; Sessions
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile">
-          <Card className="rounded-3xl">
-            <form onSubmit={handleSaveProfile}>
+          <Card className="border-border/50">
+            <form onSubmit={handleSaveProfile} className="flex flex-col gap-6">
               <CardHeader>
                 <CardTitle>Personal Information</CardTitle>
-                <CardDescription>
-                  Update the display name shown across leaderboards and study
-                  challenges.
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <FieldGroup>
@@ -174,6 +170,7 @@ export function AccountSettingsClient({
                     <FieldLabel htmlFor="profile-name">Full Name</FieldLabel>
                     <Input
                       id="profile-name"
+                      autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Your display name"
@@ -181,7 +178,9 @@ export function AccountSettingsClient({
                     />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="profile-email">Email Address</FieldLabel>
+                    <FieldLabel htmlFor="profile-email">
+                      Email Address
+                    </FieldLabel>
                     <Input
                       id="profile-email"
                       value={user.email}
@@ -205,17 +204,19 @@ export function AccountSettingsClient({
           </Card>
         </TabsContent>
 
-        <TabsContent value="security" className="flex flex-col gap-5">
-          <Card className="rounded-3xl">
-            <form onSubmit={handleChangePassword}>
+        <TabsContent value="security" className="flex min-w-0 flex-col gap-6">
+          <Card className="border-border/50">
+            <form
+              onSubmit={handleChangePassword}
+              className="flex flex-col gap-6"
+            >
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <KeyRound className="size-4 text-primary" />
                   Change Password
                 </CardTitle>
                 <CardDescription>
-                  Changing your password immediately revokes all refresh tokens
-                  on other devices.
+                  Changing your password signs out other devices.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -232,6 +233,7 @@ export function AccountSettingsClient({
                     <Input
                       id="current-password"
                       type="password"
+                      autoComplete="current-password"
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       required
@@ -242,11 +244,19 @@ export function AccountSettingsClient({
                     <Input
                       id="new-password"
                       type="password"
+                      autoComplete="new-password"
+                      aria-describedby="new-password-requirements"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Minimum 8 characters with uppercase, lowercase & number"
                       required
                     />
+                    <p
+                      id="new-password-requirements"
+                      className="text-sm leading-relaxed text-muted-foreground"
+                    >
+                      At least 8 characters with uppercase, lowercase and a
+                      number.
+                    </p>
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="confirm-new-password">
@@ -255,6 +265,7 @@ export function AccountSettingsClient({
                     <Input
                       id="confirm-new-password"
                       type="password"
+                      autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       required
@@ -280,23 +291,21 @@ export function AccountSettingsClient({
             </form>
           </Card>
 
-          <Card className="rounded-3xl border-destructive/30">
+          <Card className="border-border/50">
             <CardHeader>
               <CardTitle>Sign Out All Devices</CardTitle>
               <CardDescription>
-                Immediately invalidate every active access token and refresh
-                session across all browsers and mobile devices.
+                Sign out every device, including this one.
               </CardDescription>
             </CardHeader>
-            <Separator />
-            <CardFooter className="justify-between pt-5">
-              <p className="text-xs text-muted-foreground">
-                You will need to sign in again on this device.
+            <CardFooter className="flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-center">
+              <p className="text-sm text-muted-foreground">
+                You’ll need to sign in again.
               </p>
               <Button
                 type="button"
                 variant="destructive"
-                className="rounded-full"
+                className="w-full sm:w-auto"
                 disabled={revokingAll}
                 onClick={() => void handleLogoutAll()}
               >

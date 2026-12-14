@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import api from "@/lib/api"
+import { cn } from "@/lib/utils"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import type { DailyOutputPoint, Exam, TopicMastery } from "@/types/domain"
 import { Button } from "@/components/ui/button"
@@ -13,14 +14,8 @@ import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { StatCard } from "@/components/ui/stat-card"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { ArrowRight, Brain, ShieldAlert, TrendingUp } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ArrowRight } from "lucide-react"
 
 interface AttemptRow {
   id: string
@@ -117,7 +112,7 @@ export function AnalyticsClient() {
   if (loading) {
     return (
       <div className="flex flex-col gap-6">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-28 rounded-3xl" />
           ))}
@@ -130,19 +125,18 @@ export function AnalyticsClient() {
   const maxDaily = Math.max(1, ...dailyOutput.map((d) => d.questionsSolved))
 
   return (
-    <div className="flex flex-col gap-8">
-      <PageHeader
-        eyebrow="Your progress"
-        title="See what’s getting stronger."
-        description="Understand your accuracy, spot the patterns, and give your next study session a clear direction."
-      />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
+      <PageHeader title="Analytics" />
+      <section
+        aria-label="Performance"
+        className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4"
+      >
         <StatCard
-          label="Overall Accuracy"
+          label="Accuracy"
           value={attempts.length > 0 ? `${stats.accuracy}%` : "—"}
         />
         <StatCard
-          label="Average Exam Score"
+          label="Average Score"
           value={
             attempts.length > 0
               ? `${formatCentiMarks(stats.avgScoreCenti)} pts`
@@ -150,149 +144,134 @@ export function AnalyticsClient() {
           }
         />
         <StatCard
-          label="Avoidable Guess Loss"
+          label="Guess Loss"
           value={`${formatCentiMarks(stats.totalGuessGainCenti)} pts`}
         />
-        <StatCard label="FSRS Due Cards" value={dueCount} />
-      </div>
+        <StatCard label="Due Reviews" value={dueCount} />
+      </section>
 
-      {/* 7-Day Study Volume + Cognitive Diagnostics */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Card className="rounded-3xl lg:col-span-7">
+      <section
+        aria-label="Activity and score diagnostics"
+        className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]"
+      >
+        <Card className="min-w-0 border-border/50">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <TrendingUp className="h-4 w-4" />
-              7-Day Output &amp; Volume
-            </CardTitle>
-            <CardDescription>
-              Combined questions solved across live exams, practice drills, and
-              1v1 battles.
-            </CardDescription>
+            <CardTitle>Daily Output</CardTitle>
           </CardHeader>
-          <CardContent className="pt-2">
-            <div className="flex h-44 items-end justify-between gap-3 px-2 pt-6">
-              {dailyOutput.length === 0 && (
-                <p className="m-auto max-w-sm text-center text-sm leading-relaxed text-muted-foreground">
-                  Your daily activity will appear here after you complete a
-                  practice session or exam.
-                </p>
-              )}
-              {dailyOutput.map((point, idx) => {
-                const heightPct = Math.max(
-                  10,
-                  Math.round((point.questionsSolved / maxDaily) * 100)
-                )
-                return (
+          <CardContent>
+            {dailyOutput.length === 0 ? (
+              <EmptyState
+                title="No activity yet"
+                action={
+                  <Button asChild variant="outline">
+                    <Link href="/quick-practice">Start practice</Link>
+                  </Button>
+                }
+              />
+            ) : (
+              <div
+                className="relative flex h-64 items-end gap-2 border-b border-border/60 pt-6 sm:gap-4"
+                role="img"
+                aria-label={dailyOutput
+                  .map(
+                    (point) =>
+                      `${point.dayLabel}: ${point.questionsSolved} questions`
+                  )
+                  .join(", ")}
+              >
+                {dailyOutput.map((point, idx) => (
                   <div
                     key={point.dateIso}
-                    className="flex flex-1 flex-col items-center gap-2"
+                    className="flex h-full min-w-0 flex-1 flex-col items-center gap-2"
+                    aria-hidden="true"
                   >
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {point.questionsSolved}
-                    </span>
-                    <div className="flex h-24 w-full items-end justify-center">
+                    <div className="flex w-full flex-1 items-end justify-center">
                       <div
-                        style={{ height: `${heightPct}%` }}
-                        className={`w-8 rounded-full ${
+                        style={{
+                          height:
+                            point.questionsSolved > 0
+                              ? `${Math.max(3, (point.questionsSolved / maxDaily) * 100)}%`
+                              : "0%",
+                        }}
+                        className={cn(
+                          "relative w-full max-w-11 rounded-t-xl",
                           idx === dailyOutput.length - 1
                             ? "bg-primary"
-                            : "bg-foreground/25"
-                        }`}
-                      />
+                            : "bg-primary/20"
+                        )}
+                      >
+                        <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-xs text-muted-foreground tabular-nums">
+                          {point.questionsSolved}
+                        </span>
+                      </div>
                     </div>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="flex h-7 items-center text-xs text-muted-foreground sm:text-sm">
                       {point.dayLabel}
                     </span>
                   </div>
-                )
-              })}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
-
-        <Card className="flex flex-col justify-between rounded-3xl lg:col-span-5">
+        <Card className="min-w-0 border-border/50">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Brain className="h-4 w-4" />
-              Confidence &amp; Negative-Mark Diagnostics
-            </CardTitle>
-            <CardDescription>
-              Vittimul&apos;s signature exam-temperament breakdown.
-            </CardDescription>
+            <CardTitle>Score Diagnostics</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="rounded-2xl border border-border bg-secondary/40 p-4">
-              <p className="text-xs font-medium text-foreground">
-                What-If No-Guess Delta
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Skipping low-confidence guesses would have saved{" "}
-                <strong className="font-mono text-foreground">
-                  {formatCentiMarks(stats.totalGuessGainCenti)} pts
-                </strong>{" "}
-                across your recent attempts.
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-border bg-secondary/40 p-4">
-              <p className="text-xs font-medium text-foreground">
-                Second-Thought Switch Cost
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Changing answers away from your first instinct cost{" "}
-                <strong className="font-mono text-foreground">
-                  {formatCentiMarks(stats.totalSecondThoughtLossCenti)} pts
-                </strong>
-                .
-              </p>
-            </div>
-
+          <CardContent className="flex flex-1 flex-col gap-6">
+            <dl className="flex flex-col gap-6">
+              <div className="flex flex-col gap-2">
+                <dt className="text-sm text-muted-foreground">
+                  Loss from low-confidence guesses
+                </dt>
+                <dd className="text-3xl font-medium tracking-tight tabular-nums">
+                  {formatCentiMarks(stats.totalGuessGainCenti)}{" "}
+                  <span className="text-base text-muted-foreground">pts</span>
+                </dd>
+              </div>
+              <div className="flex flex-col gap-2">
+                <dt className="text-sm text-muted-foreground">
+                  Loss from changed answers
+                </dt>
+                <dd className="text-3xl font-medium tracking-tight tabular-nums">
+                  {formatCentiMarks(stats.totalSecondThoughtLossCenti)}{" "}
+                  <span className="text-base text-muted-foreground">pts</span>
+                </dd>
+              </div>
+            </dl>
             <Button
-              type="button"
-              className="w-full rounded-full"
+              className="mt-auto w-full"
               disabled={launching}
               onClick={() => void launchFixIt()}
             >
-              {launching
-                ? "Building Drill..."
-                : "Launch Fix-It Weak-Area Drill"}
-              <ArrowRight className="h-4 w-4" />
+              {launching ? "Building..." : "Launch Fix-It Drill"}
+              <ArrowRight data-icon="inline-end" />
             </Button>
           </CardContent>
         </Card>
-      </div>
-
-      {/* Topic Mastery & Weakest Areas */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card className="rounded-3xl">
+      </section>
+      <section
+        className="grid gap-5 xl:grid-cols-2"
+        aria-label="Topics and attempts"
+      >
+        <Card className="min-w-0 border-border/50">
           <CardHeader>
-            <CardTitle className="text-base">
-              Subject &amp; Topic Mastery
-            </CardTitle>
-            <CardDescription>
-              Ordered from lowest mastery so you know exactly what to revise
-              next.
-            </CardDescription>
+            <CardTitle>Topic Mastery</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="flex flex-col gap-6">
             {stats.weakest.length === 0 && (
-              <EmptyState
-                title="Your progress starts with a question."
-                description="Complete a practice session to discover your strongest topics and what to review next."
-              />
+              <EmptyState title="No topic results yet" />
             )}
             {stats.weakest.map((m) => (
-              <div key={m.topicId} className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <div>
-                    <span className="font-medium text-foreground">
-                      {m.topicName}
-                    </span>
-                    <span className="ml-2 text-muted-foreground">
-                      ({m.subjectName})
-                    </span>
+              <div key={m.topicId} className="flex flex-col gap-3">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-base font-medium">{m.topicName}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {m.subjectName}
+                    </p>
                   </div>
-                  <span className="font-mono font-medium text-foreground">
+                  <span className="shrink-0 text-sm font-medium tabular-nums">
                     {m.masteryScore}%
                   </span>
                 </div>
@@ -301,49 +280,37 @@ export function AnalyticsClient() {
             ))}
           </CardContent>
         </Card>
-
-        <Card className="rounded-3xl">
+        <Card className="min-w-0 border-border/50">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ShieldAlert className="h-4 w-4" />
-              Recent Graded Attempts
-            </CardTitle>
-            <CardDescription>
-              Detailed accuracy and net score history.
-            </CardDescription>
+            <CardTitle>Recent Attempts</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             {attempts.length === 0 ? (
-              <div className="flex flex-col gap-3 py-6 text-center">
-                <p className="text-sm text-muted-foreground">
-                  No completed exam attempts yet.
-                </p>
-                <Link href="/exams">
-                  <Button variant="outline" className="rounded-full">
-                    Take Your First Exam
+              <EmptyState
+                title="No completed attempts"
+                action={
+                  <Button asChild variant="outline">
+                    <Link href="/exams">Browse exams</Link>
                   </Button>
-                </Link>
-              </div>
+                }
+              />
             ) : (
               attempts.slice(0, 6).map((att) => (
                 <Link
                   key={att.id}
                   href={`/exams/${att.examId}`}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-secondary/40 px-4 py-3 transition-colors hover:bg-secondary"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/50 p-4 transition-colors hover:bg-secondary/40"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-base font-medium wrap-anywhere">
                       {att.examTitle}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       {att.totalCorrect} correct · {att.totalWrong} wrong ·{" "}
                       {att.totalSkipped} skipped
                     </p>
                   </div>
-                  <Badge
-                    variant="outline"
-                    className="shrink-0 rounded-full font-mono"
-                  >
+                  <Badge variant="secondary">
                     {formatCentiMarks(att.finalScoreCenti)} pts
                   </Badge>
                 </Link>
@@ -351,7 +318,7 @@ export function AnalyticsClient() {
             )}
           </CardContent>
         </Card>
-      </div>
+      </section>
     </div>
   )
 }

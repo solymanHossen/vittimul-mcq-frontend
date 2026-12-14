@@ -6,19 +6,18 @@ import { formatCentiMarks } from "@/lib/engine/scoring"
 import type { Exam } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Card,
-  CardContent,
   CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { ArrowRight, Calendar, Clock, Radio, Search } from "lucide-react"
+import { ArrowRight, Calendar, Clock, Radio } from "lucide-react"
 
 interface ExamsCatalogClientProps {
   exams: Exam[]
@@ -71,19 +70,9 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow="Exams"
-        title="Find your next challenge."
-        description="Choose a live test, explore upcoming exams, or practice at your own pace."
-      >
-        <div className="flex flex-wrap gap-2">
-          <Badge variant="secondary">{liveExams.length} live</Badge>
-          <Badge variant="outline">{upcomingExams.length} upcoming</Badge>
-          <Badge variant="outline">{exams.length} available</Badge>
-        </div>
-      </PageHeader>
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
+      <PageHeader title="Live Exams" />
+      <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
         <Tabs value={tab} onValueChange={(v) => setTab(v as ExamTab)}>
           <TabsList className="h-auto max-w-full flex-wrap justify-start rounded-3xl p-1.5">
             <TabsTrigger
@@ -115,7 +104,7 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
               value="ALL"
               className="gap-2 rounded-full px-4 py-2.5 text-sm font-medium"
             >
-              All modules
+              All exams
               <Badge
                 variant="secondary"
                 className="rounded-full px-1.5 py-0 text-xs"
@@ -126,16 +115,13 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
           </TabsList>
         </Tabs>
 
-        <div className="relative w-full sm:w-80">
-          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search exams or categories..."
-            aria-label="Search live exams"
-            className="h-11 rounded-full bg-card pl-11"
-          />
-        </div>
+        <SearchInput
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search exams or categories..."
+          aria-label="Search live exams"
+          containerClassName="w-full xl:max-w-80"
+        />
       </div>
 
       {displayedExams.length === 0 ? (
@@ -154,12 +140,12 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
           }
           description={
             tab === "UPCOMING"
-              ? "Your next challenge is on its way. Check back soon, or explore the available practice tests."
-              : "Try clearing your search or switching tabs to explore all available modules."
+              ? "Explore the available practice tests."
+              : "Clear your search or switch tabs."
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 2xl:grid-cols-3">
           {displayedExams.map((exam) => {
             const isUpcoming =
               typeof exam.startsAtMs === "number" && exam.startsAtMs > nowMs
@@ -168,11 +154,11 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
             return (
               <Card
                 key={exam.id}
-                className="flex flex-col justify-between rounded-3xl"
+                className="flex min-w-0 flex-col justify-between rounded-3xl border-border/50"
               >
                 <CardHeader>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant="outline" className="rounded-full text-xs">
                         {categoryLabel}
                       </Badge>
@@ -205,8 +191,6 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
                   </CardDescription>
                 </CardHeader>
 
-                <CardContent className="pt-0" />
-
                 <CardFooter>
                   {isUpcoming ? (
                     <Button
@@ -214,14 +198,15 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
                       variant={reminded ? "secondary" : "outline"}
                       className="w-full rounded-full"
                       onClick={() => toggleReminder(exam.id)}
+                      aria-pressed={reminded}
                     >
-                      <Calendar className="size-4" />
-                      {reminded ? "Marked for this visit" : "Mark for later"}
+                      <Calendar data-icon="inline-start" />
+                      {reminded ? "Marked for later" : "Mark for later"}
                     </Button>
                   ) : (
                     <Button asChild className="w-full rounded-full">
                       <Link href={`/exams/${exam.id}`}>
-                        Start Exam <ArrowRight className="size-4" />
+                        Start Exam <ArrowRight data-icon="inline-end" />
                       </Link>
                     </Button>
                   )}

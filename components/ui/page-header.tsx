@@ -2,9 +2,7 @@ import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
 interface PageHeaderProps {
-  eyebrow?: string
   title: string
-  description?: string
   actions?: ReactNode
   children?: ReactNode
   className?: string
@@ -17,9 +15,9 @@ export function PageHeader({
   className,
 }: PageHeaderProps) {
   return (
-    <header className={cn("flex flex-col gap-4", className)}>
+    <header className={cn("flex min-w-0 flex-col gap-4", className)}>
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <h1 className="min-w-0 text-2xl font-semibold tracking-tight text-foreground sm:text-[28px]">
+        <h1 className="min-w-0 text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
           {title}
         </h1>
         {actions && (

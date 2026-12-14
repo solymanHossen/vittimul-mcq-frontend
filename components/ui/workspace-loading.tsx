@@ -8,14 +8,10 @@ export function WorkspaceLoading() {
       className="flex w-full flex-col gap-8"
     >
       <span className="sr-only">Loading your workspace…</span>
-      <Skeleton className="h-12 w-52 rounded-full" />
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-10 w-64 max-w-full" />
-        <Skeleton className="h-5 w-96 max-w-full" />
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <Skeleton className="h-9 w-52 max-w-full" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-36 rounded-3xl" />
+          <Skeleton key={i} className="h-44 rounded-3xl" />
         ))}
       </div>
       <Skeleton className="h-80 rounded-3xl" />
