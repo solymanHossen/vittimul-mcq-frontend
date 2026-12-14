@@ -6,6 +6,7 @@ import Link from "next/link"
 import api from "@/lib/api"
 import { cn, getInitials } from "@/lib/utils"
 import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
+import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import type {
@@ -344,14 +345,19 @@ export function DashboardHubClient() {
           <div className="flex min-w-0 items-center gap-3">
             <span
               aria-hidden="true"
-              className="size-3 shrink-0 rounded-full ring-4 ring-primary/15"
+              className="flex size-9 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
               style={{
                 backgroundColor: normalizeHexColor(
                   activeCategory.brandColor,
                   DEFAULT_BRAND_COLOR
                 ),
               }}
-            />
+            >
+              <CategoryBrandIcon
+                iconKey={activeCategory.brandIcon}
+                className="size-4.5"
+              />
+            </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-foreground">
                 {activeCategory.name} Workspace
@@ -677,14 +683,20 @@ export function DashboardHubClient() {
             >
               <span
                 aria-hidden="true"
-                className="size-2 shrink-0 rounded-full"
+                className="flex size-5 shrink-0 items-center justify-center rounded-full"
                 style={{
                   backgroundColor:
                     selectedTrack === cat.code
-                      ? "currentColor"
+                      ? "rgba(255,255,255,0.2)"
                       : normalizeHexColor(cat.brandColor, DEFAULT_BRAND_COLOR),
+                  color: "#ffffff",
                 }}
-              />
+              >
+                <CategoryBrandIcon
+                  iconKey={cat.brandIcon}
+                  className="size-3"
+                />
+              </span>
               {cat.name}
             </ToggleGroupItem>
           ))}
@@ -725,11 +737,17 @@ export function DashboardHubClient() {
                       <Badge variant="secondary">
                         {exam.type.replaceAll("_", " ")}
                       </Badge>
-                      <Badge variant="outline" className="gap-1.5">
-                        <span
-                          aria-hidden="true"
-                          className="size-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: examCatColor }}
+                      <Badge
+                        variant="outline"
+                        className="gap-1.5 rounded-full px-2.5 py-0.5"
+                        style={{
+                          borderColor: `${examCatColor}40`,
+                          color: examCatColor,
+                        }}
+                      >
+                        <CategoryBrandIcon
+                          iconKey={examCat?.brandIcon}
+                          className="size-3"
                         />
                         {examCat?.name ?? exam.categoryName ?? exam.targetTrack}
                       </Badge>

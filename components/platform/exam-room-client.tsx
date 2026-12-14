@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
+import { useTheme } from "next-themes"
 import api, { ApiError } from "@/lib/api"
+import { applyBrandColorToDocument } from "@/lib/brand-colors"
+import { CategoryBrandIcon } from "@/lib/category-icons"
+import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { formatCentiMarks, recordOptionSelection } from "@/lib/engine/scoring"
 import type {
@@ -93,10 +97,29 @@ type QuestionFilter = "ALL" | "UNANSWERED" | "ANSWERED" | "GUESSED"
 export function ExamRoomClient({
   examId,
   challengeId,
+  examCategory,
 }: {
   examId: string
   challengeId?: string
+  examCategory?: {
+    name: string
+    code: string
+    brandColor: string
+    brandIcon: string
+  }
 }) {
+  const { resolvedTheme } = useTheme()
+  const { activeCategory } = useWorkspaceCategory()
+  const isDark = resolvedTheme === "dark"
+
+  // Auto-brand the Exam Room to this specific exam's category brandColor
+  useEffect(() => {
+    if (!examCategory?.brandColor) return
+    applyBrandColorToDocument(examCategory.brandColor, isDark)
+    return () => {
+      applyBrandColorToDocument(activeCategory?.brandColor ?? null, isDark)
+    }
+  }, [examCategory?.brandColor, activeCategory?.brandColor, isDark])
   const [attemptId, setAttemptId] = useState<string | null>(null)
   const [examTitle, setExamTitle] = useState("")
   const [marksPerCorrectCenti, setMarksPerCorrectCenti] = useState(100)
@@ -645,6 +668,15 @@ export function ExamRoomClient({
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
             <div className="flex min-w-0 flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-2">
+                {examCategory && (
+                  <Badge className="gap-1.5 rounded-full px-3 py-0.5 text-xs font-semibold">
+                    <CategoryBrandIcon
+                      iconKey={examCategory.brandIcon}
+                      className="size-3.5"
+                    />
+                    {examCategory.name}
+                  </Badge>
+                )}
                 <Badge variant="secondary" className="rounded-full text-xs">
                   <ListChecks className="mr-1 size-3" />
                   All {questions.length} Questions

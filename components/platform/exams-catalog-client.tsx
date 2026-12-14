@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import Link from "next/link"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
+import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import type { Exam } from "@/types/domain"
 import { Button } from "@/components/ui/button"
@@ -205,11 +206,14 @@ export function ExamsCatalogClient({ exams }: ExamsCatalogClientProps) {
                       <Badge
                         variant="outline"
                         className="gap-1.5 rounded-full text-xs"
+                        style={{
+                          borderColor: `${examCatColor}40`,
+                          color: examCatColor,
+                        }}
                       >
-                        <span
-                          aria-hidden="true"
-                          className="size-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: examCatColor }}
+                        <CategoryBrandIcon
+                          iconKey={examCat?.brandIcon}
+                          className="size-3"
                         />
                         {categoryLabel}
                       </Badge>

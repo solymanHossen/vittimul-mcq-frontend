@@ -10,6 +10,12 @@ import {
   buildBrandColorTokens,
   normalizeHexColor,
 } from "@/lib/brand-colors"
+import {
+  CATEGORY_ICON_OPTIONS,
+  CategoryBrandIcon,
+  DEFAULT_BRAND_ICON,
+  normalizeBrandIcon,
+} from "@/lib/category-icons"
 import type {
   Exam,
   ExamCategory,
@@ -381,6 +387,7 @@ export function AdminStudioClient({
   const [catName, setCatName] = useState("")
   const [catCode, setCatCode] = useState("")
   const [catBrandColor, setCatBrandColor] = useState(DEFAULT_BRAND_COLOR)
+  const [catBrandIcon, setCatBrandIcon] = useState(DEFAULT_BRAND_ICON)
   const [catDesc, setCatDesc] = useState("")
   const [catOrder, setCatOrder] = useState("1")
 
@@ -547,7 +554,10 @@ export function AdminStudioClient({
     setCatCode("")
     const nextPreset =
       BRAND_COLOR_PRESETS[categories.length % BRAND_COLOR_PRESETS.length]
+    const nextIcon =
+      CATEGORY_ICON_OPTIONS[categories.length % CATEGORY_ICON_OPTIONS.length]
     setCatBrandColor(nextPreset?.hex ?? DEFAULT_BRAND_COLOR)
+    setCatBrandIcon(nextIcon?.key ?? DEFAULT_BRAND_ICON)
     setCatDesc("")
     setCatOrder(String(categories.length + 1))
     setCatDialogOpen(true)
@@ -558,6 +568,7 @@ export function AdminStudioClient({
     setCatName(cat.name)
     setCatCode(cat.code)
     setCatBrandColor(normalizeHexColor(cat.brandColor, DEFAULT_BRAND_COLOR))
+    setCatBrandIcon(normalizeBrandIcon(cat.brandIcon))
     setCatDesc(cat.description)
     setCatOrder(String(cat.order))
     setCatDialogOpen(true)
@@ -566,6 +577,7 @@ export function AdminStudioClient({
   const saveCategory = async () => {
     if (!catName.trim()) return
     const safeColor = normalizeHexColor(catBrandColor, DEFAULT_BRAND_COLOR)
+    const safeIcon = normalizeBrandIcon(catBrandIcon)
     await runAction(
       async () => {
         if (editingCat) {
@@ -573,6 +585,7 @@ export function AdminStudioClient({
             name: catName.trim(),
             code: catCode.trim() || undefined,
             brandColor: safeColor,
+            brandIcon: safeIcon,
             description: catDesc.trim(),
             order: Number(catOrder) || 0,
           })
@@ -581,6 +594,7 @@ export function AdminStudioClient({
             name: catName.trim(),
             code: catCode.trim() || undefined,
             brandColor: safeColor,
+            brandIcon: safeIcon,
             description: catDesc.trim(),
             order: Number(catOrder) || categories.length + 1,
             isActive: true,
@@ -1426,12 +1440,17 @@ export function AdminStudioClient({
                             #{cat.order}
                           </TableCell>
                           <TableCell>
-                            <div className="flex items-center gap-2.5">
+                            <div className="flex items-center gap-3">
                               <span
                                 aria-hidden="true"
-                                className="size-3 shrink-0 rounded-full ring-2 ring-border"
+                                className="flex size-9 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
                                 style={{ backgroundColor: catColor }}
-                              />
+                              >
+                                <CategoryBrandIcon
+                                  iconKey={cat.brandIcon}
+                                  className="size-4"
+                                />
+                              </span>
                               <div>
                                 <p className="text-base font-medium text-foreground">
                                   {cat.name}
@@ -2373,12 +2392,16 @@ export function AdminStudioClient({
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-card px-3.5 py-2.5">
                       <div className="flex items-center gap-2">
                         <span
-                          className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
                           style={{
                             backgroundColor: preview.accent,
                             color: preview.accentForeground,
                           }}
                         >
+                          <CategoryBrandIcon
+                            iconKey={catBrandIcon}
+                            className="size-3.5"
+                          />
                           {catName.trim() || "Category Preview"}
                         </span>
                         <span className="text-xs text-muted-foreground">
@@ -2397,6 +2420,42 @@ export function AdminStudioClient({
                     </div>
                   )
                 })()}
+              </div>
+            </Field>
+            <Field>
+              <FieldLabel>Category Brand Icon</FieldLabel>
+              <div className="grid grid-cols-5 gap-2 rounded-2xl border border-border/70 bg-secondary/25 p-3">
+                {CATEGORY_ICON_OPTIONS.map((opt) => {
+                  const IconComp = opt.icon
+                  const selected = normalizeBrandIcon(catBrandIcon) === opt.key
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      title={opt.label}
+                      aria-label={opt.label}
+                      onClick={() => setCatBrandIcon(opt.key)}
+                      className={cn(
+                        "flex h-10 items-center justify-center rounded-xl border transition-all",
+                        selected
+                          ? "border-transparent text-white shadow-xs"
+                          : "border-border/60 bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                      )}
+                      style={
+                        selected
+                          ? {
+                              backgroundColor: normalizeHexColor(
+                                catBrandColor,
+                                DEFAULT_BRAND_COLOR
+                              ),
+                            }
+                          : undefined
+                      }
+                    >
+                      <IconComp className="size-4" strokeWidth={1.85} />
+                    </button>
+                  )
+                })}
               </div>
             </Field>
             <Field>

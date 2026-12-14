@@ -12,10 +12,11 @@ export const BRAND_COLOR_PRESETS: BrandColorPreset[] = [
   { name: "Clinical Crimson", hex: "#dc2626" },
   { name: "Scholarly Violet", hex: "#7c3aed" },
   { name: "Precision Cyan", hex: "#0284c7" },
+  { name: "Saffron Orange", hex: "#ea580c" },
   { name: "Horizon Amber", hex: "#d97706" },
   { name: "Forest Jade", hex: "#15803d" },
+  { name: "Deep Teal", hex: "#0f766e" },
   { name: "Berry Rose", hex: "#be185d" },
-  { name: "Deep Slate", hex: "#334155" },
 ]
 
 const HEX_6_RE = /^#[0-9a-fA-F]{6}$/

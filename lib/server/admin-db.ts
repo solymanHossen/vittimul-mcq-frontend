@@ -9,6 +9,7 @@ import {
   DEFAULT_BRAND_COLOR,
   normalizeHexColor,
 } from "@/lib/brand-colors"
+import { normalizeBrandIcon } from "@/lib/category-icons"
 import {
   computeContentHash,
   publishQuestionImmutable,
@@ -130,6 +131,7 @@ export const adminDb = {
         slug: r.slug,
         code: r.code,
         brandColor: normalizeHexColor(r.brandColor, DEFAULT_BRAND_COLOR),
+        brandIcon: normalizeBrandIcon(r.brandIcon),
         description: r.description ?? "",
         order: r.order,
         isActive: r.isActive,
@@ -142,6 +144,7 @@ export const adminDb = {
       name: string
       code?: string
       brandColor?: string
+      brandIcon?: string
       description?: string
       order?: number
       isActive?: boolean
@@ -152,6 +155,7 @@ export const adminDb = {
         input.brandColor,
         DEFAULT_BRAND_COLOR
       )
+      const brandIcon = normalizeBrandIcon(input.brandIcon)
 
       if (isMemoryTestMode()) {
         const hub = getHubState()
@@ -161,6 +165,7 @@ export const adminDb = {
           slug,
           code,
           brandColor,
+          brandIcon,
           description: (input.description ?? "").trim(),
           order: input.order ?? hub.categories.length + 1,
           isActive: input.isActive ?? true,
@@ -188,6 +193,7 @@ export const adminDb = {
           slug: uniqueSlug,
           code: uniqueCode,
           brandColor,
+          brandIcon,
           description: (input.description ?? "").trim() || null,
           order: input.order ?? count + 1,
           isActive: input.isActive ?? true,
@@ -200,6 +206,7 @@ export const adminDb = {
         slug: created.slug,
         code: created.code,
         brandColor: normalizeHexColor(created.brandColor, DEFAULT_BRAND_COLOR),
+        brandIcon: normalizeBrandIcon(created.brandIcon),
         description: created.description ?? "",
         order: created.order,
         isActive: created.isActive,
@@ -214,6 +221,7 @@ export const adminDb = {
         name?: string
         code?: string
         brandColor?: string
+        brandIcon?: string
         description?: string
         order?: number
         isActive?: boolean
@@ -222,6 +230,10 @@ export const adminDb = {
       const normalizedBrandColor =
         input.brandColor !== undefined
           ? normalizeHexColor(input.brandColor, DEFAULT_BRAND_COLOR)
+          : undefined
+      const normalizedBrandIcon =
+        input.brandIcon !== undefined
+          ? normalizeBrandIcon(input.brandIcon)
           : undefined
 
       if (isMemoryTestMode()) {
@@ -235,6 +247,8 @@ export const adminDb = {
         if (input.code !== undefined) cat.code = normalizeCode(input.code)
         if (normalizedBrandColor !== undefined)
           cat.brandColor = normalizedBrandColor
+        if (normalizedBrandIcon !== undefined)
+          cat.brandIcon = normalizedBrandIcon
         if (input.description !== undefined)
           cat.description = input.description.trim()
         if (input.order !== undefined) cat.order = input.order
@@ -258,6 +272,9 @@ export const adminDb = {
           ...(input.code !== undefined ? { code: nextCode } : {}),
           ...(normalizedBrandColor !== undefined
             ? { brandColor: normalizedBrandColor }
+            : {}),
+          ...(normalizedBrandIcon !== undefined
+            ? { brandIcon: normalizedBrandIcon }
             : {}),
           ...(input.description !== undefined
             ? { description: input.description.trim() || null }
@@ -288,6 +305,7 @@ export const adminDb = {
         slug: updated.slug,
         code: updated.code,
         brandColor: normalizeHexColor(updated.brandColor, DEFAULT_BRAND_COLOR),
+        brandIcon: normalizeBrandIcon(updated.brandIcon),
         description: updated.description ?? "",
         order: updated.order,
         isActive: updated.isActive,

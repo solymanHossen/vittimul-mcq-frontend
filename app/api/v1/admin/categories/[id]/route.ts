@@ -15,6 +15,7 @@ const updateCategorySchema = z.object({
     .trim()
     .regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, "Use a valid hex color like #4736e6")
     .optional(),
+  brandIcon: z.string().trim().min(2).max(40).optional(),
   description: z.string().trim().max(255).optional(),
   order: z.number().int().min(0).max(999).optional(),
   isActive: z.boolean().optional(),

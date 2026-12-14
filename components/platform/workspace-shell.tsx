@@ -45,6 +45,7 @@ import {
 } from "@/components/ui/sidebar"
 import api from "@/lib/api"
 import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
+import { CategoryBrandIcon } from "@/lib/category-icons"
 import { WorkspaceCategoryProvider } from "@/components/platform/workspace-category-context"
 import { cn, getInitials } from "@/lib/utils"
 import type { SafeUser } from "@/types/auth"
@@ -585,7 +586,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   >
                     <span
                       aria-hidden="true"
-                      className="size-2.5 shrink-0 rounded-full shadow-xs"
+                      className="flex size-5 shrink-0 items-center justify-center rounded-full text-white shadow-xs"
                       style={{
                         backgroundColor: activeCategory
                           ? normalizeHexColor(
@@ -594,7 +595,12 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                             )
                           : DEFAULT_BRAND_COLOR,
                       }}
-                    />
+                    >
+                      <CategoryBrandIcon
+                        iconKey={activeCategory?.brandIcon}
+                        className="size-3"
+                      />
+                    </span>
                     <span className="max-w-[100px] truncate sm:max-w-[160px]">
                       {activeCategory ? activeCategory.name : "All Categories"}
                     </span>
@@ -644,9 +650,14 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                             <span className="flex min-w-0 items-center gap-2">
                               <span
                                 aria-hidden="true"
-                                className="size-2.5 shrink-0 rounded-full shadow-xs"
+                                className="flex size-5 shrink-0 items-center justify-center rounded-md text-white shadow-xs"
                                 style={{ backgroundColor: swatch }}
-                              />
+                              >
+                                <CategoryBrandIcon
+                                  iconKey={cat.brandIcon}
+                                  className="size-3"
+                                />
+                              </span>
                               <span className="truncate">{cat.name}</span>
                             </span>
                             {isSelected && (

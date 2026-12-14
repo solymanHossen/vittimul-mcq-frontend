@@ -1,0 +1,71 @@
+import {
+  Award,
+  BookOpen,
+  BriefcaseBusiness,
+  Building2,
+  Compass,
+  Cpu,
+  FlaskConical,
+  Globe,
+  GraduationCap,
+  Landmark,
+  Scale,
+  School,
+  Shield,
+  Sparkles,
+  Stethoscope,
+  type LucideIcon,
+} from "lucide-react"
+
+export const DEFAULT_BRAND_ICON = "graduation-cap"
+
+export interface CategoryIconOption {
+  key: string
+  label: string
+  icon: LucideIcon
+}
+
+export const CATEGORY_ICON_OPTIONS: CategoryIconOption[] = [
+  { key: "landmark", label: "BCS / Civil Service", icon: Landmark },
+  { key: "school", label: "Primary / School", icon: School },
+  { key: "building-2", label: "Bank / Finance", icon: Building2 },
+  { key: "award", label: "NTRCA / Merit", icon: Award },
+  { key: "stethoscope", label: "Medical / Health", icon: Stethoscope },
+  { key: "graduation-cap", label: "University / Admission", icon: GraduationCap },
+  { key: "cpu", label: "Engineering / Tech", icon: Cpu },
+  { key: "compass", label: "Foundation / General", icon: Compass },
+  { key: "briefcase", label: "Govt / Career Job", icon: BriefcaseBusiness },
+  { key: "book-open", label: "Academic / Board", icon: BookOpen },
+  { key: "flask", label: "Science / Research", icon: FlaskConical },
+  { key: "scale", label: "Law / Judiciary", icon: Scale },
+  { key: "globe", label: "IELTS / Global", icon: Globe },
+  { key: "shield", label: "Defense / Cadet", icon: Shield },
+  { key: "sparkles", label: "Special / Featured", icon: Sparkles },
+]
+
+const ICON_BY_KEY = new Map<string, LucideIcon>(
+  CATEGORY_ICON_OPTIONS.map((opt) => [opt.key, opt.icon])
+)
+
+export function normalizeBrandIcon(input?: string | null): string {
+  if (!input) return DEFAULT_BRAND_ICON
+  const clean = input.trim().toLowerCase()
+  return ICON_BY_KEY.has(clean) ? clean : DEFAULT_BRAND_ICON
+}
+
+export function getCategoryIcon(key?: string | null): LucideIcon {
+  return ICON_BY_KEY.get(normalizeBrandIcon(key)) ?? GraduationCap
+}
+
+export function CategoryBrandIcon({
+  iconKey,
+  className = "size-3.5",
+  strokeWidth = 1.9,
+}: {
+  iconKey?: string | null
+  className?: string
+  strokeWidth?: number
+}) {
+  const Icon = getCategoryIcon(iconKey)
+  return <Icon className={className} strokeWidth={strokeWidth} aria-hidden="true" />
+}
