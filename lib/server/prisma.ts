@@ -3,7 +3,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb"
 import { PrismaClient } from "@/lib/generated/prisma/client"
 import { env } from "@/lib/env"
 
-const PRISMA_CLIENT_REVISION = "v6_mysql8_hostinger_pool_5"
+const PRISMA_CLIENT_REVISION = "v7_category_brand_color_icon"
 
 const globalForPrisma = globalThis as unknown as {
   __vittimulPrisma?: PrismaClient
