@@ -5,10 +5,15 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-google-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-google-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    var(--font-google-sans), var(--font-noto-sans-bengali), ui-sans-serif,
+    system-ui, sans-serif;
+  --font-heading:
+    var(--font-google-sans), var(--font-noto-sans-bengali), ui-sans-serif,
+    system-ui, sans-serif;
   --font-mono:
-    var(--font-geist-mono), var(--font-google-sans), ui-monospace, monospace;
+    var(--font-geist-mono), var(--font-google-sans),
+    var(--font-noto-sans-bengali), ui-monospace, monospace;
 
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);

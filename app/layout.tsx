@@ -1,15 +1,22 @@
 import type { Metadata, Viewport } from "next"
-import { Geist_Mono, Google_Sans } from "next/font/google"
+import { Geist_Mono, Google_Sans, Noto_Sans_Bengali } from "next/font/google"
 import "./globals.css"
 import { Providers } from "@/components/providers"
 import { cn } from "@/lib/utils"
 
 const fontSans = Google_Sans({
-  subsets: ["latin", "bengali"],
+  subsets: ["latin"],
   variable: "--font-google-sans",
   display: "swap",
   adjustFontFallback: false,
   fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
+})
+
+const fontBangla = Noto_Sans_Bengali({
+  subsets: ["bengali"],
+  variable: "--font-noto-sans-bengali",
+  display: "swap",
+  adjustFontFallback: false,
 })
 
 const fontMono = Geist_Mono({
@@ -64,7 +71,8 @@ export default function RootLayout({
         "antialiased",
         fontMono.variable,
         "font-sans",
-        fontSans.variable
+        fontSans.variable,
+        fontBangla.variable
       )}
     >
       <body className="min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-foreground">
