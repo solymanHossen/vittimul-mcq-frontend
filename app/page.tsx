@@ -5,7 +5,6 @@ import {
   ArrowUpRight,
   BookOpen,
   ChartNoAxesCombined,
-  Check,
   CirclePlay,
   RotateCcw,
 } from "lucide-react"
@@ -25,7 +24,7 @@ import { LandingHero } from "@/components/landing-hero"
 import { LandingFaq } from "@/components/landing-faq"
 import { LandingFooter } from "@/components/landing-footer"
 import { LandingExams } from "@/components/landing-exams"
-import { InteractiveMcqDemo } from "@/components/interactive-mcq-demo"
+import { LandingMcqSection } from "@/components/landing-mcq-section"
 import { SITE_CHANNEL } from "@/lib/site"
 
 const title = "ভিত্তিমূল — চাকরি, ভর্তি ও বিষয়ভিত্তিক শেখার প্ল্যাটফর্ম"
@@ -184,27 +183,41 @@ export default function HomePage() {
         <section
           id="live-demo"
           aria-labelledby="demo-title"
-          className={SECTION}
+          className="relative isolate overflow-hidden bg-linear-to-b from-[#f3f8ff] via-[#f8fbff] to-[#ffffff] py-16 sm:py-20 lg:py-24 dark:from-background dark:via-background dark:to-background"
         >
+          {/* Soft ambient sky-blue radial wash on the right */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 -z-10 h-[34rem] w-[38rem] rounded-full bg-radial from-[#deeeff]/55 via-[#eef6ff]/25 to-transparent blur-2xl dark:from-primary/10 dark:via-primary/4"
+          />
+          {/* Minimal bottom-right pastel corner wave */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 420 140"
+            fill="none"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute right-0 bottom-0 -z-10 h-28 w-[34%] sm:h-36 dark:opacity-12"
+          >
+            <path
+              d="M420 12C330 24 235 56 135 98C80 121 34 134 0 140H420V12Z"
+              fill="url(#demo-corner-wave)"
+            />
+            <defs>
+              <linearGradient
+                id="demo-corner-wave"
+                x1="40"
+                y1="140"
+                x2="420"
+                y2="20"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop stopColor="#e4f1ff" stopOpacity="0.55" />
+                <stop offset="1" stopColor="#cde3ff" stopOpacity="0.85" />
+              </linearGradient>
+            </defs>
+          </svg>
           <div className={CONTAINER}>
-            <div className="grid items-start gap-8 rounded-3xl bg-accent/20 p-5 sm:p-8 xl:grid-cols-[0.75fr_1.25fr] xl:gap-12 xl:p-10">
-              <div className="xl:pt-6">
-                <SectionHeading
-                  id="demo-title"
-                  eyebrow="পড়া থেকে প্রয়োগে"
-                  title="ব্যাখ্যাসহ MCQ অনুশীলন।"
-                  description="একটি উত্তর বেছে নিয়ে যাচাই করুন। ঠিক হলে কেন ঠিক, ভুল হলে কোথায় ভুল—ব্যাখ্যা থেকেই শিখুন।"
-                />
-                <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
-                  <Check
-                    className="size-4 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
-                  নমুনা অনুশীলনে অ্যাকাউন্ট লাগবে না
-                </p>
-              </div>
-              <InteractiveMcqDemo />
-            </div>
+            <LandingMcqSection />
           </div>
         </section>
 
