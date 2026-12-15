@@ -83,18 +83,14 @@ export function Navbar() {
       </a>
 
       <div className="landing-container flex h-full items-center justify-between gap-3">
-        <div className="flex shrink-0 items-center gap-5 xl:gap-7">
+        <div className="flex shrink-0 items-center">
           <Link
             href="/"
             aria-label="Vittimul MCQ Home"
-            className="flex shrink-0 items-center gap-2.5 rounded-full"
+            className="flex shrink-0 items-center rounded-xl transition-opacity duration-200 hover:opacity-90"
           >
             <ProjectLogo />
           </Link>
-          <span
-            aria-hidden="true"
-            className="hidden h-6 w-px bg-[#d5dfee] lg:block dark:bg-border/60"
-          />
         </div>
 
         <nav
