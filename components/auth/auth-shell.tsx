@@ -5,7 +5,6 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ArrowLeft, BookOpen } from "lucide-react"
 import { ThemeToggle } from "@/components/theme-provider"
-import { Button } from "@/components/ui/button"
 import authLoginImg from "@/public/images/auth-login.jpg"
 import authRegisterImg from "@/public/images/auth-register.jpg"
 import authSecurityImg from "@/public/images/auth-security.jpg"
@@ -53,59 +52,57 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   const year = 2026
 
   return (
-    <div className="relative isolate flex min-h-screen flex-col overflow-x-hidden bg-background text-foreground">
-      {/* Subtle Ambient Light matching Home Page */}
+    <div className="relative isolate flex min-h-svh flex-col overflow-x-hidden bg-linear-to-b from-[#fcfdff] via-[#ffffff] to-[#f3f8ff] text-foreground dark:from-[#0f131a] dark:via-[#13161d] dark:to-[#111827]">
+      {/* Soft luminous ambient sky-blue washes matching LandingHero */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(ellipse_at_85%_10%,color-mix(in_srgb,var(--accent)_65%,transparent),transparent_50%),radial-gradient(ellipse_at_10%_90%,color-mix(in_srgb,var(--primary)_8%,transparent),transparent_45%)]"
+        className="pointer-events-none fixed -top-28 -right-28 -z-10 h-[36rem] w-[42rem] rounded-full bg-radial from-[#dcecff]/60 via-[#eef6ff]/30 to-transparent blur-3xl dark:from-primary/14 dark:via-primary/5"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -bottom-28 -left-28 -z-10 h-[34rem] w-[40rem] rounded-full bg-radial from-[#e2efff]/55 via-[#f0f7ff]/25 to-transparent blur-3xl dark:from-primary/10 dark:via-primary/4"
       />
 
-      {/* Minimalist Top Bar */}
-      <header className="landing-container flex h-14 items-center justify-between gap-4 sm:h-16">
+      {/* Minimalist Top Bar matching Landing Navbar */}
+      <header className="landing-container flex h-14 shrink-0 items-center justify-between gap-4 sm:h-16">
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-2.5 rounded-full text-lg font-semibold tracking-tight transition-opacity hover:opacity-85 sm:text-xl"
+          className="flex shrink-0 items-center gap-2.5 rounded-full transition-opacity duration-200 hover:opacity-90"
           aria-label="ভিত্তিমূল MCQ হোম"
         >
-          <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-2xs">
-            <BookOpen className="size-4.5" aria-hidden="true" />
+          <span className="flex size-9.5 shrink-0 items-center justify-center rounded-xl bg-[#1d6ef0] text-white shadow-[0_4px_12px_-2px_rgba(29,110,240,0.38),inset_0_1px_0_rgba(255,255,255,0.18)] dark:bg-primary dark:text-primary-foreground dark:shadow-none">
+            <BookOpen className="size-5" aria-hidden="true" />
           </span>
-          <span>
-            ভিত্তিমূল{" "}
-            <span
-              lang="en"
-              className="text-sm font-medium text-muted-foreground"
-            >
-              MCQ
-            </span>
+          <span className="text-[20px] font-bold tracking-[-0.03em] text-[#0f172a] dark:text-foreground">
+            Vittimul
+            <span className="text-[#1d6ef0] dark:text-primary">MCQ</span>
           </span>
         </Link>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          <Button
-            asChild
-            variant="ghost"
-            size="sm"
-            className="h-9 rounded-full px-3.5 text-xs font-medium text-muted-foreground hover:text-foreground sm:text-sm"
+        <div className="flex items-center gap-2">
+          <Link
+            href="/"
+            className="group inline-flex h-9.5 items-center justify-center gap-1.5 rounded-full bg-card px-4 text-[13.5px] font-medium text-[#1e293b] shadow-[0_6px_18px_-6px_rgba(37,99,235,0.12),0_2px_6px_rgba(15,23,42,0.04)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#eef6ff] hover:text-[#155cd4] dark:text-foreground dark:shadow-none dark:hover:bg-secondary"
           >
-            <Link href="/">
-              <ArrowLeft className="size-3.5 sm:size-4" aria-hidden="true" />
-              <span>Home</span>
-            </Link>
-          </Button>
+            <ArrowLeft
+              className="size-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-x-0.5 sm:size-4"
+              aria-hidden="true"
+            />
+            <span>Home</span>
+          </Link>
 
           <ThemeToggle
-            className="size-9 rounded-full text-muted-foreground hover:text-foreground"
+            className="size-9.5 rounded-full bg-card text-[#475569] shadow-[0_6px_18px_-6px_rgba(37,99,235,0.12)] transition-all duration-200 hover:text-[#1d6ef0] dark:text-muted-foreground dark:shadow-none dark:hover:text-primary"
             iconClassName="size-4"
           />
         </div>
       </header>
 
-      {/* Main Split Layout: 50/50 Artwork + Form Card */}
-      <main className="landing-container flex flex-1 items-stretch pb-2">
-        <div className="grid w-full flex-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-8 xl:gap-12">
-          {/* Desktop Full-Bleed Artwork (Clean Borderless Card like LandingHero) */}
-          <div className="relative hidden min-h-[calc(100svh-120px)] w-full overflow-hidden rounded-3xl bg-muted shadow-[0_24px_60px_-18px_var(--shadow-color)] lg:block">
+      {/* Main Split Layout: Borderless Floating Artwork + Borderless Form Card */}
+      <main className="landing-container flex flex-1 items-stretch py-2 sm:py-3">
+        <div className="grid w-full flex-1 items-stretch gap-6 lg:grid-cols-[1.02fr_0.98fr] lg:gap-10 xl:gap-14">
+          {/* Desktop Full-Bleed Borderless Artwork Card */}
+          <div className="relative my-auto hidden h-full max-h-[760px] min-h-[520px] w-full overflow-hidden rounded-[28px] bg-[#edf4fc] shadow-[0_24px_54px_-14px_rgba(29,110,240,0.16),0_6px_18px_-4px_rgba(15,23,42,0.06)] lg:block dark:bg-card dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.55)]">
             <Image
               src={artwork.image}
               alt={artwork.imageAlt}
@@ -117,9 +114,9 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             />
           </div>
 
-          {/* Right Form Column + Full-Bleed Mobile Visual Header */}
+          {/* Right Form Column + Mobile Artwork Preview */}
           <div className="mx-auto flex w-full max-w-[520px] flex-col justify-center gap-4 lg:max-w-[560px]">
-            <div className="relative aspect-[16/8] w-full overflow-hidden rounded-2xl bg-muted shadow-sm lg:hidden">
+            <div className="relative aspect-[16/9] w-full overflow-hidden rounded-[22px] bg-[#edf4fc] shadow-[0_14px_34px_-10px_rgba(29,110,240,0.14)] lg:hidden dark:bg-card">
               <Image
                 src={artwork.image}
                 alt={artwork.imageAlt}
@@ -129,7 +126,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
               />
             </div>
 
-            <div className="rounded-3xl border border-border/60 bg-card p-6 shadow-[0_20px_56px_-18px_var(--shadow-color)] sm:p-9 lg:p-10">
+            <div className="rounded-[28px] bg-card p-6 shadow-[0_18px_46px_-12px_rgba(37,99,235,0.12),0_4px_16px_-2px_rgba(15,23,42,0.05)] sm:p-9 lg:p-10 dark:shadow-[0_20px_48px_-10px_rgba(0,0,0,0.5),0_4px_14px_rgba(0,0,0,0.28)]">
               {children}
             </div>
           </div>
@@ -137,24 +134,24 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Quiet Footer */}
-      <footer className="landing-container flex flex-col items-center justify-between gap-2 py-3.5 text-xs text-muted-foreground sm:flex-row sm:py-4">
+      <footer className="landing-container flex shrink-0 flex-col items-center justify-between gap-2 py-3 text-xs text-[#64748b] sm:flex-row sm:py-3.5 dark:text-muted-foreground">
         <p lang="bn">© {year} ভিত্তিমূল MCQ</p>
         <div className="flex items-center gap-5">
           <Link
             href="/#categories"
-            className="transition-colors hover:text-foreground"
+            className="transition-colors hover:text-[#1d6ef0] dark:hover:text-primary"
           >
             Subjects
           </Link>
           <Link
             href="/question-bank"
-            className="transition-colors hover:text-foreground"
+            className="transition-colors hover:text-[#1d6ef0] dark:hover:text-primary"
           >
             Question Bank
           </Link>
           <Link
             href="/exams"
-            className="transition-colors hover:text-foreground"
+            className="transition-colors hover:text-[#1d6ef0] dark:hover:text-primary"
           >
             Live Exams
           </Link>

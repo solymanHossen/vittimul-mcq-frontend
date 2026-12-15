@@ -22,6 +22,12 @@ import { Button } from "@/components/ui/button"
 import {
   AuthInput,
   AUTH_BUTTON_CLASS,
+  AUTH_EYEBROW_CLASS,
+  AUTH_SECONDARY_BUTTON_CLASS,
+  AUTH_TITLE_ACCENT_CLASS,
+  AUTH_TITLE_ACCENT_STYLE,
+  AUTH_TITLE_BASE_STYLE,
+  AUTH_TITLE_CLASS,
   PasswordVisibilityToggle,
 } from "@/components/auth/auth-input"
 import { Label } from "@/components/ui/label"
@@ -38,6 +44,7 @@ import {
 } from "@/components/ui/card"
 import {
   Lock,
+  LogIn,
   Mail,
   Phone,
   KeyRound,
@@ -209,15 +216,26 @@ export function LoginForm() {
 
   return (
     <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="flex flex-col gap-1.5 p-0 text-left">
+      <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
+        <span className={AUTH_EYEBROW_CLASS}>
+          <LogIn className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>Sign In</span>
+        </span>
         <CardTitle
           role="heading"
           aria-level={1}
-          className="text-2xl font-semibold tracking-tight sm:text-[28px]"
+          style={AUTH_TITLE_BASE_STYLE}
+          className={AUTH_TITLE_CLASS}
         >
-          Welcome to Vittimul
+          Welcome to{" "}
+          <span
+            style={AUTH_TITLE_ACCENT_STYLE}
+            className={AUTH_TITLE_ACCENT_CLASS}
+          >
+            Vittimul
+          </span>
         </CardTitle>
-        <CardDescription className="text-sm leading-relaxed">
+        <CardDescription className="text-[14.5px] leading-relaxed text-[#475569] sm:text-[15px] dark:text-muted-foreground">
           Sign in to continue your preparation.
         </CardDescription>
       </CardHeader>
@@ -274,16 +292,16 @@ export function LoginForm() {
           }}
           className="flex flex-col gap-5"
         >
-          <TabsList className="grid min-h-12 w-full grid-cols-2 rounded-full bg-secondary/80 p-1 sm:min-h-13">
+          <TabsList className="grid min-h-12 w-full grid-cols-2 rounded-full bg-[#f1f6fd] p-1 sm:min-h-13 dark:bg-secondary/80">
             <TabsTrigger
               value="mobile"
-              className="rounded-full text-xs font-medium data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs sm:text-sm"
+              className="rounded-full text-xs font-semibold text-[#475569] transition-all duration-200 data-[state=active]:bg-card data-[state=active]:text-[#1d6ef0] data-[state=active]:shadow-[0_4px_12px_-4px_rgba(29,110,240,0.2)] sm:text-sm dark:text-muted-foreground dark:data-[state=active]:text-primary"
             >
               Mobile OTP
             </TabsTrigger>
             <TabsTrigger
               value="password"
-              className="rounded-full text-xs font-medium data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs sm:text-sm"
+              className="rounded-full text-xs font-semibold text-[#475569] transition-all duration-200 data-[state=active]:bg-card data-[state=active]:text-[#1d6ef0] data-[state=active]:shadow-[0_4px_12px_-4px_rgba(29,110,240,0.2)] sm:text-sm dark:text-muted-foreground dark:data-[state=active]:text-primary"
             >
               Email &amp; Password
             </TabsTrigger>
@@ -484,9 +502,7 @@ export function LoginForm() {
                       onToggle={() => setShowPassword((prev) => !prev)}
                     />
                   }
-                  aria-invalid={Boolean(
-                    passwordForm.formState.errors.password
-                  )}
+                  aria-invalid={Boolean(passwordForm.formState.errors.password)}
                   {...passwordForm.register("password")}
                 />
                 {passwordForm.formState.errors.password && (
@@ -523,14 +539,14 @@ export function LoginForm() {
 
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="lg"
           onClick={() =>
             setOauthNotice(
               "Google sign-in is not configured in this environment yet. Please use Mobile OTP or Email & Password."
             )
           }
-          className={AUTH_BUTTON_CLASS}
+          className={AUTH_SECONDARY_BUTTON_CLASS}
         >
           <GoogleIcon />
           Login with Google

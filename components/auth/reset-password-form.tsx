@@ -11,6 +11,11 @@ import { Button } from "@/components/ui/button"
 import {
   AuthInput,
   AUTH_BUTTON_CLASS,
+  AUTH_EYEBROW_CLASS,
+  AUTH_TITLE_ACCENT_CLASS,
+  AUTH_TITLE_ACCENT_STYLE,
+  AUTH_TITLE_BASE_STYLE,
+  AUTH_TITLE_CLASS,
   PasswordVisibilityToggle,
 } from "@/components/auth/auth-input"
 import { Label } from "@/components/ui/label"
@@ -23,7 +28,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Lock, ArrowLeft } from "lucide-react"
+import { Lock, ArrowLeft, ShieldCheck } from "lucide-react"
 
 interface ResetPasswordFormProps {
   token: string
@@ -96,15 +101,26 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 
   return (
     <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="gap-2 p-0 text-left">
+      <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
+        <span className={AUTH_EYEBROW_CLASS}>
+          <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>Security Update</span>
+        </span>
         <CardTitle
           role="heading"
           aria-level={1}
-          className="text-2xl font-semibold tracking-tight sm:text-3xl"
+          style={AUTH_TITLE_BASE_STYLE}
+          className={AUTH_TITLE_CLASS}
         >
-          Set new password
+          Set new{" "}
+          <span
+            style={AUTH_TITLE_ACCENT_STYLE}
+            className={AUTH_TITLE_ACCENT_CLASS}
+          >
+            password
+          </span>
         </CardTitle>
-        <CardDescription className="text-sm leading-relaxed sm:text-base">
+        <CardDescription className="text-[14.5px] leading-relaxed text-[#475569] sm:text-[15px] dark:text-muted-foreground">
           Enter your new password below.
         </CardDescription>
       </CardHeader>
