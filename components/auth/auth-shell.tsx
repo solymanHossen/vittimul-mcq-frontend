@@ -61,7 +61,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       />
 
       {/* Minimalist Top Bar */}
-      <header className="mx-auto flex h-14 w-full max-w-[1600px] items-center justify-between gap-4 px-4 sm:h-16 sm:px-6 lg:px-8">
+      <header className="landing-container flex h-14 items-center justify-between gap-4 sm:h-16">
         <Link
           href="/"
           className="flex shrink-0 items-center gap-2.5 rounded-full text-lg font-semibold tracking-tight transition-opacity hover:opacity-85 sm:text-xl"
@@ -72,7 +72,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </span>
           <span>
             ভিত্তিমূল{" "}
-            <span lang="en" className="text-sm font-medium text-muted-foreground">
+            <span
+              lang="en"
+              className="text-sm font-medium text-muted-foreground"
+            >
               MCQ
             </span>
           </span>
@@ -99,7 +102,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main Split Layout: 50/50 Artwork + Form Card */}
-      <main className="mx-auto flex w-full max-w-[1600px] flex-1 items-stretch px-4 pb-2 sm:px-6 lg:px-8">
+      <main className="landing-container flex flex-1 items-stretch pb-2">
         <div className="grid w-full flex-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-8 xl:gap-12">
           {/* Desktop Full-Bleed Artwork (Clean Borderless Card like LandingHero) */}
           <div className="relative hidden min-h-[calc(100svh-120px)] w-full overflow-hidden rounded-3xl bg-muted shadow-[0_24px_60px_-18px_var(--shadow-color)] lg:block">
@@ -134,7 +137,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Quiet Footer */}
-      <footer className="mx-auto flex w-full max-w-[1600px] flex-col items-center justify-between gap-2 px-4 py-3.5 text-xs text-muted-foreground sm:flex-row sm:px-6 sm:py-4 lg:px-8">
+      <footer className="landing-container flex flex-col items-center justify-between gap-2 py-3.5 text-xs text-muted-foreground sm:flex-row sm:py-4">
         <p lang="bn">© {year} ভিত্তিমূল MCQ</p>
         <div className="flex items-center gap-5">
           <Link
@@ -149,7 +152,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           >
             Question Bank
           </Link>
-          <Link href="/exams" className="transition-colors hover:text-foreground">
+          <Link
+            href="/exams"
+            className="transition-colors hover:text-foreground"
+          >
             Live Exams
           </Link>
         </div>

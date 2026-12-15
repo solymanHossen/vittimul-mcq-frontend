@@ -92,7 +92,7 @@ export function PricingPageClient() {
   return (
     <div
       lang="bn"
-      className="container mx-auto flex flex-col gap-14 px-4 py-12 sm:px-6 lg:px-8"
+      className="landing-container flex flex-col gap-14 py-12"
     >
       {/* Clean Hero + Floating Pill Cycle Switcher */}
       <section className="mx-auto flex max-w-3xl flex-col items-center gap-6 text-center">

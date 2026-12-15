@@ -231,7 +231,7 @@ export function LandingHero() {
         className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-14 bg-linear-to-b from-transparent via-[#f2f8ff]/55 to-[#f2f8ff] dark:via-background/55 dark:to-background"
       />
 
-      <div className="container mx-auto px-4 pt-5 pb-12 sm:px-6 sm:pt-7 sm:pb-14 lg:px-8 lg:pt-2 lg:pb-12 xl:pt-3 xl:pb-14">
+      <div className="landing-container pt-5 pb-12 sm:pt-7 sm:pb-14 lg:pt-2 lg:pb-12 xl:pt-3 xl:pb-14">
         {/* Top 2-column hero composition */}
         <div className="grid items-center gap-8 lg:grid-cols-[1.16fr_0.98fr] lg:gap-6 xl:grid-cols-[1.16fr_1.02fr] xl:gap-6">
           {/* Left column: eyebrow pill, balanced display headline, subtitle & CTAs */}
@@ -252,7 +252,7 @@ export function LandingHero() {
               }}
               className={cn(
                 heroDisplay.className,
-                "mt-5 text-[2.5rem] leading-[1.07] font-semibold tracking-[-0.032em] text-[#0f172a] min-[390px]:text-[2.85rem] sm:text-[3.4rem] md:text-[3.85rem] lg:text-[2.75rem] xl:text-[3.5rem] 2xl:text-[4.2rem] dark:text-foreground"
+                "mt-5 text-[2.5rem] leading-[1.07] font-semibold tracking-[-0.032em] text-[#0f172a] min-[390px]:text-[2.85rem] sm:text-[3.4rem] md:text-[3.85rem] lg:text-[2.75rem] xl:text-[3.5rem] 2xl:text-[3.85rem] dark:text-foreground"
               )}
             >
               <span className="relative inline-block sm:whitespace-nowrap">
@@ -375,7 +375,7 @@ export function LandingHero() {
 
           {/* Right column: borderless organic blob photo with soft shade and blue crescents */}
           <div className="relative min-w-0">
-            <div className="relative mx-auto w-full max-w-[42rem] min-[1440px]:mr-[-6%] min-[1440px]:w-[106%] lg:mr-[-3%] lg:ml-auto lg:w-[103%] lg:max-w-none xl:mr-[-4%] xl:w-[104%]">
+            <div className="relative mx-auto w-full max-w-[42rem] lg:mr-[-3%] lg:ml-auto lg:w-[103%] lg:max-w-none xl:mr-[-3%] xl:w-[103%]">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 1000 625"

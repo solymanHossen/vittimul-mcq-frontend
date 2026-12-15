@@ -41,7 +41,7 @@ export function LandingFooter() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 bg-radial-[at_0%_0%] from-accent/30 via-transparent to-transparent"
       />
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="landing-container">
         <div className="flex flex-col justify-between gap-6 border-b border-border/60 py-8 sm:py-10 md:flex-row md:items-center">
           <Link
             href="/"

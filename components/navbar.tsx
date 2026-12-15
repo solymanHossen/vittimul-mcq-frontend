@@ -96,7 +96,7 @@ export function Navbar() {
         Skip to main content
       </a>
 
-      <div className="container mx-auto flex h-full items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+      <div className="landing-container flex h-full items-center justify-between gap-3">
         <div className="flex shrink-0 items-center gap-5 xl:gap-7">
           <Link
             href="/"

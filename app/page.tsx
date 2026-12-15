@@ -92,7 +92,7 @@ const FAQ = [
   },
 ]
 
-const CONTAINER = "container mx-auto px-4 sm:px-6 lg:px-8"
+const CONTAINER = "landing-container"
 const SECTION = "py-12 sm:py-16 lg:py-20"
 
 function SectionHeading({

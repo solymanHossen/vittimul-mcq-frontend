@@ -551,402 +551,418 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           } as React.CSSProperties
         }
       >
-      <WorkspaceSidebar
-        isAdminPage={isAdminPage}
-        adminTab={adminTab}
-        pathname={pathname}
-        navGroups={navGroups}
-        streakDays={streakDays}
-      />
+        <WorkspaceSidebar
+          isAdminPage={isAdminPage}
+          adminTab={adminTab}
+          pathname={pathname}
+          navGroups={navGroups}
+          streakDays={streakDays}
+        />
 
-      <SidebarInset className="min-w-0 bg-background">
-        <header
-          className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 transition-colors sm:px-6"
-          style={
-            !isAdminPage && activeCategory
-              ? {
-                  borderBottomColor: `${normalizeHexColor(activeCategory.brandColor, DEFAULT_BRAND_COLOR)}45`,
-                }
-              : undefined
-          }
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            <SidebarTrigger
-              className="-ml-1 size-9 rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground"
-              aria-label="Toggle sidebar"
-            />
-            <Separator
-              orientation="vertical"
-              className="mx-1 hidden h-5 sm:block"
-            />
-            <p className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-base">
-              {pageTitle}
-            </p>
-          </div>
+        <SidebarInset className="min-w-0 bg-background">
+          <header
+            className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 transition-colors sm:px-6"
+            style={
+              !isAdminPage && activeCategory
+                ? {
+                    borderBottomColor: `${normalizeHexColor(activeCategory.brandColor, DEFAULT_BRAND_COLOR)}45`,
+                  }
+                : undefined
+            }
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <SidebarTrigger
+                className="-ml-1 size-9 rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground"
+                aria-label="Toggle sidebar"
+              />
+              <Separator
+                orientation="vertical"
+                className="mx-1 hidden h-5 sm:block"
+              />
+              <p className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-base">
+                {pageTitle}
+              </p>
+            </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            {isStaff && (
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              {isStaff && (
+                <Button
+                  asChild
+                  variant={isAdminPage ? "outline" : "secondary"}
+                  size="sm"
+                  className="hidden h-9 gap-1.5 rounded-full px-3.5 text-xs font-medium sm:inline-flex"
+                >
+                  <Link href={isAdminPage ? "/dashboard" : "/admin"}>
+                    {isAdminPage ? (
+                      <>
+                        <GraduationCap
+                          className="size-3.5"
+                          aria-hidden="true"
+                        />
+                        Student View
+                      </>
+                    ) : (
+                      <>
+                        <Shield className="size-3.5" aria-hidden="true" />
+                        Admin Studio
+                      </>
+                    )}
+                  </Link>
+                </Button>
+              )}
+
+              {/* Global Exam Category & Brand Theme Switcher */}
+              <div className={cn("block", isAdminPage && "hidden")}>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      aria-label="Select exam category"
+                      className="h-10 gap-2.5 rounded-full border-border/80 bg-card pr-3.5 pl-2 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-secondary/60"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="flex size-6 shrink-0 items-center justify-center rounded-full text-white"
+                        style={{
+                          backgroundColor: activeCategory
+                            ? normalizeHexColor(
+                                activeCategory.brandColor,
+                                DEFAULT_BRAND_COLOR
+                              )
+                            : DEFAULT_BRAND_COLOR,
+                        }}
+                      >
+                        {activeCategory ? (
+                          <CategoryBrandIcon
+                            iconKey={activeCategory.brandIcon}
+                            className="size-3.5"
+                          />
+                        ) : (
+                          <Layers className="size-3.5" strokeWidth={1.9} />
+                        )}
+                      </span>
+                      <span className="max-w-[130px] truncate sm:max-w-[190px]">
+                        {activeCategory
+                          ? activeCategory.name
+                          : "All Categories"}
+                      </span>
+                      <ChevronDown className="size-4 text-muted-foreground" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    sideOffset={8}
+                    className="w-80 rounded-2xl border border-border/80 bg-popover p-2 shadow-xl"
+                  >
+                    <DropdownMenuLabel className="px-3 py-2 text-xs font-medium text-muted-foreground">
+                      Select Category
+                    </DropdownMenuLabel>
+                    <DropdownMenuGroup className="flex flex-col gap-0.5">
+                      <DropdownMenuItem
+                        onClick={() => handleTrackChange("ALL")}
+                        className={cn(
+                          "flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors",
+                          !activeCategory
+                            ? "bg-secondary/80 font-semibold text-foreground"
+                            : "font-medium text-foreground"
+                        )}
+                      >
+                        <span className="flex min-w-0 items-center gap-3">
+                          <span
+                            aria-hidden="true"
+                            className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground"
+                          >
+                            <Layers className="size-4" strokeWidth={1.85} />
+                          </span>
+                          <span className="truncate text-[15px] leading-snug">
+                            All Categories
+                          </span>
+                        </span>
+                        {!activeCategory && (
+                          <Check
+                            className="size-4 shrink-0 text-primary"
+                            strokeWidth={2.25}
+                          />
+                        )}
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator className="my-1.5" />
+                    <DropdownMenuGroup className="flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto">
+                      {categories.length === 0 ? (
+                        <DropdownMenuItem
+                          disabled
+                          className="px-3 py-2.5 text-sm"
+                        >
+                          Loading categories...
+                        </DropdownMenuItem>
+                      ) : (
+                        categories.map((cat) => {
+                          const isSelected = activeCategory?.id === cat.id
+                          const swatch = normalizeHexColor(
+                            cat.brandColor,
+                            DEFAULT_BRAND_COLOR
+                          )
+                          return (
+                            <DropdownMenuItem
+                              key={cat.id}
+                              onClick={() => handleTrackChange(cat.code)}
+                              className="flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors"
+                              style={
+                                isSelected
+                                  ? { backgroundColor: `${swatch}14` }
+                                  : undefined
+                              }
+                            >
+                              <span className="flex min-w-0 items-center gap-3">
+                                <span
+                                  aria-hidden="true"
+                                  className="flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors"
+                                  style={
+                                    isSelected
+                                      ? {
+                                          backgroundColor: swatch,
+                                          color: "#ffffff",
+                                        }
+                                      : {
+                                          backgroundColor: `${swatch}16`,
+                                          color: swatch,
+                                        }
+                                  }
+                                >
+                                  <CategoryBrandIcon
+                                    iconKey={cat.brandIcon}
+                                    className="size-4"
+                                    strokeWidth={1.9}
+                                  />
+                                </span>
+                                <span className="flex min-w-0 flex-col">
+                                  <span
+                                    className={cn(
+                                      "truncate text-[15px] leading-snug text-foreground",
+                                      isSelected
+                                        ? "font-semibold"
+                                        : "font-medium"
+                                    )}
+                                  >
+                                    {cat.name}
+                                  </span>
+                                  {cat.description && (
+                                    <span className="truncate text-xs text-muted-foreground">
+                                      {cat.description}
+                                    </span>
+                                  )}
+                                </span>
+                              </span>
+                              {isSelected && (
+                                <Check
+                                  className="size-4 shrink-0"
+                                  strokeWidth={2.25}
+                                  style={{ color: swatch }}
+                                />
+                              )}
+                            </DropdownMenuItem>
+                          )
+                        })
+                      )}
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+
+              {/* Plan Pill */}
+              {!isAdminPage && activePlan && (
+                <Button
+                  asChild
+                  variant={activePlan.tier === "FREE" ? "outline" : "secondary"}
+                  size="sm"
+                  className="hidden h-9 rounded-full px-3 text-xs font-medium lg:inline-flex"
+                >
+                  <Link href="/plans" title="Manage subscription plan">
+                    <Crown
+                      className="size-3.5 text-primary"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {activePlan.tier === "FREE" ? "Upgrade" : activePlan.tier}
+                    </span>
+                  </Link>
+                </Button>
+              )}
+
+              {/* XP Pill */}
               <Button
                 asChild
-                variant={isAdminPage ? "outline" : "secondary"}
+                variant="outline"
                 size="sm"
-                className="hidden h-9 gap-1.5 rounded-full px-3.5 text-xs font-medium sm:inline-flex"
+                className={cn(
+                  "hidden h-9 rounded-full bg-card px-3 text-xs font-medium xl:inline-flex",
+                  isAdminPage && "xl:hidden"
+                )}
               >
-                <Link href={isAdminPage ? "/dashboard" : "/admin"}>
-                  {isAdminPage ? (
-                    <>
-                      <GraduationCap className="size-3.5" aria-hidden="true" />
-                      Student View
-                    </>
-                  ) : (
-                    <>
-                      <Shield className="size-3.5" aria-hidden="true" />
-                      Admin Studio
-                    </>
-                  )}
+                <Link href="/leaderboard" title="Total XP Points">
+                  <Flame className="size-3.5" />
+                  <span>{xp} XP</span>
                 </Link>
               </Button>
-            )}
 
-            {/* Global Exam Category & Brand Theme Switcher */}
-            <div className={cn("block", isAdminPage && "hidden")}>
+              {/* Official shadcn Popover for Notifications */}
+              <Popover open={notifOpen} onOpenChange={setNotifOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Notifications"
+                    className="relative rounded-full"
+                  >
+                    <Bell className="size-4" />
+                    {unreadCount > 0 && (
+                      <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  className="w-[min(22rem,calc(100vw-2rem))] rounded-3xl p-4"
+                >
+                  <div className="mb-2 flex items-center justify-between px-1">
+                    <span className="text-xs font-semibold text-foreground">
+                      Notifications
+                    </span>
+                    {unreadCount > 0 && (
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        onClick={() => void handleMarkAllRead()}
+                        className="h-auto p-0 text-[11px]"
+                      >
+                        Mark all read
+                      </Button>
+                    )}
+                  </div>
+                  <Separator className="mb-2" />
+                  <ScrollArea className="max-h-72">
+                    <div className="flex flex-col gap-1.5">
+                      {notifications.length === 0 ? (
+                        <p className="py-6 text-center text-xs text-muted-foreground">
+                          You are all caught up.
+                        </p>
+                      ) : (
+                        notifications.map((n) => (
+                          <Link
+                            key={n.id}
+                            href={n.href}
+                            onClick={() => setNotifOpen(false)}
+                            className={cn(
+                              "flex flex-col gap-1 rounded-xl border p-2.5 transition-colors hover:bg-secondary/70",
+                              n.read
+                                ? "border-transparent"
+                                : "border-border bg-secondary/40"
+                            )}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-semibold text-foreground">
+                                {n.title}
+                              </p>
+                              {!n.read && (
+                                <Badge
+                                  variant="secondary"
+                                  className="px-1.5 py-0 text-[10px]"
+                                >
+                                  New
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              {n.body}
+                            </p>
+                          </Link>
+                        ))
+                      )}
+                    </div>
+                  </ScrollArea>
+                </PopoverContent>
+              </Popover>
+
+              {/* Theme Toggle */}
+              <ThemeToggle iconClassName="size-4" />
+
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
-                    type="button"
-                    variant="outline"
-                    aria-label="Select exam category"
-                    className="h-10 gap-2.5 rounded-full border-border/80 bg-card pr-3.5 pl-2 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-secondary/60"
+                    variant="ghost"
+                    size="icon"
+                    className="rounded-full"
+                    aria-label="Open account menu"
                   >
-                    <span
-                      aria-hidden="true"
-                      className="flex size-6 shrink-0 items-center justify-center rounded-full text-white"
-                      style={{
-                        backgroundColor: activeCategory
-                          ? normalizeHexColor(
-                              activeCategory.brandColor,
-                              DEFAULT_BRAND_COLOR
-                            )
-                          : DEFAULT_BRAND_COLOR,
-                      }}
-                    >
-                      {activeCategory ? (
-                        <CategoryBrandIcon
-                          iconKey={activeCategory.brandIcon}
-                          className="size-3.5"
-                        />
-                      ) : (
-                        <Layers className="size-3.5" strokeWidth={1.9} />
-                      )}
-                    </span>
-                    <span className="max-w-[130px] truncate sm:max-w-[190px]">
-                      {activeCategory ? activeCategory.name : "All Categories"}
-                    </span>
-                    <ChevronDown className="size-4 text-muted-foreground" />
+                    <Avatar className="size-9">
+                      <AvatarFallback className="bg-accent text-sm font-medium text-accent-foreground">
+                        {initials}
+                      </AvatarFallback>
+                    </Avatar>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="end"
-                  sideOffset={8}
-                  className="w-80 rounded-2xl border border-border/80 bg-popover p-2 shadow-xl"
+                  className="w-72 rounded-3xl p-3"
                 >
-                  <DropdownMenuLabel className="px-3 py-2 text-xs font-medium text-muted-foreground">
-                    Select Category
+                  <DropdownMenuLabel className="flex flex-col gap-1 px-3 py-3">
+                    <span className="text-base font-medium">
+                      {user.name || "Your account"}
+                    </span>
+                    <span className="truncate text-sm font-normal text-muted-foreground">
+                      {user.email}
+                    </span>
+                    <span className="mt-1 text-xs font-normal text-primary">
+                      {isStaff ? "Administrator" : "Student workspace"}
+                    </span>
                   </DropdownMenuLabel>
-                  <DropdownMenuGroup className="flex flex-col gap-0.5">
-                    <DropdownMenuItem
-                      onClick={() => handleTrackChange("ALL")}
-                      className={cn(
-                        "flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors",
-                        !activeCategory
-                          ? "bg-secondary/80 font-semibold text-foreground"
-                          : "font-medium text-foreground"
-                      )}
-                    >
-                      <span className="flex min-w-0 items-center gap-3">
-                        <span
-                          aria-hidden="true"
-                          className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground"
-                        >
-                          <Layers className="size-4" strokeWidth={1.85} />
-                        </span>
-                        <span className="truncate text-[15px] leading-snug">
-                          All Categories
-                        </span>
-                      </span>
-                      {!activeCategory && (
-                        <Check
-                          className="size-4 shrink-0 text-primary"
-                          strokeWidth={2.25}
-                        />
-                      )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    {isStaff && (
+                      <DropdownMenuItem asChild>
+                        <Link href="/admin">
+                          <Shield />
+                          Admin Studio
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem asChild>
+                      <Link href="/dashboard">
+                        <GraduationCap />
+                        My learning
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/analytics">
+                        <BarChart3 />
+                        My progress
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/profile">
+                        <Users />
+                        Profile &amp; Settings
+                      </Link>
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
-                  <DropdownMenuSeparator className="my-1.5" />
-                  <DropdownMenuGroup className="flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto">
-                    {categories.length === 0 ? (
-                      <DropdownMenuItem disabled className="px-3 py-2.5 text-sm">
-                        Loading categories...
-                      </DropdownMenuItem>
-                    ) : (
-                      categories.map((cat) => {
-                        const isSelected = activeCategory?.id === cat.id
-                        const swatch = normalizeHexColor(
-                          cat.brandColor,
-                          DEFAULT_BRAND_COLOR
-                        )
-                        return (
-                          <DropdownMenuItem
-                            key={cat.id}
-                            onClick={() => handleTrackChange(cat.code)}
-                            className="flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors"
-                            style={
-                              isSelected
-                                ? { backgroundColor: `${swatch}14` }
-                                : undefined
-                            }
-                          >
-                            <span className="flex min-w-0 items-center gap-3">
-                              <span
-                                aria-hidden="true"
-                                className="flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors"
-                                style={
-                                  isSelected
-                                    ? {
-                                        backgroundColor: swatch,
-                                        color: "#ffffff",
-                                      }
-                                    : {
-                                        backgroundColor: `${swatch}16`,
-                                        color: swatch,
-                                      }
-                                }
-                              >
-                                <CategoryBrandIcon
-                                  iconKey={cat.brandIcon}
-                                  className="size-4"
-                                  strokeWidth={1.9}
-                                />
-                              </span>
-                              <span className="flex min-w-0 flex-col">
-                                <span
-                                  className={cn(
-                                    "truncate text-[15px] leading-snug text-foreground",
-                                    isSelected ? "font-semibold" : "font-medium"
-                                  )}
-                                >
-                                  {cat.name}
-                                </span>
-                                {cat.description && (
-                                  <span className="truncate text-xs text-muted-foreground">
-                                    {cat.description}
-                                  </span>
-                                )}
-                              </span>
-                            </span>
-                            {isSelected && (
-                              <Check
-                                className="size-4 shrink-0"
-                                strokeWidth={2.25}
-                                style={{ color: swatch }}
-                              />
-                            )}
-                          </DropdownMenuItem>
-                        )
-                      })
-                    )}
-                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <SignOutButton
+                    variant="ghost"
+                    className="w-full justify-start"
+                  />
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
+          </header>
 
-            {/* Plan Pill */}
-            {!isAdminPage && activePlan && (
-              <Button
-                asChild
-                variant={activePlan.tier === "FREE" ? "outline" : "secondary"}
-                size="sm"
-                className="hidden h-9 rounded-full px-3 text-xs font-medium lg:inline-flex"
-              >
-                <Link href="/plans" title="Manage subscription plan">
-                  <Crown className="size-3.5 text-primary" aria-hidden="true" />
-                  <span>
-                    {activePlan.tier === "FREE" ? "Upgrade" : activePlan.tier}
-                  </span>
-                </Link>
-              </Button>
-            )}
-
-            {/* XP Pill */}
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className={cn(
-                "hidden h-9 rounded-full bg-card px-3 text-xs font-medium xl:inline-flex",
-                isAdminPage && "xl:hidden"
-              )}
-            >
-              <Link href="/leaderboard" title="Total XP Points">
-                <Flame className="size-3.5" />
-                <span>{xp} XP</span>
-              </Link>
-            </Button>
-
-            {/* Official shadcn Popover for Notifications */}
-            <Popover open={notifOpen} onOpenChange={setNotifOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Notifications"
-                  className="relative rounded-full"
-                >
-                  <Bell className="size-4" />
-                  {unreadCount > 0 && (
-                    <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
-                  )}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                className="w-[min(22rem,calc(100vw-2rem))] rounded-3xl p-4"
-              >
-                <div className="mb-2 flex items-center justify-between px-1">
-                  <span className="text-xs font-semibold text-foreground">
-                    Notifications
-                  </span>
-                  {unreadCount > 0 && (
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="sm"
-                      onClick={() => void handleMarkAllRead()}
-                      className="h-auto p-0 text-[11px]"
-                    >
-                      Mark all read
-                    </Button>
-                  )}
-                </div>
-                <Separator className="mb-2" />
-                <ScrollArea className="max-h-72">
-                  <div className="flex flex-col gap-1.5">
-                    {notifications.length === 0 ? (
-                      <p className="py-6 text-center text-xs text-muted-foreground">
-                        You are all caught up.
-                      </p>
-                    ) : (
-                      notifications.map((n) => (
-                        <Link
-                          key={n.id}
-                          href={n.href}
-                          onClick={() => setNotifOpen(false)}
-                          className={cn(
-                            "flex flex-col gap-1 rounded-xl border p-2.5 transition-colors hover:bg-secondary/70",
-                            n.read
-                              ? "border-transparent"
-                              : "border-border bg-secondary/40"
-                          )}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs font-semibold text-foreground">
-                              {n.title}
-                            </p>
-                            {!n.read && (
-                              <Badge
-                                variant="secondary"
-                                className="px-1.5 py-0 text-[10px]"
-                              >
-                                New
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="text-xs text-muted-foreground">
-                            {n.body}
-                          </p>
-                        </Link>
-                      ))
-                    )}
-                  </div>
-                </ScrollArea>
-              </PopoverContent>
-            </Popover>
-
-            {/* Theme Toggle */}
-            <ThemeToggle iconClassName="size-4" />
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="rounded-full"
-                  aria-label="Open account menu"
-                >
-                  <Avatar className="size-9">
-                    <AvatarFallback className="bg-accent text-sm font-medium text-accent-foreground">
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-72 rounded-3xl p-3">
-                <DropdownMenuLabel className="flex flex-col gap-1 px-3 py-3">
-                  <span className="text-base font-medium">
-                    {user.name || "Your account"}
-                  </span>
-                  <span className="truncate text-sm font-normal text-muted-foreground">
-                    {user.email}
-                  </span>
-                  <span className="mt-1 text-xs font-normal text-primary">
-                    {isStaff ? "Administrator" : "Student workspace"}
-                  </span>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  {isStaff && (
-                    <DropdownMenuItem asChild>
-                      <Link href="/admin">
-                        <Shield />
-                        Admin Studio
-                      </Link>
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem asChild>
-                    <Link href="/dashboard">
-                      <GraduationCap />
-                      My learning
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="/analytics">
-                      <BarChart3 />
-                      My progress
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="/profile">
-                      <Users />
-                      Profile &amp; Settings
-                    </Link>
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <SignOutButton
-                  variant="ghost"
-                  className="w-full justify-start"
-                />
-              </DropdownMenuContent>
-            </DropdownMenu>
+          <div className="landing-container flex min-w-0 flex-1 flex-col gap-8 py-6 sm:py-8">
+            {children}
           </div>
-        </header>
-
-        <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-1 flex-col gap-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-          {children}
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+        </SidebarInset>
+      </SidebarProvider>
     </WorkspaceCategoryProvider>
   )
 }
