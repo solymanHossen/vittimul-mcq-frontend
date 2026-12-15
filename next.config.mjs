@@ -23,11 +23,23 @@ const nextConfig = {
   compress: false,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  // Cap Next.js in-memory cache to 16 MB for 2 GB RAM shared hosting safety (default is 50 MB)
+  cacheMaxMemorySize: 16 * 1024 * 1024,
   reactCompiler: true,
   cacheComponents: true,
   partialPrefetching: true,
   images: {
     unoptimized: true,
+  },
+  // Strip unused native image binaries & dev/test files from standalone deploy bundle (saves ~20 MB disk)
+  outputFileTracingExcludes: {
+    "*": [
+      "node_modules/sharp/**/*",
+      "node_modules/@img/**/*",
+      "tests/**/*",
+      "docs/**/*",
+      "prisma/seed*.ts",
+    ],
   },
   allowedDevOrigins: getLocalDevOrigins(),
   turbopack: {

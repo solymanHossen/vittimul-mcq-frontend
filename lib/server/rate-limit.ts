@@ -32,7 +32,8 @@ export const RATE_LIMIT_POLICIES = {
   adminMutation: { limit: 90, windowMs: 60 * 1000 },
 } as const satisfies Record<string, RateLimitOptions>
 
-const MAX_BUCKET_COUNT = 2000
+const MAX_BUCKET_COUNT = 1500
+const MAX_EPHEMERAL_ENTRIES = 1000
 const buckets = new Map<string, RateLimitEntry>()
 const upstashLimiters = new Map<string, Ratelimit>()
 const ephemeralCache = new Map<string, number>()
@@ -96,11 +97,30 @@ export function getRateLimitBackend(): "upstash" | "memory" {
 }
 
 function pruneExpiredBuckets(now: number): void {
+  if (ephemeralCache.size > MAX_EPHEMERAL_ENTRIES) {
+    for (const [key, expiresAt] of ephemeralCache.entries()) {
+      if (expiresAt <= now) {
+        ephemeralCache.delete(key)
+      }
+    }
+    while (ephemeralCache.size > MAX_EPHEMERAL_ENTRIES) {
+      const oldestKey = ephemeralCache.keys().next().value
+      if (oldestKey === undefined) break
+      ephemeralCache.delete(oldestKey)
+    }
+  }
+
   if (buckets.size <= MAX_BUCKET_COUNT) return
   for (const [key, entry] of buckets.entries()) {
     if (entry.expiresAt <= now) {
       buckets.delete(key)
     }
+  }
+  // Hard cap: evict oldest buckets even if not expired so a bot flood cannot OOM a 2GB server
+  while (buckets.size > MAX_BUCKET_COUNT) {
+    const oldestKey = buckets.keys().next().value
+    if (oldestKey === undefined) break
+    buckets.delete(oldestKey)
   }
 }
 

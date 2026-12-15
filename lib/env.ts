@@ -12,7 +12,7 @@ export const env = createEnv({
       .int()
       .min(1)
       .max(20)
-      .default(5),
+      .default(4),
     AUTH_SECRET: z.string().min(32),
     AUTH_REFRESH_SECRET: z.string().min(32).optional(),
     UPSTASH_REDIS_REST_URL: z.string().url().optional(),
