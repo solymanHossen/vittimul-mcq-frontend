@@ -39,7 +39,7 @@ const NAV_LINKS: NavLink[] = [
 ]
 
 const BLUE_PILL_CLASS =
-  "border-0 bg-linear-to-b from-[#1f84ff] via-[#0a63ee] to-[#0048d8] font-semibold text-white shadow-[0_8px_22px_-3px_rgba(0,95,235,0.48),0_2px_6px_rgba(0,95,235,0.22),inset_0_1px_1px_rgba(255,255,255,0.42)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-3px_rgba(0,95,235,0.58),inset_0_1px_1px_rgba(255,255,255,0.5)] hover:brightness-[1.03] active:translate-y-0 dark:from-primary dark:via-[#8ab4f8] dark:to-[#6ea0f7] dark:text-[#062e6f]"
+  "group border-0 bg-[#1d6ef0] font-semibold text-white shadow-[0_8px_20px_-6px_rgba(29,110,240,0.44),0_2px_6px_-1px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#155cd4] hover:shadow-[0_14px_28px_-6px_rgba(21,92,212,0.5),0_4px_10px_-2px_rgba(15,23,42,0.1)] active:translate-y-0 active:scale-[0.985] dark:bg-primary dark:text-primary-foreground dark:shadow-[0_8px_20px_-6px_rgba(168,199,250,0.28)] dark:hover:bg-[#b8d2fb]"
 
 function subscribeScroll(callback: () => void) {
   window.addEventListener("scroll", callback, { passive: true })
@@ -49,11 +49,11 @@ function subscribeScroll(callback: () => void) {
 function ProjectLogo() {
   return (
     <>
-      <span className="flex size-9.5 shrink-0 items-center justify-center rounded-xl bg-linear-to-b from-[#2185ff] to-[#0048d8] text-white shadow-[0_4px_12px_rgba(0,95,235,0.34),inset_0_1px_1px_rgba(255,255,255,0.38)] dark:from-primary dark:to-[#6ea0f7] dark:text-[#062e6f]">
+      <span className="flex size-9.5 shrink-0 items-center justify-center rounded-xl bg-[#1d6ef0] text-white shadow-[0_4px_12px_-2px_rgba(29,110,240,0.38),inset_0_1px_0_rgba(255,255,255,0.18)] dark:bg-primary dark:text-primary-foreground dark:shadow-none">
         <BookOpen className="size-5" aria-hidden="true" />
       </span>
-      <span className="text-[20px] font-bold tracking-[-0.03em] text-[#07142b] dark:text-foreground">
-        Vittimul<span className="text-[#0a63ee] dark:text-primary">MCQ</span>
+      <span className="text-[20px] font-bold tracking-[-0.03em] text-[#0f172a] dark:text-foreground">
+        Vittimul<span className="text-[#1d6ef0] dark:text-primary">MCQ</span>
       </span>
     </>
   )
@@ -191,7 +191,10 @@ export function Navbar() {
                 >
                   <Link href="/register">
                     Create Free Account
-                    <ArrowRight className="size-4" data-icon="inline-end" />
+                    <ArrowRight
+                      className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5"
+                      data-icon="inline-end"
+                    />
                   </Link>
                 </Button>
               </>

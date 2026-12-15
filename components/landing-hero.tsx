@@ -352,19 +352,25 @@ export function LandingHero() {
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center xl:mt-8.5 xl:gap-4">
               <Link
                 href="/register"
-                className="inline-flex h-12.5 w-full items-center justify-center gap-2 rounded-full bg-linear-to-b from-[#459aff] via-[#2273e6] to-[#1964d6] px-7 text-[15px] font-semibold tracking-[-0.01em] whitespace-nowrap text-white shadow-[0_12px_28px_-6px_rgba(34,115,230,0.34),0_4px_12px_-2px_rgba(34,115,230,0.16),inset_0_1px_1px_rgba(255,255,255,0.52)] hover:brightness-[1.05] sm:w-auto xl:h-13.5 xl:px-8 xl:text-[15.5px] dark:from-primary dark:via-[#8ab4f8] dark:to-[#6ea0f7] dark:text-[#062e6f]"
+                className="group inline-flex h-12.5 w-full items-center justify-center gap-2 rounded-full bg-[#1d6ef0] px-7 text-[15px] font-semibold tracking-[-0.01em] whitespace-nowrap text-white shadow-[0_10px_24px_-8px_rgba(29,110,240,0.44),0_2px_6px_-1px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#155cd4] hover:shadow-[0_16px_32px_-8px_rgba(21,92,212,0.5),0_4px_10px_-2px_rgba(15,23,42,0.1)] active:translate-y-0 active:scale-[0.985] sm:w-auto xl:h-13.5 xl:px-8 xl:text-[15.5px] dark:bg-primary dark:text-primary-foreground dark:shadow-[0_10px_24px_-8px_rgba(168,199,250,0.28)] dark:hover:bg-[#b8d2fb]"
               >
-                <Play className="size-3.5 fill-current" aria-hidden="true" />
+                <Play
+                  className="size-3.5 fill-current transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110"
+                  aria-hidden="true"
+                />
                 <span>Start Learning Free</span>
-                <ArrowRight className="size-4" aria-hidden="true" />
+                <ArrowRight
+                  className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+                  aria-hidden="true"
+                />
               </Link>
 
               <Link
                 href="#live-demo"
-                className="inline-flex h-12.5 w-full items-center justify-center gap-2 rounded-full bg-card px-7 text-[15px] font-medium tracking-[-0.01em] whitespace-nowrap text-[#1e293b] shadow-[0_10px_26px_-6px_rgba(37,99,235,0.1),0_3px_10px_rgba(15,23,42,0.04)] hover:bg-[#eef6ff] hover:text-[#1864d4] sm:w-auto xl:h-13.5 xl:px-8 xl:text-[15.5px] dark:text-foreground dark:hover:bg-[#1e2d44] dark:hover:text-primary"
+                className="group inline-flex h-12.5 w-full items-center justify-center gap-2 rounded-full bg-card px-7 text-[15px] font-medium tracking-[-0.01em] whitespace-nowrap text-[#1e293b] shadow-[0_10px_26px_-6px_rgba(37,99,235,0.1),0_3px_10px_rgba(15,23,42,0.04)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#f0f7ff] hover:text-[#155cd4] hover:shadow-[0_16px_32px_-8px_rgba(29,110,240,0.16),0_4px_10px_-2px_rgba(15,23,42,0.06)] active:translate-y-0 active:scale-[0.985] sm:w-auto xl:h-13.5 xl:px-8 xl:text-[15.5px] dark:text-foreground dark:hover:bg-[#1e2d44] dark:hover:text-primary"
               >
                 <CirclePlay
-                  className="size-4.5 text-[#2c82f6] dark:text-primary"
+                  className="size-4.5 text-[#1d6ef0] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 dark:text-primary"
                   strokeWidth={1.9}
                   aria-hidden="true"
                 />
@@ -469,12 +475,16 @@ export function LandingHero() {
               <Link
                 key={key}
                 href={href}
-                className="group flex items-center gap-4 rounded-[24px] bg-card px-5 py-5 shadow-[0_14px_34px_-8px_rgba(37,99,235,0.12),0_4px_14px_-2px_rgba(15,23,42,0.05)] hover:bg-linear-to-br hover:from-[#eef6ff] hover:to-[#dcecff] hover:shadow-[0_18px_38px_-8px_rgba(37,99,235,0.18),0_6px_16px_-2px_rgba(37,99,235,0.08)] lg:gap-3.5 lg:px-4.5 xl:gap-4.5 xl:px-6 xl:py-5.5 dark:shadow-[0_16px_38px_-6px_rgba(0,0,0,0.48),0_4px_12px_rgba(0,0,0,0.28)] dark:hover:from-[#1e2d44] dark:hover:to-[#19263a]"
+                className="group relative flex items-center gap-4 overflow-hidden rounded-[24px] bg-card px-5 py-5 shadow-[0_14px_34px_-8px_rgba(37,99,235,0.12),0_4px_14px_-2px_rgba(15,23,42,0.05)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:shadow-[0_22px_44px_-10px_rgba(29,110,240,0.2),0_8px_18px_-4px_rgba(15,23,42,0.07)] active:translate-y-0 active:scale-[0.99] lg:gap-3.5 lg:px-4.5 xl:gap-4.5 xl:px-6 xl:py-5.5 dark:shadow-[0_16px_38px_-6px_rgba(0,0,0,0.48),0_4px_12px_rgba(0,0,0,0.28)] dark:hover:shadow-[0_22px_44px_-8px_rgba(0,0,0,0.6)]"
               >
-                <span className="flex size-14 shrink-0 items-center justify-center rounded-[18px] bg-linear-to-br from-[#eef6ff] via-[#e7f2ff] to-[#dcebff] text-[#2574e4] group-hover:from-[#4ea2ff] group-hover:via-[#3285f6] group-hover:to-[#2271e3] group-hover:text-white xl:size-15 dark:from-primary/18 dark:via-primary/14 dark:to-primary/8 dark:text-primary dark:group-hover:from-primary dark:group-hover:via-primary dark:group-hover:to-[#8ab4f8] dark:group-hover:text-[#062e6f]">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-linear-to-br from-[#f2f8ff] via-[#eaf3ff] to-[#deecff] opacity-0 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100 dark:from-[#1d2c42] dark:via-[#1a273b] dark:to-[#162235]"
+                />
+                <span className="relative z-10 flex size-14 shrink-0 items-center justify-center rounded-[18px] bg-[#eef5ff] text-[#1d6ef0] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-hover:-rotate-3 group-hover:bg-[#1d6ef0] group-hover:text-white group-hover:shadow-[0_10px_20px_-6px_rgba(29,110,240,0.45)] xl:size-15 dark:bg-primary/14 dark:text-primary dark:group-hover:bg-primary dark:group-hover:text-primary-foreground dark:group-hover:shadow-none">
                   {renderIcon()}
                 </span>
-                <span className="min-w-0">
+                <span className="relative z-10 min-w-0">
                   <span
                     style={{
                       fontVariationSettings:
@@ -482,14 +492,14 @@ export function LandingHero() {
                     }}
                     className={cn(
                       heroDisplay.className,
-                      "block text-[18px] leading-[1.2] font-semibold tracking-[-0.02em] text-[#0f172a] group-hover:text-[#145cc7] xl:text-[19.5px] dark:text-foreground dark:group-hover:text-primary"
+                      "block text-[18px] leading-[1.2] font-semibold tracking-[-0.02em] text-[#0f172a] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:text-[#155cd4] xl:text-[19.5px] dark:text-foreground dark:group-hover:text-primary"
                     )}
                   >
                     {line1}
                     <br />
                     {line2}
                   </span>
-                  <span className="mt-1.5 block text-[13px] leading-snug font-normal text-[#64748b] group-hover:text-[#415a7d] xl:text-[13.5px] dark:text-muted-foreground dark:group-hover:text-foreground/85">
+                  <span className="mt-1.5 block text-[13px] leading-snug font-normal text-[#64748b] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:text-[#3f587a] xl:text-[13.5px] dark:text-muted-foreground dark:group-hover:text-foreground/85">
                     {subtitle}
                   </span>
                 </span>
