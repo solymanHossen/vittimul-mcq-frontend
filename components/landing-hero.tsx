@@ -1,148 +1,215 @@
 import Image from "next/image"
 import Link from "next/link"
-import { Anek_Bangla } from "next/font/google"
 import {
   ArrowRight,
-  ChartColumnIncreasing,
-  CircleDot,
+  CirclePlay,
   ClipboardCheck,
   GraduationCap,
+  Layers,
   Play,
+  Sparkles,
 } from "lucide-react"
-import { cn } from "@/lib/utils"
 import studentsLearning from "@/public/images/students-learning-premium.webp"
 
-const heroDisplay = Anek_Bangla({
-  subsets: ["bengali"],
-  axes: ["wdth"],
-  display: "swap",
-  adjustFontFallback: false,
-})
+const BLOB_NORM =
+  "M 0.29,0.08 C 0.39,0.00 0.55,0.00 0.71,0.06 C 0.83,0.11 0.94,0.19 0.96,0.39 C 0.97,0.59 0.92,0.80 0.79,0.92 C 0.68,1.00 0.53,0.96 0.38,0.96 C 0.24,0.96 0.14,1.00 0.06,0.96 C 0.00,0.91 0.00,0.80 0.01,0.65 C 0.03,0.49 0.09,0.34 0.18,0.22 C 0.22,0.16 0.25,0.12 0.29,0.08 Z"
+
+const BLOB_VB =
+  "M 290,50 C 390,0 550,0 710,38 C 830,69 940,119 960,244 C 970,369 920,500 790,575 C 680,625 530,600 380,600 C 240,600 140,625 60,600 C 0,569 0,500 10,406 C 30,306 90,213 180,138 C 220,100 250,75 290,50 Z"
 
 const FEATURE_CARDS = [
   {
-    icon: GraduationCap,
-    label: "অনলাইন কোর্স",
+    key: "study",
+    line1: "Study",
+    line2: "Materials",
     href: "/study-materials",
+    icon: GraduationCap,
   },
   {
+    key: "exams",
+    line1: "Mock",
+    line2: "Exams",
+    href: "/exams",
     icon: ClipboardCheck,
-    label: "প্র্যাকটিস টেস্ট",
-    href: "/quick-practice",
   },
   {
-    icon: ChartColumnIncreasing,
-    label: "প্রস্তুতি ট্র্যাকিং",
-    href: "/analytics",
+    key: "review",
+    line1: "Spaced",
+    line2: "Review",
+    href: "/practice",
+    icon: Layers,
+  },
+  {
+    key: "ai",
+    line1: "AI",
+    line2: "Tutor",
+    href: "/ai-tutor",
+    icon: Sparkles,
   },
 ] as const
 
 export function LandingHero() {
   return (
     <section
-      lang="bn"
+      lang="en"
       aria-labelledby="hero-title"
-      className="relative isolate -mt-20 overflow-hidden bg-linear-to-br from-[#f6faff] via-[#ffffff] to-[#eef5ff] pt-20 dark:from-[#0f131a] dark:via-[#13161d] dark:to-[#111827]"
+      className="relative isolate -mt-18 overflow-hidden bg-linear-to-b from-[#f9fbff] via-[#ffffff] to-[#f4f8ff] pt-18 xl:-mt-20 xl:pt-20 dark:from-[#0f131a] dark:via-[#13161d] dark:to-[#111827]"
     >
-      {/* Hidden responsive SVG clipPath for organic masked student photo */}
-      <svg aria-hidden="true" className="pointer-events-none absolute size-0">
+      {/* Hidden responsive objectBoundingBox clipPath for the white-framed organic blob */}
+      <svg
+        aria-hidden="true"
+        width="0"
+        height="0"
+        className="pointer-events-none absolute"
+      >
         <defs>
           <clipPath id="hero-blob-clip" clipPathUnits="objectBoundingBox">
-            <path d="M 0.29,0.12 C 0.42,0.00 0.59,0.00 0.73,0.07 C 0.87,0.14 0.98,0.23 0.99,0.42 C 1.00,0.62 0.93,0.82 0.77,0.92 C 0.62,1.00 0.44,0.98 0.26,0.96 C 0.09,0.94 0.01,0.83 0.01,0.63 C 0.01,0.42 0.14,0.25 0.29,0.12 Z" />
+            <path d={BLOB_NORM} />
           </clipPath>
         </defs>
       </svg>
 
-      {/* Soft top-right ambient sky-blue cloud glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -right-24 -z-10 h-[32rem] w-[36rem] rounded-full bg-radial from-[#c7deff]/75 via-[#e1eeff]/40 to-transparent blur-2xl dark:from-primary/18 dark:via-primary/6"
-      />
-
-      {/* Soft flowing translucent silk waves along bottom edges */}
+      {/* Soft pastel-blue arch sweeping down the left edge */}
       <svg
         aria-hidden="true"
-        viewBox="0 0 1440 260"
+        viewBox="0 0 600 720"
         fill="none"
         preserveAspectRatio="none"
-        className="pointer-events-none absolute right-0 bottom-0 left-0 -z-10 h-44 w-full sm:h-56 lg:h-64 dark:opacity-15"
+        className="pointer-events-none absolute top-[10%] left-0 -z-10 h-[90%] w-[44%] dark:opacity-12"
       >
-        <path
-          d="M0 100C180 210 420 245 720 205C1020 165 1260 65 1440 12V260H0V100Z"
-          fill="url(#hero-wave-a)"
-        />
-        <path
-          d="M0 180C260 250 560 245 860 215C1140 188 1310 148 1440 112V260H0V180Z"
-          fill="url(#hero-wave-b)"
-        />
         <defs>
           <linearGradient
-            id="hero-wave-a"
+            id="hero-left-arch"
+            x1="0"
+            y1="260"
+            x2="520"
+            y2="340"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop stopColor="#e3eefe" stopOpacity="0.85" />
+            <stop offset="0.45" stopColor="#f0f6ff" stopOpacity="0.55" />
+            <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M0 32C140 -14 300 12 405 130C500 232 545 460 510 720H0V32Z"
+          fill="url(#hero-left-arch)"
+        />
+      </svg>
+
+      {/* Soft luminous ice-blue wash behind top-right & photo */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 -right-24 -z-10 h-[36rem] w-[44rem] rounded-full bg-radial from-[#cce2ff]/80 via-[#e3efff]/45 to-transparent blur-2xl dark:from-primary/18 dark:via-primary/6"
+      />
+
+      {/* Bottom ambient mist + continuous sweeping sky-blue wave ribbon */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 1440 240"
+        fill="none"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute right-0 bottom-0 left-0 -z-10 h-44 w-full sm:h-52 lg:h-60 dark:opacity-22"
+      >
+        <defs>
+          <linearGradient
+            id="hero-wave-mist"
             x1="0"
             y1="140"
             x2="1440"
             y2="140"
             gradientUnits="userSpaceOnUse"
           >
-            <stop stopColor="#d4e6ff" stopOpacity="0.82" />
-            <stop offset="0.48" stopColor="#eef5ff" stopOpacity="0.45" />
-            <stop offset="1" stopColor="#cfe3ff" stopOpacity="0.9" />
+            <stop stopColor="#dfecff" stopOpacity="0.88" />
+            <stop offset="0.5" stopColor="#eff5ff" stopOpacity="0.7" />
+            <stop offset="1" stopColor="#d1e5ff" stopOpacity="0.92" />
           </linearGradient>
           <linearGradient
-            id="hero-wave-b"
+            id="hero-wave-soft-ribbon"
             x1="0"
-            y1="220"
+            y1="200"
             x2="1440"
-            y2="220"
+            y2="170"
             gradientUnits="userSpaceOnUse"
           >
-            <stop stopColor="#c4dfff" stopOpacity="0.7" />
-            <stop offset="0.52" stopColor="#f0f4f9" stopOpacity="0.95" />
-            <stop offset="1" stopColor="#c0dcff" stopOpacity="0.8" />
+            <stop stopColor="#a7d4fc" stopOpacity="0.9" />
+            <stop offset="0.3" stopColor="#c7e2fe" stopOpacity="0.78" />
+            <stop offset="0.65" stopColor="#b9dafe" stopOpacity="0.82" />
+            <stop offset="1" stopColor="#6eb2fd" stopOpacity="0.92" />
+          </linearGradient>
+          <linearGradient
+            id="hero-wave-vivid-ribbon"
+            x1="0"
+            y1="230"
+            x2="1440"
+            y2="205"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop stopColor="#7bbafd" stopOpacity="0.85" />
+            <stop offset="0.45" stopColor="#9ecbfc" stopOpacity="0.75" />
+            <stop offset="0.8" stopColor="#5aa4fc" stopOpacity="0.9" />
+            <stop offset="1" stopColor="#2685fe" />
           </linearGradient>
         </defs>
-      </svg>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute right-0 bottom-0 left-0 -z-10 h-10 bg-linear-to-b from-transparent to-background"
-      />
 
-      <div className="container mx-auto px-4 pt-8 pb-12 sm:px-6 sm:pt-10 sm:pb-16 lg:px-8 lg:pt-8 lg:pb-18">
-        {/* Top 2-column hero row */}
-        <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-8 xl:gap-10">
-          {/* Left editorial headline & CTAs */}
-          <div className="min-w-0 lg:col-span-5">
+        <path
+          d="M0 116C230 194 490 216 740 202C1020 186 1255 110 1440 22V240H0V116Z"
+          fill="url(#hero-wave-mist)"
+        />
+        <path
+          d="M0 168C130 202 250 226 390 218C545 210 660 224 830 226C1060 228 1280 200 1440 156V240H0V168Z"
+          fill="url(#hero-wave-soft-ribbon)"
+        />
+        <path
+          d="M0 198C165 232 340 236 530 228C740 220 960 232 1170 222C1285 216 1370 198 1440 176V240H0V198Z"
+          fill="url(#hero-wave-vivid-ribbon)"
+        />
+      </svg>
+
+      <div className="container mx-auto px-4 pt-5 pb-12 sm:px-6 sm:pt-7 sm:pb-14 lg:px-8 lg:pt-2 lg:pb-12 xl:pt-3 xl:pb-14">
+        {/* Top 2-column hero composition */}
+        <div className="grid items-center gap-8 lg:grid-cols-[1.02fr_1.18fr] lg:gap-4 xl:gap-6">
+          {/* Left column: eyebrow pill, bold headline, left-bordered subtitle & CTAs */}
+          <div className="relative z-10 min-w-0">
+            <div className="inline-flex items-center gap-2 rounded-full bg-linear-to-r from-[#d7ecfd] to-[#e5f2fe] px-3.5 py-1.5 text-[11px] font-bold tracking-[0.06em] text-[#0b57d0] uppercase sm:px-4 sm:text-[11.5px] dark:from-primary/20 dark:to-primary/10 dark:text-primary">
+              <GraduationCap
+                className="size-4 shrink-0"
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Your Smarter Learning Journey</span>
+            </div>
+
             <h1
               id="hero-title"
-              style={{ fontVariationSettings: '"wght" 800, "wdth" 102' }}
-              className={cn(
-                heroDisplay.className,
-                "text-[2.2rem] leading-[1.2] font-extrabold tracking-[-0.015em] text-[#0b172a] min-[390px]:text-[2.5rem] sm:text-[3.25rem] lg:text-[2.65rem] xl:text-[3.45rem] 2xl:text-[3.95rem] dark:text-foreground"
-              )}
+              className="mt-5 text-[2.2rem] leading-[1.12] font-bold tracking-[-0.03em] text-[#07142b] min-[390px]:text-[2.5rem] sm:text-[3.1rem] lg:text-[2.35rem] xl:text-[3.05rem] 2xl:text-[3.6rem] dark:text-foreground"
             >
               <span className="relative inline-block sm:whitespace-nowrap">
-                পরীক্ষার প্রস্তুতিতে
-                {/* 3 crisp blue diagonal accent sparks */}
+                <span>Learn </span>
+                <span className="bg-linear-to-b from-[#1a82ff] via-[#0661ee] to-[#004ad6] bg-clip-text text-transparent dark:from-[#93c5fd] dark:to-[#60a5fa]">
+                  Smarter.
+                </span>
+                {/* 3 crisp diagonal blue burst lines */}
                 <svg
                   aria-hidden="true"
-                  viewBox="0 0 38 36"
+                  viewBox="0 0 36 36"
                   fill="none"
-                  className="pointer-events-none absolute -top-6 -right-5 size-8 text-[#1a6ce8] sm:-top-7 sm:-right-6 sm:size-9 dark:text-primary"
+                  className="pointer-events-none absolute -top-5 -right-9 size-7 text-[#0a63ee] sm:-top-6 sm:-right-12 sm:size-8 xl:-top-7 xl:-right-14 xl:size-9 dark:text-primary"
                 >
                   <path
-                    d="M8 21L13 5"
+                    d="M10 19L13 4"
                     stroke="currentColor"
                     strokeWidth="2.8"
                     strokeLinecap="round"
                   />
                   <path
-                    d="M17 25L29 14"
+                    d="M18 23L29 12"
                     stroke="currentColor"
                     strokeWidth="2.8"
                     strokeLinecap="round"
                   />
                   <path
-                    d="M21 31L33 27"
+                    d="M21 30L33 26"
                     stroke="currentColor"
                     strokeWidth="2.8"
                     strokeLinecap="round"
@@ -150,140 +217,178 @@ export function LandingHero() {
                 </svg>
               </span>
               <br />
-              <span>আরও </span>
-              <span className="relative inline-block px-2">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -inset-x-1 top-1.5 bottom-1 -z-10 rounded-[46%_54%_48%_52%/56%_44%_56%_44%] bg-[#dbeafe]/90 blur-[1px] dark:bg-primary/20"
-                />
-                <span className="bg-linear-to-r from-[#004ec7] via-[#0b63e5] to-[#1a73e8] bg-clip-text text-transparent dark:from-[#60a5fa] dark:to-[#93c5fd]">
-                  স্মার্ট
+              <span className="sm:whitespace-nowrap">
+                <span>Prepare with </span>
+                <span className="relative inline-block">
+                  <span className="bg-linear-to-b from-[#1a82ff] via-[#0661ee] to-[#004ad6] bg-clip-text text-transparent dark:from-[#93c5fd] dark:to-[#60a5fa]">
+                    Confidence.
+                  </span>
+                  {/* Sleek curved blue underline beneath Confidence. */}
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 220 12"
+                    fill="none"
+                    preserveAspectRatio="none"
+                    className="pointer-events-none absolute right-0 -bottom-1.5 left-0 h-2.5 w-full sm:-bottom-2"
+                  >
+                    <path
+                      d="M4 9C66 2.5 148 2 216 8.2"
+                      stroke="#0d65ed"
+                      strokeWidth="3.6"
+                      strokeLinecap="round"
+                      className="dark:stroke-primary"
+                    />
+                  </svg>
                 </span>
               </span>
-              <span> উপায়</span>
             </h1>
 
-            <p className="mt-5 max-w-md text-base leading-relaxed font-normal text-[#4b5563] sm:text-[17.5px] dark:text-muted-foreground">
-              কোর্স, প্র্যাকটিস ও মক টেস্ট—সব এক প্ল্যাটফর্মে।
-            </p>
+            <div className="mt-6 flex max-w-[27rem] items-stretch gap-3.5 xl:mt-7">
+              <span
+                aria-hidden="true"
+                className="my-0.5 w-[3.5px] shrink-0 rounded-full bg-linear-to-b from-[#1c68e2] to-[#0b57d0] dark:from-primary dark:to-primary/80"
+              />
+              <p className="text-[15px] leading-[1.68] font-normal text-[#334155] sm:text-[16px] lg:text-[15px] xl:text-[16.5px] dark:text-muted-foreground">
+                Study notes, mock exams, spaced review, and an AI tutor —
+                everything you need to prepare with confidence.
+              </p>
+            </div>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center xl:gap-4">
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center xl:mt-8 xl:gap-3.5">
               <Link
                 href="/register"
-                className="inline-flex h-12.5 w-full items-center justify-center gap-2 rounded-full bg-linear-to-r from-[#004ec7] via-[#0b63e5] to-[#1a73e8] px-6 text-[14.5px] font-semibold whitespace-nowrap text-white shadow-[0_10px_28px_rgba(11,99,229,0.36)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(11,99,229,0.46)] hover:brightness-105 sm:w-auto xl:h-13 xl:px-7 xl:text-[15px] dark:from-primary dark:to-[#93c5fd] dark:text-[#062e6f]"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-linear-to-b from-[#1f84ff] via-[#0a63ee] to-[#0048d8] px-5.5 text-[14px] font-semibold whitespace-nowrap text-white shadow-[0_12px_28px_-4px_rgba(0,95,235,0.48),0_4px_10px_rgba(0,95,235,0.22),inset_0_1px_1px_rgba(255,255,255,0.42)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_34px_-4px_rgba(0,95,235,0.58),inset_0_1px_1px_rgba(255,255,255,0.5)] hover:brightness-[1.03] active:translate-y-0 sm:w-auto xl:h-13 xl:px-7 xl:text-[15px] dark:from-primary dark:via-[#8ab4f8] dark:to-[#6ea0f7] dark:text-[#062e6f]"
               >
-                <Play className="size-4" strokeWidth={2} aria-hidden="true" />
-                <span>এখনই শুরু করুন</span>
+                <Play className="size-3.5 fill-current" aria-hidden="true" />
+                <span>Start Learning Free</span>
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
 
               <Link
                 href="#live-demo"
-                className="inline-flex h-12.5 w-full items-center justify-center gap-2 rounded-full bg-card px-6 text-[14.5px] font-medium whitespace-nowrap text-[#0f172a] shadow-[0_6px_24px_rgba(15,23,42,0.07)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(15,23,42,0.11)] sm:w-auto xl:h-13 xl:px-7 xl:text-[15px] dark:text-foreground"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-card px-5.5 text-[14px] font-semibold whitespace-nowrap text-[#07142b] shadow-[0_8px_24px_rgba(15,23,42,0.06),0_2px_6px_rgba(15,23,42,0.03)] ring-1 ring-[#cfdcf0]/90 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,23,42,0.1)] active:translate-y-0 sm:w-auto xl:h-13 xl:px-7 xl:text-[15px] dark:text-foreground dark:ring-border/50"
               >
-                <CircleDot
+                <CirclePlay
                   className="size-4.5"
-                  strokeWidth={1.8}
+                  strokeWidth={2}
                   aria-hidden="true"
                 />
-                <span>ডেমো দেখুন</span>
+                <span>Explore Features</span>
               </Link>
             </div>
           </div>
 
-          {/* Right organic blob-masked student visual */}
-          <div className="relative min-w-0 lg:col-span-7">
-            <div className="relative mx-auto max-w-[44rem]">
-              {/* Soft frosted pale-blue organic shape peeking upper-left */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-[6%] left-[1%] -z-10 h-[76%] w-[58%] -rotate-12 rounded-[58%_42%_48%_52%/52%_58%_42%_48%] bg-linear-to-br from-[#bdd8ff]/75 via-[#dbeafe]/55 to-transparent dark:from-primary/25 dark:via-primary/10"
-              />
-
-              {/* Masked photo with real drop-shadow (not clipped away by clip-path) */}
-              <div className="drop-shadow-[0_22px_36px_rgba(11,87,208,0.14)] dark:drop-shadow-[0_24px_40px_rgba(0,0,0,0.45)]">
-                <div
-                  className="relative aspect-[1.42/1] w-full overflow-hidden bg-muted"
-                  style={{ clipPath: "url(#hero-blob-clip)" }}
-                >
-                  <Image
-                    src={studentsLearning}
-                    alt="দুজন শিক্ষার্থী শান্ত পড়ার পরিবেশে বই, নোট ও ল্যাপটপ নিয়ে একসঙ্গে পরীক্ষার প্রস্তুতি নিচ্ছেন"
-                    fill
-                    sizes="(min-width: 1536px) 720px, (min-width: 1280px) 660px, (min-width: 1024px) 540px, (min-width: 640px) 600px, calc(100vw - 32px)"
-                    preload
-                    placeholder="blur"
-                    className="object-cover object-[50%_22%]"
-                  />
-                </div>
-              </div>
-
-              {/* Delicate luminous orbit arc sweeping across lower rim */}
+          {/* Right column: white-bordered organic blob photo with upper-left & lower-right blue crescents */}
+          <div className="relative min-w-0">
+            <div className="relative mx-auto w-full max-w-[42rem] lg:mr-[-4%] lg:ml-auto lg:w-[104%] lg:max-w-none xl:mr-[-5%] xl:w-[105%]">
               <svg
                 aria-hidden="true"
-                viewBox="0 0 760 520"
+                viewBox="0 0 1000 625"
                 fill="none"
-                className="pointer-events-none absolute -inset-x-4 top-[4%] h-[96%] w-[calc(100%+2rem)]"
+                className="pointer-events-none absolute inset-0 -z-10 size-full overflow-visible"
               >
                 <defs>
                   <linearGradient
-                    id="hero-orbit-stroke"
-                    x1="20"
-                    y1="260"
-                    x2="740"
-                    y2="340"
+                    id="hero-outer-lobe"
+                    x1="15"
+                    y1="330"
+                    x2="280"
+                    y2="30"
                     gradientUnits="userSpaceOnUse"
                   >
-                    <stop offset="0" stopColor="#ffffff" stopOpacity="0.92" />
-                    <stop offset="0.18" stopColor="#93c5fd" stopOpacity="0.65" />
-                    <stop offset="0.55" stopColor="#ffffff" stopOpacity="0.08" />
-                    <stop offset="0.82" stopColor="#ffffff" stopOpacity="0.95" />
-                    <stop offset="1" stopColor="#60a5fa" stopOpacity="0.55" />
+                    <stop stopColor="#e5f0ff" />
+                    <stop offset="0.52" stopColor="#b9d6fc" />
+                    <stop offset="1" stopColor="#8ebdf9" />
                   </linearGradient>
                   <linearGradient
-                    id="hero-orbit-glow"
-                    x1="460"
-                    y1="380"
-                    x2="740"
-                    y2="300"
+                    id="hero-inner-crescent"
+                    x1="10"
+                    y1="350"
+                    x2="205"
+                    y2="82"
                     gradientUnits="userSpaceOnUse"
                   >
-                    <stop stopColor="#3b82f6" stopOpacity="0" />
-                    <stop offset="0.6" stopColor="#ffffff" stopOpacity="0.85" />
-                    <stop offset="1" stopColor="#60a5fa" stopOpacity="0" />
+                    <stop stopColor="#5aa7ff" />
+                    <stop offset="0.5" stopColor="#1d7eff" />
+                    <stop offset="1" stopColor="#075be6" />
+                  </linearGradient>
+                  <linearGradient
+                    id="hero-br-crescent"
+                    x1="740"
+                    y1="595"
+                    x2="985"
+                    y2="365"
+                    gradientUnits="userSpaceOnUse"
+                  >
+                    <stop stopColor="#88c6ff" />
+                    <stop offset="0.5" stopColor="#3c8efc" />
+                    <stop offset="1" stopColor="#136cf2" />
                   </linearGradient>
                 </defs>
+
+                {/* Upper-left pale-blue outer crescent */}
                 <path
-                  d="M28 292C6 226 104 196 196 226M542 440C662 406 756 346 738 294C726 260 668 242 590 238"
-                  stroke="url(#hero-orbit-stroke)"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
+                  d="M 10,344 C -10,144 90,12 290,19 C 340,19 350,50 280,100 C 140,194 50,281 10,344 Z"
+                  fill="url(#hero-outer-lobe)"
+                  className="dark:opacity-35"
                 />
+                {/* Upper-left vivid blue inner crescent */}
                 <path
-                  d="M555 436C654 406 732 356 736 312"
-                  stroke="url(#hero-orbit-glow)"
-                  strokeWidth="7"
-                  strokeLinecap="round"
-                  opacity="0.45"
+                  d="M 8,356 C 12,240 82,135 198,82 C 232,68 242,88 208,128 C 125,205 46,286 8,356 Z"
+                  fill="url(#hero-inner-crescent)"
+                  className="dark:opacity-65"
+                />
+                {/* Lower-right vivid blue crescent hugging beneath the laptop */}
+                <path
+                  d="M 970,350 C 986,472 912,568 796,608 C 756,620 718,616 742,588 C 845,546 930,462 970,350 Z"
+                  fill="url(#hero-br-crescent)"
+                  className="dark:opacity-60"
+                />
+                {/* Crisp white outer cutout frame */}
+                <path
+                  d={BLOB_VB}
+                  fill="#ffffff"
+                  stroke="#ffffff"
+                  strokeWidth="13"
+                  strokeLinejoin="round"
+                  className="drop-shadow-[0_18px_32px_rgba(11,87,208,0.14)] dark:fill-[#1e1f20] dark:stroke-[#1e1f20] dark:drop-shadow-[0_22px_38px_rgba(0,0,0,0.5)]"
                 />
               </svg>
+
+              {/* Crisp masked student photo */}
+              <div
+                className="relative aspect-[1.6/1] w-full overflow-hidden bg-muted"
+                style={{ clipPath: "url(#hero-blob-clip)" }}
+              >
+                <Image
+                  src={studentsLearning}
+                  alt="Two students studying together with notebooks, textbooks, and a laptop in a bright room"
+                  fill
+                  sizes="(min-width: 1536px) 840px, (min-width: 1280px) 740px, (min-width: 1024px) 580px, (min-width: 640px) 620px, calc(100vw - 32px)"
+                  preload
+                  placeholder="blur"
+                  className="object-cover object-[50%_52%] brightness-[1.06] contrast-[1.04]"
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Bottom 3 clean floating feature cards */}
-        <div className="mx-auto mt-10 grid max-w-5xl grid-cols-1 gap-4 sm:mt-12 sm:grid-cols-3 sm:gap-5 lg:mt-14 lg:gap-7">
-          {FEATURE_CARDS.map(({ icon: Icon, label, href }) => (
+        {/* Bottom 4 floating white feature cards */}
+        <div className="mx-auto mt-8 grid max-w-[1160px] grid-cols-1 gap-4 sm:mt-10 sm:grid-cols-2 sm:gap-5 lg:mt-5 lg:grid-cols-4 xl:mt-7 xl:gap-6">
+          {FEATURE_CARDS.map(({ key, line1, line2, href, icon: Icon }) => (
             <Link
-              key={label}
+              key={key}
               href={href}
-              className="group flex items-center gap-4 rounded-[22px] bg-card/95 px-6 py-4.5 shadow-[0_12px_36px_rgba(15,23,42,0.06),0_2px_8px_rgba(11,87,208,0.04)] backdrop-blur-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-[0_18px_44px_rgba(11,87,208,0.12)] sm:px-6 sm:py-5 dark:bg-card/90 dark:shadow-[0_12px_36px_rgba(0,0,0,0.35)]"
+              className="group flex items-center gap-4 rounded-[22px] bg-linear-to-b from-[#ffffff] to-[#fbfdff] px-5 py-4 shadow-[0_14px_38px_rgba(11,87,208,0.08),0_3px_10px_rgba(15,23,42,0.04)] ring-1 ring-white transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-[0_20px_46px_rgba(11,87,208,0.14)] xl:px-6 xl:py-5 dark:from-card dark:to-card dark:shadow-[0_14px_38px_rgba(0,0,0,0.4)] dark:ring-border/35"
             >
-              <span className="flex size-13 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-[#dcebff] to-[#eff6ff] text-[#0b57d0] transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-105 dark:from-primary/20 dark:to-primary/10 dark:text-primary">
-                <Icon className="size-6.5" strokeWidth={1.75} aria-hidden="true" />
+              <span className="flex size-13 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-[#eaf3ff] to-[#d4e6ff] text-[#0057e7] shadow-[inset_0_1px_1px_rgba(255,255,255,0.95)] transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-105 xl:size-14 dark:from-primary/20 dark:to-primary/10 dark:text-primary dark:shadow-none">
+                <Icon className="size-6.5" strokeWidth={1.85} aria-hidden="true" />
               </span>
-              <span className="text-[17px] font-semibold text-[#0b172a] sm:text-lg dark:text-foreground">
-                {label}
+              <span className="text-[16px] leading-[1.26] font-bold tracking-[-0.015em] text-[#07142b] xl:text-[17.5px] dark:text-foreground">
+                {line1}
+                <br />
+                {line2}
               </span>
             </Link>
           ))}
