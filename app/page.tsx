@@ -4,17 +4,12 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
-  BookOpenCheck,
-  BriefcaseBusiness,
   ChartNoAxesCombined,
   Check,
   CirclePlay,
-  GraduationCap,
-  LibraryBig,
   RotateCcw,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import {
   Card,
   CardContent,
@@ -25,6 +20,7 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Navbar } from "@/components/navbar"
 import { LandingSubjectDirectory } from "@/components/landing-subject-directory"
+import { LandingQuestionBank } from "@/components/landing-question-bank"
 import { LandingHero } from "@/components/landing-hero"
 import { LandingFaq } from "@/components/landing-faq"
 import { LandingFooter } from "@/components/landing-footer"
@@ -41,37 +37,6 @@ export const metadata: Metadata = {
   description,
   openGraph: { title, description, type: "website", locale: "bn_BD" },
 }
-
-const QUESTION_BANKS = [
-  {
-    name: "BCS ও সরকারি চাকরি",
-    detail: "সাধারণ জ্ঞান ও বিষয়ভিত্তিক প্রশ্ন",
-    query: "BCS",
-    icon: BriefcaseBusiness,
-    label: "চাকরি",
-  },
-  {
-    name: "বিশ্ববিদ্যালয় ভর্তি",
-    detail: "ইউনিট ও পরীক্ষাভিত্তিক প্রশ্নব্যাংক",
-    query: "University",
-    icon: GraduationCap,
-    label: "ভর্তি",
-  },
-  {
-    name: "মেডিকেল ও ডেন্টাল",
-    detail: "বিজ্ঞানভিত্তিক প্রস্তুতির প্রশ্ন",
-    query: "Medical",
-    icon: BookOpenCheck,
-    label: "ভর্তি",
-  },
-  {
-    name: "ব্যাংক ও আর্থিক প্রতিষ্ঠান",
-    detail: "ব্যাংক নিয়োগের প্রশ্নব্যাংক",
-    query: "Bank",
-    icon: LibraryBig,
-    label: "চাকরি",
-  },
-]
 
 const FAQ = [
   {
@@ -175,74 +140,44 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section id="features" aria-labelledby="bank-title" className={SECTION}>
+        <section
+          id="features"
+          aria-labelledby="bank-title"
+          className="relative isolate overflow-hidden bg-linear-to-b from-[#ffffff] via-[#fafdff] to-[#f3f8ff] py-16 sm:py-20 lg:py-24 dark:from-background dark:via-background dark:to-background"
+        >
+          {/* Soft ambient sky-blue radial wash on the right */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 -z-10 h-[34rem] w-[38rem] rounded-full bg-radial from-[#e1efff]/55 via-[#f0f7ff]/25 to-transparent blur-2xl dark:from-primary/10 dark:via-primary/4"
+          />
+          {/* Minimal bottom-right pastel corner wave */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 420 140"
+            fill="none"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute right-0 bottom-0 -z-10 h-28 w-[34%] sm:h-36 dark:opacity-12"
+          >
+            <path
+              d="M420 12C330 24 235 56 135 98C80 121 34 134 0 140H420V12Z"
+              fill="url(#bank-corner-wave)"
+            />
+            <defs>
+              <linearGradient
+                id="bank-corner-wave"
+                x1="40"
+                y1="140"
+                x2="420"
+                y2="20"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop stopColor="#e4f1ff" stopOpacity="0.55" />
+                <stop offset="1" stopColor="#cde3ff" stopOpacity="0.85" />
+              </linearGradient>
+            </defs>
+          </svg>
           <div className={CONTAINER}>
-            <div className="overflow-hidden rounded-3xl border border-border/50 bg-card shadow-sm">
-              <div className="grid lg:grid-cols-[0.85fr_1.15fr]">
-                <div className="flex flex-col items-start justify-between gap-8 bg-secondary/60 p-6 sm:p-9 lg:p-12">
-                  <div>
-                    <LibraryBig
-                      className="mb-6 size-8 text-primary"
-                      aria-hidden="true"
-                    />
-                    <SectionHeading
-                      id="bank-title"
-                      eyebrow="পরীক্ষাভিত্তিক প্রশ্নব্যাংক"
-                      title="প্রশ্নের ধরন বুঝুন। প্রস্তুতি গুছিয়ে নিন।"
-                      description="বিষয় শেখার পাশাপাশি পরীক্ষার প্রশ্নের সঙ্গে পরিচিত হোন। প্রয়োজনের প্রশ্ন খুঁজুন, ব্যাখ্যা পড়ে সমাধানের যুক্তি বুঝুন।"
-                    />
-                  </div>
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="h-auto min-h-12 max-w-full py-3 whitespace-normal"
-                  >
-                    <Link href="/question-bank">
-                      পুরো প্রশ্নব্যাংক দেখুন
-                      <ArrowRight data-icon="inline-end" />
-                    </Link>
-                  </Button>
-                </div>
-                <nav
-                  aria-label="পরীক্ষার প্রশ্নব্যাংক"
-                  className="flex flex-col justify-center p-4 sm:p-6 lg:p-9"
-                >
-                  {QUESTION_BANKS.map(
-                    ({ name, detail, query, icon: Icon, label }, index) => (
-                      <div key={query}>
-                        {index > 0 && <Separator />}
-                        <Link
-                          href={`/question-bank?q=${encodeURIComponent(query)}`}
-                          className="group flex items-center gap-3 rounded-2xl px-2 py-5 transition-colors hover:bg-muted/60 sm:gap-4 sm:px-4 sm:py-6"
-                        >
-                          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-background text-primary">
-                            <Icon className="size-5" aria-hidden="true" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <h3 className="text-base font-medium sm:text-lg">
-                              {name}
-                            </h3>
-                            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                              {detail}
-                            </p>
-                          </div>
-                          <Badge
-                            variant="secondary"
-                            className="hidden sm:inline-flex"
-                          >
-                            {label}
-                          </Badge>
-                          <ArrowUpRight
-                            className="size-4 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        </Link>
-                      </div>
-                    )
-                  )}
-                </nav>
-              </div>
-            </div>
+            <LandingQuestionBank />
           </div>
         </section>
 
