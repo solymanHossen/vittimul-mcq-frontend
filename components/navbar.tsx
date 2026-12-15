@@ -4,13 +4,8 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useSyncExternalStore } from "react"
-import {
-  ArrowRight,
-  BookOpen,
-  LayoutDashboard,
-  Menu,
-  Search,
-} from "lucide-react"
+import { ArrowRight, LayoutDashboard, Menu, Search } from "lucide-react"
+import { BrandLogo } from "@/components/brand-logo"
 import { useAuth } from "@/components/auth-provider"
 import { getDefaultWorkspaceRoute, isStaffRole } from "@/auth.config"
 import { ThemeToggle } from "@/components/theme-provider"
@@ -47,16 +42,7 @@ function subscribeScroll(callback: () => void) {
 }
 
 function ProjectLogo() {
-  return (
-    <>
-      <span className="flex size-9.5 shrink-0 items-center justify-center rounded-xl bg-[#1d6ef0] text-white shadow-[0_4px_12px_-2px_rgba(29,110,240,0.38),inset_0_1px_0_rgba(255,255,255,0.18)] dark:bg-primary dark:text-primary-foreground dark:shadow-none">
-        <BookOpen className="size-5" aria-hidden="true" />
-      </span>
-      <span className="text-[20px] font-bold tracking-[-0.03em] text-[#0f172a] dark:text-foreground">
-        Vittimul<span className="text-[#1d6ef0] dark:text-primary">MCQ</span>
-      </span>
-    </>
-  )
+  return <BrandLogo />
 }
 
 export function Navbar() {

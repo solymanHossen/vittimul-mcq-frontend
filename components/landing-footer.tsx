@@ -1,5 +1,6 @@
 import Link from "next/link"
-import { ArrowUp, ArrowUpRight, BookOpen, CirclePlay } from "lucide-react"
+import { ArrowUp, ArrowUpRight, CirclePlay } from "lucide-react"
+import { BrandLogo } from "@/components/brand-logo"
 import { Separator } from "@/components/ui/separator"
 import { SITE_CHANNEL } from "@/lib/site"
 
@@ -46,23 +47,10 @@ export function LandingFooter() {
           <div className="flex flex-col justify-between gap-6 border-b border-border/60 py-8 sm:py-10 md:flex-row md:items-center">
             <Link
               href="/"
-              className="inline-flex w-fit items-center gap-3.5 rounded-xl"
+              className="inline-flex w-fit items-center rounded-xl transition-opacity duration-200 hover:opacity-90"
               aria-label="ভিত্তিমূল MCQ হোম"
             >
-              <span className="flex size-12 items-center justify-center rounded-2xl border border-primary/25 bg-accent/40 text-primary">
-                <BookOpen className="size-6" aria-hidden="true" />
-              </span>
-              <span className="flex flex-col gap-1">
-                <span className="text-2xl font-semibold tracking-normal sm:text-3xl">
-                  ভিত্তিমূল{" "}
-                  <span lang="en" className="text-sm font-medium text-primary">
-                    MCQ
-                  </span>
-                </span>
-                <span className="text-xs text-muted-foreground sm:text-sm">
-                  শেখা ও প্রস্তুতির এক ঠিকানা
-                </span>
-              </span>
+              <BrandLogo size="lg" forceDark />
             </Link>
             <a
               href={SITE_CHANNEL.href}

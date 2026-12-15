@@ -3,7 +3,8 @@
 import Image, { type StaticImageData } from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ArrowLeft, BookOpen } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
+import { BrandLogo } from "@/components/brand-logo"
 import { ThemeToggle } from "@/components/theme-provider"
 import authLoginImg from "@/public/images/auth-login.jpg"
 import authRegisterImg from "@/public/images/auth-register.jpg"
@@ -67,16 +68,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       <header className="landing-container flex h-14 shrink-0 items-center justify-between gap-4 sm:h-16">
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-2.5 rounded-full transition-opacity duration-200 hover:opacity-90"
+          className="flex shrink-0 items-center rounded-full transition-opacity duration-200 hover:opacity-90"
           aria-label="ভিত্তিমূল MCQ হোম"
         >
-          <span className="flex size-9.5 shrink-0 items-center justify-center rounded-xl bg-[#1d6ef0] text-white shadow-[0_4px_12px_-2px_rgba(29,110,240,0.38),inset_0_1px_0_rgba(255,255,255,0.18)] dark:bg-primary dark:text-primary-foreground dark:shadow-none">
-            <BookOpen className="size-5" aria-hidden="true" />
-          </span>
-          <span className="text-[20px] font-bold tracking-[-0.03em] text-[#0f172a] dark:text-foreground">
-            Vittimul
-            <span className="text-[#1d6ef0] dark:text-primary">MCQ</span>
-          </span>
+          <BrandLogo />
         </Link>
 
         <div className="flex items-center gap-2">

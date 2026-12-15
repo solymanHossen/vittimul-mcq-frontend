@@ -6,6 +6,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { isAdminRole, isStaffRole } from "@/auth.config"
+import { BrandLogoMark } from "@/components/brand-logo"
 import { ThemeToggle } from "@/components/theme-provider"
 import { SignOutButton } from "@/components/sign-out-button"
 import { Button } from "@/components/ui/button"
@@ -188,16 +189,22 @@ function WorkspaceSidebar({
                 href={isAdminPage ? "/admin" : "/dashboard"}
                 onClick={closeMobile}
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent/40">
                   {isAdminPage ? (
-                    <Shield className="size-4" aria-hidden="true" />
+                    <Shield
+                      className="size-4 text-accent-foreground"
+                      aria-hidden="true"
+                    />
                   ) : (
-                    <GraduationCap className="size-5" aria-hidden="true" />
+                    <BrandLogoMark className="size-7.5" />
                   )}
                 </span>
                 <span className="flex min-w-0 items-center gap-2 group-data-[collapsible=icon]:hidden">
-                  <span className="truncate text-base font-semibold tracking-tight text-foreground">
-                    Vittimul MCQ
+                  <span className="truncate text-base font-bold tracking-tight text-[#081c59] dark:text-foreground">
+                    Vittimul
+                    <span className="text-[#0057ff] dark:text-primary">
+                      MCQ
+                    </span>
                   </span>
                   {isAdminPage && (
                     <Badge
