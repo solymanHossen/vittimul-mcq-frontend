@@ -11,6 +11,7 @@ import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
+import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { formatCentiMarks, recordOptionSelection } from "@/lib/engine/scoring"
 import type {
@@ -540,6 +541,7 @@ export function ExamRoomClient({
                         )}
                         {formatCentiMarks(gq.awardedMarksCenti)} pts
                       </span>
+                      <AddToDeckButton questionId={gq.questionId} />
                       <FavoriteQuestionButton
                         saved={isBookmarked(gq.questionId)}
                         onToggle={() => toggleBookmark(gq.questionId)}
@@ -742,6 +744,7 @@ export function ExamRoomClient({
                         Clear
                       </button>
                     )}
+                    <AddToDeckButton questionId={q.questionId} />
                     <FavoriteQuestionButton
                       saved={isBookmarked(q.questionId)}
                       onToggle={() => toggleBookmark(q.questionId)}

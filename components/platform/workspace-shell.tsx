@@ -60,6 +60,7 @@ import {
   Zap,
   Database,
   Layers,
+  Star,
   Swords,
   Bot,
   Users,
@@ -113,6 +114,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/quick-practice": "Quick Practice",
   "/question-bank": "Question Bank",
   "/practice": "Spaced Review",
+  "/favorites": "Favorites",
   "/challenges": "Battle Arena",
   "/ai-tutor": "AI Tutor",
   "/community": "Community",
@@ -417,6 +419,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
         { href: "/quick-practice", label: "Quick Practice", icon: Zap },
         { href: "/question-bank", label: "Question Bank", icon: Database },
         { href: "/practice", label: "Spaced Review", icon: Layers },
+        { href: "/favorites", label: "Favorites", icon: Star },
       ],
     },
     {

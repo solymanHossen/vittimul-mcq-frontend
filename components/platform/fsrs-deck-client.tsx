@@ -8,6 +8,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
+import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
@@ -16,12 +17,17 @@ import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
+import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
+import { DeckFormDialog } from "@/components/platform/anki-deck-dialogs"
+import { AnkiDeckWorkspace } from "@/components/platform/anki-deck-workspace"
 import type {
   FsrsRating,
   OptionKey,
   QuestionOption,
+  Subject,
   UserQuestionProgress,
 } from "@/types/domain"
+import type { StudyDeckSummary } from "@/types/study-deck"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
@@ -31,17 +37,37 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
   ArrowRight,
   CheckCircle2,
   Eye,
   HelpCircle,
+  Layers,
   Lock,
+  MoreHorizontal,
+  Pencil,
+  Play,
+  Plus,
   RotateCcw,
   Star,
+  Trash2,
   XCircle,
 } from "lucide-react"
 
-type ReviewDeckMode = "TODAY" | "DUE" | "MISTAKES" | "FAVORITES" | "NEW"
+export type ReviewDeckMode = "TODAY" | "DUE" | "MISTAKES" | "FAVORITES" | "NEW"
 type ReviewCardState = "RELEARN" | "DUE" | "FAVORITE" | "NEW"
 
 interface ReviewCounts {
@@ -88,6 +114,8 @@ interface SessionState {
 }
 
 const EMPTY_CARDS: ReviewCard[] = []
+const EMPTY_DECKS: StudyDeckSummary[] = []
+const EMPTY_SUBJECTS: Subject[] = []
 
 const MODE_TABS: Array<{
   value: ReviewDeckMode
@@ -123,7 +151,7 @@ const MODE_TABS: Array<{
     countKey: "favorites",
     emptyTitle: "No Favorite Questions Yet",
     emptyHint:
-      "Tap the star icon on any question during an exam, practice, or review to save it here.",
+      "Tap the star icon on any question during an exam or practice to save it here.",
   },
   {
     value: "NEW",
@@ -184,10 +212,7 @@ const RATING_OPTIONS: Array<{
   },
 ]
 
-function getDifficultyMeta(difficulty: number): {
-  label: string
-  className: string
-} {
+function getDifficultyMeta(difficulty: number) {
   if (difficulty <= 2) {
     return { label: "Easy", className: "bg-success-subtle/75 text-success" }
   }
@@ -202,11 +227,10 @@ function getDifficultyMeta(difficulty: number): {
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
-  const tag = target.tagName
   return (
-    tag === "INPUT" ||
-    tag === "TEXTAREA" ||
-    tag === "SELECT" ||
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT" ||
     target.isContentEditable
   )
 }
@@ -227,13 +251,31 @@ function createFreshSession(
   }
 }
 
-export function FsrsDeckClient() {
+export function FsrsDeckClient({
+  initialDeckId,
+  initialMode,
+  initialView = "decks",
+}: {
+  initialDeckId?: string
+  initialMode?: ReviewDeckMode
+  initialView?: "decks" | "review"
+} = {}) {
   const queryClient = useQueryClient()
   const { selectedCode, activeCategory, setSelectedCode } =
     useWorkspaceCategory()
   const { toggleBookmark } = useQuestionBookmarks({ enabled: false })
 
-  const [mode, setMode] = useState<ReviewDeckMode>("TODAY")
+  const [view, setView] = useState<"decks" | "review">(
+    initialMode ? "review" : initialView
+  )
+  const [activeDeckId, setActiveDeckId] = useState<string | null>(
+    initialDeckId ?? null
+  )
+  const [deckDialogOpen, setDeckDialogOpen] = useState(false)
+  const [editingDeck, setEditingDeck] = useState<StudyDeckSummary | null>(null)
+
+  const [mode, setMode] = useState<ReviewDeckMode>(initialMode ?? "TODAY")
+  const [subjectId, setSubjectId] = useState<string>("ALL")
   const fetchStampRef = useRef(0)
   const [sessionState, setSessionState] = useState<SessionState>(() =>
     createFreshSession("", EMPTY_CARDS)
@@ -243,13 +285,46 @@ export function FsrsDeckClient() {
   >({})
   const [submitError, setSubmitError] = useState("")
 
-  const categoryParam = selectedCode && selectedCode !== "ALL" ? selectedCode : ""
-  const isDefaultQuery = mode === "TODAY" && !categoryParam
+  const categoryParam =
+    selectedCode && selectedCode !== "ALL" ? selectedCode : ""
+  const subjectParam = subjectId !== "ALL" ? subjectId : ""
+  const isDefaultQuery = mode === "TODAY" && !categoryParam && !subjectParam
+
+  const decksQuery = useQuery({
+    queryKey: queryKeys.decks.list(categoryParam || "ALL"),
+    queryFn: async ({ signal }) => {
+      const qs = categoryParam
+        ? `?category=${encodeURIComponent(categoryParam)}`
+        : ""
+      const res = await api.get<{ decks: StudyDeckSummary[] }>(`/decks${qs}`, {
+        signal,
+      })
+      return res.data.decks ?? []
+    },
+    enabled: view === "decks" || Boolean(activeDeckId),
+    staleTime: 60 * 1000,
+  })
+
+  const subjectsQuery = useQuery({
+    queryKey: queryKeys.curriculum.list({}),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ subjects: Subject[] }>("/curriculum", {
+        signal,
+      })
+      return res.data
+    },
+    enabled: view === "review",
+    staleTime: 5 * 60 * 1000,
+  })
 
   const reviewsQuery = useQuery({
     queryKey: isDefaultQuery
       ? queryKeys.reviews.all
-      : queryKeys.reviews.deck({ category: categoryParam || "ALL", mode }),
+      : queryKeys.reviews.deck({
+          category: categoryParam || "ALL",
+          mode,
+          subjectId: subjectParam || "ALL",
+        }),
     queryFn: async ({ signal }) => {
       const nextVersion = ++fetchStampRef.current
       if (isDefaultQuery) {
@@ -258,26 +333,45 @@ export function FsrsDeckClient() {
       }
       const params = new URLSearchParams({ mode })
       if (categoryParam) params.set("category", categoryParam)
+      if (subjectParam) params.set("subjectId", subjectParam)
       const { data } = await api.get<ReviewsPayload>(
         `/reviews?${params.toString()}`,
         { signal }
       )
       return { ...data, _deckVersion: nextVersion }
     },
+    enabled: !activeDeckId,
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
   })
 
+  const deleteDeckMutation = useMutation({
+    mutationFn: async (deckId: string) => {
+      await api.delete(`/decks/${encodeURIComponent(deckId)}`)
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.decks.all })
+      toast.success("Deck deleted")
+    },
+    onError: (err) => {
+      toast.error(
+        err instanceof ApiError ? err.message : "Could not delete deck."
+      )
+    },
+  })
+
+  const decks = decksQuery.data ?? EMPTY_DECKS
+  const subjects = subjectsQuery.data?.subjects ?? EMPTY_SUBJECTS
   const serverCards = reviewsQuery.data?.cards ?? EMPTY_CARDS
   const deckVersion = reviewsQuery.data?._deckVersion ?? 0
-  const deckKey = `${categoryParam || "ALL"}::${mode}::${deckVersion}`
+  const deckKey = `${categoryParam || "ALL"}::${subjectParam || "ALL"}::${mode}::${deckVersion}`
   const session =
     sessionState.deckKey === deckKey
       ? sessionState
       : createFreshSession(deckKey, serverCards)
 
   const current = session.queue[0]
-  const loading = reviewsQuery.isPending && !reviewsQuery.data
+  const loadingReviews = reviewsQuery.isPending && !reviewsQuery.data
   const switching = reviewsQuery.isFetching && reviewsQuery.isPlaceholderData
 
   const updateSession = useCallback(
@@ -298,15 +392,12 @@ export function FsrsDeckClient() {
       await api.post("/reviews", payload)
       return payload
     },
-    onMutate: () => {
-      setSubmitError("")
-    },
+    onMutate: () => setSubmitError(""),
     onSuccess: ({ rating }) => {
       updateSession((prev) => {
         const [active, ...rest] = prev.queue
         if (!active) return prev
 
-        // True Anki behavior: pressing Again (1) re-queues the card 3 spots later in this session
         let nextQueue = rest
         let nextCompleted = prev.completed
         if (rating === 1) {
@@ -426,16 +517,13 @@ export function FsrsDeckClient() {
   const rateCard = useCallback(
     (rating: FsrsRating) => {
       if (!current || submitting) return
-      rateMutation.mutate({
-        questionId: current.question.id,
-        rating,
-      })
+      rateMutation.mutate({ questionId: current.question.id, rating })
     },
     [current, submitting, rateMutation]
   )
 
   useEffect(() => {
-    if (!current) return
+    if (view !== "review" || activeDeckId || !current || deckDialogOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isEditableTarget(e.target)) {
         return
@@ -453,17 +541,27 @@ export function FsrsDeckClient() {
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [current, session.revealed, handleReveal, rateCard, handleToggleFavorite])
+  }, [
+    view,
+    activeDeckId,
+    current,
+    deckDialogOpen,
+    session.revealed,
+    handleReveal,
+    rateCard,
+    handleToggleFavorite,
+  ])
 
-  const handleModeChange = (nextMode: ReviewDeckMode) => {
-    if (nextMode === mode) return
-    setSubmitError("")
-    setMode(nextMode)
-  }
-
-  const handleRefreshDeck = () => {
-    setSubmitError("")
-    void reviewsQuery.refetch()
+  // Drill into a personal Anki Deck (browse cards / add / import / study)
+  if (activeDeckId) {
+    return (
+      <AnkiDeckWorkspace
+        deckId={activeDeckId}
+        allDecks={decks}
+        onBack={() => setActiveDeckId(null)}
+        onDeleted={() => setActiveDeckId(null)}
+      />
+    )
   }
 
   const baseCounts: ReviewCounts = reviewsQuery.data?.counts ?? {
@@ -489,9 +587,7 @@ export function FsrsDeckClient() {
     favorites: Math.max(0, baseCounts.favorites + favoriteDelta),
   }
 
-  const activeTabMeta =
-    MODE_TABS.find((t) => t.value === mode) ?? MODE_TABS[0]!
-
+  const activeTabMeta = MODE_TABS.find((t) => t.value === mode) ?? MODE_TABS[0]!
   const totalInSession = session.completed + session.queue.length
   const remaining = session.queue.length
   const progressPercent =
@@ -499,105 +595,14 @@ export function FsrsDeckClient() {
       ? Math.min(100, Math.round((session.completed / totalInSession) * 100))
       : 0
 
-  if (loading) {
-    return (
-      <div
-        className="mx-auto flex w-full max-w-3xl flex-col gap-5 sm:gap-6"
-        aria-label="Loading review deck"
-      >
-        <div className="flex items-center justify-between gap-4">
-          <Skeleton className="h-9 w-48 rounded-full" />
-          <Skeleton className="h-9 w-28 rounded-full" />
-        </div>
-        <Skeleton className="h-12 w-full max-w-xl rounded-full" />
-        <Skeleton className="h-1.5 w-full rounded-full" />
-        <div className="flex flex-col gap-5 rounded-3xl bg-card p-6 shadow-sm sm:p-8">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-7 w-10 rounded-full" />
-              <Skeleton className="h-6 w-20 rounded-full" />
-            </div>
-            <Skeleton className="h-8 w-20 rounded-full" />
-          </div>
-          <Skeleton className="h-8 w-11/12 rounded-xl" />
-          <Skeleton className="h-6 w-2/3 rounded-xl" />
-          <div className="flex flex-col gap-3 pt-1">
-            <Skeleton className="h-14 w-full rounded-2xl" />
-            <Skeleton className="h-14 w-full rounded-2xl" />
-            <Skeleton className="h-14 w-full rounded-2xl" />
-            <Skeleton className="h-14 w-full rounded-2xl" />
-          </div>
-          <Skeleton className="h-12 w-full rounded-full" />
-        </div>
-      </div>
-    )
-  }
-
-  if (reviewsQuery.isError && !reviewsQuery.data) {
-    const isLocked =
-      reviewsQuery.error instanceof ApiError &&
-      reviewsQuery.error.code === "LIVE_EXAM_IN_PROGRESS"
-    const errorMessage =
-      reviewsQuery.error instanceof ApiError
-        ? reviewsQuery.error.message
-        : "Unable to load your review cards right now."
-
-    return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-          Spaced Review
-        </h1>
-        <section className="flex flex-col items-center gap-5 rounded-3xl bg-card p-8 text-center shadow-sm sm:p-12">
-          <span
-            className={cn(
-              "flex size-16 items-center justify-center rounded-full",
-              isLocked
-                ? "bg-warning-subtle text-warning"
-                : "bg-destructive-subtle text-destructive"
-            )}
-          >
-            {isLocked ? (
-              <Lock className="size-7" aria-hidden="true" />
-            ) : (
-              <XCircle className="size-7" aria-hidden="true" />
-            )}
-          </span>
-          <div className="flex max-w-md flex-col gap-1.5">
-            <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-              {isLocked ? "Review Paused During Exam" : "Could Not Load Cards"}
-            </h2>
-            <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-              {errorMessage}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            {isLocked ? (
-              <Button asChild size="lg" className="h-11 rounded-full px-6">
-                <Link href="/exams">
-                  Go to Live Exams
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                size="lg"
-                onClick={() => void reviewsQuery.refetch()}
-                className="h-11 rounded-full px-6"
-              >
-                <RotateCcw className="size-4" aria-hidden="true" />
-                Try Again
-              </Button>
-            )}
-          </div>
-        </section>
-      </div>
-    )
-  }
-
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 sm:gap-6">
-      {/* Header + Help Popover + Progress Pill */}
+    <div
+      className={cn(
+        "mx-auto flex w-full min-w-0 flex-col gap-6",
+        view === "decks" ? "max-w-5xl" : "max-w-3xl"
+      )}
+    >
+      {/* Unified Header */}
       <header className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -643,55 +648,110 @@ export function FsrsDeckClient() {
                     Anki Memory System (FSRS)
                   </p>
                   <p className="leading-relaxed text-muted-foreground">
-                    Cards return right before you forget them. Wrong exam
-                    answers appear automatically in <strong>Due</strong> and{" "}
-                    <strong>Mistakes</strong>.
+                    Create your own subject decks, write manual flashcards, or
+                    import MCQs from any category, chapter, or Favorites. Cards
+                    return right before you forget them.
                   </p>
                   <div className="flex flex-col gap-1.5 rounded-xl bg-secondary/55 p-3 text-xs">
                     <div className="flex justify-between">
+                      <span className="font-semibold text-primary">New</span>
+                      <span className="text-muted-foreground">
+                        Not studied yet
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
                       <span className="font-semibold text-destructive">
-                        Again [1]
+                        Learn
                       </span>
                       <span className="text-muted-foreground">
-                        Repeats inside this session
+                        Missed / repeats inside session
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="font-semibold text-warning">
-                        Hard [2]
-                      </span>
+                      <span className="font-semibold text-success">Due</span>
                       <span className="text-muted-foreground">
-                        Shorter gap (1+ day)
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="font-semibold text-primary">
-                        Good [3]
-                      </span>
-                      <span className="text-muted-foreground">
-                        Normal gap (3+ days)
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="font-semibold text-success">
-                        Easy [4]
-                      </span>
-                      <span className="text-muted-foreground">
-                        Longer gap (5+ days)
+                        Ready for memory review today
                       </span>
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Tip: Tap <Star className="inline size-3 fill-current text-warning" />{" "}
-                    (or press <strong>F</strong>) in any exam or study page to
-                    save a question to <strong>Favorites</strong>.
+                    Shortcuts: <strong>Space</strong> reveal ·{" "}
+                    <strong>1–4</strong> rate · <strong>F</strong> favorite
                   </p>
                 </div>
               </PopoverContent>
             </Popover>
           </div>
 
-          {current && (
+          <div className="flex items-center gap-2">
+            <Button
+              asChild
+              variant="secondary"
+              className="h-10 rounded-full px-4 text-sm font-medium"
+            >
+              <Link href="/favorites">
+                <Star className="size-3.5 fill-current text-warning" />
+                Favorites
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setEditingDeck(null)
+                setDeckDialogOpen(true)
+              }}
+              className="h-10 rounded-full px-4.5 text-sm font-medium shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md"
+            >
+              <Plus className="size-4" />
+              New Deck
+            </Button>
+          </div>
+        </div>
+
+        {/* Top Switcher: My Decks vs Quick Review */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-1 rounded-full bg-card p-1.5 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setView("decks")}
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-all",
+                view === "decks"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+              )}
+            >
+              <Layers className="size-3.5" />
+              My Decks
+              {decks.length > 0 && (
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
+                    view === "decks"
+                      ? "bg-primary-foreground/20"
+                      : "bg-secondary"
+                  )}
+                >
+                  {decks.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("review")}
+              className={cn(
+                "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-all",
+                view === "review"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+              )}
+            >
+              <Play className="size-3.5" />
+              Quick Review
+            </button>
+          </div>
+
+          {view === "review" && current && (
             <div className="inline-flex items-center gap-2 rounded-full bg-card px-3.5 py-1.5 text-sm font-medium text-foreground shadow-sm tabular-nums">
               <span>
                 {session.completed + 1} / {totalInSession}
@@ -701,412 +761,730 @@ export function FsrsDeckClient() {
             </div>
           )}
         </div>
-
-        {/* Anki Deck Mode Switcher */}
-        <div
-          role="tablist"
-          aria-label="Review deck mode"
-          className="inline-flex w-full max-w-full flex-wrap items-center gap-1 rounded-full bg-card p-1.5 shadow-sm sm:w-fit"
-        >
-          {MODE_TABS.map((tab) => {
-            const active = mode === tab.value
-            const count = counts[tab.countKey]
-            return (
-              <button
-                key={tab.value}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => handleModeChange(tab.value)}
-                className={cn(
-                  "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all duration-200",
-                  active
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
-                )}
-              >
-                {tab.value === "FAVORITES" && (
-                  <Star
-                    className={cn("size-3.5", active && "fill-current")}
-                    aria-hidden="true"
-                  />
-                )}
-                <span>{tab.label}</span>
-                {reviewsQuery.data?.counts && (
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
-                      active
-                        ? "bg-primary-foreground/20 text-primary-foreground"
-                        : "bg-secondary text-muted-foreground"
-                    )}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            )
-          })}
-        </div>
-
-        {current && (
-          <div
-            role="progressbar"
-            aria-label="Review progress"
-            aria-valuenow={session.completed}
-            aria-valuemin={0}
-            aria-valuemax={Math.max(1, totalInSession)}
-            className="h-1.5 w-full overflow-hidden rounded-full bg-secondary/85"
-          >
-            <div
-              className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
-        )}
       </header>
 
-      {/* Main Content: Active Flashcard OR Completion/Empty State */}
-      {!current ? (
-        <section
-          className={cn(
-            "flex flex-col items-center gap-6 rounded-3xl bg-linear-to-br from-card via-card to-success/[0.06] p-8 text-center shadow-sm transition-opacity sm:p-12",
-            switching && "opacity-60"
-          )}
-        >
-          <span
-            className={cn(
-              "flex size-16 items-center justify-center rounded-full shadow-xs",
-              mode === "FAVORITES"
-                ? "bg-warning-subtle text-warning"
-                : "bg-success-subtle text-success"
-            )}
-          >
-            {mode === "FAVORITES" ? (
-              <Star className="size-8" aria-hidden="true" />
-            ) : (
-              <CheckCircle2 className="size-8" aria-hidden="true" />
-            )}
-          </span>
-          <div className="flex max-w-md flex-col gap-1.5">
-            <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              {session.reviewed > 0
-                ? "All Due Cards Reviewed!"
-                : activeTabMeta.emptyTitle}
-            </h2>
-            <p className="text-[15px] leading-relaxed text-muted-foreground">
-              {activeCategory && session.reviewed === 0
-                ? `No ${activeTabMeta.label.toLowerCase()} cards in ${activeCategory.name} right now.`
-                : activeTabMeta.emptyHint}
-            </p>
-          </div>
-
-          {session.reviewed > 0 && (
-            <div className="grid w-full max-w-md grid-cols-3 gap-2.5 sm:gap-3">
-              <div className="flex flex-col items-center gap-0.5 rounded-2xl bg-secondary/65 px-3 py-3.5">
-                <span className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-                  {session.completed}
-                </span>
-                <span className="text-xs font-medium text-muted-foreground">
-                  Mastered
-                </span>
-              </div>
-              <div className="flex flex-col items-center gap-0.5 rounded-2xl bg-success-subtle/70 px-3 py-3.5">
-                <span className="text-2xl font-semibold tracking-tight text-success tabular-nums">
-                  {session.remembered}
-                </span>
-                <span className="text-xs font-medium text-success/90">
-                  Recalled
-                </span>
-              </div>
-              <div className="flex flex-col items-center gap-0.5 rounded-2xl bg-destructive-subtle/65 px-3 py-3.5">
-                <span className="text-2xl font-semibold tracking-tight text-destructive tabular-nums">
-                  {session.again}
-                </span>
-                <span className="text-xs font-medium text-destructive/90">
-                  Repeated
-                </span>
+      {/* VIEW 1: ANKI MY DECKS HOME */}
+      {view === "decks" ? (
+        <div className="flex flex-col gap-6">
+          {/* Today's Smart Platform Queue Banner */}
+          <section className="flex flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.06] p-6 shadow-sm sm:flex-row sm:items-center sm:p-7">
+            <div className="flex flex-col gap-2">
+              <p className="text-xs font-semibold tracking-wide text-primary uppercase">
+                Daily Smart Queue
+              </p>
+              <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                {counts.due > 0
+                  ? `${counts.due} card${counts.due === 1 ? "" : "s"} due for review`
+                  : "Ready for today's study session"}
+              </h2>
+              <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-semibold tabular-nums">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("DUE")
+                    setView("review")
+                  }}
+                  className="cursor-pointer rounded-full bg-success-subtle/80 px-3 py-1 text-success hover:bg-success-subtle"
+                >
+                  {counts.due} Due
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("MISTAKES")
+                    setView("review")
+                  }}
+                  className="cursor-pointer rounded-full bg-destructive-subtle/80 px-3 py-1 text-destructive hover:bg-destructive-subtle"
+                >
+                  {counts.mistakes} Mistakes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("FAVORITES")
+                    setView("review")
+                  }}
+                  className="cursor-pointer rounded-full bg-warning-subtle/80 px-3 py-1 text-warning hover:bg-warning-subtle"
+                >
+                  {counts.favorites} Favorites
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("NEW")
+                    setView("review")
+                  }}
+                  className="cursor-pointer rounded-full bg-primary/12 px-3 py-1 text-primary hover:bg-primary/18"
+                >
+                  {counts.new} New
+                </button>
               </div>
             </div>
-          )}
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            {activeCategory && session.reviewed === 0 && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="lg"
-                onClick={() => setSelectedCode("ALL")}
-                className="h-11 rounded-full px-6"
-              >
-                Show All Categories
-              </Button>
-            )}
-            {mode !== "NEW" && counts.new > 0 && (
-              <Button
-                type="button"
-                size="lg"
-                onClick={() => handleModeChange("NEW")}
-                className="h-11 rounded-full px-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
-              >
-                Study New Cards
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Button>
-            )}
             <Button
-              asChild
-              variant={mode !== "NEW" && counts.new > 0 ? "secondary" : "default"}
+              type="button"
               size="lg"
-              className="h-11 rounded-full px-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
+              onClick={() => {
+                setMode(counts.due > 0 ? "DUE" : "TODAY")
+                setView("review")
+              }}
+              className="h-12 shrink-0 rounded-full px-6 text-[15px] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md"
             >
-              <Link href="/dashboard">
-                Back to Dashboard
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
+              Start Review
+              <ArrowRight className="size-4" />
             </Button>
-            {session.reviewed > 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="lg"
-                onClick={handleRefreshDeck}
-                className="h-11 rounded-full px-5 text-muted-foreground hover:text-foreground"
-              >
-                <RotateCcw className="size-4" aria-hidden="true" />
-                Load More
-              </Button>
-            )}
-          </div>
-        </section>
-      ) : (
-        (() => {
-          const correct = current.question.options.find((o) => o.isCorrect)
-          const difficulty = getDifficultyMeta(current.question.difficulty)
-          const cardStateKey: ReviewCardState = current.cardState ?? "DUE"
-          const cardStateMeta = CARD_STATE_META[cardStateKey]
-          const isPickedCorrect =
-            session.selectedKey !== null &&
-            correct?.optionKey === session.selectedKey
-          const hasExplanation = current.question.explanation.trim().length > 0
-          const saved = isCardSaved(current)
-          const contextTag =
-            current.question.subjectName || current.question.examSourceNames[0]
+          </section>
 
-          return (
-            <article
-              key={`${current.question.id}-${session.reviewed}`}
-              className={cn(
-                "flex flex-col gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-5 shadow-sm transition-all duration-200 sm:p-8",
-                switching && "opacity-60"
-              )}
-            >
-              {/* Card Meta Row */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-primary/12 px-2.5 text-xs font-semibold text-primary tabular-nums">
-                    {String(session.completed + 1).padStart(2, "0")}
-                  </span>
-                  <span
-                    className={cn(
-                      "rounded-full px-3 py-1 text-xs font-semibold",
-                      cardStateMeta.className
-                    )}
-                  >
-                    {cardStateMeta.label}
-                  </span>
-                  {contextTag && (
-                    <span className="max-w-[200px] truncate rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-muted-foreground sm:max-w-xs">
-                      {contextTag}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "rounded-full px-3 py-1 text-xs font-semibold",
-                      difficulty.className
-                    )}
-                  >
-                    {difficulty.label}
-                  </span>
-                  <FavoriteQuestionButton
-                    saved={saved}
-                    onToggle={() => handleToggleFavorite(current)}
-                  />
-                </div>
-              </div>
-
-              {/* Question Statement */}
-              <h2 className="study-copy text-xl leading-relaxed font-medium tracking-tight text-foreground sm:text-[23px]">
-                {current.question.statement}
+          {/* Personal Decks Grid */}
+          <section className="flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                Your Anki Decks
               </h2>
+              {activeCategory && decks.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCode("ALL")}
+                  className="cursor-pointer text-xs font-medium text-primary hover:underline"
+                >
+                  Show all categories
+                </button>
+              )}
+            </div>
 
-              {/* Interactive Option Tiles */}
-              <div className="grid grid-cols-1 gap-2.5 sm:gap-3">
-                {current.question.options.map((opt) => {
-                  const isSelected = session.selectedKey === opt.optionKey
-                  const isCorrectOption = opt.isCorrect
-                  const showCorrect = session.revealed && isCorrectOption
-                  const showWrong =
-                    session.revealed && isSelected && !isCorrectOption
-                  const showDimmed =
-                    session.revealed && !isCorrectOption && !isSelected
-
+            {decksQuery.isPending && !decksQuery.data ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} className="h-52 w-full rounded-3xl" />
+                ))}
+              </div>
+            ) : decks.length === 0 ? (
+              <div className="flex flex-col items-center gap-4 rounded-3xl bg-card p-10 text-center shadow-sm sm:p-12">
+                <span className="flex size-14 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+                  <Layers className="size-7" />
+                </span>
+                <div className="flex max-w-md flex-col gap-1.5">
+                  <h3 className="text-xl font-semibold tracking-tight text-foreground">
+                    Create Your First Anki Deck
+                  </h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    Build custom subject or chapter decks, write your own
+                    flashcards, or import tricky MCQs straight from the question
+                    bank and exams.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={() => {
+                    setEditingDeck(null)
+                    setDeckDialogOpen(true)
+                  }}
+                  className="h-11 rounded-full px-6"
+                >
+                  <Plus className="size-4" />
+                  Create Deck
+                </Button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {decks.map((deck) => {
+                  const color = normalizeHexColor(
+                    deck.accentColor,
+                    DEFAULT_BRAND_COLOR
+                  )
+                  const ready =
+                    deck.newCount + deck.learningCount + deck.dueCount
                   return (
-                    <button
-                      key={opt.optionKey}
-                      type="button"
-                      disabled={session.revealed || submitting}
-                      aria-pressed={isSelected}
-                      onClick={() => handleSelectOption(opt.optionKey)}
-                      className={cn(
-                        "group flex min-h-14 w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-[15px] transition-all duration-200 sm:px-5 sm:text-base",
-                        !session.revealed &&
-                          "cursor-pointer bg-secondary/55 font-normal text-foreground hover:bg-secondary active:scale-[0.985]",
-                        showCorrect &&
-                          "bg-success-subtle font-medium text-success shadow-xs",
-                        showWrong &&
-                          "bg-destructive-subtle font-medium text-destructive",
-                        showDimmed && "bg-secondary/35 text-muted-foreground/75"
-                      )}
+                    <div
+                      key={deck.id}
+                      onClick={() => setActiveDeckId(deck.id)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault()
+                          setActiveDeckId(deck.id)
+                        }
+                      }}
+                      className="group flex cursor-pointer flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.04] p-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg active:scale-[0.985]"
                     >
-                      <span
-                        className={cn(
-                          "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors",
-                          !session.revealed &&
-                            "bg-card text-foreground shadow-xs group-hover:bg-primary group-hover:text-primary-foreground",
-                          showCorrect && "bg-success text-success-subtle",
-                          showWrong && "bg-destructive text-destructive-subtle",
-                          showDimmed && "bg-card/70 text-muted-foreground"
-                        )}
-                      >
-                        {opt.optionKey}
-                      </span>
-                      <span className="study-copy flex-1 leading-snug">
-                        {opt.label}
-                      </span>
-                      {showCorrect && (
-                        <CheckCircle2
-                          className="size-5 shrink-0 text-success"
-                          aria-hidden="true"
-                        />
-                      )}
-                      {showWrong && (
-                        <XCircle
-                          className="size-5 shrink-0 text-destructive"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
+                      <div className="flex flex-col gap-3.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <span
+                            className="flex size-11 items-center justify-center rounded-2xl text-white shadow-xs transition-transform duration-300 group-hover:scale-105"
+                            style={{ backgroundColor: color }}
+                          >
+                            <CategoryBrandIcon
+                              iconKey={deck.iconKey}
+                              className="size-5"
+                            />
+                          </span>
+
+                          <div
+                            className="flex items-center gap-1"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {deck.categoryName && (
+                              <span className="max-w-[110px] truncate rounded-full bg-secondary/75 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                {deck.categoryName}
+                              </span>
+                            )}
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <button
+                                  type="button"
+                                  aria-label={`${deck.name} options`}
+                                  className="flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                                >
+                                  <MoreHorizontal className="size-4" />
+                                </button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="end"
+                                className="w-40 rounded-2xl border-0 p-1.5 shadow-xl"
+                              >
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    setEditingDeck(deck)
+                                    setDeckDialogOpen(true)
+                                  }}
+                                  className="rounded-xl"
+                                >
+                                  <Pencil className="size-3.5" />
+                                  Edit Deck
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    if (
+                                      window.confirm(
+                                        `Delete "${deck.name}" and its cards?`
+                                      )
+                                    ) {
+                                      deleteDeckMutation.mutate(deck.id)
+                                    }
+                                  }}
+                                  className="rounded-xl text-destructive focus:text-destructive"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                  Delete
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                          <h3 className="line-clamp-2 text-lg leading-snug font-semibold tracking-tight text-foreground">
+                            {deck.name}
+                          </h3>
+                          {deck.description && (
+                            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                              {deck.description}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-3">
+                        <div className="grid grid-cols-3 gap-2 rounded-2xl bg-secondary/50 px-3 py-2.5 text-center text-xs font-semibold tabular-nums">
+                          <div>
+                            <span className="block text-base text-primary">
+                              {deck.newCount}
+                            </span>
+                            <span className="text-[10px] font-medium text-muted-foreground">
+                              New
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-base text-destructive">
+                              {deck.learningCount}
+                            </span>
+                            <span className="text-[10px] font-medium text-muted-foreground">
+                              Learn
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-base text-success">
+                              {deck.dueCount}
+                            </span>
+                            <span className="text-[10px] font-medium text-muted-foreground">
+                              Due
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+                          <span className="tabular-nums">
+                            {deck.totalCards}{" "}
+                            {deck.totalCards === 1 ? "card" : "cards"}
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-primary">
+                            {ready > 0 ? "Study" : "Open"}
+                            <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   )
                 })}
               </div>
+            )}
+          </section>
+        </div>
+      ) : (
+        /* VIEW 2: QUICK PLATFORM REVIEW (Anki Modes + Subject Filter) */
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div
+              role="tablist"
+              aria-label="Review deck mode"
+              className="inline-flex w-full max-w-full flex-wrap items-center gap-1 rounded-full bg-card p-1.5 shadow-sm sm:w-fit"
+            >
+              {MODE_TABS.map((tab) => {
+                const active = mode === tab.value
+                const count = counts[tab.countKey]
+                return (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setSubmitError("")
+                      setMode(tab.value)
+                    }}
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all duration-200",
+                      active
+                        ? "bg-primary text-primary-foreground shadow-xs"
+                        : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+                    )}
+                  >
+                    {tab.value === "FAVORITES" && (
+                      <Star
+                        className={cn("size-3.5", active && "fill-current")}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{tab.label}</span>
+                    {reviewsQuery.data?.counts && (
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
+                          active
+                            ? "bg-primary-foreground/20 text-primary-foreground"
+                            : "bg-secondary text-muted-foreground"
+                        )}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
 
-              {/* Action / Explanation & Anki Rating Buttons */}
-              {!session.revealed ? (
-                <div className="pt-1">
+            {subjects.length > 0 && (
+              <Select value={subjectId} onValueChange={setSubjectId}>
+                <SelectTrigger
+                  aria-label="Filter by subject"
+                  className="h-10 w-full rounded-full border-0 bg-card px-4 text-sm shadow-sm sm:w-52"
+                >
+                  <SelectValue placeholder="All Subjects" />
+                </SelectTrigger>
+                <SelectContent className="rounded-2xl border-0 shadow-xl">
+                  <SelectItem value="ALL">All Subjects</SelectItem>
+                  {subjects.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+
+          {current && (
+            <div
+              role="progressbar"
+              aria-label="Review progress"
+              aria-valuenow={session.completed}
+              aria-valuemin={0}
+              aria-valuemax={Math.max(1, totalInSession)}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-secondary/85"
+            >
+              <div
+                className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+          )}
+
+          {loadingReviews ? (
+            <div
+              className="flex flex-col gap-5 rounded-3xl bg-card p-6 shadow-sm sm:p-8"
+              aria-label="Loading review deck"
+            >
+              <Skeleton className="h-8 w-11/12 rounded-xl" />
+              <div className="flex flex-col gap-3">
+                <Skeleton className="h-14 w-full rounded-2xl" />
+                <Skeleton className="h-14 w-full rounded-2xl" />
+                <Skeleton className="h-14 w-full rounded-2xl" />
+                <Skeleton className="h-14 w-full rounded-2xl" />
+              </div>
+              <Skeleton className="h-12 w-full rounded-full" />
+            </div>
+          ) : reviewsQuery.isError && !reviewsQuery.data ? (
+            <section className="flex flex-col items-center gap-4 rounded-3xl bg-card p-10 text-center shadow-sm">
+              <span className="flex size-14 items-center justify-center rounded-full bg-warning-subtle text-warning">
+                <Lock className="size-6" />
+              </span>
+              <h2 className="text-xl font-semibold">
+                {reviewsQuery.error instanceof ApiError &&
+                reviewsQuery.error.code === "LIVE_EXAM_IN_PROGRESS"
+                  ? "Review Paused During Exam"
+                  : "Could Not Load Cards"}
+              </h2>
+              <p className="max-w-md text-sm text-muted-foreground">
+                {reviewsQuery.error instanceof ApiError
+                  ? reviewsQuery.error.message
+                  : "Please try again."}
+              </p>
+              <Button asChild className="h-10 rounded-full px-6">
+                <Link href="/exams">Go to Live Exams</Link>
+              </Button>
+            </section>
+          ) : !current ? (
+            <section
+              className={cn(
+                "flex flex-col items-center gap-6 rounded-3xl bg-linear-to-br from-card via-card to-success/[0.06] p-8 text-center shadow-sm sm:p-12",
+                switching && "opacity-60"
+              )}
+            >
+              <span
+                className={cn(
+                  "flex size-16 items-center justify-center rounded-full shadow-xs",
+                  mode === "FAVORITES"
+                    ? "bg-warning-subtle text-warning"
+                    : "bg-success-subtle text-success"
+                )}
+              >
+                {mode === "FAVORITES" ? (
+                  <Star className="size-8" />
+                ) : (
+                  <CheckCircle2 className="size-8" />
+                )}
+              </span>
+              <div className="flex max-w-md flex-col gap-1.5">
+                <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                  {session.reviewed > 0
+                    ? "All Due Cards Reviewed!"
+                    : activeTabMeta.emptyTitle}
+                </h2>
+                <p className="text-[15px] leading-relaxed text-muted-foreground">
+                  {activeCategory && session.reviewed === 0
+                    ? `No ${activeTabMeta.label.toLowerCase()} cards in ${activeCategory.name} right now.`
+                    : activeTabMeta.emptyHint}
+                </p>
+              </div>
+
+              {session.reviewed > 0 && (
+                <div className="grid w-full max-w-md grid-cols-3 gap-3">
+                  <div className="rounded-2xl bg-secondary/65 p-3.5">
+                    <p className="text-2xl font-semibold tabular-nums">
+                      {session.completed}
+                    </p>
+                    <p className="text-xs text-muted-foreground">Mastered</p>
+                  </div>
+                  <div className="rounded-2xl bg-success-subtle/70 p-3.5 text-success">
+                    <p className="text-2xl font-semibold tabular-nums">
+                      {session.remembered}
+                    </p>
+                    <p className="text-xs opacity-90">Recalled</p>
+                  </div>
+                  <div className="rounded-2xl bg-destructive-subtle/65 p-3.5 text-destructive">
+                    <p className="text-2xl font-semibold tabular-nums">
+                      {session.again}
+                    </p>
+                    <p className="text-xs opacity-90">Repeated</p>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                {activeCategory && session.reviewed === 0 && (
                   <Button
                     type="button"
-                    size="lg"
-                    onClick={handleReveal}
-                    aria-label="Reveal Answer & Explanation"
-                    className="h-12 w-full gap-2.5 rounded-full bg-primary text-[15px] font-medium text-primary-foreground shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]"
+                    variant="secondary"
+                    onClick={() => setSelectedCode("ALL")}
+                    className="h-11 rounded-full px-6"
                   >
-                    <Eye className="size-4.5" aria-hidden="true" />
-                    <span>Reveal Answer</span>
-                    <span className="hidden rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] font-medium sm:inline-flex">
-                      Space
-                    </span>
+                    Show All Categories
                   </Button>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-5 pt-1 animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
-                  <div className="flex flex-col gap-2.5 rounded-2xl bg-secondary/55 p-5 sm:p-6">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-[15px] font-semibold text-foreground sm:text-base">
-                        <CheckCircle2
-                          className="size-4.5 shrink-0 text-success"
-                          aria-hidden="true"
-                        />
-                        <span className="study-copy">
-                          {correct?.optionKey} — {correct?.label}
-                        </span>
-                      </div>
-                      {session.selectedKey !== null && (
-                        <span
-                          className={cn(
-                            "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                            isPickedCorrect
-                              ? "bg-success-subtle text-success"
-                              : "bg-destructive-subtle text-destructive"
-                          )}
-                        >
-                          {isPickedCorrect ? "Correct" : "Missed"}
+                )}
+                {mode !== "NEW" && counts.new > 0 && (
+                  <Button
+                    type="button"
+                    onClick={() => setMode("NEW")}
+                    className="h-11 rounded-full px-6"
+                  >
+                    Study New Cards
+                    <ArrowRight className="size-4" />
+                  </Button>
+                )}
+                <Button
+                  asChild
+                  variant={
+                    mode !== "NEW" && counts.new > 0 ? "secondary" : "default"
+                  }
+                  className="h-11 rounded-full px-6"
+                >
+                  <Link href="/dashboard">Back to Dashboard</Link>
+                </Button>
+                {session.reviewed > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => void reviewsQuery.refetch()}
+                    className="h-11 rounded-full px-5 text-muted-foreground"
+                  >
+                    <RotateCcw className="size-4" />
+                    Load More
+                  </Button>
+                )}
+              </div>
+            </section>
+          ) : (
+            (() => {
+              const correct = current.question.options.find((o) => o.isCorrect)
+              const difficulty = getDifficultyMeta(current.question.difficulty)
+              const cardStateKey: ReviewCardState = current.cardState ?? "DUE"
+              const cardStateMeta = CARD_STATE_META[cardStateKey]
+              const isPickedCorrect =
+                session.selectedKey !== null &&
+                correct?.optionKey === session.selectedKey
+              const hasExplanation =
+                current.question.explanation.trim().length > 0
+              const saved = isCardSaved(current)
+              const contextTag =
+                current.question.subjectName ||
+                current.question.examSourceNames[0]
+
+              return (
+                <article
+                  key={`${current.question.id}-${session.reviewed}`}
+                  className={cn(
+                    "flex flex-col gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-5 shadow-sm transition-all duration-200 sm:p-8",
+                    switching && "opacity-60"
+                  )}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-primary/12 px-2.5 text-xs font-semibold text-primary tabular-nums">
+                        {String(session.completed + 1).padStart(2, "0")}
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded-full px-3 py-1 text-xs font-semibold",
+                          cardStateMeta.className
+                        )}
+                      >
+                        {cardStateMeta.label}
+                      </span>
+                      {contextTag && (
+                        <span className="max-w-[200px] truncate rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-muted-foreground sm:max-w-xs">
+                          {contextTag}
                         </span>
                       )}
                     </div>
 
-                    {hasExplanation && (
-                      <SafeRichText
-                        as="p"
-                        className="study-copy text-[15px] leading-relaxed text-muted-foreground sm:text-base"
-                        content={current.question.explanation}
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "rounded-full px-3 py-1 text-xs font-semibold",
+                          difficulty.className
+                        )}
+                      >
+                        {difficulty.label}
+                      </span>
+                      <AddToDeckButton questionId={current.question.id} />
+                      <FavoriteQuestionButton
+                        saved={saved}
+                        onToggle={() => handleToggleFavorite(current)}
                       />
-                    )}
-                  </div>
-
-                  {submitError && (
-                    <p
-                      role="alert"
-                      className="rounded-2xl bg-destructive-subtle/80 px-4 py-3 text-sm font-medium text-destructive"
-                    >
-                      {submitError}
-                    </p>
-                  )}
-
-                  <div className="flex flex-col gap-2.5">
-                    <p className="text-center text-xs font-medium text-muted-foreground">
-                      How well did you recall it?
-                    </p>
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-                      {RATING_OPTIONS.map((btn) => {
-                        const interval =
-                          btn.rating === 1
-                            ? "Again soon"
-                            : current.intervalPreviews[btn.rating]
-                        return (
-                          <button
-                            key={btn.rating}
-                            type="button"
-                            disabled={submitting}
-                            aria-label={`[${btn.rating}] ${btn.label} (${interval})`}
-                            onClick={() => rateCard(btn.rating)}
-                            className={cn(
-                              "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-3 py-3.5 text-sm font-semibold shadow-xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60",
-                              btn.className
-                            )}
-                          >
-                            <span className="inline-flex items-center gap-1.5">
-                              <span>{btn.label}</span>
-                              <span className="hidden h-4.5 min-w-4.5 items-center justify-center rounded-md bg-current/12 px-1 text-[11px] font-medium tabular-nums sm:inline-flex">
-                                {btn.rating}
-                              </span>
-                            </span>
-                            <span className="text-xs font-medium opacity-80 tabular-nums">
-                              {interval}
-                            </span>
-                          </button>
-                        )
-                      })}
                     </div>
                   </div>
-                </div>
-              )}
-            </article>
-          )
-        })()
+
+                  <h2 className="study-copy text-xl leading-relaxed font-medium tracking-tight text-foreground sm:text-[23px]">
+                    {current.question.statement}
+                  </h2>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:gap-3">
+                    {current.question.options.map((opt) => {
+                      const isSelected = session.selectedKey === opt.optionKey
+                      const isCorrectOption = opt.isCorrect
+                      const showCorrect = session.revealed && isCorrectOption
+                      const showWrong =
+                        session.revealed && isSelected && !isCorrectOption
+                      const showDimmed =
+                        session.revealed && !isCorrectOption && !isSelected
+
+                      return (
+                        <button
+                          key={opt.optionKey}
+                          type="button"
+                          disabled={session.revealed || submitting}
+                          aria-pressed={isSelected}
+                          onClick={() => handleSelectOption(opt.optionKey)}
+                          className={cn(
+                            "group flex min-h-14 w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-[15px] transition-all duration-200 sm:px-5 sm:text-base",
+                            !session.revealed &&
+                              "cursor-pointer bg-secondary/55 font-normal text-foreground hover:bg-secondary active:scale-[0.985]",
+                            showCorrect &&
+                              "bg-success-subtle font-medium text-success shadow-xs",
+                            showWrong &&
+                              "bg-destructive-subtle font-medium text-destructive",
+                            showDimmed &&
+                              "bg-secondary/35 text-muted-foreground/75"
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors",
+                              !session.revealed &&
+                                "bg-card text-foreground shadow-xs group-hover:bg-primary group-hover:text-primary-foreground",
+                              showCorrect && "bg-success text-success-subtle",
+                              showWrong &&
+                                "bg-destructive text-destructive-subtle",
+                              showDimmed && "bg-card/70 text-muted-foreground"
+                            )}
+                          >
+                            {opt.optionKey}
+                          </span>
+                          <span className="study-copy flex-1 leading-snug">
+                            {opt.label}
+                          </span>
+                          {showCorrect && (
+                            <CheckCircle2 className="size-5 shrink-0 text-success" />
+                          )}
+                          {showWrong && (
+                            <XCircle className="size-5 shrink-0 text-destructive" />
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {!session.revealed ? (
+                    <Button
+                      type="button"
+                      size="lg"
+                      onClick={handleReveal}
+                      aria-label="Reveal Answer & Explanation"
+                      className="h-12 w-full gap-2.5 rounded-full bg-primary text-[15px] font-medium text-primary-foreground shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md"
+                    >
+                      <Eye className="size-4.5" />
+                      <span>Reveal Answer</span>
+                      <span className="hidden rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] font-medium sm:inline-flex">
+                        Space
+                      </span>
+                    </Button>
+                  ) : (
+                    <div className="flex flex-col gap-5 animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
+                      <div className="flex flex-col gap-2.5 rounded-2xl bg-secondary/55 p-5 sm:p-6">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-[15px] font-semibold text-foreground sm:text-base">
+                            <CheckCircle2 className="size-4.5 shrink-0 text-success" />
+                            <span className="study-copy">
+                              {correct?.optionKey} — {correct?.label}
+                            </span>
+                          </div>
+                          {session.selectedKey !== null && (
+                            <span
+                              className={cn(
+                                "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                                isPickedCorrect
+                                  ? "bg-success-subtle text-success"
+                                  : "bg-destructive-subtle text-destructive"
+                              )}
+                            >
+                              {isPickedCorrect ? "Correct" : "Missed"}
+                            </span>
+                          )}
+                        </div>
+                        {hasExplanation && (
+                          <SafeRichText
+                            as="p"
+                            className="study-copy text-[15px] leading-relaxed text-muted-foreground sm:text-base"
+                            content={current.question.explanation}
+                          />
+                        )}
+                      </div>
+
+                      {submitError && (
+                        <p
+                          role="alert"
+                          className="rounded-2xl bg-destructive-subtle/80 px-4 py-3 text-sm font-medium text-destructive"
+                        >
+                          {submitError}
+                        </p>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+                        {RATING_OPTIONS.map((btn) => {
+                          const interval =
+                            btn.rating === 1
+                              ? "Again soon"
+                              : current.intervalPreviews[btn.rating]
+                          return (
+                            <button
+                              key={btn.rating}
+                              type="button"
+                              disabled={submitting}
+                              aria-label={`[${btn.rating}] ${btn.label} (${interval})`}
+                              onClick={() => rateCard(btn.rating)}
+                              className={cn(
+                                "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-3 py-3.5 text-sm font-semibold shadow-xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] disabled:opacity-60",
+                                btn.className
+                              )}
+                            >
+                              <span className="inline-flex items-center gap-1.5">
+                                <span>{btn.label}</span>
+                                <span className="hidden h-4.5 min-w-4.5 items-center justify-center rounded-md bg-current/12 px-1 text-[11px] font-medium tabular-nums sm:inline-flex">
+                                  {btn.rating}
+                                </span>
+                              </span>
+                              <span className="text-xs font-medium opacity-80 tabular-nums">
+                                {interval}
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </article>
+              )
+            })()
+          )}
+        </div>
       )}
+
+      <DeckFormDialog
+        open={deckDialogOpen}
+        onOpenChange={(open) => {
+          setDeckDialogOpen(open)
+          if (!open) setEditingDeck(null)
+        }}
+        editingDeck={editingDeck}
+        onSaved={(deck) => {
+          if (!editingDeck) {
+            setActiveDeckId(deck.id)
+          }
+        }}
+      />
     </div>
   )
 }

@@ -148,6 +148,7 @@ async function handleGetReviews(request: NextRequest) {
 
   const mode = parseMode(request.nextUrl.searchParams.get("mode"))
   const rawCategory = request.nextUrl.searchParams.get("category")
+  const subjectId = (request.nextUrl.searchParams.get("subjectId") ?? "").trim()
   const catUpper = (rawCategory ?? "").trim().toUpperCase()
   const hasCategoryFilter = Boolean(catUpper && catUpper !== "ALL")
 
@@ -334,6 +335,9 @@ async function handleGetReviews(request: NextRequest) {
   const baseQuestionWhere: Prisma.QuestionWhereInput = {
     status: "PUBLISHED",
     deletedAt: null,
+    ...(subjectId && subjectId !== "ALL"
+      ? { topic: { subjectId, deletedAt: null } }
+      : {}),
     ...(lockedQuestionIds.length > 0
       ? { id: { notIn: lockedQuestionIds } }
       : {}),

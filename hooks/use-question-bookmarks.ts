@@ -76,6 +76,9 @@ export function useQuestionBookmarks(options?: { enabled?: boolean }) {
         queryKey: ["reviews", "deck"],
         refetchType: "inactive",
       })
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.favorites.all,
+      })
       toast.success(
         data.isBookmarked
           ? "Saved to Favorites for later review"

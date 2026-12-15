@@ -16,6 +16,7 @@ import { PaginationBar } from "@/components/ui/pagination-bar"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
+import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
@@ -376,6 +377,7 @@ export function QuestionBankClient({
                       )}
                     </div>
                     <div className="flex items-center gap-1.5">
+                      <AddToDeckButton questionId={q.id} />
                       <FavoriteQuestionButton
                         saved={isBookmarked(q.id)}
                         onToggle={() => toggleBookmark(q.id)}

@@ -361,36 +361,41 @@ describe("Platform Interactive UI Views", () => {
 
   it("FsrsDeckClient reveals answer, submits Good rating, and reaches completion state", async () => {
     const user = userEvent.setup()
-    vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        jsonRes({
-          dueCount: 1,
-          cards: [
-            {
-              question: {
-                id: "q1",
-                statement: "What does ACID D stand for?",
-                explanation: "Durability guarantees crash persistence.",
-                difficulty: 2,
-                examSourceNames: ["46th BCS ICT"],
-                options: [
-                  { optionKey: "A", label: "Durability", isCorrect: true, order: 1 },
-                  { optionKey: "B", label: "Density", isCorrect: false, order: 2 },
-                ],
-              },
-              intervalPreviews: {
-                1: "10 min",
-                2: "1 day",
-                3: "3 days",
-                4: "5 days",
-              },
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.includes("/api/v1/curriculum")) {
+        return jsonRes({ subjects: [], topics: [] })
+      }
+      if (url.includes("/api/v1/reviews") && init?.method === "POST") {
+        return jsonRes({ deduplicated: false }, 201)
+      }
+      return jsonRes({
+        dueCount: 1,
+        cards: [
+          {
+            question: {
+              id: "q1",
+              statement: "What does ACID D stand for?",
+              explanation: "Durability guarantees crash persistence.",
+              difficulty: 2,
+              examSourceNames: ["46th BCS ICT"],
+              options: [
+                { optionKey: "A", label: "Durability", isCorrect: true, order: 1 },
+                { optionKey: "B", label: "Density", isCorrect: false, order: 2 },
+              ],
             },
-          ],
-        })
-      )
-      .mockResolvedValueOnce(jsonRes({ deduplicated: false }, 201))
+            intervalPreviews: {
+              1: "10 min",
+              2: "1 day",
+              3: "3 days",
+              4: "5 days",
+            },
+          },
+        ],
+      })
+    })
 
-    renderWithQuery(<FsrsDeckClient />)
+    renderWithQuery(<FsrsDeckClient initialView="review" />)
 
     expect(
       await screen.findByText("What does ACID D stand for?")

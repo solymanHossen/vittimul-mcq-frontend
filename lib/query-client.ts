@@ -48,9 +48,25 @@ export const queryKeys = {
   },
   reviews: {
     all: ["reviews"] as const,
-    deck: (params: { category?: string; mode?: string }) =>
+    deck: (params: { category?: string; mode?: string; subjectId?: string }) =>
       ["reviews", "deck", params] as const,
     bookmarks: ["reviews", "bookmarks"] as const,
+  },
+  decks: {
+    all: ["decks"] as const,
+    list: (category?: string) => ["decks", "list", category || "ALL"] as const,
+    detail: (deckId: string, params?: { view?: string; q?: string }) =>
+      ["decks", "detail", deckId, params ?? {}] as const,
+    memberships: ["decks", "memberships"] as const,
+  },
+  favorites: {
+    all: ["favorites"] as const,
+    list: (params: {
+      category?: string
+      q?: string
+      page?: number
+      pageSize?: number
+    }) => ["favorites", "list", params] as const,
   },
   curriculum: {
     all: ["curriculum"] as const,

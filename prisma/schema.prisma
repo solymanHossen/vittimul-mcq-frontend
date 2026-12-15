@@ -196,6 +196,8 @@ model User {
   paymentOrders        PaymentOrder[]          @relation("UserPaymentOrders")
   reviewedPayments     PaymentOrder[]          @relation("PaymentReviewer")
   createdCoupons       PromoCoupon[]           @relation("CouponCreator")
+  studyDecks           StudyDeck[]
+  studyDeckCards       StudyDeckCard[]
   categoryRef          ExamCategory?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@unique([email, activeMarker])
@@ -413,6 +415,7 @@ model Question {
   examSources       QuestionExamSource[]
   examQuestions     ExamQuestion[]
   userProgress      UserQuestionProgress[]
+  deckCards         StudyDeckCard[]
   reviewEvents      ReviewEvent[]
   mnemonics         QuestionMnemonic[]
   reports           QuestionReport[]
@@ -869,6 +872,7 @@ model ExamCategory {
   updatedAt   DateTime             @updatedAt
   folders     QuestionBankFolder[]
   exams       Exam[]
+  studyDecks  StudyDeck[]
   users       User[]
 
   @@index([isActive, deletedAt, order])
@@ -1239,4 +1243,54 @@ model PaymentWebhookEvent {
   @@index([provider, createdAt(sort: Desc)])
   @@index([orderId])
   @@map("payment_webhook_events")
+}
+
+model StudyDeck {
+  id          String          @id @default(cuid()) @db.VarChar(30)
+  userId      String          @db.VarChar(30)
+  categoryId  String?         @db.VarChar(30)
+  name        String          @db.VarChar(120)
+  description String?         @db.VarChar(300)
+  accentColor String          @default("#4736e6") @db.VarChar(16)
+  iconKey     String          @default("layers") @db.VarChar(40)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    ExamCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  cards       StudyDeckCard[]
+
+  @@unique([userId, name])
+  @@index([userId, updatedAt(sort: Desc)])
+  @@index([userId, categoryId])
+  @@map("study_decks")
+}
+
+model StudyDeckCard {
+  id               String     @id @default(cuid()) @db.VarChar(30)
+  deckId           String     @db.VarChar(30)
+  userId           String     @db.VarChar(30)
+  questionId       String?    @db.VarChar(30)
+  front            String?    @db.Text
+  back             String?    @db.Text
+  note             String?    @db.Text
+  schedulerVersion String     @default("fsrs-v1") @db.VarChar(32)
+  repetitions      Int        @default(0) @db.SmallInt
+  intervalDays     Int        @default(0) @db.SmallInt
+  easeFactor       Float      @default(2.5)
+  stability        Float      @default(0.4)
+  difficulty       Float      @default(5.0)
+  mistakeCount     Int        @default(0) @db.SmallInt
+  nextReviewAt     DateTime   @default(now())
+  lastReviewedAt   DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  deck             StudyDeck  @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question         Question?  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([deckId, questionId])
+  @@index([deckId, nextReviewAt])
+  @@index([userId, nextReviewAt])
+  @@index([userId, questionId])
+  @@map("study_deck_cards")
 }
