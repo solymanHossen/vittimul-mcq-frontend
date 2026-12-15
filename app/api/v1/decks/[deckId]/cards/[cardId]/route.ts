@@ -1,6 +1,12 @@
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { prisma } from "@/lib/server/prisma"
+import { isMemoryTestMode } from "@/lib/server/hub-db"
+import { getActiveExamLockState } from "@/lib/server/review-helpers"
+import {
+  deleteMemoryDeckCard,
+  updateMemoryDeckCard,
+} from "@/lib/server/deck-memory-store"
 import { updateStudyDeckCardSchema } from "@/lib/validators/platform"
 import {
   FSRS_SCHEDULER_VERSION,
@@ -29,6 +35,14 @@ async function handleUpdateDeckCard(
   const { deckId, cardId } = await context.params
   const body = await parseValidatedBody(request, updateStudyDeckCardSchema)
   if (!body.ok) return body.response
+
+  if (isMemoryTestMode()) {
+    const res = updateMemoryDeckCard(auth.user.id, deckId, cardId, body.data)
+    if (!res.ok) {
+      return apiError(res.message, res.status, res.code)
+    }
+    return apiSuccess(res.data, res.message)
+  }
 
   const card = await prisma.studyDeckCard.findFirst({
     where: { id: cardId, deckId, userId: auth.user.id },
@@ -77,6 +91,19 @@ async function handleUpdateDeckCard(
   // 2. Submit FSRS review rating (1..4)
   if (body.data.rating) {
     const now = Date.now()
+    if (card.questionId) {
+      const { hasActiveRankedOrLive } = await getActiveExamLockState(
+        auth.user.id,
+        now
+      )
+      if (hasActiveRankedOrLive) {
+        return apiError(
+          "MCQ review ratings are paused while a live exam is in progress.",
+          403,
+          "LIVE_EXAM_IN_PROGRESS"
+        )
+      }
+    }
     const current: UserQuestionProgress = {
       questionId: card.questionId ?? card.id,
       schedulerVersion: card.schedulerVersion || FSRS_SCHEDULER_VERSION,
@@ -205,6 +232,13 @@ async function handleDeleteDeckCard(
   }
 
   const { deckId, cardId } = await context.params
+  if (isMemoryTestMode()) {
+    const deleted = deleteMemoryDeckCard(auth.user.id, deckId, cardId)
+    if (!deleted) {
+      return apiError("Card not found.", 404, "CARD_NOT_FOUND")
+    }
+    return apiSuccess({ deletedId: cardId }, "Card removed from deck.")
+  }
   const existing = await prisma.studyDeckCard.findFirst({
     where: { id: cardId, deckId, userId: auth.user.id },
     select: { id: true },

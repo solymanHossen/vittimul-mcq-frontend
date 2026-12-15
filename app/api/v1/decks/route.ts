@@ -6,6 +6,11 @@ import { createStudyDeckSchema } from "@/lib/validators/platform"
 import { normalizeHexColor, DEFAULT_BRAND_COLOR } from "@/lib/brand-colors"
 import { normalizeBrandIcon } from "@/lib/category-icons"
 import { classifyDeckCardState } from "@/lib/server/review-helpers"
+import {
+  createMemoryDeck,
+  getMemoryDeckMemberships,
+  listMemoryDecks,
+} from "@/lib/server/deck-memory-store"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
@@ -28,11 +33,15 @@ async function handleGetDecks(request: NextRequest) {
   if (isMemoryTestMode()) {
     if (membershipsOnly) {
       return apiSuccess(
-        { decks: [], memberships: {} },
+        getMemoryDeckMemberships(auth.user.id),
         "Deck memberships retrieved."
       )
     }
-    return apiSuccess({ decks: [] }, "Study decks retrieved.")
+    const rawCat = request.nextUrl.searchParams.get("category") ?? undefined
+    return apiSuccess(
+      { decks: listMemoryDecks(auth.user.id, rawCat) },
+      "Study decks retrieved."
+    )
   }
 
   if (membershipsOnly) {
@@ -155,11 +164,11 @@ async function handleCreateDeck(request: NextRequest) {
   if (!body.ok) return body.response
 
   if (isMemoryTestMode()) {
-    return apiError(
-      "Study decks require a database connection.",
-      503,
-      "DB_REQUIRED"
-    )
+    const created = createMemoryDeck(auth.user.id, body.data)
+    if (!created.ok) {
+      return apiError(created.message, created.status, created.code)
+    }
+    return apiSuccess({ deck: created.deck }, "Deck created.", 201)
   }
 
   const { name, description, categoryId, accentColor, iconKey } = body.data
@@ -182,7 +191,14 @@ async function handleCreateDeck(request: NextRequest) {
       where: { id: categoryId, deletedAt: null },
       select: { id: true },
     })
-    if (cat) resolvedCategoryId = cat.id
+    if (!cat) {
+      return apiError(
+        "Selected category does not exist.",
+        400,
+        "INVALID_CATEGORY"
+      )
+    }
+    resolvedCategoryId = cat.id
   }
 
   const created = await prisma.studyDeck.create({

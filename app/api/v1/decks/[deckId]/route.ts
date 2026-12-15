@@ -1,6 +1,12 @@
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { prisma } from "@/lib/server/prisma"
+import { isMemoryTestMode } from "@/lib/server/hub-db"
+import {
+  deleteMemoryDeck,
+  getMemoryDeckDetail,
+  updateMemoryDeck,
+} from "@/lib/server/deck-memory-store"
 import { updateStudyDeckSchema } from "@/lib/validators/platform"
 import { normalizeHexColor, DEFAULT_BRAND_COLOR } from "@/lib/brand-colors"
 import { normalizeBrandIcon } from "@/lib/category-icons"
@@ -41,6 +47,18 @@ async function handleGetDeckDetail(
     request.nextUrl.searchParams.get("all") === "1"
   const nowMs = Date.now()
 
+  if (isMemoryTestMode()) {
+    const res = getMemoryDeckDetail(auth.user.id, deckId, {
+      view,
+      q: q || undefined,
+      includeAllStudy,
+    })
+    if (!res.ok) {
+      return apiError(res.message, res.status, res.code)
+    }
+    return apiSuccess({ deck: res.deck, cards: res.cards }, "Deck retrieved.")
+  }
+
   const { hasActiveRankedOrLive, lockedQuestionIds } =
     await getActiveExamLockState(auth.user.id, nowMs)
 
@@ -52,6 +70,24 @@ async function handleGetDeckDetail(
   })
   if (!deckRow) {
     return apiError("Deck not found.", 404, "DECK_NOT_FOUND")
+  }
+
+  if (hasActiveRankedOrLive) {
+    const hasMcqCard = await prisma.studyDeckCard.count({
+      where: {
+        deckId: deckRow.id,
+        userId: auth.user.id,
+        questionId: { not: null },
+      },
+      take: 1,
+    })
+    if (hasMcqCard > 0) {
+      return apiError(
+        "MCQ decks are paused while a live exam or friend challenge is in progress.",
+        403,
+        "LIVE_EXAM_IN_PROGRESS"
+      )
+    }
   }
 
   const rawCards = await prisma.studyDeckCard.findMany({
@@ -243,6 +279,14 @@ async function handleUpdateDeck(request: NextRequest, context: RouteContext) {
   const body = await parseValidatedBody(request, updateStudyDeckSchema)
   if (!body.ok) return body.response
 
+  if (isMemoryTestMode()) {
+    const res = updateMemoryDeck(auth.user.id, deckId, body.data)
+    if (!res.ok) {
+      return apiError(res.message, res.status, res.code)
+    }
+    return apiSuccess({ deck: res.deck }, "Deck updated.")
+  }
+
   const existing = await prisma.studyDeck.findFirst({
     where: { id: deckId, userId: auth.user.id },
     select: { id: true, name: true },
@@ -261,6 +305,20 @@ async function handleUpdateDeck(request: NextRequest, context: RouteContext) {
         "You already have a deck with this name.",
         409,
         "DECK_NAME_EXISTS"
+      )
+    }
+  }
+
+  if (body.data.categoryId) {
+    const cat = await prisma.examCategory.findFirst({
+      where: { id: body.data.categoryId, deletedAt: null },
+      select: { id: true },
+    })
+    if (!cat) {
+      return apiError(
+        "Selected category does not exist.",
+        400,
+        "INVALID_CATEGORY"
       )
     }
   }
@@ -299,6 +357,13 @@ async function handleDeleteDeck(request: NextRequest, context: RouteContext) {
   }
 
   const { deckId } = await context.params
+  if (isMemoryTestMode()) {
+    const deleted = deleteMemoryDeck(auth.user.id, deckId)
+    if (!deleted) {
+      return apiError("Deck not found.", 404, "DECK_NOT_FOUND")
+    }
+    return apiSuccess({ deletedId: deckId }, "Deck deleted.")
+  }
   const existing = await prisma.studyDeck.findFirst({
     where: { id: deckId, userId: auth.user.id },
     select: { id: true },

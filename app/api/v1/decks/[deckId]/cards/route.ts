@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { prisma } from "@/lib/server/prisma"
+import { isMemoryTestMode } from "@/lib/server/hub-db"
+import { addMemoryDeckCard } from "@/lib/server/deck-memory-store"
 import { addStudyDeckCardSchema } from "@/lib/validators/platform"
 import { buildCategoryQuestionWhere } from "@/lib/server/review-helpers"
 import { FSRS_SCHEDULER_VERSION } from "@/lib/engine/fsrs"
@@ -27,6 +29,14 @@ async function handleAddDeckCards(
   const { deckId } = await context.params
   const body = await parseValidatedBody(request, addStudyDeckCardSchema)
   if (!body.ok) return body.response
+
+  if (isMemoryTestMode()) {
+    const res = addMemoryDeckCard(auth.user.id, deckId, body.data)
+    if (!res.ok) {
+      return apiError(res.message, res.status, res.code)
+    }
+    return apiSuccess(res.data, res.message, res.status)
+  }
 
   const deck = await prisma.studyDeck.findFirst({
     where: { id: deckId, userId: auth.user.id },
@@ -104,6 +114,28 @@ async function handleAddDeckCards(
 
   // IMPORT mode: bulk import up to `limit` questions by Subject / Chapter / Category / Mistakes / Favorites
   const categoryWhere = buildCategoryQuestionWhere(payload.categoryId)
+  const andConditions: Prisma.QuestionWhereInput[] = [
+    ...(categoryWhere ? [categoryWhere] : []),
+    ...(payload.onlyFavorites
+      ? [
+          {
+            userProgress: {
+              some: { userId: auth.user.id, isBookmarked: true },
+            },
+          },
+        ]
+      : []),
+    ...(payload.onlyMistakes
+      ? [
+          {
+            userProgress: {
+              some: { userId: auth.user.id, mistakeCount: { gt: 0 } },
+            },
+          },
+        ]
+      : []),
+  ]
+
   const whereClause: Prisma.QuestionWhereInput = {
     status: "PUBLISHED",
     deletedAt: null,
@@ -111,21 +143,7 @@ async function handleAddDeckCards(
     ...(payload.subjectId
       ? { topic: { subjectId: payload.subjectId, deletedAt: null } }
       : {}),
-    ...(categoryWhere ? { AND: [categoryWhere] } : {}),
-    ...(payload.onlyFavorites
-      ? {
-          userProgress: {
-            some: { userId: auth.user.id, isBookmarked: true },
-          },
-        }
-      : {}),
-    ...(payload.onlyMistakes
-      ? {
-          userProgress: {
-            some: { userId: auth.user.id, mistakeCount: { gt: 0 } },
-          },
-        }
-      : {}),
+    ...(andConditions.length > 0 ? { AND: andConditions } : {}),
     // Exclude questions already in this deck
     deckCards: {
       none: { deckId: deck.id, userId: auth.user.id },

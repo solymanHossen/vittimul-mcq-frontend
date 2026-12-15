@@ -10,6 +10,10 @@ import {
   buildCategoryQuestionWhere,
   getActiveExamLockState,
 } from "@/lib/server/review-helpers"
+import {
+  getMemoryDeckIdsByQuestion,
+  hasMemoryActiveRankedExam,
+} from "@/lib/server/deck-memory-store"
 import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
@@ -34,15 +38,42 @@ async function handleGetFavorites(request: NextRequest) {
   )
 
   if (isMemoryTestMode()) {
+    const { hasActiveRankedOrLive, lockedQuestionIds } =
+      hasMemoryActiveRankedExam(auth.user.id, now)
+    if (hasActiveRankedOrLive) {
+      return apiError(
+        "Saved answers are paused while a live exam or friend challenge is in progress.",
+        403,
+        "LIVE_EXAM_IN_PROGRESS"
+      )
+    }
+
     const state = getPlatformState()
     const progressMap = getUserProgressMap(auth.user.id)
     const topicById = new Map(state.topics.map((t) => [t.id, t]))
     const subjectById = new Map(state.subjects.map((s) => [s.id, s]))
+    const deckIdsByQ = getMemoryDeckIdsByQuestion(auth.user.id)
     const lower = q.toLowerCase()
+    const catUpper = (rawCategory ?? "").trim().toUpperCase()
+    const hasCat = Boolean(catUpper && catUpper !== "ALL")
+    const categoryQIds = hasCat
+      ? new Set(
+          state.exams
+            .filter(
+              (e) =>
+                e.targetTrack.toUpperCase() === catUpper ||
+                e.categoryId === rawCategory
+            )
+            .flatMap((e) => e.questionIds)
+        )
+      : null
 
     const matched: FavoriteQuestionItem[] = state.questions
       .filter((item) => {
-        if (item.status !== "PUBLISHED") return false
+        if (item.status !== "PUBLISHED" || lockedQuestionIds.has(item.id)) {
+          return false
+        }
+        if (categoryQIds && !categoryQIds.has(item.id)) return false
         const p = progressMap[item.id]
         if (!p?.isBookmarked) return false
         if (lower && !item.statement.toLowerCase().includes(lower)) return false
@@ -66,9 +97,13 @@ async function handleGetFavorites(request: NextRequest) {
           mistakeCount: p.mistakeCount,
           repetitions: p.repetitions,
           intervalDays: p.intervalDays,
-          isDue: p.nextReviewAtMs <= now,
+          isDue:
+            (p.lastReviewedAtMs !== null ||
+              p.repetitions > 0 ||
+              p.mistakeCount > 0) &&
+            p.nextReviewAtMs <= now,
           savedAt: new Date(p.lastReviewedAtMs ?? now).toISOString(),
-          deckIds: [],
+          deckIds: deckIdsByQ.get(item.id) ?? [],
         }
       })
 

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/server/prisma"
 import { invalidateCacheByPrefix } from "@/lib/server/cache"
 import { isMemoryTestMode } from "@/lib/server/hub-db"
+import { db } from "@/lib/server/db"
 import { getHubState } from "@/lib/server/hub-store"
 import { getPlatformState } from "@/lib/server/platform-store"
 import {
@@ -1812,7 +1813,28 @@ export const adminDb = {
       id: string,
       input: { role?: UserRole; isActive?: boolean }
     ): Promise<AdminUserSummary | null> {
-      if (isMemoryTestMode()) return null
+      if (isMemoryTestMode()) {
+        const updatedMem = await db.users.update(id, {
+          ...(input.role !== undefined ? { role: input.role } : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        })
+        if (!updatedMem) return null
+        return {
+          id: updatedMem.id,
+          name: updatedMem.name,
+          email: updatedMem.email,
+          phone: updatedMem.phone ?? null,
+          role: updatedMem.role,
+          isActive: updatedMem.isActive,
+          targetTrack: "GENERAL",
+          categoryId: null,
+          categoryName: null,
+          contributorPoints: 0,
+          streakDays: 0,
+          attemptCount: 0,
+          createdAtMs: Date.parse(updatedMem.createdAt) || Date.now(),
+        }
+      }
 
       const existing = await prisma.user.findFirst({
         where: { id, deletedAt: null },
