@@ -43,9 +43,9 @@ describe("Navbar", () => {
 
     expect(html).toContain('aria-label="Toggle theme"')
     expect(html).toContain('href="/login"')
-    expect(html).toContain("লগইন")
+    expect(html).toContain("Sign In")
     expect(html).toContain('href="/register"')
-    expect(html).toContain("শুরু করুন")
+    expect(html).toContain("Get Started")
   })
 
   it("renders dashboard link and sign-out button when authenticated", () => {
@@ -62,7 +62,7 @@ describe("Navbar", () => {
     expect(
       screen.getByRole("button", { name: "Toggle theme" })
     ).toBeInTheDocument()
-    expect(screen.getAllByRole("link", { name: /আমার পড়াশোনা/ })).not.toHaveLength(
+    expect(screen.getAllByRole("link", { name: /Dashboard/ })).not.toHaveLength(
       0
     )
     expect(

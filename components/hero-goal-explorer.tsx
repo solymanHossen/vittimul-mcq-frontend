@@ -3,10 +3,10 @@
 import Link from "next/link"
 import {
   ArrowRight,
+  BookOpen,
   BriefcaseBusiness,
   CirclePlay,
   GraduationCap,
-  BookOpen,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -43,41 +43,58 @@ const GOALS = [
 
 export function HeroGoalExplorer() {
   return (
-    <div className="mt-7 max-w-lg">
-      <p id="hero-goal-label" className="mb-3 text-sm font-medium">
+    <div className="mt-7 max-w-lg rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.06] p-5 shadow-sm sm:p-6">
+      <p
+        id="hero-goal-label"
+        className="mb-3 text-xs font-medium text-muted-foreground sm:text-sm"
+      >
         আজ কোন পথে এগোতে চান?
       </p>
-      <Tabs defaultValue="career" className="gap-4">
+
+      <Tabs defaultValue="career" className="gap-3.5">
         <TabsList
           aria-labelledby="hero-goal-label"
-          className="grid w-full grid-cols-3"
+          className="grid w-full grid-cols-3 rounded-full bg-secondary/75 p-1"
         >
           {GOALS.map(({ value, label, icon: Icon }) => (
             <TabsTrigger
               key={value}
               value={value}
-              className="min-h-11 min-w-0 gap-2 px-2"
+              className="min-h-10 min-w-0 gap-1.5 rounded-full px-2 text-xs font-medium sm:text-sm"
             >
-              <Icon className="hidden min-[420px]:block" aria-hidden="true" />
-              {label}
+              <Icon
+                className="hidden size-3.5 shrink-0 min-[420px]:block"
+                aria-hidden="true"
+              />
+              <span className="truncate">{label}</span>
             </TabsTrigger>
           ))}
         </TabsList>
+
         {GOALS.map(({ value, description, href, action }) => (
-          <TabsContent key={value} value={value} className="m-0">
-            <p className="min-h-18 text-sm leading-loose text-muted-foreground sm:min-h-14 md:min-h-20 lg:min-h-14">
+          <TabsContent key={value} value={value} className="m-0 pt-0.5">
+            <p className="min-h-12 text-sm leading-relaxed text-muted-foreground">
               {description}
             </p>
-            <div className="mt-4 flex flex-col gap-2 min-[480px]:flex-row md:flex-col xl:flex-row">
-              <Button asChild size="lg" className="h-14 px-6">
+            <div className="mt-4 flex flex-col gap-2.5 min-[440px]:flex-row min-[440px]:items-center">
+              <Button
+                asChild
+                size="lg"
+                className="h-11 rounded-full border-0 bg-linear-to-br from-primary to-primary/85 px-6 text-sm font-medium text-primary-foreground shadow-xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
+              >
                 <Link href={href}>
                   {action}
-                  <ArrowRight data-icon="inline-end" />
+                  <ArrowRight className="size-4" data-icon="inline-end" />
                 </Link>
               </Button>
-              <Button asChild variant="ghost" size="lg" className="h-14 px-4">
+              <Button
+                asChild
+                variant="ghost"
+                size="lg"
+                className="h-11 rounded-full bg-secondary/75 px-5 text-sm font-medium text-foreground transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:bg-primary/[0.1] hover:text-primary active:scale-[0.98]"
+              >
                 <Link href="#live-demo">
-                  <CirclePlay data-icon="inline-start" />
+                  <CirclePlay className="size-4" data-icon="inline-start" />
                   নমুনা MCQ দেখুন
                 </Link>
               </Button>
