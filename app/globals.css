@@ -87,6 +87,16 @@
   }
 }
 
+@keyframes hero-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
 /* One semantic color system for the public site, learning workspace and admin.
    Change these values to retheme the entire product, including portaled UI. */
 :root {
@@ -237,6 +247,23 @@
   letter-spacing: normal;
   overflow-wrap: anywhere;
   text-wrap: pretty;
+}
+
+@utility animate-hero-float {
+  animation: hero-float 6s ease-in-out infinite;
+}
+
+@utility hero-dot-grid {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--primary) 16%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 24px 24px;
+  mask-image: radial-gradient(
+    ellipse 78% 72% at 50% 40%,
+    black 15%,
+    transparent 78%
+  );
 }
 
 @layer base {
