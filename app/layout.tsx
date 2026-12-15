@@ -8,6 +8,8 @@ const fontSans = Google_Sans({
   subsets: ["latin", "bengali"],
   variable: "--font-google-sans",
   display: "swap",
+  adjustFontFallback: false,
+  fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
 })
 
 const fontMono = Geist_Mono({
