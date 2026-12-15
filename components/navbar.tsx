@@ -32,7 +32,7 @@ interface NavLink {
 
 const NAV_LINKS: NavLink[] = [
   { label: "Home", href: "/" },
-  { label: "Study", href: "/study-materials" },
+  { label: "Courses", href: "/study-materials" },
   { label: "Exams", href: "/exams" },
   { label: "Practice", href: "/quick-practice" },
   { label: "Premium", href: "/pricing" },

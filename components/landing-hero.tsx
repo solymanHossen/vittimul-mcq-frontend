@@ -7,9 +7,47 @@ import {
   GraduationCap,
   Layers,
   Play,
-  Sparkles,
 } from "lucide-react"
 import studentsLearning from "@/public/images/students-learning-premium.webp"
+
+function SpeechMicIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 28 28"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect
+        x="6.5"
+        y="4.5"
+        width="6.5"
+        height="11.5"
+        rx="3.25"
+        stroke="currentColor"
+        strokeWidth="2.1"
+      />
+      <path
+        d="M3.5 12.8C3.5 16.3 6.3 19 9.75 19C13.2 19 16 16.3 16 12.8"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+      />
+      <path
+        d="M9.75 19V23M6.75 23H12.75"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+      />
+      <path
+        d="M19 11.5V16.5M22 9V19M24.8 12.5V15.5"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
 
 const BLOB_NORM =
   "M 0.29,0.08 C 0.39,0.00 0.55,0.00 0.71,0.06 C 0.83,0.11 0.94,0.19 0.96,0.39 C 0.97,0.59 0.92,0.80 0.79,0.92 C 0.68,1.00 0.53,0.96 0.38,0.96 C 0.24,0.96 0.14,1.00 0.06,0.96 C 0.00,0.91 0.00,0.80 0.01,0.65 C 0.03,0.49 0.09,0.34 0.18,0.22 C 0.22,0.16 0.25,0.12 0.29,0.08 Z"
@@ -19,32 +57,46 @@ const BLOB_VB =
 
 const FEATURE_CARDS = [
   {
-    key: "study",
-    line1: "Study",
-    line2: "Materials",
+    key: "courses",
+    line1: "Online",
+    line2: "Courses",
+    subtitle: "Learn at your pace",
     href: "/study-materials",
-    icon: GraduationCap,
+    renderIcon: () => (
+      <GraduationCap className="size-7" strokeWidth={1.85} aria-hidden="true" />
+    ),
   },
   {
     key: "exams",
     line1: "Mock",
     line2: "Exams",
+    subtitle: "Practice to succeed",
     href: "/exams",
-    icon: ClipboardCheck,
+    renderIcon: () => (
+      <ClipboardCheck
+        className="size-7"
+        strokeWidth={1.85}
+        aria-hidden="true"
+      />
+    ),
   },
   {
     key: "review",
     line1: "Spaced",
     line2: "Review",
+    subtitle: "Remember for longer",
     href: "/practice",
-    icon: Layers,
+    renderIcon: () => (
+      <Layers className="size-7" strokeWidth={1.85} aria-hidden="true" />
+    ),
   },
   {
-    key: "ai",
-    line1: "AI",
-    line2: "Tutor",
+    key: "speech",
+    line1: "Speech",
+    line2: "Recognition",
+    subtitle: "Build speaking skills",
     href: "/ai-tutor",
-    icon: Sparkles,
+    renderIcon: () => <SpeechMicIcon className="size-7" />,
   },
 ] as const
 
@@ -249,7 +301,7 @@ export function LandingHero() {
                 className="my-0.5 w-[3.5px] shrink-0 rounded-full bg-linear-to-b from-[#1c68e2] to-[#0b57d0] dark:from-primary dark:to-primary/80"
               />
               <p className="text-[15px] leading-[1.68] font-normal text-[#334155] sm:text-[16px] lg:text-[15px] xl:text-[16.5px] dark:text-muted-foreground">
-                Study notes, mock exams, spaced review, and an AI tutor —
+                Courses, mock exams, spaced review and speech recognition —
                 everything you need to prepare with confidence.
               </p>
             </div>
@@ -375,23 +427,30 @@ export function LandingHero() {
         </div>
 
         {/* Bottom 4 floating white feature cards */}
-        <div className="mx-auto mt-8 grid max-w-[1160px] grid-cols-1 gap-4 sm:mt-10 sm:grid-cols-2 sm:gap-5 lg:mt-5 lg:grid-cols-4 xl:mt-7 xl:gap-6">
-          {FEATURE_CARDS.map(({ key, line1, line2, href, icon: Icon }) => (
-            <Link
-              key={key}
-              href={href}
-              className="group flex items-center gap-4 rounded-[22px] bg-linear-to-b from-[#ffffff] to-[#fbfdff] px-5 py-4 shadow-[0_14px_38px_rgba(11,87,208,0.08),0_3px_10px_rgba(15,23,42,0.04)] ring-1 ring-white transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-[0_20px_46px_rgba(11,87,208,0.14)] xl:px-6 xl:py-5 dark:from-card dark:to-card dark:shadow-[0_14px_38px_rgba(0,0,0,0.4)] dark:ring-border/35"
-            >
-              <span className="flex size-13 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-[#eaf3ff] to-[#d4e6ff] text-[#0057e7] shadow-[inset_0_1px_1px_rgba(255,255,255,0.95)] transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-105 xl:size-14 dark:from-primary/20 dark:to-primary/10 dark:text-primary dark:shadow-none">
-                <Icon className="size-6.5" strokeWidth={1.85} aria-hidden="true" />
-              </span>
-              <span className="text-[16px] leading-[1.26] font-bold tracking-[-0.015em] text-[#07142b] xl:text-[17.5px] dark:text-foreground">
-                {line1}
-                <br />
-                {line2}
-              </span>
-            </Link>
-          ))}
+        <div className="mx-auto mt-8 grid max-w-[1180px] grid-cols-1 gap-4 sm:mt-10 sm:grid-cols-2 sm:gap-5 lg:mt-5 lg:grid-cols-4 xl:mt-7 xl:gap-5.5">
+          {FEATURE_CARDS.map(
+            ({ key, line1, line2, subtitle, href, renderIcon }) => (
+              <Link
+                key={key}
+                href={href}
+                className="group flex items-center gap-4 rounded-[24px] bg-card px-5 py-5 shadow-[0_10px_30px_rgba(11,87,208,0.06),0_2px_8px_rgba(15,23,42,0.03)] ring-1 ring-[#e6eef9] transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(11,87,208,0.12)] xl:gap-4.5 xl:px-6 xl:py-5.5 dark:shadow-[0_14px_38px_rgba(0,0,0,0.4)] dark:ring-border/40"
+              >
+                <span className="flex size-14 shrink-0 items-center justify-center rounded-[18px] bg-linear-to-br from-[#e8f2ff] to-[#d6e7ff] text-[#0057e7] shadow-[inset_0_1px_1px_rgba(255,255,255,0.95)] transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-105 xl:size-15 dark:from-primary/20 dark:to-primary/10 dark:text-primary dark:shadow-none">
+                  {renderIcon()}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[17px] leading-[1.2] font-medium tracking-[-0.015em] text-[#0f1f3d] xl:text-[18.5px] dark:text-foreground">
+                    {line1}
+                    <br />
+                    {line2}
+                  </span>
+                  <span className="mt-2 block text-[12px] leading-snug font-normal text-[#64748b] xl:text-[12.5px] dark:text-muted-foreground">
+                    {subtitle}
+                  </span>
+                </span>
+              </Link>
+            )
+          )}
         </div>
       </div>
     </section>
