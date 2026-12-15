@@ -137,74 +137,36 @@ export default function HomePage() {
         <section
           id="categories"
           aria-labelledby="subjects-title"
-          className="relative isolate overflow-hidden bg-linear-to-b from-[#f2f8ff] via-[#f7fbff] to-[#eef5ff] py-14 sm:py-18 lg:py-20 dark:from-background dark:via-background dark:to-background"
+          className="relative isolate overflow-hidden bg-linear-to-b from-[#f2f8ff] via-[#f8fbff] to-[#f4f9ff] py-16 sm:py-20 lg:py-24 dark:from-background dark:via-background dark:to-background"
         >
-          {/* Soft top-right sweeping sky-blue wave */}
+          {/* Soft ambient sky-blue radial wash on the right */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 -z-10 h-[34rem] w-[38rem] rounded-full bg-radial from-[#deeeff]/55 via-[#eef6ff]/25 to-transparent blur-2xl dark:from-primary/10 dark:via-primary/4"
+          />
+          {/* Minimal bottom-right pastel corner wave */}
           <svg
             aria-hidden="true"
-            viewBox="0 0 680 280"
+            viewBox="0 0 420 140"
             fill="none"
             preserveAspectRatio="none"
-            className="pointer-events-none absolute top-0 right-0 -z-10 h-56 w-[48%] dark:opacity-15"
+            className="pointer-events-none absolute right-0 bottom-0 -z-10 h-28 w-[34%] sm:h-36 dark:opacity-12"
           >
             <path
-              d="M680 0H180C265 48 390 12 495 92C575 152 620 222 680 280V0Z"
-              fill="url(#cat-top-wave)"
+              d="M420 12C330 24 235 56 135 98C80 121 34 134 0 140H420V12Z"
+              fill="url(#cat-corner-wave)"
             />
             <defs>
               <linearGradient
-                id="cat-top-wave"
-                x1="220"
-                y1="20"
-                x2="680"
-                y2="240"
+                id="cat-corner-wave"
+                x1="40"
+                y1="140"
+                x2="420"
+                y2="20"
                 gradientUnits="userSpaceOnUse"
               >
-                <stop stopColor="#dcebff" stopOpacity="0.45" />
-                <stop offset="1" stopColor="#b9d9ff" stopOpacity="0.9" />
-              </linearGradient>
-            </defs>
-          </svg>
-          {/* Soft bottom undulating sky-blue waves */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 1440 160"
-            fill="none"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute right-0 bottom-0 left-0 -z-10 h-24 w-full sm:h-32 dark:opacity-18"
-          >
-            <path
-              d="M0 72C160 118 330 138 560 132C820 124 1090 138 1440 34V160H0V72Z"
-              fill="url(#cat-bot-wave-soft)"
-            />
-            <path
-              d="M0 98C190 142 390 148 640 140C920 132 1190 142 1440 82V160H0V98Z"
-              fill="url(#cat-bot-wave-mid)"
-            />
-            <defs>
-              <linearGradient
-                id="cat-bot-wave-soft"
-                x1="0"
-                y1="100"
-                x2="1440"
-                y2="100"
-                gradientUnits="userSpaceOnUse"
-              >
-                <stop stopColor="#c7e1ff" stopOpacity="0.78" />
-                <stop offset="0.5" stopColor="#e5f0ff" stopOpacity="0.55" />
-                <stop offset="1" stopColor="#a7d2fe" stopOpacity="0.88" />
-              </linearGradient>
-              <linearGradient
-                id="cat-bot-wave-mid"
-                x1="0"
-                y1="130"
-                x2="1440"
-                y2="130"
-                gradientUnits="userSpaceOnUse"
-              >
-                <stop stopColor="#b0d4ff" stopOpacity="0.8" />
-                <stop offset="0.5" stopColor="#d9e9ff" stopOpacity="0.65" />
-                <stop offset="1" stopColor="#8fc3fe" stopOpacity="0.9" />
+                <stop stopColor="#e4f1ff" stopOpacity="0.55" />
+                <stop offset="1" stopColor="#cde3ff" stopOpacity="0.85" />
               </linearGradient>
             </defs>
           </svg>
