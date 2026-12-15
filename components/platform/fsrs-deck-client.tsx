@@ -15,6 +15,7 @@ import { queryKeys } from "@/lib/query-client"
 import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
 import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
+import { useWorkspaceStore } from "@/stores/use-workspace-store"
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
@@ -52,7 +53,9 @@ import {
 } from "@/components/ui/dropdown-menu"
 import {
   ArrowRight,
+  BookOpen,
   CheckCircle2,
+  Clock,
   Eye,
   HelpCircle,
   Layers,
@@ -64,6 +67,7 @@ import {
   RotateCcw,
   Star,
   Trash2,
+  X,
   XCircle,
 } from "lucide-react"
 
@@ -116,6 +120,21 @@ interface SessionState {
 const EMPTY_CARDS: ReviewCard[] = []
 const EMPTY_DECKS: StudyDeckSummary[] = []
 const EMPTY_SUBJECTS: Subject[] = []
+
+const STARTER_DECK_NAMES = [
+  "Important Questions",
+  "English Grammar",
+  "Tricky Mistakes",
+  "Quick Formulas",
+] as const
+
+const MODE_DESCRIPTIONS: Record<ReviewDeckMode, string> = {
+  TODAY: "Overdue cards first, followed by a few fresh questions.",
+  DUE: "Questions scheduled for today so they stay fresh in memory.",
+  MISTAKES: "Questions you answered wrong in exams or practice.",
+  FAVORITES: "Questions you starred to revise again.",
+  NEW: "Brand-new questions you have not reviewed yet.",
+}
 
 const MODE_TABS: Array<{
   value: ReviewDeckMode
@@ -264,6 +283,9 @@ export function FsrsDeckClient({
   const { selectedCode, activeCategory, setSelectedCode } =
     useWorkspaceCategory()
   const { toggleBookmark } = useQuestionBookmarks({ enabled: false })
+  const hasHydrated = useWorkspaceStore((s) => s.hasHydrated)
+  const hideReviewGuide = useWorkspaceStore((s) => s.hideReviewGuide)
+  const dismissReviewGuide = useWorkspaceStore((s) => s.dismissReviewGuide)
 
   const [view, setView] = useState<"decks" | "review">(
     initialMode ? "review" : initialView
@@ -271,8 +293,11 @@ export function FsrsDeckClient({
   const [activeDeckId, setActiveDeckId] = useState<string | null>(
     initialDeckId ?? null
   )
+  const [activeDeckStartStudy, setActiveDeckStartStudy] = useState(false)
+  const [activeDeckStudyAll, setActiveDeckStudyAll] = useState(false)
   const [deckDialogOpen, setDeckDialogOpen] = useState(false)
   const [editingDeck, setEditingDeck] = useState<StudyDeckSummary | null>(null)
+  const [starterDeckName, setStarterDeckName] = useState("")
 
   const [mode, setMode] = useState<ReviewDeckMode>(initialMode ?? "TODAY")
   const [subjectId, setSubjectId] = useState<string>("ALL")
@@ -552,14 +577,30 @@ export function FsrsDeckClient({
     handleToggleFavorite,
   ])
 
+  const openDeck = (deckId: string, startStudy = false, studyAll = false) => {
+    setActiveDeckStartStudy(startStudy)
+    setActiveDeckStudyAll(studyAll)
+    setActiveDeckId(deckId)
+  }
+
   // Drill into a personal Anki Deck (browse cards / add / import / study)
   if (activeDeckId) {
     return (
       <AnkiDeckWorkspace
         deckId={activeDeckId}
         allDecks={decks}
-        onBack={() => setActiveDeckId(null)}
-        onDeleted={() => setActiveDeckId(null)}
+        initialStudying={activeDeckStartStudy}
+        initialStudyAll={activeDeckStudyAll}
+        onBack={() => {
+          setActiveDeckId(null)
+          setActiveDeckStartStudy(false)
+          setActiveDeckStudyAll(false)
+        }}
+        onDeleted={() => {
+          setActiveDeckId(null)
+          setActiveDeckStartStudy(false)
+          setActiveDeckStudyAll(false)
+        }}
       />
     )
   }
@@ -605,10 +646,11 @@ export function FsrsDeckClient({
       {/* Unified Header */}
       <header className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              Spaced Review
-            </h1>
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                Spaced Review
+              </h1>
 
             {activeCategory && (
               <span
@@ -681,6 +723,10 @@ export function FsrsDeckClient({
                 </div>
               </PopoverContent>
             </Popover>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Revise questions right before you forget them.
+            </p>
           </div>
 
           <div className="flex items-center gap-2">
@@ -766,59 +812,61 @@ export function FsrsDeckClient({
       {/* VIEW 1: ANKI MY DECKS HOME */}
       {view === "decks" ? (
         <div className="flex flex-col gap-6">
-          {/* Today's Smart Platform Queue Banner */}
-          <section className="flex flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.06] p-6 shadow-sm sm:flex-row sm:items-center sm:p-7">
-            <div className="flex flex-col gap-2">
-              <p className="text-xs font-semibold tracking-wide text-primary uppercase">
-                Daily Smart Queue
-              </p>
+          {/* Calm 3-Step First-Time Micro-Guide (dismissible) */}
+          {hasHydrated && !hideReviewGuide && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card/85 px-4 py-3 text-xs text-muted-foreground shadow-2xs sm:px-5">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+                <span className="inline-flex items-center gap-2">
+                  <span className="flex size-5 items-center justify-center rounded-full bg-primary/12 text-[11px] font-semibold text-primary">
+                    1
+                  </span>
+                  <span className="font-medium text-foreground">
+                    Test your memory
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="flex size-5 items-center justify-center rounded-full bg-primary/12 text-[11px] font-semibold text-primary">
+                    2
+                  </span>
+                  <span className="font-medium text-foreground">
+                    Rate how easy it felt
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="flex size-5 items-center justify-center rounded-full bg-primary/12 text-[11px] font-semibold text-primary">
+                    3
+                  </span>
+                  <span className="font-medium text-foreground">
+                    Returns before you forget
+                  </span>
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss guide"
+                onClick={dismissReviewGuide}
+                className="flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Hero Daily Action Banner */}
+          <section className="flex flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.065] p-6 shadow-sm sm:flex-row sm:items-center sm:p-7">
+            <div className="flex flex-col gap-1.5">
               <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
                 {counts.due > 0
-                  ? `${counts.due} card${counts.due === 1 ? "" : "s"} due for review`
-                  : "Ready for today's study session"}
+                  ? `${counts.due} card${counts.due === 1 ? "" : "s"} waiting for review today`
+                  : counts.mistakes > 0
+                    ? `All caught up — ${counts.mistakes} mistake${counts.mistakes === 1 ? "" : "s"} to practice`
+                    : "All caught up for today"}
               </h2>
-              <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-semibold tabular-nums">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("DUE")
-                    setView("review")
-                  }}
-                  className="cursor-pointer rounded-full bg-success-subtle/80 px-3 py-1 text-success hover:bg-success-subtle"
-                >
-                  {counts.due} Due
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("MISTAKES")
-                    setView("review")
-                  }}
-                  className="cursor-pointer rounded-full bg-destructive-subtle/80 px-3 py-1 text-destructive hover:bg-destructive-subtle"
-                >
-                  {counts.mistakes} Mistakes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("FAVORITES")
-                    setView("review")
-                  }}
-                  className="cursor-pointer rounded-full bg-warning-subtle/80 px-3 py-1 text-warning hover:bg-warning-subtle"
-                >
-                  {counts.favorites} Favorites
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("NEW")
-                    setView("review")
-                  }}
-                  className="cursor-pointer rounded-full bg-primary/12 px-3 py-1 text-primary hover:bg-primary/18"
-                >
-                  {counts.new} New
-                </button>
-              </div>
+              <p className="text-sm text-muted-foreground">
+                {counts.due > 0
+                  ? "Start your daily queue — missed questions repeat until you remember them."
+                  : "Review new questions or open one of your own Anki decks below."}
+              </p>
             </div>
 
             <Button
@@ -828,19 +876,116 @@ export function FsrsDeckClient({
                 setMode(counts.due > 0 ? "DUE" : "TODAY")
                 setView("review")
               }}
-              className="h-12 shrink-0 rounded-full px-6 text-[15px] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md"
+              className="h-12 shrink-0 rounded-full px-6 text-[15px] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
             >
-              Start Review
+              {counts.due > 0 ? "Start Today's Review" : "Practice New Cards"}
               <ArrowRight className="size-4" />
             </Button>
           </section>
 
+          {/* 4 Crystal-Clear Smart Study Tiles */}
+          <section
+            aria-label="Smart review sets"
+            className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
+          >
+            {(
+              [
+                {
+                  mode: "DUE" as const,
+                  title: "Due Today",
+                  hint: "Ready to revise now",
+                  count: counts.due,
+                  icon: Clock,
+                  iconClass: "bg-success-subtle text-success",
+                  countClass: "text-success",
+                },
+                {
+                  mode: "MISTAKES" as const,
+                  title: "Mistakes",
+                  hint: "Questions you missed",
+                  count: counts.mistakes,
+                  icon: RotateCcw,
+                  iconClass: "bg-destructive-subtle text-destructive",
+                  countClass: "text-destructive",
+                },
+                {
+                  mode: "FAVORITES" as const,
+                  title: "Favorites",
+                  hint: "Saved for later",
+                  count: counts.favorites,
+                  icon: Star,
+                  iconClass: "bg-warning-subtle text-warning",
+                  countClass: "text-warning",
+                },
+                {
+                  mode: "NEW" as const,
+                  title: "New Cards",
+                  hint: "Not practiced yet",
+                  count: counts.new,
+                  icon: BookOpen,
+                  iconClass: "bg-primary/12 text-primary",
+                  countClass: "text-primary",
+                },
+              ] as const
+            ).map((tile) => {
+              const Icon = tile.icon
+              return (
+                <button
+                  key={tile.mode}
+                  type="button"
+                  onClick={() => {
+                    setMode(tile.mode)
+                    setView("review")
+                  }}
+                  className="group flex cursor-pointer flex-col justify-between gap-4 rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.03] p-4 text-left shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg active:scale-[0.98] sm:p-5"
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span
+                      className={cn(
+                        "flex size-10 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105",
+                        tile.iconClass
+                      )}
+                    >
+                      <Icon
+                        className={cn(
+                          "size-4.5",
+                          tile.mode === "FAVORITES" && "fill-current"
+                        )}
+                      />
+                    </span>
+                    <span
+                      className={cn(
+                        "text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl",
+                        tile.countClass
+                      )}
+                    >
+                      {tile.count}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[15px] font-semibold tracking-tight text-foreground">
+                      {tile.title}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {tile.hint}
+                    </span>
+                  </div>
+                </button>
+              )
+            })}
+          </section>
+
           {/* Personal Decks Grid */}
           <section className="flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                Your Anki Decks
-              </h2>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                  Your Anki Decks
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Group your own flashcards and saved MCQs by subject or chapter.
+                </p>
+              </div>
               {activeCategory && decks.length === 0 && (
                 <button
                   type="button"
@@ -855,35 +1000,52 @@ export function FsrsDeckClient({
             {decksQuery.isPending && !decksQuery.data ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <Skeleton key={i} className="h-52 w-full rounded-3xl" />
+                  <Skeleton key={i} className="h-56 w-full rounded-3xl" />
                 ))}
               </div>
             ) : decks.length === 0 ? (
-              <div className="flex flex-col items-center gap-4 rounded-3xl bg-card p-10 text-center shadow-sm sm:p-12">
+              <div className="flex flex-col items-center gap-5 rounded-3xl bg-card p-8 text-center shadow-sm sm:p-11">
                 <span className="flex size-14 items-center justify-center rounded-2xl bg-primary/12 text-primary">
                   <Layers className="size-7" />
                 </span>
                 <div className="flex max-w-md flex-col gap-1.5">
                   <h3 className="text-xl font-semibold tracking-tight text-foreground">
-                    Create Your First Anki Deck
+                    Create Your First Deck
                   </h3>
                   <p className="text-sm leading-relaxed text-muted-foreground">
-                    Build custom subject or chapter decks, write your own
-                    flashcards, or import tricky MCQs straight from the question
-                    bank and exams.
+                    Make a folder for any topic you want to master — pick a
+                    quick name below or create your own.
                   </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {STARTER_DECK_NAMES.map((presetName) => (
+                    <button
+                      key={presetName}
+                      type="button"
+                      onClick={() => {
+                        setEditingDeck(null)
+                        setStarterDeckName(presetName)
+                        setDeckDialogOpen(true)
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-secondary/75 px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-primary/12 hover:text-primary"
+                    >
+                      <Plus className="size-3.5" />
+                      {presetName}
+                    </button>
+                  ))}
                 </div>
                 <Button
                   type="button"
                   size="lg"
                   onClick={() => {
                     setEditingDeck(null)
+                    setStarterDeckName("")
                     setDeckDialogOpen(true)
                   }}
                   className="h-11 rounded-full px-6"
                 >
                   <Plus className="size-4" />
-                  Create Deck
+                  Custom Deck
                 </Button>
               </div>
             ) : (
@@ -895,19 +1057,24 @@ export function FsrsDeckClient({
                   )
                   const ready =
                     deck.newCount + deck.learningCount + deck.dueCount
+                  const mastered = Math.max(0, deck.totalCards - ready)
+                  const masteryPct =
+                    deck.totalCards > 0
+                      ? Math.round((mastered / deck.totalCards) * 100)
+                      : 0
                   return (
                     <div
                       key={deck.id}
-                      onClick={() => setActiveDeckId(deck.id)}
+                      onClick={() => openDeck(deck.id, false, false)}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault()
-                          setActiveDeckId(deck.id)
+                          openDeck(deck.id, false, false)
                         }
                       }}
-                      className="group flex cursor-pointer flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.04] p-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg active:scale-[0.985]"
+                      className="group flex cursor-pointer flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.04] p-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg"
                     >
                       <div className="flex flex-col gap-3.5">
                         <div className="flex items-start justify-between gap-2">
@@ -987,9 +1154,9 @@ export function FsrsDeckClient({
                         </div>
                       </div>
 
-                      <div className="flex flex-col gap-3">
+                      <div className="flex flex-col gap-3.5">
                         <div className="grid grid-cols-3 gap-2 rounded-2xl bg-secondary/50 px-3 py-2.5 text-center text-xs font-semibold tabular-nums">
-                          <div>
+                          <div title="Cards you have not studied yet">
                             <span className="block text-base text-primary">
                               {deck.newCount}
                             </span>
@@ -997,7 +1164,7 @@ export function FsrsDeckClient({
                               New
                             </span>
                           </div>
-                          <div>
+                          <div title="Cards you missed and need to retry">
                             <span className="block text-base text-destructive">
                               {deck.learningCount}
                             </span>
@@ -1005,7 +1172,7 @@ export function FsrsDeckClient({
                               Learn
                             </span>
                           </div>
-                          <div>
+                          <div title="Cards ready for review today">
                             <span className="block text-base text-success">
                               {deck.dueCount}
                             </span>
@@ -1015,15 +1182,65 @@ export function FsrsDeckClient({
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                          <span className="tabular-nums">
-                            {deck.totalCards}{" "}
-                            {deck.totalCards === 1 ? "card" : "cards"}
-                          </span>
-                          <span className="inline-flex items-center gap-1 font-semibold text-primary">
-                            {ready > 0 ? "Study" : "Open"}
-                            <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-                          </span>
+                        {deck.totalCards > 0 && (
+                          <div className="flex flex-col gap-1">
+                            <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+                              <span>
+                                {mastered} of {deck.totalCards} learned
+                              </span>
+                              <span>{masteryPct}%</span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary/80">
+                              <div
+                                className="h-full rounded-full transition-all duration-500"
+                                style={{
+                                  width: `${masteryPct}%`,
+                                  backgroundColor: color,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        <div
+                          className="flex items-center gap-2"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {deck.totalCards > 0 ? (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() =>
+                                  openDeck(deck.id, true, ready === 0)
+                                }
+                                className="h-9 flex-1 rounded-full text-xs font-semibold"
+                              >
+                                <Play className="size-3 fill-current" />
+                                {ready > 0 ? `Study (${ready})` : "Practice"}
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => openDeck(deck.id, false, false)}
+                                className="h-9 rounded-full px-3.5 text-xs font-medium"
+                              >
+                                Manage
+                              </Button>
+                            </>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => openDeck(deck.id, false, false)}
+                              className="h-9 w-full rounded-full text-xs font-semibold"
+                            >
+                              <Plus className="size-3.5" />
+                              Add Cards
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1103,6 +1320,18 @@ export function FsrsDeckClient({
                   ))}
                 </SelectContent>
               </Select>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+            <span>{MODE_DESCRIPTIONS[mode]}</span>
+            {mode === "FAVORITES" && (
+              <Link
+                href="/favorites"
+                className="font-medium text-primary hover:underline"
+              >
+                Open full list →
+              </Link>
             )}
           </div>
 
@@ -1378,19 +1607,25 @@ export function FsrsDeckClient({
                   </div>
 
                   {!session.revealed ? (
-                    <Button
-                      type="button"
-                      size="lg"
-                      onClick={handleReveal}
-                      aria-label="Reveal Answer & Explanation"
-                      className="h-12 w-full gap-2.5 rounded-full bg-primary text-[15px] font-medium text-primary-foreground shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md"
-                    >
-                      <Eye className="size-4.5" />
-                      <span>Reveal Answer</span>
-                      <span className="hidden rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] font-medium sm:inline-flex">
-                        Space
-                      </span>
-                    </Button>
+                    <div className="flex flex-col gap-2.5 pt-1">
+                      <p className="text-center text-xs text-muted-foreground">
+                        Tap an option to test yourself, or reveal the answer
+                        below.
+                      </p>
+                      <Button
+                        type="button"
+                        size="lg"
+                        onClick={handleReveal}
+                        aria-label="Reveal Answer & Explanation"
+                        className="h-12 w-full gap-2.5 rounded-full bg-primary text-[15px] font-medium text-primary-foreground shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md"
+                      >
+                        <Eye className="size-4.5" />
+                        <span>Reveal Answer</span>
+                        <span className="hidden rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] font-medium sm:inline-flex">
+                          Space
+                        </span>
+                      </Button>
+                    </div>
                   ) : (
                     <div className="flex flex-col gap-5 animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
                       <div className="flex flex-col gap-2.5 rounded-2xl bg-secondary/55 p-5 sm:p-6">
@@ -1432,36 +1667,52 @@ export function FsrsDeckClient({
                         </p>
                       )}
 
-                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-                        {RATING_OPTIONS.map((btn) => {
-                          const interval =
-                            btn.rating === 1
-                              ? "Again soon"
-                              : current.intervalPreviews[btn.rating]
-                          return (
-                            <button
-                              key={btn.rating}
-                              type="button"
-                              disabled={submitting}
-                              aria-label={`[${btn.rating}] ${btn.label} (${interval})`}
-                              onClick={() => rateCard(btn.rating)}
-                              className={cn(
-                                "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-3 py-3.5 text-sm font-semibold shadow-xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] disabled:opacity-60",
-                                btn.className
-                              )}
-                            >
-                              <span className="inline-flex items-center gap-1.5">
-                                <span>{btn.label}</span>
-                                <span className="hidden h-4.5 min-w-4.5 items-center justify-center rounded-md bg-current/12 px-1 text-[11px] font-medium tabular-nums sm:inline-flex">
-                                  {btn.rating}
+                      <div className="flex flex-col gap-2.5">
+                        <p className="text-center text-xs font-medium text-muted-foreground">
+                          {session.selectedKey !== null && !isPickedCorrect
+                            ? "Missed it — tap Again so it comes back soon in this session."
+                            : isPickedCorrect
+                              ? "Nice! Tap Good for normal review, or Easy if it felt effortless."
+                              : "How easily did you remember this? We will schedule it accordingly."}
+                        </p>
+                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+                          {RATING_OPTIONS.map((btn) => {
+                            const interval =
+                              btn.rating === 1
+                                ? "This session"
+                                : current.intervalPreviews[btn.rating]
+                            const isSuggested =
+                              (session.selectedKey !== null &&
+                                !isPickedCorrect &&
+                                btn.rating === 1) ||
+                              (isPickedCorrect && btn.rating === 3)
+                            return (
+                              <button
+                                key={btn.rating}
+                                type="button"
+                                disabled={submitting}
+                                aria-label={`[${btn.rating}] ${btn.label} (${interval})`}
+                                onClick={() => rateCard(btn.rating)}
+                                className={cn(
+                                  "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-3 py-3.5 text-sm font-semibold shadow-xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] disabled:opacity-60",
+                                  btn.className,
+                                  isSuggested &&
+                                    "ring-2 ring-current/35 ring-offset-2 ring-offset-card"
+                                )}
+                              >
+                                <span className="inline-flex items-center gap-1.5">
+                                  <span>{btn.label}</span>
+                                  <span className="hidden h-4.5 min-w-4.5 items-center justify-center rounded-md bg-current/12 px-1 text-[11px] font-medium tabular-nums sm:inline-flex">
+                                    {btn.rating}
+                                  </span>
                                 </span>
-                              </span>
-                              <span className="text-xs font-medium opacity-80 tabular-nums">
-                                {interval}
-                              </span>
-                            </button>
-                          )
-                        })}
+                                <span className="text-xs font-medium opacity-80 tabular-nums">
+                                  {interval}
+                                </span>
+                              </button>
+                            )
+                          })}
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1476,12 +1727,16 @@ export function FsrsDeckClient({
         open={deckDialogOpen}
         onOpenChange={(open) => {
           setDeckDialogOpen(open)
-          if (!open) setEditingDeck(null)
+          if (!open) {
+            setEditingDeck(null)
+            setStarterDeckName("")
+          }
         }}
         editingDeck={editingDeck}
+        initialName={starterDeckName}
         onSaved={(deck) => {
           if (!editingDeck) {
-            setActiveDeckId(deck.id)
+            openDeck(deck.id, false, false)
           }
         }}
       />

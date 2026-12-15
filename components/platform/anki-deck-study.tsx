@@ -529,70 +529,123 @@ export function AnkiDeckStudy({
           )}
 
           {!session.revealed ? (
-            <Button
-              type="button"
-              size="lg"
-              onClick={handleReveal}
-              className="h-12 w-full gap-2 rounded-full text-[15px] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md"
-            >
-              <Eye className="size-4.5" />
-              Show Answer
-              <span className="hidden rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] sm:inline-flex">
-                Space
-              </span>
-            </Button>
-          ) : (
-            <div className="flex flex-col gap-5 animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
-              <div className="flex flex-col gap-2.5 rounded-2xl bg-secondary/55 p-5 sm:p-6">
-                <p className="study-copy text-lg leading-relaxed font-semibold text-foreground">
-                  {current.back}
-                </p>
-                {current.note.trim().length > 0 && (
-                  <SafeRichText
-                    as="p"
-                    className="study-copy text-[15px] leading-relaxed text-muted-foreground"
-                    content={current.note}
-                  />
-                )}
-              </div>
-
-              {submitError && (
-                <p className="rounded-2xl bg-destructive-subtle px-4 py-3 text-sm font-medium text-destructive">
-                  {submitError}
-                </p>
-              )}
-
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-                {RATINGS.map((btn) => {
-                  const interval =
-                    btn.rating === 1
-                      ? "Again soon"
-                      : current.intervalPreviews[btn.rating]
-                  return (
-                    <button
-                      key={btn.rating}
-                      type="button"
-                      disabled={rateMutation.isPending}
-                      onClick={() => handleRate(btn.rating)}
-                      className={cn(
-                        "flex cursor-pointer flex-col items-center gap-1 rounded-2xl px-3 py-3.5 text-sm font-semibold shadow-2xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] disabled:opacity-60",
-                        btn.className
-                      )}
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <span>{btn.label}</span>
-                        <span className="hidden h-4.5 min-w-4.5 items-center justify-center rounded-md bg-current/12 px-1 text-[11px] font-medium tabular-nums sm:inline-flex">
-                          {btn.rating}
-                        </span>
-                      </span>
-                      <span className="text-xs font-medium opacity-80 tabular-nums">
-                        {interval}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+            <div className="flex flex-col gap-2.5 pt-1">
+              <p className="text-center text-xs text-muted-foreground">
+                {current.kind === "MCQ"
+                  ? "Tap an option to test yourself, or reveal the answer below."
+                  : "Think of the answer first, then tap Show Answer."}
+              </p>
+              <Button
+                type="button"
+                size="lg"
+                onClick={handleReveal}
+                className="h-12 w-full gap-2 rounded-full text-[15px] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md"
+              >
+                <Eye className="size-4.5" />
+                Show Answer
+                <span className="hidden rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] sm:inline-flex">
+                  Space
+                </span>
+              </Button>
             </div>
+          ) : (
+            (() => {
+              const correctOpt = current.question?.options.find(
+                (o) => o.isCorrect
+              )
+              const pickedWrong =
+                session.selectedKey !== null &&
+                correctOpt?.optionKey !== session.selectedKey
+              const pickedRight =
+                session.selectedKey !== null &&
+                correctOpt?.optionKey === session.selectedKey
+              const suggestedRating: FsrsRating | null = pickedWrong
+                ? 1
+                : pickedRight
+                  ? 3
+                  : null
+              const ratingPrompt = pickedWrong
+                ? "Missed it — tap Again so it comes back soon in this session."
+                : pickedRight
+                  ? "Nice! Tap Good for normal review, or Easy if it was effortless."
+                  : "How easily did you remember this? We will schedule it accordingly."
+
+              return (
+                <div className="flex flex-col gap-5 animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
+                  <div className="flex flex-col gap-2.5 rounded-2xl bg-secondary/55 p-5 sm:p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="study-copy text-lg leading-relaxed font-semibold text-foreground">
+                        {current.back}
+                      </p>
+                      {(pickedRight || pickedWrong) && (
+                        <span
+                          className={cn(
+                            "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                            pickedRight
+                              ? "bg-success-subtle text-success"
+                              : "bg-destructive-subtle text-destructive"
+                          )}
+                        >
+                          {pickedRight ? "Correct" : "Missed"}
+                        </span>
+                      )}
+                    </div>
+                    {current.note.trim().length > 0 && (
+                      <SafeRichText
+                        as="p"
+                        className="study-copy text-[15px] leading-relaxed text-muted-foreground"
+                        content={current.note}
+                      />
+                    )}
+                  </div>
+
+                  {submitError && (
+                    <p className="rounded-2xl bg-destructive-subtle px-4 py-3 text-sm font-medium text-destructive">
+                      {submitError}
+                    </p>
+                  )}
+
+                  <div className="flex flex-col gap-2.5">
+                    <p className="text-center text-xs font-medium text-muted-foreground">
+                      {ratingPrompt}
+                    </p>
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+                      {RATINGS.map((btn) => {
+                        const interval =
+                          btn.rating === 1
+                            ? "This session"
+                            : current.intervalPreviews[btn.rating]
+                        const isSuggested = suggestedRating === btn.rating
+                        return (
+                          <button
+                            key={btn.rating}
+                            type="button"
+                            disabled={rateMutation.isPending}
+                            onClick={() => handleRate(btn.rating)}
+                            className={cn(
+                              "flex cursor-pointer flex-col items-center gap-1 rounded-2xl px-3 py-3.5 text-sm font-semibold shadow-2xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] disabled:opacity-60",
+                              btn.className,
+                              isSuggested &&
+                                "ring-2 ring-current/35 ring-offset-2 ring-offset-card"
+                            )}
+                          >
+                            <span className="inline-flex items-center gap-1.5">
+                              <span>{btn.label}</span>
+                              <span className="hidden h-4.5 min-w-4.5 items-center justify-center rounded-md bg-current/12 px-1 text-[11px] font-medium tabular-nums sm:inline-flex">
+                                {btn.rating}
+                              </span>
+                            </span>
+                            <span className="text-xs font-medium opacity-80 tabular-nums">
+                              {interval}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )
+            })()
           )}
         </article>
       )}

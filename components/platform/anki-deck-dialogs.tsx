@@ -44,6 +44,7 @@ interface DeckFormDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   editingDeck?: StudyDeckSummary | null
+  initialName?: string
   onSaved?: (deck: StudyDeckSummary) => void
 }
 
@@ -51,14 +52,16 @@ export function DeckFormDialog({
   open,
   onOpenChange,
   editingDeck,
+  initialName = "",
   onSaved,
 }: DeckFormDialogProps) {
   const queryClient = useQueryClient()
   const { categories, activeCategory } = useWorkspaceCategory()
 
-  const initialKey = editingDeck?.id ?? `new-${activeCategory?.id ?? "all"}`
+  const initialKey =
+    editingDeck?.id ?? `new-${activeCategory?.id ?? "all"}-${initialName}`
   const [formKey, setFormKey] = useState(initialKey)
-  const [name, setName] = useState(editingDeck?.name ?? "")
+  const [name, setName] = useState(editingDeck?.name ?? initialName)
   const [description, setDescription] = useState(editingDeck?.description ?? "")
   const [categoryId, setCategoryId] = useState<string>(
     editingDeck?.categoryId ?? activeCategory?.id ?? "NONE"
@@ -73,7 +76,7 @@ export function DeckFormDialog({
 
   if (open && formKey !== initialKey) {
     setFormKey(initialKey)
-    setName(editingDeck?.name ?? "")
+    setName(editingDeck?.name ?? initialName)
     setDescription(editingDeck?.description ?? "")
     setCategoryId(editingDeck?.categoryId ?? activeCategory?.id ?? "NONE")
     setAccentColor(

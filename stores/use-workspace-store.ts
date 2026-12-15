@@ -9,9 +9,11 @@ const STORE_STORAGE_KEY = "vittimul:workspace-store"
 interface WorkspaceStoreState {
   selectedCategoryCode: string
   remindedExamIds: string[]
+  hideReviewGuide: boolean
   hasHydrated: boolean
   setSelectedCategoryCode: (code: string) => void
   toggleExamReminder: (examId: string) => boolean
+  dismissReviewGuide: () => void
   setHasHydrated: (value: boolean) => void
 }
 
@@ -30,6 +32,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
     (set, get) => ({
       selectedCategoryCode: "ALL",
       remindedExamIds: [],
+      hideReviewGuide: false,
       hasHydrated: false,
 
       setSelectedCategoryCode: (code: string) => {
@@ -54,6 +57,8 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
         return !exists
       },
 
+      dismissReviewGuide: () => set({ hideReviewGuide: true }),
+
       setHasHydrated: (value: boolean) => set({ hasHydrated: value }),
     }),
     {
@@ -62,6 +67,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
       partialize: (state) => ({
         selectedCategoryCode: state.selectedCategoryCode,
         remindedExamIds: state.remindedExamIds,
+        hideReviewGuide: state.hideReviewGuide,
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return
