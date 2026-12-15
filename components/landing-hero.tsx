@@ -168,7 +168,7 @@ export function LandingHero() {
         viewBox="0 0 1440 240"
         fill="none"
         preserveAspectRatio="none"
-        className="pointer-events-none absolute right-0 bottom-0 left-0 -z-10 h-44 w-full sm:h-52 lg:h-60 dark:opacity-22"
+        className="pointer-events-none absolute right-0 bottom-0 left-0 -z-10 h-44 w-full sm:h-52 lg:h-68 xl:h-72 dark:opacity-22"
       >
         <defs>
           <linearGradient
@@ -231,9 +231,9 @@ export function LandingHero() {
         className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-14 bg-linear-to-b from-transparent via-[#f2f8ff]/55 to-[#f2f8ff] dark:via-background/55 dark:to-background"
       />
 
-      <div className="landing-container pt-5 pb-12 sm:pt-7 sm:pb-14 lg:pt-2 lg:pb-12 xl:pt-3 xl:pb-14">
+      <div className="landing-container pt-8 pb-16 sm:pt-10 sm:pb-18 lg:pt-8 lg:pb-18 xl:pt-12 xl:pb-22">
         {/* Top 2-column hero composition */}
-        <div className="grid items-center gap-8 lg:grid-cols-[1.16fr_0.98fr] lg:gap-6 xl:grid-cols-[1.16fr_1.02fr] xl:gap-6">
+        <div className="grid items-center gap-10 lg:grid-cols-[1.18fr_0.98fr] lg:gap-6 xl:grid-cols-[1.2fr_1fr] xl:gap-8">
           {/* Left column: eyebrow pill, balanced display headline, subtitle & CTAs */}
           <div className="relative z-10 min-w-0">
             <div className="inline-flex items-center gap-2 rounded-full bg-linear-to-r from-[#eaf4ff] to-[#f4f9ff] px-4 py-1.5 text-[11.5px] font-semibold tracking-[0.07em] text-[#1864d4] uppercase shadow-[0_4px_14px_-4px_rgba(37,99,235,0.1)] sm:px-4.5 sm:py-2 sm:text-[12px] xl:text-[12.5px] dark:from-primary/18 dark:to-primary/8 dark:text-primary dark:shadow-none">
@@ -248,18 +248,18 @@ export function LandingHero() {
             <h1
               id="hero-title"
               style={{
-                fontVariationSettings: '"wght" 600, "opsz" 84, "wdth" 99',
+                fontVariationSettings: '"wght" 600, "opsz" 96, "wdth" 98',
               }}
               className={cn(
                 heroDisplay.className,
-                "mt-5 text-[2.5rem] leading-[1.07] font-semibold tracking-[-0.032em] text-[#0f172a] min-[390px]:text-[2.85rem] sm:text-[3.4rem] md:text-[3.85rem] lg:text-[2.75rem] xl:text-[3.5rem] 2xl:text-[3.85rem] dark:text-foreground"
+                "mt-6 text-[2.6rem] leading-[1.06] font-semibold tracking-[-0.035em] text-[#0f172a] min-[390px]:text-[2.95rem] min-[1400px]:text-[4.15rem] sm:text-[3.55rem] md:text-[4rem] lg:text-[2.95rem] xl:mt-7 xl:text-[3.65rem] 2xl:text-[4.25rem] dark:text-foreground"
               )}
             >
               <span className="relative inline-block sm:whitespace-nowrap">
                 <span>Learn </span>
                 <span
                   style={{
-                    fontVariationSettings: '"wght" 760, "opsz" 84, "wdth" 99',
+                    fontVariationSettings: '"wght" 760, "opsz" 96, "wdth" 98',
                   }}
                   className="bg-linear-to-b from-[#459cff] via-[#2b82f6] to-[#1d6de4] bg-clip-text font-bold text-transparent dark:from-[#bfdbfe] dark:via-[#93c5fd] dark:to-[#60a5fa]"
                 >
@@ -270,7 +270,7 @@ export function LandingHero() {
                   aria-hidden="true"
                   viewBox="0 0 36 36"
                   fill="none"
-                  className="pointer-events-none absolute -top-4 -right-8 size-7 text-[#5daeff] sm:-top-5 sm:-right-10 sm:size-8 xl:-top-6 xl:-right-12 xl:size-9 dark:text-primary/85"
+                  className="pointer-events-none absolute -top-4 -right-8 size-7 text-[#5daeff] sm:-top-5 sm:-right-10 sm:size-8 xl:-top-6 xl:-right-12 xl:size-10 dark:text-primary/85"
                 >
                   <path
                     d="M10 19L13 4"
@@ -298,7 +298,7 @@ export function LandingHero() {
                 <span className="relative inline-block">
                   <span
                     style={{
-                      fontVariationSettings: '"wght" 760, "opsz" 84, "wdth" 99',
+                      fontVariationSettings: '"wght" 760, "opsz" 96, "wdth" 98',
                     }}
                     className="bg-linear-to-b from-[#459cff] via-[#2b82f6] to-[#1d6de4] bg-clip-text font-bold text-transparent dark:from-[#bfdbfe] dark:via-[#93c5fd] dark:to-[#60a5fa]"
                   >
@@ -310,7 +310,7 @@ export function LandingHero() {
                     viewBox="0 0 220 12"
                     fill="none"
                     preserveAspectRatio="none"
-                    className="pointer-events-none absolute right-0 -bottom-1.5 left-0 h-2.5 w-full sm:-bottom-2"
+                    className="pointer-events-none absolute right-0 -bottom-1.5 left-0 h-2.5 w-full sm:-bottom-2 xl:h-3"
                   >
                     <defs>
                       <linearGradient
@@ -338,21 +338,21 @@ export function LandingHero() {
               </span>
             </h1>
 
-            <div className="mt-6 flex max-w-[32rem] items-stretch gap-3.5 xl:mt-7 xl:max-w-[35rem]">
+            <div className="mt-7 flex max-w-[34rem] items-stretch gap-3.5 xl:mt-8 xl:max-w-[37rem]">
               <span
                 aria-hidden="true"
                 className="my-1 w-[3px] shrink-0 rounded-full bg-linear-to-b from-[#7cc0ff] via-[#3d92fa] to-[#93c5fd]/75 dark:from-primary dark:to-primary/60"
               />
-              <p className="text-[15.5px] leading-[1.68] font-normal text-pretty text-[#475569] sm:text-[16.5px] lg:text-[15.5px] xl:text-[17.5px] 2xl:text-[18.5px] dark:text-muted-foreground">
+              <p className="text-[16px] leading-[1.7] font-normal text-pretty text-[#475569] sm:text-[17px] lg:text-[16.5px] xl:text-[18.5px] dark:text-muted-foreground">
                 Courses, mock exams, spaced review and speech recognition —
                 everything you need to prepare with confidence.
               </p>
             </div>
 
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center xl:mt-8.5 xl:gap-4">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center xl:mt-10 xl:gap-4">
               <Link
                 href="/register"
-                className="group inline-flex h-12.5 w-full items-center justify-center gap-2 rounded-full bg-[#1d6ef0] px-7 text-[15px] font-semibold tracking-[-0.01em] whitespace-nowrap text-white shadow-[0_10px_24px_-8px_rgba(29,110,240,0.44),0_2px_6px_-1px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#155cd4] hover:shadow-[0_16px_32px_-8px_rgba(21,92,212,0.5),0_4px_10px_-2px_rgba(15,23,42,0.1)] active:translate-y-0 active:scale-[0.985] sm:w-auto xl:h-13.5 xl:px-8 xl:text-[15.5px] dark:bg-primary dark:text-primary-foreground dark:shadow-[0_10px_24px_-8px_rgba(168,199,250,0.28)] dark:hover:bg-[#b8d2fb]"
+                className="group inline-flex h-13 w-full items-center justify-center gap-2 rounded-full bg-[#1d6ef0] px-7 text-[15px] font-semibold tracking-[-0.01em] whitespace-nowrap text-white shadow-[0_10px_24px_-8px_rgba(29,110,240,0.44),0_2px_6px_-1px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#155cd4] hover:shadow-[0_16px_32px_-8px_rgba(21,92,212,0.5),0_4px_10px_-2px_rgba(15,23,42,0.1)] active:translate-y-0 active:scale-[0.985] sm:w-auto xl:h-14 xl:px-8.5 xl:text-[16px] dark:bg-primary dark:text-primary-foreground dark:shadow-[0_10px_24px_-8px_rgba(168,199,250,0.28)] dark:hover:bg-[#b8d2fb]"
               >
                 <Play
                   className="size-3.5 fill-current transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110"
@@ -367,7 +367,7 @@ export function LandingHero() {
 
               <Link
                 href="#live-demo"
-                className="group inline-flex h-12.5 w-full items-center justify-center gap-2 rounded-full bg-card px-7 text-[15px] font-medium tracking-[-0.01em] whitespace-nowrap text-[#1e293b] shadow-[0_10px_26px_-6px_rgba(37,99,235,0.1),0_3px_10px_rgba(15,23,42,0.04)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#f0f7ff] hover:text-[#155cd4] hover:shadow-[0_16px_32px_-8px_rgba(29,110,240,0.16),0_4px_10px_-2px_rgba(15,23,42,0.06)] active:translate-y-0 active:scale-[0.985] sm:w-auto xl:h-13.5 xl:px-8 xl:text-[15.5px] dark:text-foreground dark:hover:bg-[#1e2d44] dark:hover:text-primary"
+                className="group inline-flex h-13 w-full items-center justify-center gap-2 rounded-full bg-card px-7 text-[15px] font-medium tracking-[-0.01em] whitespace-nowrap text-[#1e293b] shadow-[0_10px_26px_-6px_rgba(37,99,235,0.1),0_3px_10px_rgba(15,23,42,0.04)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#f0f7ff] hover:text-[#155cd4] hover:shadow-[0_16px_32px_-8px_rgba(29,110,240,0.16),0_4px_10px_-2px_rgba(15,23,42,0.06)] active:translate-y-0 active:scale-[0.985] sm:w-auto xl:h-14 xl:px-8.5 xl:text-[16px] dark:text-foreground dark:hover:bg-[#1e2d44] dark:hover:text-primary"
               >
                 <CirclePlay
                   className="size-4.5 text-[#1d6ef0] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 dark:text-primary"
@@ -469,7 +469,7 @@ export function LandingHero() {
         </div>
 
         {/* Bottom 4 borderless floating feature cards */}
-        <div className="mt-9 grid grid-cols-1 gap-4.5 sm:mt-10 sm:grid-cols-2 sm:gap-5 lg:mt-6 lg:grid-cols-4 xl:mt-8 xl:gap-6">
+        <div className="mt-10 grid grid-cols-1 gap-4.5 sm:mt-12 sm:grid-cols-2 sm:gap-5 lg:mt-10 lg:grid-cols-4 xl:mt-14 xl:gap-6">
           {FEATURE_CARDS.map(
             ({ key, line1, line2, subtitle, href, renderIcon }) => (
               <Link
