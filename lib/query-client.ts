@@ -48,6 +48,9 @@ export const queryKeys = {
   },
   reviews: {
     all: ["reviews"] as const,
+    deck: (params: { category?: string; mode?: string }) =>
+      ["reviews", "deck", params] as const,
+    bookmarks: ["reviews", "bookmarks"] as const,
   },
   curriculum: {
     all: ["curriculum"] as const,

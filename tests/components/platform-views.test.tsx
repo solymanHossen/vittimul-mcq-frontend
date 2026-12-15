@@ -160,45 +160,16 @@ describe("Platform Interactive UI Views", () => {
 
   it("ExamRoomClient supports option selection, confidence toggle, submission, and graded result filtering", async () => {
     const user = userEvent.setup()
-    vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        jsonRes(
-          {
-            attempt: {
-              id: "att_live_1",
-              examId: "exam_bcs",
-              examTitle: "47th BCS Live Test",
-              durationMin: 15,
-              marksPerCorrectCenti: 100,
-              negativeMarkCenti: 50,
-              expiresAtMs: Date.now() + 900_000,
-              questions: [
-                {
-                  position: 1,
-                  questionId: "q1",
-                  statement: "Which article covers supremacy?",
-                  topicId: "top_1",
-                  difficulty: 3,
-                  examSourceNames: ["44th BCS"],
-                  optionOrder: [
-                    { optionKey: "A", label: "Article 7", order: 1 },
-                    { optionKey: "B", label: "Article 7A", order: 2 },
-                  ],
-                  selectedOptionKey: null,
-                  firstSelectedOptionKey: null,
-                  eliminatedOptionKeys: [],
-                  confidence: "SURE",
-                  timeSpentSec: 0,
-                  changedCount: 0,
-                },
-              ],
-            },
-          },
-          201
-        )
-      )
-      .mockResolvedValueOnce(
-        jsonRes({
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.includes("/api/v1/reviews?bookmarksOnly=1")) {
+        return jsonRes({ bookmarkedIds: [] })
+      }
+      if (url.includes("/api/v1/reviews") && init?.method === "PATCH") {
+        return jsonRes({ questionId: "q1", isBookmarked: true })
+      }
+      if (url.includes("/attempts/att_live_1/submit")) {
+        return jsonRes({
           attempt: {
             id: "att_live_1",
             userId: "u1",
@@ -244,7 +215,42 @@ describe("Platform Interactive UI Views", () => {
             },
           },
         })
+      }
+      return jsonRes(
+        {
+          attempt: {
+            id: "att_live_1",
+            examId: "exam_bcs",
+            examTitle: "47th BCS Live Test",
+            durationMin: 15,
+            marksPerCorrectCenti: 100,
+            negativeMarkCenti: 50,
+            expiresAtMs: Date.now() + 900_000,
+            questions: [
+              {
+                position: 1,
+                questionId: "q1",
+                statement: "Which article covers supremacy?",
+                topicId: "top_1",
+                difficulty: 3,
+                examSourceNames: ["44th BCS"],
+                optionOrder: [
+                  { optionKey: "A", label: "Article 7", order: 1 },
+                  { optionKey: "B", label: "Article 7A", order: 2 },
+                ],
+                selectedOptionKey: null,
+                firstSelectedOptionKey: null,
+                eliminatedOptionKeys: [],
+                confidence: "SURE",
+                timeSpentSec: 0,
+                changedCount: 0,
+              },
+            ],
+          },
+        },
+        201
       )
+    })
 
     renderWithQuery(<ExamRoomClient examId="exam_bcs" />)
 
@@ -252,10 +258,17 @@ describe("Platform Interactive UI Views", () => {
       await screen.findByText("Which article covers supremacy?")
     ).toBeInTheDocument()
 
-    // Select option A and submit exam
+    // Select option A, favorite the question, and submit exam
     const optionA = screen.getByRole("button", { name: /A\s*Article 7/i })
     await user.click(optionA)
     expect(optionA).toHaveAttribute("aria-pressed", "true")
+    const favBtn = screen.getByRole("button", { name: /save to favorites/i })
+    await user.click(favBtn)
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /remove from favorites/i })
+      ).toHaveAttribute("aria-pressed", "true")
+    })
 
     // Submit exam and verify graded result dashboard
     await user.click(screen.getByRole("button", { name: /^submit$/i }))
@@ -267,8 +280,12 @@ describe("Platform Interactive UI Views", () => {
 
   it("ExamRoomClient renders all questions together without pagination and supports fullscreen mode", async () => {
     const user = userEvent.setup()
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      jsonRes(
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes("/api/v1/reviews?bookmarksOnly=1")) {
+        return jsonRes({ bookmarkedIds: [] })
+      }
+      return jsonRes(
         {
           attempt: {
             id: "att_full_list",
@@ -320,7 +337,7 @@ describe("Platform Interactive UI Views", () => {
         },
         201
       )
-    )
+    })
 
     const { container } = renderWithQuery(<ExamRoomClient examId="exam_dental" />)
 

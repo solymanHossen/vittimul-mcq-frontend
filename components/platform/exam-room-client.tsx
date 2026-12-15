@@ -9,6 +9,8 @@ import { queryKeys } from "@/lib/query-client"
 import { applyBrandColorToDocument } from "@/lib/brand-colors"
 import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
+import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
+import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { formatCentiMarks, recordOptionSelection } from "@/lib/engine/scoring"
 import type {
@@ -132,6 +134,9 @@ export function ExamRoomClient({
   const [result, setResult] = useState<SubmitAttemptResponse | null>(null)
   const [resultFilter, setResultFilter] = useState<ResultFilter>("ALL")
   const autoSubmittedRef = useRef(false)
+  const { isBookmarked, toggleBookmark } = useQuestionBookmarks({
+    enabled: !loading && (questions.length > 0 || result !== null),
+  })
 
   useEffect(() => {
     let active = true
@@ -522,18 +527,24 @@ export function ExamRoomClient({
                         {gq.confidence}
                       </Badge>
                     </div>
-                    <span className="inline-flex items-center gap-1.5 text-sm font-medium">
-                      {gq.isCorrect === true && (
-                        <CheckCircle2 className="size-4 text-success" />
-                      )}
-                      {gq.isCorrect === false && (
-                        <XCircle className="size-4 text-destructive" />
-                      )}
-                      {gq.isCorrect === null && (
-                        <HelpCircle className="size-4 text-muted-foreground" />
-                      )}
-                      {formatCentiMarks(gq.awardedMarksCenti)} pts
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-sm font-medium">
+                        {gq.isCorrect === true && (
+                          <CheckCircle2 className="size-4 text-success" />
+                        )}
+                        {gq.isCorrect === false && (
+                          <XCircle className="size-4 text-destructive" />
+                        )}
+                        {gq.isCorrect === null && (
+                          <HelpCircle className="size-4 text-muted-foreground" />
+                        )}
+                        {formatCentiMarks(gq.awardedMarksCenti)} pts
+                      </span>
+                      <FavoriteQuestionButton
+                        saved={isBookmarked(gq.questionId)}
+                        onToggle={() => toggleBookmark(gq.questionId)}
+                      />
+                    </div>
                   </div>
                   <CardTitle className="pt-2 text-lg study-copy tracking-normal">
                     {statement}
@@ -717,19 +728,25 @@ export function ExamRoomClient({
                     )}
                   </div>
 
-                  {isAnswered && (
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        clearSelectionForQuestion(idx)
-                      }}
-                    >
-                      <RotateCcw className="size-3" />
-                      Clear
-                    </button>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    {isAnswered && (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          clearSelectionForQuestion(idx)
+                        }}
+                      >
+                        <RotateCcw className="size-3" />
+                        Clear
+                      </button>
+                    )}
+                    <FavoriteQuestionButton
+                      saved={isBookmarked(q.questionId)}
+                      onToggle={() => toggleBookmark(q.questionId)}
+                    />
+                  </div>
                 </div>
 
                 <h2 className="study-copy mb-5 text-lg leading-relaxed font-medium text-foreground sm:text-[20px]">

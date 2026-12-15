@@ -43,6 +43,11 @@ export const submitReviewSchema = z.object({
   rating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
 })
 
+export const toggleBookmarkSchema = z.object({
+  questionId: z.string().regex(SAFE_ID),
+  isBookmarked: z.boolean().optional(),
+})
+
 export const createChallengeSchema = z.object({
   examId: z.string().regex(SAFE_ID),
   expiresInHours: z.number().int().min(1).max(168).default(48),

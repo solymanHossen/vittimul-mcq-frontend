@@ -1,42 +1,160 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { cn } from "@/lib/utils"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
-import type { FsrsRating, OptionKey, QuestionOption } from "@/types/domain"
+import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
+import { CategoryBrandIcon } from "@/lib/category-icons"
+import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
+import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
+import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
+import type {
+  FsrsRating,
+  OptionKey,
+  QuestionOption,
+  UserQuestionProgress,
+} from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import {
   ArrowRight,
   CheckCircle2,
   Eye,
+  HelpCircle,
   Lock,
   RotateCcw,
+  Star,
   XCircle,
 } from "lucide-react"
+
+type ReviewDeckMode = "TODAY" | "DUE" | "MISTAKES" | "FAVORITES" | "NEW"
+type ReviewCardState = "RELEARN" | "DUE" | "FAVORITE" | "NEW"
+
+interface ReviewCounts {
+  today: number
+  due: number
+  mistakes: number
+  favorites: number
+  new: number
+}
 
 interface ReviewCard {
   question: {
     id: string
+    topicName?: string
+    subjectName?: string
     statement: string
     explanation: string
     difficulty: number
     examSourceNames: string[]
     options: QuestionOption[]
   }
+  progress?: Partial<UserQuestionProgress>
+  cardState?: ReviewCardState
   intervalPreviews: Record<FsrsRating, string>
 }
 
 interface ReviewsPayload {
   dueCount?: number
+  counts?: ReviewCounts
+  mode?: ReviewDeckMode
   cards: ReviewCard[]
+  _deckVersion?: number
+}
+
+interface SessionState {
+  deckKey: string
+  queue: ReviewCard[]
+  completed: number
+  revealed: boolean
+  selectedKey: OptionKey | null
+  reviewed: number
+  remembered: number
+  again: number
 }
 
 const EMPTY_CARDS: ReviewCard[] = []
+
+const MODE_TABS: Array<{
+  value: ReviewDeckMode
+  label: string
+  countKey: keyof ReviewCounts
+  emptyTitle: string
+  emptyHint: string
+}> = [
+  {
+    value: "TODAY",
+    label: "Today",
+    countKey: "today",
+    emptyTitle: "All Due Cards Reviewed!",
+    emptyHint: "You have finished today's Anki review queue.",
+  },
+  {
+    value: "DUE",
+    label: "Due",
+    countKey: "due",
+    emptyTitle: "All Due Cards Reviewed!",
+    emptyHint: "No cards are overdue right now. Try Favorites or New cards.",
+  },
+  {
+    value: "MISTAKES",
+    label: "Mistakes",
+    countKey: "mistakes",
+    emptyTitle: "No Mistakes to Fix",
+    emptyHint: "Any question you miss in exams or practice lands here.",
+  },
+  {
+    value: "FAVORITES",
+    label: "Favorites",
+    countKey: "favorites",
+    emptyTitle: "No Favorite Questions Yet",
+    emptyHint:
+      "Tap the star icon on any question during an exam, practice, or review to save it here.",
+  },
+  {
+    value: "NEW",
+    label: "New",
+    countKey: "new",
+    emptyTitle: "All Caught Up!",
+    emptyHint: "You have already practiced all available questions here.",
+  },
+]
+
+const CARD_STATE_META: Record<
+  ReviewCardState,
+  { label: string; className: string }
+> = {
+  RELEARN: {
+    label: "Relearn",
+    className: "bg-destructive-subtle/85 text-destructive",
+  },
+  DUE: {
+    label: "Due",
+    className: "bg-primary/12 text-primary",
+  },
+  FAVORITE: {
+    label: "Saved",
+    className: "bg-warning-subtle/85 text-warning",
+  },
+  NEW: {
+    label: "New",
+    className: "bg-success-subtle/85 text-success",
+  },
+}
 
 const RATING_OPTIONS: Array<{
   rating: FsrsRating
@@ -71,20 +189,14 @@ function getDifficultyMeta(difficulty: number): {
   className: string
 } {
   if (difficulty <= 2) {
-    return {
-      label: "Easy",
-      className: "bg-success-subtle/80 text-success",
-    }
+    return { label: "Easy", className: "bg-success-subtle/75 text-success" }
   }
   if (difficulty === 3) {
-    return {
-      label: "Medium",
-      className: "bg-warning-subtle/85 text-warning",
-    }
+    return { label: "Medium", className: "bg-warning-subtle/80 text-warning" }
   }
   return {
     label: "Hard",
-    className: "bg-destructive-subtle/80 text-destructive",
+    className: "bg-destructive-subtle/75 text-destructive",
   }
 }
 
@@ -99,56 +211,162 @@ function isEditableTarget(target: EventTarget | null): boolean {
   )
 }
 
-export function FsrsDeckClient() {
-  const queryClient = useQueryClient()
-  const [index, setIndex] = useState(0)
-  const [revealed, setRevealed] = useState(false)
-  const [selectedKey, setSelectedKey] = useState<OptionKey | null>(null)
-  const [sessionStats, setSessionStats] = useState({
+function createFreshSession(
+  deckKey: string,
+  cards: ReviewCard[]
+): SessionState {
+  return {
+    deckKey,
+    queue: cards,
+    completed: 0,
+    revealed: false,
+    selectedKey: null,
     reviewed: 0,
     remembered: 0,
     again: 0,
-  })
+  }
+}
+
+export function FsrsDeckClient() {
+  const queryClient = useQueryClient()
+  const { selectedCode, activeCategory, setSelectedCode } =
+    useWorkspaceCategory()
+  const { toggleBookmark } = useQuestionBookmarks({ enabled: false })
+
+  const [mode, setMode] = useState<ReviewDeckMode>("TODAY")
+  const fetchStampRef = useRef(0)
+  const [sessionState, setSessionState] = useState<SessionState>(() =>
+    createFreshSession("", EMPTY_CARDS)
+  )
+  const [bookmarkOverrides, setBookmarkOverrides] = useState<
+    Record<string, boolean>
+  >({})
   const [submitError, setSubmitError] = useState("")
 
+  const categoryParam = selectedCode && selectedCode !== "ALL" ? selectedCode : ""
+  const isDefaultQuery = mode === "TODAY" && !categoryParam
+
   const reviewsQuery = useQuery({
-    queryKey: queryKeys.reviews.all,
+    queryKey: isDefaultQuery
+      ? queryKeys.reviews.all
+      : queryKeys.reviews.deck({ category: categoryParam || "ALL", mode }),
     queryFn: async ({ signal }) => {
-      const { data } = await api.get<ReviewsPayload>("/reviews", { signal })
-      return data
+      const nextVersion = ++fetchStampRef.current
+      if (isDefaultQuery) {
+        const { data } = await api.get<ReviewsPayload>("/reviews", { signal })
+        return { ...data, _deckVersion: nextVersion }
+      }
+      const params = new URLSearchParams({ mode })
+      if (categoryParam) params.set("category", categoryParam)
+      const { data } = await api.get<ReviewsPayload>(
+        `/reviews?${params.toString()}`,
+        { signal }
+      )
+      return { ...data, _deckVersion: nextVersion }
     },
+    placeholderData: keepPreviousData,
+    staleTime: 30 * 1000,
   })
 
-  const cards = reviewsQuery.data?.cards ?? EMPTY_CARDS
+  const serverCards = reviewsQuery.data?.cards ?? EMPTY_CARDS
+  const deckVersion = reviewsQuery.data?._deckVersion ?? 0
+  const deckKey = `${categoryParam || "ALL"}::${mode}::${deckVersion}`
+  const session =
+    sessionState.deckKey === deckKey
+      ? sessionState
+      : createFreshSession(deckKey, serverCards)
+
+  const current = session.queue[0]
   const loading = reviewsQuery.isPending && !reviewsQuery.data
-  const current = cards[index]
+  const switching = reviewsQuery.isFetching && reviewsQuery.isPlaceholderData
+
+  const updateSession = useCallback(
+    (updater: (prev: SessionState) => SessionState) => {
+      setSessionState((prev) => {
+        const base =
+          prev.deckKey === deckKey
+            ? prev
+            : createFreshSession(deckKey, serverCards)
+        return updater(base)
+      })
+    },
+    [deckKey, serverCards]
+  )
 
   const rateMutation = useMutation({
     mutationFn: async (payload: { questionId: string; rating: FsrsRating }) => {
       await api.post("/reviews", payload)
-      return payload.rating
+      return payload
     },
     onMutate: () => {
       setSubmitError("")
     },
-    onSuccess: (rating) => {
-      setSessionStats((prev) => ({
-        reviewed: prev.reviewed + 1,
-        remembered: rating >= 3 ? prev.remembered + 1 : prev.remembered,
-        again: rating === 1 ? prev.again + 1 : prev.again,
-      }))
-      setRevealed(false)
-      setSelectedKey(null)
-      setIndex((i) => i + 1)
+    onSuccess: ({ rating }) => {
+      updateSession((prev) => {
+        const [active, ...rest] = prev.queue
+        if (!active) return prev
 
-      queryClient.setQueryData<ReviewsPayload>(queryKeys.reviews.all, (prev) =>
-        prev
-          ? {
-              ...prev,
-              dueCount: Math.max(0, (prev.dueCount ?? prev.cards.length) - 1),
-            }
-          : prev
-      )
+        // True Anki behavior: pressing Again (1) re-queues the card 3 spots later in this session
+        let nextQueue = rest
+        let nextCompleted = prev.completed
+        if (rating === 1) {
+          const requeuedCard: ReviewCard = {
+            ...active,
+            cardState: "RELEARN",
+            progress: {
+              ...active.progress,
+              repetitions: 0,
+              mistakeCount: (active.progress?.mistakeCount ?? 0) + 1,
+            },
+            intervalPreviews: {
+              1: "10 min",
+              2: "1 day",
+              3: "2 days",
+              4: "4 days",
+            },
+          }
+          const insertAt = Math.min(3, rest.length)
+          nextQueue = [
+            ...rest.slice(0, insertAt),
+            requeuedCard,
+            ...rest.slice(insertAt),
+          ]
+        } else {
+          nextCompleted += 1
+        }
+
+        return {
+          ...prev,
+          queue: nextQueue,
+          completed: nextCompleted,
+          revealed: false,
+          selectedKey: null,
+          reviewed: prev.reviewed + 1,
+          remembered: rating >= 3 ? prev.remembered + 1 : prev.remembered,
+          again: rating === 1 ? prev.again + 1 : prev.again,
+        }
+      })
+
+      if (rating !== 1) {
+        queryClient.setQueryData<ReviewsPayload>(
+          queryKeys.reviews.all,
+          (prev) =>
+            prev
+              ? {
+                  ...prev,
+                  dueCount: Math.max(
+                    0,
+                    (prev.dueCount ?? prev.cards.length) - 1
+                  ),
+                }
+              : prev
+        )
+      }
+
+      void queryClient.invalidateQueries({
+        queryKey: ["reviews", "deck"],
+        refetchType: "inactive",
+      })
       void queryClient.invalidateQueries({
         queryKey: queryKeys.workspaceSummary(true),
       })
@@ -167,14 +385,43 @@ export function FsrsDeckClient() {
 
   const submitting = rateMutation.isPending
 
+  const isCardSaved = useCallback(
+    (card: ReviewCard) => {
+      const override = bookmarkOverrides[card.question.id]
+      if (typeof override === "boolean") return override
+      return Boolean(card.progress?.isBookmarked)
+    },
+    [bookmarkOverrides]
+  )
+
+  const handleToggleFavorite = useCallback(
+    (card: ReviewCard) => {
+      const nextSaved = !isCardSaved(card)
+      setBookmarkOverrides((prev) => ({
+        ...prev,
+        [card.question.id]: nextSaved,
+      }))
+      toggleBookmark(card.question.id, nextSaved)
+    },
+    [isCardSaved, toggleBookmark]
+  )
+
   const handleSelectOption = useCallback(
     (optionKey: OptionKey) => {
-      if (revealed || submitting) return
-      setSelectedKey(optionKey)
-      setRevealed(true)
+      if (session.revealed || submitting) return
+      updateSession((prev) => ({
+        ...prev,
+        selectedKey: optionKey,
+        revealed: true,
+      }))
     },
-    [revealed, submitting]
+    [session.revealed, submitting, updateSession]
   )
+
+  const handleReveal = useCallback(() => {
+    if (session.revealed || submitting) return
+    updateSession((prev) => ({ ...prev, revealed: true }))
+  }, [session.revealed, submitting, updateSession])
 
   const rateCard = useCallback(
     (rating: FsrsRating) => {
@@ -193,25 +440,64 @@ export function FsrsDeckClient() {
       if (e.metaKey || e.ctrlKey || e.altKey || isEditableTarget(e.target)) {
         return
       }
-      if (e.code === "Space" && !revealed) {
+      if (e.code === "Space" && !session.revealed) {
         e.preventDefault()
-        setRevealed(true)
-      } else if (revealed && ["1", "2", "3", "4"].includes(e.key)) {
+        handleReveal()
+      } else if (session.revealed && ["1", "2", "3", "4"].includes(e.key)) {
         e.preventDefault()
         rateCard(Number(e.key) as FsrsRating)
+      } else if (e.key === "f" || e.key === "F") {
+        e.preventDefault()
+        handleToggleFavorite(current)
       }
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [current, revealed, rateCard])
+  }, [current, session.revealed, handleReveal, rateCard, handleToggleFavorite])
+
+  const handleModeChange = (nextMode: ReviewDeckMode) => {
+    if (nextMode === mode) return
+    setSubmitError("")
+    setMode(nextMode)
+  }
 
   const handleRefreshDeck = () => {
-    setIndex(0)
-    setRevealed(false)
-    setSelectedKey(null)
     setSubmitError("")
     void reviewsQuery.refetch()
   }
+
+  const baseCounts: ReviewCounts = reviewsQuery.data?.counts ?? {
+    today: serverCards.length,
+    due: reviewsQuery.data?.dueCount ?? serverCards.length,
+    mistakes: 0,
+    favorites: 0,
+    new: 0,
+  }
+
+  const favoriteDelta = Object.entries(bookmarkOverrides).reduce(
+    (sum, [qId, saved]) => {
+      const matched = serverCards.find((c) => c.question.id === qId)
+      const original = Boolean(matched?.progress?.isBookmarked)
+      if (saved === original) return sum
+      return sum + (saved ? 1 : -1)
+    },
+    0
+  )
+
+  const counts: ReviewCounts = {
+    ...baseCounts,
+    favorites: Math.max(0, baseCounts.favorites + favoriteDelta),
+  }
+
+  const activeTabMeta =
+    MODE_TABS.find((t) => t.value === mode) ?? MODE_TABS[0]!
+
+  const totalInSession = session.completed + session.queue.length
+  const remaining = session.queue.length
+  const progressPercent =
+    totalInSession > 0
+      ? Math.min(100, Math.round((session.completed / totalInSession) * 100))
+      : 0
 
   if (loading) {
     return (
@@ -223,14 +509,15 @@ export function FsrsDeckClient() {
           <Skeleton className="h-9 w-48 rounded-full" />
           <Skeleton className="h-9 w-28 rounded-full" />
         </div>
+        <Skeleton className="h-12 w-full max-w-xl rounded-full" />
         <Skeleton className="h-1.5 w-full rounded-full" />
         <div className="flex flex-col gap-5 rounded-3xl bg-card p-6 shadow-sm sm:p-8">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Skeleton className="h-7 w-10 rounded-full" />
-              <Skeleton className="h-6 w-24 rounded-full" />
+              <Skeleton className="h-6 w-20 rounded-full" />
             </div>
-            <Skeleton className="h-6 w-16 rounded-full" />
+            <Skeleton className="h-8 w-20 rounded-full" />
           </div>
           <Skeleton className="h-8 w-11/12 rounded-xl" />
           <Skeleton className="h-6 w-2/3 rounded-xl" />
@@ -308,39 +595,225 @@ export function FsrsDeckClient() {
     )
   }
 
-  if (!current) {
-    const hasReviewed = sessionStats.reviewed > 0
-    return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-          Spaced Review
-        </h1>
-        <section className="flex flex-col items-center gap-6 rounded-3xl bg-linear-to-br from-card via-card to-success/[0.06] p-8 text-center shadow-sm sm:p-12">
-          <span className="flex size-16 items-center justify-center rounded-full bg-success-subtle text-success shadow-xs">
-            <CheckCircle2 className="size-8" aria-hidden="true" />
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 sm:gap-6">
+      {/* Header + Help Popover + Progress Pill */}
+      <header className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              Spaced Review
+            </h1>
+
+            {activeCategory && (
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold shadow-2xs"
+                style={{
+                  backgroundColor: `${normalizeHexColor(activeCategory.brandColor, DEFAULT_BRAND_COLOR)}18`,
+                  color: normalizeHexColor(
+                    activeCategory.brandColor,
+                    DEFAULT_BRAND_COLOR
+                  ),
+                }}
+              >
+                <CategoryBrandIcon
+                  iconKey={activeCategory.brandIcon}
+                  className="size-3.5"
+                />
+                {activeCategory.name}
+              </span>
+            )}
+
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="How Spaced Review works"
+                  className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-card text-muted-foreground shadow-2xs transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  <HelpCircle className="size-4" aria-hidden="true" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="w-80 rounded-2xl border-0 bg-card p-5 shadow-xl"
+              >
+                <div className="flex flex-col gap-3 text-sm">
+                  <p className="font-semibold text-foreground">
+                    Anki Memory System (FSRS)
+                  </p>
+                  <p className="leading-relaxed text-muted-foreground">
+                    Cards return right before you forget them. Wrong exam
+                    answers appear automatically in <strong>Due</strong> and{" "}
+                    <strong>Mistakes</strong>.
+                  </p>
+                  <div className="flex flex-col gap-1.5 rounded-xl bg-secondary/55 p-3 text-xs">
+                    <div className="flex justify-between">
+                      <span className="font-semibold text-destructive">
+                        Again [1]
+                      </span>
+                      <span className="text-muted-foreground">
+                        Repeats inside this session
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="font-semibold text-warning">
+                        Hard [2]
+                      </span>
+                      <span className="text-muted-foreground">
+                        Shorter gap (1+ day)
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="font-semibold text-primary">
+                        Good [3]
+                      </span>
+                      <span className="text-muted-foreground">
+                        Normal gap (3+ days)
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="font-semibold text-success">
+                        Easy [4]
+                      </span>
+                      <span className="text-muted-foreground">
+                        Longer gap (5+ days)
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Tip: Tap <Star className="inline size-3 fill-current text-warning" />{" "}
+                    (or press <strong>F</strong>) in any exam or study page to
+                    save a question to <strong>Favorites</strong>.
+                  </p>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          {current && (
+            <div className="inline-flex items-center gap-2 rounded-full bg-card px-3.5 py-1.5 text-sm font-medium text-foreground shadow-sm tabular-nums">
+              <span>
+                {session.completed + 1} / {totalInSession}
+              </span>
+              <span className="size-1 rounded-full bg-muted-foreground/40" />
+              <span className="text-muted-foreground">{remaining} left</span>
+            </div>
+          )}
+        </div>
+
+        {/* Anki Deck Mode Switcher */}
+        <div
+          role="tablist"
+          aria-label="Review deck mode"
+          className="inline-flex w-full max-w-full flex-wrap items-center gap-1 rounded-full bg-card p-1.5 shadow-sm sm:w-fit"
+        >
+          {MODE_TABS.map((tab) => {
+            const active = mode === tab.value
+            const count = counts[tab.countKey]
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleModeChange(tab.value)}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all duration-200",
+                  active
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+                )}
+              >
+                {tab.value === "FAVORITES" && (
+                  <Star
+                    className={cn("size-3.5", active && "fill-current")}
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{tab.label}</span>
+                {reviewsQuery.data?.counts && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
+                      active
+                        ? "bg-primary-foreground/20 text-primary-foreground"
+                        : "bg-secondary text-muted-foreground"
+                    )}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+
+        {current && (
+          <div
+            role="progressbar"
+            aria-label="Review progress"
+            aria-valuenow={session.completed}
+            aria-valuemin={0}
+            aria-valuemax={Math.max(1, totalInSession)}
+            className="h-1.5 w-full overflow-hidden rounded-full bg-secondary/85"
+          >
+            <div
+              className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+        )}
+      </header>
+
+      {/* Main Content: Active Flashcard OR Completion/Empty State */}
+      {!current ? (
+        <section
+          className={cn(
+            "flex flex-col items-center gap-6 rounded-3xl bg-linear-to-br from-card via-card to-success/[0.06] p-8 text-center shadow-sm transition-opacity sm:p-12",
+            switching && "opacity-60"
+          )}
+        >
+          <span
+            className={cn(
+              "flex size-16 items-center justify-center rounded-full shadow-xs",
+              mode === "FAVORITES"
+                ? "bg-warning-subtle text-warning"
+                : "bg-success-subtle text-success"
+            )}
+          >
+            {mode === "FAVORITES" ? (
+              <Star className="size-8" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="size-8" aria-hidden="true" />
+            )}
           </span>
           <div className="flex max-w-md flex-col gap-1.5">
             <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              All Due Cards Reviewed!
+              {session.reviewed > 0
+                ? "All Due Cards Reviewed!"
+                : activeTabMeta.emptyTitle}
             </h2>
-            <p className="text-[15px] text-muted-foreground">
-              Your memory queue is caught up for now.
+            <p className="text-[15px] leading-relaxed text-muted-foreground">
+              {activeCategory && session.reviewed === 0
+                ? `No ${activeTabMeta.label.toLowerCase()} cards in ${activeCategory.name} right now.`
+                : activeTabMeta.emptyHint}
             </p>
           </div>
 
-          {hasReviewed && (
+          {session.reviewed > 0 && (
             <div className="grid w-full max-w-md grid-cols-3 gap-2.5 sm:gap-3">
               <div className="flex flex-col items-center gap-0.5 rounded-2xl bg-secondary/65 px-3 py-3.5">
                 <span className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-                  {sessionStats.reviewed}
+                  {session.completed}
                 </span>
                 <span className="text-xs font-medium text-muted-foreground">
-                  Reviewed
+                  Mastered
                 </span>
               </div>
               <div className="flex flex-col items-center gap-0.5 rounded-2xl bg-success-subtle/70 px-3 py-3.5">
                 <span className="text-2xl font-semibold tracking-tight text-success tabular-nums">
-                  {sessionStats.remembered}
+                  {session.remembered}
                 </span>
                 <span className="text-xs font-medium text-success/90">
                   Recalled
@@ -348,18 +821,41 @@ export function FsrsDeckClient() {
               </div>
               <div className="flex flex-col items-center gap-0.5 rounded-2xl bg-destructive-subtle/65 px-3 py-3.5">
                 <span className="text-2xl font-semibold tracking-tight text-destructive tabular-nums">
-                  {sessionStats.again}
+                  {session.again}
                 </span>
                 <span className="text-xs font-medium text-destructive/90">
-                  Again
+                  Repeated
                 </span>
               </div>
             </div>
           )}
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            {activeCategory && session.reviewed === 0 && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                onClick={() => setSelectedCode("ALL")}
+                className="h-11 rounded-full px-6"
+              >
+                Show All Categories
+              </Button>
+            )}
+            {mode !== "NEW" && counts.new > 0 && (
+              <Button
+                type="button"
+                size="lg"
+                onClick={() => handleModeChange("NEW")}
+                className="h-11 rounded-full px-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
+              >
+                Study New Cards
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Button>
+            )}
             <Button
               asChild
+              variant={mode !== "NEW" && counts.new > 0 ? "secondary" : "default"}
               size="lg"
               className="h-11 rounded-full px-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
             >
@@ -368,15 +864,7 @@ export function FsrsDeckClient() {
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </Button>
-            <Button
-              asChild
-              variant="secondary"
-              size="lg"
-              className="h-11 rounded-full px-6 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:scale-[0.98]"
-            >
-              <Link href="/quick-practice">Quick Practice</Link>
-            </Button>
-            {hasReviewed && (
+            {session.reviewed > 0 && (
               <Button
                 type="button"
                 variant="ghost"
@@ -385,252 +873,240 @@ export function FsrsDeckClient() {
                 className="h-11 rounded-full px-5 text-muted-foreground hover:text-foreground"
               >
                 <RotateCcw className="size-4" aria-hidden="true" />
-                Check Again
+                Load More
               </Button>
             )}
           </div>
         </section>
-      </div>
-    )
-  }
+      ) : (
+        (() => {
+          const correct = current.question.options.find((o) => o.isCorrect)
+          const difficulty = getDifficultyMeta(current.question.difficulty)
+          const cardStateKey: ReviewCardState = current.cardState ?? "DUE"
+          const cardStateMeta = CARD_STATE_META[cardStateKey]
+          const isPickedCorrect =
+            session.selectedKey !== null &&
+            correct?.optionKey === session.selectedKey
+          const hasExplanation = current.question.explanation.trim().length > 0
+          const saved = isCardSaved(current)
+          const contextTag =
+            current.question.subjectName || current.question.examSourceNames[0]
 
-  const totalCards = cards.length
-  const remaining = Math.max(0, totalCards - index)
-  const progressPercent =
-    totalCards > 0 ? Math.min(100, Math.round((index / totalCards) * 100)) : 0
-  const correct = current.question.options.find((o) => o.isCorrect)
-  const difficulty = getDifficultyMeta(current.question.difficulty)
-  const isPickedCorrect =
-    selectedKey !== null && correct?.optionKey === selectedKey
-  const hasExplanation = current.question.explanation.trim().length > 0
-
-  return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 sm:gap-6">
-      {/* Minimal Header & Progress */}
-      <header className="flex flex-col gap-3.5">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            Spaced Review
-          </h1>
-          <div className="inline-flex items-center gap-2 rounded-full bg-card px-3.5 py-1.5 text-sm font-medium text-foreground shadow-sm tabular-nums">
-            <span>
-              {index + 1} / {totalCards}
-            </span>
-            <span className="size-1 rounded-full bg-muted-foreground/40" />
-            <span className="text-muted-foreground">{remaining} left</span>
-          </div>
-        </div>
-
-        <div
-          role="progressbar"
-          aria-label="Review progress"
-          aria-valuenow={index}
-          aria-valuemin={0}
-          aria-valuemax={Math.max(1, totalCards)}
-          className="h-1.5 w-full overflow-hidden rounded-full bg-secondary/85"
-        >
-          <div
-            className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
-      </header>
-
-      {/* Main Borderless Review Card */}
-      <article
-        key={current.question.id}
-        className="flex flex-col gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-5 shadow-sm transition-shadow duration-300 sm:p-8"
-      >
-        {/* Card Meta Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-primary/12 px-2.5 text-xs font-semibold text-primary tabular-nums">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-            {current.question.examSourceNames.slice(0, 2).map((src) => (
-              <span
-                key={src}
-                className="rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-muted-foreground"
-              >
-                {src}
-              </span>
-            ))}
-          </div>
-
-          <span
-            className={cn(
-              "rounded-full px-3 py-1 text-xs font-semibold",
-              difficulty.className
-            )}
-          >
-            {difficulty.label}
-          </span>
-        </div>
-
-        {/* Question Statement */}
-        <h2 className="study-copy text-xl leading-relaxed font-medium tracking-tight text-foreground sm:text-[23px]">
-          {current.question.statement}
-        </h2>
-
-        {/* Interactive Option Tiles */}
-        <div className="grid grid-cols-1 gap-2.5 sm:gap-3">
-          {current.question.options.map((opt) => {
-            const isSelected = selectedKey === opt.optionKey
-            const isCorrectOption = opt.isCorrect
-            const showCorrect = revealed && isCorrectOption
-            const showWrong = revealed && isSelected && !isCorrectOption
-            const showDimmed = revealed && !isCorrectOption && !isSelected
-
-            return (
-              <button
-                key={opt.optionKey}
-                type="button"
-                disabled={revealed || submitting}
-                aria-pressed={isSelected}
-                onClick={() => handleSelectOption(opt.optionKey)}
-                className={cn(
-                  "group flex min-h-14 w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-[15px] transition-all duration-200 sm:px-5 sm:text-base",
-                  !revealed &&
-                    "cursor-pointer bg-secondary/55 font-normal text-foreground hover:bg-secondary active:scale-[0.985]",
-                  showCorrect &&
-                    "bg-success-subtle font-medium text-success shadow-xs",
-                  showWrong &&
-                    "bg-destructive-subtle font-medium text-destructive",
-                  showDimmed && "bg-secondary/35 text-muted-foreground/75"
-                )}
-              >
-                <span
-                  className={cn(
-                    "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors",
-                    !revealed &&
-                      "bg-card text-foreground shadow-xs group-hover:bg-primary group-hover:text-primary-foreground",
-                    showCorrect && "bg-success text-success-subtle",
-                    showWrong && "bg-destructive text-destructive-subtle",
-                    showDimmed && "bg-card/70 text-muted-foreground"
-                  )}
-                >
-                  {opt.optionKey}
-                </span>
-                <span className="study-copy flex-1 leading-snug">
-                  {opt.label}
-                </span>
-                {showCorrect && (
-                  <CheckCircle2
-                    className="size-5 shrink-0 text-success"
-                    aria-hidden="true"
-                  />
-                )}
-                {showWrong && (
-                  <XCircle
-                    className="size-5 shrink-0 text-destructive"
-                    aria-hidden="true"
-                  />
-                )}
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Action / Explanation & Rating Section */}
-        {!revealed ? (
-          <div className="pt-1">
-            <Button
-              type="button"
-              size="lg"
-              onClick={() => setRevealed(true)}
-              aria-label="Reveal Answer & Explanation"
-              className="h-12 w-full gap-2.5 rounded-full bg-primary text-[15px] font-medium text-primary-foreground shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]"
+          return (
+            <article
+              key={`${current.question.id}-${session.reviewed}`}
+              className={cn(
+                "flex flex-col gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-5 shadow-sm transition-all duration-200 sm:p-8",
+                switching && "opacity-60"
+              )}
             >
-              <Eye className="size-4.5" aria-hidden="true" />
-              <span>Reveal Answer</span>
-              <span className="hidden rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] font-medium sm:inline-flex">
-                Space
-              </span>
-            </Button>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-5 pt-1 animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
-            {/* Explanation Callout */}
-            <div className="flex flex-col gap-2.5 rounded-2xl bg-secondary/55 p-5 sm:p-6">
+              {/* Card Meta Row */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-[15px] font-semibold text-foreground sm:text-base">
-                  <CheckCircle2
-                    className="size-4.5 shrink-0 text-success"
-                    aria-hidden="true"
-                  />
-                  <span className="study-copy">
-                    {correct?.optionKey} — {correct?.label}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-primary/12 px-2.5 text-xs font-semibold text-primary tabular-nums">
+                    {String(session.completed + 1).padStart(2, "0")}
                   </span>
-                </div>
-                {selectedKey !== null && (
                   <span
                     className={cn(
-                      "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                      isPickedCorrect
-                        ? "bg-success-subtle text-success"
-                        : "bg-destructive-subtle text-destructive"
+                      "rounded-full px-3 py-1 text-xs font-semibold",
+                      cardStateMeta.className
                     )}
                   >
-                    {isPickedCorrect ? "Correct" : "Missed"}
+                    {cardStateMeta.label}
                   </span>
-                )}
+                  {contextTag && (
+                    <span className="max-w-[200px] truncate rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-muted-foreground sm:max-w-xs">
+                      {contextTag}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span
+                    className={cn(
+                      "rounded-full px-3 py-1 text-xs font-semibold",
+                      difficulty.className
+                    )}
+                  >
+                    {difficulty.label}
+                  </span>
+                  <FavoriteQuestionButton
+                    saved={saved}
+                    onToggle={() => handleToggleFavorite(current)}
+                  />
+                </div>
               </div>
 
-              {hasExplanation && (
-                <SafeRichText
-                  as="p"
-                  className="study-copy text-[15px] leading-relaxed text-muted-foreground sm:text-base"
-                  content={current.question.explanation}
-                />
-              )}
-            </div>
+              {/* Question Statement */}
+              <h2 className="study-copy text-xl leading-relaxed font-medium tracking-tight text-foreground sm:text-[23px]">
+                {current.question.statement}
+              </h2>
 
-            {submitError && (
-              <p
-                role="alert"
-                className="rounded-2xl bg-destructive-subtle/80 px-4 py-3 text-sm font-medium text-destructive"
-              >
-                {submitError}
-              </p>
-            )}
+              {/* Interactive Option Tiles */}
+              <div className="grid grid-cols-1 gap-2.5 sm:gap-3">
+                {current.question.options.map((opt) => {
+                  const isSelected = session.selectedKey === opt.optionKey
+                  const isCorrectOption = opt.isCorrect
+                  const showCorrect = session.revealed && isCorrectOption
+                  const showWrong =
+                    session.revealed && isSelected && !isCorrectOption
+                  const showDimmed =
+                    session.revealed && !isCorrectOption && !isSelected
 
-            {/* FSRS Recall Rating Buttons */}
-            <div className="flex flex-col gap-2.5">
-              <p className="text-center text-xs font-medium text-muted-foreground">
-                How well did you recall it?
-              </p>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-                {RATING_OPTIONS.map((btn) => {
-                  const interval = current.intervalPreviews[btn.rating]
                   return (
                     <button
-                      key={btn.rating}
+                      key={opt.optionKey}
                       type="button"
-                      disabled={submitting}
-                      aria-label={`[${btn.rating}] ${btn.label} (${interval})`}
-                      onClick={() => rateCard(btn.rating)}
+                      disabled={session.revealed || submitting}
+                      aria-pressed={isSelected}
+                      onClick={() => handleSelectOption(opt.optionKey)}
                       className={cn(
-                        "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-3 py-3.5 text-sm font-semibold shadow-xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60",
-                        btn.className
+                        "group flex min-h-14 w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-[15px] transition-all duration-200 sm:px-5 sm:text-base",
+                        !session.revealed &&
+                          "cursor-pointer bg-secondary/55 font-normal text-foreground hover:bg-secondary active:scale-[0.985]",
+                        showCorrect &&
+                          "bg-success-subtle font-medium text-success shadow-xs",
+                        showWrong &&
+                          "bg-destructive-subtle font-medium text-destructive",
+                        showDimmed && "bg-secondary/35 text-muted-foreground/75"
                       )}
                     >
-                      <span className="inline-flex items-center gap-1.5">
-                        <span>{btn.label}</span>
-                        <span className="hidden h-4.5 min-w-4.5 items-center justify-center rounded-md bg-current/12 px-1 text-[11px] font-medium tabular-nums sm:inline-flex">
-                          {btn.rating}
-                        </span>
+                      <span
+                        className={cn(
+                          "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors",
+                          !session.revealed &&
+                            "bg-card text-foreground shadow-xs group-hover:bg-primary group-hover:text-primary-foreground",
+                          showCorrect && "bg-success text-success-subtle",
+                          showWrong && "bg-destructive text-destructive-subtle",
+                          showDimmed && "bg-card/70 text-muted-foreground"
+                        )}
+                      >
+                        {opt.optionKey}
                       </span>
-                      <span className="text-xs font-medium opacity-80 tabular-nums">
-                        {interval}
+                      <span className="study-copy flex-1 leading-snug">
+                        {opt.label}
                       </span>
+                      {showCorrect && (
+                        <CheckCircle2
+                          className="size-5 shrink-0 text-success"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {showWrong && (
+                        <XCircle
+                          className="size-5 shrink-0 text-destructive"
+                          aria-hidden="true"
+                        />
+                      )}
                     </button>
                   )
                 })}
               </div>
-            </div>
-          </div>
-        )}
-      </article>
+
+              {/* Action / Explanation & Anki Rating Buttons */}
+              {!session.revealed ? (
+                <div className="pt-1">
+                  <Button
+                    type="button"
+                    size="lg"
+                    onClick={handleReveal}
+                    aria-label="Reveal Answer & Explanation"
+                    className="h-12 w-full gap-2.5 rounded-full bg-primary text-[15px] font-medium text-primary-foreground shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.99]"
+                  >
+                    <Eye className="size-4.5" aria-hidden="true" />
+                    <span>Reveal Answer</span>
+                    <span className="hidden rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] font-medium sm:inline-flex">
+                      Space
+                    </span>
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-5 pt-1 animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
+                  <div className="flex flex-col gap-2.5 rounded-2xl bg-secondary/55 p-5 sm:p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-[15px] font-semibold text-foreground sm:text-base">
+                        <CheckCircle2
+                          className="size-4.5 shrink-0 text-success"
+                          aria-hidden="true"
+                        />
+                        <span className="study-copy">
+                          {correct?.optionKey} — {correct?.label}
+                        </span>
+                      </div>
+                      {session.selectedKey !== null && (
+                        <span
+                          className={cn(
+                            "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                            isPickedCorrect
+                              ? "bg-success-subtle text-success"
+                              : "bg-destructive-subtle text-destructive"
+                          )}
+                        >
+                          {isPickedCorrect ? "Correct" : "Missed"}
+                        </span>
+                      )}
+                    </div>
+
+                    {hasExplanation && (
+                      <SafeRichText
+                        as="p"
+                        className="study-copy text-[15px] leading-relaxed text-muted-foreground sm:text-base"
+                        content={current.question.explanation}
+                      />
+                    )}
+                  </div>
+
+                  {submitError && (
+                    <p
+                      role="alert"
+                      className="rounded-2xl bg-destructive-subtle/80 px-4 py-3 text-sm font-medium text-destructive"
+                    >
+                      {submitError}
+                    </p>
+                  )}
+
+                  <div className="flex flex-col gap-2.5">
+                    <p className="text-center text-xs font-medium text-muted-foreground">
+                      How well did you recall it?
+                    </p>
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+                      {RATING_OPTIONS.map((btn) => {
+                        const interval =
+                          btn.rating === 1
+                            ? "Again soon"
+                            : current.intervalPreviews[btn.rating]
+                        return (
+                          <button
+                            key={btn.rating}
+                            type="button"
+                            disabled={submitting}
+                            aria-label={`[${btn.rating}] ${btn.label} (${interval})`}
+                            onClick={() => rateCard(btn.rating)}
+                            className={cn(
+                              "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-3 py-3.5 text-sm font-semibold shadow-xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] disabled:pointer-events-none disabled:opacity-60",
+                              btn.className
+                            )}
+                          >
+                            <span className="inline-flex items-center gap-1.5">
+                              <span>{btn.label}</span>
+                              <span className="hidden h-4.5 min-w-4.5 items-center justify-center rounded-md bg-current/12 px-1 text-[11px] font-medium tabular-nums sm:inline-flex">
+                                {btn.rating}
+                              </span>
+                            </span>
+                            <span className="text-xs font-medium opacity-80 tabular-nums">
+                              {interval}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </article>
+          )
+        })()
+      )}
     </div>
   )
 }

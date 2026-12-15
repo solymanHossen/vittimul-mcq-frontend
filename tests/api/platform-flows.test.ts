@@ -4,7 +4,11 @@ import { POST as loginPost } from "@/app/api/v1/auth/login/route"
 import { GET as examsGet, POST as examsPost } from "@/app/api/v1/exams/route"
 import { POST as startAttemptPost } from "@/app/api/v1/exams/[examId]/attempts/route"
 import { POST as submitAttemptPost } from "@/app/api/v1/attempts/[attemptId]/submit/route"
-import { GET as reviewsGet, POST as reviewsPost } from "@/app/api/v1/reviews/route"
+import {
+  GET as reviewsGet,
+  POST as reviewsPost,
+  PATCH as reviewsPatch,
+} from "@/app/api/v1/reviews/route"
 import { POST as challengesPost } from "@/app/api/v1/challenges/route"
 import { POST as joinChallengePost } from "@/app/api/v1/challenges/[code]/join/route"
 import { POST as mnemonicsPost } from "@/app/api/v1/mnemonics/route"
@@ -76,6 +80,33 @@ describe("Platform REST API Positive & Negative Security Suite", () => {
     )
     expect(blockedReviews.status).toBe(403)
     expect((await blockedReviews.json()).code).toBe("LIVE_EXAM_IN_PROGRESS")
+
+    // Saving a question to Favorites IS allowed mid-exam (returns no answers or statements)
+    const favRes = await reviewsPatch(
+      new NextRequest("http://localhost:3006/api/v1/reviews", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${studentToken}`,
+        },
+        body: JSON.stringify({ questionId: firstQId, isBookmarked: true }),
+      })
+    )
+    expect(favRes.status).toBe(200)
+    expect((await favRes.json()).data).toEqual({
+      questionId: firstQId,
+      isBookmarked: true,
+    })
+
+    const bookmarkIdsRes = await reviewsGet(
+      new NextRequest("http://localhost:3006/api/v1/reviews?bookmarksOnly=1", {
+        headers: { Authorization: `Bearer ${studentToken}` },
+      })
+    )
+    expect(bookmarkIdsRes.status).toBe(200)
+    expect((await bookmarkIdsRes.json()).data.bookmarkedIds).toContain(
+      firstQId
+    )
 
     // Negative: another user (admin) cannot submit student's attempt
     const crossUser = await submitAttemptPost(
@@ -184,7 +215,32 @@ describe("Platform REST API Positive & Negative Security Suite", () => {
       })
     )
     expect(dueRes.status).toBe(200)
-    const qId = (await dueRes.json()).data.cards[0].question.id as string
+    const dueBody = await dueRes.json()
+    expect(dueBody.data.counts).toBeDefined()
+    const qId = dueBody.data.cards[0].question.id as string
+
+    // Bookmark qId and verify Favorites mode returns it with updated count
+    const saveQRes = await reviewsPatch(
+      new NextRequest("http://localhost:3006/api/v1/reviews", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${studentToken}`,
+        },
+        body: JSON.stringify({ questionId: qId, isBookmarked: true }),
+      })
+    )
+    expect(saveQRes.status).toBe(200)
+
+    const favDeckRes = await reviewsGet(
+      new NextRequest("http://localhost:3006/api/v1/reviews?mode=FAVORITES", {
+        headers: { Authorization: `Bearer ${studentToken}` },
+      })
+    )
+    expect(favDeckRes.status).toBe(200)
+    const favDeckBody = await favDeckRes.json()
+    expect(favDeckBody.data.counts.favorites).toBeGreaterThanOrEqual(1)
+    expect(favDeckBody.data.cards.some((c: { question: { id: string } }) => c.question.id === qId)).toBe(true)
 
     const rev1 = await reviewsPost(
       new NextRequest("http://localhost:3006/api/v1/reviews", {

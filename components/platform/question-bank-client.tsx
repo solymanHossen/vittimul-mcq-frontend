@@ -14,6 +14,8 @@ import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
+import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
+import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Input } from "@/components/ui/input"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
@@ -90,6 +92,9 @@ export function QuestionBankClient({
   const [selectedPaperId, setSelectedPaperId] = useState<string | null>(
     initialPaperId ?? null
   )
+  const { isBookmarked, toggleBookmark } = useQuestionBookmarks({
+    enabled: Boolean(selectedPaperId),
+  })
   const [optimisticPaper, setOptimisticPaper] =
     useState<QuestionBankPaper | null>(null)
   const [revealedIds, setRevealedIds] = useState<string[]>([])
@@ -370,25 +375,31 @@ export function QuestionBankClient({
                         </span>
                       )}
                     </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
-                      onClick={() => toggleReveal(q.id)}
-                    >
-                      {revealed ? (
-                        <>
-                          <EyeOff className="size-3.5" />
-                          Hide
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="size-3.5" />
-                          Answer
-                        </>
-                      )}
-                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      <FavoriteQuestionButton
+                        saved={isBookmarked(q.id)}
+                        onToggle={() => toggleBookmark(q.id)}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        onClick={() => toggleReveal(q.id)}
+                      >
+                        {revealed ? (
+                          <>
+                            <EyeOff className="size-3.5" />
+                            Hide
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="size-3.5" />
+                            Answer
+                          </>
+                        )}
+                      </Button>
+                    </div>
                   </div>
 
                   <p className="study-copy text-lg leading-relaxed font-medium text-foreground sm:text-[20px]">
