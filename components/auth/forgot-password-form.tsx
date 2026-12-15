@@ -99,7 +99,7 @@ export function ForgotPasswordForm() {
             password
           </span>
         </CardTitle>
-        <CardDescription className="text-[14.5px] leading-relaxed text-[#475569] sm:text-[15px] dark:text-muted-foreground">
+        <CardDescription className="text-[15.5px] leading-relaxed text-[#475569] sm:text-[16.5px] dark:text-muted-foreground">
           Enter your registered email address to receive a recovery link.
         </CardDescription>
       </CardHeader>

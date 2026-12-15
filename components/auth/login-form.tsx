@@ -235,7 +235,7 @@ export function LoginForm() {
             Vittimul
           </span>
         </CardTitle>
-        <CardDescription className="text-[14.5px] leading-relaxed text-[#475569] sm:text-[15px] dark:text-muted-foreground">
+        <CardDescription className="text-[15.5px] leading-relaxed text-[#475569] sm:text-[16.5px] dark:text-muted-foreground">
           Sign in to continue your preparation.
         </CardDescription>
       </CardHeader>
@@ -295,13 +295,13 @@ export function LoginForm() {
           <TabsList className="grid min-h-12 w-full grid-cols-2 rounded-full bg-[#f1f6fd] p-1 sm:min-h-13 dark:bg-secondary/80">
             <TabsTrigger
               value="mobile"
-              className="rounded-full text-xs font-semibold text-[#475569] transition-all duration-200 data-[state=active]:bg-card data-[state=active]:text-[#1d6ef0] data-[state=active]:shadow-[0_4px_12px_-4px_rgba(29,110,240,0.2)] sm:text-sm dark:text-muted-foreground dark:data-[state=active]:text-primary"
+              className="rounded-full text-[13.5px] font-semibold text-[#475569] transition-all duration-200 data-[state=active]:bg-card data-[state=active]:text-[#1d6ef0] data-[state=active]:shadow-[0_4px_12px_-4px_rgba(29,110,240,0.2)] sm:text-[14.5px] dark:text-muted-foreground dark:data-[state=active]:text-primary"
             >
               Mobile OTP
             </TabsTrigger>
             <TabsTrigger
               value="password"
-              className="rounded-full text-xs font-semibold text-[#475569] transition-all duration-200 data-[state=active]:bg-card data-[state=active]:text-[#1d6ef0] data-[state=active]:shadow-[0_4px_12px_-4px_rgba(29,110,240,0.2)] sm:text-sm dark:text-muted-foreground dark:data-[state=active]:text-primary"
+              className="rounded-full text-[13.5px] font-semibold text-[#475569] transition-all duration-200 data-[state=active]:bg-card data-[state=active]:text-[#1d6ef0] data-[state=active]:shadow-[0_4px_12px_-4px_rgba(29,110,240,0.2)] sm:text-[14.5px] dark:text-muted-foreground dark:data-[state=active]:text-primary"
             >
               Email &amp; Password
             </TabsTrigger>

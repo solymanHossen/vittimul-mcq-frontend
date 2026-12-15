@@ -153,7 +153,7 @@ export function VerifyEmailForm() {
             email
           </span>
         </CardTitle>
-        <CardDescription className="text-[14.5px] leading-relaxed text-[#475569] sm:text-[15px] dark:text-muted-foreground">
+        <CardDescription className="text-[15.5px] leading-relaxed text-[#475569] sm:text-[16.5px] dark:text-muted-foreground">
           Enter the 6-digit verification code sent to your email.
         </CardDescription>
       </CardHeader>
