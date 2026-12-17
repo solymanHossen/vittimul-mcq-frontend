@@ -227,7 +227,7 @@ export function LandingProgress() {
           <Link
             key={href}
             href={href}
-            className="group flex min-h-11 items-center gap-2 rounded-xl bg-accent/50 px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+            className="group flex min-h-11 items-center gap-2 rounded-xl bg-accent/50 px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span className="min-w-0 flex-1">{title}</span>
@@ -258,13 +258,13 @@ export function LandingResources() {
       <div className="mt-5 grid grid-cols-2 gap-3">
         {STUDY_RESOURCES.map(({ label, href, external, renderIcon }) => {
           const cardClasses =
-            "group flex min-h-23 flex-col items-center justify-center gap-2.5 rounded-xl border border-border/70 px-2 py-3 text-center transition-colors duration-200 hover:border-primary/35 hover:bg-accent/60"
+            "group flex min-h-23 flex-col items-center justify-center gap-2.5 rounded-xl border border-border/70 px-2 py-3 text-center transition-colors duration-200 hover:border-primary/45 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring hover:bg-accent/60"
           const content = (
             <>
-              <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary transition-colors group-hover:bg-accent group-hover:text-foreground">
                 {renderIcon()}
               </span>
-              <span className="text-base font-bold text-foreground transition-colors group-hover:text-primary">
+              <span className="text-base font-bold text-foreground transition-colors group-hover:text-foreground">
                 {label}
               </span>
             </>

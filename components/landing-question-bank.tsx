@@ -187,7 +187,7 @@ export function LandingQuestionBank() {
         </div>
         <Link
           href="/question-bank"
-          className="group inline-flex min-h-11 shrink-0 items-center gap-2 text-base font-semibold text-primary transition-colors hover:text-primary/80"
+          className="group inline-flex min-h-11 shrink-0 items-center gap-2 text-base font-semibold text-primary underline-offset-4 transition-colors hover:text-foreground hover:underline"
         >
           <span>পুরো প্রশ্নব্যাংক দেখুন</span>
           <ArrowRight
@@ -205,9 +205,9 @@ export function LandingQuestionBank() {
           <Link
             key={query}
             href={`/question-bank?q=${encodeURIComponent(query)}`}
-            className="group flex min-h-28 min-w-0 items-center gap-4 rounded-[1.1rem] border border-border bg-background p-5 transition-colors duration-200 hover:border-primary/45 hover:bg-background/80 sm:p-5"
+            className="group flex min-h-28 min-w-0 items-center gap-4 rounded-[1.1rem] border border-border bg-background p-5 transition-colors duration-200 hover:border-primary/45 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-5"
           >
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-accent group-hover:text-foreground">
               {renderIcon()}
             </span>
             <span className="min-w-0 flex-1">
@@ -220,7 +220,7 @@ export function LandingQuestionBank() {
                   aria-hidden="true"
                 />
               </span>
-              <span className="mt-1 block text-lg leading-snug font-bold text-foreground transition-colors group-hover:text-primary sm:text-xl">
+              <span className="mt-1 block text-lg leading-snug font-bold text-foreground transition-colors group-hover:text-foreground sm:text-xl">
                 {name}
               </span>
               <span className="mt-1 block text-sm leading-relaxed font-medium text-pretty text-muted-foreground">

@@ -172,7 +172,7 @@ export function LandingSubjectDirectory() {
         </div>
         <Link
           href="/quick-practice"
-          className="group inline-flex min-h-11 shrink-0 items-center gap-2 text-base font-semibold text-primary transition-colors hover:text-primary/80"
+          className="group inline-flex min-h-11 shrink-0 items-center gap-2 text-base font-semibold text-primary underline-offset-4 transition-colors hover:text-foreground hover:underline"
         >
           <span>সব বিষয় দেখুন</span>
           <ArrowRight
@@ -194,14 +194,14 @@ export function LandingSubjectDirectory() {
           >
             <span
               aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground sm:size-11"
+              className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-accent group-hover:text-foreground sm:size-11"
             >
               {renderIcon()}
             </span>
             <span className="min-w-0">
               <span
                 lang={name === "English" ? "en" : "bn"}
-                className="block text-lg leading-snug font-bold text-foreground group-hover:text-primary sm:text-[1.3rem]"
+                className="block text-lg leading-snug font-bold text-foreground group-hover:text-foreground sm:text-[1.3rem]"
               >
                 {name}
               </span>

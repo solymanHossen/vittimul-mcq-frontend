@@ -232,7 +232,7 @@ export function InteractiveMcqDemo() {
                     !isSubmitted &&
                       (isChosen
                         ? "border-primary bg-accent text-accent-foreground shadow-xs"
-                        : "border-border/60 bg-background text-foreground hover:border-primary/40 hover:bg-accent hover:text-accent-foreground"),
+                        : "border-border/60 bg-background text-foreground hover:border-primary/40 hover:bg-accent hover:text-foreground"),
                     isSubmitted &&
                       (isCorrect
                         ? "border-success/45 bg-success-subtle text-success"
@@ -255,7 +255,7 @@ export function InteractiveMcqDemo() {
                       !isSubmitted &&
                         (isChosen
                           ? "bg-primary text-primary-foreground shadow-xs"
-                          : "bg-card text-muted-foreground shadow-2xs group-hover:bg-primary group-hover:text-primary-foreground"),
+                          : "bg-card text-muted-foreground shadow-2xs group-hover:bg-accent group-hover:text-foreground"),
                       isSubmitted &&
                         (isCorrect
                           ? "bg-success-subtle text-success"
@@ -314,7 +314,7 @@ export function InteractiveMcqDemo() {
         <button
           type="button"
           onClick={handleReset}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors duration-200 ease-out hover:bg-secondary hover:text-foreground"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors duration-200 ease-out hover:bg-accent hover:text-foreground"
         >
           <RotateCcw className="size-4" aria-hidden="true" />
           <span>নতুন করে শুরু</span>

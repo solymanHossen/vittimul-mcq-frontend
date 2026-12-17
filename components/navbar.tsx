@@ -245,7 +245,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                         "flex items-center rounded-full px-5 py-3.5 text-base font-medium transition-colors duration-200 ease-out",
                         active
                           ? "bg-accent font-semibold text-accent-foreground"
-                          : "text-foreground/80 hover:bg-secondary"
+                          : "text-foreground/80 hover:bg-accent"
                       )}
                     >
                       {isBn ? BN_NAV_LABELS[link.label] : link.label}
@@ -255,7 +255,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                 <Link
                   href="/question-bank"
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2 rounded-full px-5 py-3.5 text-base font-medium text-foreground/80 transition-colors duration-200 ease-out hover:bg-secondary"
+                  className="flex items-center gap-2 rounded-full px-5 py-3.5 text-base font-medium text-foreground/80 transition-colors duration-200 ease-out hover:bg-accent"
                 >
                   <Search className="size-4" aria-hidden="true" />
                   {isBn ? "প্রশ্নব্যাংক" : "Question Bank"}
@@ -274,7 +274,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                     </Button>
                     <SignOutButton
                       variant="ghost"
-                      className="h-11 w-full justify-center rounded-full bg-secondary"
+                      className="h-11 w-full justify-center rounded-full bg-accent text-foreground"
                     />
                   </>
                 ) : (
@@ -291,7 +291,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                     <Button
                       asChild
                       variant="ghost"
-                      className="h-11 rounded-full bg-secondary"
+                      className="h-11 rounded-full bg-accent text-foreground"
                     >
                       <Link href="/login" onClick={() => setMobileOpen(false)}>
                         {isBn ? "লগ ইন" : "Log In"}

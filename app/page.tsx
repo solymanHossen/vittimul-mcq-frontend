@@ -85,40 +85,23 @@ export default function HomePage() {
       <main id="main-content" tabIndex={-1} className="flex-1">
         <LandingHero />
 
-        {/* High-Contrast Architectural Value Strip */}
+        {/* A quiet summary of the platform, continuous with the hero. */}
         <section
           lang="bn"
           aria-label="প্ল্যাটফর্মের মূল সক্ষমতা"
-          className="landing-deep border-y border-border bg-background py-9 text-foreground sm:py-12"
+          className="bg-background pt-1 pb-3 sm:pb-5"
         >
           <div className="landing-container">
-            <div className="mb-7 flex flex-col gap-3 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="text-sm font-bold text-primary">
-                  প্রস্তুতির মজবুত ভিত্তি
-                </p>
-                <h2 className="mt-2 text-2xl leading-snug font-extrabold sm:text-3xl">
-                  শেখা থেকে রিভিশন। সব একসঙ্গে।
-                </h2>
-              </div>
-              <Link
-                href="/quick-practice"
-                className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-foreground transition-colors hover:text-primary"
-              >
-                অনুশীলন শুরু করুন
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            </div>
-            <dl className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-4 sm:gap-6 lg:gap-10">
-              {VALUE_PILLARS.map((item) => (
+            <dl className="grid grid-cols-2 overflow-hidden rounded-3xl border border-primary/10 bg-accent/35 px-2 py-2 sm:grid-cols-4 sm:px-5 sm:py-6">
+              {VALUE_PILLARS.map((item, index) => (
                 <div
                   key={item.metric}
-                  className="flex flex-col border-l border-border pl-4 sm:pl-5"
+                  className={`flex min-w-0 flex-col px-4 py-5 sm:px-5 sm:py-2 lg:px-8 ${index % 2 === 1 ? "border-l border-primary/15" : ""} ${index === 2 ? "sm:border-l sm:border-primary/15" : ""}`}
                 >
-                  <dt className="font-display text-3xl font-extrabold tracking-normal text-foreground tabular-nums sm:text-4xl lg:text-5xl">
+                  <dt className="font-display text-3xl leading-tight font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
                     {item.metric}
                   </dt>
-                  <dd className="mt-3 text-sm leading-relaxed font-semibold text-muted-foreground sm:text-base">
+                  <dd className="mt-2 text-sm leading-relaxed font-semibold text-foreground/65 lg:text-base">
                     {item.label}
                   </dd>
                 </div>
@@ -186,7 +169,7 @@ export default function HomePage() {
                 </div>
                 <Link
                   href="/exams"
-                  className="group inline-flex min-h-11 shrink-0 items-center gap-2 text-base font-semibold text-primary transition-colors hover:text-primary/80"
+                  className="group inline-flex min-h-11 shrink-0 items-center gap-2 text-base font-semibold text-primary underline-offset-4 transition-colors hover:text-foreground hover:underline"
                 >
                   <span>সব পরীক্ষা</span>
                   <ArrowRight
@@ -216,13 +199,13 @@ export default function HomePage() {
                 <LandingResources />
                 <Link
                   href="/community"
-                  className="group flex items-center gap-3 rounded-2xl border border-border bg-background px-5 py-4 transition-colors hover:border-primary/35 hover:bg-secondary/50"
+                  className="group flex items-center gap-3 rounded-2xl border border-border bg-background px-5 py-4 transition-colors hover:border-primary/45 hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
                     <MessageSquare className="size-4.5" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-base font-bold text-foreground group-hover:text-primary">
+                    <span className="block text-base font-bold text-foreground group-hover:text-foreground">
                       আরও প্রশ্ন আছে?
                     </span>
                     <span className="mt-1 block text-sm text-foreground/65">

@@ -139,7 +139,7 @@ export function LandingExams() {
                 </span>
               </div>
 
-              <h3 className="mt-4 text-xl leading-[1.5] font-bold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-primary xl:text-2xl">
+              <h3 className="mt-4 text-xl leading-[1.5] font-bold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-foreground xl:text-2xl">
                 {exam.title}
               </h3>
 
@@ -170,7 +170,7 @@ export function LandingExams() {
               <div className="mt-5">
                 <Link
                   href={`/exams/${exam.id}`}
-                  className="group/btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-6 text-[14.5px] font-semibold text-accent-foreground transition-colors duration-200 ease-out group-hover:bg-primary group-hover:text-primary-foreground"
+                  className="group/btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-6 text-[14.5px] font-semibold text-accent-foreground transition-colors duration-200 ease-out group-hover:bg-accent group-hover:text-foreground"
                 >
                   <span>পরীক্ষার বিস্তারিত</span>
                   <ArrowRight
