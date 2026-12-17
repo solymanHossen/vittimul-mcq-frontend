@@ -99,7 +99,7 @@ export function ForgotPasswordForm() {
             password
           </span>
         </CardTitle>
-        <CardDescription className="text-[15.5px] leading-relaxed text-[#475569] sm:text-[16.5px] dark:text-muted-foreground">
+        <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
           Enter your registered email address to receive a recovery link.
         </CardDescription>
       </CardHeader>
@@ -119,7 +119,7 @@ export function ForgotPasswordForm() {
           {successMessage && (
             <Alert className="border-border bg-success-subtle text-success">
               <CheckCircle2 className="size-4" />
-              <AlertDescription className="flex flex-col gap-1 text-sm font-medium">
+              <AlertDescription className="flex flex-col gap-1 text-sm font-bold">
                 <p>{successMessage}</p>
                 {devResetUrl && (
                   <p>
@@ -136,7 +136,7 @@ export function ForgotPasswordForm() {
           )}
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="email" className="pl-1 text-sm font-medium">
+            <Label htmlFor="email" className="pl-1 text-sm font-bold">
               Registered Email
             </Label>
             <AuthInput
@@ -149,7 +149,7 @@ export function ForgotPasswordForm() {
               {...register("email")}
             />
             {errors.email && (
-              <p className="pl-1 text-xs text-destructive" role="alert">
+              <p className="pl-1 text-sm text-destructive" role="alert">
                 {errors.email.message}
               </p>
             )}

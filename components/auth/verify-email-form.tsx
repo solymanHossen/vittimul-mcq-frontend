@@ -153,7 +153,7 @@ export function VerifyEmailForm() {
             email
           </span>
         </CardTitle>
-        <CardDescription className="text-[15.5px] leading-relaxed text-[#475569] sm:text-[16.5px] dark:text-muted-foreground">
+        <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
           Enter the 6-digit verification code sent to your email.
         </CardDescription>
       </CardHeader>
@@ -167,7 +167,7 @@ export function VerifyEmailForm() {
           {devOtpHint && (
             <Alert className="border-border bg-success-subtle text-success">
               <CheckCircle2 className="size-4" />
-              <AlertDescription className="text-sm font-medium">
+              <AlertDescription className="text-sm font-bold">
                 Dev Mode OTP:{" "}
                 <span className="font-mono font-semibold">{devOtpHint}</span>
               </AlertDescription>
@@ -177,7 +177,7 @@ export function VerifyEmailForm() {
           {infoMessage && (
             <Alert className="border-border bg-success-subtle text-success">
               <CheckCircle2 className="size-4" />
-              <AlertDescription className="text-sm font-medium">
+              <AlertDescription className="text-sm font-bold">
                 {infoMessage}
               </AlertDescription>
             </Alert>
@@ -190,7 +190,7 @@ export function VerifyEmailForm() {
           )}
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="email" className="pl-1 text-sm font-medium">
+            <Label htmlFor="email" className="pl-1 text-sm font-bold">
               Email Address
             </Label>
             <AuthInput
@@ -203,14 +203,14 @@ export function VerifyEmailForm() {
               {...register("email")}
             />
             {errors.email && (
-              <p className="pl-1 text-xs text-destructive" role="alert">
+              <p className="pl-1 text-sm text-destructive" role="alert">
                 {errors.email.message}
               </p>
             )}
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="otp" className="pl-1 text-sm font-medium">
+            <Label htmlFor="otp" className="pl-1 text-sm font-bold">
               6-Digit Verification Code
             </Label>
             <div className="flex justify-center pt-1">
@@ -225,12 +225,12 @@ export function VerifyEmailForm() {
                     onChange={field.onChange}
                     aria-label="6-digit verification code"
                   >
-                    <InputOTPGroup className="gap-2 sm:gap-2.5">
+                    <InputOTPGroup className="gap-1.5 sm:gap-2">
                       {[0, 1, 2, 3, 4, 5].map((index) => (
                         <InputOTPSlot
                           key={index}
                           index={index}
-                          className="h-13 w-11 rounded-2xl border border-transparent bg-[#f4f7fc] text-lg font-semibold text-[#0f172a] transition-all duration-200 first:rounded-l-2xl last:rounded-r-2xl data-[active=true]:border-[#1d6ef0] data-[active=true]:bg-card data-[active=true]:ring-4 data-[active=true]:ring-[#1d6ef0]/14 sm:h-14 sm:w-13 dark:bg-secondary/55 dark:text-foreground dark:data-[active=true]:border-primary dark:data-[active=true]:bg-card dark:data-[active=true]:ring-primary/15"
+                          className="h-12 w-9 rounded-lg border border-border bg-background text-lg font-bold text-foreground transition-colors first:rounded-l-lg last:rounded-r-lg data-[active=true]:border-primary data-[active=true]:ring-3 data-[active=true]:ring-ring/20 sm:h-14 sm:w-12"
                         />
                       ))}
                     </InputOTPGroup>
@@ -239,7 +239,7 @@ export function VerifyEmailForm() {
               />
             </div>
             {errors.otp && (
-              <p className="text-center text-xs text-destructive" role="alert">
+              <p className="text-center text-sm text-destructive" role="alert">
                 {errors.otp.message}
               </p>
             )}

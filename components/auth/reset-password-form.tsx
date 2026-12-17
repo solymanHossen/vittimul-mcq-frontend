@@ -64,7 +64,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           <CardTitle
             role="heading"
             aria-level={1}
-            className="text-xl font-semibold text-destructive"
+            className="text-3xl leading-tight font-extrabold tracking-tight text-foreground sm:text-4xl"
           >
             Invalid Reset Link
           </CardTitle>
@@ -74,7 +74,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           </CardDescription>
         </CardHeader>
         <CardFooter className="justify-start border-0 bg-transparent p-0">
-          <Button asChild size="lg">
+          <Button asChild size="lg" className={AUTH_BUTTON_CLASS}>
             <Link href="/forgot-password">Request New Link</Link>
           </Button>
         </CardFooter>
@@ -120,7 +120,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             password
           </span>
         </CardTitle>
-        <CardDescription className="text-[15.5px] leading-relaxed text-[#475569] sm:text-[16.5px] dark:text-muted-foreground">
+        <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
           Enter your new password below.
         </CardDescription>
       </CardHeader>
@@ -139,9 +139,9 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             </Alert>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="password" className="pl-1 text-sm font-medium">
+              <Label htmlFor="password" className="pl-1 text-sm font-bold">
                 New Password
               </Label>
               <AuthInput
@@ -160,7 +160,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                 {...register("password")}
               />
               {errors.password && (
-                <p className="pl-1 text-xs text-destructive" role="alert">
+                <p className="pl-1 text-sm text-destructive" role="alert">
                   {errors.password.message}
                 </p>
               )}
@@ -169,7 +169,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             <div className="flex flex-col gap-2">
               <Label
                 htmlFor="confirmPassword"
-                className="pl-1 text-sm font-medium"
+                className="pl-1 text-sm font-bold"
               >
                 Confirm New Password
               </Label>
@@ -183,7 +183,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                 {...register("confirmPassword")}
               />
               {errors.confirmPassword && (
-                <p className="pl-1 text-xs text-destructive" role="alert">
+                <p className="pl-1 text-sm text-destructive" role="alert">
                   {errors.confirmPassword.message}
                 </p>
               )}

@@ -235,7 +235,7 @@ export function LoginForm() {
             Vittimul
           </span>
         </CardTitle>
-        <CardDescription className="text-[15.5px] leading-relaxed text-[#475569] sm:text-[16.5px] dark:text-muted-foreground">
+        <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
           Sign in to continue your preparation.
         </CardDescription>
       </CardHeader>
@@ -244,7 +244,7 @@ export function LoginForm() {
         {isRegistered && (
           <Alert className="bg-success-subtle text-success">
             <CheckCircle2 className="size-4" />
-            <AlertDescription className="text-sm font-medium">
+            <AlertDescription className="text-sm font-bold">
               Account created successfully! You can now log in.
             </AlertDescription>
           </Alert>
@@ -253,7 +253,7 @@ export function LoginForm() {
         {isVerified && (
           <Alert className="bg-success-subtle text-success">
             <CheckCircle2 className="size-4" />
-            <AlertDescription className="text-sm font-medium">
+            <AlertDescription className="text-sm font-bold">
               Email verified successfully! Sign in to access your dashboard.
             </AlertDescription>
           </Alert>
@@ -262,7 +262,7 @@ export function LoginForm() {
         {isReset && (
           <Alert className="bg-success-subtle text-success">
             <CheckCircle2 className="size-4" />
-            <AlertDescription className="text-sm font-medium">
+            <AlertDescription className="text-sm font-bold">
               Password reset successfully! Please sign in with your new
               password.
             </AlertDescription>
@@ -292,16 +292,16 @@ export function LoginForm() {
           }}
           className="flex flex-col gap-5"
         >
-          <TabsList className="grid min-h-12 w-full grid-cols-2 rounded-full bg-[#f1f6fd] p-1 sm:min-h-13 dark:bg-secondary/80">
+          <TabsList className="grid min-h-13 w-full grid-cols-2 rounded-xl bg-accent/55 p-1">
             <TabsTrigger
               value="mobile"
-              className="rounded-full text-[13.5px] font-semibold text-[#475569] transition-all duration-200 data-[state=active]:bg-card data-[state=active]:text-[#1d6ef0] data-[state=active]:shadow-[0_4px_12px_-4px_rgba(29,110,240,0.2)] sm:text-[14.5px] dark:text-muted-foreground dark:data-[state=active]:text-primary"
+              className="rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:bg-background data-[state=active]:text-foreground"
             >
               Mobile OTP
             </TabsTrigger>
             <TabsTrigger
               value="password"
-              className="rounded-full text-[13.5px] font-semibold text-[#475569] transition-all duration-200 data-[state=active]:bg-card data-[state=active]:text-[#1d6ef0] data-[state=active]:shadow-[0_4px_12px_-4px_rgba(29,110,240,0.2)] sm:text-[14.5px] dark:text-muted-foreground dark:data-[state=active]:text-primary"
+              className="rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:bg-background data-[state=active]:text-foreground"
             >
               Email &amp; Password
             </TabsTrigger>
@@ -315,7 +315,7 @@ export function LoginForm() {
                 className="flex flex-col gap-5"
               >
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="phone" className="pl-1 text-sm font-medium">
+                  <Label htmlFor="phone" className="pl-1 text-sm font-bold">
                     Mobile Number
                   </Label>
                   <AuthInput
@@ -328,7 +328,7 @@ export function LoginForm() {
                     {...phoneForm.register("phone")}
                   />
                   {phoneForm.formState.errors.phone && (
-                    <p className="pl-2 text-xs text-destructive" role="alert">
+                    <p className="pl-2 text-sm text-destructive" role="alert">
                       {phoneForm.formState.errors.phone.message}
                     </p>
                   )}
@@ -377,7 +377,7 @@ export function LoginForm() {
                 </div>
 
                 {devOtp && (
-                  <Alert className="flex flex-wrap items-center justify-between gap-2 bg-secondary py-2.5 text-xs">
+                  <Alert className="flex flex-wrap items-center justify-between gap-2 bg-accent/50 py-2.5 text-sm">
                     <span>
                       Dev OTP:{" "}
                       <strong className="font-mono font-semibold">
@@ -402,7 +402,7 @@ export function LoginForm() {
 
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between px-1">
-                    <Label htmlFor="otp" className="text-sm font-medium">
+                    <Label htmlFor="otp" className="text-sm font-bold">
                       6-Digit OTP
                     </Label>
                     <Button
@@ -429,7 +429,7 @@ export function LoginForm() {
                     {...otpForm.register("otp")}
                   />
                   {otpForm.formState.errors.otp && (
-                    <p className="pl-2 text-xs text-destructive" role="alert">
+                    <p className="pl-2 text-sm text-destructive" role="alert">
                       {otpForm.formState.errors.otp.message}
                     </p>
                   )}
@@ -459,7 +459,7 @@ export function LoginForm() {
               className="flex flex-col gap-4"
             >
               <div className="flex flex-col gap-2">
-                <Label htmlFor="email" className="pl-1 text-sm font-medium">
+                <Label htmlFor="email" className="pl-1 text-sm font-bold">
                   Email Address
                 </Label>
                 <AuthInput
@@ -472,7 +472,7 @@ export function LoginForm() {
                   {...passwordForm.register("email")}
                 />
                 {passwordForm.formState.errors.email && (
-                  <p className="pl-2 text-xs text-destructive" role="alert">
+                  <p className="pl-2 text-sm text-destructive" role="alert">
                     {passwordForm.formState.errors.email.message}
                   </p>
                 )}
@@ -480,7 +480,7 @@ export function LoginForm() {
 
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between px-1">
-                  <Label htmlFor="password" className="text-sm font-medium">
+                  <Label htmlFor="password" className="text-sm font-bold">
                     Password
                   </Label>
                   <Link
@@ -506,7 +506,7 @@ export function LoginForm() {
                   {...passwordForm.register("password")}
                 />
                 {passwordForm.formState.errors.password && (
-                  <p className="pl-2 text-xs text-destructive" role="alert">
+                  <p className="pl-2 text-sm text-destructive" role="alert">
                     {passwordForm.formState.errors.password.message}
                   </p>
                 )}
