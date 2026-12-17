@@ -184,13 +184,13 @@ export function LandingSubjectDirectory() {
 
       <nav
         aria-label="অনুশীলনের বিষয়"
-        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-5"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
       >
         {SUBJECTS.map(({ name, detail, query, renderIcon }) => (
           <Link
             key={query}
             href={`/quick-practice?q=${encodeURIComponent(query)}`}
-            className="group flex min-h-36 min-w-0 flex-col items-start justify-center gap-4 rounded-2xl border border-border bg-background p-5 transition-colors duration-200 hover:border-primary/45 hover:bg-accent/35 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-40 sm:p-6"
+            className="group flex min-h-32 min-w-0 flex-col items-start justify-center gap-3 rounded-[1.1rem] border border-border bg-background p-4 transition-colors duration-200 hover:border-primary/45 hover:bg-accent/35 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-32 sm:p-5"
           >
             <span
               aria-hidden="true"
@@ -201,11 +201,11 @@ export function LandingSubjectDirectory() {
             <span className="min-w-0">
               <span
                 lang={name === "English" ? "en" : "bn"}
-                className="block text-lg leading-snug font-bold text-foreground group-hover:text-primary sm:text-xl"
+                className="block text-lg leading-snug font-bold text-foreground group-hover:text-primary sm:text-[1.3rem]"
               >
                 {name}
               </span>
-              <span className="mt-1.5 block text-sm leading-relaxed text-foreground/65">
+              <span className="mt-1 block text-sm leading-relaxed font-medium text-foreground/65">
                 {detail}
               </span>
             </span>

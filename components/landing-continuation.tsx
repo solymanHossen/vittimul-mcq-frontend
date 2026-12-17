@@ -133,7 +133,7 @@ const RING_OFFSET = RING_CIRCUMFERENCE * (1 - RING_PROGRESS)
 
 export function LandingProgress() {
   return (
-    <div className="rounded-3xl border border-border bg-background p-6 sm:p-8">
+    <div className="rounded-[1.4rem] border border-border bg-background p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-2xl leading-snug font-bold text-foreground sm:text-3xl">
           আপনার অগ্রগতি
@@ -143,7 +143,7 @@ export function LandingProgress() {
         </span>
       </div>
 
-      <div className="mt-8 flex flex-col items-center gap-6 sm:flex-row">
+      <div className="mt-6 flex flex-col items-center gap-5 sm:flex-row">
         <div
           role="img"
           aria-label="নমুনা ফলাফল: ৭৬% সঠিক উত্তর, ১৮% ভুল উত্তর, ৬% উত্তর না দেওয়া"
@@ -189,10 +189,10 @@ export function LandingProgress() {
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-[28px] leading-none font-bold text-foreground tabular-nums">
+            <span className="text-[32px] leading-none font-extrabold text-foreground tabular-nums">
               ৭৬%
             </span>
-            <span className="mt-1.5 text-xs font-medium text-muted-foreground">
+            <span className="mt-1.5 text-sm font-semibold text-foreground/65">
               সঠিকতার হার
             </span>
           </div>
@@ -202,7 +202,7 @@ export function LandingProgress() {
           {PROGRESS_STATS.map(({ label, value, dot }) => (
             <li
               key={label}
-              className="flex items-center justify-between gap-3 text-sm"
+              className="flex items-center justify-between gap-3 text-base"
             >
               <span className="flex items-center gap-2.5 text-foreground/85">
                 <span
@@ -244,7 +244,7 @@ export function LandingProgress() {
 
 export function LandingResources() {
   return (
-    <div className="rounded-3xl border border-border bg-background p-6 sm:p-8">
+    <div className="rounded-[1.4rem] border border-border bg-background p-5 sm:p-6">
       <h2
         id="resources-title"
         className="text-2xl leading-snug font-bold text-foreground sm:text-3xl"
@@ -255,16 +255,16 @@ export function LandingResources() {
         শেখা, অনুশীলন ও রিভিশনের প্রয়োজনীয় রিসোর্স।
       </p>
 
-      <div className="mt-7 grid grid-cols-2 gap-3">
+      <div className="mt-5 grid grid-cols-2 gap-3">
         {STUDY_RESOURCES.map(({ label, href, external, renderIcon }) => {
           const cardClasses =
-            "group flex min-h-28 flex-col items-center justify-center gap-2.5 rounded-xl border border-border/70 px-2 py-3 text-center transition-colors duration-200 hover:border-primary/35 hover:bg-accent/60"
+            "group flex min-h-23 flex-col items-center justify-center gap-2.5 rounded-xl border border-border/70 px-2 py-3 text-center transition-colors duration-200 hover:border-primary/35 hover:bg-accent/60"
           const content = (
             <>
               <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                 {renderIcon()}
               </span>
-              <span className="text-base font-semibold text-foreground transition-colors group-hover:text-primary">
+              <span className="text-base font-bold text-foreground transition-colors group-hover:text-primary">
                 {label}
               </span>
             </>

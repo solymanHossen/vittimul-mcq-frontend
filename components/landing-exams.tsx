@@ -54,7 +54,7 @@ export function LandingExams() {
         aria-label="পরীক্ষার সময়সূচি লোড হচ্ছে"
       >
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-72 rounded-3xl" />
+          <Skeleton key={i} className="h-72 rounded-[1.4rem]" />
         ))}
       </div>
     )
@@ -64,7 +64,7 @@ export function LandingExams() {
     return (
       <div
         lang="bn"
-        className="flex flex-col items-center rounded-3xl border border-border bg-background/60 px-6 py-12 text-center shadow-xs sm:px-10 sm:py-14"
+        className="flex flex-col items-center rounded-[1.4rem] border border-border bg-background/60 px-6 py-8 text-center shadow-xs sm:px-8 sm:py-10"
       >
         <span className="flex size-15 items-center justify-center rounded-2xl bg-accent text-primary">
           <CalendarDays
@@ -110,7 +110,7 @@ export function LandingExams() {
         return (
           <article
             key={exam.id}
-            className="group flex h-full flex-col rounded-3xl border border-border bg-background/50 p-6 shadow-xs transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-primary/45 hover:bg-card hover:shadow-md sm:p-7"
+            className="group flex h-full flex-col rounded-[1.4rem] border border-border bg-background/50 p-5 shadow-xs transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-primary/45 hover:bg-card hover:shadow-md sm:p-6"
           >
             <div className="flex flex-1 flex-col">
               {/* Top row: category pill + live/upcoming status pill */}
@@ -144,7 +144,7 @@ export function LandingExams() {
               </h3>
 
               {/* Metadata pills */}
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium text-muted-foreground tabular-nums">
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-base font-medium text-muted-foreground tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
                   <FileText
                     className="size-3.5 text-primary"

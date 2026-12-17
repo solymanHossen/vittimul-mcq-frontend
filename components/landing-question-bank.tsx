@@ -199,15 +199,15 @@ export function LandingQuestionBank() {
 
       <nav
         aria-label="পরীক্ষার প্রশ্নব্যাংক"
-        className="grid gap-4 sm:grid-cols-2 lg:gap-5"
+        className="grid gap-3 sm:grid-cols-2 lg:gap-4"
       >
         {QUESTION_BANKS.map(({ name, detail, query, label, renderIcon }) => (
           <Link
             key={query}
             href={`/question-bank?q=${encodeURIComponent(query)}`}
-            className="group flex min-h-36 min-w-0 items-center gap-5 rounded-2xl border border-border bg-background p-5 transition-colors duration-200 hover:border-primary/45 hover:bg-background/80 sm:p-7"
+            className="group flex min-h-28 min-w-0 items-center gap-4 rounded-[1.1rem] border border-border bg-background p-5 transition-colors duration-200 hover:border-primary/45 hover:bg-background/80 sm:p-5"
           >
-            <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
               {renderIcon()}
             </span>
             <span className="min-w-0 flex-1">
@@ -220,10 +220,10 @@ export function LandingQuestionBank() {
                   aria-hidden="true"
                 />
               </span>
-              <span className="mt-1 block text-lg leading-snug font-bold text-foreground transition-colors group-hover:text-primary">
+              <span className="mt-1 block text-lg leading-snug font-bold text-foreground transition-colors group-hover:text-primary sm:text-xl">
                 {name}
               </span>
-              <span className="mt-2 block text-sm leading-relaxed text-pretty text-muted-foreground">
+              <span className="mt-1 block text-sm leading-relaxed font-medium text-pretty text-muted-foreground">
                 {detail}
               </span>
             </span>

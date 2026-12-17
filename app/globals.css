@@ -418,3 +418,19 @@
   color: var(--foreground);
   text-wrap: balance;
 }
+
+/* Deep blue surfaces frame the public landing page in either theme. */
+.landing-deep {
+  color-scheme: dark;
+  --background: #081a2e;
+  --foreground: #f5f9ff;
+  --card: #10273e;
+  --card-foreground: #f5f9ff;
+  --muted-foreground: #b7c9dc;
+  --accent: #183852;
+  --accent-foreground: #e0f2ff;
+  --border: #294057;
+  --primary: #59bdff;
+  --primary-foreground: #081a2e;
+  --ring: #59bdff;
+}

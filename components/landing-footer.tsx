@@ -37,36 +37,36 @@ export function LandingFooter() {
       <footer
         lang="bn"
         aria-label="ভিত্তিমূলের পরিচিতি ও প্রয়োজনীয় লিংক"
-        className="relative isolate overflow-hidden border-t border-border bg-background text-foreground"
+        className="landing-deep relative isolate overflow-hidden border-t border-border bg-background text-foreground"
       >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-10 bg-radial-[at_0%_0%] from-accent/30 via-transparent to-transparent"
         />
         <div className="landing-container">
-          <div className="flex flex-col justify-between gap-6 border-b border-border/60 py-8 sm:py-10 md:flex-row md:items-center">
+          <div className="flex flex-col justify-between gap-6 border-b border-border/60 py-7 sm:py-8 md:flex-row md:items-center">
             <Link
               href="/"
               className="inline-flex w-fit items-center rounded-xl transition-opacity duration-200 hover:opacity-90"
               aria-label="ভিত্তিমূল MCQ হোম"
             >
-              <BrandLogo size="lg" />
+              <BrandLogo size="lg" forceDark />
             </Link>
             <a
               href={SITE_CHANNEL.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex w-fit items-center gap-3 rounded-2xl border border-border/70 bg-card/60 px-4 py-3 transition-colors hover:border-primary/40 hover:bg-accent/20"
+              className="group flex w-fit items-center gap-3 rounded-xl border border-border bg-card/60 px-4 py-3 transition-colors hover:border-primary/40 hover:bg-accent/20"
             >
               <CirclePlay
                 className="size-6 shrink-0 text-primary"
                 aria-hidden="true"
               />
               <span>
-                <span className="block text-sm font-medium">
+                <span className="block text-base font-bold">
                   ভিত্তিমূলের YouTube ক্লাস
                 </span>
-                <span className="mt-1 block text-xs text-muted-foreground">
+                <span className="mt-1 block text-sm text-muted-foreground">
                   {SITE_CHANNEL.handle}
                 </span>
               </span>
@@ -76,14 +76,14 @@ export function LandingFooter() {
               />
             </a>
           </div>
-          <div className="grid gap-10 py-10 sm:py-12 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
-            <div className="max-w-sm">
-              <p className="text-3xl leading-relaxed font-bold sm:text-4xl">
+          <div className="grid gap-10 py-9 sm:py-11 lg:grid-cols-[1fr_1.5fr] lg:gap-16">
+            <div className="max-w-md">
+              <p className="text-3xl leading-[1.45] font-extrabold sm:text-4xl">
                 নিজের গতিতে শিখুন।
                 <br />
                 নিজের লক্ষ্যে এগিয়ে যান।
               </p>
-              <p className="mt-4 max-w-sm text-base leading-loose text-muted-foreground">
+              <p className="mt-4 max-w-sm text-base leading-relaxed font-medium text-muted-foreground">
                 চাকরি, ভর্তি কিংবা নতুন কোনো বিষয়—পড়াশোনা, প্রশ্নের অনুশীলন আর পরীক্ষা
                 দিয়ে মজবুত হোক আপনার শেখার ভিত্তি।
               </p>
@@ -91,7 +91,7 @@ export function LandingFooter() {
             <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">
               {FOOTER_GROUPS.map((group) => (
                 <nav key={group.title} aria-label={group.title}>
-                  <p className="mb-4 text-base font-bold text-foreground">
+                  <p className="mb-4 text-lg font-bold text-foreground">
                     {group.title}
                   </p>
                   <ul className="flex flex-col gap-1">
@@ -99,7 +99,7 @@ export function LandingFooter() {
                       <li key={link.href}>
                         <Link
                           href={link.href}
-                          className="inline-flex min-h-11 items-center rounded-md py-2 text-base leading-relaxed text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+                          className="inline-flex min-h-11 items-center rounded-md py-2 text-base leading-relaxed font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
                         >
                           {link.label}
                         </Link>
@@ -111,7 +111,7 @@ export function LandingFooter() {
             </div>
           </div>
           <Separator className="opacity-60" />
-          <div className="flex flex-col justify-between gap-3 py-5 text-xs leading-relaxed text-muted-foreground sm:flex-row sm:items-center sm:text-sm">
+          <div className="flex flex-col justify-between gap-3 py-5 text-sm leading-relaxed text-muted-foreground sm:flex-row sm:items-center">
             <p>© 2026 ভিত্তিমূল MCQ। সর্বস্বত্ব সংরক্ষিত।</p>
             <a
               href="#main-content"

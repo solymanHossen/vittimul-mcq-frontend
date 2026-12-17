@@ -89,19 +89,36 @@ export default function HomePage() {
         <section
           lang="bn"
           aria-label="প্ল্যাটফর্মের মূল সক্ষমতা"
-          className="border-y border-border bg-background py-8 text-foreground sm:py-10"
+          className="landing-deep border-y border-border bg-background py-9 text-foreground sm:py-12"
         >
           <div className="landing-container">
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4 sm:gap-6 lg:gap-8">
+            <div className="mb-7 flex flex-col gap-3 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-sm font-bold text-primary">
+                  প্রস্তুতির মজবুত ভিত্তি
+                </p>
+                <h2 className="mt-2 text-2xl leading-snug font-extrabold sm:text-3xl">
+                  শেখা থেকে রিভিশন। সব একসঙ্গে।
+                </h2>
+              </div>
+              <Link
+                href="/quick-practice"
+                className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-foreground transition-colors hover:text-primary"
+              >
+                অনুশীলন শুরু করুন
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </div>
+            <dl className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-4 sm:gap-6 lg:gap-10">
               {VALUE_PILLARS.map((item) => (
                 <div
                   key={item.metric}
-                  className="flex flex-col border-l-2 border-primary/25 pl-3 sm:pl-4"
+                  className="flex flex-col border-l border-border pl-4 sm:pl-5"
                 >
-                  <dt className="font-display text-3xl font-extrabold tracking-normal text-foreground tabular-nums sm:text-4xl">
+                  <dt className="font-display text-3xl font-extrabold tracking-normal text-foreground tabular-nums sm:text-4xl lg:text-5xl">
                     {item.metric}
                   </dt>
-                  <dd className="mt-2 text-sm leading-relaxed text-foreground/65">
+                  <dd className="mt-3 text-sm leading-relaxed font-semibold text-muted-foreground sm:text-base">
                     {item.label}
                   </dd>
                 </div>
@@ -114,7 +131,7 @@ export default function HomePage() {
         <section
           id="categories"
           aria-labelledby="subjects-title"
-          className="bg-background py-14 sm:py-20 lg:py-24"
+          className="bg-background py-12 sm:py-16 lg:py-20"
         >
           <div className="landing-container">
             <LandingSubjectDirectory />
@@ -125,7 +142,7 @@ export default function HomePage() {
         <section
           id="features"
           aria-labelledby="bank-title"
-          className="border-y border-border/60 bg-accent/20 py-14 sm:py-20 lg:py-24"
+          className="border-y border-border/60 bg-accent/20 py-12 sm:py-16 lg:py-20"
         >
           <div className="landing-container">
             <LandingQuestionBank />
@@ -136,7 +153,7 @@ export default function HomePage() {
         <section
           id="live-demo"
           aria-labelledby="demo-title"
-          className="bg-background py-14 sm:py-20 lg:py-24"
+          className="bg-background py-12 sm:py-16 lg:py-20"
         >
           <div className="landing-container">
             <LandingMcqSection />
@@ -147,7 +164,7 @@ export default function HomePage() {
         <section
           id="upcoming-exams"
           aria-labelledby="exams-title"
-          className="border-y border-border/60 bg-accent/20 py-14 sm:py-20 lg:py-24"
+          className="border-y border-border/60 bg-accent/20 py-12 sm:py-16 lg:py-20"
         >
           <div className="landing-container grid items-start gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(20rem,0.8fr)] lg:gap-14">
             <div className="min-w-0">
@@ -191,7 +208,7 @@ export default function HomePage() {
         <section
           id="how-it-works"
           aria-labelledby="faq-title"
-          className="border-b border-border bg-background py-14 sm:py-20 lg:py-24"
+          className="border-b border-border bg-background py-12 sm:py-16 lg:py-20"
         >
           <div className="landing-container">
             <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
@@ -199,16 +216,16 @@ export default function HomePage() {
                 <LandingResources />
                 <Link
                   href="/community"
-                  className="group flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 transition-colors hover:border-primary/35 hover:bg-secondary/50"
+                  className="group flex items-center gap-3 rounded-2xl border border-border bg-background px-5 py-4 transition-colors hover:border-primary/35 hover:bg-secondary/50"
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
                     <MessageSquare className="size-4.5" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-foreground group-hover:text-primary">
+                    <span className="block text-base font-bold text-foreground group-hover:text-primary">
                       আরও প্রশ্ন আছে?
                     </span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                    <span className="mt-1 block text-sm text-foreground/65">
                       লার্নিং কমিউনিটিতে জিজ্ঞাসা করুন
                     </span>
                   </span>
@@ -286,7 +303,7 @@ export default function HomePage() {
                 </Link>
               </div>
 
-              <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium text-muted-foreground">
+              <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm font-medium text-foreground/65">
                 {RISK_REVERSAL_POINTS.map((point) => (
                   <li key={point} className="inline-flex items-center gap-1.5">
                     <Check
