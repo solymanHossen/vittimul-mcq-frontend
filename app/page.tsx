@@ -89,19 +89,19 @@ export default function HomePage() {
         <section
           lang="bn"
           aria-label="প্ল্যাটফর্মের মূল সক্ষমতা"
-          className="border-y border-border bg-accent/70 py-5 text-foreground sm:py-6"
+          className="border-y border-border bg-background py-8 text-foreground sm:py-10"
         >
           <div className="landing-container">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4 sm:gap-6 lg:gap-8">
               {VALUE_PILLARS.map((item) => (
                 <div
                   key={item.metric}
-                  className="flex flex-col border-l-2 border-primary/50 pl-3 sm:pl-4"
+                  className="flex flex-col border-l-2 border-primary/25 pl-3 sm:pl-4"
                 >
-                  <dt className="font-display text-xl font-bold tracking-normal text-foreground tabular-nums sm:text-2xl">
+                  <dt className="font-display text-3xl font-extrabold tracking-normal text-foreground tabular-nums sm:text-4xl">
                     {item.metric}
                   </dt>
-                  <dd className="mt-1 text-[11px] leading-snug text-muted-foreground sm:text-xs">
+                  <dd className="mt-2 text-sm leading-relaxed text-foreground/65">
                     {item.label}
                   </dd>
                 </div>
@@ -114,7 +114,7 @@ export default function HomePage() {
         <section
           id="categories"
           aria-labelledby="subjects-title"
-          className="bg-background py-9 sm:py-11 lg:py-12"
+          className="bg-background py-14 sm:py-20 lg:py-24"
         >
           <div className="landing-container">
             <LandingSubjectDirectory />
@@ -125,7 +125,7 @@ export default function HomePage() {
         <section
           id="features"
           aria-labelledby="bank-title"
-          className="border-y border-border bg-card py-9 sm:py-11 lg:py-12"
+          className="border-y border-border/60 bg-accent/20 py-14 sm:py-20 lg:py-24"
         >
           <div className="landing-container">
             <LandingQuestionBank />
@@ -136,7 +136,7 @@ export default function HomePage() {
         <section
           id="live-demo"
           aria-labelledby="demo-title"
-          className="bg-background py-9 sm:py-11 lg:py-12"
+          className="bg-background py-14 sm:py-20 lg:py-24"
         >
           <div className="landing-container">
             <LandingMcqSection />
@@ -147,32 +147,29 @@ export default function HomePage() {
         <section
           id="upcoming-exams"
           aria-labelledby="exams-title"
-          className="border-y border-border bg-card py-9 sm:py-11 lg:py-12"
+          className="border-y border-border/60 bg-accent/20 py-14 sm:py-20 lg:py-24"
         >
-          <div className="landing-container grid items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.8fr)] lg:gap-8">
+          <div className="landing-container grid items-start gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(20rem,0.8fr)] lg:gap-14">
             <div className="min-w-0">
-              <div className="mb-5 flex flex-col justify-between gap-3 sm:mb-6 sm:flex-row sm:items-end">
+              <div className="mb-8 flex flex-col justify-between gap-5 sm:mb-10 sm:flex-row sm:items-end">
                 <div>
-                  <div className="inline-flex items-center gap-2 text-xs font-semibold text-primary sm:text-sm">
+                  <div className="inline-flex items-center gap-2 text-sm font-bold text-primary">
                     <CalendarDays
                       className="size-3.5 shrink-0"
                       aria-hidden="true"
                     />
                     <span>প্রকাশিত পরীক্ষার সূচি</span>
                   </div>
-                  <h2
-                    id="exams-title"
-                    className="mt-2 font-display text-2xl leading-tight font-bold tracking-normal text-balance text-foreground sm:text-[1.8rem]"
-                  >
+                  <h2 id="exams-title" className="mt-3 landing-section-title">
                     লাইভ পরীক্ষা
                   </h2>
-                  <p className="mt-2 max-w-xl text-sm study-copy text-pretty text-muted-foreground">
+                  <p className="mt-4 max-w-xl text-base leading-relaxed text-foreground/65 sm:text-lg">
                     সময়, প্রশ্নসংখ্যা ও নিয়ম জেনে পরীক্ষায় অংশ নিন।
                   </p>
                 </div>
                 <Link
                   href="/exams"
-                  className="group inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-primary/80"
+                  className="group inline-flex min-h-11 shrink-0 items-center gap-2 text-base font-semibold text-primary transition-colors hover:text-primary/80"
                 >
                   <span>সব পরীক্ষা</span>
                   <ArrowRight
@@ -194,11 +191,11 @@ export default function HomePage() {
         <section
           id="how-it-works"
           aria-labelledby="faq-title"
-          className="border-b border-border bg-background py-9 sm:py-11 lg:py-12"
+          className="border-b border-border bg-background py-14 sm:py-20 lg:py-24"
         >
           <div className="landing-container">
-            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-8">
-              <div className="min-w-0 space-y-4">
+            <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
+              <div className="flex min-w-0 flex-col gap-5">
                 <LandingResources />
                 <Link
                   href="/community"
@@ -223,21 +220,18 @@ export default function HomePage() {
               </div>
 
               <div className="min-w-0">
-                <div className="mb-4">
-                  <div className="inline-flex items-center gap-2 text-xs font-semibold text-primary sm:text-sm">
+                <div className="mb-8">
+                  <div className="inline-flex items-center gap-2 text-sm font-bold text-primary">
                     <CircleHelp
                       className="size-3.5 shrink-0"
                       aria-hidden="true"
                     />
                     <span>সাধারণ জিজ্ঞাসা</span>
                   </div>
-                  <h2
-                    id="faq-title"
-                    className="mt-2 font-display text-2xl leading-tight font-bold tracking-normal text-balance text-foreground sm:text-[1.8rem]"
-                  >
+                  <h2 id="faq-title" className="mt-3 landing-section-title">
                     শুরুটা সহজ হোক
                   </h2>
-                  <p className="mt-2 text-sm study-copy text-pretty text-muted-foreground">
+                  <p className="mt-4 text-base leading-relaxed text-foreground/65 sm:text-lg">
                     অনুশীলন, পরীক্ষা ও অ্যাকাউন্ট নিয়ে সাধারণ প্রশ্নের উত্তর।
                   </p>
                 </div>
@@ -250,25 +244,25 @@ export default function HomePage() {
         {/* Section 7: Final conversion CTA */}
         <section
           aria-labelledby="cta-title"
-          className="bg-background py-9 sm:py-11"
+          className="bg-background py-14 sm:py-20"
         >
           <div className="landing-container">
-            <div className="flex flex-col items-center rounded-3xl border border-primary/15 bg-accent/70 px-5 py-9 text-center sm:px-8 sm:py-11">
+            <div className="flex flex-col items-center rounded-3xl bg-accent/60 px-6 py-14 text-center sm:px-12 sm:py-20">
               <span className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-card px-3.5 py-1.5 text-xs font-semibold text-primary">
                 <span
                   aria-hidden="true"
                   className="size-2 rounded-full bg-primary"
                 />
-                শুরু করতে সময় লাগে ১ মিনিটেরও কম
+                নিজের গতিতে শেখার শুরু
               </span>
               <h2
                 id="cta-title"
-                className="mt-4 max-w-2xl font-display text-2xl leading-tight font-bold tracking-normal text-balance text-foreground sm:text-3xl"
+                className="mt-5 max-w-3xl landing-section-title"
               >
-                আজই শুরু করুন আপনার স্মার্ট প্রস্তুতি
+                আপনার পরের অধ্যায় শুরু হোক আজই।
               </h2>
 
-              <p className="mt-3 max-w-xl text-sm study-copy text-pretty text-muted-foreground sm:text-base">
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-foreground/65 sm:text-lg">
                 বিনামূল্যে অ্যাকাউন্ট তৈরি করে লাইভ পরীক্ষা, প্রশ্নব্যাংক ও স্পেসড রিভিশন
                 দিয়ে নিজের প্রস্তুতি যাচাই করুন।
               </p>
@@ -276,7 +270,7 @@ export default function HomePage() {
               <div className="mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
                 <Link
                   href="/register"
-                  className="group inline-flex h-11.5 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md active:translate-y-0 sm:w-auto"
+                  className="group inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-primary px-7 text-base font-bold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md active:translate-y-0 sm:w-auto"
                 >
                   <span>ফ্রি অ্যাকাউন্ট তৈরি করুন</span>
                   <ArrowRight
@@ -286,7 +280,7 @@ export default function HomePage() {
                 </Link>
                 <Link
                   href="/exams"
-                  className="inline-flex h-11.5 w-full items-center justify-center gap-2 rounded-full border border-border bg-card px-6 text-sm font-semibold text-foreground transition-colors duration-200 ease-out hover:border-primary/40 hover:text-primary sm:w-auto"
+                  className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full border border-border bg-card px-7 text-base font-bold text-foreground transition-colors duration-200 ease-out hover:border-primary/40 hover:text-primary sm:w-auto"
                 >
                   <span>সব পরীক্ষা দেখুন</span>
                 </Link>

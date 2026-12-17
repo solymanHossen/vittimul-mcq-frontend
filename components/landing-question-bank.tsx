@@ -171,26 +171,23 @@ const QUESTION_BANKS = [
 export function LandingQuestionBank() {
   return (
     <div>
-      <div className="mb-5 flex flex-col justify-between gap-3 sm:mb-6 sm:flex-row sm:items-end">
+      <div className="mb-8 flex flex-col justify-between gap-5 sm:mb-10 sm:flex-row sm:items-end">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-semibold text-primary sm:text-sm">
+          <div className="inline-flex items-center gap-2 text-sm font-bold text-primary">
             <EyebrowDocIcon className="size-4 shrink-0" />
             <span>প্রস্তুতির লক্ষ্য</span>
           </div>
-          <h2
-            id="bank-title"
-            className="mt-2 font-display text-2xl leading-tight font-bold tracking-normal text-balance text-foreground sm:text-[1.8rem]"
-          >
-            আপনার লক্ষ্য অনুযায়ী প্রস্তুতি নিন
+          <h2 id="bank-title" className="mt-3 landing-section-title">
+            লক্ষ্য আপনার। প্রস্তুতি এখানেই।
           </h2>
-          <p className="mt-2 max-w-2xl text-sm study-copy text-pretty text-muted-foreground">
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-foreground/65 sm:text-lg">
             চাকরি, ভর্তি কিংবা ব্যাংক—আপনার পরীক্ষার প্রশ্ন ও ব্যাখ্যা এক জায়গায় অনুশীলন
             করুন।
           </p>
         </div>
         <Link
           href="/question-bank"
-          className="group inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-primary/80"
+          className="group inline-flex min-h-11 shrink-0 items-center gap-2 text-base font-semibold text-primary transition-colors hover:text-primary/80"
         >
           <span>পুরো প্রশ্নব্যাংক দেখুন</span>
           <ArrowRight
@@ -202,20 +199,20 @@ export function LandingQuestionBank() {
 
       <nav
         aria-label="পরীক্ষার প্রশ্নব্যাংক"
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-4 sm:grid-cols-2 lg:gap-5"
       >
         {QUESTION_BANKS.map(({ name, detail, query, label, renderIcon }) => (
           <Link
             key={query}
             href={`/question-bank?q=${encodeURIComponent(query)}`}
-            className="group flex min-h-20 min-w-0 items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-xs transition-[border-color,background-color,box-shadow] duration-200 hover:border-primary/40 hover:shadow-sm sm:gap-3.5 sm:p-4"
+            className="group flex min-h-36 min-w-0 items-center gap-5 rounded-2xl border border-border bg-background p-5 transition-colors duration-200 hover:border-primary/45 hover:bg-background/80 sm:p-7"
           >
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
               {renderIcon()}
             </span>
             <span className="min-w-0 flex-1">
               <span className="inline-flex items-center gap-2">
-                <span className="text-[11px] font-semibold text-primary">
+                <span className="text-xs font-semibold text-primary">
                   {label}
                 </span>
                 <span
@@ -223,10 +220,10 @@ export function LandingQuestionBank() {
                   aria-hidden="true"
                 />
               </span>
-              <span className="mt-0.5 block text-sm leading-snug font-semibold text-foreground transition-colors group-hover:text-primary">
+              <span className="mt-1 block text-lg leading-snug font-bold text-foreground transition-colors group-hover:text-primary">
                 {name}
               </span>
-              <span className="mt-0.5 block text-xs leading-snug text-pretty text-muted-foreground">
+              <span className="mt-2 block text-sm leading-relaxed text-pretty text-muted-foreground">
                 {detail}
               </span>
             </span>
@@ -238,11 +235,11 @@ export function LandingQuestionBank() {
         ))}
       </nav>
 
-      <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
+      <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-3">
         {BANK_HIGHLIGHTS.map((item) => (
           <li
             key={item}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+            className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground"
           >
             <CheckCircle2
               className="size-3.5 text-primary"

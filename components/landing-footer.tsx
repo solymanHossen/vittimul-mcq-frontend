@@ -37,7 +37,7 @@ export function LandingFooter() {
       <footer
         lang="bn"
         aria-label="ভিত্তিমূলের পরিচিতি ও প্রয়োজনীয় লিংক"
-        className="relative isolate overflow-hidden rounded-t-3xl border-t border-border bg-card text-foreground"
+        className="relative isolate overflow-hidden border-t border-border bg-background text-foreground"
       >
         <div
           aria-hidden="true"
@@ -78,12 +78,12 @@ export function LandingFooter() {
           </div>
           <div className="grid gap-10 py-10 sm:py-12 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
             <div className="max-w-sm">
-              <p className="text-xl leading-relaxed font-medium sm:text-2xl">
+              <p className="text-3xl leading-relaxed font-bold sm:text-4xl">
                 নিজের গতিতে শিখুন।
                 <br />
                 নিজের লক্ষ্যে এগিয়ে যান।
               </p>
-              <p className="mt-4 max-w-xs text-sm leading-loose text-muted-foreground">
+              <p className="mt-4 max-w-sm text-base leading-loose text-muted-foreground">
                 চাকরি, ভর্তি কিংবা নতুন কোনো বিষয়—পড়াশোনা, প্রশ্নের অনুশীলন আর পরীক্ষা
                 দিয়ে মজবুত হোক আপনার শেখার ভিত্তি।
               </p>
@@ -91,7 +91,7 @@ export function LandingFooter() {
             <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">
               {FOOTER_GROUPS.map((group) => (
                 <nav key={group.title} aria-label={group.title}>
-                  <p className="mb-4 text-sm font-semibold text-foreground">
+                  <p className="mb-4 text-base font-bold text-foreground">
                     {group.title}
                   </p>
                   <ul className="flex flex-col gap-1">
@@ -99,7 +99,7 @@ export function LandingFooter() {
                       <li key={link.href}>
                         <Link
                           href={link.href}
-                          className="inline-flex min-h-11 items-center rounded-md py-2 text-sm leading-relaxed text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+                          className="inline-flex min-h-11 items-center rounded-md py-2 text-base leading-relaxed text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
                         >
                           {link.label}
                         </Link>

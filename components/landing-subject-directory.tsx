@@ -160,22 +160,19 @@ const SUBJECTS = [
 export function LandingSubjectDirectory() {
   return (
     <div>
-      <div className="mb-5 flex flex-col justify-between gap-3 sm:mb-6 sm:flex-row sm:items-end">
+      <div className="mb-8 flex flex-col justify-between gap-5 sm:mb-10 sm:flex-row sm:items-end">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-semibold text-primary sm:text-sm">
+          <div className="inline-flex items-center gap-2 text-sm font-bold text-primary">
             <SparkleStarIcon className="size-3.5 shrink-0" />
             <span>বিষয়ভিত্তিক অনুশীলন</span>
           </div>
-          <h2
-            id="subjects-title"
-            className="mt-2 font-display text-2xl leading-tight font-bold tracking-normal text-balance text-foreground sm:text-[1.8rem]"
-          >
-            বিষয় বেছে নিন, অনুশীলন শুরু করুন
+          <h2 id="subjects-title" className="mt-3 landing-section-title">
+            কী শিখতে চান আজ?
           </h2>
         </div>
         <Link
           href="/quick-practice"
-          className="group inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-primary/80"
+          className="group inline-flex min-h-11 shrink-0 items-center gap-2 text-base font-semibold text-primary transition-colors hover:text-primary/80"
         >
           <span>সব বিষয় দেখুন</span>
           <ArrowRight
@@ -187,13 +184,13 @@ export function LandingSubjectDirectory() {
 
       <nav
         aria-label="অনুশীলনের বিষয়"
-        className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3 xl:grid-cols-8"
+        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-5"
       >
         {SUBJECTS.map(({ name, detail, query, renderIcon }) => (
           <Link
             key={query}
             href={`/quick-practice?q=${encodeURIComponent(query)}`}
-            className="group flex min-h-28 min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-card px-2.5 py-3 text-center shadow-xs transition-[border-color,background-color,box-shadow] duration-200 hover:border-primary/40 hover:bg-card hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-32 sm:gap-2.5 sm:px-3"
+            className="group flex min-h-36 min-w-0 flex-col items-start justify-center gap-4 rounded-2xl border border-border bg-background p-5 transition-colors duration-200 hover:border-primary/45 hover:bg-accent/35 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-40 sm:p-6"
           >
             <span
               aria-hidden="true"
@@ -204,11 +201,11 @@ export function LandingSubjectDirectory() {
             <span className="min-w-0">
               <span
                 lang={name === "English" ? "en" : "bn"}
-                className="block text-sm leading-tight font-semibold text-foreground group-hover:text-primary sm:text-[15px]"
+                className="block text-lg leading-snug font-bold text-foreground group-hover:text-primary sm:text-xl"
               >
                 {name}
               </span>
-              <span className="mt-1 block text-[11px] leading-snug text-muted-foreground sm:text-xs">
+              <span className="mt-1.5 block text-sm leading-relaxed text-foreground/65">
                 {detail}
               </span>
             </span>

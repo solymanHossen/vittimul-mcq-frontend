@@ -9,28 +9,25 @@ const HIGHLIGHTS = [
 
 export function LandingMcqSection() {
   return (
-    <div>
-      <div className="mb-5 flex flex-col justify-between gap-3 sm:mb-6 sm:flex-row sm:items-end">
+    <div className="grid items-start gap-8 lg:grid-cols-[0.75fr_1.25fr] lg:gap-14">
+      <div className="flex flex-col gap-6 lg:pt-6">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-semibold text-primary sm:text-sm">
+          <div className="inline-flex items-center gap-2 text-sm font-bold text-primary">
             <CircleDot className="size-3.5 shrink-0" aria-hidden="true" />
             <span>পড়া থেকে প্রয়োগে</span>
           </div>
-          <h2
-            id="demo-title"
-            className="mt-2 font-display text-2xl leading-tight font-bold tracking-normal text-balance text-foreground sm:text-[1.8rem]"
-          >
-            ব্যাখ্যাসহ MCQ অনুশীলন
+          <h2 id="demo-title" className="mt-3 landing-section-title">
+            শুধু পড়া নয়, বুঝে অনুশীলন।
           </h2>
-          <p className="mt-2 max-w-2xl text-sm study-copy text-pretty text-muted-foreground">
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-foreground/65 sm:text-lg">
             উত্তর বেছে সঙ্গে সঙ্গে যাচাই করুন—সঠিক বা ভুল, প্রতিটি উত্তর থেকেই শিখুন।
           </p>
         </div>
-        <ul className="flex flex-wrap gap-x-4 gap-y-2 sm:justify-end">
+        <ul className="flex flex-col gap-4">
           {HIGHLIGHTS.map((item) => (
             <li
               key={item}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+              className="inline-flex items-center gap-2.5 text-base font-medium text-muted-foreground"
             >
               <Check
                 className="size-3.5 shrink-0 text-primary"

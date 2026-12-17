@@ -127,7 +127,7 @@ export function InteractiveMcqDemo() {
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-secondary px-6 text-[14.5px] font-semibold text-foreground transition-colors duration-200 ease-out hover:bg-secondary/80"
+            className="inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-accent px-6 text-[14.5px] font-semibold text-foreground transition-colors duration-200 ease-out hover:bg-accent/80"
           >
             <RotateCcw className="size-4" aria-hidden="true" />
             <span>আবার চেষ্টা করুন</span>
@@ -150,7 +150,7 @@ export function InteractiveMcqDemo() {
   return (
     <div
       lang="bn"
-      className="w-full rounded-3xl border border-border bg-card p-6 shadow-md sm:p-8 lg:p-9"
+      className="w-full rounded-3xl border border-border bg-background p-6 sm:p-8 lg:p-9"
     >
       {/* Top metadata row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -165,7 +165,7 @@ export function InteractiveMcqDemo() {
               "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 font-semibold tabular-nums transition-colors duration-200",
               secondsLeft < 10
                 ? "bg-destructive-subtle text-destructive"
-                : "bg-secondary text-muted-foreground"
+                : "bg-accent text-foreground/70"
             )}
           >
             <Timer className="size-3.5" aria-hidden="true" />
@@ -184,7 +184,7 @@ export function InteractiveMcqDemo() {
         aria-valuenow={currentIndex + 1}
         aria-valuemin={1}
         aria-valuemax={sampleQuestions.length}
-        className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-secondary"
+        className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-muted"
       >
         <div
           className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out"
@@ -197,7 +197,7 @@ export function InteractiveMcqDemo() {
         <p className="text-[13.5px] font-semibold text-primary">{q.category}</p>
         <h3
           id="demo-question"
-          className="mt-2.5 text-[1.2rem] leading-[1.55] font-semibold text-balance text-foreground sm:text-[1.4rem]"
+          className="mt-2.5 text-xl leading-[1.55] font-bold text-balance text-foreground sm:text-2xl"
         >
           {q.question}
         </h3>
@@ -228,17 +228,17 @@ export function InteractiveMcqDemo() {
                   key={option}
                   htmlFor={optionId}
                   className={cn(
-                    "group relative flex min-h-14 cursor-pointer items-center gap-3.5 rounded-full border px-4 py-3 text-[15px] leading-snug font-medium transition-[background-color,border-color,color,box-shadow] duration-200 ease-out has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:text-[15.5px]",
+                    "group relative flex min-h-14 cursor-pointer items-center gap-3.5 rounded-xl border px-4 py-3 text-[15px] leading-snug font-medium transition-[background-color,border-color,color,box-shadow] duration-200 ease-out has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:text-[15.5px]",
                     !isSubmitted &&
                       (isChosen
                         ? "border-primary bg-accent text-accent-foreground shadow-xs"
-                        : "border-border/60 bg-secondary/75 text-foreground hover:border-primary/40 hover:bg-accent hover:text-accent-foreground"),
+                        : "border-border/60 bg-background text-foreground hover:border-primary/40 hover:bg-accent hover:text-accent-foreground"),
                     isSubmitted &&
                       (isCorrect
                         ? "border-success/45 bg-success-subtle text-success"
                         : isChosen
                           ? "border-destructive/45 bg-destructive-subtle text-destructive"
-                          : "border-transparent bg-secondary/45 text-muted-foreground"),
+                          : "border-transparent bg-muted/40 text-muted-foreground"),
                     isSubmitted && "cursor-default"
                   )}
                 >

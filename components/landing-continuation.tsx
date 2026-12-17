@@ -86,7 +86,7 @@ const ACTION_CARDS = [
 
 const PROGRESS_STATS = [
   { label: "সঠিক উত্তর", value: "৭৬%", dot: "bg-primary" },
-  { label: "ভুল উত্তর", value: "১৮%", dot: "bg-rose-500" },
+  { label: "ভুল উত্তর", value: "১৮%", dot: "bg-destructive" },
   {
     label: "উত্তর না দেওয়া",
     value: "৬%",
@@ -133,9 +133,9 @@ const RING_OFFSET = RING_CIRCUMFERENCE * (1 - RING_PROGRESS)
 
 export function LandingProgress() {
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
+    <div className="rounded-3xl border border-border bg-background p-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-foreground sm:text-lg">
+        <h2 className="text-2xl leading-snug font-bold text-foreground sm:text-3xl">
           আপনার অগ্রগতি
         </h2>
         <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground">
@@ -143,7 +143,7 @@ export function LandingProgress() {
         </span>
       </div>
 
-      <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:gap-5">
+      <div className="mt-8 flex flex-col items-center gap-6 sm:flex-row">
         <div
           role="img"
           aria-label="নমুনা ফলাফল: ৭৬% সঠিক উত্তর, ১৮% ভুল উত্তর, ৬% উত্তর না দেওয়া"
@@ -161,7 +161,7 @@ export function LandingProgress() {
               fill="none"
               stroke="currentColor"
               strokeWidth="14"
-              className="text-secondary"
+              className="text-muted"
             />
             <circle
               cx="72"
@@ -221,13 +221,13 @@ export function LandingProgress() {
 
       <nav
         aria-label="অগ্রগতি ও রিভিশন"
-        className="mt-4 grid grid-cols-2 gap-2 border-t border-border pt-3"
+        className="mt-7 grid gap-3 border-t border-border pt-5"
       >
         {ACTION_CARDS.map(({ icon: Icon, title, href }) => (
           <Link
             key={href}
             href={href}
-            className="group flex min-h-11 items-center gap-2 rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+            className="group flex min-h-11 items-center gap-2 rounded-xl bg-accent/50 px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
           >
             <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span className="min-w-0 flex-1">{title}</span>
@@ -244,27 +244,27 @@ export function LandingProgress() {
 
 export function LandingResources() {
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
+    <div className="rounded-3xl border border-border bg-background p-6 sm:p-8">
       <h2
         id="resources-title"
-        className="text-base font-semibold text-foreground sm:text-lg"
+        className="text-2xl leading-snug font-bold text-foreground sm:text-3xl"
       >
         প্রস্তুতির উপকরণ
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <p className="mt-3 text-base leading-relaxed text-foreground/65">
         শেখা, অনুশীলন ও রিভিশনের প্রয়োজনীয় রিসোর্স।
       </p>
 
-      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+      <div className="mt-7 grid grid-cols-2 gap-3">
         {STUDY_RESOURCES.map(({ label, href, external, renderIcon }) => {
           const cardClasses =
-            "group flex min-h-24 flex-col items-center justify-center gap-2.5 rounded-xl border border-border/70 px-2 py-3 text-center transition-colors duration-200 hover:border-primary/35 hover:bg-secondary/60"
+            "group flex min-h-28 flex-col items-center justify-center gap-2.5 rounded-xl border border-border/70 px-2 py-3 text-center transition-colors duration-200 hover:border-primary/35 hover:bg-accent/60"
           const content = (
             <>
               <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                 {renderIcon()}
               </span>
-              <span className="text-xs font-semibold text-foreground transition-colors group-hover:text-primary">
+              <span className="text-base font-semibold text-foreground transition-colors group-hover:text-primary">
                 {label}
               </span>
             </>

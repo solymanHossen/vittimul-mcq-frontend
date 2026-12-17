@@ -49,7 +49,7 @@ export function LandingExams() {
   if (loading) {
     return (
       <div
-        className="grid gap-3 sm:grid-cols-2 xl:gap-4"
+        className="grid gap-5 sm:grid-cols-2"
         lang="bn"
         aria-label="পরীক্ষার সময়সূচি লোড হচ্ছে"
       >
@@ -76,7 +76,7 @@ export function LandingExams() {
         <h3 className="mt-5 text-xl font-semibold text-balance text-foreground sm:text-2xl">
           {failed ? "সময়সূচি এখন লোড করা যাচ্ছে না" : "নতুন পরীক্ষার অপেক্ষায়"}
         </h3>
-        <p className="mt-2.5 max-w-md text-[15px] leading-[1.75] text-pretty text-muted-foreground">
+        <p className="mt-2.5 max-w-md text-base leading-[1.8] text-pretty text-muted-foreground">
           {failed
             ? "কিছুক্ষণ পরে আবার দেখুন। এর মধ্যে প্রশ্নব্যাংক থেকে অনুশীলন শুরু করতে পারেন।"
             : "প্রকাশিত লাইভ পরীক্ষার সময়সূচি এখানে দেখা যাবে। ততক্ষণে বিষয়ভিত্তিক প্রশ্ন ও অনুশীলন দিয়ে প্রস্তুতি এগিয়ে নিন।"}
@@ -96,7 +96,7 @@ export function LandingExams() {
   }
 
   return (
-    <div lang="bn" className="grid gap-3 sm:grid-cols-2 xl:gap-4">
+    <div lang="bn" className="grid gap-5 sm:grid-cols-2">
       {exams.map((exam) => {
         const isScheduled = Boolean(exam.startsAtMs)
         const formattedSchedule = exam.startsAtMs
@@ -139,12 +139,12 @@ export function LandingExams() {
                 </span>
               </div>
 
-              <h3 className="mt-4 text-[1.15rem] leading-[1.5] font-semibold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-primary xl:text-[1.25rem]">
+              <h3 className="mt-4 text-xl leading-[1.5] font-bold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-primary xl:text-2xl">
                 {exam.title}
               </h3>
 
               {/* Metadata pills */}
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13.5px] font-medium text-muted-foreground tabular-nums">
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium text-muted-foreground tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
                   <FileText
                     className="size-3.5 text-primary"
@@ -159,7 +159,7 @@ export function LandingExams() {
               </div>
 
               {/* Schedule strip */}
-              <div className="mt-4 flex flex-1 items-start gap-2 rounded-2xl bg-secondary/65 px-3.5 py-2.5 text-[13px] leading-relaxed text-pretty text-muted-foreground">
+              <div className="mt-4 flex flex-1 items-start gap-2 rounded-2xl bg-accent/50 px-3.5 py-2.5 text-[13px] leading-relaxed text-pretty text-muted-foreground">
                 <CalendarDays
                   className="mt-0.5 size-3.5 shrink-0 text-primary"
                   aria-hidden="true"
