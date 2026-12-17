@@ -1,147 +1,214 @@
 import Link from "next/link"
-import { ArrowRight, ArrowUpRight, Search } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { cn } from "@/lib/utils"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { ArrowRight, Atom, Command, Star } from "lucide-react"
+
+function SparkleStarIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M8 1.2L9.55 6.45L14.8 8L9.55 9.55L8 14.8L6.45 9.55L1.2 8L6.45 6.45L8 1.2Z" />
+    </svg>
+  )
+}
+
+function ChemistryGlyphIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M5.5 11.2C6.8 8.1 9.5 6.8 12.6 6.8C15.5 6.8 17.8 8.3 18.6 10.6C19.1 11.9 18.1 12.8 16.9 12.4C15.6 11.9 14.4 10.9 12.5 10.9C10.5 10.9 8.7 12.1 7.6 13.7C6.6 15.1 4.6 13.4 5.5 11.2Z"
+        fill="currentColor"
+      />
+      <path
+        d="M10.4 13.8V17.4M13.5 13.2V17.4M16.4 14.2V17.4"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+function BotanicalFlowerIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle
+        cx="12"
+        cy="7.3"
+        r="2.6"
+        stroke="currentColor"
+        strokeWidth="1.9"
+      />
+      <circle
+        cx="16.5"
+        cy="10.6"
+        r="2.6"
+        stroke="currentColor"
+        strokeWidth="1.9"
+      />
+      <circle
+        cx="14.8"
+        cy="15.8"
+        r="2.6"
+        stroke="currentColor"
+        strokeWidth="1.9"
+      />
+      <circle
+        cx="9.2"
+        cy="15.8"
+        r="2.6"
+        stroke="currentColor"
+        strokeWidth="1.9"
+      />
+      <circle
+        cx="7.5"
+        cy="10.6"
+        r="2.6"
+        stroke="currentColor"
+        strokeWidth="1.9"
+      />
+      <circle cx="12" cy="12" r="2.1" fill="currentColor" />
+    </svg>
+  )
+}
 
 const SUBJECTS = [
   {
     name: "বাংলা",
     detail: "ভাষা ও সাহিত্য",
-    mark: "অ",
     query: "বাংলা",
-    tone: "bg-accent/80 text-accent-foreground",
+    renderIcon: () => (
+      <span lang="bn" className="text-[21px] leading-none font-bold">
+        ব
+      </span>
+    ),
   },
   {
     name: "English",
-    detail: "Grammar & usage",
-    mark: "Aa",
+    detail: "Grammar & Usage",
     query: "English",
-    tone: "bg-accent/80 text-accent-foreground",
+    renderIcon: () => (
+      <span lang="en" className="text-[19px] leading-none font-bold">
+        Aa
+      </span>
+    ),
   },
   {
     name: "গণিত",
     detail: "গাণিতিক যুক্তি ও দক্ষতা",
-    mark: "x²",
     query: "গাণিতিক",
-    tone: "bg-warning-subtle/80 text-warning",
+    renderIcon: () => (
+      <span lang="en" className="text-[22px] leading-none font-bold">
+        Σ
+      </span>
+    ),
   },
   {
     name: "তথ্যপ্রযুক্তি",
     detail: "ICT ও কম্পিউটার",
-    mark: "01",
     query: "আইসিটি",
-    tone: "bg-secondary text-secondary-foreground",
+    renderIcon: () => (
+      <Command className="size-5.5" strokeWidth={2.1} aria-hidden="true" />
+    ),
   },
   {
     name: "পদার্থবিজ্ঞান",
     detail: "ধারণা ও প্রয়োগ",
-    mark: "F",
     query: "পদার্থবিজ্ঞান",
-    tone: "bg-success-subtle/80 text-success",
+    renderIcon: () => (
+      <Atom className="size-6" strokeWidth={1.9} aria-hidden="true" />
+    ),
   },
   {
     name: "রসায়ন",
     detail: "বিজ্ঞানভিত্তিক চর্চা",
-    mark: "H₂",
     query: "রসায়ন",
-    tone: "bg-success-subtle/80 text-success",
+    renderIcon: () => <ChemistryGlyphIcon className="size-6" />,
   },
   {
     name: "জীববিজ্ঞান",
     detail: "জীবন ও প্রকৃতি",
-    mark: "জী",
     query: "জীববিজ্ঞান",
-    tone: "bg-success-subtle/80 text-success",
+    renderIcon: () => <BotanicalFlowerIcon className="size-6" />,
   },
   {
     name: "বাংলাদেশ বিষয়াবলি",
     detail: "ইতিহাস ও সাধারণ জ্ঞান",
-    mark: "বাং",
     query: "বাংলাদেশ",
-    tone: "bg-warning-subtle/80 text-warning",
+    renderIcon: () => (
+      <Star
+        className="size-5.5 fill-current"
+        strokeWidth={1.6}
+        aria-hidden="true"
+      />
+    ),
   },
-]
+] as const
 
 export function LandingSubjectDirectory() {
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-8">
-      <div className="rounded-3xl bg-accent/25 p-6 sm:p-8 lg:p-9">
-        <p className="mb-4 text-sm font-medium text-primary">
-          বিষয়ভিত্তিক অনুশীলন
-        </p>
-        <h2
-          id="subjects-title"
-          className="text-3xl leading-snug font-semibold text-balance sm:text-4xl"
+    <div>
+      <div className="mb-8 flex flex-col justify-between gap-5 sm:mb-10 sm:flex-row sm:items-end">
+        <div>
+          <div className="inline-flex items-center gap-2 text-sm font-bold text-primary">
+            <SparkleStarIcon className="size-3.5 shrink-0" />
+            <span>বিষয়ভিত্তিক অনুশীলন</span>
+          </div>
+          <h2 id="subjects-title" className="mt-3 landing-section-title">
+            কী শিখতে চান আজ?
+          </h2>
+        </div>
+        <Link
+          href="/quick-practice"
+          className="group inline-flex min-h-11 shrink-0 items-center gap-2 text-base font-semibold text-primary underline-offset-4 transition-colors hover:text-foreground hover:underline"
         >
-          বিষয় বেছে নিন।
-          <br />
-          অনুশীলন শুরু করুন।
-        </h2>
-        <p className="mt-5 max-w-md text-base leading-loose text-muted-foreground sm:text-lg">
-          বাংলা থেকে বিজ্ঞান—প্রয়োজনের বিষয়টি খুঁজে প্রশ্ন সমাধান করুন। ব্যাখ্যা পড়ে
-          নিজের বোঝাপড়া মিলিয়ে নিন।
-        </p>
-        <form action="/quick-practice" className="mt-7 max-w-md">
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="landing-subject">
-                কোন বিষয় অনুশীলন করবেন?
-              </FieldLabel>
-              <div className="flex items-center gap-2">
-                <Input
-                  id="landing-subject"
-                  name="q"
-                  placeholder="বিষয়ের নাম লিখুন"
-                  required
-                  className="h-12 min-w-0 flex-1 rounded-full border-border bg-card px-5 shadow-xs"
-                />
-                <Button
-                  type="submit"
-                  aria-label="বিষয় খুঁজুন"
-                  className="h-12 w-12 shrink-0 p-0 min-[420px]:w-auto min-[420px]:px-5"
-                >
-                  <Search data-icon="inline-start" />
-                  <span className="hidden min-[420px]:inline">খুঁজুন</span>
-                </Button>
-              </div>
-            </Field>
-          </FieldGroup>
-        </form>
-        <Button asChild variant="link" className="mt-4 px-0">
-          <Link href="/quick-practice">
-            সব বিষয় দেখুন
-            <ArrowRight data-icon="inline-end" />
-          </Link>
-        </Button>
+          <span>সব বিষয় দেখুন</span>
+          <ArrowRight
+            className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
+        </Link>
       </div>
-      <nav aria-label="অনুশীলনের বিষয়" className="grid gap-3 sm:grid-cols-2">
-        {SUBJECTS.map(({ name, detail, mark, query, tone }) => (
+
+      <nav
+        aria-label="অনুশীলনের বিষয়"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
+      >
+        {SUBJECTS.map(({ name, detail, query, renderIcon }) => (
           <Link
             key={query}
             href={`/quick-practice?q=${encodeURIComponent(query)}`}
-            className="group flex min-h-28 items-center gap-3 rounded-2xl border border-border/40 bg-card px-4 py-5 transition-colors hover:border-primary/30 hover:bg-card/70 sm:px-5"
+            className="group flex min-h-32 min-w-0 flex-col items-start justify-center gap-3 rounded-[1.1rem] border border-border bg-background p-4 transition-colors duration-200 hover:border-primary/45 hover:bg-accent/35 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-32 sm:p-5"
           >
             <span
               aria-hidden="true"
-              className={cn(
-                "flex size-12 shrink-0 items-center justify-center rounded-2xl text-xl font-medium",
-                tone
-              )}
+              className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-accent group-hover:text-foreground sm:size-11"
             >
-              {mark}
+              {renderIcon()}
             </span>
-            <div className="min-w-0 flex-1">
-              <h3 className="text-base font-medium sm:text-lg">{name}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+            <span className="min-w-0">
+              <span
+                lang={name === "English" ? "en" : "bn"}
+                className="block text-lg leading-snug font-bold text-foreground group-hover:text-foreground sm:text-[1.3rem]"
+              >
+                {name}
+              </span>
+              <span className="mt-1 block text-sm leading-relaxed font-medium text-foreground/65">
                 {detail}
-              </p>
-            </div>
-            <ArrowUpRight
-              className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
-              aria-hidden="true"
-            />
+              </span>
+            </span>
           </Link>
         ))}
       </nav>

@@ -1,157 +1,153 @@
 "use client"
 
-import Image, { type StaticImageData } from "next/image"
+import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ArrowLeft, BookOpen } from "lucide-react"
+import { ArrowLeft, BookOpen, Check, ShieldCheck } from "lucide-react"
+import { BrandLogo } from "@/components/brand-logo"
 import { ThemeToggle } from "@/components/theme-provider"
-import { Button } from "@/components/ui/button"
-import authLoginImg from "@/public/images/auth-login.jpg"
-import authRegisterImg from "@/public/images/auth-register.jpg"
-import authSecurityImg from "@/public/images/auth-security.jpg"
+import studentsLearning from "@/public/images/vittimul-students-blue-hero.webp"
+import paperBackground from "@/public/images/cta-blue-paper-background.webp"
 
-interface AuthRouteArtwork {
-  image: StaticImageData
-  imageAlt: string
-}
-
-function getRouteArtwork(pathname: string): AuthRouteArtwork {
+function getRouteCopy(pathname: string) {
   if (
     pathname.includes("forgot-password") ||
     pathname.includes("reset-password")
   ) {
     return {
-      image: authSecurityImg,
-      imageAlt:
-        "Stack of BCS Guide and Study Archive hardcover books topped with a frosted-glass shield and brushed-aluminum padlock",
+      eyebrow: "আবার ফিরে আসুন",
+      title: "প্রস্তুতির পথ",
+      accent: "থেমে থাকবে না।",
+      description:
+        "পাসওয়ার্ড নতুন করে সেট করুন। আপনার পড়াশোনার পরের ধাপ অপেক্ষায় আছে।",
+      icon: ShieldCheck,
     }
   }
   if (pathname.includes("verify-email")) {
     return {
-      image: authSecurityImg,
-      imageAlt:
-        "BCS Guide and Study Archive books protected by a frosted-glass security shield and padlock",
+      eyebrow: "আর একটি ছোট ধাপ",
+      title: "আপনার পরিচয়।",
+      accent: "আপনার নিরাপত্তা।",
+      description: "ইমেইল যাচাই করে নিজের অ্যাকাউন্টের নিরাপত্তা নিশ্চিত করুন।",
+      icon: ShieldCheck,
     }
   }
   if (pathname.includes("register")) {
     return {
-      image: authRegisterImg,
-      imageAlt:
-        "Job and BCS exam preparation books, Question Bank and Model Test hardcovers beside a tablet showing an MCQ quiz",
+      eyebrow: "নিজের গতিতে শেখার শুরু",
+      title: "ছোট্ট শুরু।",
+      accent: "বড় সম্ভাবনা।",
+      description:
+        "পড়াশোনা, অনুশীলন আর রিভিশন—নিজের প্রস্তুতি গুছিয়ে নিন এক জায়গায়।",
+      icon: BookOpen,
     }
   }
   return {
-    image: authLoginImg,
-    imageAlt:
-      "Bangladeshi aspirant studying at a sunlit desk with BCS Prep, Bank and Job, and MCQ Guide books beside a quiz tablet",
+    eyebrow: "আপনার শেখার ঠিকানা",
+    title: "ফিরে আসুন।",
+    accent: "এগিয়ে যান।",
+    description: "গতবার যেখানে থেমেছিলেন, সেখান থেকেই শুরু হোক আজকের প্রস্তুতি।",
+    icon: BookOpen,
   }
 }
 
 export function AuthShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
-  const artwork = getRouteArtwork(pathname)
-  const year = 2026
-
+  const copy = getRouteCopy(usePathname())
+  const Icon = copy.icon
   return (
-    <div className="relative isolate flex min-h-screen flex-col overflow-x-hidden bg-background text-foreground">
-      {/* Subtle Ambient Light matching Home Page */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(ellipse_at_85%_10%,color-mix(in_srgb,var(--accent)_65%,transparent),transparent_50%),radial-gradient(ellipse_at_10%_90%,color-mix(in_srgb,var(--primary)_8%,transparent),transparent_45%)]"
-      />
-
-      {/* Minimalist Top Bar */}
-      <header className="mx-auto flex h-14 w-full max-w-[1600px] items-center justify-between gap-4 px-4 sm:h-16 sm:px-6 lg:px-8">
-        <Link
-          href="/"
-          className="flex shrink-0 items-center gap-2.5 rounded-full text-lg font-semibold tracking-tight transition-opacity hover:opacity-85 sm:text-xl"
-          aria-label="ভিত্তিমূল MCQ হোম"
-        >
-          <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-2xs">
-            <BookOpen className="size-4.5" aria-hidden="true" />
-          </span>
-          <span>
-            ভিত্তিমূল{" "}
-            <span lang="en" className="text-sm font-medium text-muted-foreground">
-              MCQ
-            </span>
-          </span>
-        </Link>
-
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          <Button
-            asChild
-            variant="ghost"
-            size="sm"
-            className="h-9 rounded-full px-3.5 text-xs font-medium text-muted-foreground hover:text-foreground sm:text-sm"
+    <div className="flex min-h-svh flex-col bg-background text-foreground">
+      <header className="border-b border-border/60">
+        <div className="landing-container flex h-20 items-center justify-between gap-4">
+          <Link
+            href="/"
+            aria-label="ভিত্তিমূল MCQ হোম"
+            className="rounded-xl transition-opacity hover:opacity-85"
           >
-            <Link href="/">
-              <ArrowLeft className="size-3.5 sm:size-4" aria-hidden="true" />
-              <span>Home</span>
+            <BrandLogo />
+          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <ArrowLeft aria-hidden="true" className="size-4" />
+              Home
             </Link>
-          </Button>
-
-          <ThemeToggle
-            className="size-9 rounded-full text-muted-foreground hover:text-foreground"
-            iconClassName="size-4"
-          />
+            <ThemeToggle className="size-11 rounded-full text-foreground/75 hover:bg-accent hover:text-foreground" />
+          </div>
         </div>
       </header>
-
-      {/* Main Split Layout: 50/50 Artwork + Form Card */}
-      <main className="mx-auto flex w-full max-w-[1600px] flex-1 items-stretch px-4 pb-2 sm:px-6 lg:px-8">
-        <div className="grid w-full flex-1 items-stretch gap-6 lg:grid-cols-2 lg:gap-8 xl:gap-12">
-          {/* Desktop Full-Bleed Artwork (Clean Borderless Card like LandingHero) */}
-          <div className="relative hidden min-h-[calc(100svh-120px)] w-full overflow-hidden rounded-3xl bg-muted shadow-[0_24px_60px_-18px_var(--shadow-color)] lg:block">
+      <main
+        id="main-content"
+        className="landing-container grid flex-1 items-center gap-12 py-8 sm:py-12 lg:grid-cols-[1.08fr_0.92fr] lg:gap-16 xl:gap-24"
+      >
+        <aside
+          lang="bn"
+          className="hidden min-w-0 lg:block"
+          aria-label="শেখার নতুন শুরু"
+        >
+          <div className="relative aspect-[1.65/1] overflow-hidden rounded-[1.75rem] bg-accent">
             <Image
-              src={artwork.image}
-              alt={artwork.imageAlt}
+              src={studentsLearning}
+              alt="দুজন শিক্ষার্থী বই, খাতা ও ল্যাপটপ নিয়ে একসঙ্গে পড়াশোনা করছেন"
               fill
               preload
-              fetchPriority="high"
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              className="object-cover object-center"
+              sizes="(min-width: 1440px) 640px, 48vw"
+              className="object-cover object-[50%_45%]"
             />
           </div>
-
-          {/* Right Form Column + Full-Bleed Mobile Visual Header */}
-          <div className="mx-auto flex w-full max-w-[520px] flex-col justify-center gap-4 lg:max-w-[560px]">
-            <div className="relative aspect-[16/8] w-full overflow-hidden rounded-2xl bg-muted shadow-sm lg:hidden">
-              <Image
-                src={artwork.image}
-                alt={artwork.imageAlt}
-                fill
-                sizes="(max-width: 640px) 100vw, 520px"
-                className="object-cover object-center"
-              />
-            </div>
-
-            <div className="rounded-3xl border border-border/60 bg-card p-6 shadow-[0_20px_56px_-18px_var(--shadow-color)] sm:p-9 lg:p-10">
-              {children}
-            </div>
+          <div className="relative isolate mt-5 overflow-hidden rounded-[1.75rem] border border-primary/10 bg-accent/40 p-7 xl:p-9">
+            <Image
+              src={paperBackground}
+              alt=""
+              aria-hidden="true"
+              fill
+              sizes="50vw"
+              className="pointer-events-none -z-10 object-cover dark:opacity-10"
+            />
+            <p className="flex items-center gap-2 text-sm font-bold text-foreground/75">
+              <Icon aria-hidden="true" className="size-4 text-primary" />
+              {copy.eyebrow}
+            </p>
+            <h2 className="mt-4 font-display text-4xl leading-[1.3] font-extrabold tracking-tight xl:text-5xl">
+              {copy.title}
+              <br />
+              <span className="text-primary">{copy.accent}</span>
+            </h2>
+            <p className="mt-4 max-w-md text-base leading-relaxed text-foreground/70">
+              {copy.description}
+            </p>
+            <p className="mt-6 flex items-center gap-2 border-t border-primary/15 pt-4 text-sm font-semibold text-foreground/70">
+              <Check aria-hidden="true" className="size-4 text-primary" />
+              বিষয়ভিত্তিক শেখা · নিয়মিত অনুশীলন · স্মার্ট রিভিশন
+            </p>
           </div>
+        </aside>
+        <div className="mx-auto w-full max-w-[480px] min-w-0 py-2 lg:py-5">
+          {children}
         </div>
       </main>
-
-      {/* Quiet Footer */}
-      <footer className="mx-auto flex w-full max-w-[1600px] flex-col items-center justify-between gap-2 px-4 py-3.5 text-xs text-muted-foreground sm:flex-row sm:px-6 sm:py-4 lg:px-8">
-        <p lang="bn">© {year} ভিত্তিমূল MCQ</p>
-        <div className="flex items-center gap-5">
-          <Link
-            href="/#categories"
-            className="transition-colors hover:text-foreground"
+      <footer className="border-t border-border/60">
+        <div className="landing-container flex flex-col items-center justify-between gap-3 py-5 text-sm text-foreground/65 sm:flex-row">
+          <p lang="bn">© 2026 ভিত্তিমূল MCQ</p>
+          <nav
+            aria-label="Learning resources"
+            className="flex flex-wrap justify-center gap-x-5 gap-y-2"
           >
-            Subjects
-          </Link>
-          <Link
-            href="/question-bank"
-            className="transition-colors hover:text-foreground"
-          >
-            Question Bank
-          </Link>
-          <Link href="/exams" className="transition-colors hover:text-foreground">
-            Live Exams
-          </Link>
+            {[
+              { label: "Subjects", href: "/#categories" },
+              { label: "Question Bank", href: "/question-bank" },
+              { label: "Live Exams", href: "/exams" },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:text-foreground hover:underline"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </footer>
     </div>

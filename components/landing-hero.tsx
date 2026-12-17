@@ -1,119 +1,114 @@
 import Image from "next/image"
-import {
-  BookOpenCheck,
-  ChartNoAxesCombined,
-  Compass,
-  Check,
-} from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
-import { HeroGoalExplorer } from "@/components/hero-goal-explorer"
-import studentsLearning from "@/public/images/students-learning-premium.webp"
+import Link from "next/link"
+import { BookOpen, Check, CirclePlay, Layers } from "lucide-react"
+import studentsLearning from "@/public/images/vittimul-students-blue-hero.webp"
+
+const LEARNING_STEPS = [
+  {
+    title: "বুঝে পড়ুন",
+    description: "বিষয়ভিত্তিক শিক্ষাসামগ্রী",
+    icon: BookOpen,
+    href: "/study-materials",
+  },
+  {
+    title: "নিজেকে যাচাই করুন",
+    description: "MCQ ও লাইভ পরীক্ষা",
+    icon: Layers,
+    href: "/quick-practice",
+  },
+] as const
 
 export function LandingHero() {
   return (
-    <section
-      lang="bn"
-      aria-labelledby="hero-title"
-      className="relative isolate overflow-hidden"
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-radial-[at_80%_35%] from-accent/70 via-accent/20 to-transparent"
-      />
-      <div className="container mx-auto px-4 pt-9 pb-10 sm:px-6 sm:pt-12 sm:pb-14 lg:px-8 lg:py-16">
-        <div className="grid items-center gap-9 md:grid-cols-2 md:gap-8 lg:gap-12 xl:gap-16">
-          <div className="min-w-0 py-2">
-            <Badge variant="outline" className="gap-2 px-3.5 py-2">
-              <Compass className="size-4" aria-hidden="true" />
-              এক প্ল্যাটফর্মে শেখা ও প্রস্তুতি
-            </Badge>
+    <section lang="bn" aria-labelledby="hero-title" className="bg-background">
+      <div className="landing-container py-8 sm:py-12 lg:py-14">
+        <div className="grid items-center gap-9 sm:gap-12 lg:grid-cols-[0.94fr_1.06fr] lg:gap-10 xl:gap-14">
+          <div className="min-w-0 lg:py-5">
             <h1
               id="hero-title"
-              className="mt-6 text-3xl leading-snug font-semibold tracking-normal min-[360px]:text-4xl lg:text-5xl xl:text-6xl"
+              className="font-display text-[clamp(2.65rem,5.05vw,5rem)] leading-[1.25] font-extrabold tracking-[-0.035em] text-foreground"
             >
-              শিখুন নিজের মতো।
-              <br />
-              <span className="text-primary">এগিয়ে যান লক্ষ্যে।</span>
+              প্রস্তুতি হোক
+              <span className="mt-1 block text-primary">নিজের গতিতে।</span>
+              <span className="mt-1 block">সাফল্য নিজের হাতে।</span>
             </h1>
-            <p className="mt-5 max-w-lg text-base leading-loose text-muted-foreground lg:text-lg">
-              চাকরি, ভর্তি কিংবা নতুন কিছু শেখা—লক্ষ্য যেটিই হোক, শুরু হোক মজবুত ভিত্তি
-              থেকে। পড়াশোনা, প্রশ্নব্যাংক, পরীক্ষা আর নিজের অগ্রগতি—সব একসঙ্গে
-              ভিত্তিমূলে।
-            </p>
-            <HeroGoalExplorer />
-            <p className="mt-6 flex items-center gap-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              <Check
-                className="size-4 shrink-0 text-primary"
-                aria-hidden="true"
-              />
-              নিজের গতিতে শিখুন, বুঝে বুঝে এগিয়ে যান।
-            </p>
-          </div>
-
-          <div className="relative min-w-0 md:pl-1 lg:pl-2">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute top-6 right-0 bottom-20 left-7 rounded-3xl border border-primary/15 bg-accent/20"
+              className="mt-5 h-2 w-32 rounded-full bg-primary/25 sm:mt-6 sm:w-44"
             />
-            <figure className="relative m-0 p-2 pb-0">
-              <div className="relative aspect-[5/4] overflow-hidden rounded-3xl bg-muted shadow-lg ring-8 ring-card/80 lg:aspect-[1.08]">
-                <Image
-                  src={studentsLearning}
-                  alt="একজন নারী ও একজন পুরুষ শিক্ষার্থী শান্ত পড়ার পরিবেশে বই, নোট ও ল্যাপটপ নিয়ে একসঙ্গে শিখছেন"
-                  fill
-                  sizes="(min-width: 1536px) 680px, (min-width: 1280px) 552px, (min-width: 1024px) 432px, (min-width: 768px) 320px, (min-width: 640px) 576px, calc(100vw - 48px)"
-                  preload
-                  placeholder="blur"
-                  className="object-cover object-center"
+            <p className="mt-6 max-w-[33rem] text-base leading-[1.85] text-foreground/70 sm:mt-7 sm:text-lg xl:text-xl">
+              চাকরি, ভর্তি কিংবা নতুন কিছু শেখা—বিষয়ভিত্তিক পড়াশোনা ও নিয়মিত অনুশীলন
+              করুন এক জায়গায়।
+            </p>
+            <div className="mt-7 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:items-center sm:gap-4 xl:gap-5">
+              <Link
+                href="/register"
+                className="inline-flex min-h-14 shrink-0 items-center justify-center rounded-xl bg-primary px-6 py-3.5 text-base font-bold text-primary-foreground transition-colors duration-200 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring xl:px-7 xl:text-lg"
+              >
+                বিনামূল্যে শুরু করুন
+              </Link>
+              <Link
+                href="#live-demo"
+                className="inline-flex min-h-14 items-center justify-center gap-2.5 rounded-xl px-1.5 text-sm font-bold text-foreground transition-colors duration-200 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring xl:text-base"
+              >
+                <CirclePlay
+                  aria-hidden="true"
+                  className="size-7 shrink-0 text-primary"
                 />
-              </div>
-              <figcaption className="relative mx-3 -mt-8 sm:mx-5 sm:-mt-10 lg:-mt-14">
-                <Card className="gap-4 border-border/60 py-5 shadow-lg">
-                  <CardHeader className="gap-1 px-4 sm:px-5">
-                    <p className="text-xs text-muted-foreground">
-                      আপনার প্রতিদিনের শেখার জায়গা
-                    </p>
-                    <CardTitle className="leading-relaxed">
-                      একটু শেখা। একটু চর্চা। আরও এগিয়ে যাওয়া।
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="px-4 sm:px-5">
-                    <ol
-                      className="grid grid-cols-3 gap-2"
-                      aria-label="শেখার তিন ধাপ"
-                    >
-                      {[
-                        { icon: BookOpenCheck, label: "বুঝে পড়ুন" },
-                        { icon: Compass, label: "চর্চা করুন" },
-                        { icon: ChartNoAxesCombined, label: "অগ্রগতি দেখুন" },
-                      ].map(({ icon: Icon, label }, index) => (
-                        <li
-                          key={label}
-                          className="flex flex-col gap-2 rounded-xl bg-muted/50 p-2 lg:p-3"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <Icon
-                              className="size-5 text-primary"
-                              aria-hidden="true"
-                            />
-                            <span
-                              className="text-xs text-muted-foreground"
-                              aria-hidden="true"
-                            >
-                              {["০১", "০২", "০৩"][index]}
-                            </span>
-                          </div>
-                          <span className="text-xs leading-relaxed lg:text-sm">
-                            {label}
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                  </CardContent>
-                </Card>
-              </figcaption>
-            </figure>
+                আগে অনুশীলন করে দেখুন
+              </Link>
+            </div>
+            <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium text-foreground/65 sm:mt-7 xl:text-base">
+              {["বিনামূল্যে অ্যাকাউন্ট", "নিজের অগ্রগতি দেখুন"].map((text) => (
+                <li key={text} className="flex items-center gap-2">
+                  <Check
+                    aria-hidden="true"
+                    className="size-5 shrink-0 text-primary"
+                    strokeWidth={2.5}
+                  />
+                  {text}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="min-w-0">
+            <div className="relative aspect-[4/3] overflow-hidden rounded-[1.75rem] bg-muted sm:rounded-[2.25rem]">
+              <Image
+                src={studentsLearning}
+                alt="বই ও ল্যাপটপ নিয়ে মনোযোগ দিয়ে একসঙ্গে পড়াশোনা করছেন দুই শিক্ষার্থী"
+                fill
+                sizes="(min-width: 1440px) 690px, (min-width: 1024px) 51vw, (min-width: 640px) 90vw, calc(100vw - 32px)"
+                preload
+                placeholder="blur"
+                className="object-cover object-center"
+              />
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 sm:gap-4">
+              {LEARNING_STEPS.map(
+                ({ title, description, icon: Icon, href }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    className="group flex min-w-0 items-center gap-4 rounded-2xl border border-border bg-background p-4 transition-colors duration-200 hover:border-primary/50 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-24 sm:gap-3 xl:min-h-28 xl:gap-4 xl:p-5"
+                  >
+                    <Icon
+                      aria-hidden="true"
+                      className="size-8 shrink-0 text-primary xl:size-10"
+                      strokeWidth={1.65}
+                    />
+                    <div className="min-w-0 border-l border-border pl-4 sm:pl-3 xl:pl-4">
+                      <p className="text-base leading-snug font-bold text-foreground sm:text-sm xl:text-xl">
+                        {title}
+                      </p>
+                      <p className="mt-1 text-sm leading-relaxed text-foreground/65 sm:text-xs xl:text-sm">
+                        {description}
+                      </p>
+                    </div>
+                  </Link>
+                )
+              )}
+            </div>
           </div>
         </div>
       </div>

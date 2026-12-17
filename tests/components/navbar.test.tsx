@@ -43,9 +43,21 @@ describe("Navbar", () => {
 
     expect(html).toContain('aria-label="Toggle theme"')
     expect(html).toContain('href="/login"')
-    expect(html).toContain("লগইন")
+    expect(html).toContain("Log In")
     expect(html).toContain('href="/register"')
-    expect(html).toContain("শুরু করুন")
+    expect(html).toContain("Create Free Account")
+  })
+
+  it("supports Bengali labels when requested without changing the English default", () => {
+    render(<Navbar locale="bn" />)
+
+    expect(screen.getAllByRole("link", { name: "পরীক্ষা" })).not.toHaveLength(0)
+    expect(
+      screen.getByRole("button", { name: "থিম পরিবর্তন" })
+    ).toBeInTheDocument()
+    expect(
+      screen.getAllByRole("link", { name: "ফ্রি অ্যাকাউন্ট তৈরি করুন" })
+    ).not.toHaveLength(0)
   })
 
   it("renders dashboard link and sign-out button when authenticated", () => {
@@ -62,7 +74,7 @@ describe("Navbar", () => {
     expect(
       screen.getByRole("button", { name: "Toggle theme" })
     ).toBeInTheDocument()
-    expect(screen.getAllByRole("link", { name: /আমার পড়াশোনা/ })).not.toHaveLength(
+    expect(screen.getAllByRole("link", { name: /Dashboard/ })).not.toHaveLength(
       0
     )
     expect(

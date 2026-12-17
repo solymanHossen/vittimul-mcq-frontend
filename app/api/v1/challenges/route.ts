@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { prisma } from "@/lib/server/prisma"
 import { isMemoryTestMode } from "@/lib/server/hub-db"
+import { planService } from "@/lib/server/plan-service"
 import {
   generateInviteCode,
   getPlatformState,
@@ -88,6 +89,11 @@ async function handlePostChallenge(request: NextRequest) {
 
   const parsed = await parseValidatedBody(request, createChallengeSchema)
   if (!parsed.ok) return parsed.response
+
+  const quota = await planService.assertDailyQuota(auth.user, "CHALLENGE")
+  if (!quota.allowed) {
+    return apiError(quota.message, quota.status, quota.code)
+  }
 
   const now = Date.now()
 

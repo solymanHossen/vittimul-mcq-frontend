@@ -10,7 +10,15 @@ import {
   type ForgotPasswordInput,
 } from "@/lib/validators"
 import { Button } from "@/components/ui/button"
-import { AuthInput, AUTH_BUTTON_CLASS } from "@/components/auth/auth-input"
+import {
+  AuthInput,
+  AUTH_BUTTON_CLASS,
+  AUTH_EYEBROW_CLASS,
+  AUTH_TITLE_ACCENT_CLASS,
+  AUTH_TITLE_ACCENT_STYLE,
+  AUTH_TITLE_BASE_STYLE,
+  AUTH_TITLE_CLASS,
+} from "@/components/auth/auth-input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
@@ -21,7 +29,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Mail, ArrowLeft, CheckCircle2 } from "lucide-react"
+import { Mail, ArrowLeft, CheckCircle2, KeyRound } from "lucide-react"
 
 interface ForgotPasswordResponse {
   sent: boolean
@@ -72,15 +80,26 @@ export function ForgotPasswordForm() {
 
   return (
     <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="gap-2 p-0 text-left">
+      <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
+        <span className={AUTH_EYEBROW_CLASS}>
+          <KeyRound className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>Account Recovery</span>
+        </span>
         <CardTitle
           role="heading"
           aria-level={1}
-          className="text-2xl font-semibold tracking-tight sm:text-3xl"
+          style={AUTH_TITLE_BASE_STYLE}
+          className={AUTH_TITLE_CLASS}
         >
-          Reset your password
+          Reset your{" "}
+          <span
+            style={AUTH_TITLE_ACCENT_STYLE}
+            className={AUTH_TITLE_ACCENT_CLASS}
+          >
+            password
+          </span>
         </CardTitle>
-        <CardDescription className="text-sm leading-relaxed sm:text-base">
+        <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
           Enter your registered email address to receive a recovery link.
         </CardDescription>
       </CardHeader>
@@ -100,7 +119,7 @@ export function ForgotPasswordForm() {
           {successMessage && (
             <Alert className="border-border bg-success-subtle text-success">
               <CheckCircle2 className="size-4" />
-              <AlertDescription className="flex flex-col gap-1 text-sm font-medium">
+              <AlertDescription className="flex flex-col gap-1 text-sm font-bold">
                 <p>{successMessage}</p>
                 {devResetUrl && (
                   <p>
@@ -117,7 +136,7 @@ export function ForgotPasswordForm() {
           )}
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="email" className="pl-1 text-sm font-medium">
+            <Label htmlFor="email" className="pl-1 text-sm font-bold">
               Registered Email
             </Label>
             <AuthInput
@@ -130,7 +149,7 @@ export function ForgotPasswordForm() {
               {...register("email")}
             />
             {errors.email && (
-              <p className="pl-1 text-xs text-destructive" role="alert">
+              <p className="pl-1 text-sm text-destructive" role="alert">
                 {errors.email.message}
               </p>
             )}

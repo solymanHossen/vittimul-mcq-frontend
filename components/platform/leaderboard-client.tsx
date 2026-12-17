@@ -1,7 +1,9 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
 import { cn, getInitials } from "@/lib/utils"
 import { PageHeader } from "@/components/ui/page-header"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -32,40 +34,26 @@ const TRACK_TABS = [
 
 export function LeaderboardClient() {
   const [track, setTrack] = useState<string>("ALL")
-  const [entries, setEntries] = useState<LeaderboardEntry[]>([])
-  const [totalLearners, setTotalLearners] = useState(0)
-  const [currentUserRank, setCurrentUserRank] = useState<number | null>(null)
-  const [currentUserEntry, setCurrentUserEntry] =
-    useState<LeaderboardEntry | null>(null)
-  const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    let active = true
-    async function load() {
-      setLoading(true)
-      try {
-        const res = await api.get<{
-          totalLearners: number
-          entries: LeaderboardEntry[]
-          currentUserRank: number
-          currentUserEntry: LeaderboardEntry
-        }>(`/leaderboard?track=${encodeURIComponent(track)}`)
-        if (!active) return
-        setEntries(res.data.entries ?? [])
-        setTotalLearners(res.data.totalLearners ?? 0)
-        setCurrentUserRank(res.data.currentUserRank ?? null)
-        setCurrentUserEntry(res.data.currentUserEntry ?? null)
-      } catch {
-        if (active) setEntries([])
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void load()
-    return () => {
-      active = false
-    }
-  }, [track])
+  const leaderboardQuery = useQuery({
+    queryKey: [...queryKeys.leaderboard.all, track] as const,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{
+        totalLearners: number
+        entries: LeaderboardEntry[]
+        currentUserRank: number
+        currentUserEntry: LeaderboardEntry
+      }>(`/leaderboard?track=${encodeURIComponent(track)}`, { signal })
+      return res.data
+    },
+    placeholderData: keepPreviousData,
+  })
+
+  const entries = leaderboardQuery.data?.entries ?? []
+  const totalLearners = leaderboardQuery.data?.totalLearners ?? 0
+  const currentUserRank = leaderboardQuery.data?.currentUserRank ?? null
+  const currentUserEntry = leaderboardQuery.data?.currentUserEntry ?? null
+  const loading = leaderboardQuery.isPending && !leaderboardQuery.data
 
   return (
     <div className="flex min-w-0 flex-col gap-6 sm:gap-8">

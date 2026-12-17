@@ -9,25 +9,37 @@ import {
   apiSuccess,
   parseValidatedBody,
 } from "@/lib/server/response"
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination"
 
 async function handleGetExams(request: NextRequest) {
   const auth = await authenticateRequest(request)
-  const track = request.nextUrl.searchParams.get("track")
-  const type = request.nextUrl.searchParams.get("type")
-  const q = request.nextUrl.searchParams.get("q")
-  const limitParam = request.nextUrl.searchParams.get("limit")
-  const parsedLimit = limitParam ? Number(limitParam) : undefined
+  const sp = request.nextUrl.searchParams
+  const track = sp.get("track")
+  const type = sp.get("type")
+  const tab = sp.get("tab")
+  const q = sp.get("q")
+  const { page, pageSize } = parsePaginationParams(sp, 8, 60)
 
-  const exams = await hubDb.exams.list(auth?.user.id ?? null, {
+  const result = await hubDb.exams.listPaginated(auth?.user.id ?? null, {
     track,
     type,
+    tab,
     q,
-    limit:
-      typeof parsedLimit === "number" && Number.isFinite(parsedLimit)
-        ? parsedLimit
-        : undefined,
+    page,
+    pageSize,
   })
-  return apiSuccess({ exams }, "Exam catalog retrieved.")
+  return apiSuccess(
+    {
+      exams: result.exams,
+      counts: result.counts,
+      pagination: buildPaginationMeta(
+        result.total,
+        result.page,
+        result.pageSize
+      ),
+    },
+    "Exam catalog retrieved."
+  )
 }
 
 async function handlePostExam(request: NextRequest) {

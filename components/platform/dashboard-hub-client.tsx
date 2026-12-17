@@ -1,17 +1,25 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
 import { cn, getInitials } from "@/lib/utils"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useResettablePage } from "@/hooks/use-resettable-page"
+import type { PaginationMeta } from "@/lib/pagination"
+import { PaginationBar } from "@/components/ui/pagination-bar"
+import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
+import { CategoryBrandIcon } from "@/lib/category-icons"
+import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import type {
   ConfusionGroup,
   DailyOutputPoint,
   Exam,
   LeaderboardEntry,
-  TargetTrack,
   TopicMastery,
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
@@ -31,14 +39,23 @@ import {
 import {
   ArrowRight,
   ArrowUpRight,
+  Award,
+  BookOpen,
+  Crosshair,
+  Flame,
+  GraduationCap,
+  Layers,
   Search,
   Radio,
+  RotateCcw,
+  Target,
+  TrendingUp,
   Zap,
   Database,
-  Bot,
   Trophy,
   ChevronRight,
   Clock,
+  X,
 } from "lucide-react"
 
 interface AttemptSummary {
@@ -73,134 +90,109 @@ interface WorkspaceSummaryData {
   recentActivities?: RecentActivityItem[]
 }
 
-const TRACK_FILTERS: Array<"ALL" | TargetTrack> = [
-  "ALL",
-  "BCS",
-  "BANK",
-  "NTRCA",
-  "PRIMARY",
-]
+const EMPTY_EXAMS: Exam[] = []
+const EMPTY_ATTEMPTS: AttemptSummary[] = []
+const EMPTY_MASTERY: TopicMastery[] = []
+const EMPTY_CONFUSION: ConfusionGroup[] = []
+const EMPTY_SUMMARY: WorkspaceSummaryData = {}
 
 export function DashboardHubClient() {
   const router = useRouter()
-  const [exams, setExams] = useState<Exam[]>([])
-  const [attempts, setAttempts] = useState<AttemptSummary[]>([])
-  const [mastery, setMastery] = useState<TopicMastery[]>([])
-  const [confusionGroups, setConfusionGroups] = useState<ConfusionGroup[]>([])
-  const [dueCount, setDueCount] = useState(0)
-  const [summary, setSummary] = useState<WorkspaceSummaryData>({})
-  const [loading, setLoading] = useState(true)
+  const {
+    categories: dbCategories,
+    selectedCode: globalCategoryCode,
+    activeCategory,
+    setSelectedCode: setGlobalCategoryCode,
+    getCategoryForExam,
+  } = useWorkspaceCategory()
   const [creatingMode, setCreatingMode] = useState<string | null>(null)
-  const [selectedTrack, setSelectedTrack] = useState<"ALL" | TargetTrack>("ALL")
+  const selectedTrack = globalCategoryCode
+  const setSelectedTrack = setGlobalCategoryCode
   const [searchQuery, setSearchQuery] = useState("")
-  const [debouncedSearch, setDebouncedSearch] = useState("")
-  const [filteringExams, setFilteringExams] = useState(false)
-  const examQueryCacheRef = useRef<Map<string, Exam[]>>(new Map())
-  const hasHydratedExamsRef = useRef(false)
+  const debouncedSearch = useDebouncedValue(searchQuery.trim(), 300)
+  const [examPage, setExamPage] = useResettablePage(
+    `${selectedTrack}::${debouncedSearch}`
+  )
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchQuery.trim())
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [searchQuery])
+  const examsQuery = useQuery({
+    queryKey: queryKeys.exams.list({
+      category: selectedTrack,
+      q: debouncedSearch,
+      page: examPage,
+      pageSize: 6,
+    }),
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams()
+      if (selectedTrack !== "ALL") params.set("track", selectedTrack)
+      if (debouncedSearch) params.set("q", debouncedSearch)
+      params.set("page", String(examPage))
+      params.set("pageSize", "6")
+      const res = await api.get<{
+        exams: Exam[]
+        pagination?: PaginationMeta
+      }>(`/exams?${params.toString()}`, { signal })
+      return res.data
+    },
+    placeholderData: keepPreviousData,
+  })
 
-  useEffect(() => {
-    let active = true
-    async function load() {
-      try {
-        const [examsRes, attemptsRes, curriculumRes, reviewsRes, summaryRes] =
-          await Promise.all([
-            api.get<{ exams: Exam[] }>("/exams"),
-            api.get<{ attempts: AttemptSummary[] }>("/attempts"),
-            api.get<{
-              topicMastery: TopicMastery[]
-              confusionGroups: ConfusionGroup[]
-            }>("/curriculum"),
-            api.get<{ dueCount: number }>("/reviews"),
-            api
-              .get<WorkspaceSummaryData>("/workspace/summary")
-              .catch(() => ({ data: {} as WorkspaceSummaryData })),
-          ])
-        if (!active) return
-        const initialExams = examsRes.data.exams ?? []
-        examQueryCacheRef.current.set("ALL::", initialExams)
-        hasHydratedExamsRef.current = true
-        setExams(initialExams)
-        setAttempts(attemptsRes.data.attempts ?? [])
-        setMastery(curriculumRes.data.topicMastery ?? [])
-        setConfusionGroups(curriculumRes.data.confusionGroups ?? [])
-        setDueCount(reviewsRes.data.dueCount ?? 0)
-        setSummary(summaryRes.data ?? {})
-      } catch {
-        // fail gracefully without crashing client render
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void load()
-    return () => {
-      active = false
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!hasHydratedExamsRef.current) return
-
-    const cacheKey = `${selectedTrack}::${debouncedSearch.toLowerCase()}`
-    const cached = examQueryCacheRef.current.get(cacheKey)
-    if (cached) {
-      setExams(cached)
-      setFilteringExams(false)
-      return
-    }
-
-    const controller = new AbortController()
-    const params = new URLSearchParams()
-    if (selectedTrack !== "ALL") params.set("track", selectedTrack)
-    if (debouncedSearch) params.set("q", debouncedSearch)
-    params.set("limit", "24")
-
-    setFilteringExams(true)
-    api
-      .get<{ exams: Exam[] }>(`/exams?${params.toString()}`, {
-        signal: controller.signal,
+  const attemptsQuery = useQuery({
+    queryKey: queryKeys.attempts.all,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ attempts: AttemptSummary[] }>("/attempts", {
+        signal,
       })
-      .then(({ data }) => {
-        if (controller.signal.aborted || !Array.isArray(data?.exams)) return
-        if (examQueryCacheRef.current.size >= 25) {
-          const oldestKey = examQueryCacheRef.current.keys().next().value
-          if (oldestKey !== undefined) {
-            examQueryCacheRef.current.delete(oldestKey)
-          }
-        }
-        examQueryCacheRef.current.set(cacheKey, data.exams)
-        setExams(data.exams)
-      })
-      .catch(() => {
-        // ignore aborted or transient filter errors while preserving local results
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setFilteringExams(false)
-      })
+      return res.data.attempts ?? []
+    },
+  })
 
-    return () => {
-      controller.abort()
-    }
-  }, [selectedTrack, debouncedSearch])
+  const curriculumQuery = useQuery({
+    queryKey: queryKeys.curriculum.list({}),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{
+        topicMastery: TopicMastery[]
+        confusionGroups: ConfusionGroup[]
+      }>("/curriculum", { signal })
+      return res.data
+    },
+  })
 
-  const filteredExams = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    return exams.filter((exam) => {
-      const trackOk =
-        selectedTrack === "ALL" || exam.targetTrack === selectedTrack
-      const searchOk =
-        !q ||
-        exam.title.toLowerCase().includes(q) ||
-        exam.type.toLowerCase().includes(q)
-      return trackOk && searchOk
-    })
-  }, [exams, selectedTrack, searchQuery])
+  const reviewsQuery = useQuery({
+    queryKey: queryKeys.reviews.all,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ dueCount?: number; cards?: unknown[] }>(
+        "/reviews",
+        { signal }
+      )
+      return res.data
+    },
+  })
+
+  const summaryQuery = useQuery({
+    queryKey: queryKeys.workspaceSummary(false),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<WorkspaceSummaryData>("/workspace/summary", {
+        signal,
+      })
+      return res.data ?? EMPTY_SUMMARY
+    },
+  })
+
+  const exams = examsQuery.data?.exams ?? EMPTY_EXAMS
+  const examPagination = examsQuery.data?.pagination ?? null
+  const attempts = attemptsQuery.data ?? EMPTY_ATTEMPTS
+  const mastery = curriculumQuery.data?.topicMastery ?? EMPTY_MASTERY
+  const confusionGroups =
+    curriculumQuery.data?.confusionGroups ?? EMPTY_CONFUSION
+  const dueCount = reviewsQuery.data?.dueCount ?? 0
+  const summary = summaryQuery.data ?? EMPTY_SUMMARY
+
+  const loading =
+    (examsQuery.isPending && !examsQuery.data) ||
+    (attemptsQuery.isPending && !attemptsQuery.data)
+  const filteringExams = examsQuery.isFetching && examsQuery.isPlaceholderData
+
+  const filteredExams = exams
 
   const metrics = useMemo(() => {
     const totalAttempts = attempts.length
@@ -312,81 +304,172 @@ export function DashboardHubClient() {
       href: "/ai-tutor",
       label: "AI Tutor",
       meta: null,
-      icon: Bot,
+      icon: GraduationCap,
       highlight: false,
     },
   ]
 
   const performanceMetrics = [
-    { label: "Total Points", value: displayXp.toLocaleString() },
-    { label: "Accuracy", value: `${displayAccuracy}%` },
+    {
+      label: "Total Points",
+      value: displayXp.toLocaleString(),
+      href: "/leaderboard",
+      icon: TrendingUp,
+    },
+    {
+      label: "Accuracy",
+      value: `${displayAccuracy}%`,
+      href: "/analytics",
+      icon: Target,
+    },
     {
       label: "Best Score",
       value:
         metrics.totalAttempts > 0 ? formatCentiMarks(metrics.bestScore) : "—",
       unit: metrics.totalAttempts > 0 ? "pts" : undefined,
+      href: "/exams",
+      icon: Award,
     },
-    { label: "Due Reviews", value: dueCount.toLocaleString() },
+    {
+      label: "Due Reviews",
+      value: dueCount.toLocaleString(),
+      href: "/practice",
+      icon: RotateCcw,
+    },
   ]
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
+    <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
       <h1 className="sr-only">Dashboard</h1>
+      {activeCategory && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span
+              aria-hidden="true"
+              className="flex size-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-xs"
+              style={{
+                backgroundColor: normalizeHexColor(
+                  activeCategory.brandColor,
+                  DEFAULT_BRAND_COLOR
+                ),
+              }}
+            >
+              <CategoryBrandIcon
+                iconKey={activeCategory.brandIcon}
+                className="size-5"
+              />
+            </span>
+            <div className="min-w-0">
+              <h2 className="truncate text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                {activeCategory.name}
+              </h2>
+              {activeCategory.description && (
+                <p className="truncate text-sm text-muted-foreground">
+                  {activeCategory.description}
+                </p>
+              )}
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-9 gap-1.5 rounded-full px-3.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+            onClick={() => setSelectedTrack("ALL")}
+          >
+            <X className="size-3.5" aria-hidden="true" />
+            All Categories
+          </Button>
+        </div>
+      )}
       <section
         aria-label="Performance metrics"
-        className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4"
+        className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
       >
-        {performanceMetrics.map(({ label, value, unit }) => (
-          <Card
+        {performanceMetrics.map(({ label, value, unit, href, icon: Icon }) => (
+          <Link
             key={label}
-            className="min-w-0 gap-4 border-border/50 py-6 sm:py-8"
+            href={href}
+            className="group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.045] p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.1] hover:shadow-lg active:scale-[0.98] sm:p-5"
           >
-            <CardHeader className="px-5 sm:px-7">
-              <h2 className="text-sm font-medium text-muted-foreground sm:text-base">
+            <div className="relative flex items-center justify-between gap-2">
+              <h2 className="truncate text-sm font-medium text-muted-foreground">
                 {label}
               </h2>
-            </CardHeader>
-            <CardContent className="flex flex-wrap items-baseline gap-2 px-5 sm:px-7">
-              <p className="text-4xl font-medium tracking-tight wrap-anywhere tabular-nums sm:text-5xl 2xl:text-6xl">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-secondary/80 text-muted-foreground transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:bg-primary/14 group-hover:text-primary">
+                <Icon
+                  className="size-4"
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+              </span>
+            </div>
+            <div className="relative flex flex-wrap items-baseline gap-1.5">
+              <p className="text-3xl font-semibold tracking-tight wrap-anywhere text-foreground tabular-nums sm:text-4xl">
                 {value}
               </p>
               {unit && (
-                <span className="text-base text-muted-foreground sm:text-lg">
+                <span className="text-sm font-medium text-muted-foreground">
                   {unit}
                 </span>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </Link>
         ))}
       </section>
 
       <section
         aria-label="Quick launch modules"
-        className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4"
+        className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
       >
         {quickActions.map(({ href, label, meta, icon: Icon, highlight }) => (
           <Link
             key={href}
             href={href}
-            className="group flex min-h-36 flex-col gap-5 rounded-3xl border border-border/50 bg-card p-5 transition-colors hover:border-primary/30 hover:bg-accent/15 sm:min-h-40 sm:p-6"
+            className={cn(
+              "group relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg active:scale-[0.98] sm:px-5 sm:py-4",
+              highlight
+                ? "bg-linear-to-br from-card via-card to-primary/[0.11] hover:to-primary/[0.17]"
+                : "bg-linear-to-br from-card via-card to-primary/[0.04] hover:to-primary/[0.09]"
+            )}
           >
-            <div className="flex items-center justify-between gap-3">
-              <Icon
+            <div className="flex min-w-0 items-center gap-3.5">
+              <span
                 className={cn(
-                  "size-6",
-                  highlight ? "text-primary" : "text-muted-foreground"
+                  "flex size-10 shrink-0 items-center justify-center rounded-xl transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110",
+                  highlight
+                    ? "bg-linear-to-br from-primary to-primary/80 text-primary-foreground shadow-xs"
+                    : "bg-secondary/85 text-foreground group-hover:bg-primary/14 group-hover:text-primary"
                 )}
-                aria-hidden="true"
-              />
-              <ArrowUpRight
-                className="size-4 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                aria-hidden="true"
-              />
+              >
+                <Icon
+                  className="size-4.5"
+                  strokeWidth={1.85}
+                  aria-hidden="true"
+                />
+              </span>
+              <div className="flex min-w-0 flex-col">
+                <h2 className="truncate text-[15px] font-semibold tracking-tight text-foreground">
+                  {label}
+                </h2>
+                {meta && (
+                  <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                    {highlight && (
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 shrink-0 rounded-full bg-primary"
+                      />
+                    )}
+                    <span className="truncate">{meta}</span>
+                  </p>
+                )}
+              </div>
             </div>
-            <div className="flex min-h-13 flex-col gap-1">
-              <h2 className="text-lg font-medium tracking-tight">{label}</h2>
-              {meta && <p className="text-sm text-muted-foreground">{meta}</p>}
-            </div>
+            <ArrowUpRight
+              className="size-4 shrink-0 text-muted-foreground/60 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
+              strokeWidth={1.85}
+              aria-hidden="true"
+            />
           </Link>
         ))}
       </section>
@@ -395,7 +478,7 @@ export function DashboardHubClient() {
         className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]"
         aria-label="Activity and rankings"
       >
-        <Card className="border-border/60">
+        <Card className="border-0 shadow-sm">
           <CardHeader>
             <CardTitle>
               <h2>Daily Output</h2>
@@ -475,7 +558,7 @@ export function DashboardHubClient() {
           </CardContent>
         </Card>
 
-        <Card className="border-border/60">
+        <Card className="border-0 shadow-sm">
           <CardHeader>
             <CardTitle>
               <h2>Leaderboard</h2>
@@ -553,45 +636,97 @@ export function DashboardHubClient() {
 
       <section
         aria-label="Study modes"
-        className="grid grid-cols-1 gap-3 sm:gap-5 xl:grid-cols-3"
+        className="grid grid-cols-1 gap-3.5 sm:gap-4 xl:grid-cols-3"
       >
-        <Button
-          variant="outline"
-          size="lg"
-          className="w-full"
+        <button
+          type="button"
           disabled={creatingMode !== null}
           onClick={() => void launchCustomDrill("FIX_IT_CUSTOM")}
+          className="group relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.055] p-4 text-left shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.12] hover:shadow-lg active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 sm:px-5 sm:py-4.5"
         >
-          {creatingMode === "FIX_IT_CUSTOM"
-            ? "Building..."
-            : "Launch Fix-It Drill"}
-          <ArrowRight data-icon="inline-end" />
-        </Button>
-        <Button
-          variant="outline"
-          size="lg"
-          className="w-full"
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:bg-primary group-hover:text-primary-foreground">
+              <Crosshair
+                className="size-5"
+                strokeWidth={1.85}
+                aria-hidden="true"
+              />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-semibold tracking-tight text-foreground">
+                {creatingMode === "FIX_IT_CUSTOM"
+                  ? "Building drill..."
+                  : "Fix-It Drill"}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                Weakest topics · 6 Qs
+              </p>
+            </div>
+          </div>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary/80 text-muted-foreground transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-0.5 group-hover:bg-primary group-hover:text-primary-foreground">
+            <ArrowRight className="size-4" strokeWidth={1.9} aria-hidden="true" />
+          </span>
+        </button>
+
+        <button
+          type="button"
           disabled={creatingMode !== null}
           onClick={() => void launchCustomDrill("MICRO_DRILL")}
+          className="group relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-warning/[0.06] p-4 text-left shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-warning/[0.13] hover:shadow-lg active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 sm:px-5 sm:py-4.5"
         >
-          {creatingMode === "MICRO_DRILL" ? "Building..." : "Start Micro-Drill"}
-          <ArrowRight data-icon="inline-end" />
-        </Button>
-        <Button asChild variant="outline" size="lg" className="w-full">
-          <Link href="/practice">
-            Open Review Deck
-            <ArrowRight data-icon="inline-end" />
-          </Link>
-        </Button>
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-warning-subtle text-warning transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110">
+              <Flame className="size-5" strokeWidth={1.85} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-semibold tracking-tight text-foreground">
+                {creatingMode === "MICRO_DRILL"
+                  ? "Building sprint..."
+                  : "Micro-Drill"}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                5-min rapid sprint
+              </p>
+            </div>
+          </div>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary/80 text-muted-foreground transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-0.5 group-hover:bg-primary group-hover:text-primary-foreground">
+            <ArrowRight className="size-4" strokeWidth={1.9} aria-hidden="true" />
+          </span>
+        </button>
+
+        <Link
+          href="/practice"
+          className="group relative flex items-center justify-between gap-4 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-success/[0.06] p-4 text-left shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-success/[0.13] hover:shadow-lg active:scale-[0.98] sm:px-5 sm:py-4.5"
+        >
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-success-subtle text-success transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110">
+              <Layers className="size-5" strokeWidth={1.85} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-semibold tracking-tight text-foreground">
+                Review Deck
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {dueCount > 0 ? `${dueCount} due today` : "Spaced revision"}
+              </p>
+            </div>
+          </div>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary/80 text-muted-foreground transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-0.5 group-hover:bg-primary group-hover:text-primary-foreground">
+            <ArrowRight className="size-4" strokeWidth={1.9} aria-hidden="true" />
+          </span>
+        </Link>
       </section>
 
       {/* Exams */}
-      <section className="flex flex-col gap-6">
-        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-3">
-            <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+      <section className="flex flex-col gap-5">
+        <div className="flex flex-col items-start justify-between gap-3.5 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
               Exams
             </h2>
+            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-card px-2 text-xs font-semibold text-muted-foreground shadow-xs tabular-nums">
+              {examPagination?.total ?? filteredExams.length}
+            </span>
             {filteringExams && (
               <span className="text-xs font-medium text-muted-foreground">
                 Updating...
@@ -599,15 +734,25 @@ export function DashboardHubClient() {
             )}
           </div>
 
-          <div className="relative w-full sm:w-88">
+          <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search exams..."
               aria-label="Search exams"
-              className="h-12 rounded-full pl-11"
+              className="h-11 rounded-full border-0 bg-card pr-10 pl-11 shadow-sm transition-shadow focus-visible:shadow-md"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearchQuery("")}
+                className="absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -615,31 +760,60 @@ export function DashboardHubClient() {
           type="single"
           value={selectedTrack}
           onValueChange={(value) => {
-            if (value) setSelectedTrack(value as (typeof TRACK_FILTERS)[number])
+            if (value) setSelectedTrack(value)
           }}
           spacing={2}
           className="flex-wrap"
-          aria-label="Filter by exam track"
+          aria-label="Filter by exam category"
         >
-          {TRACK_FILTERS.map((track) => (
-            <ToggleGroupItem
-              key={track}
-              value={track}
-              className="h-10 rounded-full bg-secondary px-5 text-sm font-medium text-secondary-foreground hover:bg-accent data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-            >
-              {track}
-            </ToggleGroupItem>
-          ))}
+          <ToggleGroupItem
+            value="ALL"
+            className="h-10 rounded-full border-0 bg-card px-5 text-sm font-medium text-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-sm"
+          >
+            All
+          </ToggleGroupItem>
+          {dbCategories.map((cat) => {
+            const swatch = normalizeHexColor(
+              cat.brandColor,
+              DEFAULT_BRAND_COLOR
+            )
+            const isSelected = selectedTrack === cat.code
+            return (
+              <ToggleGroupItem
+                key={cat.id}
+                value={cat.code}
+                className="h-10 gap-2 rounded-full border-0 bg-card pr-4.5 pl-2.5 text-sm font-medium text-foreground shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-sm"
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex size-5.5 shrink-0 items-center justify-center rounded-full"
+                  style={{
+                    backgroundColor: isSelected
+                      ? "rgba(255,255,255,0.22)"
+                      : `${swatch}18`,
+                    color: isSelected ? "#ffffff" : swatch,
+                  }}
+                >
+                  <CategoryBrandIcon
+                    iconKey={cat.brandIcon}
+                    className="size-3.5"
+                  />
+                </span>
+                {cat.name}
+              </ToggleGroupItem>
+            )
+          })}
         </ToggleGroup>
 
         {filteredExams.length === 0 ? (
           <EmptyState
             icon={<Search className="size-5" />}
             title="No matching exams found"
-            description="Try switching the track filter or clearing your search."
+            description="Try switching the category filter or clearing your search."
             action={
               <Button
                 variant="outline"
+                className="rounded-full"
                 onClick={() => {
                   setSelectedTrack("ALL")
                   setSearchQuery("")
@@ -650,69 +824,148 @@ export function DashboardHubClient() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            {filteredExams.map((exam) => (
-              <div
-                key={exam.id}
-                className="flex flex-col justify-between gap-6 rounded-3xl border border-border/70 bg-card p-7"
-              >
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="secondary">
-                      {exam.type.replaceAll("_", " ")}
-                    </Badge>
-                    <Badge variant="outline">{exam.targetTrack}</Badge>
-                  </div>
-                  <h3 className="text-xl font-semibold tracking-tight text-foreground">
-                    {exam.title}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    {exam.questionIds.length} Questions · {exam.durationMin} min
-                    · +{formatCentiMarks(exam.marksPerCorrectCenti)} / -
-                    {formatCentiMarks(exam.negativeMarkCenti)}
-                  </p>
-                </div>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            {filteredExams.map((exam) => {
+              const examCat = getCategoryForExam(exam)
+              const examCatColor = normalizeHexColor(
+                examCat?.brandColor,
+                DEFAULT_BRAND_COLOR
+              )
+              const isLive = exam.type === "LIVE_MODEL_TEST"
+              return (
+                <div
+                  key={exam.id}
+                  className="group relative flex flex-col justify-between gap-5 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.045] p-5 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.095] hover:shadow-lg sm:p-6"
+                >
+                  <div className="flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                          style={{
+                            backgroundColor: `${examCatColor}16`,
+                            color: examCatColor,
+                          }}
+                        >
+                          <CategoryBrandIcon
+                            iconKey={examCat?.brandIcon}
+                            className="size-3.5"
+                          />
+                          {examCat?.name ??
+                            exam.categoryName ??
+                            exam.targetTrack}
+                        </span>
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium",
+                            isLive
+                              ? "bg-primary/12 text-primary"
+                              : "bg-secondary/80 text-muted-foreground"
+                          )}
+                        >
+                          {isLive && (
+                            <span
+                              aria-hidden="true"
+                              className="size-1.5 rounded-full bg-primary"
+                            />
+                          )}
+                          {isLive
+                            ? "Live Test"
+                            : exam.type.replaceAll("_", " ")}
+                        </span>
+                      </div>
 
-                <div>
-                  <Button
-                    asChild
-                    size="lg"
-                    className="h-12 w-full rounded-full sm:w-auto sm:px-7"
-                  >
-                    <Link href={`/exams/${exam.id}`}>
-                      Enter Exam Room
-                      <ArrowRight data-icon="inline-end" />
-                    </Link>
-                  </Button>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground tabular-nums">
+                        <Clock className="size-3.5" aria-hidden="true" />
+                        {exam.durationMin} min
+                      </span>
+                    </div>
+
+                    <h3 className="text-xl leading-snug font-semibold tracking-tight text-foreground sm:text-[22px]">
+                      {exam.title}
+                    </h3>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground tabular-nums">
+                      <span className="rounded-full bg-secondary/75 px-3 py-1">
+                        {exam.questionIds.length} Questions
+                      </span>
+                      <span className="rounded-full bg-secondary/75 px-3 py-1">
+                        +{formatCentiMarks(exam.marksPerCorrectCenti)} / -
+                        {formatCentiMarks(exam.negativeMarkCenti)}
+                      </span>
+                    </div>
+
+                    <Button
+                      asChild
+                      size="sm"
+                      className="h-10 w-full rounded-full px-5 text-sm font-medium shadow-xs transition-transform duration-200 group-hover:scale-[1.02] sm:w-auto"
+                    >
+                      <Link href={`/exams/${exam.id}`}>
+                        Enter Exam Room
+                        <ArrowRight data-icon="inline-end" />
+                      </Link>
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
+        <PaginationBar
+          pagination={examPagination}
+          onPageChange={setExamPage}
+          loading={filteringExams}
+        />
       </section>
 
       {/* Topic Mastery & Comparison Notes */}
       {(mastery.length > 0 || confusionGroups.length > 0) && (
         <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Card className="rounded-3xl border-border/70">
-            <CardHeader className="px-7">
-              <CardTitle className="text-lg font-semibold tracking-tight">
-                Topic Mastery
-              </CardTitle>
+          <Card className="rounded-3xl border-0 bg-linear-to-br from-card via-card to-primary/[0.03] shadow-sm">
+            <CardHeader className="px-6 sm:px-7">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+                    <Target
+                      className="size-5"
+                      strokeWidth={1.85}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <CardTitle className="text-xl font-semibold tracking-tight">
+                    Topic Mastery
+                  </CardTitle>
+                </div>
+                <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-secondary/80 px-2.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                  {mastery.length}
+                </span>
+              </div>
             </CardHeader>
-            <CardContent className="flex flex-col gap-5 px-7">
+            <CardContent className="flex flex-col gap-2 px-4 sm:px-5">
               {mastery.length === 0 ? (
-                <p className="py-4 text-sm text-muted-foreground">
+                <p className="px-3 py-4 text-base text-muted-foreground">
                   No topic mastery data yet
                 </p>
               ) : (
                 mastery.map((m) => (
-                  <div key={m.topicId} className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between gap-2 text-sm">
-                      <span className="font-medium text-foreground">
+                  <div
+                    key={m.topicId}
+                    className="flex flex-col gap-2.5 rounded-2xl px-3.5 py-3 transition-colors hover:bg-secondary/50"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[15px] leading-snug font-medium text-foreground sm:text-base">
                         {m.topicName}
                       </span>
-                      <span className="font-mono text-muted-foreground">
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-full px-2.5 py-0.5 text-sm font-semibold tabular-nums",
+                          m.masteryScore > 0
+                            ? "bg-primary/12 text-primary"
+                            : "bg-secondary/80 text-muted-foreground"
+                        )}
+                      >
                         {m.masteryScore}%
                       </span>
                     </div>
@@ -726,27 +979,41 @@ export function DashboardHubClient() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-3xl border-border/70">
-            <CardHeader className="px-7">
-              <CardTitle className="text-lg font-semibold tracking-tight">
-                Comparison Notes
-              </CardTitle>
+          <Card className="rounded-3xl border-0 bg-linear-to-br from-card via-card to-primary/[0.03] shadow-sm">
+            <CardHeader className="px-6 sm:px-7">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+                    <BookOpen
+                      className="size-5"
+                      strokeWidth={1.85}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <CardTitle className="text-xl font-semibold tracking-tight">
+                    Comparison Notes
+                  </CardTitle>
+                </div>
+                <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-secondary/80 px-2.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                  {confusionGroups.length}
+                </span>
+              </div>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4 px-7">
+            <CardContent className="flex flex-col gap-3.5 px-6 sm:px-7">
               {confusionGroups.length === 0 ? (
-                <p className="py-4 text-sm text-muted-foreground">
+                <p className="py-4 text-base text-muted-foreground">
                   No comparison notes yet
                 </p>
               ) : (
                 confusionGroups.map((cg) => (
                   <div
                     key={cg.id}
-                    className="rounded-2xl border border-border/70 bg-secondary/40 p-5"
+                    className="rounded-2xl bg-secondary/45 p-5 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:bg-secondary/65 hover:shadow-sm"
                   >
-                    <p className="text-base font-semibold text-foreground">
+                    <p className="text-[17px] leading-snug font-semibold text-foreground sm:text-lg">
                       {cg.title}
                     </p>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                    <p className="study-copy mt-2 text-[15px] text-foreground/80">
                       {cg.comparisonNote}
                     </p>
                   </div>
@@ -776,7 +1043,7 @@ export function DashboardHubClient() {
               <Link
                 key={item.id}
                 href={item.href}
-                className="flex items-center justify-between gap-4 rounded-2xl border border-border/70 bg-card p-5 transition-colors hover:bg-secondary/40"
+                className="flex items-center justify-between gap-4 rounded-2xl bg-card p-5 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md"
               >
                 <div className="flex min-w-0 items-center gap-3.5">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">

@@ -4,11 +4,15 @@ import { env } from "@/lib/env"
 
 interface MemoryCacheEntry {
   value: string
+  bytes: number
   expiresAt: number
 }
 
-const MAX_MEMORY_ENTRIES = 250
+const MAX_MEMORY_ENTRIES = 200
+const MAX_MEMORY_BYTES = 8 * 1024 * 1024 // 8 MB hard RAM ceiling for 2GB shared servers
+const MAX_SINGLE_ENTRY_BYTES = 512 * 1024 // Skip caching oversized payloads (> 512 KB)
 const memoryCache = new Map<string, MemoryCacheEntry>()
+let currentMemoryBytes = 0
 let cachedRedis: Redis | null = null
 let cachedSignature: string | null = null
 
@@ -25,17 +29,32 @@ function getRedisClient(): Redis | null {
   return cachedRedis
 }
 
+function deleteMemoryEntry(key: string): void {
+  const existing = memoryCache.get(key)
+  if (!existing) return
+  currentMemoryBytes = Math.max(0, currentMemoryBytes - existing.bytes)
+  memoryCache.delete(key)
+}
+
 function pruneMemoryCache(now: number): void {
-  if (memoryCache.size <= MAX_MEMORY_ENTRIES) return
+  if (
+    memoryCache.size <= MAX_MEMORY_ENTRIES &&
+    currentMemoryBytes <= MAX_MEMORY_BYTES
+  ) {
+    return
+  }
   for (const [k, entry] of memoryCache.entries()) {
     if (entry.expiresAt <= now) {
-      memoryCache.delete(k)
+      deleteMemoryEntry(k)
     }
   }
-  while (memoryCache.size > MAX_MEMORY_ENTRIES) {
+  while (
+    memoryCache.size > MAX_MEMORY_ENTRIES ||
+    currentMemoryBytes > MAX_MEMORY_BYTES
+  ) {
     const firstKey = memoryCache.keys().next().value
     if (!firstKey) break
-    memoryCache.delete(firstKey)
+    deleteMemoryEntry(firstKey)
   }
 }
 
@@ -75,17 +94,24 @@ export async function getOrSetCache<T>(
     try {
       return JSON.parse(memHit.value) as T
     } catch {
-      memoryCache.delete(namespacedKey)
+      deleteMemoryEntry(namespacedKey)
     }
   }
 
   const fresh = await loader()
-  pruneMemoryCache(now)
   try {
-    memoryCache.set(namespacedKey, {
-      value: JSON.stringify(fresh),
-      expiresAt: now + ttlSeconds * 1000,
-    })
+    const serialized = JSON.stringify(fresh)
+    const bytes = Buffer.byteLength(serialized, "utf8")
+    if (bytes <= MAX_SINGLE_ENTRY_BYTES) {
+      deleteMemoryEntry(namespacedKey)
+      memoryCache.set(namespacedKey, {
+        value: serialized,
+        bytes,
+        expiresAt: now + ttlSeconds * 1000,
+      })
+      currentMemoryBytes += bytes
+      pruneMemoryCache(now)
+    }
   } catch {
     // Ignore unserializable values cleanly
   }
@@ -96,7 +122,7 @@ export async function invalidateCacheByPrefix(prefix: string): Promise<void> {
   const fullPrefix = `vittimul:cache:${prefix}`
   for (const key of memoryCache.keys()) {
     if (key.startsWith(fullPrefix)) {
-      memoryCache.delete(key)
+      deleteMemoryEntry(key)
     }
   }
 

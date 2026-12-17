@@ -1,7 +1,10 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import api from "@/lib/api"
+import { useState } from "react"
+import Link from "next/link"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import api, { ApiError } from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
 import type { AiTutorSession } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
@@ -16,7 +19,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Plus, Send } from "lucide-react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Crown, Plus, Send } from "lucide-react"
 
 const STARTER_PROMPTS = [
   {
@@ -38,40 +42,37 @@ const STARTER_PROMPTS = [
   },
 ] as const
 
-export function AiTutorClient() {
-  const [sessions, setSessions] = useState<AiTutorSession[]>([])
-  const [activeSessionId, setActiveSessionId] = useState<string>("")
-  const [usageCount, setUsageCount] = useState(0)
-  const [dailyLimit, setDailyLimit] = useState(50)
-  const [prompt, setPrompt] = useState("")
-  const [loading, setLoading] = useState(true)
-  const [sending, setSending] = useState(false)
+interface AiTutorResponse {
+  sessions: AiTutorSession[]
+  usageCount: number
+  dailyLimit: number | null
+  planName?: string
+}
 
-  useEffect(() => {
-    let active = true
-    async function load() {
-      try {
-        const res = await api.get<{
-          sessions: AiTutorSession[]
-          usageCount: number
-          dailyLimit: number
-        }>("/ai-tutor")
-        if (!active) return
-        setSessions(res.data.sessions ?? [])
-        setActiveSessionId(res.data.sessions?.[0]?.id ?? "")
-        setUsageCount(res.data.usageCount ?? 0)
-        setDailyLimit(res.data.dailyLimit ?? 50)
-      } catch {
-        if (active) setSessions([])
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void load()
-    return () => {
-      active = false
-    }
-  }, [])
+const EMPTY_SESSIONS: AiTutorSession[] = []
+
+export function AiTutorClient() {
+  const queryClient = useQueryClient()
+  const [activeSessionId, setActiveSessionId] = useState<string>("")
+  const [prompt, setPrompt] = useState("")
+  const [sending, setSending] = useState(false)
+  const [limitError, setLimitError] = useState<string | null>(null)
+
+  const tutorQuery = useQuery({
+    queryKey: queryKeys.aiTutor.all,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<AiTutorResponse>("/ai-tutor", { signal })
+      return res.data
+    },
+  })
+
+  const sessions = tutorQuery.data?.sessions ?? EMPTY_SESSIONS
+  const usageCount = tutorQuery.data?.usageCount ?? 0
+  const dailyLimit =
+    tutorQuery.data && "dailyLimit" in tutorQuery.data
+      ? tutorQuery.data.dailyLimit
+      : 50
+  const loading = tutorQuery.isPending && !tutorQuery.data
 
   const activeSession =
     sessions.find((s) => s.id === activeSessionId) ?? sessions[0] ?? null
@@ -80,7 +81,11 @@ export function AiTutorClient() {
     const res = await api.post<{ session: AiTutorSession }>("/ai-tutor", {
       action: "NEW_SESSION",
     })
-    setSessions((prev) => [res.data.session, ...prev])
+    queryClient.setQueryData<AiTutorResponse>(queryKeys.aiTutor.all, (prev) =>
+      prev
+        ? { ...prev, sessions: [res.data.session, ...prev.sessions] }
+        : { sessions: [res.data.session], usageCount: 0, dailyLimit: 50 }
+    )
     setActiveSessionId(res.data.session.id)
   }
 
@@ -88,6 +93,7 @@ export function AiTutorClient() {
     const content = (text ?? prompt).trim()
     if (!content || sending) return
     setSending(true)
+    setLimitError(null)
     setPrompt("")
     try {
       const res = await api.post<{ session: AiTutorSession }>("/ai-tutor", {
@@ -95,15 +101,32 @@ export function AiTutorClient() {
         sessionId: activeSession?.id,
         message: content,
       })
-      setSessions((prev) => {
-        const exists = prev.some((s) => s.id === res.data.session.id)
-        if (!exists) return [res.data.session, ...prev]
-        return prev.map((s) =>
-          s.id === res.data.session.id ? res.data.session : s
-        )
-      })
+      queryClient.setQueryData<AiTutorResponse>(
+        queryKeys.aiTutor.all,
+        (prev) => {
+          const prevSessions = prev?.sessions ?? []
+          const exists = prevSessions.some((s) => s.id === res.data.session.id)
+          const nextSessions = exists
+            ? prevSessions.map((s) =>
+                s.id === res.data.session.id ? res.data.session : s
+              )
+            : [res.data.session, ...prevSessions]
+          return {
+            sessions: nextSessions,
+            usageCount: (prev?.usageCount ?? 0) + 1,
+            dailyLimit: prev ? prev.dailyLimit : 50,
+            planName: prev?.planName,
+          }
+        }
+      )
       setActiveSessionId(res.data.session.id)
-      setUsageCount((c) => c + 1)
+    } catch (err) {
+      setPrompt(content)
+      if (err instanceof ApiError) {
+        setLimitError(err.message)
+      } else {
+        setLimitError("Could not send message. Please try again.")
+      }
     } finally {
       setSending(false)
     }
@@ -125,7 +148,9 @@ export function AiTutorClient() {
         actions={
           <>
             <Badge variant="secondary">
-              {usageCount} / {dailyLimit} today
+              {dailyLimit === null
+                ? `${usageCount} today · Unlimited`
+                : `${usageCount} / ${dailyLimit} today`}
             </Badge>
             <Button
               type="button"
@@ -138,6 +163,18 @@ export function AiTutorClient() {
           </>
         }
       />
+      {limitError && (
+        <Alert variant="destructive">
+          <Crown />
+          <AlertTitle>AI Tutor Limit Reached</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>{limitError}</span>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/plans">Upgrade Plan</Link>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       <div className="grid min-w-0 gap-5 xl:grid-cols-12">
         <Card className="order-last min-w-0 border-border/50 xl:order-first xl:col-span-3">
           <CardHeader>

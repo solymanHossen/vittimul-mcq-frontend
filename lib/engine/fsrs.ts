@@ -117,9 +117,14 @@ export function buildReviewEventKey(
   userId: string,
   questionId: string,
   repetitions: number,
-  bucketMinute: number
+  bucketMinute: number,
+  rating?: FsrsRating
 ): string {
-  return `${userId}:${questionId}:r${repetitions}:m${bucketMinute}`.slice(0, 64)
+  const suffix = rating ? `:rt${rating}` : ""
+  return `${userId}:${questionId}:r${repetitions}:m${bucketMinute}${suffix}`.slice(
+    0,
+    64
+  )
 }
 
 export function selectFixItQuestionIds(

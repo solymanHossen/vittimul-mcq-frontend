@@ -3,8 +3,14 @@ import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/server/prisma"
 import { invalidateCacheByPrefix } from "@/lib/server/cache"
 import { isMemoryTestMode } from "@/lib/server/hub-db"
+import { db } from "@/lib/server/db"
 import { getHubState } from "@/lib/server/hub-store"
 import { getPlatformState } from "@/lib/server/platform-store"
+import {
+  DEFAULT_BRAND_COLOR,
+  normalizeHexColor,
+} from "@/lib/brand-colors"
+import { normalizeBrandIcon } from "@/lib/category-icons"
 import {
   computeContentHash,
   publishQuestionImmutable,
@@ -125,6 +131,8 @@ export const adminDb = {
         name: r.name,
         slug: r.slug,
         code: r.code,
+        brandColor: normalizeHexColor(r.brandColor, DEFAULT_BRAND_COLOR),
+        brandIcon: normalizeBrandIcon(r.brandIcon),
         description: r.description ?? "",
         order: r.order,
         isActive: r.isActive,
@@ -136,12 +144,19 @@ export const adminDb = {
     async create(input: {
       name: string
       code?: string
+      brandColor?: string
+      brandIcon?: string
       description?: string
       order?: number
       isActive?: boolean
     }): Promise<ExamCategory> {
       const code = normalizeCode(input.code || input.name)
       const slug = slugify(input.name)
+      const brandColor = normalizeHexColor(
+        input.brandColor,
+        DEFAULT_BRAND_COLOR
+      )
+      const brandIcon = normalizeBrandIcon(input.brandIcon)
 
       if (isMemoryTestMode()) {
         const hub = getHubState()
@@ -150,6 +165,8 @@ export const adminDb = {
           name: input.name.trim(),
           slug,
           code,
+          brandColor,
+          brandIcon,
           description: (input.description ?? "").trim(),
           order: input.order ?? hub.categories.length + 1,
           isActive: input.isActive ?? true,
@@ -176,6 +193,8 @@ export const adminDb = {
           name: input.name.trim(),
           slug: uniqueSlug,
           code: uniqueCode,
+          brandColor,
+          brandIcon,
           description: (input.description ?? "").trim() || null,
           order: input.order ?? count + 1,
           isActive: input.isActive ?? true,
@@ -187,6 +206,8 @@ export const adminDb = {
         name: created.name,
         slug: created.slug,
         code: created.code,
+        brandColor: normalizeHexColor(created.brandColor, DEFAULT_BRAND_COLOR),
+        brandIcon: normalizeBrandIcon(created.brandIcon),
         description: created.description ?? "",
         order: created.order,
         isActive: created.isActive,
@@ -200,11 +221,22 @@ export const adminDb = {
       input: {
         name?: string
         code?: string
+        brandColor?: string
+        brandIcon?: string
         description?: string
         order?: number
         isActive?: boolean
       }
     ): Promise<ExamCategory | null> {
+      const normalizedBrandColor =
+        input.brandColor !== undefined
+          ? normalizeHexColor(input.brandColor, DEFAULT_BRAND_COLOR)
+          : undefined
+      const normalizedBrandIcon =
+        input.brandIcon !== undefined
+          ? normalizeBrandIcon(input.brandIcon)
+          : undefined
+
       if (isMemoryTestMode()) {
         const hub = getHubState()
         const cat = hub.categories.find((c) => c.id === id)
@@ -214,6 +246,10 @@ export const adminDb = {
           cat.slug = slugify(input.name)
         }
         if (input.code !== undefined) cat.code = normalizeCode(input.code)
+        if (normalizedBrandColor !== undefined)
+          cat.brandColor = normalizedBrandColor
+        if (normalizedBrandIcon !== undefined)
+          cat.brandIcon = normalizedBrandIcon
         if (input.description !== undefined)
           cat.description = input.description.trim()
         if (input.order !== undefined) cat.order = input.order
@@ -235,6 +271,12 @@ export const adminDb = {
             ? { name: input.name.trim(), slug: slugify(input.name) }
             : {}),
           ...(input.code !== undefined ? { code: nextCode } : {}),
+          ...(normalizedBrandColor !== undefined
+            ? { brandColor: normalizedBrandColor }
+            : {}),
+          ...(normalizedBrandIcon !== undefined
+            ? { brandIcon: normalizedBrandIcon }
+            : {}),
           ...(input.description !== undefined
             ? { description: input.description.trim() || null }
             : {}),
@@ -263,6 +305,8 @@ export const adminDb = {
         name: updated.name,
         slug: updated.slug,
         code: updated.code,
+        brandColor: normalizeHexColor(updated.brandColor, DEFAULT_BRAND_COLOR),
+        brandIcon: normalizeBrandIcon(updated.brandIcon),
         description: updated.description ?? "",
         order: updated.order,
         isActive: updated.isActive,
@@ -1769,7 +1813,28 @@ export const adminDb = {
       id: string,
       input: { role?: UserRole; isActive?: boolean }
     ): Promise<AdminUserSummary | null> {
-      if (isMemoryTestMode()) return null
+      if (isMemoryTestMode()) {
+        const updatedMem = await db.users.update(id, {
+          ...(input.role !== undefined ? { role: input.role } : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        })
+        if (!updatedMem) return null
+        return {
+          id: updatedMem.id,
+          name: updatedMem.name,
+          email: updatedMem.email,
+          phone: updatedMem.phone ?? null,
+          role: updatedMem.role,
+          isActive: updatedMem.isActive,
+          targetTrack: "GENERAL",
+          categoryId: null,
+          categoryName: null,
+          contributorPoints: 0,
+          streakDays: 0,
+          attemptCount: 0,
+          createdAtMs: Date.parse(updatedMem.createdAt) || Date.now(),
+        }
+      }
 
       const existing = await prisma.user.findFirst({
         where: { id, deletedAt: null },

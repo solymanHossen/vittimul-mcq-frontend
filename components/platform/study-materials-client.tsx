@@ -1,8 +1,15 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
+import { cn } from "@/lib/utils"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useResettablePage } from "@/hooks/use-resettable-page"
+import type { PaginationMeta } from "@/lib/pagination"
+import { PaginationBar } from "@/components/ui/pagination-bar"
 import type {
   ConfusionGroup,
   Exam,
@@ -13,28 +20,19 @@ import type {
   VideoLesson,
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
-import { PageHeader } from "@/components/ui/page-header"
-import { SearchInput } from "@/components/ui/search-input"
-import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
   PlayCircle,
   Search,
-  Layers,
   GitBranch,
-  AlertCircle,
+  X,
 } from "lucide-react"
 
 interface CurriculumPayload {
@@ -44,76 +42,71 @@ interface CurriculumPayload {
   videos: VideoLesson[]
   confusionGroups: ConfusionGroup[]
   topicMastery: TopicMastery[]
+  pagination?: PaginationMeta
 }
 
 export function StudyMaterialsClient() {
   const router = useRouter()
-  const [data, setData] = useState<CurriculumPayload | null>(null)
-  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  const [page, setPage] = useResettablePage(debouncedSearch)
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(
     null
   )
   const [launchingId, setLaunchingId] = useState<string | null>(null)
 
-  useEffect(() => {
-    let active = true
-    async function load() {
-      try {
-        const res = await api.get<CurriculumPayload>("/curriculum")
-        if (active) setData(res.data)
-      } catch {
-        if (active) setData(null)
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void load()
-    return () => {
-      active = false
-    }
-  }, [])
+  const curriculumQuery = useQuery({
+    queryKey: queryKeys.curriculum.list({
+      q: debouncedSearch,
+      page,
+      pageSize: 8,
+    }),
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams()
+      if (debouncedSearch) params.set("q", debouncedSearch)
+      params.set("page", String(page))
+      params.set("pageSize", "8")
+      const res = await api.get<CurriculumPayload>(
+        `/curriculum?${params.toString()}`,
+        { signal }
+      )
+      return res.data
+    },
+    placeholderData: keepPreviousData,
+  })
+
+  const data = curriculumQuery.data ?? null
+  const loading = curriculumQuery.isPending && !curriculumQuery.data
+  const fetching = curriculumQuery.isFetching
 
   const subjects = useMemo(() => {
     if (!data) return []
-    const q = search.trim().toLowerCase()
-    return data.subjects
-      .map((subject) => {
-        const subjectTopics = data.topics.filter(
-          (t) => t.subjectId === subject.id
-        )
-        const topicIds = new Set(subjectTopics.map((t) => t.id))
-        const masteryItems = data.topicMastery.filter((m) =>
-          topicIds.has(m.topicId)
-        )
-        const avgMastery =
-          masteryItems.length > 0
-            ? Math.round(
-                masteryItems.reduce((s, m) => s + m.masteryScore, 0) /
-                  masteryItems.length
-              )
-            : 0
-        const videoCount = data.videos.filter((v) =>
-          topicIds.has(v.topicId)
-        ).length
-        return {
-          ...subject,
-          topics: subjectTopics,
-          avgMastery,
-          videoCount,
-        }
-      })
-      .filter(
-        (s) =>
-          !q ||
-          s.name.toLowerCase().includes(q) ||
-          s.topics.some(
-            (t) =>
-              t.name.toLowerCase().includes(q) ||
-              t.description.toLowerCase().includes(q)
-          )
+    return data.subjects.map((subject) => {
+      const subjectTopics = data.topics.filter(
+        (t) => t.subjectId === subject.id
       )
-  }, [data, search])
+      const topicIds = new Set(subjectTopics.map((t) => t.id))
+      const masteryItems = data.topicMastery.filter((m) =>
+        topicIds.has(m.topicId)
+      )
+      const avgMastery =
+        masteryItems.length > 0
+          ? Math.round(
+              masteryItems.reduce((s, m) => s + m.masteryScore, 0) /
+                masteryItems.length
+            )
+          : 0
+      const videoCount = data.videos.filter((v) =>
+        topicIds.has(v.topicId)
+      ).length
+      return {
+        ...subject,
+        topics: subjectTopics,
+        avgMastery,
+        videoCount,
+      }
+    })
+  }, [data])
 
   const selectedSubject = useMemo(
     () => subjects.find((s) => s.id === selectedSubjectId) ?? null,
@@ -137,10 +130,16 @@ export function StudyMaterialsClient() {
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <Skeleton key={i} className="h-48 w-full rounded-3xl" />
-        ))}
+      <div className="flex flex-col gap-6">
+        <div className="flex items-center justify-between gap-4">
+          <Skeleton className="h-9 w-48 rounded-full" />
+          <Skeleton className="h-11 w-72 rounded-full" />
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="h-44 w-full rounded-2xl" />
+          ))}
+        </div>
       </div>
     )
   }
@@ -150,7 +149,7 @@ export function StudyMaterialsClient() {
       <EmptyState
         icon={<BookOpen className="size-5" />}
         title="Unable to load study materials"
-        description="Please refresh the page to reload your curriculum."
+        description="Please refresh the page."
       />
     )
   }
@@ -162,23 +161,32 @@ export function StudyMaterialsClient() {
     )
 
     return (
-      <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <PageHeader title={selectedSubject.name} />
-
-          <Button
-            type="button"
-            variant="outline"
-            className="w-fit rounded-full"
-            onClick={() => setSelectedSubjectId(null)}
-          >
-            <ArrowLeft data-icon="inline-start" />
-            Back to Subjects
-          </Button>
+      <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Back to subjects"
+              className="size-10 shrink-0 rounded-full bg-card shadow-sm transition-all hover:-translate-x-0.5 hover:bg-card hover:shadow-md"
+              onClick={() => setSelectedSubjectId(null)}
+            >
+              <ArrowLeft className="size-4.5" strokeWidth={1.9} />
+            </Button>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                {selectedSubject.name}
+              </h1>
+              <span className="inline-flex h-7 shrink-0 items-center rounded-full bg-card px-3 text-xs font-semibold text-muted-foreground shadow-xs tabular-nums">
+                {selectedSubject.topics.length}
+              </span>
+            </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-          {selectedSubject.topics.map((topic) => {
+          {selectedSubject.topics.map((topic, idx) => {
             const mastery = masteryByTopic.get(topic.id) ?? 0
             const prereqs = data.prerequisites
               .filter((p) => p.topicId === topic.id)
@@ -189,112 +197,124 @@ export function StudyMaterialsClient() {
             )
 
             return (
-              <Card
+              <div
                 key={topic.id}
-                className="flex min-w-0 flex-col justify-between rounded-3xl border-border/50"
+                className="group flex min-w-0 flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.04] p-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.09] hover:shadow-lg sm:p-7"
               >
-                <CardHeader className="flex flex-col gap-3">
+                <div className="flex flex-col gap-4">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-secondary text-foreground">
-                        <Layers className="size-4" />
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-base font-semibold text-primary tabular-nums transition-transform duration-300 group-hover:scale-105">
+                        {String(topic.order || idx + 1).padStart(2, "0")}
                       </span>
-                      <div>
-                        <CardTitle>{topic.name}</CardTitle>
-                        <CardDescription className="text-sm">
-                          Chapter {topic.order}
-                        </CardDescription>
-                      </div>
+                      <h2 className="text-xl leading-snug font-semibold tracking-tight text-foreground sm:text-[22px]">
+                        {topic.name}
+                      </h2>
                     </div>
-                    <Badge
-                      variant="outline"
-                      className="rounded-full font-mono text-xs"
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-full px-3 py-1 text-sm font-semibold tabular-nums",
+                        mastery > 0
+                          ? "bg-primary/12 text-primary"
+                          : "bg-secondary/80 text-muted-foreground"
+                      )}
                     >
                       {mastery}%
-                    </Badge>
+                    </span>
                   </div>
 
-                  <p className="text-sm study-copy text-muted-foreground">
-                    {topic.description}
-                  </p>
+                  {topic.description && (
+                    <p className="study-copy text-base text-foreground/80">
+                      {topic.description}
+                    </p>
+                  )}
 
                   <Progress
                     value={mastery}
                     label={`${topic.name} completion`}
                   />
-                </CardHeader>
 
-                <CardContent className="flex flex-col gap-4">
                   {prereqs.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <GitBranch className="size-3.5" />
-                      <span>Prerequisite:</span>
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                      <GitBranch className="size-4 shrink-0 text-primary" />
                       {prereqs.map((name) => (
-                        <Badge
+                        <span
                           key={name}
-                          variant="secondary"
-                          className="rounded-full"
+                          className="rounded-full bg-secondary/75 px-3 py-1 font-medium text-foreground"
                         >
                           {name}
-                        </Badge>
+                        </span>
                       ))}
                     </div>
                   )}
 
                   {topicVideos.length > 0 && (
-                    <div className="flex flex-col gap-1.5 rounded-2xl border border-border bg-secondary/40 p-3">
+                    <div className="flex flex-col gap-2 rounded-2xl bg-secondary/50 p-4">
                       {topicVideos.map((vid) => (
                         <div
                           key={vid.id}
-                          className="flex items-center justify-between gap-2 text-xs"
+                          className="flex items-center justify-between gap-3 text-[15px]"
                         >
-                          <span className="flex items-center gap-2 font-medium text-foreground">
-                            <PlayCircle className="size-3.5 shrink-0" />
-                            <span className="line-clamp-1">{vid.title}</span>
+                          <span className="flex min-w-0 items-center gap-2.5 font-medium text-foreground">
+                            <PlayCircle
+                              className="size-4.5 shrink-0 text-primary"
+                              strokeWidth={1.85}
+                            />
+                            <span className="truncate">{vid.title}</span>
                           </span>
-                          <span className="shrink-0 font-mono text-muted-foreground">
+                          <span className="shrink-0 text-sm font-medium text-muted-foreground tabular-nums">
                             {Math.round(vid.durationSec / 60)}m
                           </span>
                         </div>
                       ))}
                     </div>
                   )}
+                </div>
 
+                <div>
                   <Button
                     type="button"
-                    className="w-full rounded-full"
+                    className="h-11 w-full rounded-full text-[15px] font-medium shadow-xs sm:w-auto sm:px-6"
                     disabled={launchingId !== null}
                     onClick={() => void handlePracticeTopic(topic)}
                   >
                     {launchingId === topic.id
-                      ? "Preparing Session..."
+                      ? "Preparing..."
                       : "Practice Chapter"}
                     <ArrowRight data-icon="inline-end" />
                   </Button>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             )
           })}
         </div>
 
         {data.confusionGroups.length > 0 && (
-          <Card className="rounded-3xl border-border/50">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <AlertCircle className="size-4" />
-                Comparison Notes
-              </CardTitle>
+          <Card className="rounded-3xl border-0 bg-linear-to-br from-card via-card to-primary/[0.03] shadow-sm">
+            <CardHeader className="px-6 sm:px-7">
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+                  <BookOpen
+                    className="size-5"
+                    strokeWidth={1.85}
+                    aria-hidden="true"
+                  />
+                </span>
+                <CardTitle className="text-xl font-semibold tracking-tight">
+                  Comparison Notes
+                </CardTitle>
+              </div>
             </CardHeader>
-            <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <CardContent className="grid grid-cols-1 gap-4 px-6 sm:px-7 md:grid-cols-2">
               {data.confusionGroups.map((cg) => (
                 <div
                   key={cg.id}
-                  className="rounded-2xl border border-border bg-secondary/40 p-4"
+                  className="rounded-2xl bg-secondary/45 p-5 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:bg-secondary/65 hover:shadow-sm"
                 >
-                  <p className="text-sm font-medium text-foreground">
+                  <p className="text-lg leading-snug font-semibold text-foreground sm:text-[19px]">
                     {cg.title}
                   </p>
-                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                  <p className="study-copy mt-2 text-base text-foreground/80">
                     {cg.comparisonNote}
                   </p>
                 </div>
@@ -307,29 +327,44 @@ export function StudyMaterialsClient() {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
-      <PageHeader title="Study Materials" />
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <SearchInput
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search subjects or chapters..."
-          aria-label="Search study materials"
-          containerClassName="w-full max-w-md"
-        />
-        <Badge
-          variant="secondary"
-          className="w-fit rounded-full px-3.5 py-1.5 text-xs"
-        >
-          {subjects.length} Subjects · {data.topics.length} Chapters
-        </Badge>
+    <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            Study Materials
+          </h1>
+          <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-card px-2.5 text-xs font-semibold text-muted-foreground shadow-xs tabular-nums">
+            {data.pagination?.total ?? subjects.length}
+          </span>
+        </div>
+
+        <div className="relative w-full sm:w-80">
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search subjects or chapters..."
+            aria-label="Search study materials"
+            className="h-11 rounded-full border-0 bg-card pr-10 pl-11 shadow-sm transition-shadow focus-visible:shadow-md"
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setSearch("")}
+              className="absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       {subjects.length === 0 ? (
         <EmptyState
           icon={<Search className="size-5" />}
-          title="No subjects match your search"
-          description="Try searching with a broader keyword."
+          title="No subjects found"
+          description="Try another keyword."
           action={
             <Button
               variant="outline"
@@ -341,58 +376,78 @@ export function StudyMaterialsClient() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-5 transition-opacity sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4",
+            fetching && "opacity-60"
+          )}
+        >
           {subjects.map((subject) => (
-            <Button
+            <button
               key={subject.id}
               type="button"
-              variant="outline"
               onClick={() => setSelectedSubjectId(subject.id)}
-              className="group h-auto flex-col items-stretch justify-between rounded-3xl border-border/80 bg-card p-6 text-left whitespace-normal shadow-none transition-colors hover:border-primary/30 hover:bg-card"
+              className="group flex flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 text-left shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.1] hover:shadow-lg active:scale-[0.98]"
             >
               <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between">
-                  <span className="flex size-11 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors duration-200 group-hover:bg-accent group-hover:text-accent-foreground">
-                    <BookOpen className="size-5" />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:bg-primary group-hover:text-primary-foreground">
+                    <BookOpen className="size-5.5" strokeWidth={1.85} />
                   </span>
                   {subject.videoCount > 0 && (
-                    <Badge variant="outline" className="rounded-full text-xs">
-                      {subject.videoCount} Video
-                      {subject.videoCount > 1 ? "s" : ""}
-                    </Badge>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary/80 px-3 py-1 text-sm font-medium text-muted-foreground">
+                      <PlayCircle
+                        className="size-4 text-primary"
+                        strokeWidth={1.9}
+                      />
+                      {subject.videoCount}
+                    </span>
                   )}
                 </div>
 
-                <div>
-                  <h2 className="text-lg font-medium tracking-tight text-foreground">
+                <div className="flex flex-col gap-1">
+                  <h2 className="text-xl leading-snug font-semibold tracking-tight text-foreground">
                     {subject.name}
                   </h2>
-                  <p className="mt-1 text-sm font-normal text-muted-foreground">
+                  <p className="text-[15px] text-muted-foreground">
                     {subject.topics.length}{" "}
                     {subject.topics.length === 1 ? "Topic" : "Topics"}
                   </p>
                 </div>
               </div>
 
-              <div className="mt-6 flex flex-col gap-2">
+              <div className="flex flex-col gap-2.5">
                 <Progress
                   value={subject.avgMastery}
                   label={`${subject.name} progress`}
                 />
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-foreground">
-                    {subject.avgMastery}% Completed
+                <div className="flex items-center justify-between text-sm font-semibold tabular-nums">
+                  <span
+                    className={
+                      subject.avgMastery > 0
+                        ? "text-primary"
+                        : "text-muted-foreground"
+                    }
+                  >
+                    {subject.avgMastery}%
                   </span>
-                  <span className="inline-flex items-center gap-1 font-normal text-muted-foreground group-hover:text-foreground">
-                    Open
-                    <ArrowRight className="size-3.5" />
-                  </span>
+                  <ArrowRight
+                    className="size-4.5 text-muted-foreground/70 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-1 group-hover:text-primary"
+                    strokeWidth={1.9}
+                    aria-hidden="true"
+                  />
                 </div>
               </div>
-            </Button>
+            </button>
           ))}
         </div>
       )}
+
+      <PaginationBar
+        pagination={data.pagination}
+        onPageChange={setPage}
+        loading={fetching}
+      />
     </div>
   )
 }

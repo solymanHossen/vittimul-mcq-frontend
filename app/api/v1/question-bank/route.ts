@@ -9,6 +9,7 @@ import {
   apiSuccess,
   parseValidatedBody,
 } from "@/lib/server/response"
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination"
 
 const ensurePaperExamSchema = z.object({
   action: z.literal("ENSURE_PAPER_EXAM"),
@@ -48,8 +49,29 @@ async function handleGetQuestionBank(request: NextRequest) {
     )
   }
 
-  const vault = await hubDb.questionBank.listFolders(q)
-  return apiSuccess(vault, "Question bank vault retrieved.")
+  const categoryParam = (
+    request.nextUrl.searchParams.get("category") ?? ""
+  ).trim()
+  const { page, pageSize, skip } = parsePaginationParams(
+    request.nextUrl.searchParams,
+    12,
+    60
+  )
+
+  const vault = await hubDb.questionBank.listFolders(q, undefined, {
+    category: categoryParam || undefined,
+    skip,
+    take: pageSize,
+  })
+
+  return apiSuccess(
+    {
+      folders: vault.folders,
+      totalVaultQuestions: vault.totalVaultQuestions,
+      pagination: buildPaginationMeta(vault.totalCount, page, pageSize),
+    },
+    "Question bank vault retrieved."
+  )
 }
 
 async function handlePostQuestionBank(request: NextRequest) {

@@ -294,48 +294,36 @@ describe("React Hook Form Auth Components", () => {
     expect(screen.getByText("654321")).toBeInTheDocument()
   })
 
-  it("AuthShell displays clean route-specific artwork without overlays and keeps home navigation across auth routes", () => {
+  it("AuthShell keeps home navigation and route-specific guidance across account flows", () => {
     mockPathname = "/login"
     const { rerender } = render(
       <AuthShell>
         <div>Form Slot</div>
       </AuthShell>
     )
-    expect(
-      screen.getAllByAltText(
-        /Bangladeshi aspirant studying at a sunlit desk with BCS Prep/i
-      ).length
-    ).toBeGreaterThanOrEqual(1)
-    expect(screen.queryByRole("heading")).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /home/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /^home$/i })).toHaveAttribute(
       "href",
       "/"
     )
-
-    mockPathname = "/register"
-    rerender(
-      <AuthShell>
-        <div>Form Slot</div>
-      </AuthShell>
-    )
-    expect(
-      screen.getAllByAltText(
-        /Job and BCS exam preparation books, Question Bank and Model Test/i
-      ).length
-    ).toBeGreaterThanOrEqual(1)
-    expect(screen.queryByRole("heading")).not.toBeInTheDocument()
-
-    mockPathname = "/forgot-password"
-    rerender(
-      <AuthShell>
-        <div>Form Slot</div>
-      </AuthShell>
-    )
-    expect(
-      screen.getAllByAltText(
-        /Stack of BCS Guide and Study Archive hardcover books topped with a frosted-glass shield/i
-      ).length
-    ).toBeGreaterThanOrEqual(1)
-    expect(screen.queryByRole("heading")).not.toBeInTheDocument()
+    expect(screen.getByText("Form Slot")).toBeInTheDocument()
+    expect(screen.getByAltText(/দুজন শিক্ষার্থী/)).toBeInTheDocument()
+    for (const [path, guidance] of [
+      ["/register", "বড় সম্ভাবনা।"],
+      ["/forgot-password", "থেমে থাকবে না।"],
+      ["/reset-password/token", "থেমে থাকবে না।"],
+      ["/verify-email", "আপনার নিরাপত্তা।"],
+    ]) {
+      mockPathname = path!
+      rerender(
+        <AuthShell>
+          <div>Form Slot</div>
+        </AuthShell>
+      )
+      expect(screen.getByText(guidance!)).toBeInTheDocument()
+      expect(screen.getByRole("link", { name: /^home$/i })).toHaveAttribute(
+        "href",
+        "/"
+      )
+    }
   })
 })

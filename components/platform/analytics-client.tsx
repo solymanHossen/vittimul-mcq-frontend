@@ -1,9 +1,11 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import type { DailyOutputPoint, Exam, TopicMastery } from "@/types/domain"
@@ -29,41 +31,61 @@ interface AttemptRow {
   totalSkipped: number
 }
 
+const EMPTY_ATTEMPTS: AttemptRow[] = []
+const EMPTY_MASTERY: TopicMastery[] = []
+const EMPTY_DAILY: DailyOutputPoint[] = []
+
 export function AnalyticsClient() {
   const router = useRouter()
-  const [attempts, setAttempts] = useState<AttemptRow[]>([])
-  const [mastery, setMastery] = useState<TopicMastery[]>([])
-  const [dailyOutput, setDailyOutput] = useState<DailyOutputPoint[]>([])
-  const [dueCount, setDueCount] = useState(0)
-  const [loading, setLoading] = useState(true)
   const [launching, setLaunching] = useState(false)
 
-  useEffect(() => {
-    let active = true
-    async function load() {
-      try {
-        const [attRes, curRes, revRes, sumRes] = await Promise.all([
-          api.get<{ attempts: AttemptRow[] }>("/attempts"),
-          api.get<{ topicMastery: TopicMastery[] }>("/curriculum"),
-          api.get<{ dueCount: number }>("/reviews"),
-          api.get<{ dailyOutput: DailyOutputPoint[] }>("/workspace/summary"),
-        ])
-        if (!active) return
-        setAttempts(attRes.data.attempts ?? [])
-        setMastery(curRes.data.topicMastery ?? [])
-        setDueCount(revRes.data.dueCount ?? 0)
-        setDailyOutput(sumRes.data.dailyOutput ?? [])
-      } catch {
-        if (active) setAttempts([])
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void load()
-    return () => {
-      active = false
-    }
-  }, [])
+  const attemptsQuery = useQuery({
+    queryKey: queryKeys.attempts.all,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ attempts: AttemptRow[] }>("/attempts", {
+        signal,
+      })
+      return res.data.attempts ?? []
+    },
+  })
+
+  const curriculumQuery = useQuery({
+    queryKey: queryKeys.curriculum.list({}),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ topicMastery: TopicMastery[] }>(
+        "/curriculum",
+        { signal }
+      )
+      return res.data
+    },
+  })
+
+  const reviewsQuery = useQuery({
+    queryKey: queryKeys.reviews.all,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ dueCount: number }>("/reviews", { signal })
+      return res.data
+    },
+  })
+
+  const summaryQuery = useQuery({
+    queryKey: queryKeys.workspaceSummary(false),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ dailyOutput: DailyOutputPoint[] }>(
+        "/workspace/summary",
+        { signal }
+      )
+      return res.data
+    },
+  })
+
+  const attempts = attemptsQuery.data ?? EMPTY_ATTEMPTS
+  const mastery = curriculumQuery.data?.topicMastery ?? EMPTY_MASTERY
+  const dailyOutput = summaryQuery.data?.dailyOutput ?? EMPTY_DAILY
+  const dueCount = reviewsQuery.data?.dueCount ?? 0
+  const loading =
+    (attemptsQuery.isPending && !attemptsQuery.data) ||
+    (curriculumQuery.isPending && !curriculumQuery.data)
 
   const stats = useMemo(() => {
     const totalCorrect = attempts.reduce((s, a) => s + a.totalCorrect, 0)

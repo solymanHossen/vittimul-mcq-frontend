@@ -22,6 +22,12 @@ import { Button } from "@/components/ui/button"
 import {
   AuthInput,
   AUTH_BUTTON_CLASS,
+  AUTH_EYEBROW_CLASS,
+  AUTH_SECONDARY_BUTTON_CLASS,
+  AUTH_TITLE_ACCENT_CLASS,
+  AUTH_TITLE_ACCENT_STYLE,
+  AUTH_TITLE_BASE_STYLE,
+  AUTH_TITLE_CLASS,
   PasswordVisibilityToggle,
 } from "@/components/auth/auth-input"
 import { Label } from "@/components/ui/label"
@@ -38,6 +44,7 @@ import {
 } from "@/components/ui/card"
 import {
   Lock,
+  LogIn,
   Mail,
   Phone,
   KeyRound,
@@ -209,15 +216,26 @@ export function LoginForm() {
 
   return (
     <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="flex flex-col gap-1.5 p-0 text-left">
+      <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
+        <span className={AUTH_EYEBROW_CLASS}>
+          <LogIn className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>Sign In</span>
+        </span>
         <CardTitle
           role="heading"
           aria-level={1}
-          className="text-2xl font-semibold tracking-tight sm:text-[28px]"
+          style={AUTH_TITLE_BASE_STYLE}
+          className={AUTH_TITLE_CLASS}
         >
-          Welcome to Vittimul
+          Welcome to{" "}
+          <span
+            style={AUTH_TITLE_ACCENT_STYLE}
+            className={AUTH_TITLE_ACCENT_CLASS}
+          >
+            Vittimul
+          </span>
         </CardTitle>
-        <CardDescription className="text-sm leading-relaxed">
+        <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
           Sign in to continue your preparation.
         </CardDescription>
       </CardHeader>
@@ -226,7 +244,7 @@ export function LoginForm() {
         {isRegistered && (
           <Alert className="bg-success-subtle text-success">
             <CheckCircle2 className="size-4" />
-            <AlertDescription className="text-sm font-medium">
+            <AlertDescription className="text-sm font-bold">
               Account created successfully! You can now log in.
             </AlertDescription>
           </Alert>
@@ -235,7 +253,7 @@ export function LoginForm() {
         {isVerified && (
           <Alert className="bg-success-subtle text-success">
             <CheckCircle2 className="size-4" />
-            <AlertDescription className="text-sm font-medium">
+            <AlertDescription className="text-sm font-bold">
               Email verified successfully! Sign in to access your dashboard.
             </AlertDescription>
           </Alert>
@@ -244,7 +262,7 @@ export function LoginForm() {
         {isReset && (
           <Alert className="bg-success-subtle text-success">
             <CheckCircle2 className="size-4" />
-            <AlertDescription className="text-sm font-medium">
+            <AlertDescription className="text-sm font-bold">
               Password reset successfully! Please sign in with your new
               password.
             </AlertDescription>
@@ -274,16 +292,16 @@ export function LoginForm() {
           }}
           className="flex flex-col gap-5"
         >
-          <TabsList className="grid min-h-12 w-full grid-cols-2 rounded-full bg-secondary/80 p-1 sm:min-h-13">
+          <TabsList className="grid min-h-13 w-full grid-cols-2 rounded-xl bg-accent/55 p-1">
             <TabsTrigger
               value="mobile"
-              className="rounded-full text-xs font-medium data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs sm:text-sm"
+              className="rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:bg-background data-[state=active]:text-foreground"
             >
               Mobile OTP
             </TabsTrigger>
             <TabsTrigger
               value="password"
-              className="rounded-full text-xs font-medium data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs sm:text-sm"
+              className="rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:bg-background data-[state=active]:text-foreground"
             >
               Email &amp; Password
             </TabsTrigger>
@@ -297,7 +315,7 @@ export function LoginForm() {
                 className="flex flex-col gap-5"
               >
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="phone" className="pl-1 text-sm font-medium">
+                  <Label htmlFor="phone" className="pl-1 text-sm font-bold">
                     Mobile Number
                   </Label>
                   <AuthInput
@@ -310,7 +328,7 @@ export function LoginForm() {
                     {...phoneForm.register("phone")}
                   />
                   {phoneForm.formState.errors.phone && (
-                    <p className="pl-2 text-xs text-destructive" role="alert">
+                    <p className="pl-2 text-sm text-destructive" role="alert">
                       {phoneForm.formState.errors.phone.message}
                     </p>
                   )}
@@ -359,7 +377,7 @@ export function LoginForm() {
                 </div>
 
                 {devOtp && (
-                  <Alert className="flex flex-wrap items-center justify-between gap-2 bg-secondary py-2.5 text-xs">
+                  <Alert className="flex flex-wrap items-center justify-between gap-2 bg-accent/50 py-2.5 text-sm">
                     <span>
                       Dev OTP:{" "}
                       <strong className="font-mono font-semibold">
@@ -384,7 +402,7 @@ export function LoginForm() {
 
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between px-1">
-                    <Label htmlFor="otp" className="text-sm font-medium">
+                    <Label htmlFor="otp" className="text-sm font-bold">
                       6-Digit OTP
                     </Label>
                     <Button
@@ -411,7 +429,7 @@ export function LoginForm() {
                     {...otpForm.register("otp")}
                   />
                   {otpForm.formState.errors.otp && (
-                    <p className="pl-2 text-xs text-destructive" role="alert">
+                    <p className="pl-2 text-sm text-destructive" role="alert">
                       {otpForm.formState.errors.otp.message}
                     </p>
                   )}
@@ -441,7 +459,7 @@ export function LoginForm() {
               className="flex flex-col gap-4"
             >
               <div className="flex flex-col gap-2">
-                <Label htmlFor="email" className="pl-1 text-sm font-medium">
+                <Label htmlFor="email" className="pl-1 text-sm font-bold">
                   Email Address
                 </Label>
                 <AuthInput
@@ -454,7 +472,7 @@ export function LoginForm() {
                   {...passwordForm.register("email")}
                 />
                 {passwordForm.formState.errors.email && (
-                  <p className="pl-2 text-xs text-destructive" role="alert">
+                  <p className="pl-2 text-sm text-destructive" role="alert">
                     {passwordForm.formState.errors.email.message}
                   </p>
                 )}
@@ -462,7 +480,7 @@ export function LoginForm() {
 
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between px-1">
-                  <Label htmlFor="password" className="text-sm font-medium">
+                  <Label htmlFor="password" className="text-sm font-bold">
                     Password
                   </Label>
                   <Link
@@ -484,13 +502,11 @@ export function LoginForm() {
                       onToggle={() => setShowPassword((prev) => !prev)}
                     />
                   }
-                  aria-invalid={Boolean(
-                    passwordForm.formState.errors.password
-                  )}
+                  aria-invalid={Boolean(passwordForm.formState.errors.password)}
                   {...passwordForm.register("password")}
                 />
                 {passwordForm.formState.errors.password && (
-                  <p className="pl-2 text-xs text-destructive" role="alert">
+                  <p className="pl-2 text-sm text-destructive" role="alert">
                     {passwordForm.formState.errors.password.message}
                   </p>
                 )}
@@ -523,14 +539,14 @@ export function LoginForm() {
 
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="lg"
           onClick={() =>
             setOauthNotice(
               "Google sign-in is not configured in this environment yet. Please use Mobile OTP or Email & Password."
             )
           }
-          className={AUTH_BUTTON_CLASS}
+          className={AUTH_SECONDARY_BUTTON_CLASS}
         >
           <GoogleIcon />
           Login with Google

@@ -1,36 +1,27 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import Image from "next/image"
+import ctaBackground from "@/public/images/cta-blue-paper-background.webp"
 import {
   ArrowRight,
-  ArrowUpRight,
-  BookOpen,
-  BookOpenCheck,
-  BriefcaseBusiness,
-  ChartNoAxesCombined,
+  CalendarDays,
   Check,
-  CirclePlay,
-  GraduationCap,
-  LibraryBig,
-  RotateCcw,
+  ChevronRight,
+  CircleHelp,
+  MessageSquare,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
 import { Navbar } from "@/components/navbar"
 import { LandingSubjectDirectory } from "@/components/landing-subject-directory"
+import { LandingQuestionBank } from "@/components/landing-question-bank"
 import { LandingHero } from "@/components/landing-hero"
 import { LandingFaq } from "@/components/landing-faq"
 import { LandingFooter } from "@/components/landing-footer"
 import { LandingExams } from "@/components/landing-exams"
-import { InteractiveMcqDemo } from "@/components/interactive-mcq-demo"
-import { SITE_CHANNEL } from "@/lib/site"
+import { LandingMcqSection } from "@/components/landing-mcq-section"
+import {
+  LandingProgress,
+  LandingResources,
+} from "@/components/landing-continuation"
 
 const title = "ভিত্তিমূল — চাকরি, ভর্তি ও বিষয়ভিত্তিক শেখার প্ল্যাটফর্ম"
 const description =
@@ -41,37 +32,6 @@ export const metadata: Metadata = {
   description,
   openGraph: { title, description, type: "website", locale: "bn_BD" },
 }
-
-const QUESTION_BANKS = [
-  {
-    name: "BCS ও সরকারি চাকরি",
-    detail: "সাধারণ জ্ঞান ও বিষয়ভিত্তিক প্রশ্ন",
-    query: "BCS",
-    icon: BriefcaseBusiness,
-    label: "চাকরি",
-  },
-  {
-    name: "বিশ্ববিদ্যালয় ভর্তি",
-    detail: "ইউনিট ও পরীক্ষাভিত্তিক প্রশ্নব্যাংক",
-    query: "University",
-    icon: GraduationCap,
-    label: "ভর্তি",
-  },
-  {
-    name: "মেডিকেল ও ডেন্টাল",
-    detail: "বিজ্ঞানভিত্তিক প্রস্তুতির প্রশ্ন",
-    query: "Medical",
-    icon: BookOpenCheck,
-    label: "ভর্তি",
-  },
-  {
-    name: "ব্যাংক ও আর্থিক প্রতিষ্ঠান",
-    detail: "ব্যাংক নিয়োগের প্রশ্নব্যাংক",
-    query: "Bank",
-    icon: LibraryBig,
-    label: "চাকরি",
-  },
-]
 
 const FAQ = [
   {
@@ -90,317 +50,265 @@ const FAQ = [
     q: "মোবাইল থেকে পড়া ও পরীক্ষা দেওয়া যাবে?",
     a: "হ্যাঁ। মোবাইল, ট্যাবলেট ও কম্পিউটারে পড়া, অনুশীলন এবং পরীক্ষার ব্যবস্থা আছে। আপনার পছন্দ অনুযায়ী লাইট বা ডার্ক থিমও বেছে নিতে পারবেন।",
   },
-]
+] as const
 
-const CONTAINER = "container mx-auto px-4 sm:px-6 lg:px-8"
-const SECTION = "py-12 sm:py-16 lg:py-20"
+const RISK_REVERSAL_POINTS = [
+  "ফ্রি প্ল্যান দিয়েই শুরু",
+  "কোনো পেমেন্ট কার্ড লাগবে না",
+  "মোবাইল ও ডেস্কটপ সাপোর্ট",
+] as const
 
-function SectionHeading({
-  eyebrow,
-  title,
-  description,
-  id,
-}: {
-  eyebrow: string
-  title: string
-  description?: string
-  id: string
-}) {
-  return (
-    <div className="max-w-3xl">
-      <p className="mb-4 text-sm font-medium text-primary">{eyebrow}</p>
-      <h2
-        id={id}
-        className="text-3xl leading-snug font-semibold tracking-normal text-balance sm:text-4xl lg:text-5xl"
-      >
-        {title}
-      </h2>
-      {description && (
-        <p className="mt-5 max-w-2xl text-base leading-loose text-muted-foreground sm:text-lg">
-          {description}
-        </p>
-      )}
-    </div>
-  )
-}
+const VALUE_PILLARS = [
+  {
+    metric: "১০,০০০+",
+    label: "ব্যাখ্যাসহ যাচাইকৃত প্রশ্ন",
+  },
+  {
+    metric: "FSRS",
+    label: "স্মার্ট রিভিশন ইঞ্জিন",
+  },
+  {
+    metric: "−০.২৫",
+    label: "রিয়েল-টাইম নেগেটিভ মার্কিং",
+  },
+  {
+    metric: "১০০%",
+    label: "তাৎক্ষণিক ভুল ও স্কোর বিশ্লেষণ",
+  },
+] as const
 
 export default function HomePage() {
   return (
     <div
       lang="bn"
-      className="flex min-h-screen flex-col bg-background text-foreground"
+      className="landing-page flex min-h-screen flex-col bg-background text-foreground"
     >
-      <Navbar />
+      <Navbar locale="bn" />
       <main id="main-content" tabIndex={-1} className="flex-1">
         <LandingHero />
 
+        {/* A quiet summary of the platform, continuous with the hero. */}
+        <section
+          lang="bn"
+          aria-label="প্ল্যাটফর্মের মূল সক্ষমতা"
+          className="bg-background pt-1 pb-3 sm:pb-5"
+        >
+          <div className="landing-container">
+            <dl className="grid grid-cols-2 overflow-hidden rounded-3xl border border-primary/10 bg-accent/35 px-2 py-2 sm:grid-cols-4 sm:px-5 sm:py-6">
+              {VALUE_PILLARS.map((item, index) => (
+                <div
+                  key={item.metric}
+                  className={`flex min-w-0 flex-col px-4 py-5 sm:px-5 sm:py-2 lg:px-8 ${index % 2 === 1 ? "border-l border-primary/15" : ""} ${index === 2 ? "sm:border-l sm:border-primary/15" : ""}`}
+                >
+                  <dt className="font-display text-3xl leading-tight font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
+                    {item.metric}
+                  </dt>
+                  <dd className="mt-2 text-sm leading-relaxed font-semibold text-foreground/65 lg:text-base">
+                    {item.label}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        {/* Section 2: Subject Directory */}
         <section
           id="categories"
           aria-labelledby="subjects-title"
-          className={SECTION}
+          className="bg-background py-12 sm:py-16 lg:py-20"
         >
-          <div className={CONTAINER}>
+          <div className="landing-container">
             <LandingSubjectDirectory />
           </div>
         </section>
 
-        <section id="features" aria-labelledby="bank-title" className={SECTION}>
-          <div className={CONTAINER}>
-            <div className="overflow-hidden rounded-3xl border border-border/50 bg-card shadow-sm">
-              <div className="grid lg:grid-cols-[0.85fr_1.15fr]">
-                <div className="flex flex-col items-start justify-between gap-8 bg-secondary/60 p-6 sm:p-9 lg:p-12">
-                  <div>
-                    <LibraryBig
-                      className="mb-6 size-8 text-primary"
-                      aria-hidden="true"
-                    />
-                    <SectionHeading
-                      id="bank-title"
-                      eyebrow="পরীক্ষাভিত্তিক প্রশ্নব্যাংক"
-                      title="প্রশ্নের ধরন বুঝুন। প্রস্তুতি গুছিয়ে নিন।"
-                      description="বিষয় শেখার পাশাপাশি পরীক্ষার প্রশ্নের সঙ্গে পরিচিত হোন। প্রয়োজনের প্রশ্ন খুঁজুন, ব্যাখ্যা পড়ে সমাধানের যুক্তি বুঝুন।"
-                    />
-                  </div>
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="h-auto min-h-12 max-w-full py-3 whitespace-normal"
-                  >
-                    <Link href="/question-bank">
-                      পুরো প্রশ্নব্যাংক দেখুন
-                      <ArrowRight data-icon="inline-end" />
-                    </Link>
-                  </Button>
-                </div>
-                <nav
-                  aria-label="পরীক্ষার প্রশ্নব্যাংক"
-                  className="flex flex-col justify-center p-4 sm:p-6 lg:p-9"
-                >
-                  {QUESTION_BANKS.map(
-                    ({ name, detail, query, icon: Icon, label }, index) => (
-                      <div key={query}>
-                        {index > 0 && <Separator />}
-                        <Link
-                          href={`/question-bank?q=${encodeURIComponent(query)}`}
-                          className="group flex items-center gap-3 rounded-2xl px-2 py-5 transition-colors hover:bg-muted/60 sm:gap-4 sm:px-4 sm:py-6"
-                        >
-                          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-background text-primary">
-                            <Icon className="size-5" aria-hidden="true" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <h3 className="text-base font-medium sm:text-lg">
-                              {name}
-                            </h3>
-                            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                              {detail}
-                            </p>
-                          </div>
-                          <Badge
-                            variant="secondary"
-                            className="hidden sm:inline-flex"
-                          >
-                            {label}
-                          </Badge>
-                          <ArrowUpRight
-                            className="size-4 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        </Link>
-                      </div>
-                    )
-                  )}
-                </nav>
-              </div>
-            </div>
+        {/* Section 3: Question Bank */}
+        <section
+          id="features"
+          aria-labelledby="bank-title"
+          className="border-y border-border/60 bg-accent/20 py-12 sm:py-16 lg:py-20"
+        >
+          <div className="landing-container">
+            <LandingQuestionBank />
           </div>
         </section>
 
+        {/* Section 4: Interactive MCQ Practice */}
         <section
           id="live-demo"
           aria-labelledby="demo-title"
-          className={SECTION}
+          className="bg-background py-12 sm:py-16 lg:py-20"
         >
-          <div className={CONTAINER}>
-            <div className="grid items-start gap-8 rounded-3xl bg-accent/20 p-5 sm:p-8 xl:grid-cols-[0.75fr_1.25fr] xl:gap-12 xl:p-10">
-              <div className="xl:pt-6">
-                <SectionHeading
-                  id="demo-title"
-                  eyebrow="পড়া থেকে প্রয়োগে"
-                  title="ব্যাখ্যাসহ MCQ অনুশীলন।"
-                  description="একটি উত্তর বেছে নিয়ে যাচাই করুন। ঠিক হলে কেন ঠিক, ভুল হলে কোথায় ভুল—ব্যাখ্যা থেকেই শিখুন।"
-                />
-                <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
-                  <Check
-                    className="size-4 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
-                  নমুনা অনুশীলনে অ্যাকাউন্ট লাগবে না
-                </p>
-              </div>
-              <InteractiveMcqDemo />
-            </div>
+          <div className="landing-container">
+            <LandingMcqSection />
           </div>
         </section>
 
+        {/* Section 5: Live exams and progress */}
         <section
           id="upcoming-exams"
           aria-labelledby="exams-title"
-          className={SECTION}
+          className="border-y border-border/60 bg-accent/20 py-12 sm:py-16 lg:py-20"
         >
-          <div className={CONTAINER}>
-            <Separator className="mb-12 sm:mb-16" />
-            <div className="mb-9 flex flex-col justify-between gap-6 lg:mb-11 lg:flex-row lg:items-end">
-              <SectionHeading
-                id="exams-title"
-                eyebrow="প্রকাশিত পরীক্ষার সূচি"
-                title="লাইভ পরীক্ষায় অংশ নিন।"
-                description="সময়, প্রশ্নসংখ্যা ও পরীক্ষার নিয়ম জেনে অংশ নিন। এখানে প্রকাশিত লাইভ পরীক্ষাগুলো দেখুন।"
-              />
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="self-start lg:shrink-0"
-              >
-                <Link href="/exams">
-                  সব পরীক্ষা দেখুন
-                  <ArrowRight data-icon="inline-end" />
+          <div className="landing-container grid items-start gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(20rem,0.8fr)] lg:gap-14">
+            <div className="min-w-0">
+              <div className="mb-8 flex flex-col justify-between gap-5 sm:mb-10 sm:flex-row sm:items-end">
+                <div>
+                  <div className="inline-flex items-center gap-2 text-sm font-bold text-primary">
+                    <CalendarDays
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>প্রকাশিত পরীক্ষার সূচি</span>
+                  </div>
+                  <h2 id="exams-title" className="mt-3 landing-section-title">
+                    লাইভ পরীক্ষা
+                  </h2>
+                  <p className="mt-4 max-w-xl text-base leading-relaxed text-foreground/65 sm:text-lg">
+                    সময়, প্রশ্নসংখ্যা ও নিয়ম জেনে পরীক্ষায় অংশ নিন।
+                  </p>
+                </div>
+                <Link
+                  href="/exams"
+                  className="group inline-flex min-h-11 shrink-0 items-center gap-2 text-base font-semibold text-primary underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                >
+                  <span>সব পরীক্ষা</span>
+                  <ArrowRight
+                    className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
                 </Link>
-              </Button>
+              </div>
+              <LandingExams />
             </div>
-            <LandingExams />
+
+            <aside aria-label="আপনার অগ্রগতি">
+              <LandingProgress />
+            </aside>
           </div>
         </section>
 
+        {/* Section 6: Resources and FAQ */}
         <section
           id="how-it-works"
-          aria-labelledby="continuation-title"
-          className={SECTION}
+          aria-labelledby="faq-title"
+          className="border-b border-border bg-background py-12 sm:py-16 lg:py-20"
         >
-          <div className={CONTAINER}>
-            <div className="overflow-hidden rounded-3xl border border-border/60 bg-card">
-              <div className="grid lg:grid-cols-2">
-                <div className="p-6 sm:p-9 lg:p-10">
-                  <p className="mb-4 text-sm font-medium text-primary">
-                    পরীক্ষার পরে, পরের প্রস্তুতি
-                  </p>
-                  <h2
-                    id="continuation-title"
-                    className="text-3xl leading-snug font-semibold sm:text-4xl"
-                  >
-                    ফল থেকে শিখুন।
-                    <br />
-                    প্রস্তুতি এগিয়ে নিন।
-                  </h2>
-                  <p className="mt-5 max-w-lg text-base leading-loose text-muted-foreground">
-                    নিজের ফলাফল বুঝুন, প্রয়োজনের প্রশ্নে ফিরে আসুন। পরের পড়ার সিদ্ধান্ত
-                    নিন নিজের অগ্রগতি দেখে।
-                  </p>
-                  <nav
-                    aria-label="পরের প্রস্তুতির পদক্ষেপ"
-                    className="mt-7 flex flex-col gap-3"
-                  >
-                    {[
-                      {
-                        icon: ChartNoAxesCombined,
-                        title: "অগ্রগতির বিশ্লেষণ",
-                        text: "কোন বিষয়ে আরও চর্চা দরকার, দেখুন।",
-                        href: "/analytics",
-                      },
-                      {
-                        icon: RotateCcw,
-                        title: "রিভিশন ও পুনরায় অনুশীলন",
-                        text: "আগের প্রশ্নে ফিরে শেখা বিষয় ঝালিয়ে নিন।",
-                        href: "/practice",
-                      },
-                    ].map(({ icon: Icon, title, text, href }) => (
-                      <Link
-                        key={href}
-                        href={href}
-                        className="group flex items-center gap-3 rounded-2xl border border-border/60 p-4 transition-colors hover:border-primary/30 hover:bg-accent/20 sm:gap-4 sm:p-5"
-                      >
-                        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent/60 text-primary">
-                          <Icon className="size-5" aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="text-base font-medium sm:text-lg">
-                            {title}
-                          </h3>
-                          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                            {text}
-                          </p>
-                        </div>
-                        <ArrowUpRight
-                          className="size-4 shrink-0 text-primary"
-                          aria-hidden="true"
-                        />
-                      </Link>
-                    ))}
-                  </nav>
-                </div>
-                <Card className="gap-6 rounded-none border-0 bg-secondary/35 py-8 sm:py-9 lg:border-l lg:border-border/60 lg:py-10">
-                  <CardHeader className="gap-4 px-6 sm:px-9 lg:px-10">
-                    <span className="flex size-12 items-center justify-center rounded-2xl bg-card text-primary">
-                      <BookOpen className="size-6" aria-hidden="true" />
+          <div className="landing-container">
+            <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
+              <div className="flex min-w-0 flex-col gap-5">
+                <LandingResources />
+                <Link
+                  href="/community"
+                  className="group flex items-center gap-3 rounded-2xl border border-border bg-background px-5 py-4 transition-colors hover:border-primary/45 hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                >
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+                    <MessageSquare className="size-4.5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-bold text-foreground group-hover:text-foreground">
+                      আরও প্রশ্ন আছে?
                     </span>
-                    <p className="text-sm font-medium text-primary">
-                      ধারণা পরিষ্কার করুন
-                    </p>
-                    <CardTitle
-                      role="heading"
-                      aria-level={3}
-                      className="text-2xl leading-snug sm:text-3xl"
-                    >
-                      পড়ুন, বুঝুন,
-                      <br />
-                      আবার চেষ্টা করুন।
-                    </CardTitle>
-                    <CardDescription className="max-w-lg text-base leading-loose">
-                      অধ্যায়, নোট ও ভিডিওতে প্রয়োজনের বিষয়টি পড়ে নিন। শুধু উত্তর মনে
-                      রাখার বদলে সমাধানের কারণটি বুঝুন।
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="flex flex-col items-start gap-6 px-6 sm:px-9 lg:px-10">
-                    <Button asChild size="lg">
-                      <Link href="/study-materials">
-                        শিক্ষাসামগ্রী দেখুন
-                        <ArrowRight data-icon="inline-end" />
-                      </Link>
-                    </Button>
-                    <Separator />
-                    <a
-                      href={SITE_CHANNEL.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-3 rounded-md py-1 text-sm font-medium text-primary hover:underline"
-                    >
-                      <CirclePlay
-                        className="size-5 shrink-0"
-                        aria-hidden="true"
-                      />
-                      ভিত্তিমূলের YouTube ক্লাস
-                      <ArrowUpRight
-                        className="size-4 shrink-0"
-                        aria-hidden="true"
-                      />
-                    </a>
-                  </CardContent>
-                </Card>
+                    <span className="mt-1 block text-sm text-foreground/65">
+                      লার্নিং কমিউনিটিতে জিজ্ঞাসা করুন
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </div>
+
+              <div className="min-w-0">
+                <div className="mb-8">
+                  <div className="inline-flex items-center gap-2 text-sm font-bold text-primary">
+                    <CircleHelp
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>সাধারণ জিজ্ঞাসা</span>
+                  </div>
+                  <h2 id="faq-title" className="mt-3 landing-section-title">
+                    শুরুটা সহজ হোক
+                  </h2>
+                  <p className="mt-4 text-base leading-relaxed text-foreground/65 sm:text-lg">
+                    অনুশীলন, পরীক্ষা ও অ্যাকাউন্ট নিয়ে সাধারণ প্রশ্নের উত্তর।
+                  </p>
+                </div>
+                <LandingFaq items={FAQ} />
               </div>
             </div>
           </div>
         </section>
 
-        <section aria-labelledby="faq-title" className={SECTION}>
-          <div className={CONTAINER}>
-            <Separator className="mb-12" />
-            <div className="grid gap-9 lg:grid-cols-[0.7fr_1.3fr] lg:gap-16">
-              <SectionHeading
-                id="faq-title"
-                eyebrow="সাধারণ জিজ্ঞাসা"
-                title="শুরুটা সহজ হোক।"
+        {/* Section 7: Final conversion CTA */}
+        <section
+          aria-labelledby="cta-title"
+          className="bg-background py-14 sm:py-20"
+        >
+          <div className="landing-container">
+            <div className="relative isolate flex flex-col items-center overflow-hidden rounded-3xl border border-primary/10 bg-accent/60 px-6 py-14 text-center sm:px-12 sm:py-20">
+              <Image
+                src={ctaBackground}
+                alt=""
+                aria-hidden="true"
+                fill
+                sizes="(min-width: 1440px) 1380px, 100vw"
+                placeholder="blur"
+                className="pointer-events-none -z-10 object-cover object-center dark:opacity-10"
               />
-              <LandingFaq items={FAQ} />
+              <span className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-card px-3.5 py-1.5 text-xs font-semibold text-primary">
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-full bg-primary"
+                />
+                নিজের গতিতে শেখার শুরু
+              </span>
+              <h2
+                id="cta-title"
+                className="mt-5 max-w-3xl landing-section-title"
+              >
+                আপনার পরের অধ্যায় শুরু হোক আজই।
+              </h2>
+
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-foreground/65 sm:text-lg">
+                বিনামূল্যে অ্যাকাউন্ট তৈরি করে লাইভ পরীক্ষা, প্রশ্নব্যাংক ও স্পেসড রিভিশন
+                দিয়ে নিজের প্রস্তুতি যাচাই করুন।
+              </p>
+
+              <div className="mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
+                <Link
+                  href="/register"
+                  className="group inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-primary px-7 text-base font-bold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md active:translate-y-0 sm:w-auto"
+                >
+                  <span>ফ্রি অ্যাকাউন্ট তৈরি করুন</span>
+                  <ArrowRight
+                    className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </Link>
+                <Link
+                  href="/exams"
+                  className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full border border-border bg-card px-7 text-base font-bold text-foreground transition-colors duration-200 ease-out hover:border-primary/40 hover:text-primary sm:w-auto"
+                >
+                  <span>সব পরীক্ষা দেখুন</span>
+                </Link>
+              </div>
+
+              <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm font-medium text-foreground/65">
+                {RISK_REVERSAL_POINTS.map((point) => (
+                  <li key={point} className="inline-flex items-center gap-1.5">
+                    <Check
+                      className="size-3.5 shrink-0 text-primary"
+                      strokeWidth={2.5}
+                      aria-hidden="true"
+                    />
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </section>

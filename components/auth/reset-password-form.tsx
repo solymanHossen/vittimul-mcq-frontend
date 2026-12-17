@@ -11,6 +11,11 @@ import { Button } from "@/components/ui/button"
 import {
   AuthInput,
   AUTH_BUTTON_CLASS,
+  AUTH_EYEBROW_CLASS,
+  AUTH_TITLE_ACCENT_CLASS,
+  AUTH_TITLE_ACCENT_STYLE,
+  AUTH_TITLE_BASE_STYLE,
+  AUTH_TITLE_CLASS,
   PasswordVisibilityToggle,
 } from "@/components/auth/auth-input"
 import { Label } from "@/components/ui/label"
@@ -23,7 +28,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Lock, ArrowLeft } from "lucide-react"
+import { Lock, ArrowLeft, ShieldCheck } from "lucide-react"
 
 interface ResetPasswordFormProps {
   token: string
@@ -59,7 +64,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           <CardTitle
             role="heading"
             aria-level={1}
-            className="text-xl font-semibold text-destructive"
+            className="text-3xl leading-tight font-extrabold tracking-tight text-foreground sm:text-4xl"
           >
             Invalid Reset Link
           </CardTitle>
@@ -69,7 +74,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           </CardDescription>
         </CardHeader>
         <CardFooter className="justify-start border-0 bg-transparent p-0">
-          <Button asChild size="lg">
+          <Button asChild size="lg" className={AUTH_BUTTON_CLASS}>
             <Link href="/forgot-password">Request New Link</Link>
           </Button>
         </CardFooter>
@@ -96,15 +101,26 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 
   return (
     <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="gap-2 p-0 text-left">
+      <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
+        <span className={AUTH_EYEBROW_CLASS}>
+          <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>Security Update</span>
+        </span>
         <CardTitle
           role="heading"
           aria-level={1}
-          className="text-2xl font-semibold tracking-tight sm:text-3xl"
+          style={AUTH_TITLE_BASE_STYLE}
+          className={AUTH_TITLE_CLASS}
         >
-          Set new password
+          Set new{" "}
+          <span
+            style={AUTH_TITLE_ACCENT_STYLE}
+            className={AUTH_TITLE_ACCENT_CLASS}
+          >
+            password
+          </span>
         </CardTitle>
-        <CardDescription className="text-sm leading-relaxed sm:text-base">
+        <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
           Enter your new password below.
         </CardDescription>
       </CardHeader>
@@ -123,9 +139,9 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             </Alert>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="password" className="pl-1 text-sm font-medium">
+              <Label htmlFor="password" className="pl-1 text-sm font-bold">
                 New Password
               </Label>
               <AuthInput
@@ -144,7 +160,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                 {...register("password")}
               />
               {errors.password && (
-                <p className="pl-1 text-xs text-destructive" role="alert">
+                <p className="pl-1 text-sm text-destructive" role="alert">
                   {errors.password.message}
                 </p>
               )}
@@ -153,7 +169,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             <div className="flex flex-col gap-2">
               <Label
                 htmlFor="confirmPassword"
-                className="pl-1 text-sm font-medium"
+                className="pl-1 text-sm font-bold"
               >
                 Confirm New Password
               </Label>
@@ -167,7 +183,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                 {...register("confirmPassword")}
               />
               {errors.confirmPassword && (
-                <p className="pl-1 text-xs text-destructive" role="alert">
+                <p className="pl-1 text-sm text-destructive" role="alert">
                   {errors.confirmPassword.message}
                 </p>
               )}

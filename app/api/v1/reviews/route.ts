@@ -7,14 +7,16 @@ import {
   getPlatformState,
   getUserProgressMap,
 } from "@/lib/server/platform-store"
-import { submitReviewSchema } from "@/lib/validators/platform"
+import {
+  submitReviewSchema,
+  toggleBookmarkSchema,
+} from "@/lib/validators/platform"
 import {
   buildReviewEventKey,
   createInitialProgress,
   FSRS_SCHEDULER_VERSION,
   previewFsrsIntervals,
   scheduleFsrsReview,
-  selectDueMicroDrillIds,
 } from "@/lib/engine/fsrs"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
@@ -23,7 +25,95 @@ import {
   apiSuccess,
   parseValidatedBody,
 } from "@/lib/server/response"
-import type { OptionKey, Question, UserQuestionProgress } from "@/types/domain"
+import type { Prisma, TargetTrack as PrismaTargetTrack } from "@/lib/generated/prisma/client"
+import type { OptionKey, UserQuestionProgress } from "@/types/domain"
+
+export type ReviewDeckMode = "TODAY" | "DUE" | "MISTAKES" | "FAVORITES" | "NEW"
+export type ReviewCardState = "RELEARN" | "DUE" | "FAVORITE" | "NEW"
+
+const VALID_MODES = new Set<ReviewDeckMode>([
+  "TODAY",
+  "DUE",
+  "MISTAKES",
+  "FAVORITES",
+  "NEW",
+])
+
+const TARGET_TRACK_VALUES = new Set<string>([
+  "BCS",
+  "NTRCA",
+  "BANK",
+  "PRIMARY",
+  "GENERAL",
+])
+
+const DECK_BATCH_SIZE = 15
+const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000
+
+function parseMode(raw: string | null): ReviewDeckMode {
+  const upper = (raw ?? "TODAY").trim().toUpperCase() as ReviewDeckMode
+  return VALID_MODES.has(upper) ? upper : "TODAY"
+}
+
+function classifyCardState(
+  progress: UserQuestionProgress,
+  nowMs: number,
+  isReviewed: boolean
+): ReviewCardState {
+  if (!isReviewed) {
+    return progress.isBookmarked ? "FAVORITE" : "NEW"
+  }
+  if (progress.mistakeCount > 0 && progress.repetitions === 0) {
+    return "RELEARN"
+  }
+  if (progress.nextReviewAtMs <= nowMs) {
+    return "DUE"
+  }
+  return progress.isBookmarked ? "FAVORITE" : "DUE"
+}
+
+function buildCategoryQuestionWhere(
+  rawCategory: string | null
+): Prisma.QuestionWhereInput | undefined {
+  const trimmed = (rawCategory ?? "").trim()
+  if (!trimmed || trimmed.toUpperCase() === "ALL") return undefined
+  const upper = trimmed.toUpperCase()
+  const isTrack = TARGET_TRACK_VALUES.has(upper)
+
+  const examOr: Prisma.ExamWhereInput[] = [
+    { categoryRef: { code: upper } },
+    { categoryId: trimmed },
+    ...(isTrack ? [{ targetTrack: upper as PrismaTargetTrack }] : []),
+  ]
+
+  const orClauses: Prisma.QuestionWhereInput[] = [
+    {
+      examQuestions: {
+        some: {
+          exam: {
+            deletedAt: null,
+            OR: examOr,
+          },
+        },
+      },
+    },
+    ...(isTrack
+      ? [
+          {
+            examSources: {
+              some: {
+                examSource: {
+                  track: upper as PrismaTargetTrack,
+                },
+              },
+            },
+          },
+        ]
+      : []),
+  ]
+
+  return { OR: orClauses }
+}
 
 async function handleGetReviews(request: NextRequest) {
   const auth = await authenticateRequest(request)
@@ -32,6 +122,35 @@ async function handleGetReviews(request: NextRequest) {
   }
 
   const now = Date.now()
+  const nowDate = new Date(now)
+  const bookmarksOnly = request.nextUrl.searchParams.get("bookmarksOnly") === "1"
+
+  // Fast, anti-cheat-safe lookup returning ONLY starred question IDs (no answers/statements)
+  if (bookmarksOnly) {
+    if (isMemoryTestMode()) {
+      const progressMap = getUserProgressMap(auth.user.id)
+      const bookmarkedIds = Object.values(progressMap)
+        .filter((p) => p.isBookmarked)
+        .map((p) => p.questionId)
+      return apiSuccess({ bookmarkedIds }, "Bookmarked question IDs retrieved.")
+    }
+
+    const rows = await prisma.userQuestionProgress.findMany({
+      where: { userId: auth.user.id, isBookmarked: true },
+      select: { questionId: true },
+      take: 2000,
+    })
+    return apiSuccess(
+      { bookmarkedIds: rows.map((r) => r.questionId) },
+      "Bookmarked question IDs retrieved."
+    )
+  }
+
+  const mode = parseMode(request.nextUrl.searchParams.get("mode"))
+  const rawCategory = request.nextUrl.searchParams.get("category")
+  const subjectId = (request.nextUrl.searchParams.get("subjectId") ?? "").trim()
+  const catUpper = (rawCategory ?? "").trim().toUpperCase()
+  const hasCategoryFilter = Boolean(catUpper && catUpper !== "ALL")
 
   if (isMemoryTestMode()) {
     const state = getPlatformState()
@@ -58,21 +177,92 @@ async function handleGetReviews(request: NextRequest) {
         (a.liveQuestions ?? []).map((q) => q.questionId)
       )
     )
+    const categoryQuestionIds = hasCategoryFilter
+      ? new Set(
+          state.exams
+            .filter(
+              (e) =>
+                e.targetTrack.toUpperCase() === catUpper ||
+                e.categoryId === rawCategory ||
+                e.categoryCode?.toUpperCase() === catUpper
+            )
+            .flatMap((e) => e.questionIds)
+        )
+      : null
+
     const progressMap = getUserProgressMap(auth.user.id)
-    const published = state.questions.filter(
-      (q) => q.status === "PUBLISHED" && !lockedQuestionIds.has(q.id)
-    )
-    const dueIds = selectDueMicroDrillIds(progressMap, published, now, 15)
-    const byId = new Map(published.map((q) => [q.id, q]))
-    const cards = dueIds
+    const topicById = new Map(state.topics.map((t) => [t.id, t]))
+    const subjectById = new Map(state.subjects.map((s) => [s.id, s]))
+
+    const published = state.questions.filter((q) => {
+      if (q.status !== "PUBLISHED" || lockedQuestionIds.has(q.id)) return false
+      if (categoryQuestionIds && !categoryQuestionIds.has(q.id)) return false
+      return true
+    })
+    const publishedById = new Map(published.map((q) => [q.id, q]))
+
+    const isReviewed = (p: UserQuestionProgress) =>
+      p.lastReviewedAtMs !== null || p.repetitions > 0 || p.mistakeCount > 0
+
+    const dueList = published
+      .filter((q) => {
+        const p = progressMap[q.id]
+        return Boolean(p && (isReviewed(p) || !p.isBookmarked) && p.nextReviewAtMs <= now)
+      })
+      .sort(
+        (a, b) =>
+          (progressMap[a.id]?.nextReviewAtMs ?? 0) -
+          (progressMap[b.id]?.nextReviewAtMs ?? 0)
+      )
+
+    const mistakeList = published
+      .filter((q) => (progressMap[q.id]?.mistakeCount ?? 0) > 0)
+      .sort(
+        (a, b) =>
+          (progressMap[b.id]?.mistakeCount ?? 0) -
+          (progressMap[a.id]?.mistakeCount ?? 0)
+      )
+
+    const favoriteList = published.filter((q) => progressMap[q.id]?.isBookmarked)
+    const newList = published.filter((q) => {
+      const p = progressMap[q.id]
+      return !p || !isReviewed(p)
+    })
+
+    let selectedIds: string[] = []
+    if (mode === "DUE") {
+      selectedIds = dueList.slice(0, DECK_BATCH_SIZE).map((q) => q.id)
+    } else if (mode === "MISTAKES") {
+      selectedIds = mistakeList.slice(0, DECK_BATCH_SIZE).map((q) => q.id)
+    } else if (mode === "FAVORITES") {
+      selectedIds = favoriteList.slice(0, DECK_BATCH_SIZE).map((q) => q.id)
+    } else if (mode === "NEW") {
+      selectedIds = newList.slice(0, DECK_BATCH_SIZE).map((q) => q.id)
+    } else {
+      const dueIds = dueList.slice(0, DECK_BATCH_SIZE).map((q) => q.id)
+      const picked = new Set(dueIds)
+      const fillIds = newList
+        .filter((q) => !picked.has(q.id))
+        .slice(0, Math.max(0, DECK_BATCH_SIZE - dueIds.length))
+        .map((q) => q.id)
+      selectedIds = [...dueIds, ...fillIds]
+    }
+
+    const cards = selectedIds
       .map((qId) => {
-        const q = byId.get(qId)
+        const q = publishedById.get(qId)
         if (!q) return null
-        const progress = progressMap[qId] ?? createInitialProgress(qId, now)
+        const existing = progressMap[qId]
+        const progress = existing ?? createInitialProgress(qId, now)
+        const reviewed = Boolean(existing && isReviewed(existing))
+        const topic = topicById.get(q.topicId)
+        const subject = topic ? subjectById.get(topic.subjectId) : undefined
         return {
           question: {
             id: q.id,
             topicId: q.topicId,
+            topicName: topic?.name ?? "",
+            subjectName: subject?.name ?? "",
             statement: q.statement,
             explanation: q.explanation,
             difficulty: q.difficulty,
@@ -80,19 +270,31 @@ async function handleGetReviews(request: NextRequest) {
             options: q.options,
           },
           progress,
+          cardState: classifyCardState(progress, now, reviewed),
           intervalPreviews: previewFsrsIntervals(progress, now),
         }
       })
       .filter(Boolean)
 
-    return apiSuccess({ dueCount: cards.length, cards }, "FSRS review queue retrieved.")
+    const counts = {
+      due: dueList.length,
+      mistakes: mistakeList.length,
+      favorites: favoriteList.length,
+      new: newList.length,
+      today: Math.min(DECK_BATCH_SIZE, dueList.length + newList.length),
+    }
+
+    return apiSuccess(
+      { dueCount: counts.due, counts, mode, cards },
+      "FSRS review queue retrieved."
+    )
   }
 
   const activeAttempts = await prisma.examAttempt.findMany({
     where: {
       userId: auth.user.id,
       status: "IN_PROGRESS",
-      expiresAt: { gt: new Date(now) },
+      expiresAt: { gt: nowDate },
     },
     select: {
       exam: { select: { type: true } },
@@ -129,127 +331,226 @@ async function handleGetReviews(request: NextRequest) {
     )
   )
 
-  const [dueProgressRows, allAttemptedProgress] = await Promise.all([
-    prisma.userQuestionProgress.findMany({
-      where: {
-        userId: auth.user.id,
-        nextReviewAt: { lte: new Date(now) },
-        ...(lockedQuestionIds.length > 0
-          ? { questionId: { notIn: lockedQuestionIds } }
-          : {}),
-      },
-      orderBy: { nextReviewAt: "asc" },
-      take: 15,
-    }),
-    prisma.userQuestionProgress.findMany({
-      where: { userId: auth.user.id },
-      select: { questionId: true },
-      take: 500,
-    }),
-  ])
-
-  const attemptedIds = Array.from(
-    new Set([...allAttemptedProgress.map((p) => p.questionId), ...lockedQuestionIds])
-  )
-  const dueQuestionIds = dueProgressRows.map((p) => p.questionId)
-  const remainingNeeded = Math.max(0, 15 - dueQuestionIds.length)
-
-  const unseenRows =
-    remainingNeeded > 0
-      ? await prisma.question.findMany({
-          where: {
-            status: "PUBLISHED",
-            deletedAt: null,
-            ...(attemptedIds.length > 0 ? { id: { notIn: attemptedIds } } : {}),
-          },
-          select: { id: true },
-          orderBy: { createdAt: "desc" },
-          take: remainingNeeded,
-        })
-      : []
-
-  const selectedIds = [...dueQuestionIds, ...unseenRows.map((q) => q.id)]
-
-  const dbQuestions =
-    selectedIds.length > 0
-      ? await prisma.question.findMany({
-          where: {
-            id: { in: selectedIds },
-            status: "PUBLISHED",
-            deletedAt: null,
-          },
-          include: {
-            options: { orderBy: { order: "asc" } },
-            examSources: { include: { examSource: true } },
-          },
-        })
-      : []
-
-  const progressMap: Record<string, UserQuestionProgress> = {}
-  for (const p of dueProgressRows) {
-    progressMap[p.questionId] = {
-      questionId: p.questionId,
-      schedulerVersion: p.schedulerVersion,
-      repetitions: p.repetitions,
-      intervalDays: p.intervalDays,
-      easeFactor: p.easeFactor,
-      stability: p.stability,
-      difficulty: p.difficulty,
-      mistakeCount: p.mistakeCount,
-      isBookmarked: p.isBookmarked,
-      personalNote: p.personalNote ?? "",
-      nextReviewAtMs: p.nextReviewAt.getTime(),
-      lastReviewedAtMs: p.lastReviewedAt ? p.lastReviewedAt.getTime() : null,
-    }
+  const categoryWhere = buildCategoryQuestionWhere(rawCategory)
+  const baseQuestionWhere: Prisma.QuestionWhereInput = {
+    status: "PUBLISHED",
+    deletedAt: null,
+    ...(subjectId && subjectId !== "ALL"
+      ? { topic: { subjectId, deletedAt: null } }
+      : {}),
+    ...(lockedQuestionIds.length > 0
+      ? { id: { notIn: lockedQuestionIds } }
+      : {}),
+    ...(categoryWhere ? { AND: [categoryWhere] } : {}),
   }
 
-  const published: Question[] = dbQuestions.map((q) => ({
-    id: q.id,
-    topicId: q.topicId,
-    isVideoCheckpoint: q.isVideoCheckpoint,
-    statement: q.statement,
-    explanation: q.explanation ?? "",
-    difficulty: q.difficulty,
-    contentHash: q.contentHash ?? "",
-    status: q.status,
-    latestVersion: q.latestVersion,
-    createdById: q.createdById ?? "usr_author",
-    examSourceNames: q.examSources.map((e) => e.examSource.name),
-    options: q.options.map((o) => ({
-      optionKey: o.optionKey as OptionKey,
-      label: o.label,
-      explanation: o.explanation ?? undefined,
-      isCorrect: o.isCorrect,
-      order: o.order,
-    })),
-    revisions: [],
-    stats: { totalAttempts: 0, totalCorrect: 0, avgTimeSec: 30 },
-  }))
+  const reviewedProgressCondition: Prisma.UserQuestionProgressWhereInput = {
+    userId: auth.user.id,
+    OR: [
+      { lastReviewedAt: { not: null } },
+      { repetitions: { gt: 0 } },
+      { mistakeCount: { gt: 0 } },
+    ],
+  }
 
-  const dueIds = selectDueMicroDrillIds(progressMap, published, now, 15)
-  const byId = new Map(published.map((q) => [q.id, q]))
-  const cards = dueIds
+  const dueWhere: Prisma.UserQuestionProgressWhereInput = {
+    userId: auth.user.id,
+    nextReviewAt: { lte: nowDate },
+    OR: [
+      { lastReviewedAt: { not: null } },
+      { repetitions: { gt: 0 } },
+      { mistakeCount: { gt: 0 } },
+      { isBookmarked: false },
+    ],
+    question: baseQuestionWhere,
+  }
+
+  const mistakesWhere: Prisma.UserQuestionProgressWhereInput = {
+    userId: auth.user.id,
+    mistakeCount: { gt: 0 },
+    question: baseQuestionWhere,
+  }
+
+  const favoritesWhere: Prisma.UserQuestionProgressWhereInput = {
+    userId: auth.user.id,
+    isBookmarked: true,
+    question: baseQuestionWhere,
+  }
+
+  const newQuestionWhere: Prisma.QuestionWhereInput = {
+    ...baseQuestionWhere,
+    userProgress: {
+      none: reviewedProgressCondition,
+    },
+  }
+
+  // Parallel indexed counts for the Anki deck bar
+  const [dueTotal, mistakesTotal, favoritesTotal, newTotal] = await Promise.all(
+    [
+      prisma.userQuestionProgress.count({ where: dueWhere }),
+      prisma.userQuestionProgress.count({ where: mistakesWhere }),
+      prisma.userQuestionProgress.count({ where: favoritesWhere }),
+      prisma.question.count({ where: newQuestionWhere }),
+    ]
+  )
+
+  let selectedIds: string[] = []
+  if (mode === "DUE") {
+    const rows = await prisma.userQuestionProgress.findMany({
+      where: dueWhere,
+      select: { questionId: true },
+      orderBy: [{ nextReviewAt: "asc" }],
+      take: DECK_BATCH_SIZE,
+    })
+    selectedIds = rows.map((r) => r.questionId)
+  } else if (mode === "MISTAKES") {
+    const rows = await prisma.userQuestionProgress.findMany({
+      where: mistakesWhere,
+      select: { questionId: true },
+      orderBy: [{ mistakeCount: "desc" }, { nextReviewAt: "asc" }],
+      take: DECK_BATCH_SIZE,
+    })
+    selectedIds = rows.map((r) => r.questionId)
+  } else if (mode === "FAVORITES") {
+    const rows = await prisma.userQuestionProgress.findMany({
+      where: favoritesWhere,
+      select: { questionId: true },
+      orderBy: [{ updatedAt: "desc" }],
+      take: DECK_BATCH_SIZE,
+    })
+    selectedIds = rows.map((r) => r.questionId)
+  } else if (mode === "NEW") {
+    const rows = await prisma.question.findMany({
+      where: newQuestionWhere,
+      select: { id: true },
+      orderBy: [{ createdAt: "desc" }],
+      take: DECK_BATCH_SIZE,
+    })
+    selectedIds = rows.map((r) => r.id)
+  } else {
+    // TODAY: Anki daily queue — due cards first (most overdue first), filled with new unseen cards
+    const dueRows = await prisma.userQuestionProgress.findMany({
+      where: dueWhere,
+      select: { questionId: true },
+      orderBy: [{ nextReviewAt: "asc" }],
+      take: DECK_BATCH_SIZE,
+    })
+    const dueIds = dueRows.map((r) => r.questionId)
+    const remainingNeeded = Math.max(0, DECK_BATCH_SIZE - dueIds.length)
+    const unseenRows =
+      remainingNeeded > 0
+        ? await prisma.question.findMany({
+            where: {
+              ...newQuestionWhere,
+              ...(dueIds.length > 0 ? { id: { notIn: dueIds } } : {}),
+            },
+            select: { id: true },
+            orderBy: [{ createdAt: "desc" }],
+            take: remainingNeeded,
+          })
+        : []
+    selectedIds = [...dueIds, ...unseenRows.map((r) => r.id)]
+  }
+
+  const [dbQuestions, progressRows] =
+    selectedIds.length > 0
+      ? await Promise.all([
+          prisma.question.findMany({
+            where: {
+              id: { in: selectedIds },
+              status: "PUBLISHED",
+              deletedAt: null,
+            },
+            include: {
+              topic: {
+                select: {
+                  name: true,
+                  subject: { select: { name: true } },
+                },
+              },
+              options: { orderBy: { order: "asc" } },
+              examSources: { include: { examSource: true } },
+            },
+          }),
+          prisma.userQuestionProgress.findMany({
+            where: {
+              userId: auth.user.id,
+              questionId: { in: selectedIds },
+            },
+          }),
+        ])
+      : [[], []]
+
+  const progressById = new Map<
+    string,
+    { progress: UserQuestionProgress; reviewed: boolean }
+  >()
+  for (const p of progressRows) {
+    const reviewed =
+      p.lastReviewedAt !== null || p.repetitions > 0 || p.mistakeCount > 0
+    progressById.set(p.questionId, {
+      reviewed,
+      progress: {
+        questionId: p.questionId,
+        schedulerVersion: p.schedulerVersion,
+        repetitions: p.repetitions,
+        intervalDays: p.intervalDays,
+        easeFactor: p.easeFactor,
+        stability: p.stability,
+        difficulty: p.difficulty,
+        mistakeCount: p.mistakeCount,
+        isBookmarked: p.isBookmarked,
+        personalNote: p.personalNote ?? "",
+        nextReviewAtMs: p.nextReviewAt.getTime(),
+        lastReviewedAtMs: p.lastReviewedAt ? p.lastReviewedAt.getTime() : null,
+      },
+    })
+  }
+
+  const questionById = new Map(dbQuestions.map((q) => [q.id, q]))
+  const cards = selectedIds
     .map((qId) => {
-      const q = byId.get(qId)
+      const q = questionById.get(qId)
       if (!q) return null
-      const progress = progressMap[qId] ?? createInitialProgress(qId, now)
+      const entry = progressById.get(qId)
+      const progress = entry?.progress ?? createInitialProgress(qId, now)
+      const reviewed = entry?.reviewed ?? false
       return {
         question: {
           id: q.id,
           topicId: q.topicId,
+          topicName: q.topic?.name ?? "",
+          subjectName: q.topic?.subject?.name ?? "",
           statement: q.statement,
-          explanation: q.explanation,
+          explanation: q.explanation ?? "",
           difficulty: q.difficulty,
-          examSourceNames: q.examSourceNames,
-          options: q.options,
+          examSourceNames: q.examSources.map((e) => e.examSource.name),
+          options: q.options.map((o) => ({
+            optionKey: o.optionKey as OptionKey,
+            label: o.label,
+            isCorrect: o.isCorrect,
+            order: o.order,
+          })),
         },
         progress,
+        cardState: classifyCardState(progress, now, reviewed),
         intervalPreviews: previewFsrsIntervals(progress, now),
       }
     })
     .filter(Boolean)
 
-  return apiSuccess({ dueCount: cards.length, cards }, "FSRS review queue retrieved.")
+  const counts = {
+    due: dueTotal,
+    mistakes: mistakesTotal,
+    favorites: favoritesTotal,
+    new: newTotal,
+    today: Math.min(DECK_BATCH_SIZE, dueTotal + newTotal),
+  }
+
+  return apiSuccess(
+    { dueCount: counts.due, counts, mode, cards },
+    "FSRS review queue retrieved."
+  )
 }
 
 async function handlePostReview(request: NextRequest) {
@@ -283,7 +584,8 @@ async function handlePostReview(request: NextRequest) {
       auth.user.id,
       question.id,
       current.repetitions,
-      bucketMinute
+      bucketMinute,
+      parsed.data.rating
     )
     const existingEvent = state.reviewEvents.find(
       (e) => e.eventKey === eventKey
@@ -311,7 +613,11 @@ async function handlePostReview(request: NextRequest) {
       afterIntervalDays: updated.intervalDays,
     }
     state.reviewEvents.unshift(event)
-    return apiSuccess({ deduplicated: false, progress: updated, event }, "Review recorded.", 201)
+    return apiSuccess(
+      { deduplicated: false, progress: updated, event },
+      "Review recorded.",
+      201
+    )
   }
 
   const question = await prisma.question.findFirst({
@@ -339,7 +645,9 @@ async function handlePostReview(request: NextRequest) {
         isBookmarked: prev.isBookmarked,
         personalNote: prev.personalNote ?? "",
         nextReviewAtMs: prev.nextReviewAt.getTime(),
-        lastReviewedAtMs: prev.lastReviewedAt ? prev.lastReviewedAt.getTime() : null,
+        lastReviewedAtMs: prev.lastReviewedAt
+          ? prev.lastReviewedAt.getTime()
+          : null,
       }
     : createInitialProgress(question.id, now)
 
@@ -347,7 +655,8 @@ async function handlePostReview(request: NextRequest) {
     auth.user.id,
     question.id,
     current.repetitions,
-    bucketMinute
+    bucketMinute,
+    parsed.data.rating
   )
   const existingEvent = await prisma.reviewEvent.findUnique({
     where: { eventKey },
@@ -435,10 +744,103 @@ async function handlePostReview(request: NextRequest) {
   )
 }
 
+/**
+ * Toggle or set a question's Favorite (Save for later study) flag.
+ * Safe during live exams because it never reads or returns answers/explanations.
+ */
+async function handlePatchReviewBookmark(request: NextRequest) {
+  const auth = await authenticateRequest(request)
+  if (!auth) {
+    return apiError("Authentication required.", 401, "UNAUTHORIZED")
+  }
+
+  const body = await parseValidatedBody(request, toggleBookmarkSchema)
+  if (!body.ok) {
+    return body.response
+  }
+
+  const { questionId, isBookmarked: explicitValue } = body.data
+  const now = Date.now()
+
+  if (isMemoryTestMode()) {
+    const state = getPlatformState()
+    const exists = state.questions.some(
+      (q) => q.id === questionId && q.status === "PUBLISHED"
+    )
+    if (!exists) {
+      return apiError("Question not found.", 404, "QUESTION_NOT_FOUND")
+    }
+    const progressMap = getUserProgressMap(auth.user.id)
+    const prev = progressMap[questionId]
+    const nextValue =
+      typeof explicitValue === "boolean" ? explicitValue : !prev?.isBookmarked
+
+    if (prev) {
+      progressMap[questionId] = { ...prev, isBookmarked: nextValue }
+    } else {
+      progressMap[questionId] = {
+        ...createInitialProgress(questionId, now),
+        isBookmarked: nextValue,
+        nextReviewAtMs: now + ONE_YEAR_MS,
+      }
+    }
+
+    return apiSuccess(
+      { questionId, isBookmarked: nextValue },
+      nextValue ? "Saved to favorites." : "Removed from favorites."
+    )
+  }
+
+  const exists = await prisma.question.findFirst({
+    where: { id: questionId, status: "PUBLISHED", deletedAt: null },
+    select: { id: true },
+  })
+  if (!exists) {
+    return apiError("Question not found.", 404, "QUESTION_NOT_FOUND")
+  }
+
+  const prev = await prisma.userQuestionProgress.findUnique({
+    where: { userId_questionId: { userId: auth.user.id, questionId } },
+    select: { isBookmarked: true },
+  })
+  const nextValue =
+    typeof explicitValue === "boolean" ? explicitValue : !prev?.isBookmarked
+
+  await prisma.userQuestionProgress.upsert({
+    where: { userId_questionId: { userId: auth.user.id, questionId } },
+    create: {
+      userId: auth.user.id,
+      questionId,
+      schedulerVersion: FSRS_SCHEDULER_VERSION,
+      repetitions: 0,
+      intervalDays: 0,
+      easeFactor: 2.5,
+      stability: 0.4,
+      difficulty: 5.0,
+      mistakeCount: 0,
+      isBookmarked: nextValue,
+      nextReviewAt: new Date(now + ONE_YEAR_MS),
+      lastReviewedAt: null,
+    },
+    update: {
+      isBookmarked: nextValue,
+    },
+  })
+
+  return apiSuccess(
+    { questionId, isBookmarked: nextValue },
+    nextValue ? "Saved to favorites." : "Removed from favorites."
+  )
+}
+
 export const GET = withApiGuard(handleGetReviews, {
   rateLimit: { scope: "reviews-read", ...RATE_LIMIT_POLICIES.read },
 })
 
 export const POST = withApiGuard(handlePostReview, {
   rateLimit: { scope: "reviews-write", ...RATE_LIMIT_POLICIES.mutation },
+})
+
+export const PATCH = withApiGuard(handlePatchReviewBookmark, {
+  rateLimit: { scope: "reviews-bookmark", ...RATE_LIMIT_POLICIES.mutation },
 })

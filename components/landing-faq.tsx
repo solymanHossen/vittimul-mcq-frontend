@@ -13,17 +13,22 @@ export function LandingFaq({
   items: ReadonlyArray<{ q: string; a: string }>
 }) {
   return (
-    <Accordion type="single" collapsible aria-label="সাধারণ জিজ্ঞাসার উত্তর">
+    <Accordion
+      type="single"
+      collapsible
+      aria-label="সাধারণ জিজ্ঞাসার উত্তর"
+      className="flex flex-col border-t border-border"
+    >
       {items.map(({ q, a }, index) => (
         <AccordionItem
           key={q}
           value={`question-${index}`}
-          className="border-border py-2 first:pt-0"
+          className="border-b border-border bg-transparent px-0 transition-colors duration-200"
         >
-          <AccordionTrigger className="items-center gap-5 rounded-xl py-5 text-base leading-relaxed hover:no-underline sm:text-lg">
+          <AccordionTrigger className="items-center gap-5 py-5 text-lg leading-relaxed font-bold text-foreground transition-colors duration-200 ease-out hover:text-primary hover:no-underline data-[state=open]:text-primary sm:text-xl">
             {q}
           </AccordionTrigger>
-          <AccordionContent className="pr-7 pb-6 text-base leading-loose text-muted-foreground">
+          <AccordionContent className="pr-6 pb-6 text-base leading-[1.82] font-medium text-pretty text-foreground/65 sm:text-base">
             <p>{a}</p>
           </AccordionContent>
         </AccordionItem>

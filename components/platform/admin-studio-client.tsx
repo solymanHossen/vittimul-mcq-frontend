@@ -1,9 +1,31 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
 import api, { ApiError } from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useResettablePage } from "@/hooks/use-resettable-page"
+import type { PaginationMeta } from "@/lib/pagination"
+import { PaginationBar } from "@/components/ui/pagination-bar"
+import {
+  BRAND_COLOR_PRESETS,
+  DEFAULT_BRAND_COLOR,
+  buildBrandColorTokens,
+  normalizeHexColor,
+} from "@/lib/brand-colors"
+import {
+  CATEGORY_ICON_OPTIONS,
+  CategoryBrandIcon,
+  DEFAULT_BRAND_ICON,
+  normalizeBrandIcon,
+} from "@/lib/category-icons"
 import type {
   Exam,
   ExamCategory,
@@ -54,12 +76,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { AdminBillingPanel } from "@/components/platform/admin-billing-panel"
 import {
   ArrowRight,
   BookOpen,
   ClipboardCheck,
+  CreditCard,
   LayoutDashboard,
   RefreshCw,
+  Check,
   CheckCircle2,
   Database,
   ExternalLink,
@@ -129,6 +154,7 @@ type StudioTab =
   | "QUESTION_BANK"
   | "EXAMS"
   | "USERS"
+  | "BILLING"
   | "REPORTS"
   | "AUDIT"
 
@@ -155,6 +181,12 @@ const STUDIO_SECTIONS = [
   },
   { value: "EXAMS", slug: "exams", label: "Exams", icon: Timer },
   { value: "USERS", slug: "users", label: "Users", icon: Users },
+  {
+    value: "BILLING",
+    slug: "billing",
+    label: "Plans & Billing",
+    icon: CreditCard,
+  },
   { value: "REPORTS", slug: "reports", label: "Reports", icon: ClipboardCheck },
   {
     value: "AUDIT",
@@ -332,6 +364,7 @@ export function AdminStudioClient({
     window.dispatchEvent(new Event("vittimul:admin-tab-change"))
   }, [activeTab])
 
+  const queryClient = useQueryClient()
   const [severityFilter, setSeverityFilter] = useState<
     "ALL" | "INFO" | "WARN" | "CRITICAL"
   >("ALL")
@@ -339,6 +372,8 @@ export function AdminStudioClient({
   const [questionStatusFilter, setQuestionStatusFilter] =
     useState<string>("ALL")
   const [userSearch, setUserSearch] = useState("")
+  const debouncedUserSearch = useDebouncedValue(userSearch.trim(), 300)
+  const [userPage, setUserPage] = useResettablePage(debouncedUserSearch)
   const [userRoleFilter, setUserRoleFilter] = useState("ALL")
   const [userStatusFilter, setUserStatusFilter] = useState("ALL")
   const [reportStatusFilter, setReportStatusFilter] = useState("ALL")
@@ -373,6 +408,8 @@ export function AdminStudioClient({
   const [editingCat, setEditingCat] = useState<ExamCategory | null>(null)
   const [catName, setCatName] = useState("")
   const [catCode, setCatCode] = useState("")
+  const [catBrandColor, setCatBrandColor] = useState(DEFAULT_BRAND_COLOR)
+  const [catBrandIcon, setCatBrandIcon] = useState(DEFAULT_BRAND_ICON)
   const [catDesc, setCatDesc] = useState("")
   const [catOrder, setCatOrder] = useState("1")
 
@@ -510,6 +547,7 @@ export function AdminStudioClient({
   }
 
   const notifyCategoriesChanged = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.categories })
     try {
       window.dispatchEvent(new CustomEvent("vittimul:categories-updated"))
     } catch {
@@ -525,6 +563,19 @@ export function AdminStudioClient({
       await action()
       setInfo(successMsg)
       await reload()
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.categories }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.exams.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.curriculum.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.questionBank.all }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.workspaceSummary(true),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.workspaceSummary(false),
+        }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.all }),
+      ])
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Operation failed.")
     } finally {
@@ -533,10 +584,45 @@ export function AdminStudioClient({
   }
 
   /* ---- Handlers: Categories ---- */
+  const adminUsersQuery = useQuery({
+    queryKey: queryKeys.admin.users({
+      q: debouncedUserSearch,
+      page: userPage,
+      pageSize: 20,
+    }),
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({
+        page: String(userPage),
+        pageSize: "20",
+      })
+      if (debouncedUserSearch) params.set("q", debouncedUserSearch)
+      const res = await api.get<{
+        users: AdminUserItem[]
+        pagination?: PaginationMeta
+      }>(`/admin/users?${params.toString()}`, { signal })
+      return res.data
+    },
+    enabled: activeTab === "USERS",
+    placeholderData: keepPreviousData,
+  })
+
+  const activeUsers =
+    activeTab === "USERS" && Array.isArray(adminUsersQuery.data?.users)
+      ? adminUsersQuery.data.users
+      : users
+  const userPagination = adminUsersQuery.data?.pagination ?? null
+  const loadingUsers = adminUsersQuery.isFetching
+
   const openCreateCategory = () => {
     setEditingCat(null)
     setCatName("")
     setCatCode("")
+    const nextPreset =
+      BRAND_COLOR_PRESETS[categories.length % BRAND_COLOR_PRESETS.length]
+    const nextIcon =
+      CATEGORY_ICON_OPTIONS[categories.length % CATEGORY_ICON_OPTIONS.length]
+    setCatBrandColor(nextPreset?.hex ?? DEFAULT_BRAND_COLOR)
+    setCatBrandIcon(nextIcon?.key ?? DEFAULT_BRAND_ICON)
     setCatDesc("")
     setCatOrder(String(categories.length + 1))
     setCatDialogOpen(true)
@@ -546,6 +632,8 @@ export function AdminStudioClient({
     setEditingCat(cat)
     setCatName(cat.name)
     setCatCode(cat.code)
+    setCatBrandColor(normalizeHexColor(cat.brandColor, DEFAULT_BRAND_COLOR))
+    setCatBrandIcon(normalizeBrandIcon(cat.brandIcon))
     setCatDesc(cat.description)
     setCatOrder(String(cat.order))
     setCatDialogOpen(true)
@@ -553,12 +641,16 @@ export function AdminStudioClient({
 
   const saveCategory = async () => {
     if (!catName.trim()) return
+    const safeColor = normalizeHexColor(catBrandColor, DEFAULT_BRAND_COLOR)
+    const safeIcon = normalizeBrandIcon(catBrandIcon)
     await runAction(
       async () => {
         if (editingCat) {
           await api.patch(`/admin/categories/${editingCat.id}`, {
             name: catName.trim(),
             code: catCode.trim() || undefined,
+            brandColor: safeColor,
+            brandIcon: safeIcon,
             description: catDesc.trim(),
             order: Number(catOrder) || 0,
           })
@@ -566,6 +658,8 @@ export function AdminStudioClient({
           await api.post("/admin/categories", {
             name: catName.trim(),
             code: catCode.trim() || undefined,
+            brandColor: safeColor,
+            brandIcon: safeIcon,
             description: catDesc.trim(),
             order: Number(catOrder) || categories.length + 1,
             isActive: true,
@@ -575,8 +669,8 @@ export function AdminStudioClient({
         notifyCategoriesChanged()
       },
       editingCat
-        ? "Category updated across the platform."
-        : "New dynamic category added."
+        ? "Category & brand color updated across the platform."
+        : "New dynamic category added with custom brand color."
     )
   }
 
@@ -818,7 +912,7 @@ export function AdminStudioClient({
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase()
-    return users.filter((u) => {
+    return activeUsers.filter((u) => {
       if (userRoleFilter !== "ALL" && u.role !== userRoleFilter) return false
       if (userStatusFilter === "ACTIVE" && !u.isActive) return false
       if (userStatusFilter === "SUSPENDED" && u.isActive) return false
@@ -829,7 +923,7 @@ export function AdminStudioClient({
         )
       )
     })
-  }, [users, userSearch, userRoleFilter, userStatusFilter])
+  }, [activeUsers, userSearch, userRoleFilter, userStatusFilter])
 
   const filteredExams = useMemo(() => {
     const q = examSearch.trim().toLowerCase()
@@ -1382,6 +1476,7 @@ export function AdminStudioClient({
                     <TableRow>
                       <TableHead className="w-16">Order</TableHead>
                       <TableHead>Category Name</TableHead>
+                      <TableHead>Brand Color</TableHead>
                       <TableHead>Code</TableHead>
                       <TableHead>Folders / Exams</TableHead>
                       <TableHead>Status</TableHead>
@@ -1391,7 +1486,7 @@ export function AdminStudioClient({
                   <TableBody>
                     {categories.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={6}>
+                        <TableCell colSpan={7}>
                           <EmptyState
                             title="No categories yet"
                             description="Create an exam category to organize student tracks."
@@ -1399,27 +1494,56 @@ export function AdminStudioClient({
                         </TableCell>
                       </TableRow>
                     )}
-                    {categories.map((cat) => (
-                      <TableRow key={cat.id}>
-                        <TableCell className="text-sm text-muted-foreground tabular-nums">
-                          #{cat.order}
-                        </TableCell>
-                        <TableCell>
-                          <p className="text-base font-medium text-foreground">
-                            {cat.name}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            {cat.description || cat.slug}
-                          </p>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            className="rounded-full font-mono text-xs"
-                          >
-                            {cat.code}
-                          </Badge>
-                        </TableCell>
+                    {categories.map((cat) => {
+                      const catColor = normalizeHexColor(
+                        cat.brandColor,
+                        DEFAULT_BRAND_COLOR
+                      )
+                      return (
+                        <TableRow key={cat.id}>
+                          <TableCell className="text-sm text-muted-foreground tabular-nums">
+                            #{cat.order}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-3">
+                              <span
+                                aria-hidden="true"
+                                className="flex size-9 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
+                                style={{ backgroundColor: catColor }}
+                              >
+                                <CategoryBrandIcon
+                                  iconKey={cat.brandIcon}
+                                  className="size-4"
+                                />
+                              </span>
+                              <div>
+                                <p className="text-base font-medium text-foreground">
+                                  {cat.name}
+                                </p>
+                                <p className="text-sm text-muted-foreground">
+                                  {cat.description || cat.slug}
+                                </p>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <span className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-secondary/40 px-2.5 py-1 font-mono text-xs text-foreground">
+                              <span
+                                aria-hidden="true"
+                                className="size-3.5 rounded-full shadow-xs"
+                                style={{ backgroundColor: catColor }}
+                              />
+                              {catColor.toUpperCase()}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant="outline"
+                              className="rounded-full font-mono text-xs"
+                            >
+                              {cat.code}
+                            </Badge>
+                          </TableCell>
                         <TableCell className="text-sm text-muted-foreground">
                           {cat.folderCount ?? 0} folders · {cat.examCount ?? 0}{" "}
                           exams
@@ -1464,7 +1588,8 @@ export function AdminStudioClient({
                           </div>
                         </TableCell>
                       </TableRow>
-                    ))}
+                      )
+                    })}
                   </TableBody>
                 </Table>
               </div>
@@ -2058,6 +2183,11 @@ export function AdminStudioClient({
                   </TableBody>
                 </Table>
               </div>
+              <PaginationBar
+                pagination={userPagination}
+                onPageChange={setUserPage}
+                loading={loadingUsers}
+              />
             </CardContent>
           </Card>
         </TabsContent>
@@ -2233,6 +2363,10 @@ export function AdminStudioClient({
             </CardContent>
           </Card>
         </TabsContent>
+
+        <TabsContent value="BILLING">
+          <AdminBillingPanel />
+        </TabsContent>
       </Tabs>
 
       {/* ==================== DIALOGS (Official shadcn Dialog) ==================== */}
@@ -2278,6 +2412,126 @@ export function AdminStudioClient({
                 />
               </Field>
             </div>
+            <Field>
+              <FieldLabel htmlFor="cat-brand-color">
+                Category Brand Color
+              </FieldLabel>
+              <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-secondary/25 p-3.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  {BRAND_COLOR_PRESETS.map((preset) => {
+                    const selected =
+                      normalizeHexColor(catBrandColor) === preset.hex
+                    return (
+                      <button
+                        key={preset.hex}
+                        type="button"
+                        title={`${preset.name} (${preset.hex})`}
+                        aria-label={`Select ${preset.name}`}
+                        onClick={() => setCatBrandColor(preset.hex)}
+                        className={cn(
+                          "flex size-7 items-center justify-center rounded-full border-2 transition-transform hover:scale-110",
+                          selected
+                            ? "scale-110 border-foreground shadow-sm"
+                            : "border-transparent"
+                        )}
+                        style={{ backgroundColor: preset.hex }}
+                      >
+                        {selected && (
+                          <Check className="size-3.5 text-white drop-shadow-xs" />
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <input
+                    id="cat-brand-color-picker"
+                    type="color"
+                    aria-label="Pick custom brand color"
+                    value={normalizeHexColor(catBrandColor)}
+                    onChange={(e) => setCatBrandColor(e.target.value)}
+                    className="h-10 w-12 shrink-0 cursor-pointer rounded-xl border border-border bg-card p-1"
+                  />
+                  <Input
+                    id="cat-brand-color"
+                    value={catBrandColor}
+                    onChange={(e) => setCatBrandColor(e.target.value)}
+                    placeholder="#4736e6"
+                    className="h-10 rounded-xl font-mono text-sm"
+                  />
+                </div>
+                {(() => {
+                  const preview = buildBrandColorTokens(catBrandColor, "light")
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-card px-3.5 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                          style={{
+                            backgroundColor: preview.accent,
+                            color: preview.accentForeground,
+                          }}
+                        >
+                          <CategoryBrandIcon
+                            iconKey={catBrandIcon}
+                            className="size-3.5"
+                          />
+                          {catName.trim() || "Category Preview"}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          Live theme preview
+                        </span>
+                      </div>
+                      <span
+                        className="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-xs"
+                        style={{
+                          backgroundColor: preview.primary,
+                          color: preview.primaryForeground,
+                        }}
+                      >
+                        Enter Exam Room
+                      </span>
+                    </div>
+                  )
+                })()}
+              </div>
+            </Field>
+            <Field>
+              <FieldLabel>Category Brand Icon</FieldLabel>
+              <div className="grid grid-cols-5 gap-2 rounded-2xl border border-border/70 bg-secondary/25 p-3">
+                {CATEGORY_ICON_OPTIONS.map((opt) => {
+                  const IconComp = opt.icon
+                  const selected = normalizeBrandIcon(catBrandIcon) === opt.key
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      title={opt.label}
+                      aria-label={opt.label}
+                      onClick={() => setCatBrandIcon(opt.key)}
+                      className={cn(
+                        "flex h-10 items-center justify-center rounded-xl border transition-all",
+                        selected
+                          ? "border-transparent text-white shadow-xs"
+                          : "border-border/60 bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                      )}
+                      style={
+                        selected
+                          ? {
+                              backgroundColor: normalizeHexColor(
+                                catBrandColor,
+                                DEFAULT_BRAND_COLOR
+                              ),
+                            }
+                          : undefined
+                      }
+                    >
+                      <IconComp className="size-4" strokeWidth={1.85} />
+                    </button>
+                  )
+                })}
+              </div>
+            </Field>
             <Field>
               <FieldLabel htmlFor="cat-desc">Description</FieldLabel>
               <Textarea

@@ -12,6 +12,11 @@ import { Button } from "@/components/ui/button"
 import {
   AuthInput,
   AUTH_BUTTON_CLASS,
+  AUTH_EYEBROW_CLASS,
+  AUTH_TITLE_ACCENT_CLASS,
+  AUTH_TITLE_ACCENT_STYLE,
+  AUTH_TITLE_BASE_STYLE,
+  AUTH_TITLE_CLASS,
   PasswordVisibilityToggle,
 } from "@/components/auth/auth-input"
 import { Label } from "@/components/ui/label"
@@ -24,7 +29,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { User, Mail, Lock, ArrowRight } from "lucide-react"
+import { User, Mail, Lock, ArrowRight, GraduationCap } from "lucide-react"
 
 interface RegisterResponse {
   user: SafeUser
@@ -83,15 +88,26 @@ export function RegisterForm() {
 
   return (
     <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="gap-2 p-0 text-left">
+      <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
+        <span className={AUTH_EYEBROW_CLASS}>
+          <GraduationCap className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>Get Started Free</span>
+        </span>
         <CardTitle
           role="heading"
           aria-level={1}
-          className="text-2xl font-semibold tracking-tight sm:text-3xl"
+          style={AUTH_TITLE_BASE_STYLE}
+          className={AUTH_TITLE_CLASS}
         >
-          Create your account
+          Create your{" "}
+          <span
+            style={AUTH_TITLE_ACCENT_STYLE}
+            className={AUTH_TITLE_ACCENT_CLASS}
+          >
+            account
+          </span>
         </CardTitle>
-        <CardDescription className="text-sm leading-relaxed sm:text-base">
+        <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
           Start with focused practice, live exams, and daily review.
         </CardDescription>
       </CardHeader>
@@ -109,7 +125,7 @@ export function RegisterForm() {
           )}
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="name" className="pl-1 text-sm font-medium">
+            <Label htmlFor="name" className="pl-1 text-sm font-bold">
               Full Name
             </Label>
             <AuthInput
@@ -121,14 +137,14 @@ export function RegisterForm() {
               {...register("name")}
             />
             {errors.name && (
-              <p className="pl-1 text-xs text-destructive" role="alert">
+              <p className="pl-1 text-sm text-destructive" role="alert">
                 {errors.name.message}
               </p>
             )}
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="email" className="pl-1 text-sm font-medium">
+            <Label htmlFor="email" className="pl-1 text-sm font-bold">
               Email Address
             </Label>
             <AuthInput
@@ -141,15 +157,15 @@ export function RegisterForm() {
               {...register("email")}
             />
             {errors.email && (
-              <p className="pl-1 text-xs text-destructive" role="alert">
+              <p className="pl-1 text-sm text-destructive" role="alert">
                 {errors.email.message}
               </p>
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="password" className="pl-1 text-sm font-medium">
+              <Label htmlFor="password" className="pl-1 text-sm font-bold">
                 Password
               </Label>
               <AuthInput
@@ -168,7 +184,7 @@ export function RegisterForm() {
                 {...register("password")}
               />
               {errors.password && (
-                <p className="pl-1 text-xs text-destructive" role="alert">
+                <p className="pl-1 text-sm text-destructive" role="alert">
                   {errors.password.message}
                 </p>
               )}
@@ -177,7 +193,7 @@ export function RegisterForm() {
             <div className="flex flex-col gap-2">
               <Label
                 htmlFor="confirmPassword"
-                className="pl-1 text-sm font-medium"
+                className="pl-1 text-sm font-bold"
               >
                 Confirm Password
               </Label>
@@ -191,7 +207,7 @@ export function RegisterForm() {
                 {...register("confirmPassword")}
               />
               {errors.confirmPassword && (
-                <p className="pl-1 text-xs text-destructive" role="alert">
+                <p className="pl-1 text-sm text-destructive" role="alert">
                   {errors.confirmPassword.message}
                 </p>
               )}

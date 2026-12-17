@@ -2,21 +2,11 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { ArrowRight, CalendarDays } from "lucide-react"
+import { ArrowRight, CalendarDays, Clock, FileText } from "lucide-react"
 import api from "@/lib/api"
 import type { Exam } from "@/types/domain"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
-} from "@/components/ui/card"
-import { EmptyState } from "@/components/ui/empty-state"
 import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "@/lib/utils"
 
 const bn = new Intl.NumberFormat("bn-BD")
 const trackLabels: Record<string, string> = {
@@ -32,6 +22,7 @@ export function LandingExams() {
   const [exams, setExams] = useState<Exam[]>([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
+
   useEffect(() => {
     let active = true
     api
@@ -54,81 +45,144 @@ export function LandingExams() {
       active = false
     }
   }, [])
-  if (loading)
+
+  if (loading) {
     return (
       <div
-        className="grid gap-5 md:grid-cols-3"
+        className="grid gap-5 sm:grid-cols-2"
         lang="bn"
         aria-label="পরীক্ষার সময়সূচি লোড হচ্ছে"
       >
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-64 rounded-3xl" />
+          <Skeleton key={i} className="h-72 rounded-[1.4rem]" />
         ))}
       </div>
     )
-  if (!exams.length)
+  }
+
+  if (!exams.length) {
     return (
-      <EmptyState
-        icon={<CalendarDays />}
-        title={failed ? "সময়সূচি এখন লোড করা যাচ্ছে না" : "নতুন পরীক্ষার অপেক্ষায়"}
-        description={
-          failed
+      <div
+        lang="bn"
+        className="flex flex-col items-center rounded-[1.4rem] border border-border bg-background/60 px-6 py-8 text-center shadow-xs sm:px-8 sm:py-10"
+      >
+        <span className="flex size-15 items-center justify-center rounded-2xl bg-accent text-primary">
+          <CalendarDays
+            className="size-7"
+            strokeWidth={1.9}
+            aria-hidden="true"
+          />
+        </span>
+        <h3 className="mt-5 text-xl font-semibold text-balance text-foreground sm:text-2xl">
+          {failed ? "সময়সূচি এখন লোড করা যাচ্ছে না" : "নতুন পরীক্ষার অপেক্ষায়"}
+        </h3>
+        <p className="mt-2.5 max-w-md text-base leading-[1.8] text-pretty text-muted-foreground">
+          {failed
             ? "কিছুক্ষণ পরে আবার দেখুন। এর মধ্যে প্রশ্নব্যাংক থেকে অনুশীলন শুরু করতে পারেন।"
-            : "প্রকাশিত লাইভ পরীক্ষার সময়সূচি এখানে দেখা যাবে। ততক্ষণে বিষয়ভিত্তিক প্রশ্ন ও অনুশীলন দিয়ে প্রস্তুতি এগিয়ে নিন।"
-        }
-        action={
-          <Button asChild variant="outline">
-            <Link href="/exams">
-              সব পরীক্ষা দেখুন
-              <ArrowRight data-icon="inline-end" />
-            </Link>
-          </Button>
-        }
-      />
+            : "প্রকাশিত লাইভ পরীক্ষার সময়সূচি এখানে দেখা যাবে। ততক্ষণে বিষয়ভিত্তিক প্রশ্ন ও অনুশীলন দিয়ে প্রস্তুতি এগিয়ে নিন।"}
+        </p>
+        <Link
+          href="/exams"
+          className="group mt-7 inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-primary px-7 text-[14.5px] font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0"
+        >
+          <span>সব পরীক্ষা দেখুন</span>
+          <ArrowRight
+            className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
+        </Link>
+      </div>
     )
+  }
+
   return (
-    <div lang="bn" className="grid gap-5 md:grid-cols-3">
-      {exams.map((exam) => (
-        <Card key={exam.id} className="h-full rounded-3xl">
-          <CardHeader>
-            <Badge variant="secondary" className="w-fit">
-              {exam.categoryName ||
-                trackLabels[exam.targetTrack] ||
-                exam.targetTrack}
-            </Badge>
-            <CardTitle
-              role="heading"
-              aria-level={3}
-              className="mt-3 text-xl leading-relaxed"
-            >
-              {exam.title}
-            </CardTitle>
-            <CardDescription className="text-base">
-              {bn.format(exam.questionIds.length)}টি প্রশ্ন ·{" "}
-              {bn.format(exam.durationMin)} মিনিট
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex-1">
-            <p className="text-base leading-relaxed text-muted-foreground">
-              {exam.startsAtMs
-                ? new Intl.DateTimeFormat("bn-BD", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                    timeZone: "Asia/Dhaka",
-                  }).format(exam.startsAtMs) + " (ঢাকা সময়)"
-                : "অনুশীলনের জন্য উন্মুক্ত"}
-            </p>
-          </CardContent>
-          <CardFooter>
-            <Button asChild size="lg" className="w-full">
-              <Link href={`/exams/${exam.id}`}>
-                পরীক্ষার বিস্তারিত
-                <ArrowRight data-icon="inline-end" />
-              </Link>
-            </Button>
-          </CardFooter>
-        </Card>
-      ))}
+    <div lang="bn" className="grid gap-5 sm:grid-cols-2">
+      {exams.map((exam) => {
+        const isScheduled = Boolean(exam.startsAtMs)
+        const formattedSchedule = exam.startsAtMs
+          ? new Intl.DateTimeFormat("bn-BD", {
+              dateStyle: "medium",
+              timeStyle: "short",
+              timeZone: "Asia/Dhaka",
+            }).format(exam.startsAtMs) + " (ঢাকা সময়)"
+          : "যেকোনো সময় অনুশীলনের জন্য উন্মুক্ত"
+
+        return (
+          <article
+            key={exam.id}
+            className="group flex h-full flex-col rounded-[1.4rem] border border-border bg-background/50 p-5 shadow-xs transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-primary/45 hover:bg-card hover:shadow-md sm:p-6"
+          >
+            <div className="flex flex-1 flex-col">
+              {/* Top row: category pill + live/upcoming status pill */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
+                  {exam.categoryName ||
+                    trackLabels[exam.targetTrack] ||
+                    exam.targetTrack}
+                </span>
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold",
+                    isScheduled
+                      ? "bg-warning-subtle text-warning"
+                      : "bg-success-subtle text-success"
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      isScheduled ? "bg-warning" : "bg-success"
+                    )}
+                  />
+                  {isScheduled ? "আসন্ন" : "উন্মুক্ত"}
+                </span>
+              </div>
+
+              <h3 className="mt-4 text-xl leading-[1.5] font-bold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-foreground xl:text-2xl">
+                {exam.title}
+              </h3>
+
+              {/* Metadata pills */}
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-base font-medium text-muted-foreground tabular-nums">
+                <span className="inline-flex items-center gap-1.5">
+                  <FileText
+                    className="size-3.5 text-primary"
+                    aria-hidden="true"
+                  />
+                  {bn.format(exam.questionIds.length)}টি প্রশ্ন
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="size-3.5 text-primary" aria-hidden="true" />
+                  {bn.format(exam.durationMin)} মিনিট
+                </span>
+              </div>
+
+              {/* Schedule strip */}
+              <div className="mt-4 flex flex-1 items-start gap-2 rounded-2xl bg-accent/50 px-3.5 py-2.5 text-[13px] leading-relaxed text-pretty text-muted-foreground">
+                <CalendarDays
+                  className="mt-0.5 size-3.5 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <span>{formattedSchedule}</span>
+              </div>
+
+              <div className="mt-5">
+                <Link
+                  href={`/exams/${exam.id}`}
+                  className="group/btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-6 text-[14.5px] font-semibold text-accent-foreground transition-colors duration-200 ease-out group-hover:bg-accent group-hover:text-foreground"
+                >
+                  <span>পরীক্ষার বিস্তারিত</span>
+                  <ArrowRight
+                    className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </div>
+            </div>
+          </article>
+        )
+      })}
     </div>
   )
 }

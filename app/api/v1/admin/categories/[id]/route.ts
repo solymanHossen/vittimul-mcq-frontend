@@ -10,6 +10,12 @@ import { apiError, apiSuccess, parseValidatedBody } from "@/lib/server/response"
 const updateCategorySchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   code: z.string().trim().min(2).max(32).optional(),
+  brandColor: z
+    .string()
+    .trim()
+    .regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, "Use a valid hex color like #4736e6")
+    .optional(),
+  brandIcon: z.string().trim().min(2).max(40).optional(),
   description: z.string().trim().max(255).optional(),
   order: z.number().int().min(0).max(999).optional(),
   isActive: z.boolean().optional(),

@@ -3,7 +3,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb"
 import { PrismaClient } from "@/lib/generated/prisma/client"
 import { env } from "@/lib/env"
 
-const PRISMA_CLIENT_REVISION = "v6_mysql8_hostinger_pool_5"
+const PRISMA_CLIENT_REVISION = "v9_anki_study_decks"
 
 const globalForPrisma = globalThis as unknown as {
   __vittimulPrisma?: PrismaClient
@@ -11,7 +11,7 @@ const globalForPrisma = globalThis as unknown as {
 }
 
 function getPoolLimit(): number {
-  return Math.min(env.DATABASE_CONNECTION_LIMIT ?? 5, 10)
+  return Math.min(env.DATABASE_CONNECTION_LIMIT ?? 4, 8)
 }
 
 function createPrismaClient(): PrismaClient {
@@ -37,6 +37,27 @@ function createPrismaClient(): PrismaClient {
       ? allowPublicKeyParam === "true"
       : isLocalHost || process.env.NODE_ENV !== "production"
 
+  const sslParam = (
+    url.searchParams.get("ssl") ??
+    url.searchParams.get("ssl-mode") ??
+    url.searchParams.get("sslaccept") ??
+    ""
+  )
+    .trim()
+    .toLowerCase()
+
+  const sslConfig =
+    sslParam === "true" ||
+    sslParam === "1" ||
+    sslParam === "required" ||
+    sslParam === "strict" ||
+    sslParam === "verify_ca" ||
+    sslParam === "verify_identity"
+      ? { rejectUnauthorized: true }
+      : sslParam === "accept_invalid_certs"
+        ? { rejectUnauthorized: false }
+        : undefined
+
   const adapter = new PrismaMariaDb({
     host: url.hostname,
     port: url.port ? Number(url.port) : 3306,
@@ -44,7 +65,12 @@ function createPrismaClient(): PrismaClient {
     password: decodeURIComponent(url.password),
     database: url.pathname.replace(/^\//, ""),
     connectionLimit: getPoolLimit(),
+    minimumIdle: 0,
+    connectTimeout: 10_000,
+    acquireTimeout: 10_000,
+    idleTimeout: 30,
     allowPublicKeyRetrieval,
+    ...(sslConfig ? { ssl: sslConfig } : {}),
   })
 
   return new PrismaClient({
@@ -66,7 +92,14 @@ function isFreshClient(client: PrismaClient | undefined): boolean {
       c.battleMatch &&
       c.aiTutorSession &&
       c.communityPost &&
-      c.chatThread
+      c.chatThread &&
+      c.subscriptionPlan &&
+      c.promoCoupon &&
+      c.userSubscription &&
+      c.paymentOrder &&
+      c.paymentWebhookEvent &&
+      c.studyDeck &&
+      c.studyDeckCard
   )
 }
 

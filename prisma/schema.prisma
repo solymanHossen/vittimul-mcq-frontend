@@ -89,6 +89,51 @@ enum AuditSeverity {
   CRITICAL
 }
 
+enum PlanTier {
+  FREE
+  PRO
+  ULTIMATE
+}
+
+enum BillingCycle {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+  LIFETIME
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentMethod {
+  BKASH
+  NAGAD
+  ROCKET
+  SSLCOMMERZ
+  FREE_TIER
+  PROMO_FULL
+  ADMIN_GRANT
+}
+
+enum PaymentOrderStatus {
+  PENDING
+  UNDER_REVIEW
+  PAID
+  REJECTED
+  REFUNDED
+  CANCELLED
+  EXPIRED
+}
+
+enum CouponDiscountType {
+  PERCENT
+  FIXED_PAISA
+}
+
 model User {
   id                   String                  @id @default(cuid()) @db.VarChar(30)
   name                 String?                 @db.VarChar(120)
@@ -146,6 +191,13 @@ model User {
   followers            UserFollow[]            @relation("UserFollowers")
   chatThreads          ChatThread[]
   chatMessages         ChatMessage[]
+  subscriptions        UserSubscription[]      @relation("UserSubscriptions")
+  grantedSubscriptions UserSubscription[]      @relation("SubscriptionGranter")
+  paymentOrders        PaymentOrder[]          @relation("UserPaymentOrders")
+  reviewedPayments     PaymentOrder[]          @relation("PaymentReviewer")
+  createdCoupons       PromoCoupon[]           @relation("CouponCreator")
+  studyDecks           StudyDeck[]
+  studyDeckCards       StudyDeckCard[]
   categoryRef          ExamCategory?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@unique([email, activeMarker])
@@ -363,6 +415,7 @@ model Question {
   examSources       QuestionExamSource[]
   examQuestions     ExamQuestion[]
   userProgress      UserQuestionProgress[]
+  deckCards         StudyDeckCard[]
   reviewEvents      ReviewEvent[]
   mnemonics         QuestionMnemonic[]
   reports           QuestionReport[]
@@ -809,6 +862,8 @@ model ExamCategory {
   name        String               @db.VarChar(120)
   slug        String               @unique @db.VarChar(120)
   code        String               @unique @db.VarChar(32)
+  brandColor  String               @default("#4736e6") @db.VarChar(16)
+  brandIcon   String               @default("graduation-cap") @db.VarChar(40)
   description String?              @db.VarChar(255)
   order       Int                  @default(0) @db.SmallInt
   isActive    Boolean              @default(true)
@@ -817,6 +872,7 @@ model ExamCategory {
   updatedAt   DateTime             @updatedAt
   folders     QuestionBankFolder[]
   exams       Exam[]
+  studyDecks  StudyDeck[]
   users       User[]
 
   @@index([isActive, deletedAt, order])
@@ -1039,4 +1095,202 @@ model ChatMessage {
 
   @@index([threadId, createdAt])
   @@map("chat_messages")
+}
+
+model SubscriptionPlan {
+  id                           String             @id @default(cuid()) @db.VarChar(30)
+  code                         String             @unique @db.VarChar(40)
+  slug                         String             @unique @db.VarChar(60)
+  name                         String             @db.VarChar(120)
+  tagline                      String             @default("") @db.VarChar(200)
+  description                  String?            @db.Text
+  tier                         PlanTier           @default(FREE)
+  badgeText                    String?            @db.VarChar(60)
+  accentColor                  String             @default("#2563EB") @db.VarChar(16)
+  monthlyPricePaisa            Int                @default(0)
+  quarterlyPricePaisa          Int                @default(0)
+  yearlyPricePaisa             Int                @default(0)
+  lifetimePricePaisa           Int                @default(0)
+  currency                     String             @default("BDT") @db.VarChar(8)
+  dailyExamLimit               Int?
+  dailyAiTutorLimit            Int?
+  maxFriendChallengesPerDay    Int?
+  canAccessPremiumQuestionBank Boolean            @default(false)
+  canAccessLiveModelTests      Boolean            @default(true)
+  canAccessDetailedAnalytics   Boolean            @default(false)
+  canAccessCustomDrills        Boolean            @default(true)
+  canAccessPrioritySupport     Boolean            @default(false)
+  adFree                       Boolean            @default(false)
+  features                     Json
+  sortOrder                    Int                @default(0)
+  isPopular                    Boolean            @default(false)
+  isActive                     Boolean            @default(true)
+  createdAt                    DateTime           @default(now())
+  updatedAt                    DateTime           @updatedAt
+
+  subscriptions                UserSubscription[]
+  paymentOrders                PaymentOrder[]
+
+  @@index([isActive, sortOrder])
+  @@index([tier])
+  @@map("subscription_plans")
+}
+
+model PromoCoupon {
+  id                  String             @id @default(cuid()) @db.VarChar(30)
+  code                String             @unique @db.VarChar(40)
+  title               String             @db.VarChar(120)
+  discountType        CouponDiscountType @default(PERCENT)
+  discountValue       Int
+  minOrderPaisa       Int                @default(0)
+  maxDiscountPaisa    Int?
+  applicablePlanCodes Json?
+  maxRedemptions      Int?
+  maxPerUser          Int                @default(1)
+  redeemedCount       Int                @default(0)
+  startsAt            DateTime?
+  expiresAt           DateTime?
+  isActive            Boolean            @default(true)
+  createdById         String?            @db.VarChar(30)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  createdBy           User?              @relation("CouponCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  paymentOrders       PaymentOrder[]
+
+  @@index([isActive, expiresAt])
+  @@map("promo_coupons")
+}
+
+model UserSubscription {
+  id                 String             @id @default(cuid()) @db.VarChar(30)
+  userId             String             @db.VarChar(30)
+  planId             String             @db.VarChar(30)
+  status             SubscriptionStatus @default(ACTIVE)
+  billingCycle       BillingCycle       @default(MONTHLY)
+  startedAt          DateTime           @default(now())
+  currentPeriodStart DateTime           @default(now())
+  currentPeriodEnd   DateTime?
+  cancelAtPeriodEnd  Boolean            @default(false)
+  cancelledAt        DateTime?
+  autoRenew          Boolean            @default(false)
+  sourceOrderId      String?            @unique @db.VarChar(30)
+  grantedById        String?            @db.VarChar(30)
+  notes              String?            @db.VarChar(255)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user               User               @relation("UserSubscriptions", fields: [userId], references: [id], onDelete: Cascade)
+  plan               SubscriptionPlan   @relation(fields: [planId], references: [id], onDelete: Restrict)
+  sourceOrder        PaymentOrder?      @relation("OrderSubscription", fields: [sourceOrderId], references: [id], onDelete: SetNull)
+  grantedBy          User?              @relation("SubscriptionGranter", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, status, currentPeriodEnd])
+  @@index([planId, status])
+  @@map("user_subscriptions")
+}
+
+model PaymentOrder {
+  id                 String             @id @default(cuid()) @db.VarChar(30)
+  invoiceNumber      String             @unique @db.VarChar(40)
+  idempotencyKey     String?            @unique @db.VarChar(80)
+  userId             String             @db.VarChar(30)
+  planId             String             @db.VarChar(30)
+  couponId           String?            @db.VarChar(30)
+  billingCycle       BillingCycle
+  paymentMethod      PaymentMethod
+  status             PaymentOrderStatus @default(PENDING)
+  subtotalPaisa      Int
+  discountPaisa      Int                @default(0)
+  finalAmountPaisa   Int
+  currency           String             @default("BDT") @db.VarChar(8)
+  senderNumber       String?            @db.VarChar(24)
+  transactionId      String?            @unique @db.VarChar(80)
+  paymentNote        String?            @db.VarChar(300)
+  gatewayName        String?            @db.VarChar(40)
+  gatewayReference   String?            @unique @db.VarChar(120)
+  gatewayPayloadHash String?            @db.VarChar(64)
+  reviewedById       String?            @db.VarChar(30)
+  reviewedAt         DateTime?
+  rejectionReason    String?            @db.VarChar(300)
+  paidAt             DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user               User               @relation("UserPaymentOrders", fields: [userId], references: [id], onDelete: Cascade)
+  plan               SubscriptionPlan   @relation(fields: [planId], references: [id], onDelete: Restrict)
+  coupon             PromoCoupon?       @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  reviewedBy         User?              @relation("PaymentReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  subscription       UserSubscription?  @relation("OrderSubscription")
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([couponId, userId])
+  @@map("payment_orders")
+}
+
+model PaymentWebhookEvent {
+  id             String   @id @default(cuid()) @db.VarChar(30)
+  provider       String   @db.VarChar(40)
+  eventId        String   @unique @db.VarChar(120)
+  orderId        String?  @db.VarChar(30)
+  signatureValid Boolean  @default(false)
+  processed      Boolean  @default(false)
+  payload        Json
+  errorMessage   String?  @db.VarChar(300)
+  createdAt      DateTime @default(now())
+
+  @@index([provider, createdAt(sort: Desc)])
+  @@index([orderId])
+  @@map("payment_webhook_events")
+}
+
+model StudyDeck {
+  id          String          @id @default(cuid()) @db.VarChar(30)
+  userId      String          @db.VarChar(30)
+  categoryId  String?         @db.VarChar(30)
+  name        String          @db.VarChar(120)
+  description String?         @db.VarChar(300)
+  accentColor String          @default("#4736e6") @db.VarChar(16)
+  iconKey     String          @default("layers") @db.VarChar(40)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    ExamCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  cards       StudyDeckCard[]
+
+  @@unique([userId, name])
+  @@index([userId, updatedAt(sort: Desc)])
+  @@index([userId, categoryId])
+  @@map("study_decks")
+}
+
+model StudyDeckCard {
+  id               String     @id @default(cuid()) @db.VarChar(30)
+  deckId           String     @db.VarChar(30)
+  userId           String     @db.VarChar(30)
+  questionId       String?    @db.VarChar(30)
+  front            String?    @db.Text
+  back             String?    @db.Text
+  note             String?    @db.Text
+  schedulerVersion String     @default("fsrs-v1") @db.VarChar(32)
+  repetitions      Int        @default(0) @db.SmallInt
+  intervalDays     Int        @default(0) @db.SmallInt
+  easeFactor       Float      @default(2.5)
+  stability        Float      @default(0.4)
+  difficulty       Float      @default(5.0)
+  mistakeCount     Int        @default(0) @db.SmallInt
+  nextReviewAt     DateTime   @default(now())
+  lastReviewedAt   DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  deck             StudyDeck  @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question         Question?  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([deckId, questionId])
+  @@index([deckId, nextReviewAt])
+  @@index([userId, nextReviewAt])
+  @@index([userId, questionId])
+  @@map("study_deck_cards")
 }

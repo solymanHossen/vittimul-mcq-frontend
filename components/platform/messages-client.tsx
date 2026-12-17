@@ -1,7 +1,17 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import api from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useResettablePage } from "@/hooks/use-resettable-page"
+import type { PaginationMeta } from "@/lib/pagination"
 import type { ChatThread, RisingStar } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
@@ -28,75 +38,86 @@ export function MessagesClient({
   currentUserId,
   currentUserName,
 }: MessagesClientProps) {
-  const [threads, setThreads] = useState<ChatThread[]>([])
+  const queryClient = useQueryClient()
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null)
   const [search, setSearch] = useState("")
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  const [page, setPage] = useResettablePage(debouncedSearch)
   const [draft, setDraft] = useState("")
-  const [sending, setSending] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [risingStars, setRisingStars] = useState<RisingStar[]>([])
-  const [trendingTags, setTrendingTags] = useState<string[]>([])
 
-  useEffect(() => {
-    let active = true
-    async function load() {
-      try {
-        const [msgRes, comRes] = await Promise.all([
-          api.get<{ threads: ChatThread[] }>("/messages"),
-          api
-            .get<{ risingStars: RisingStar[]; trendingTags: string[] }>(
-              "/community"
-            )
-            .catch(() => ({
-              data: {
-                risingStars: [] as RisingStar[],
-                trendingTags: [] as string[],
-              },
-            })),
-        ])
-        if (!active) return
-        setThreads(msgRes.data.threads ?? [])
-        setRisingStars(comRes.data.risingStars ?? [])
-        setTrendingTags(comRes.data.trendingTags ?? [])
-      } catch {
-        if (active) setThreads([])
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void load()
-    return () => {
-      active = false
-    }
-  }, [])
-
-  const filteredThreads = threads.filter((t) => {
-    const q = search.trim().toLowerCase()
-    if (!q) return true
-    return (
-      t.participantName.toLowerCase().includes(q) ||
-      t.participantHandle.toLowerCase().includes(q)
-    )
+  const communityQuery = useQuery({
+    queryKey: [...queryKeys.community.all, ""] as const,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{
+        risingStars: RisingStar[]
+        trendingTags: string[]
+      }>("/community", { signal })
+      return res.data
+    },
+    staleTime: 3 * 60 * 1000,
   })
 
+  const messagesKey = queryKeys.messages.list({
+    q: debouncedSearch,
+    page,
+    pageSize: 15,
+  })
+
+  const messagesQuery = useQuery({
+    queryKey: messagesKey,
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: "15",
+      })
+      if (debouncedSearch) params.set("q", debouncedSearch)
+      const res = await api.get<{
+        threads: ChatThread[]
+        pagination?: PaginationMeta
+      }>(`/messages?${params.toString()}`, { signal })
+      return res.data
+    },
+    placeholderData: keepPreviousData,
+  })
+
+  const threads = messagesQuery.data?.threads ?? []
+  const pagination = messagesQuery.data?.pagination ?? null
+  const loading = messagesQuery.isPending && !messagesQuery.data
+  const risingStars = communityQuery.data?.risingStars ?? []
+  const trendingTags = communityQuery.data?.trendingTags ?? []
+
+  const filteredThreads = threads
   const activeThread = threads.find((t) => t.id === selectedThreadId) ?? null
 
-  const sendMessage = async () => {
+  const sendMutation = useMutation({
+    mutationFn: async (payload: { threadId: string; content: string }) => {
+      const res = await api.post<{ thread: ChatThread }>("/messages", payload)
+      return res.data.thread
+    },
+    onSuccess: (updatedThread) => {
+      queryClient.setQueryData<{
+        threads: ChatThread[]
+        pagination?: PaginationMeta
+      }>(messagesKey, (prev) =>
+        prev
+          ? {
+              ...prev,
+              threads: prev.threads.map((t) =>
+                t.id === updatedThread.id ? updatedThread : t
+              ),
+            }
+          : prev
+      )
+    },
+  })
+
+  const sending = sendMutation.isPending
+
+  const sendMessage = () => {
     if (!activeThread || !draft.trim() || sending) return
-    setSending(true)
     const text = draft.trim()
     setDraft("")
-    try {
-      const res = await api.post<{ thread: ChatThread }>("/messages", {
-        threadId: activeThread.id,
-        content: text,
-      })
-      setThreads((prev) =>
-        prev.map((t) => (t.id === res.data.thread.id ? res.data.thread : t))
-      )
-    } finally {
-      setSending(false)
-    }
+    sendMutation.mutate({ threadId: activeThread.id, content: text })
   }
 
   if (loading) {
@@ -182,6 +203,35 @@ export function MessagesClient({
                 )}
               </div>
             </ScrollArea>
+            {pagination && pagination.totalPages > 1 && (
+              <div className="flex items-center justify-between border-t border-border/50 px-3 py-2 text-xs text-muted-foreground">
+                <span>
+                  Page {pagination.page}/{pagination.totalPages}
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="h-7 rounded-full px-2.5 text-xs"
+                  >
+                    Prev
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={!pagination.hasMore}
+                    onClick={() => setPage((p) => p + 1)}
+                    className="h-7 rounded-full px-2.5 text-xs"
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div

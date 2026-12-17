@@ -1,7 +1,13 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import api from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
 import type { CommunityPost, RisingStar, StudyReel } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
@@ -41,18 +47,27 @@ interface CommunityClientProps {
   currentUserName: string
 }
 
+interface CommunityFeedData {
+  posts: CommunityPost[]
+  reels: StudyReel[]
+  trendingTags: string[]
+  risingStars: RisingStar[]
+  followingIds: string[]
+  followersCount: number
+}
+
+const EMPTY_POSTS: CommunityPost[] = []
+const EMPTY_REELS: StudyReel[] = []
+const EMPTY_TAGS: string[] = []
+const EMPTY_STARS: RisingStar[] = []
+const EMPTY_FOLLOWING: string[] = []
+
 export function CommunityClient({
   currentUserId,
   currentUserName,
 }: CommunityClientProps) {
-  const [posts, setPosts] = useState<CommunityPost[]>([])
-  const [reels, setReels] = useState<StudyReel[]>([])
-  const [trendingTags, setTrendingTags] = useState<string[]>([])
-  const [risingStars, setRisingStars] = useState<RisingStar[]>([])
-  const [followingIds, setFollowingIds] = useState<string[]>([])
-  const [followersCount, setFollowersCount] = useState(0)
+  const queryClient = useQueryClient()
   const [activeTag, setActiveTag] = useState<string>("")
-  const [loading, setLoading] = useState(true)
 
   const [postText, setPostText] = useState("")
   const [posting, setPosting] = useState(false)
@@ -65,40 +80,35 @@ export function CommunityClient({
   const [reelTitle, setReelTitle] = useState("")
   const [reelTip, setReelTip] = useState("")
 
-  const loadFeed = async (tag?: string) => {
-    const query = tag ? `?tag=${encodeURIComponent(tag)}` : ""
-    const res = await api.get<{
-      posts: CommunityPost[]
-      reels: StudyReel[]
-      trendingTags: string[]
-      risingStars: RisingStar[]
-      followingIds: string[]
-      followersCount: number
-    }>(`/community${query}`)
-    setPosts(res.data.posts ?? [])
-    setReels(res.data.reels ?? [])
-    setTrendingTags(res.data.trendingTags ?? [])
-    setRisingStars(res.data.risingStars ?? [])
-    setFollowingIds(res.data.followingIds ?? [])
-    setFollowersCount(res.data.followersCount ?? 0)
-  }
+  const feedKey = [...queryKeys.community.all, activeTag] as const
 
-  useEffect(() => {
-    let active = true
-    async function init() {
-      try {
-        await loadFeed(activeTag || undefined)
-      } catch {
-        if (active) setPosts([])
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void init()
-    return () => {
-      active = false
-    }
-  }, [activeTag])
+  const feedQuery = useQuery({
+    queryKey: feedKey,
+    queryFn: async ({ signal }) => {
+      const query = activeTag ? `?tag=${encodeURIComponent(activeTag)}` : ""
+      const res = await api.get<CommunityFeedData>(`/community${query}`, {
+        signal,
+      })
+      return res.data
+    },
+    placeholderData: keepPreviousData,
+  })
+
+  const posts = feedQuery.data?.posts ?? EMPTY_POSTS
+  const reels = feedQuery.data?.reels ?? EMPTY_REELS
+  const trendingTags = feedQuery.data?.trendingTags ?? EMPTY_TAGS
+  const risingStars = feedQuery.data?.risingStars ?? EMPTY_STARS
+  const followingIds = feedQuery.data?.followingIds ?? EMPTY_FOLLOWING
+  const followersCount = feedQuery.data?.followersCount ?? 0
+  const loading = feedQuery.isPending && !feedQuery.data
+
+  const updateFeedCache = (
+    updater: (prev: CommunityFeedData) => CommunityFeedData
+  ) => {
+    queryClient.setQueryData<CommunityFeedData>(feedKey, (prev) =>
+      prev ? updater(prev) : prev
+    )
+  }
 
   const handlePublishPost = async () => {
     if (!postText.trim() || posting) return
@@ -112,7 +122,10 @@ export function CommunityClient({
         content: postText.trim(),
         tags: hashtags,
       })
-      setPosts((prev) => [res.data.post, ...prev])
+      updateFeedCache((prev) => ({
+        ...prev,
+        posts: [res.data.post, ...prev.posts],
+      }))
       setPostText("")
     } finally {
       setPosting(false)
@@ -127,7 +140,10 @@ export function CommunityClient({
       title: reelTitle.trim(),
       tip: reelTip.trim(),
     })
-    setReels((prev) => [res.data.reel, ...prev])
+    updateFeedCache((prev) => ({
+      ...prev,
+      reels: [res.data.reel, ...prev.reels],
+    }))
     setReelSubject("")
     setReelTitle("")
     setReelTip("")
@@ -139,7 +155,10 @@ export function CommunityClient({
       action: "TOGGLE_LIKE",
       postId,
     })
-    setPosts((prev) => prev.map((p) => (p.id === postId ? res.data.post : p)))
+    updateFeedCache((prev) => ({
+      ...prev,
+      posts: prev.posts.map((p) => (p.id === postId ? res.data.post : p)),
+    }))
   }
 
   const toggleBookmark = async (postId: string) => {
@@ -147,7 +166,10 @@ export function CommunityClient({
       action: "TOGGLE_BOOKMARK",
       postId,
     })
-    setPosts((prev) => prev.map((p) => (p.id === postId ? res.data.post : p)))
+    updateFeedCache((prev) => ({
+      ...prev,
+      posts: prev.posts.map((p) => (p.id === postId ? res.data.post : p)),
+    }))
   }
 
   const addComment = async (postId: string) => {
@@ -157,7 +179,10 @@ export function CommunityClient({
       postId,
       content: commentText.trim(),
     })
-    setPosts((prev) => prev.map((p) => (p.id === postId ? res.data.post : p)))
+    updateFeedCache((prev) => ({
+      ...prev,
+      posts: prev.posts.map((p) => (p.id === postId ? res.data.post : p)),
+    }))
     setCommentText("")
   }
 
@@ -166,7 +191,10 @@ export function CommunityClient({
       action: "TOGGLE_FOLLOW",
       targetUserId,
     })
-    setFollowingIds(res.data.followingIds ?? [])
+    updateFeedCache((prev) => ({
+      ...prev,
+      followingIds: res.data.followingIds ?? [],
+    }))
   }
 
   if (loading) {

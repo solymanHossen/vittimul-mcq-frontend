@@ -1,8 +1,10 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import Link from "next/link"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import api, { ApiError } from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import type {
@@ -81,19 +83,20 @@ interface ChallengesClientProps {
   currentUserName?: string
 }
 
+const EMPTY_CHALLENGES: FriendChallenge[] = []
+const EMPTY_EXAMS: Exam[] = []
+const EMPTY_MNEMONICS: MnemonicItem[] = []
+const EMPTY_MATCHES: BattleMatch[] = []
+const EMPTY_SUBJECTS: Subject[] = []
+const EMPTY_TOPICS: Topic[] = []
+
 export function ChallengesClient({
   currentUserName = "You",
 }: ChallengesClientProps) {
-  const [challenges, setChallenges] = useState<FriendChallenge[]>([])
-  const [exams, setExams] = useState<Exam[]>([])
-  const [mnemonics, setMnemonics] = useState<MnemonicItem[]>([])
-  const [matches, setMatches] = useState<BattleMatch[]>([])
-  const [subjects, setSubjects] = useState<Subject[]>([])
-  const [topics, setTopics] = useState<Topic[]>([])
+  const queryClient = useQueryClient()
   const [inviteCode, setInviteCode] = useState("")
-  const [selectedExamId, setSelectedExamId] = useState("")
+  const [selectedExamIdState, setSelectedExamId] = useState("")
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
@@ -108,58 +111,75 @@ export function ChallengesClient({
     null
   )
 
-  const reload = async () => {
-    const [chRes, mnRes, exRes, batRes] = await Promise.all([
-      api.get<{ challenges: FriendChallenge[] }>("/challenges"),
-      api.get<{ mnemonics: MnemonicItem[] }>("/mnemonics"),
-      api.get<{ exams: Exam[] }>("/exams"),
-      api
-        .get<{ matches: BattleMatch[] }>("/battles")
-        .catch(() => ({ data: { matches: [] as BattleMatch[] } })),
-    ])
-    setChallenges(chRes.data.challenges ?? [])
-    setMnemonics(mnRes.data.mnemonics ?? [])
-    setExams(exRes.data.exams ?? [])
-    setMatches(batRes.data.matches ?? [])
-    if (!selectedExamId && exRes.data.exams?.[0]) {
-      setSelectedExamId(exRes.data.exams[0].id)
-    }
-  }
+  const challengesQuery = useQuery({
+    queryKey: queryKeys.challenges.all,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ challenges: FriendChallenge[] }>(
+        "/challenges",
+        { signal }
+      )
+      return res.data.challenges ?? []
+    },
+  })
 
-  useEffect(() => {
-    let active = true
-    async function init() {
-      try {
-        const [chRes, mnRes, exRes, batRes, curRes] = await Promise.all([
-          api.get<{ challenges: FriendChallenge[] }>("/challenges"),
-          api.get<{ mnemonics: MnemonicItem[] }>("/mnemonics"),
-          api.get<{ exams: Exam[] }>("/exams"),
-          api
-            .get<{ matches: BattleMatch[] }>("/battles")
-            .catch(() => ({ data: { matches: [] as BattleMatch[] } })),
-          api
-            .get<{ subjects: Subject[]; topics: Topic[] }>("/curriculum")
-            .catch(() => ({
-              data: { subjects: [] as Subject[], topics: [] as Topic[] },
-            })),
-        ])
-        if (!active) return
-        setChallenges(chRes.data.challenges ?? [])
-        setMnemonics(mnRes.data.mnemonics ?? [])
-        setExams(exRes.data.exams ?? [])
-        setMatches(batRes.data.matches ?? [])
-        setSubjects(curRes.data.subjects ?? [])
-        setTopics(curRes.data.topics ?? [])
-        if (exRes.data.exams?.[0]) setSelectedExamId(exRes.data.exams[0].id)
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void init()
-    return () => {
-      active = false
-    }
-  }, [])
+  const mnemonicsQuery = useQuery({
+    queryKey: queryKeys.mnemonics.all,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ mnemonics: MnemonicItem[] }>("/mnemonics", {
+        signal,
+      })
+      return res.data.mnemonics ?? []
+    },
+  })
+
+  const examsQuery = useQuery({
+    queryKey: queryKeys.exams.list({}),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ exams: Exam[] }>("/exams", { signal })
+      return res.data.exams ?? []
+    },
+  })
+
+  const battlesQuery = useQuery({
+    queryKey: ["battles"] as const,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ matches: BattleMatch[] }>("/battles", {
+        signal,
+      })
+      return res.data.matches ?? []
+    },
+  })
+
+  const curriculumQuery = useQuery({
+    queryKey: queryKeys.curriculum.list({}),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ subjects: Subject[]; topics: Topic[] }>(
+        "/curriculum",
+        { signal }
+      )
+      return res.data
+    },
+  })
+
+  const challenges = challengesQuery.data ?? EMPTY_CHALLENGES
+  const mnemonics = mnemonicsQuery.data ?? EMPTY_MNEMONICS
+  const exams = examsQuery.data ?? EMPTY_EXAMS
+  const matches = battlesQuery.data ?? EMPTY_MATCHES
+  const subjects = curriculumQuery.data?.subjects ?? EMPTY_SUBJECTS
+  const topics = curriculumQuery.data?.topics ?? EMPTY_TOPICS
+  const selectedExamId = selectedExamIdState || exams[0]?.id || ""
+  const loading =
+    (challengesQuery.isPending && !challengesQuery.data) ||
+    (examsQuery.isPending && !examsQuery.data)
+
+  const reload = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.challenges.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.mnemonics.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.exams.all }),
+      queryClient.invalidateQueries({ queryKey: ["battles"] }),
+    ])
+  }
 
   const filteredBattleTopics = useMemo(() => {
     if (battleSubjectId === "ALL") return topics
@@ -250,7 +270,10 @@ export function ChallengesClient({
         setActiveBattle((prev) =>
           prev ? { ...prev, finished: true, recordedMatch: data.match } : null
         )
-        setMatches((prev) => [data.match, ...prev])
+        queryClient.setQueryData<BattleMatch[]>(["battles"], (prev) => [
+          data.match,
+          ...(prev ?? []),
+        ])
       } catch {
         setActiveBattle((prev) => (prev ? { ...prev, finished: true } : null))
       }

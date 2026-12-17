@@ -27,8 +27,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Generate Prisma 7 Client
-        run: npx prisma generate
+      - name: Validate schema & generate Prisma 7 Client
+        run: |
+          npm run db:validate
+          npm run db:generate
 
       - name: Run typecheck, lint & tests
         env:
@@ -37,6 +39,13 @@ jobs:
           npm run typecheck
           npm run lint
           npm test
+
+      - name: Apply Prisma migrations to production DB (when DATABASE_URL secret is configured)
+        if: ${{ secrets.DATABASE_URL != '' }}
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run db:deploy
 
       - name: Build Next.js standalone bundle
         env:
@@ -50,11 +59,16 @@ jobs:
           rm -rf deploy_bundle
           cp -r .next/standalone deploy_bundle
           rm -f deploy_bundle/.env deploy_bundle/.env.*
-          mkdir -p deploy_bundle/.next
+          mkdir -p deploy_bundle/.next deploy_bundle/prisma
           cp -r .next/static deploy_bundle/.next/static
+          cp prisma.config.ts deploy_bundle/prisma.config.ts
+          cp prisma/schema.prisma deploy_bundle/prisma/schema.prisma
+          cp -r prisma/migrations deploy_bundle/prisma/migrations
           if [ -d public ]; then
             cp -r public deploy_bundle/public
           fi
+          find deploy_bundle -name "*.map" -type f -delete
+          du -sh deploy_bundle
 
       - name: Deploy deploy_bundle/ to Hostinger via rsync + SSH
         env:

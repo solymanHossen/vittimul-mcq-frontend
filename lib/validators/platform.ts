@@ -43,6 +43,62 @@ export const submitReviewSchema = z.object({
   rating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
 })
 
+export const toggleBookmarkSchema = z.object({
+  questionId: z.string().regex(SAFE_ID),
+  isBookmarked: z.boolean().optional(),
+})
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
+
+export const createStudyDeckSchema = z.object({
+  name: z.string().trim().min(1, "Deck name is required").max(120),
+  description: z.string().trim().max(300).optional().default(""),
+  categoryId: z.string().regex(SAFE_ID).nullable().optional(),
+  accentColor: z.string().regex(HEX_COLOR).optional().default("#4736e6"),
+  iconKey: z.string().trim().min(1).max(40).optional().default("layers"),
+})
+
+export const updateStudyDeckSchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  description: z.string().trim().max(300).optional(),
+  categoryId: z.string().regex(SAFE_ID).nullable().optional(),
+  accentColor: z.string().regex(HEX_COLOR).optional(),
+  iconKey: z.string().trim().min(1).max(40).optional(),
+})
+
+export const addStudyDeckCardSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("MANUAL"),
+    front: z.string().trim().min(1, "Front prompt is required").max(2000),
+    back: z.string().trim().min(1, "Back answer is required").max(2000),
+    note: z.string().trim().max(2000).optional().default(""),
+  }),
+  z.object({
+    mode: z.literal("QUESTION"),
+    questionId: z.string().regex(SAFE_ID),
+    remove: z.boolean().optional().default(false),
+  }),
+  z.object({
+    mode: z.literal("IMPORT"),
+    subjectId: z.string().regex(SAFE_ID).optional(),
+    topicId: z.string().regex(SAFE_ID).optional(),
+    categoryId: z.string().trim().min(1).max(64).optional(),
+    onlyMistakes: z.boolean().optional().default(false),
+    onlyFavorites: z.boolean().optional().default(false),
+    limit: z.coerce.number().int().min(1).max(50).optional().default(20),
+  }),
+])
+
+export const updateStudyDeckCardSchema = z.object({
+  front: z.string().trim().min(1).max(2000).optional(),
+  back: z.string().trim().min(1).max(2000).optional(),
+  note: z.string().trim().max(2000).optional(),
+  targetDeckId: z.string().regex(SAFE_ID).optional(),
+  rating: z
+    .union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
+    .optional(),
+})
+
 export const createChallengeSchema = z.object({
   examId: z.string().regex(SAFE_ID),
   expiresInHours: z.number().int().min(1).max(168).default(48),

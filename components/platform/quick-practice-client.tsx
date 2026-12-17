@@ -1,40 +1,22 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
+import { queryKeys } from "@/lib/query-client"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useResettablePage } from "@/hooks/use-resettable-page"
+import type { PaginationMeta } from "@/lib/pagination"
+import { PaginationBar } from "@/components/ui/pagination-bar"
 import type { Exam, Subject, Topic, TopicMastery } from "@/types/domain"
 import { Button } from "@/components/ui/button"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
-import { PageHeader } from "@/components/ui/page-header"
 import { Input } from "@/components/ui/input"
-import { SearchInput } from "@/components/ui/search-input"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -76,6 +58,7 @@ interface CurriculumPayload {
   subjects: Subject[]
   topics: Topic[]
   topicMastery: TopicMastery[]
+  pagination?: PaginationMeta
 }
 
 interface TestModalTarget {
@@ -108,9 +91,9 @@ export function QuickPracticeClient({
   initialSearch?: string
 }) {
   const router = useRouter()
-  const [data, setData] = useState<CurriculumPayload | null>(null)
-  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState(initialSearch)
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  const [page, setPage] = useResettablePage(debouncedSearch)
   const [chapterSearch, setChapterSearch] = useState("")
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(
     null
@@ -125,23 +108,30 @@ export function QuickPracticeClient({
   const [quickLaunchingId, setQuickLaunchingId] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState("")
 
-  useEffect(() => {
-    let active = true
-    async function load() {
-      try {
-        const res = await api.get<CurriculumPayload>("/curriculum")
-        if (active) setData(res.data)
-      } catch {
-        if (active) setData(null)
-      } finally {
-        if (active) setLoading(false)
-      }
-    }
-    void load()
-    return () => {
-      active = false
-    }
-  }, [])
+  const curriculumQuery = useQuery({
+    queryKey: queryKeys.curriculum.list({
+      q: debouncedSearch,
+      page,
+      pageSize: 8,
+    }),
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: "8",
+      })
+      if (debouncedSearch) params.set("q", debouncedSearch)
+      const res = await api.get<CurriculumPayload>(
+        `/curriculum?${params.toString()}`,
+        { signal }
+      )
+      return res.data
+    },
+    placeholderData: keepPreviousData,
+  })
+
+  const data = curriculumQuery.data ?? null
+  const loading = curriculumQuery.isPending && !curriculumQuery.data
+  const fetching = curriculumQuery.isFetching
 
   const masteryByTopic = useMemo(() => {
     const map = new Map<string, number>()
@@ -154,34 +144,22 @@ export function QuickPracticeClient({
 
   const subjects = useMemo(() => {
     if (!data) return []
-    const q = search.trim().toLowerCase()
-    return data.subjects
-      .map((subject) => {
-        const topics = data.topics.filter((t) => t.subjectId === subject.id)
-        const topicIds = new Set(topics.map((t) => t.id))
-        const masteryItems = data.topicMastery.filter((m) =>
-          topicIds.has(m.topicId)
-        )
-        const avgMastery =
-          masteryItems.length > 0
-            ? Math.round(
-                masteryItems.reduce((s, m) => s + m.masteryScore, 0) /
-                  masteryItems.length
-              )
-            : 0
-        return { ...subject, topics, avgMastery }
-      })
-      .filter(
-        (s) =>
-          !q ||
-          s.name.toLowerCase().includes(q) ||
-          s.topics.some(
-            (t) =>
-              t.name.toLowerCase().includes(q) ||
-              t.description.toLowerCase().includes(q)
-          )
+    return data.subjects.map((subject) => {
+      const topics = data.topics.filter((t) => t.subjectId === subject.id)
+      const topicIds = new Set(topics.map((t) => t.id))
+      const masteryItems = data.topicMastery.filter((m) =>
+        topicIds.has(m.topicId)
       )
-  }, [data, search])
+      const avgMastery =
+        masteryItems.length > 0
+          ? Math.round(
+              masteryItems.reduce((s, m) => s + m.masteryScore, 0) /
+                masteryItems.length
+            )
+          : 0
+      return { ...subject, topics, avgMastery }
+    })
+  }, [data])
 
   const selectedSubject = useMemo(
     () => subjects.find((s) => s.id === selectedSubjectId) ?? null,
@@ -216,13 +194,19 @@ export function QuickPracticeClient({
 
   const handleInstantLaunch = async (
     key: string,
-    params: { subjectId?: string; maxQuestions: number; title: string }
+    params: {
+      subjectId?: string
+      topicId?: string
+      maxQuestions: number
+      title: string
+    }
   ) => {
     setQuickLaunchingId(key)
     try {
       const res = await api.post<{ exam: Exam }>("/exams", {
         mode: "CUSTOM_PRACTICE",
         subjectId: params.subjectId,
+        topicId: params.topicId,
         maxQuestions: params.maxQuestions,
         title: params.title,
       })
@@ -285,55 +269,67 @@ export function QuickPracticeClient({
   return (
     <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
       {selectedSubject ? (
-        <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
-          <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
-            <div className="flex flex-col gap-1.5">
-              <Breadcrumb>
-                <BreadcrumbList className="text-xs">
-                  <BreadcrumbItem>
-                    <Button
-                      type="button"
-                      variant="link"
-                      className="h-auto p-0 text-xs font-normal text-muted-foreground hover:text-foreground"
-                      onClick={() => {
-                        setSelectedSubjectId(null)
-                        setChapterSearch("")
-                      }}
-                    >
-                      Quick Practice
-                    </Button>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator />
-                  <BreadcrumbItem>
-                    <BreadcrumbPage className="font-medium">
-                      {selectedSubject.name}
-                    </BreadcrumbPage>
-                  </BreadcrumbItem>
-                </BreadcrumbList>
-              </Breadcrumb>
-              <PageHeader title={selectedSubject.name} />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <SearchInput
-                value={chapterSearch}
-                onChange={(e) => setChapterSearch(e.target.value)}
-                placeholder="Search chapters..."
-                aria-label="Search chapters"
-                containerClassName="w-full xl:w-72"
-              />
-
+        <div className="flex min-w-0 flex-col gap-6">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+            <div className="flex min-w-0 items-center gap-3.5">
               <Button
                 type="button"
-                variant="outline"
-                className="h-11 rounded-full bg-card px-5"
+                variant="ghost"
+                size="icon"
+                aria-label="Back to subjects"
+                className="size-10 shrink-0 rounded-full bg-card shadow-sm transition-all hover:-translate-x-0.5 hover:bg-card hover:shadow-md"
                 onClick={() => {
                   setSelectedSubjectId(null)
                   setChapterSearch("")
                 }}
               >
-                <ArrowLeft data-icon="inline-start" />
-                Back to Subjects
+                <ArrowLeft className="size-4.5" strokeWidth={1.9} />
+              </Button>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                  {selectedSubject.name}
+                </h1>
+                <span className="inline-flex h-7 shrink-0 items-center rounded-full bg-card px-2.5 text-xs font-semibold text-muted-foreground shadow-xs tabular-nums">
+                  {filteredChapters.length}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={chapterSearch}
+                  onChange={(e) => setChapterSearch(e.target.value)}
+                  placeholder="Search chapters..."
+                  aria-label="Search chapters"
+                  className="h-11 rounded-full border-0 bg-card pr-10 pl-11 shadow-sm transition-shadow focus-visible:shadow-md"
+                />
+                {chapterSearch && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setChapterSearch("")}
+                    className="absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-11 rounded-full bg-card px-5 text-sm font-medium shadow-sm hover:bg-secondary"
+                onClick={() =>
+                  openModal({
+                    title: `${selectedSubject.name} — All Chapters`,
+                    subjectId: selectedSubject.id,
+                  })
+                }
+              >
+                All Chapters Test
+                <ChevronRight data-icon="inline-end" />
               </Button>
             </div>
           </div>
@@ -342,7 +338,7 @@ export function QuickPracticeClient({
             <EmptyState
               icon={<Layers className="size-5" />}
               title="No matching chapters"
-              description="Try clearing your search filter."
+              description="Try another keyword."
               action={
                 <Button
                   variant="outline"
@@ -355,42 +351,61 @@ export function QuickPracticeClient({
             />
           ) : (
             <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 2xl:grid-cols-3">
-              {filteredChapters.map((topic) => {
+              {filteredChapters.map((topic, idx) => {
                 const mastery = masteryByTopic.get(topic.id) ?? 0
+                const quickTopicKey = `topic_${topic.id}`
                 return (
-                  <Card
+                  <div
                     key={topic.id}
-                    className="group flex flex-col justify-between rounded-3xl border-border/50 transition-colors hover:border-primary/30"
+                    className="group flex flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.1] hover:shadow-lg sm:p-7"
                   >
-                    <CardHeader className="flex flex-col gap-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors group-hover:bg-accent group-hover:text-accent-foreground">
-                          <Layers className="size-5" />
+                    <div className="flex flex-col gap-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-sm font-semibold text-primary tabular-nums transition-transform duration-300 group-hover:scale-105">
+                          {String(topic.order || idx + 1).padStart(2, "0")}
                         </span>
-                        <Badge
-                          variant="secondary"
-                          className="rounded-full font-mono text-xs"
-                        >
-                          {mastery}% Mastered
-                        </Badge>
+                        <span className="rounded-full bg-secondary/80 px-3 py-1 text-sm font-semibold text-primary tabular-nums">
+                          {mastery}%
+                        </span>
                       </div>
-                      <div className="flex flex-col gap-1">
-                        <CardTitle className="text-lg">{topic.name}</CardTitle>
-                        <CardDescription className="line-clamp-2 text-sm leading-relaxed">
-                          {topic.description}
-                        </CardDescription>
+                      <div className="flex flex-col gap-1.5">
+                        <h2 className="text-xl leading-snug font-semibold tracking-tight text-foreground">
+                          {topic.name}
+                        </h2>
+                        {topic.description && (
+                          <p className="study-copy line-clamp-2 text-[15px] text-foreground/75">
+                            {topic.description}
+                          </p>
+                        )}
                       </div>
-                    </CardHeader>
-                    <CardContent>
                       <Progress
                         value={mastery}
                         label={`${topic.name} mastery`}
                       />
-                    </CardContent>
-                    <CardFooter className="grid grid-cols-2 gap-2.5">
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
                       <Button
                         type="button"
-                        className="h-10 rounded-full text-xs font-medium"
+                        disabled={quickLaunchingId !== null}
+                        className="h-11 rounded-full text-sm font-medium shadow-xs"
+                        onClick={() =>
+                          void handleInstantLaunch(quickTopicKey, {
+                            subjectId: selectedSubject.id,
+                            topicId: topic.id,
+                            maxQuestions: 10,
+                            title: `${topic.name} — Quick Practice`,
+                          })
+                        }
+                      >
+                        <Zap data-icon="inline-start" />
+                        {quickLaunchingId === quickTopicKey
+                          ? "Starting..."
+                          : "Start Practice"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="h-11 rounded-full text-sm font-medium"
                         onClick={() =>
                           openModal({
                             title: topic.name,
@@ -399,23 +414,10 @@ export function QuickPracticeClient({
                           })
                         }
                       >
-                        Create Test
+                        Customize
                       </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-10 rounded-full text-xs font-medium"
-                        onClick={() =>
-                          openModal({
-                            title: `${selectedSubject.name} — All Topics`,
-                            subjectId: selectedSubject.id,
-                          })
-                        }
-                      >
-                        All Topics
-                      </Button>
-                    </CardFooter>
-                  </Card>
+                    </div>
+                  </div>
                 )
               })}
             </div>
@@ -423,38 +425,38 @@ export function QuickPracticeClient({
         </div>
       ) : (
         <>
-          <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
-            <PageHeader title="Quick Practice" />
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              Quick Practice
+            </h1>
 
-            <InputGroup className="h-11 w-full rounded-xl border-border/80 bg-secondary/35 xl:w-80">
-              <InputGroupAddon>
-                <Search aria-hidden="true" />
-              </InputGroupAddon>
-              <InputGroupInput
+            <div className="relative w-full sm:w-80">
+              <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Find a subject or chapter..."
                 aria-label="Find a subject"
+                className="h-11 rounded-full border-0 bg-card pr-10 pl-11 shadow-sm transition-shadow focus-visible:shadow-md"
               />
               {search && (
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    size="icon-sm"
-                    aria-label="Clear search"
-                    onClick={() => setSearch("")}
-                  >
-                    <X />
-                  </InputGroupButton>
-                </InputGroupAddon>
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearch("")}
+                  className="absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
               )}
-            </InputGroup>
+            </div>
           </div>
 
           <section
             aria-label="Start a practice test"
             className="flex flex-wrap items-center justify-between gap-4"
           >
-            <div className="flex items-center gap-1 rounded-full border border-border bg-secondary/50 p-1">
+            <div className="flex items-center gap-1 rounded-full bg-card p-1.5 shadow-sm">
               {[5, 15, 25].map((count) => {
                 const key = `preset_${count}`
                 return (
@@ -470,9 +472,9 @@ export function QuickPracticeClient({
                         title: `Rapid ${count}-Question Sprint`,
                       })
                     }
-                    className="h-9 rounded-full px-3.5 text-xs font-medium hover:bg-card"
+                    className="h-9 rounded-full px-4 text-sm font-medium text-foreground hover:bg-primary/12 hover:text-primary"
                   >
-                    <Zap data-icon="inline-start" />
+                    <Zap data-icon="inline-start" className="text-primary" />
                     {quickLaunchingId === key ? "..." : `${count} Qs`}
                   </Button>
                 )
@@ -482,7 +484,7 @@ export function QuickPracticeClient({
             <Button
               type="button"
               size="lg"
-              className="h-11 rounded-full px-6 font-medium"
+              className="h-11 rounded-full px-6 text-[15px] font-medium shadow-sm"
               onClick={() =>
                 openModal({
                   title: "Customized Mock Test",
@@ -495,20 +497,11 @@ export function QuickPracticeClient({
             </Button>
           </section>
 
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium tracking-tight text-foreground">
-              Subjects
-            </h2>
-            <span className="text-xs text-muted-foreground">
-              {subjects.length} {subjects.length === 1 ? "subject" : "subjects"}
-            </span>
-          </div>
-
           {subjects.length === 0 ? (
             <EmptyState
               icon={<Search className="size-5" />}
               title="No matching subjects found"
-              description="Try searching with a different keyword or clear the filter."
+              description="Try another keyword."
               action={
                 <Button
                   variant="outline"
@@ -530,105 +523,124 @@ export function QuickPracticeClient({
                 const quickKey = `sub_${subject.id}`
 
                 return (
-                  <Card
+                  <div
                     key={subject.id}
-                    className="group flex flex-col justify-between rounded-3xl border-border/50 transition-colors hover:border-primary/30"
+                    onClick={() => setSelectedSubjectId(subject.id)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        setSelectedSubjectId(subject.id)
+                      }
+                    }}
+                    className="group flex cursor-pointer flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 text-left shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.1] hover:shadow-lg active:scale-[0.98]"
                   >
-                    <CardHeader className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-4">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="flex size-11 items-center justify-center rounded-2xl bg-secondary text-foreground transition-colors duration-200 group-hover:bg-accent group-hover:text-accent-foreground">
-                          <Icon className="size-5" />
+                        <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:bg-primary group-hover:text-primary-foreground">
+                          <Icon className="size-5.5" strokeWidth={1.85} />
                         </span>
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
                           title={`Instant practice in ${subject.name}`}
                           disabled={quickLaunchingId !== null}
-                          onClick={() =>
+                          onClick={(e) => {
+                            e.stopPropagation()
                             void handleInstantLaunch(quickKey, {
                               subjectId: subject.id,
                               maxQuestions: 10,
                               title: `${subject.name} — Quick Drill`,
                             })
-                          }
-                          className="h-8 rounded-full px-3 text-xs font-medium"
+                          }}
+                          className="h-8 rounded-full bg-secondary/80 px-3.5 text-xs font-semibold text-foreground hover:bg-primary hover:text-primary-foreground"
                         >
                           <Zap data-icon="inline-start" />
                           {quickLaunchingId === quickKey ? "..." : "Quick"}
                         </Button>
                       </div>
 
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => setSelectedSubjectId(subject.id)}
-                        className="h-auto w-full flex-col items-start gap-1 rounded-xl p-0 text-left whitespace-normal hover:bg-transparent"
-                      >
-                        <CardTitle className="text-lg">
+                      <div className="flex flex-col gap-1">
+                        <h2 className="text-xl leading-snug font-semibold tracking-tight text-foreground">
                           {subject.name}
-                        </CardTitle>
-                        <CardDescription className="text-sm font-normal">
+                        </h2>
+                        <p className="text-[15px] text-muted-foreground">
                           {chapterLabel}
-                        </CardDescription>
-                      </Button>
-                    </CardHeader>
+                        </p>
+                      </div>
+                    </div>
 
-                    <CardFooter className="flex-col items-stretch gap-2.5">
+                    <div className="flex flex-col gap-2.5">
                       <Progress
                         value={subject.avgMastery}
                         label={`${subject.name} completion`}
                       />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => setSelectedSubjectId(subject.id)}
-                        className="h-auto w-full justify-between rounded-lg px-0 py-0.5 text-xs hover:bg-transparent"
-                      >
-                        <span className="font-medium text-muted-foreground">
-                          {subject.avgMastery}% Completed
+                      <div className="flex items-center justify-between text-sm font-semibold tabular-nums">
+                        <span
+                          className={
+                            subject.avgMastery > 0
+                              ? "text-primary"
+                              : "text-muted-foreground"
+                          }
+                        >
+                          {subject.avgMastery}%
                         </span>
-                        <span className="inline-flex items-center gap-1 font-medium text-foreground transition-transform group-hover:translate-x-0.5">
-                          Chapters
-                          <ArrowRight className="size-3.5" />
-                        </span>
-                      </Button>
-                    </CardFooter>
-                  </Card>
+                        <ArrowRight
+                          className="size-4.5 text-muted-foreground/70 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-1 group-hover:text-primary"
+                          strokeWidth={1.9}
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 )
               })}
             </div>
           )}
+          <PaginationBar
+            pagination={data?.pagination}
+            onPageChange={setPage}
+            loading={fetching}
+          />
         </>
       )}
 
-      {/* Official shadcn Dialog + Select for Create Test */}
+      {/* Create Test Dialog */}
       <Dialog
         open={Boolean(modalTarget)}
         onOpenChange={(open) => {
           if (!open) setModalTarget(null)
         }}
       >
-        <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto rounded-3xl sm:max-w-md">
-          <DialogHeader>
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-                <Target className="size-5" />
+        <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto rounded-3xl border-0 bg-card p-6 shadow-xl sm:max-w-md sm:p-7">
+          <DialogHeader className="pb-1">
+            <div className="flex items-center gap-3.5">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+                <Target className="size-5.5" strokeWidth={1.85} />
               </span>
-              <div className="flex flex-col gap-0.5 text-left">
-                <DialogTitle>Create Test</DialogTitle>
-                <DialogDescription className="text-sm">
+              <div className="flex min-w-0 flex-col gap-0.5 text-left">
+                <DialogTitle className="text-xl font-semibold tracking-tight">
+                  Create Test
+                </DialogTitle>
+                <DialogDescription className="truncate text-sm text-muted-foreground">
                   {modalTarget?.title}
                 </DialogDescription>
               </div>
             </div>
           </DialogHeader>
 
-          <FieldGroup className="py-2">
+          <FieldGroup className="gap-4 py-1">
             {modalTarget?.showSelectors && data && (
               <>
                 <Field>
-                  <FieldLabel htmlFor="practice-subject">Subject</FieldLabel>
+                  <FieldLabel
+                    htmlFor="practice-subject"
+                    className="text-sm font-medium text-foreground"
+                  >
+                    Subject
+                  </FieldLabel>
                   <Select
                     value={modalSubjectId}
                     onValueChange={(v) => {
@@ -638,11 +650,11 @@ export function QuickPracticeClient({
                   >
                     <SelectTrigger
                       id="practice-subject"
-                      className="h-11 w-full rounded-2xl"
+                      className="h-11 w-full rounded-2xl border-0 bg-secondary/65 px-4 text-[15px] font-medium shadow-none focus:ring-2 focus:ring-primary/30"
                     >
                       <SelectValue placeholder="All Subjects" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="rounded-2xl border-0 shadow-xl">
                       <SelectGroup>
                         <SelectItem value="ALL">All Subjects</SelectItem>
                         {data.subjects.map((s) => (
@@ -657,18 +669,23 @@ export function QuickPracticeClient({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="practice-chapter">Chapter</FieldLabel>
+                    <FieldLabel
+                      htmlFor="practice-chapter"
+                      className="text-sm font-medium text-foreground"
+                    >
+                      Chapter
+                    </FieldLabel>
                     <Select
                       value={modalTopicId}
                       onValueChange={setModalTopicId}
                     >
                       <SelectTrigger
                         id="practice-chapter"
-                        className="h-11 w-full rounded-2xl"
+                        className="h-11 w-full rounded-2xl border-0 bg-secondary/65 px-4 text-[15px] font-medium shadow-none focus:ring-2 focus:ring-primary/30"
                       >
                         <SelectValue placeholder="All Chapters" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="rounded-2xl border-0 shadow-xl">
                         <SelectGroup>
                           <SelectItem value="ALL">All Chapters</SelectItem>
                           {modalTopics.map((t) => (
@@ -682,7 +699,10 @@ export function QuickPracticeClient({
                   </Field>
 
                   <Field>
-                    <FieldLabel htmlFor="practice-difficulty">
+                    <FieldLabel
+                      htmlFor="practice-difficulty"
+                      className="text-sm font-medium text-foreground"
+                    >
                       Difficulty
                     </FieldLabel>
                     <Select
@@ -691,17 +711,17 @@ export function QuickPracticeClient({
                     >
                       <SelectTrigger
                         id="practice-difficulty"
-                        className="h-11 w-full rounded-2xl"
+                        className="h-11 w-full rounded-2xl border-0 bg-secondary/65 px-4 text-[15px] font-medium shadow-none focus:ring-2 focus:ring-primary/30"
                       >
                         <SelectValue placeholder="Mixed" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="rounded-2xl border-0 shadow-xl">
                         <SelectGroup>
                           <SelectItem value="ALL">Mixed</SelectItem>
-                          <SelectItem value="1">Easy (1)</SelectItem>
-                          <SelectItem value="2">Standard (2)</SelectItem>
-                          <SelectItem value="3">Medium (3)</SelectItem>
-                          <SelectItem value="4">Hard (4)</SelectItem>
+                          <SelectItem value="1">Easy</SelectItem>
+                          <SelectItem value="2">Standard</SelectItem>
+                          <SelectItem value="3">Medium</SelectItem>
+                          <SelectItem value="4">Hard</SelectItem>
                         </SelectGroup>
                       </SelectContent>
                     </Select>
@@ -710,16 +730,16 @@ export function QuickPracticeClient({
               </>
             )}
 
-            <Field>
+            <Field className="gap-2.5">
               <div className="flex items-center justify-between">
                 <FieldLabel
                   htmlFor="question-count"
-                  className="text-sm font-medium text-muted-foreground"
+                  className="text-sm font-medium text-foreground"
                 >
-                  Question Count
+                  Questions
                 </FieldLabel>
-                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                  <Clock className="size-3.5" />~{estimatedMinutes} mins
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary tabular-nums">
+                  <Clock className="size-3.5" />~{estimatedMinutes} min
                 </span>
               </div>
 
@@ -729,60 +749,54 @@ export function QuickPracticeClient({
                 onValueChange={(value) => {
                   if (value) setQuestionCount(Number(value))
                 }}
-                variant="outline"
+                spacing={2}
                 aria-label="Question count presets"
-                className="w-full"
+                className="grid w-full grid-cols-5 gap-2"
               >
                 {QUESTION_PRESETS.map((preset) => (
                   <ToggleGroupItem
                     key={preset}
                     value={String(preset)}
-                    className="min-w-0 flex-1 px-2"
+                    className="h-10 min-w-0 rounded-2xl border-0 bg-secondary/65 text-sm font-semibold text-foreground tabular-nums transition-all hover:bg-secondary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-sm"
                   >
                     {preset}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
 
-              <Input
-                id="question-count"
-                type="number"
-                min={1}
-                max={100}
-                value={questionCount}
-                onChange={(e) => setQuestionCount(Number(e.target.value))}
-                className="h-11 rounded-2xl text-base font-medium"
-              />
-              <p className="text-sm font-medium text-muted-foreground">
-                1–100 questions · −0.50 per wrong answer
-              </p>
+              <div className="flex items-center gap-3">
+                <Input
+                  id="question-count"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={questionCount}
+                  onChange={(e) => setQuestionCount(Number(e.target.value))}
+                  className="h-11 rounded-2xl border-0 bg-secondary/65 px-4 text-base font-semibold tabular-nums shadow-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                />
+                <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                  −0.50 negative
+                </span>
+              </div>
             </Field>
 
             {errorMsg && (
-              <p className="text-xs text-destructive" role="alert">
+              <p className="text-sm font-medium text-destructive" role="alert">
                 {errorMsg}
               </p>
             )}
           </FieldGroup>
 
-          <DialogFooter className="flex-col gap-2 sm:flex-col">
+          <DialogFooter className="pt-2">
             <Button
               type="button"
               size="lg"
-              className="h-11 w-full rounded-full font-medium"
+              className="h-12 w-full rounded-full text-base font-semibold shadow-sm transition-transform duration-200 active:scale-[0.98]"
               disabled={creating}
               onClick={() => void handleStartPractice()}
             >
-              {creating ? "Starting Practice..." : "Start Practice"}
+              {creating ? "Starting..." : "Start Practice"}
               {!creating && <ArrowRight data-icon="inline-end" />}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="w-full rounded-full"
-              onClick={() => setModalTarget(null)}
-            >
-              Cancel
             </Button>
           </DialogFooter>
         </DialogContent>
