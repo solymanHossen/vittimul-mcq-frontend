@@ -80,10 +80,10 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
     <header
       lang={locale}
       className={cn(
-        "sticky top-0 z-50 h-18 w-full transition-[background-color,border-color,box-shadow] duration-200 ease-out xl:h-20",
+        "sticky top-0 z-50 h-20 w-full transition-[background-color,border-color,box-shadow] duration-200 ease-out xl:h-20",
         scrolled
           ? "border-b border-border/80 bg-background/92 shadow-xs backdrop-blur-md"
-          : "border-b border-transparent bg-transparent"
+          : "border-b border-border/60 bg-background/95 backdrop-blur-md"
       )}
     >
       <a
@@ -104,7 +104,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
 
         <nav
           aria-label={isBn ? "প্রধান নেভিগেশন" : "Primary"}
-          className="hidden items-center gap-1 rounded-full border border-border/80 bg-card/90 p-1 shadow-xs backdrop-blur-sm lg:flex xl:gap-1.5"
+          className="hidden items-center gap-1 lg:flex xl:gap-2"
         >
           {NAV_LINKS.map((link) => {
             const active = isLinkActive(link)
@@ -114,10 +114,10 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                 href={link.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "rounded-full text-sm whitespace-nowrap transition-colors duration-200 ease-out xl:text-[15px]",
+                  "relative inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors duration-200 ease-out",
                   active
-                    ? "bg-foreground px-4.5 py-1.5 font-semibold text-background shadow-2xs"
-                    : "px-3.5 py-1.5 font-medium text-foreground/80 hover:bg-secondary hover:text-foreground"
+                    ? "bg-accent text-accent-foreground"
+                    : "text-foreground/70 hover:bg-accent/60 hover:text-foreground"
                 )}
               >
                 {isBn ? BN_NAV_LABELS[link.label] : link.label}
@@ -131,7 +131,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
             href="/question-bank"
             aria-label={isBn ? "প্রশ্ন খুঁজুন" : "Search questions"}
             title={isBn ? "প্রশ্ন খুঁজুন" : "Search questions"}
-            className="hidden size-10 items-center justify-center rounded-full bg-card text-foreground/80 shadow-xs ring-1 ring-border/60 transition-[color,box-shadow] duration-200 ease-out hover:text-primary hover:shadow-sm sm:inline-flex"
+            className="hidden size-11 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-accent hover:text-primary xl:inline-flex"
           >
             <Search className="size-4" strokeWidth={2} aria-hidden="true" />
           </Link>
@@ -139,7 +139,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
           <ThemeToggle
             title={isBn ? "থিম পরিবর্তন" : "Toggle theme"}
             ariaLabel={isBn ? "থিম পরিবর্তন" : "Toggle theme"}
-            className="size-10 rounded-full bg-card text-foreground/80 shadow-xs ring-1 ring-border/60 transition-[color,box-shadow] duration-200 ease-out hover:bg-card hover:text-primary hover:shadow-sm"
+            className="size-11 rounded-full text-foreground/75 transition-colors hover:bg-accent hover:text-primary"
           />
 
           <div className="hidden items-center gap-2 lg:flex">
@@ -148,10 +148,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                 <Button
                   asChild
                   size="sm"
-                  className={cn(
-                    PRIMARY_PILL_CLASS,
-                    "h-9.5 px-4.5 text-sm xl:h-10 xl:px-5"
-                  )}
+                  className={cn(PRIMARY_PILL_CLASS, "h-11 px-5 text-sm")}
                 >
                   <Link href={workspaceHref}>
                     <LayoutDashboard
@@ -172,20 +169,17 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                   asChild
                   variant="ghost"
                   size="sm"
-                  className="h-9.5 rounded-full bg-card px-4.5 text-sm font-medium text-foreground shadow-xs ring-1 ring-border/60 transition-[background-color,box-shadow] duration-200 ease-out hover:bg-secondary/80 xl:h-10 xl:px-5"
+                  className="h-11 rounded-full px-4 text-sm font-bold text-foreground transition-colors hover:bg-accent"
                 >
                   <Link href="/login">{isBn ? "লগ ইন" : "Log In"}</Link>
                 </Button>
                 <Button
                   asChild
                   size="sm"
-                  className={cn(
-                    PRIMARY_PILL_CLASS,
-                    "h-9.5 px-4.5 text-sm xl:h-10 xl:px-5"
-                  )}
+                  className={cn(PRIMARY_PILL_CLASS, "h-11 px-5 text-sm")}
                 >
                   <Link href="/register">
-                    {isBn ? "ফ্রি অ্যাকাউন্ট তৈরি করুন" : "Create Free Account"}
+                    {isBn ? "শুরু করুন" : "Get Started"}
                     <ArrowRight
                       className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
                       data-icon="inline-end"
@@ -290,7 +284,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                         href="/register"
                         onClick={() => setMobileOpen(false)}
                       >
-                        {isBn ? "ফ্রি অ্যাকাউন্ট তৈরি করুন" : "Create Free Account"}
+                        {isBn ? "শুরু করুন" : "Get Started"}
                         <ArrowRight className="size-4" data-icon="inline-end" />
                       </Link>
                     </Button>
