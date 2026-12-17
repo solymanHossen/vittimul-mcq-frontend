@@ -4,6 +4,7 @@ import Link from "next/link"
 import {
   ArrowRight,
   Check,
+  ChevronRight,
   CirclePlay,
   ClipboardCheck,
   GraduationCap,
@@ -70,8 +71,10 @@ const FEATURE_CARDS = [
     line2: "Courses",
     subtitle: "Learn at your pace",
     href: "/study-materials",
+    iconTone:
+      "bg-accent/70 text-primary group-hover:bg-primary group-hover:text-primary-foreground dark:bg-primary/15",
     renderIcon: () => (
-      <GraduationCap className="size-7" strokeWidth={1.85} aria-hidden="true" />
+      <GraduationCap className="size-6.5" strokeWidth={1.85} aria-hidden="true" />
     ),
   },
   {
@@ -80,9 +83,11 @@ const FEATURE_CARDS = [
     line2: "Exams",
     subtitle: "Practice to succeed",
     href: "/exams",
+    iconTone:
+      "bg-violet-50 text-violet-600 group-hover:bg-violet-600 group-hover:text-white dark:bg-violet-500/15 dark:text-violet-400",
     renderIcon: () => (
       <ClipboardCheck
-        className="size-7"
+        className="size-6.5"
         strokeWidth={1.85}
         aria-hidden="true"
       />
@@ -94,8 +99,10 @@ const FEATURE_CARDS = [
     line2: "Review",
     subtitle: "Remember for longer",
     href: "/practice",
+    iconTone:
+      "bg-success-subtle/80 text-success group-hover:bg-success group-hover:text-success-subtle dark:bg-emerald-500/15 dark:text-emerald-400",
     renderIcon: () => (
-      <Layers className="size-7" strokeWidth={1.85} aria-hidden="true" />
+      <Layers className="size-6.5" strokeWidth={1.85} aria-hidden="true" />
     ),
   },
   {
@@ -104,7 +111,9 @@ const FEATURE_CARDS = [
     line2: "Recognition",
     subtitle: "Build speaking skills",
     href: "/ai-tutor",
-    renderIcon: () => <SpeechMicIcon className="size-7" />,
+    iconTone:
+      "bg-warning-subtle/85 text-warning group-hover:bg-amber-600 group-hover:text-white dark:bg-amber-500/15 dark:text-amber-400",
+    renderIcon: () => <SpeechMicIcon className="size-6.5" />,
   },
 ] as const
 
@@ -135,7 +144,11 @@ export function LandingHero() {
         </defs>
       </svg>
 
-      {/* Restrained top-right atmospheric glow */}
+      {/* Subtle architectural dot-grid & top-right atmospheric glow */}
+      <div
+        aria-hidden="true"
+        className="hero-dot-grid pointer-events-none absolute inset-x-0 top-0 -z-10 h-[36rem] opacity-70 dark:opacity-45"
+      />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-24 -right-24 -z-10 h-[34rem] w-[42rem] rounded-full bg-radial from-accent/65 via-accent/25 to-transparent blur-2xl dark:from-primary/14 dark:via-primary/4"
@@ -287,9 +300,9 @@ export function LandingHero() {
                     y2="30"
                     gradientUnits="userSpaceOnUse"
                   >
-                    <stop stopColor="#f0f7ff" />
-                    <stop offset="0.52" stopColor="#d4e7ff" />
-                    <stop offset="1" stopColor="#b4d5fe" />
+                    <stop stopColor="var(--background)" stopOpacity="0.9" />
+                    <stop offset="0.52" stopColor="var(--accent)" stopOpacity="0.85" />
+                    <stop offset="1" stopColor="var(--primary)" stopOpacity="0.32" />
                   </linearGradient>
                   <linearGradient
                     id="hero-inner-crescent"
@@ -299,9 +312,9 @@ export function LandingHero() {
                     y2="82"
                     gradientUnits="userSpaceOnUse"
                   >
-                    <stop stopColor="#94ccff" />
-                    <stop offset="0.5" stopColor="#63abff" />
-                    <stop offset="1" stopColor="#3e8ff7" />
+                    <stop stopColor="var(--accent)" stopOpacity="0.9" />
+                    <stop offset="0.5" stopColor="var(--primary)" stopOpacity="0.48" />
+                    <stop offset="1" stopColor="var(--primary)" stopOpacity="0.72" />
                   </linearGradient>
                   <linearGradient
                     id="hero-br-crescent"
@@ -311,26 +324,23 @@ export function LandingHero() {
                     y2="365"
                     gradientUnits="userSpaceOnUse"
                   >
-                    <stop stopColor="#b8ddff" />
-                    <stop offset="0.5" stopColor="#82beff" />
-                    <stop offset="1" stopColor="#529df9" />
+                    <stop stopColor="var(--accent)" stopOpacity="0.85" />
+                    <stop offset="0.5" stopColor="var(--primary)" stopOpacity="0.4" />
+                    <stop offset="1" stopColor="var(--primary)" stopOpacity="0.68" />
                   </linearGradient>
                 </defs>
 
                 <path
                   d="M 10,344 C -10,144 90,12 290,19 C 340,19 350,50 280,100 C 140,194 50,281 10,344 Z"
                   fill="url(#hero-outer-lobe)"
-                  className="dark:opacity-25"
                 />
                 <path
                   d="M 8,356 C 12,240 82,135 198,82 C 232,68 242,88 208,128 C 125,205 46,286 8,356 Z"
                   fill="url(#hero-inner-crescent)"
-                  className="dark:opacity-45"
                 />
                 <path
                   d="M 970,350 C 986,472 912,568 796,608 C 756,620 718,616 742,588 C 845,546 930,462 970,350 Z"
                   fill="url(#hero-br-crescent)"
-                  className="dark:opacity-45"
                 />
               </svg>
 
@@ -350,37 +360,69 @@ export function LandingHero() {
                   />
                 </div>
               </div>
+
+              {/* Clean non-intrusive status badges anchored at frame edges */}
+              <div className="pointer-events-none absolute top-3 right-2 hidden items-center gap-2 rounded-full bg-card/95 px-3.5 py-2 text-xs font-semibold text-foreground shadow-md ring-1 ring-border/60 backdrop-blur-md sm:inline-flex">
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-full bg-emerald-500"
+                />
+                <span>Live Model Tests</span>
+              </div>
+
+              <div className="pointer-events-none absolute bottom-2 left-2 hidden items-center gap-2.5 rounded-2xl bg-card/95 px-3.5 py-2.5 shadow-md ring-1 ring-border/60 backdrop-blur-md sm:flex">
+                <span className="flex size-8 items-center justify-center rounded-xl bg-accent/80 text-primary dark:bg-primary/15">
+                  <Layers className="size-4" aria-hidden="true" />
+                </span>
+                <div className="leading-tight">
+                  <p className="text-xs font-semibold text-foreground">
+                    FSRS Spaced Review
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">
+                    Instant explanations
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Bottom 4 crisp feature cards */}
+        {/* Bottom 4 crisp Bento feature cards */}
         <div className="mt-10 grid grid-cols-1 gap-4 sm:mt-12 sm:grid-cols-2 sm:gap-5 lg:mt-10 lg:grid-cols-4 xl:mt-14">
           {FEATURE_CARDS.map(
-            ({ key, line1, line2, subtitle, href, renderIcon }) => (
+            ({ key, line1, line2, subtitle, href, iconTone, renderIcon }) => (
               <Link
                 key={key}
                 href={href}
-                className="group flex items-center gap-4 rounded-3xl bg-card p-5 shadow-sm ring-1 ring-border/50 transition-[transform,box-shadow,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-card hover:shadow-md active:translate-y-0 xl:p-5.5"
+                className="group flex items-center gap-3.5 rounded-3xl bg-card p-5 shadow-sm ring-1 ring-border/50 transition-[transform,box-shadow,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-card hover:shadow-md hover:ring-primary/30 active:translate-y-0 xl:p-5.5"
               >
-                <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-accent/65 text-primary transition-colors duration-200 ease-out group-hover:bg-primary group-hover:text-primary-foreground dark:bg-primary/15">
+                <span
+                  className={cn(
+                    "flex size-13 shrink-0 items-center justify-center rounded-2xl transition-colors duration-200 ease-out xl:size-14",
+                    iconTone
+                  )}
+                >
                   {renderIcon()}
                 </span>
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span
                     className={cn(
                       heroDisplay.className,
-                      "block text-[18px] leading-[1.2] font-semibold text-foreground transition-colors duration-200 ease-out group-hover:text-primary xl:text-[19px]"
+                      "block text-[17.5px] leading-[1.2] font-semibold text-foreground transition-colors duration-200 ease-out group-hover:text-primary xl:text-[18.5px]"
                     )}
                   >
                     {line1}
                     <br />
                     {line2}
                   </span>
-                  <span className="mt-1.5 block text-[13px] leading-snug text-pretty text-muted-foreground">
+                  <span className="mt-1 block text-[13px] leading-snug text-pretty text-muted-foreground">
                     {subtitle}
                   </span>
                 </span>
+                <ChevronRight
+                  className="size-4 shrink-0 text-muted-foreground/60 transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transform-none"
+                  aria-hidden="true"
+                />
               </Link>
             )
           )}

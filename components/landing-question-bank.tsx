@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowRight, ChevronRight } from "lucide-react"
+import { ArrowRight, CheckCircle2, ChevronRight } from "lucide-react"
 
 function EyebrowDocIcon({ className }: { className?: string }) {
   return (
@@ -132,56 +132,11 @@ function BankLedgerIcon({ className }: { className?: string }) {
   )
 }
 
-function DecorativeNotesArtwork({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 180 96"
-      fill="none"
-      className={className}
-      aria-hidden="true"
-    >
-      {/* Minimal soft-blue lined notepad */}
-      <rect
-        x="4"
-        y="12"
-        width="64"
-        height="76"
-        rx="6"
-        stroke="currentColor"
-        strokeWidth="4.2"
-      />
-      <path
-        d="M16 30H56M16 44H56M16 58H56M16 72H44"
-        stroke="currentColor"
-        strokeWidth="4.2"
-        strokeLinecap="round"
-      />
-      {/* Minimal angled soft-blue pencil */}
-      <g transform="rotate(42 134 46)">
-        <rect
-          x="122"
-          y="10"
-          width="24"
-          height="54"
-          rx="4"
-          stroke="currentColor"
-          strokeWidth="4.2"
-        />
-        <path
-          d="M122 22H146M134 22V64"
-          stroke="currentColor"
-          strokeWidth="3.6"
-        />
-        <path
-          d="M122 64L134 82L146 64"
-          stroke="currentColor"
-          strokeWidth="4.2"
-          strokeLinejoin="round"
-        />
-      </g>
-    </svg>
-  )
-}
+const BANK_HIGHLIGHTS = [
+  "ব্যাখ্যাসহ সমাধান",
+  "বিগত সালের প্রশ্ন",
+  "অধ্যায়ভিত্তিক ফিল্টার",
+] as const
 
 const QUESTION_BANKS = [
   {
@@ -251,21 +206,44 @@ export function LandingQuestionBank() {
           </Link>
         </div>
 
-        {/* Subtle minimalist notepad & pencil watermark balancing the left column */}
-        <DecorativeNotesArtwork className="pointer-events-none mt-9 hidden w-40 text-primary/20 lg:block xl:mt-11 xl:w-44" />
+        {/* Clean functional value-prop chips replacing decorative illustration */}
+        <ul className="mt-7 flex flex-wrap gap-2.5">
+          {BANK_HIGHLIGHTS.map((item) => (
+            <li
+              key={item}
+              className="inline-flex items-center gap-2 rounded-full bg-card px-3.5 py-2 text-[13px] font-medium text-foreground/90 shadow-2xs ring-1 ring-border/60"
+            >
+              <CheckCircle2
+                className="size-4 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
       </div>
 
-      {/* Right floating white card containing the 4 exam question banks */}
+      {/* Right floating card containing the 4 exam question banks */}
       <nav
         aria-label="পরীক্ষার প্রশ্নব্যাংক"
-        className="rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50 sm:p-4 lg:p-5"
+        className="rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/55 sm:p-4 lg:p-5"
       >
+        <div className="mb-2 flex items-center justify-between px-3 pt-1 pb-2 text-xs font-medium text-muted-foreground">
+          <span className="inline-flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="size-2 rounded-full bg-primary"
+            />
+            প্রধান পরীক্ষার ট্র্যাক
+          </span>
+          <span className="tabular-nums">৪টি ক্যাটাগরি</span>
+        </div>
         <div className="divide-y divide-border/50">
           {QUESTION_BANKS.map(({ name, detail, query, label, renderIcon }) => (
             <div key={query} className="py-1.5 first:pt-0 last:pb-0">
               <Link
                 href={`/question-bank?q=${encodeURIComponent(query)}`}
-                className="group flex items-center gap-4 rounded-2xl px-3.5 py-4 transition-colors duration-200 ease-out hover:bg-secondary/45 sm:gap-4.5 sm:px-5 sm:py-4.5"
+                className="group flex min-h-16 items-center gap-4 rounded-2xl px-3.5 py-4 transition-colors duration-200 ease-out hover:bg-secondary/50 sm:gap-4.5 sm:px-5 sm:py-4.5"
               >
                 <span
                   aria-hidden="true"

@@ -217,7 +217,11 @@ export default function HomePage() {
           className="border-t border-border/40 bg-background py-16 sm:py-20"
         >
           <div className="landing-container">
-            <div className="flex flex-col items-center rounded-3xl bg-card px-6 py-12 text-center shadow-sm ring-1 ring-border/50 sm:px-10 sm:py-16">
+            <div className="relative isolate flex flex-col items-center overflow-hidden rounded-3xl bg-card px-6 py-12 text-center shadow-md ring-1 ring-border/60 sm:px-10 sm:py-16">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-56 bg-radial-[at_50%_0%] from-accent/55 via-accent/15 to-transparent dark:from-primary/14 dark:via-primary/5"
+              />
               <h2
                 id="cta-title"
                 className="font-display max-w-2xl text-[2rem] leading-[1.22] font-semibold text-balance text-foreground sm:text-[2.6rem] lg:text-[2.95rem]"

@@ -54,7 +54,7 @@ export function LandingExams() {
         aria-label="পরীক্ষার সময়সূচি লোড হচ্ছে"
       >
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-72 rounded-[26px]" />
+          <Skeleton key={i} className="h-72 rounded-3xl" />
         ))}
       </div>
     )
@@ -64,9 +64,9 @@ export function LandingExams() {
     return (
       <div
         lang="bn"
-        className="flex flex-col items-center rounded-[28px] bg-card px-6 py-12 text-center shadow-[0_18px_46px_-12px_rgba(37,99,235,0.12),0_4px_16px_-2px_rgba(15,23,42,0.05)] sm:px-10 sm:py-14 dark:shadow-[0_20px_48px_-10px_rgba(0,0,0,0.5),0_4px_14px_rgba(0,0,0,0.28)]"
+        className="flex flex-col items-center rounded-3xl bg-card px-6 py-12 text-center shadow-sm ring-1 ring-border/50 sm:px-10 sm:py-14"
       >
-        <span className="flex size-15 items-center justify-center rounded-[20px] bg-[#eaf2ff] text-[#1d6ef0] dark:bg-primary/14 dark:text-primary">
+        <span className="flex size-15 items-center justify-center rounded-2xl bg-accent/70 text-primary dark:bg-primary/15">
           <CalendarDays
             className="size-7"
             strokeWidth={1.9}

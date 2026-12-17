@@ -86,12 +86,12 @@ const ACTION_CARDS = [
 ] as const
 
 const PROGRESS_STATS = [
-  { label: "সঠিক উত্তর", value: "৭৬", dot: "bg-[#22c55e]" },
-  { label: "ভুল উত্তর", value: "১৮", dot: "bg-[#ef4444]" },
+  { label: "সঠিক উত্তর", value: "৭৬%", dot: "bg-primary" },
+  { label: "ভুল উত্তর", value: "১৮%", dot: "bg-rose-500" },
   {
     label: "উত্তর না দেওয়া",
-    value: "৬",
-    dot: "bg-[#cbd5e1] dark:bg-muted-foreground/50",
+    value: "৬%",
+    dot: "bg-muted-foreground/45",
   },
 ] as const
 
@@ -127,6 +127,9 @@ const STUDY_RESOURCES = [
 const RING_RADIUS = 56
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
 const RING_PROGRESS = 0.76
+const RING_INCORRECT = 0.18
+const RING_INCORRECT_LEN = RING_CIRCUMFERENCE * RING_INCORRECT
+const RING_INCORRECT_OFFSET = -RING_CIRCUMFERENCE * RING_PROGRESS
 const RING_OFFSET = RING_CIRCUMFERENCE * (1 - RING_PROGRESS)
 
 export function LandingContinuation() {
@@ -209,8 +212,12 @@ export function LandingContinuation() {
           </div>
 
           <div className="mt-6 flex flex-col items-center gap-7 sm:flex-row sm:items-center sm:gap-10">
-            {/* Crisp SVG Progress Donut */}
-            <div className="relative flex size-36 shrink-0 items-center justify-center sm:size-40">
+            {/* Crisp SVG Progress Donut with screen-reader summary */}
+            <div
+              role="img"
+              aria-label="নমুনা ফলাফল: ৭৬% সঠিক উত্তর, ১৮% ভুল উত্তর, ৬% উত্তর না দেওয়া"
+              className="relative flex size-36 shrink-0 items-center justify-center sm:size-40"
+            >
               <svg
                 viewBox="0 0 144 144"
                 className="size-full -rotate-90"
@@ -233,6 +240,18 @@ export function LandingContinuation() {
                   stroke="currentColor"
                   strokeWidth="14"
                   strokeLinecap="round"
+                  strokeDasharray={`${RING_INCORRECT_LEN} ${RING_CIRCUMFERENCE}`}
+                  strokeDashoffset={RING_INCORRECT_OFFSET}
+                  className="text-rose-500/85"
+                />
+                <circle
+                  cx="72"
+                  cy="72"
+                  r={RING_RADIUS}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="14"
+                  strokeLinecap="round"
                   strokeDasharray={RING_CIRCUMFERENCE}
                   strokeDashoffset={RING_OFFSET}
                   className="text-primary"
@@ -246,7 +265,7 @@ export function LandingContinuation() {
                   76%
                 </span>
                 <span className="mt-1.5 text-xs font-medium text-muted-foreground">
-                  নমুনা অগ্রগতি
+                  সঠিকতার হার
                 </span>
               </div>
             </div>
@@ -283,7 +302,7 @@ export function LandingContinuation() {
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
             {STUDY_RESOURCES.map(({ label, href, external, renderIcon }) => {
               const cardClasses =
-                "group flex flex-col items-center gap-3 rounded-2xl px-2 py-3.5 text-center transition-[transform,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-secondary/50 active:translate-y-0"
+                "group flex min-h-24 flex-col items-center justify-center gap-3 rounded-2xl px-2 py-3.5 text-center ring-1 ring-border/40 transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-secondary/50 hover:ring-primary/30 active:translate-y-0"
               const content = (
                 <>
                   <span

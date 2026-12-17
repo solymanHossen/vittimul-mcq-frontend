@@ -177,9 +177,13 @@ export function InteractiveMcqDemo() {
         </div>
       </div>
 
-      {/* Slim animated progress bar */}
+      {/* Accessible animated progress bar */}
       <div
-        aria-hidden="true"
+        role="progressbar"
+        aria-label="অনুশীলনের অগ্রগতি"
+        aria-valuenow={currentIndex + 1}
+        aria-valuemin={1}
+        aria-valuemax={sampleQuestions.length}
         className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-secondary"
       >
         <div
@@ -230,7 +234,7 @@ export function InteractiveMcqDemo() {
                     !isSubmitted &&
                       (isChosen
                         ? "border-primary bg-accent/80 text-accent-foreground shadow-xs dark:bg-primary/15 dark:text-primary"
-                        : "border-transparent bg-secondary/75 text-foreground hover:bg-accent/50 hover:text-accent-foreground dark:hover:bg-primary/12 dark:hover:text-primary"),
+                        : "border-border/60 bg-secondary/75 text-foreground hover:border-primary/40 hover:bg-accent/50 hover:text-accent-foreground dark:hover:bg-primary/12 dark:hover:text-primary"),
                     isSubmitted &&
                       (isCorrect
                         ? "border-success/45 bg-success-subtle text-success"
@@ -288,29 +292,31 @@ export function InteractiveMcqDemo() {
       </div>
 
       {/* Explanation alert once submitted */}
-      {isSubmitted && (
-        <Alert className="mt-5 rounded-2xl border-0 bg-accent/45 text-foreground dark:bg-primary/10">
-          <CircleHelp className="text-primary" aria-hidden="true" />
-          <AlertTitle className="font-semibold text-foreground">
-            {timedOut
-              ? "সময় শেষ—সমাধান দেখে নিন"
-              : selectedOption === q.correctAnswer
-                ? "সঠিক! কারণটাও জেনে নিন"
-                : "ভুল থেকেই নতুন শেখা"}
-          </AlertTitle>
-          <AlertDescription className="text-pretty text-muted-foreground">
-            <p className="leading-loose">{q.explanation}</p>
-            {timedOut && <p>এই প্রশ্নের জন্য কোনো নম্বর যোগ বা বিয়োগ হয়নি।</p>}
-          </AlertDescription>
-        </Alert>
-      )}
+      <div aria-live="polite" role="status">
+        {isSubmitted && (
+          <Alert className="mt-5 rounded-2xl border-0 bg-accent/45 text-foreground dark:bg-primary/10">
+            <CircleHelp className="text-primary" aria-hidden="true" />
+            <AlertTitle className="font-semibold text-foreground">
+              {timedOut
+                ? "সময় শেষ—সমাধান দেখে নিন"
+                : selectedOption === q.correctAnswer
+                  ? "সঠিক! কারণটাও জেনে নিন"
+                  : "ভুল থেকেই নতুন শেখা"}
+            </AlertTitle>
+            <AlertDescription className="text-pretty text-muted-foreground">
+              <p className="leading-loose">{q.explanation}</p>
+              {timedOut && <p>এই প্রশ্নের জন্য কোনো নম্বর যোগ বা বিয়োগ হয়নি।</p>}
+            </AlertDescription>
+          </Alert>
+        )}
+      </div>
 
       {/* Action footer */}
       <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-5">
         <button
           type="button"
           onClick={handleReset}
-          className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors duration-200 ease-out hover:bg-secondary hover:text-foreground"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors duration-200 ease-out hover:bg-secondary hover:text-foreground"
         >
           <RotateCcw className="size-4" aria-hidden="true" />
           <span>নতুন করে শুরু</span>

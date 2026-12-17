@@ -276,6 +276,7 @@
   html {
     @apply font-sans;
     scroll-behavior: smooth;
+    scroll-padding-top: 88px;
   }
 
   button:not(:disabled),

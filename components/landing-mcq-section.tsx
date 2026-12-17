@@ -40,11 +40,9 @@ export function LandingMcqSection() {
               key={item}
               className="flex items-center gap-3 text-[15px] font-medium text-foreground/90 sm:text-[15.5px]"
             >
-              <Check
-                className="size-4.5 shrink-0 text-primary"
-                strokeWidth={2.3}
-                aria-hidden="true"
-              />
+              <span className="flex size-6.5 shrink-0 items-center justify-center rounded-full bg-accent/75 text-primary dark:bg-primary/15">
+                <Check className="size-3.5" strokeWidth={2.5} aria-hidden="true" />
+              </span>
               <span>{item}</span>
             </li>
           ))}

@@ -89,7 +89,7 @@ export function Navbar() {
 
         <nav
           aria-label="Primary"
-          className="hidden items-center gap-1 lg:flex xl:gap-4"
+          className="hidden items-center gap-1 rounded-full bg-card/85 p-1 shadow-xs ring-1 ring-border/50 backdrop-blur-sm lg:flex xl:gap-1.5"
         >
           {NAV_LINKS.map((link) => {
             const active = isLinkActive(link)
@@ -101,8 +101,8 @@ export function Navbar() {
                 className={cn(
                   "rounded-full text-sm whitespace-nowrap transition-colors duration-200 ease-out xl:text-[15px]",
                   active
-                    ? "bg-accent px-4.5 py-1.5 font-semibold text-accent-foreground"
-                    : "px-3.5 py-1.5 font-medium text-foreground/80 hover:bg-card/80 hover:text-primary"
+                    ? "bg-accent px-4.5 py-1.5 font-semibold text-accent-foreground shadow-2xs"
+                    : "px-3.5 py-1.5 font-medium text-foreground/80 hover:bg-secondary/70 hover:text-primary"
                 )}
               >
                 {link.label}
@@ -111,17 +111,20 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <Link
             href="/question-bank"
             aria-label="Search questions"
             title="Search questions"
-            className="hidden size-9.5 items-center justify-center rounded-full bg-card text-foreground/80 shadow-xs ring-1 ring-border/60 transition-[color,box-shadow] duration-200 ease-out hover:text-primary hover:shadow-sm sm:inline-flex xl:size-10"
+            className="hidden size-10 items-center justify-center rounded-full bg-card text-foreground/80 shadow-xs ring-1 ring-border/60 transition-[color,box-shadow] duration-200 ease-out hover:text-primary hover:shadow-sm sm:inline-flex"
           >
             <Search className="size-4" strokeWidth={2} aria-hidden="true" />
           </Link>
 
-          <ThemeToggle title="Toggle theme" />
+          <ThemeToggle
+            title="Toggle theme"
+            className="size-10 rounded-full bg-card text-foreground/80 shadow-xs ring-1 ring-border/60 transition-[color,box-shadow] duration-200 ease-out hover:bg-card hover:text-primary hover:shadow-sm"
+          />
 
           <div className="hidden items-center gap-2 lg:flex">
             {isAuthenticated ? (
@@ -196,7 +199,7 @@ export function Navbar() {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="rounded-full bg-card/90 shadow-xs ring-1 ring-border/50 lg:hidden"
+                className="size-11 rounded-full bg-card/90 shadow-xs ring-1 ring-border/50 lg:hidden"
                 aria-label="Open menu"
               >
                 <Menu aria-hidden="true" />

@@ -173,6 +173,13 @@ const SUBJECTS = [
   },
 ] as const
 
+const QUICK_CHIPS = [
+  { label: "বাংলা", query: "বাংলা" },
+  { label: "English", query: "English" },
+  { label: "গণিত", query: "গাণিতিক" },
+  { label: "ICT", query: "আইসিটি" },
+] as const
+
 export function LandingSubjectDirectory() {
   return (
     <div className="grid items-center gap-10 lg:grid-cols-[0.88fr_1.18fr] lg:gap-12 xl:gap-16">
@@ -213,12 +220,12 @@ export function LandingSubjectDirectory() {
               type="search"
               placeholder="বিষয়ের নাম লিখুন..."
               required
-              className="h-10 min-w-0 flex-1 bg-transparent pr-2 text-[14.5px] text-foreground outline-none placeholder:text-muted-foreground sm:h-11 sm:text-[15px]"
+              className="h-11 min-w-0 flex-1 bg-transparent pr-2 text-[15px] text-foreground outline-none placeholder:text-muted-foreground"
             />
             <button
               type="submit"
               aria-label="বিষয় খুঁজুন"
-              className="group inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-5.5 text-sm font-semibold text-primary-foreground shadow-xs transition-[transform,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 active:translate-y-0 sm:h-11 sm:px-6"
+              className="group inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-xs transition-[transform,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 active:translate-y-0"
             >
               <span>খুঁজুন</span>
               <ArrowRight
@@ -229,7 +236,22 @@ export function LandingSubjectDirectory() {
           </div>
         </form>
 
-        <div className="mt-6">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground">
+            দ্রুত শুরু:
+          </span>
+          {QUICK_CHIPS.map((chip) => (
+            <Link
+              key={chip.query}
+              href={`/quick-practice?q=${encodeURIComponent(chip.query)}`}
+              className="inline-flex min-h-8.5 items-center rounded-full bg-card px-3 py-1 text-xs font-medium text-foreground/85 ring-1 ring-border/60 transition-colors duration-200 ease-out hover:bg-accent hover:text-accent-foreground hover:ring-primary/30"
+            >
+              {chip.label}
+            </Link>
+          ))}
+        </div>
+
+        <div className="mt-5">
           <Link
             href="/quick-practice"
             className="group inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-primary transition-colors duration-200 ease-out hover:text-primary/80"
@@ -252,7 +274,7 @@ export function LandingSubjectDirectory() {
           <Link
             key={query}
             href={`/quick-practice?q=${encodeURIComponent(query)}`}
-            className="group flex items-center gap-4 rounded-2xl bg-card p-4.5 shadow-sm ring-1 ring-border/50 transition-[transform,box-shadow,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-secondary/30 hover:shadow-md active:translate-y-0 sm:px-5 xl:px-5.5 xl:py-5"
+            className="group flex min-h-19 items-center gap-4 rounded-2xl bg-card p-4.5 shadow-sm ring-1 ring-border/50 transition-[transform,box-shadow,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-secondary/30 hover:shadow-md hover:ring-primary/30 active:translate-y-0 sm:px-5 xl:px-5.5 xl:py-5"
           >
             <span
               aria-hidden="true"
