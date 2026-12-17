@@ -73,21 +73,21 @@ export function LandingExams() {
             aria-hidden="true"
           />
         </span>
-        <h3 className="mt-5 text-xl font-semibold tracking-[-0.01em] text-[#0f172a] sm:text-2xl dark:text-foreground">
+        <h3 className="mt-5 text-xl font-semibold text-balance text-foreground sm:text-2xl">
           {failed ? "সময়সূচি এখন লোড করা যাচ্ছে না" : "নতুন পরীক্ষার অপেক্ষায়"}
         </h3>
-        <p className="mt-2.5 max-w-md text-[15px] leading-[1.75] text-[#475569] dark:text-muted-foreground">
+        <p className="mt-2.5 max-w-md text-[15px] leading-[1.75] text-pretty text-muted-foreground">
           {failed
             ? "কিছুক্ষণ পরে আবার দেখুন। এর মধ্যে প্রশ্নব্যাংক থেকে অনুশীলন শুরু করতে পারেন।"
             : "প্রকাশিত লাইভ পরীক্ষার সময়সূচি এখানে দেখা যাবে। ততক্ষণে বিষয়ভিত্তিক প্রশ্ন ও অনুশীলন দিয়ে প্রস্তুতি এগিয়ে নিন।"}
         </p>
         <Link
           href="/exams"
-          className="group mt-7 inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-[#1d6ef0] px-7 text-[14.5px] font-semibold text-white shadow-[0_10px_24px_-8px_rgba(29,110,240,0.44),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#155cd4] hover:shadow-[0_16px_32px_-8px_rgba(21,92,212,0.5)] active:translate-y-0 active:scale-[0.985] dark:bg-primary dark:text-primary-foreground dark:shadow-none dark:hover:bg-[#b8d2fb]"
+          className="group mt-7 inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-primary px-7 text-[14.5px] font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0"
         >
           <span>সব পরীক্ষা দেখুন</span>
           <ArrowRight
-            className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+            className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
             aria-hidden="true"
           />
         </Link>
@@ -110,17 +110,12 @@ export function LandingExams() {
         return (
           <article
             key={exam.id}
-            className="group relative flex h-full flex-col overflow-hidden rounded-[26px] bg-card p-6 shadow-[0_14px_34px_-8px_rgba(37,99,235,0.11),0_4px_14px_-2px_rgba(15,23,42,0.04)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:shadow-[0_22px_44px_-10px_rgba(29,110,240,0.18),0_8px_18px_-4px_rgba(15,23,42,0.06)] sm:p-7 dark:shadow-[0_16px_38px_-6px_rgba(0,0,0,0.48),0_4px_12px_rgba(0,0,0,0.28)] dark:hover:shadow-[0_22px_44px_-8px_rgba(0,0,0,0.6)]"
+            className="group flex h-full flex-col rounded-3xl bg-card p-6 shadow-sm ring-1 ring-border/50 transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md sm:p-7"
           >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-linear-to-br from-[#f5f9ff] via-[#edf5ff]/75 to-[#e4f0ff]/65 opacity-0 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100 dark:from-[#1b293f] dark:via-[#182438] dark:to-[#152031]"
-            />
-
-            <div className="relative z-10 flex flex-1 flex-col">
+            <div className="flex flex-1 flex-col">
               {/* Top row: category pill + live/upcoming status pill */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center rounded-full bg-[#eef5ff] px-3 py-1 text-[12px] font-semibold text-[#1d6ef0] dark:bg-primary/14 dark:text-primary">
+                <span className="inline-flex items-center rounded-full bg-accent/70 px-3 py-1 text-xs font-semibold text-accent-foreground dark:bg-primary/15 dark:text-primary">
                   {exam.categoryName ||
                     trackLabels[exam.targetTrack] ||
                     exam.targetTrack}
@@ -129,37 +124,37 @@ export function LandingExams() {
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold",
                     isScheduled
-                      ? "bg-[#fef4e3] text-[#b45309] dark:bg-amber-500/15 dark:text-amber-300"
-                      : "bg-[#e6f9f1] text-[#047857] dark:bg-emerald-500/15 dark:text-emerald-300"
+                      ? "bg-warning-subtle text-warning"
+                      : "bg-success-subtle text-success"
                   )}
                 >
                   <span
                     aria-hidden="true"
                     className={cn(
                       "size-1.5 rounded-full",
-                      isScheduled ? "bg-[#d97706]" : "bg-[#059669]"
+                      isScheduled ? "bg-amber-600 dark:bg-amber-400" : "bg-emerald-600 dark:bg-emerald-400"
                     )}
                   />
                   {isScheduled ? "আসন্ন" : "উন্মুক্ত"}
                 </span>
               </div>
 
-              <h3 className="mt-4 text-[1.15rem] leading-[1.5] font-semibold tracking-[-0.01em] text-[#0f172a] transition-colors duration-300 group-hover:text-[#155cd4] xl:text-[1.25rem] dark:text-foreground dark:group-hover:text-primary">
+              <h3 className="mt-4 text-[1.15rem] leading-[1.5] font-semibold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-primary xl:text-[1.25rem]">
                 {exam.title}
               </h3>
 
               {/* Metadata pills */}
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13.5px] font-medium text-[#475569] dark:text-muted-foreground">
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13.5px] font-medium text-muted-foreground tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
                   <FileText
-                    className="size-3.5 text-[#1d6ef0] dark:text-primary"
+                    className="size-3.5 text-primary"
                     aria-hidden="true"
                   />
                   {bn.format(exam.questionIds.length)}টি প্রশ্ন
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Clock
-                    className="size-3.5 text-[#1d6ef0] dark:text-primary"
+                    className="size-3.5 text-primary"
                     aria-hidden="true"
                   />
                   {bn.format(exam.durationMin)} মিনিট
@@ -167,23 +162,22 @@ export function LandingExams() {
               </div>
 
               {/* Schedule strip */}
-              <div className="mt-4 flex flex-1 items-start gap-2 rounded-2xl bg-[#f6f9fe] px-3.5 py-2.5 text-[13px] leading-relaxed text-[#475569] dark:bg-secondary/60 dark:text-muted-foreground">
+              <div className="mt-4 flex flex-1 items-start gap-2 rounded-2xl bg-secondary/65 px-3.5 py-2.5 text-[13px] leading-relaxed text-pretty text-muted-foreground">
                 <CalendarDays
-                  className="mt-0.5 size-3.5 shrink-0 text-[#1d6ef0] dark:text-primary"
+                  className="mt-0.5 size-3.5 shrink-0 text-primary"
                   aria-hidden="true"
                 />
                 <span>{formattedSchedule}</span>
               </div>
 
-              {/* Refined tinted pill CTA that turns solid brand blue on card hover */}
               <div className="mt-5">
                 <Link
                   href={`/exams/${exam.id}`}
-                  className="group/btn inline-flex h-11.5 w-full items-center justify-center gap-2 rounded-full bg-[#eef5ff] px-6 text-[14.5px] font-semibold text-[#1d6ef0] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:bg-[#1d6ef0] group-hover:text-white group-hover:shadow-[0_12px_26px_-8px_rgba(29,110,240,0.45)] hover:bg-[#155cd4] hover:text-white active:scale-[0.985] dark:bg-primary/14 dark:text-primary dark:group-hover:bg-primary dark:group-hover:text-primary-foreground dark:group-hover:shadow-none"
+                  className="group/btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-accent/70 px-6 text-[14.5px] font-semibold text-accent-foreground transition-colors duration-200 ease-out group-hover:bg-primary group-hover:text-primary-foreground dark:bg-primary/15 dark:text-primary dark:group-hover:bg-primary dark:group-hover:text-primary-foreground"
                 >
                   <span>পরীক্ষার বিস্তারিত</span>
                   <ArrowRight
-                    className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+                    className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
                     aria-hidden="true"
                   />
                 </Link>

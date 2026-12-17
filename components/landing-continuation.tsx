@@ -1,15 +1,7 @@
 import Link from "next/link"
-import { Anek_Bangla } from "next/font/google"
 import { ArrowUpRight, ChevronRight, Play, RotateCcw } from "lucide-react"
 import { SITE_CHANNEL } from "@/lib/site"
 import { cn } from "@/lib/utils"
-
-const sectionDisplay = Anek_Bangla({
-  subsets: ["bengali"],
-  axes: ["wdth"],
-  display: "swap",
-  adjustFontFallback: false,
-})
 
 function NotesResourceIcon({ className }: { className?: string }) {
   return (
@@ -142,7 +134,7 @@ export function LandingContinuation() {
     <div className="grid items-center gap-10 lg:grid-cols-[0.94fr_1.06fr] lg:gap-12 xl:gap-16">
       {/* Left editorial column: eyebrow, dual-weight headline, copy & 2 floating action cards */}
       <div className="min-w-0">
-        <div className="inline-flex items-center gap-2 rounded-full bg-linear-to-r from-[#eaf4ff] to-[#f4f9ff] px-4 py-1.5 text-[12.5px] font-semibold text-[#1864d4] shadow-[0_4px_14px_-4px_rgba(37,99,235,0.1)] sm:py-2 sm:text-[13px] dark:from-primary/18 dark:to-primary/8 dark:text-primary dark:shadow-none">
+        <div className="inline-flex items-center gap-2 rounded-full bg-accent/70 px-4 py-1.5 text-xs font-semibold text-accent-foreground sm:py-2 sm:text-[13px] dark:bg-primary/15 dark:text-primary">
           <ArrowUpRight
             className="size-3.5 shrink-0"
             strokeWidth={2.3}
@@ -153,44 +145,31 @@ export function LandingContinuation() {
 
         <h2
           id="continuation-title"
-          style={{ fontVariationSettings: '"wght" 620, "wdth" 98' }}
-          className={cn(
-            sectionDisplay.className,
-            "mt-5 text-[2.3rem] leading-[1.24] font-semibold tracking-[-0.02em] text-[#0f172a] sm:text-[2.85rem] lg:text-[2.55rem] xl:text-[3.2rem] dark:text-foreground"
-          )}
+          className="font-display mt-5 text-[2.25rem] leading-[1.24] font-semibold text-balance text-foreground sm:text-[2.75rem] lg:text-[2.5rem] xl:text-[3.1rem]"
         >
           <span>ফল থেকে শিখুন,</span>
           <br />
-          <span
-            style={{ fontVariationSettings: '"wght" 760, "wdth" 98' }}
-            className="bg-linear-to-b from-[#459cff] via-[#2b82f6] to-[#1d6de4] bg-clip-text font-bold text-transparent dark:from-[#bfdbfe] dark:via-[#93c5fd] dark:to-[#60a5fa]"
-          >
-            প্রস্তুতি এগিয়ে নিন
-          </span>
+          <span className="font-bold text-primary">প্রস্তুতি এগিয়ে নিন</span>
         </h2>
 
-        <p className="mt-5 max-w-[31rem] text-[15.5px] leading-[1.78] font-normal text-pretty text-[#475569] sm:text-[16.5px] xl:text-[17px] dark:text-muted-foreground">
-          নিজের ফলাফল বুঝুন, কোন বিষয়ে আরও চর্চা প্রয়োজন দেখুন এবং শেখার রিসোর্স দিয়ে
-          দুর্বলতা কাটিয়ে উঠুন।
+        <p className="mt-4 max-w-[31rem] text-[15.5px] leading-[1.78] font-normal text-pretty text-muted-foreground sm:text-base xl:text-[17px]">
+          নিজের ফলাফল বুঝুন, কোন বিষয়ে আরও চর্চা প্রয়োজন দেখুন এবং শেখার
+          রিসোর্স দিয়ে দুর্বলতা কাটিয়ে উঠুন।
         </p>
 
         <nav
           aria-label="পরের প্রস্তুতির পদক্ষেপ"
-          className="mt-7 flex flex-col gap-4"
+          className="mt-7 flex flex-col gap-3.5"
         >
           {ACTION_CARDS.map(({ icon: Icon, title, text, href }) => (
             <Link
               key={href}
               href={href}
-              className="group relative flex items-center gap-4 overflow-hidden rounded-[22px] bg-card px-5 py-4.5 shadow-[0_12px_30px_-8px_rgba(37,99,235,0.1),0_3px_12px_-2px_rgba(15,23,42,0.04)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-[0_20px_40px_-10px_rgba(29,110,240,0.18),0_8px_18px_-4px_rgba(15,23,42,0.06)] active:translate-y-0 active:scale-[0.99] sm:px-6 sm:py-5 dark:shadow-[0_14px_34px_-6px_rgba(0,0,0,0.45),0_4px_12px_rgba(0,0,0,0.26)] dark:hover:shadow-[0_22px_44px_-8px_rgba(0,0,0,0.6)]"
+              className="group flex items-center gap-4 rounded-2xl bg-card px-5 py-4.5 shadow-sm ring-1 ring-border/50 transition-[transform,box-shadow,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-secondary/30 hover:shadow-md sm:px-6 sm:py-5"
             >
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-linear-to-r from-[#f3f8ff] via-[#ecf4ff] to-[#e4f0ff]/85 opacity-0 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100 dark:from-[#1b293f] dark:via-[#182438] dark:to-[#152031]"
-              />
-              <span
-                aria-hidden="true"
-                className="relative z-10 flex size-13 shrink-0 items-center justify-center rounded-[16px] bg-[#eaf2ff] text-[#1d6ef0] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-hover:-rotate-3 group-hover:bg-[#1d6ef0] group-hover:text-white group-hover:shadow-[0_10px_20px_-6px_rgba(29,110,240,0.45)] dark:bg-primary/14 dark:text-primary dark:group-hover:bg-primary dark:group-hover:text-primary-foreground dark:group-hover:shadow-none"
+                className="flex size-13 shrink-0 items-center justify-center rounded-2xl bg-accent/65 text-primary transition-colors duration-200 ease-out group-hover:bg-primary group-hover:text-primary-foreground dark:bg-primary/15"
               >
                 <Icon
                   className="size-5.5"
@@ -198,16 +177,16 @@ export function LandingContinuation() {
                   aria-hidden="true"
                 />
               </span>
-              <div className="relative z-10 min-w-0 flex-1">
-                <h3 className="text-[16.5px] leading-snug font-semibold text-[#0f172a] transition-colors duration-300 group-hover:text-[#155cd4] sm:text-[17.5px] dark:text-foreground dark:group-hover:text-primary">
+              <div className="min-w-0 flex-1">
+                <h3 className="text-[16.5px] leading-snug font-semibold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-primary sm:text-[17.5px]">
                   {title}
                 </h3>
-                <p className="mt-0.5 text-[13.5px] leading-relaxed text-[#64748b] transition-colors duration-300 group-hover:text-[#3f587a] dark:text-muted-foreground dark:group-hover:text-foreground/85">
+                <p className="mt-0.5 text-[13.5px] leading-relaxed text-pretty text-muted-foreground">
                   {text}
                 </p>
               </div>
               <ChevronRight
-                className="relative z-10 size-4.5 shrink-0 text-[#94a3b8] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1 group-hover:text-[#1d6ef0] motion-reduce:transform-none dark:text-muted-foreground dark:group-hover:text-primary"
+                className="size-4.5 shrink-0 text-muted-foreground/70 transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transform-none"
                 strokeWidth={2}
                 aria-hidden="true"
               />
@@ -219,12 +198,12 @@ export function LandingContinuation() {
       {/* Right column: Progress Donut Preview Card + Learning Resources Card */}
       <div className="flex min-w-0 flex-col gap-5">
         {/* Top card: Sample Progress Donut + Breakdown */}
-        <div className="rounded-[28px] bg-card p-6 shadow-[0_18px_46px_-12px_rgba(37,99,235,0.12),0_4px_16px_-2px_rgba(15,23,42,0.05)] sm:p-8 dark:shadow-[0_20px_48px_-10px_rgba(0,0,0,0.5),0_4px_14px_rgba(0,0,0,0.28)]">
+        <div className="rounded-3xl bg-card p-6 shadow-sm ring-1 ring-border/50 sm:p-8">
           <div className="flex flex-wrap items-center gap-3">
-            <h3 className="text-[18px] font-semibold tracking-[-0.01em] text-[#0f172a] sm:text-[20px] dark:text-foreground">
+            <h3 className="text-[18px] font-semibold text-balance text-foreground sm:text-[20px]">
               আপনার অগ্রগতি
             </h3>
-            <span className="inline-flex items-center rounded-full bg-[#eef5ff] px-3 py-1 text-[12px] font-semibold text-[#1d6ef0] dark:bg-primary/14 dark:text-primary">
+            <span className="inline-flex items-center rounded-full bg-accent/70 px-3 py-1 text-xs font-semibold text-accent-foreground dark:bg-primary/15 dark:text-primary">
               উদাহরণ ডেটা
             </span>
           </div>
@@ -244,41 +223,29 @@ export function LandingContinuation() {
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="14"
-                  className="text-[#eaf1fb] dark:text-secondary"
+                  className="text-secondary"
                 />
                 <circle
                   cx="72"
                   cy="72"
                   r={RING_RADIUS}
                   fill="none"
-                  stroke="url(#progress-ring-grad)"
+                  stroke="currentColor"
                   strokeWidth="14"
                   strokeLinecap="round"
                   strokeDasharray={RING_CIRCUMFERENCE}
                   strokeDashoffset={RING_OFFSET}
+                  className="text-primary"
                 />
-                <defs>
-                  <linearGradient
-                    id="progress-ring-grad"
-                    x1="0"
-                    y1="0"
-                    x2="144"
-                    y2="144"
-                    gradientUnits="userSpaceOnUse"
-                  >
-                    <stop stopColor="#3b91ff" />
-                    <stop offset="1" stopColor="#1d6ef0" />
-                  </linearGradient>
-                </defs>
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                 <span
                   lang="en"
-                  className="text-[28px] leading-none font-bold tracking-[-0.03em] text-[#0f172a] tabular-nums sm:text-[32px] dark:text-foreground"
+                  className="text-[28px] leading-none font-bold text-foreground tabular-nums sm:text-[32px]"
                 >
                   76%
                 </span>
-                <span className="mt-1.5 text-[12px] font-medium text-[#64748b] dark:text-muted-foreground">
+                <span className="mt-1.5 text-xs font-medium text-muted-foreground">
                   নমুনা অগ্রগতি
                 </span>
               </div>
@@ -291,14 +258,14 @@ export function LandingContinuation() {
                   key={label}
                   className="flex items-center justify-between gap-4 text-[15px]"
                 >
-                  <span className="flex items-center gap-3 text-[#334155] dark:text-foreground/90">
+                  <span className="flex items-center gap-3 text-foreground/85">
                     <span
                       aria-hidden="true"
                       className={cn("size-3 shrink-0 rounded-full", dot)}
                     />
                     <span>{label}</span>
                   </span>
-                  <span className="font-semibold text-[#0f172a] tabular-nums dark:text-foreground">
+                  <span className="font-semibold text-foreground tabular-nums">
                     {value}
                   </span>
                 </li>
@@ -308,24 +275,24 @@ export function LandingContinuation() {
         </div>
 
         {/* Bottom card: 4 Interactive Learning Resource Tiles */}
-        <div className="rounded-[28px] bg-card p-6 shadow-[0_18px_46px_-12px_rgba(37,99,235,0.12),0_4px_16px_-2px_rgba(15,23,42,0.05)] sm:p-7 dark:shadow-[0_20px_48px_-10px_rgba(0,0,0,0.5),0_4px_14px_rgba(0,0,0,0.28)]">
-          <h3 className="text-[18px] font-semibold tracking-[-0.01em] text-[#0f172a] sm:text-[19.5px] dark:text-foreground">
+        <div className="rounded-3xl bg-card p-6 shadow-sm ring-1 ring-border/50 sm:p-7">
+          <h3 className="text-[18px] font-semibold text-balance text-foreground sm:text-[19.5px]">
             শেখার রিসোর্স
           </h3>
 
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
             {STUDY_RESOURCES.map(({ label, href, external, renderIcon }) => {
               const cardClasses =
-                "group flex flex-col items-center gap-3 rounded-[20px] px-2 py-3.5 text-center transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:bg-[#f3f8ff] active:translate-y-0 dark:hover:bg-[#1a273d]"
+                "group flex flex-col items-center gap-3 rounded-2xl px-2 py-3.5 text-center transition-[transform,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-secondary/50 active:translate-y-0"
               const content = (
                 <>
                   <span
                     aria-hidden="true"
-                    className="flex size-13 items-center justify-center rounded-[16px] bg-[#eaf2ff] text-[#1d6ef0] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-hover:-rotate-3 group-hover:bg-[#1d6ef0] group-hover:text-white group-hover:shadow-[0_10px_20px_-6px_rgba(29,110,240,0.45)] dark:bg-primary/14 dark:text-primary dark:group-hover:bg-primary dark:group-hover:text-primary-foreground dark:group-hover:shadow-none"
+                    className="flex size-13 items-center justify-center rounded-2xl bg-accent/65 text-primary transition-colors duration-200 ease-out group-hover:bg-primary group-hover:text-primary-foreground dark:bg-primary/15"
                   >
                     {renderIcon()}
                   </span>
-                  <span className="text-[13.5px] font-semibold text-[#0f172a] transition-colors duration-300 group-hover:text-[#155cd4] dark:text-foreground dark:group-hover:text-primary">
+                  <span className="text-[13.5px] font-semibold text-foreground transition-colors duration-200 ease-out group-hover:text-primary">
                     {label}
                   </span>
                 </>

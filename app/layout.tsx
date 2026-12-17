@@ -1,5 +1,10 @@
 import type { Metadata, Viewport } from "next"
-import { Geist_Mono, Google_Sans, Noto_Sans_Bengali } from "next/font/google"
+import {
+  Anek_Bangla,
+  Geist_Mono,
+  Google_Sans,
+  Noto_Sans_Bengali,
+} from "next/font/google"
 import "./globals.css"
 import { Providers } from "@/components/providers"
 import { cn } from "@/lib/utils"
@@ -16,6 +21,15 @@ const fontBangla = Noto_Sans_Bengali({
   subsets: ["bengali"],
   variable: "--font-noto-sans-bengali",
   display: "swap",
+  adjustFontFallback: false,
+})
+
+const fontDisplayBangla = Anek_Bangla({
+  subsets: ["bengali"],
+  axes: ["wdth"],
+  variable: "--font-anek-bangla",
+  display: "swap",
+  preload: false,
   adjustFontFallback: false,
 })
 
@@ -72,7 +86,8 @@ export default function RootLayout({
         fontMono.variable,
         "font-sans",
         fontSans.variable,
-        fontBangla.variable
+        fontBangla.variable,
+        fontDisplayBangla.variable
       )}
     >
       <body className="min-h-screen bg-background text-foreground selection:bg-primary/20 selection:text-foreground">

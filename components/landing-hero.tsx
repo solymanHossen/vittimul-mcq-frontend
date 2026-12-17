@@ -3,6 +3,7 @@ import Image from "next/image"
 import Link from "next/link"
 import {
   ArrowRight,
+  Check,
   CirclePlay,
   ClipboardCheck,
   GraduationCap,
@@ -107,14 +108,20 @@ const FEATURE_CARDS = [
   },
 ] as const
 
+const PROOF_METRICS = [
+  "10,000+ Practice Questions",
+  "Live Timed Mock Exams",
+  "Instant Answer Explanations",
+] as const
+
 export function LandingHero() {
   return (
     <section
       lang="en"
       aria-labelledby="hero-title"
-      className="relative isolate -mt-18 overflow-hidden bg-linear-to-b from-[#fcfdff] via-[#ffffff] to-[#f6faff] pt-18 xl:-mt-20 xl:pt-20 dark:from-[#0f131a] dark:via-[#13161d] dark:to-[#111827]"
+      className="relative isolate -mt-18 overflow-hidden bg-linear-to-b from-card via-card to-background pt-18 xl:-mt-20 xl:pt-20"
     >
-      {/* Hidden responsive objectBoundingBox clipPath for the white-framed organic blob */}
+      {/* Hidden responsive objectBoundingBox clipPath for the organic student cutout */}
       <svg
         aria-hidden="true"
         width="0"
@@ -128,115 +135,18 @@ export function LandingHero() {
         </defs>
       </svg>
 
-      {/* Soft pastel-blue arch sweeping down the left edge */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 600 720"
-        fill="none"
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute top-[10%] left-0 -z-10 h-[90%] w-[44%] dark:opacity-12"
-      >
-        <defs>
-          <linearGradient
-            id="hero-left-arch"
-            x1="0"
-            y1="260"
-            x2="520"
-            y2="340"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop stopColor="#edf5ff" stopOpacity="0.68" />
-            <stop offset="0.48" stopColor="#f5f9ff" stopOpacity="0.4" />
-            <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M0 32C140 -14 300 12 405 130C500 232 545 460 510 720H0V32Z"
-          fill="url(#hero-left-arch)"
-        />
-      </svg>
-
-      {/* Soft luminous ice-blue wash behind top-right & photo */}
+      {/* Restrained top-right atmospheric glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -right-24 -z-10 h-[36rem] w-[44rem] rounded-full bg-radial from-[#dcedff]/60 via-[#eef5ff]/35 to-transparent blur-2xl dark:from-primary/14 dark:via-primary/5"
+        className="pointer-events-none absolute -top-24 -right-24 -z-10 h-[34rem] w-[42rem] rounded-full bg-radial from-accent/65 via-accent/25 to-transparent blur-2xl dark:from-primary/14 dark:via-primary/4"
       />
 
-      {/* Bottom ambient mist + continuous sweeping sky-blue wave ribbon */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 1440 240"
-        fill="none"
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute right-0 bottom-0 left-0 -z-10 h-44 w-full sm:h-52 lg:h-68 xl:h-72 dark:opacity-22"
-      >
-        <defs>
-          <linearGradient
-            id="hero-wave-mist"
-            x1="0"
-            y1="140"
-            x2="1440"
-            y2="140"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop stopColor="#edf5ff" stopOpacity="0.72" />
-            <stop offset="0.5" stopColor="#f6faff" stopOpacity="0.48" />
-            <stop offset="1" stopColor="#e3f0ff" stopOpacity="0.76" />
-          </linearGradient>
-          <linearGradient
-            id="hero-wave-soft-ribbon"
-            x1="0"
-            y1="200"
-            x2="1440"
-            y2="170"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop stopColor="#d4e9ff" stopOpacity="0.65" />
-            <stop offset="0.32" stopColor="#e5f2ff" stopOpacity="0.52" />
-            <stop offset="0.68" stopColor="#d8ebff" stopOpacity="0.6" />
-            <stop offset="1" stopColor="#b5d8ff" stopOpacity="0.72" />
-          </linearGradient>
-          <linearGradient
-            id="hero-wave-vivid-ribbon"
-            x1="0"
-            y1="230"
-            x2="1440"
-            y2="205"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop stopColor="#b9dcff" stopOpacity="0.58" />
-            <stop offset="0.45" stopColor="#d0e7ff" stopOpacity="0.48" />
-            <stop offset="0.8" stopColor="#a3cfff" stopOpacity="0.66" />
-            <stop offset="1" stopColor="#82beff" stopOpacity="0.78" />
-          </linearGradient>
-        </defs>
-
-        <path
-          d="M0 116C230 194 490 216 740 202C1020 186 1255 110 1440 22V240H0V116Z"
-          fill="url(#hero-wave-mist)"
-        />
-        <path
-          d="M0 168C130 202 250 226 390 218C545 210 660 224 830 226C1060 228 1280 200 1440 156V240H0V168Z"
-          fill="url(#hero-wave-soft-ribbon)"
-        />
-        <path
-          d="M0 198C165 232 340 236 530 228C740 220 960 232 1170 222C1285 216 1370 198 1440 176V240H0V198Z"
-          fill="url(#hero-wave-vivid-ribbon)"
-        />
-      </svg>
-
-      {/* Soft bottom feather so the wave melts seamlessly into the next section */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-14 bg-linear-to-b from-transparent via-[#f2f8ff]/55 to-[#f2f8ff] dark:via-background/55 dark:to-background"
-      />
-
-      <div className="landing-container pt-8 pb-16 sm:pt-10 sm:pb-18 lg:pt-8 lg:pb-18 xl:pt-12 xl:pb-22">
+      <div className="landing-container pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-8 lg:pb-18 xl:pt-12 xl:pb-20">
         {/* Top 2-column hero composition */}
-        <div className="grid items-center gap-10 lg:grid-cols-[1.18fr_0.98fr] lg:gap-6 xl:grid-cols-[1.2fr_1fr] xl:gap-8">
-          {/* Left column: eyebrow pill, balanced display headline, subtitle & CTAs */}
+        <div className="grid items-center gap-10 lg:grid-cols-[1.16fr_0.98fr] lg:gap-8 xl:gap-10">
+          {/* Left column: eyebrow pill, balanced display headline, subtitle, CTAs & proof */}
           <div className="relative z-10 min-w-0">
-            <div className="inline-flex items-center gap-2 rounded-full bg-linear-to-r from-[#eaf4ff] to-[#f4f9ff] px-4 py-1.5 text-[11.5px] font-semibold tracking-[0.07em] text-[#1864d4] uppercase shadow-[0_4px_14px_-4px_rgba(37,99,235,0.1)] sm:px-4.5 sm:py-2 sm:text-[12px] xl:text-[12.5px] dark:from-primary/18 dark:to-primary/8 dark:text-primary dark:shadow-none">
+            <div className="inline-flex items-center gap-2 rounded-full bg-accent/70 px-4 py-1.5 text-xs font-semibold text-accent-foreground sm:py-2 dark:bg-primary/15 dark:text-primary">
               <GraduationCap
                 className="size-4 shrink-0"
                 strokeWidth={1.9}
@@ -248,29 +158,22 @@ export function LandingHero() {
             <h1
               id="hero-title"
               style={{
-                fontVariationSettings: '"wght" 600, "opsz" 96, "wdth" 98',
+                fontVariationSettings: '"wght" 620, "opsz" 96, "wdth" 98',
               }}
               className={cn(
                 heroDisplay.className,
-                "mt-6 text-[2.6rem] leading-[1.06] font-semibold tracking-[-0.035em] text-[#0f172a] min-[390px]:text-[2.95rem] min-[1400px]:text-[4.15rem] sm:text-[3.55rem] md:text-[4rem] lg:text-[2.95rem] xl:mt-7 xl:text-[3.65rem] 2xl:text-[4.25rem] dark:text-foreground"
+                "mt-6 text-[2.5rem] leading-[1.08] font-semibold tracking-tight text-balance text-foreground min-[390px]:text-[2.85rem] sm:text-[3.45rem] md:text-[3.85rem] lg:text-[2.95rem] xl:mt-7 xl:text-[3.65rem] 2xl:text-[4.15rem]"
               )}
             >
               <span className="relative inline-block sm:whitespace-nowrap">
                 <span>Learn </span>
-                <span
-                  style={{
-                    fontVariationSettings: '"wght" 760, "opsz" 96, "wdth" 98',
-                  }}
-                  className="bg-linear-to-b from-[#459cff] via-[#2b82f6] to-[#1d6de4] bg-clip-text font-bold text-transparent dark:from-[#bfdbfe] dark:via-[#93c5fd] dark:to-[#60a5fa]"
-                >
-                  Smarter.
-                </span>
-                {/* 3 crisp diagonal blue burst lines */}
+                <span className="font-bold text-primary">Smarter.</span>
+                {/* 3 crisp diagonal accent burst lines */}
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 36 36"
                   fill="none"
-                  className="pointer-events-none absolute -top-4 -right-8 size-7 text-[#5daeff] sm:-top-5 sm:-right-10 sm:size-8 xl:-top-6 xl:-right-12 xl:size-10 dark:text-primary/85"
+                  className="pointer-events-none absolute -top-4 -right-8 size-7 text-primary/70 sm:-top-5 sm:-right-10 sm:size-8 xl:-top-6 xl:-right-12 xl:size-9"
                 >
                   <path
                     d="M10 19L13 4"
@@ -296,92 +199,79 @@ export function LandingHero() {
               <span className="sm:whitespace-nowrap">
                 <span>Prepare with </span>
                 <span className="relative inline-block">
-                  <span
-                    style={{
-                      fontVariationSettings: '"wght" 760, "opsz" 96, "wdth" 98',
-                    }}
-                    className="bg-linear-to-b from-[#459cff] via-[#2b82f6] to-[#1d6de4] bg-clip-text font-bold text-transparent dark:from-[#bfdbfe] dark:via-[#93c5fd] dark:to-[#60a5fa]"
-                  >
-                    Confidence.
-                  </span>
-                  {/* Sleek curved blue underline beneath Confidence. */}
+                  <span className="font-bold text-primary">Confidence.</span>
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 220 12"
                     fill="none"
                     preserveAspectRatio="none"
-                    className="pointer-events-none absolute right-0 -bottom-1.5 left-0 h-2.5 w-full sm:-bottom-2 xl:h-3"
+                    className="pointer-events-none absolute right-0 -bottom-1.5 left-0 h-2.5 w-full text-primary/75 sm:-bottom-2 xl:h-3"
                   >
-                    <defs>
-                      <linearGradient
-                        id="hero-underline-grad"
-                        x1="4"
-                        y1="6"
-                        x2="216"
-                        y2="6"
-                        gradientUnits="userSpaceOnUse"
-                      >
-                        <stop stopColor="#85c4ff" />
-                        <stop offset="0.5" stopColor="#4298ff" />
-                        <stop offset="1" stopColor="#7cc0ff" />
-                      </linearGradient>
-                    </defs>
                     <path
                       d="M4 9C66 2.5 148 2 216 8.2"
-                      stroke="url(#hero-underline-grad)"
+                      stroke="currentColor"
                       strokeWidth="3"
                       strokeLinecap="round"
-                      className="dark:stroke-primary/85"
                     />
                   </svg>
                 </span>
               </span>
             </h1>
 
-            <div className="mt-7 flex max-w-[34rem] items-stretch gap-3.5 xl:mt-8 xl:max-w-[37rem]">
+            <div className="mt-6 flex max-w-[34rem] items-stretch gap-3.5 xl:mt-7 xl:max-w-[37rem]">
               <span
                 aria-hidden="true"
-                className="my-1 w-[3px] shrink-0 rounded-full bg-linear-to-b from-[#7cc0ff] via-[#3d92fa] to-[#93c5fd]/75 dark:from-primary dark:to-primary/60"
+                className="my-1 w-[3px] shrink-0 rounded-full bg-primary/80"
               />
-              <p className="text-[16px] leading-[1.7] font-normal text-pretty text-[#475569] sm:text-[17px] lg:text-[16.5px] xl:text-[18.5px] dark:text-muted-foreground">
+              <p className="text-base leading-[1.7] font-normal text-pretty text-muted-foreground sm:text-[17px] xl:text-[18px]">
                 Courses, mock exams, spaced review and speech recognition —
                 everything you need to prepare with confidence.
               </p>
             </div>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center xl:mt-10 xl:gap-4">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center xl:mt-9 xl:gap-4">
               <Link
                 href="/register"
-                className="group inline-flex h-13 w-full items-center justify-center gap-2 rounded-full bg-[#1d6ef0] px-7 text-[15px] font-semibold tracking-[-0.01em] whitespace-nowrap text-white shadow-[0_10px_24px_-8px_rgba(29,110,240,0.44),0_2px_6px_-1px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#155cd4] hover:shadow-[0_16px_32px_-8px_rgba(21,92,212,0.5),0_4px_10px_-2px_rgba(15,23,42,0.1)] active:translate-y-0 active:scale-[0.985] sm:w-auto xl:h-14 xl:px-8.5 xl:text-[16px] dark:bg-primary dark:text-primary-foreground dark:shadow-[0_10px_24px_-8px_rgba(168,199,250,0.28)] dark:hover:bg-[#b8d2fb]"
+                className="group inline-flex h-12.5 w-full items-center justify-center gap-2 rounded-full bg-primary px-7 text-[15px] font-semibold whitespace-nowrap text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0 sm:w-auto xl:h-13.5 xl:px-8 xl:text-base"
               >
-                <Play
-                  className="size-3.5 fill-current transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110"
-                  aria-hidden="true"
-                />
+                <Play className="size-3.5 fill-current" aria-hidden="true" />
                 <span>Start Learning Free</span>
                 <ArrowRight
-                  className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+                  className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
                   aria-hidden="true"
                 />
               </Link>
 
               <Link
                 href="#live-demo"
-                className="group inline-flex h-13 w-full items-center justify-center gap-2 rounded-full bg-card px-7 text-[15px] font-medium tracking-[-0.01em] whitespace-nowrap text-[#1e293b] shadow-[0_10px_26px_-6px_rgba(37,99,235,0.1),0_3px_10px_rgba(15,23,42,0.04)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#f0f7ff] hover:text-[#155cd4] hover:shadow-[0_16px_32px_-8px_rgba(29,110,240,0.16),0_4px_10px_-2px_rgba(15,23,42,0.06)] active:translate-y-0 active:scale-[0.985] sm:w-auto xl:h-14 xl:px-8.5 xl:text-[16px] dark:text-foreground dark:hover:bg-[#1e2d44] dark:hover:text-primary"
+                className="group inline-flex h-12.5 w-full items-center justify-center gap-2 rounded-full bg-card px-7 text-[15px] font-medium whitespace-nowrap text-foreground shadow-xs ring-1 ring-border/70 transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-secondary/70 hover:shadow-sm active:translate-y-0 sm:w-auto xl:h-13.5 xl:px-8 xl:text-base"
               >
                 <CirclePlay
-                  className="size-4.5 text-[#1d6ef0] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 dark:text-primary"
+                  className="size-4.5 text-primary"
                   strokeWidth={1.9}
                   aria-hidden="true"
                 />
                 <span>Explore Features</span>
               </Link>
             </div>
+
+            <ul className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-muted-foreground tabular-nums sm:text-[13px]">
+              {PROOF_METRICS.map((item) => (
+                <li key={item} className="inline-flex items-center gap-1.5">
+                  <Check
+                    className="size-3.5 shrink-0 text-primary"
+                    strokeWidth={2.4}
+                    aria-hidden="true"
+                  />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
-          {/* Right column: borderless organic blob photo with soft shade and blue crescents */}
+          {/* Right column: borderless organic blob photo with clean layered crescents */}
           <div className="relative min-w-0">
-            <div className="relative mx-auto w-full max-w-[42rem] lg:mr-[-3%] lg:ml-auto lg:w-[103%] lg:max-w-none xl:mr-[-3%] xl:w-[103%]">
+            <div className="relative mx-auto w-full max-w-[42rem] lg:mr-[-2%] lg:ml-auto lg:w-[102%] lg:max-w-none">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 1000 625"
@@ -427,28 +317,24 @@ export function LandingHero() {
                   </linearGradient>
                 </defs>
 
-                {/* Upper-left pale-blue outer crescent */}
                 <path
                   d="M 10,344 C -10,144 90,12 290,19 C 340,19 350,50 280,100 C 140,194 50,281 10,344 Z"
                   fill="url(#hero-outer-lobe)"
-                  className="dark:opacity-30"
+                  className="dark:opacity-25"
                 />
-                {/* Upper-left vivid blue inner crescent */}
                 <path
                   d="M 8,356 C 12,240 82,135 198,82 C 232,68 242,88 208,128 C 125,205 46,286 8,356 Z"
                   fill="url(#hero-inner-crescent)"
-                  className="dark:opacity-55"
+                  className="dark:opacity-45"
                 />
-                {/* Lower-right vivid blue crescent hugging beneath the laptop */}
                 <path
                   d="M 970,350 C 986,472 912,568 796,608 C 756,620 718,616 742,588 C 845,546 930,462 970,350 Z"
                   fill="url(#hero-br-crescent)"
-                  className="dark:opacity-50"
+                  className="dark:opacity-45"
                 />
               </svg>
 
-              {/* Borderless masked student photo with soft ambient shade */}
-              <div className="[filter:drop-shadow(0_22px_38px_rgba(37,99,235,0.16))_drop-shadow(0_6px_14px_rgba(15,23,42,0.06))] dark:[filter:drop-shadow(0_24px_42px_rgba(0,0,0,0.52))]">
+              <div className="drop-shadow-xl">
                 <div
                   className="relative aspect-[1.6/1] w-full overflow-hidden bg-muted"
                   style={{ clipPath: "url(#hero-blob-clip)" }}
@@ -460,7 +346,7 @@ export function LandingHero() {
                     sizes="(min-width: 1536px) 840px, (min-width: 1280px) 740px, (min-width: 1024px) 580px, (min-width: 640px) 620px, calc(100vw - 32px)"
                     preload
                     placeholder="blur"
-                    className="object-cover object-[50%_52%] brightness-[1.06] contrast-[1.04]"
+                    className="object-cover object-[50%_52%]"
                   />
                 </div>
               </div>
@@ -468,38 +354,30 @@ export function LandingHero() {
           </div>
         </div>
 
-        {/* Bottom 4 borderless floating feature cards */}
-        <div className="mt-10 grid grid-cols-1 gap-4.5 sm:mt-12 sm:grid-cols-2 sm:gap-5 lg:mt-10 lg:grid-cols-4 xl:mt-14 xl:gap-6">
+        {/* Bottom 4 crisp feature cards */}
+        <div className="mt-10 grid grid-cols-1 gap-4 sm:mt-12 sm:grid-cols-2 sm:gap-5 lg:mt-10 lg:grid-cols-4 xl:mt-14">
           {FEATURE_CARDS.map(
             ({ key, line1, line2, subtitle, href, renderIcon }) => (
               <Link
                 key={key}
                 href={href}
-                className="group relative flex items-center gap-4 overflow-hidden rounded-[24px] bg-card px-5 py-5 shadow-[0_14px_34px_-8px_rgba(37,99,235,0.12),0_4px_14px_-2px_rgba(15,23,42,0.05)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:shadow-[0_22px_44px_-10px_rgba(29,110,240,0.2),0_8px_18px_-4px_rgba(15,23,42,0.07)] active:translate-y-0 active:scale-[0.99] lg:gap-3.5 lg:px-4.5 xl:gap-4.5 xl:px-6 xl:py-5.5 dark:shadow-[0_16px_38px_-6px_rgba(0,0,0,0.48),0_4px_12px_rgba(0,0,0,0.28)] dark:hover:shadow-[0_22px_44px_-8px_rgba(0,0,0,0.6)]"
+                className="group flex items-center gap-4 rounded-3xl bg-card p-5 shadow-sm ring-1 ring-border/50 transition-[transform,box-shadow,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-card hover:shadow-md active:translate-y-0 xl:p-5.5"
               >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-linear-to-br from-[#f2f8ff] via-[#eaf3ff] to-[#deecff] opacity-0 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100 dark:from-[#1d2c42] dark:via-[#1a273b] dark:to-[#162235]"
-                />
-                <span className="relative z-10 flex size-14 shrink-0 items-center justify-center rounded-[18px] bg-[#eef5ff] text-[#1d6ef0] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-hover:-rotate-3 group-hover:bg-[#1d6ef0] group-hover:text-white group-hover:shadow-[0_10px_20px_-6px_rgba(29,110,240,0.45)] xl:size-15 dark:bg-primary/14 dark:text-primary dark:group-hover:bg-primary dark:group-hover:text-primary-foreground dark:group-hover:shadow-none">
+                <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-accent/65 text-primary transition-colors duration-200 ease-out group-hover:bg-primary group-hover:text-primary-foreground dark:bg-primary/15">
                   {renderIcon()}
                 </span>
-                <span className="relative z-10 min-w-0">
+                <span className="min-w-0">
                   <span
-                    style={{
-                      fontVariationSettings:
-                        '"wght" 650, "opsz" 24, "wdth" 100',
-                    }}
                     className={cn(
                       heroDisplay.className,
-                      "block text-[18px] leading-[1.2] font-semibold tracking-[-0.02em] text-[#0f172a] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:text-[#155cd4] xl:text-[19.5px] dark:text-foreground dark:group-hover:text-primary"
+                      "block text-[18px] leading-[1.2] font-semibold text-foreground transition-colors duration-200 ease-out group-hover:text-primary xl:text-[19px]"
                     )}
                   >
                     {line1}
                     <br />
                     {line2}
                   </span>
-                  <span className="mt-1.5 block text-[13px] leading-snug font-normal text-[#64748b] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:text-[#3f587a] xl:text-[13.5px] dark:text-muted-foreground dark:group-hover:text-foreground/85">
+                  <span className="mt-1.5 block text-[13px] leading-snug text-pretty text-muted-foreground">
                     {subtitle}
                   </span>
                 </span>

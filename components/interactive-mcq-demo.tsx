@@ -108,18 +108,18 @@ export function InteractiveMcqDemo() {
     return (
       <div
         lang="bn"
-        className="w-full rounded-[28px] bg-card p-7 text-center shadow-[0_18px_46px_-12px_rgba(37,99,235,0.12),0_4px_16px_-2px_rgba(15,23,42,0.05)] sm:p-10 dark:shadow-[0_20px_48px_-10px_rgba(0,0,0,0.5),0_4px_14px_rgba(0,0,0,0.28)]"
+        className="w-full rounded-3xl bg-card p-7 text-center shadow-sm ring-1 ring-border/50 sm:p-10"
       >
-        <div className="mx-auto flex size-16 items-center justify-center rounded-[20px] bg-[#eaf2ff] text-[#1d6ef0] dark:bg-primary/14 dark:text-primary">
+        <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-accent/70 text-primary dark:bg-primary/15">
           <Trophy className="size-8" aria-hidden="true" />
         </div>
-        <div className="mt-5 inline-flex items-center rounded-full bg-[#eef5ff] px-3.5 py-1 text-[13px] font-semibold text-[#1d6ef0] dark:bg-primary/14 dark:text-primary">
+        <div className="mt-5 inline-flex items-center rounded-full bg-accent/70 px-3.5 py-1 text-[13px] font-semibold text-accent-foreground dark:bg-primary/15 dark:text-primary">
           নমুনা অনুশীলন শেষ
         </div>
-        <h3 className="mt-4 text-2xl font-semibold tracking-[-0.01em] text-[#0f172a] sm:text-[1.75rem] dark:text-foreground">
+        <h3 className="mt-4 text-2xl font-semibold text-balance text-foreground sm:text-[1.75rem]">
           ছোট অনুশীলন, শেখার নতুন শুরু।
         </h3>
-        <p className="mx-auto mt-3 max-w-md text-[15px] leading-[1.75] text-[#475569] dark:text-muted-foreground">
+        <p className="mx-auto mt-3 max-w-md text-[15px] leading-[1.75] text-pretty text-muted-foreground tabular-nums">
           আপনার স্কোর {bn.format(score)} / {bn.format(sampleQuestions.length)}।
           আরও বিষয় নিয়ে অনুশীলন করতে নিজের অ্যাকাউন্ট তৈরি করুন।
         </p>
@@ -127,18 +127,18 @@ export function InteractiveMcqDemo() {
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-[#f1f6fd] px-6 text-[14.5px] font-semibold text-[#1e293b] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#e5effc] hover:text-[#155cd4] active:translate-y-0 dark:bg-secondary dark:text-foreground dark:hover:bg-secondary/80"
+            className="inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-secondary px-6 text-[14.5px] font-semibold text-foreground transition-colors duration-200 ease-out hover:bg-secondary/80"
           >
             <RotateCcw className="size-4" aria-hidden="true" />
             <span>আবার চেষ্টা করুন</span>
           </button>
           <Link
             href="/register"
-            className="group inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-[#1d6ef0] px-7 text-[14.5px] font-semibold text-white shadow-[0_10px_24px_-8px_rgba(29,110,240,0.44),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#155cd4] hover:shadow-[0_16px_32px_-8px_rgba(21,92,212,0.5)] active:translate-y-0 active:scale-[0.985] dark:bg-primary dark:text-primary-foreground dark:shadow-none dark:hover:bg-[#b8d2fb]"
+            className="group inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-primary px-7 text-[14.5px] font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0"
           >
             <span>শেখা শুরু করুন</span>
             <ArrowRight
-              className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+              className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
               aria-hidden="true"
             />
           </Link>
@@ -150,11 +150,11 @@ export function InteractiveMcqDemo() {
   return (
     <div
       lang="bn"
-      className="w-full rounded-[28px] bg-card p-6 shadow-[0_18px_46px_-12px_rgba(37,99,235,0.12),0_4px_16px_-2px_rgba(15,23,42,0.05)] sm:p-8 lg:p-9 dark:shadow-[0_20px_48px_-10px_rgba(0,0,0,0.5),0_4px_14px_rgba(0,0,0,0.28)]"
+      className="w-full rounded-3xl bg-card p-6 shadow-sm ring-1 ring-border/50 sm:p-8 lg:p-9"
     >
       {/* Top metadata row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="inline-flex items-center rounded-full bg-[#eef5ff] px-3.5 py-1 text-[13px] font-semibold text-[#1d6ef0] tabular-nums dark:bg-primary/14 dark:text-primary">
+        <span className="inline-flex items-center rounded-full bg-accent/70 px-3.5 py-1 text-[13px] font-semibold text-accent-foreground tabular-nums dark:bg-primary/15 dark:text-primary">
           প্রশ্ন {bn.format(currentIndex + 1)} /{" "}
           {bn.format(sampleQuestions.length)}
         </span>
@@ -162,16 +162,16 @@ export function InteractiveMcqDemo() {
         <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 font-semibold tabular-nums transition-colors duration-300",
+              "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 font-semibold tabular-nums transition-colors duration-200",
               secondsLeft < 10
                 ? "bg-destructive-subtle text-destructive"
-                : "bg-[#f4f7fb] text-[#475569] dark:bg-secondary dark:text-muted-foreground"
+                : "bg-secondary text-muted-foreground"
             )}
           >
             <Timer className="size-3.5" aria-hidden="true" />
             {timedOut ? "সময় শেষ" : `${bn.format(secondsLeft)} সেকেন্ড`}
           </span>
-          <span className="inline-flex items-center rounded-full bg-[#eef5ff] px-3 py-1 font-semibold text-[#1d6ef0] tabular-nums dark:bg-primary/14 dark:text-primary">
+          <span className="inline-flex items-center rounded-full bg-accent/70 px-3 py-1 font-semibold text-accent-foreground tabular-nums dark:bg-primary/15 dark:text-primary">
             স্কোর {bn.format(score)}
           </span>
         </div>
@@ -180,31 +180,31 @@ export function InteractiveMcqDemo() {
       {/* Slim animated progress bar */}
       <div
         aria-hidden="true"
-        className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#edf2fa] dark:bg-muted"
+        className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-secondary"
       >
         <div
-          className="h-full rounded-full bg-[#1d6ef0] transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-primary"
+          className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
 
       {/* Category, Question & Scoring Hint */}
       <div className="mt-6">
-        <p className="text-[13.5px] font-semibold text-[#1d6ef0] dark:text-primary">
+        <p className="text-[13.5px] font-semibold text-primary">
           {q.category}
         </p>
         <h3
           id="demo-question"
-          className="mt-2.5 text-[1.2rem] leading-[1.55] font-semibold tracking-[-0.01em] text-[#0f172a] sm:text-[1.4rem] dark:text-foreground"
+          className="mt-2.5 text-[1.2rem] leading-[1.55] font-semibold text-balance text-foreground sm:text-[1.4rem]"
         >
           {q.question}
         </h3>
-        <p className="mt-2 text-[13.5px] leading-relaxed text-[#64748b] dark:text-muted-foreground">
+        <p className="mt-2 text-[13.5px] leading-relaxed text-pretty text-muted-foreground">
           সঠিক উত্তরে ১, ভুল উত্তরে −০.২৫। প্রথম উত্তর বাছাই করলে সময় গণনা শুরু হবে।
         </p>
       </div>
 
-      {/* 2x2 Rounded Capsule Options with Circular Letter Badges */}
+      {/* 2x2 Rounded Capsule Options */}
       <div className="mt-6">
         <FieldSet disabled={isSubmitted} aria-labelledby="demo-question">
           <FieldLegend className="sr-only">একটি উত্তর বেছে নিন</FieldLegend>
@@ -226,17 +226,17 @@ export function InteractiveMcqDemo() {
                   key={option}
                   htmlFor={optionId}
                   className={cn(
-                    "group relative flex min-h-15 cursor-pointer items-center gap-3.5 rounded-full border px-4 py-3 text-[15px] leading-snug font-medium transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:text-[15.5px]",
+                    "group relative flex min-h-14 cursor-pointer items-center gap-3.5 rounded-full border px-4 py-3 text-[15px] leading-snug font-medium transition-[background-color,border-color,color,box-shadow] duration-200 ease-out has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:text-[15.5px]",
                     !isSubmitted &&
                       (isChosen
-                        ? "border-[#1d6ef0] bg-[#e9f2ff] text-[#155cd4] shadow-[0_10px_24px_-8px_rgba(29,110,240,0.26)] dark:border-primary dark:bg-primary/16 dark:text-primary"
-                        : "border-transparent bg-[#f4f7fc] text-[#0f172a] hover:-translate-y-0.5 hover:bg-[#eaf2ff] hover:text-[#155cd4] hover:shadow-[0_10px_22px_-10px_rgba(29,110,240,0.18)] dark:bg-secondary/70 dark:text-foreground dark:hover:bg-primary/12 dark:hover:text-primary"),
+                        ? "border-primary bg-accent/80 text-accent-foreground shadow-xs dark:bg-primary/15 dark:text-primary"
+                        : "border-transparent bg-secondary/75 text-foreground hover:bg-accent/50 hover:text-accent-foreground dark:hover:bg-primary/12 dark:hover:text-primary"),
                     isSubmitted &&
                       (isCorrect
                         ? "border-success/45 bg-success-subtle text-success"
                         : isChosen
                           ? "border-destructive/45 bg-destructive-subtle text-destructive"
-                          : "border-transparent bg-[#f6f8fc] text-muted-foreground dark:bg-secondary/40"),
+                          : "border-transparent bg-secondary/45 text-muted-foreground"),
                     isSubmitted && "cursor-default"
                   )}
                 >
@@ -249,17 +249,17 @@ export function InteractiveMcqDemo() {
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "flex size-8.5 shrink-0 items-center justify-center rounded-full text-[13.5px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                      "flex size-8.5 shrink-0 items-center justify-center rounded-full text-[13.5px] font-semibold transition-colors duration-200 ease-out",
                       !isSubmitted &&
                         (isChosen
-                          ? "bg-[#1d6ef0] text-white shadow-[0_6px_14px_-4px_rgba(29,110,240,0.5)] dark:bg-primary dark:text-primary-foreground"
-                          : "bg-card text-[#475569] shadow-[0_2px_6px_rgba(15,23,42,0.05)] group-hover:bg-[#1d6ef0] group-hover:text-white dark:bg-background dark:text-muted-foreground dark:group-hover:bg-primary dark:group-hover:text-primary-foreground"),
+                          ? "bg-primary text-primary-foreground shadow-xs"
+                          : "bg-card text-muted-foreground shadow-2xs group-hover:bg-primary group-hover:text-primary-foreground"),
                       isSubmitted &&
                         (isCorrect
-                          ? "bg-success text-white dark:text-[#0f3920]"
+                          ? "bg-success text-success-subtle"
                           : isChosen
                             ? "bg-destructive text-white dark:text-[#601410]"
-                            : "bg-card/80 text-muted-foreground dark:bg-background/60")
+                            : "bg-card/80 text-muted-foreground")
                     )}
                   >
                     {OPTION_LETTERS[idx]}
@@ -289,19 +289,16 @@ export function InteractiveMcqDemo() {
 
       {/* Explanation alert once submitted */}
       {isSubmitted && (
-        <Alert className="mt-5 rounded-2xl border-0 bg-[#f2f7ff] text-[#0f172a] dark:bg-primary/10 dark:text-foreground">
-          <CircleHelp
-            className="text-[#1d6ef0] dark:text-primary"
-            aria-hidden="true"
-          />
-          <AlertTitle className="font-semibold text-[#0f172a] dark:text-foreground">
+        <Alert className="mt-5 rounded-2xl border-0 bg-accent/45 text-foreground dark:bg-primary/10">
+          <CircleHelp className="text-primary" aria-hidden="true" />
+          <AlertTitle className="font-semibold text-foreground">
             {timedOut
               ? "সময় শেষ—সমাধান দেখে নিন"
               : selectedOption === q.correctAnswer
                 ? "সঠিক! কারণটাও জেনে নিন"
                 : "ভুল থেকেই নতুন শেখা"}
           </AlertTitle>
-          <AlertDescription className="text-[#475569] dark:text-muted-foreground">
+          <AlertDescription className="text-pretty text-muted-foreground">
             <p className="leading-loose">{q.explanation}</p>
             {timedOut && <p>এই প্রশ্নের জন্য কোনো নম্বর যোগ বা বিয়োগ হয়নি।</p>}
           </AlertDescription>
@@ -309,11 +306,11 @@ export function InteractiveMcqDemo() {
       )}
 
       {/* Action footer */}
-      <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[#eef3fb] pt-5 dark:border-border/45">
+      <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-5">
         <button
           type="button"
           onClick={handleReset}
-          className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[14px] font-medium text-[#475569] transition-colors duration-200 hover:bg-[#f1f6fd] hover:text-[#0f172a] dark:text-muted-foreground dark:hover:bg-secondary dark:hover:text-foreground"
+          className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors duration-200 ease-out hover:bg-secondary hover:text-foreground"
         >
           <RotateCcw className="size-4" aria-hidden="true" />
           <span>নতুন করে শুরু</span>
@@ -324,11 +321,11 @@ export function InteractiveMcqDemo() {
             type="button"
             onClick={handleSubmit}
             disabled={selectedOption === null}
-            className="group inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-[#1d6ef0] px-6.5 text-[14.5px] font-semibold text-white shadow-[0_10px_24px_-8px_rgba(29,110,240,0.44),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#155cd4] hover:shadow-[0_14px_28px_-8px_rgba(21,92,212,0.5)] active:translate-y-0 active:scale-[0.985] disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none dark:bg-primary dark:text-primary-foreground dark:shadow-none dark:hover:bg-[#b8d2fb]"
+            className="group inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-primary px-6.5 text-[14.5px] font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0 disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none"
           >
             <span>উত্তর যাচাই করুন</span>
             <ArrowRight
-              className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+              className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
               aria-hidden="true"
             />
           </button>
@@ -336,7 +333,7 @@ export function InteractiveMcqDemo() {
           <button
             type="button"
             onClick={handleNext}
-            className="group inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-[#1d6ef0] px-6.5 text-[14.5px] font-semibold text-white shadow-[0_10px_24px_-8px_rgba(29,110,240,0.44),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#155cd4] hover:shadow-[0_14px_28px_-8px_rgba(21,92,212,0.5)] active:translate-y-0 active:scale-[0.985] dark:bg-primary dark:text-primary-foreground dark:shadow-none dark:hover:bg-[#b8d2fb]"
+            className="group inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-primary px-6.5 text-[14.5px] font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0"
           >
             <span>
               {currentIndex === sampleQuestions.length - 1
@@ -344,7 +341,7 @@ export function InteractiveMcqDemo() {
                 : "পরের প্রশ্ন"}
             </span>
             <ArrowRight
-              className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+              className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
               aria-hidden="true"
             />
           </button>

@@ -1,14 +1,5 @@
 import Link from "next/link"
-import { Anek_Bangla } from "next/font/google"
 import { ArrowRight, ChevronRight } from "lucide-react"
-import { cn } from "@/lib/utils"
-
-const sectionDisplay = Anek_Bangla({
-  subsets: ["bengali"],
-  axes: ["wdth"],
-  display: "swap",
-  adjustFontFallback: false,
-})
 
 function EyebrowDocIcon({ className }: { className?: string }) {
   return (
@@ -228,86 +219,73 @@ export function LandingQuestionBank() {
     <div className="grid items-center gap-10 lg:grid-cols-[0.88fr_1.18fr] lg:gap-12 xl:gap-16">
       {/* Left editorial column: eyebrow, dual-weight display headline, copy, solid CTA & soft watermark */}
       <div className="min-w-0">
-        <div className="inline-flex items-center gap-2 rounded-full bg-linear-to-r from-[#eaf4ff] to-[#f4f9ff] px-4 py-1.5 text-[12.5px] font-semibold text-[#1864d4] shadow-[0_4px_14px_-4px_rgba(37,99,235,0.1)] sm:py-2 sm:text-[13px] dark:from-primary/18 dark:to-primary/8 dark:text-primary dark:shadow-none">
+        <div className="inline-flex items-center gap-2 rounded-full bg-accent/70 px-4 py-1.5 text-xs font-semibold text-accent-foreground sm:py-2 sm:text-[13px] dark:bg-primary/15 dark:text-primary">
           <EyebrowDocIcon className="size-4 shrink-0" />
           <span>পরীক্ষাভিত্তিক প্রশ্নব্যাংক</span>
         </div>
 
         <h2
           id="bank-title"
-          style={{ fontVariationSettings: '"wght" 620, "wdth" 98' }}
-          className={cn(
-            sectionDisplay.className,
-            "mt-5 text-[2.3rem] leading-[1.16] font-semibold tracking-[-0.02em] text-[#0f172a] sm:text-[2.85rem] lg:text-[2.55rem] xl:text-[3.2rem] dark:text-foreground"
-          )}
+          className="font-display mt-5 text-[2.25rem] leading-[1.2] font-semibold text-balance text-foreground sm:text-[2.75rem] lg:text-[2.5rem] xl:text-[3.1rem]"
         >
           <span>প্রশ্নের ধরন বুঝুন,</span>
           <br />
-          <span
-            style={{ fontVariationSettings: '"wght" 760, "wdth" 98' }}
-            className="bg-linear-to-b from-[#459cff] via-[#2b82f6] to-[#1d6de4] bg-clip-text font-bold text-transparent dark:from-[#bfdbfe] dark:via-[#93c5fd] dark:to-[#60a5fa]"
-          >
-            প্রস্তুতি গুছিয়ে নিন
-          </span>
+          <span className="font-bold text-primary">প্রস্তুতি গুছিয়ে নিন</span>
         </h2>
 
-        <p className="mt-5 max-w-[30rem] text-[15.5px] leading-[1.78] font-normal text-pretty text-[#475569] sm:text-[16.5px] xl:text-[17px] dark:text-muted-foreground">
-          বিষয় শেখার পাশাপাশি পরীক্ষাভিত্তিক প্রশ্নের সঙ্গে পরিচিত হোন। প্রয়োজনের প্রশ্ন
-          খুঁজুন এবং ব্যাখ্যা পড়ে সমাধানের যুক্তি বুঝুন।
+        <p className="mt-4 max-w-[30rem] text-[15.5px] leading-[1.78] font-normal text-pretty text-muted-foreground sm:text-base xl:text-[17px]">
+          বিষয় শেখার পাশাপাশি পরীক্ষাভিত্তিক প্রশ্নের সঙ্গে পরিচিত হোন। প্রয়োজনের
+          প্রশ্ন খুঁজুন এবং ব্যাখ্যা পড়ে সমাধানের যুক্তি বুঝুন।
         </p>
 
         <div className="mt-7">
           <Link
             href="/question-bank"
-            className="group inline-flex h-12.5 items-center justify-center gap-2 rounded-full bg-[#1d6ef0] px-7 text-[15px] font-semibold tracking-[-0.01em] whitespace-nowrap text-white shadow-[0_10px_24px_-8px_rgba(29,110,240,0.44),0_2px_6px_-1px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#155cd4] hover:shadow-[0_16px_32px_-8px_rgba(21,92,212,0.5),0_4px_10px_-2px_rgba(15,23,42,0.1)] active:translate-y-0 active:scale-[0.985] xl:h-13.5 xl:px-8 xl:text-[15.5px] dark:bg-primary dark:text-primary-foreground dark:shadow-[0_10px_24px_-8px_rgba(168,199,250,0.28)] dark:hover:bg-[#b8d2fb]"
+            className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-7 text-[15px] font-semibold whitespace-nowrap text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0 xl:h-13 xl:px-8"
           >
             <span>পুরো প্রশ্নব্যাংক দেখুন</span>
             <ArrowRight
-              className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+              className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
               aria-hidden="true"
             />
           </Link>
         </div>
 
         {/* Subtle minimalist notepad & pencil watermark balancing the left column */}
-        <DecorativeNotesArtwork className="pointer-events-none mt-9 hidden w-40 text-[#b7d4fa]/85 lg:block xl:mt-11 xl:w-44 dark:text-primary/20" />
+        <DecorativeNotesArtwork className="pointer-events-none mt-9 hidden w-40 text-primary/20 lg:block xl:mt-11 xl:w-44" />
       </div>
 
-      {/* Right borderless floating white card containing the 4 exam question banks */}
+      {/* Right floating white card containing the 4 exam question banks */}
       <nav
         aria-label="পরীক্ষার প্রশ্নব্যাংক"
-        className="rounded-[28px] bg-card p-3 shadow-[0_18px_46px_-12px_rgba(37,99,235,0.12),0_4px_16px_-2px_rgba(15,23,42,0.05)] sm:p-4 lg:p-5 dark:shadow-[0_20px_48px_-10px_rgba(0,0,0,0.5),0_4px_14px_rgba(0,0,0,0.28)]"
+        className="rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50 sm:p-4 lg:p-5"
       >
-        <div className="divide-y divide-[#eef3fb] dark:divide-border/45">
+        <div className="divide-y divide-border/50">
           {QUESTION_BANKS.map(({ name, detail, query, label, renderIcon }) => (
             <div key={query} className="py-1.5 first:pt-0 last:pb-0">
               <Link
                 href={`/question-bank?q=${encodeURIComponent(query)}`}
-                className="group relative flex items-center gap-4 overflow-hidden rounded-[20px] px-3.5 py-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:gap-4.5 sm:px-5 sm:py-5"
+                className="group flex items-center gap-4 rounded-2xl px-3.5 py-4 transition-colors duration-200 ease-out hover:bg-secondary/45 sm:gap-4.5 sm:px-5 sm:py-4.5"
               >
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-[20px] bg-linear-to-r from-[#f3f8ff] via-[#ecf4ff] to-[#e4f0ff]/85 opacity-0 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100 dark:from-[#1b293f] dark:via-[#182438] dark:to-[#152031]"
-                />
-                <span
-                  aria-hidden="true"
-                  className="relative z-10 flex size-13 shrink-0 items-center justify-center rounded-[16px] bg-[#eaf2ff] text-[#1d6ef0] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-hover:-rotate-3 group-hover:bg-[#1d6ef0] group-hover:text-white group-hover:shadow-[0_10px_20px_-6px_rgba(29,110,240,0.45)] xl:size-13.5 dark:bg-primary/14 dark:text-primary dark:group-hover:bg-primary dark:group-hover:text-primary-foreground dark:group-hover:shadow-none"
+                  className="flex size-13 shrink-0 items-center justify-center rounded-2xl bg-accent/65 text-primary transition-colors duration-200 ease-out group-hover:bg-primary group-hover:text-primary-foreground xl:size-13.5 dark:bg-primary/15"
                 >
                   {renderIcon()}
                 </span>
-                <div className="relative z-10 min-w-0 flex-1">
-                  <h3 className="truncate text-[16.5px] leading-snug font-semibold tracking-[-0.01em] text-[#0f172a] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:text-[#155cd4] sm:text-[17.5px] xl:text-[18.5px] dark:text-foreground dark:group-hover:text-primary">
+                <div className="min-w-0 flex-1">
+                  <h3 className="truncate text-[16.5px] leading-snug font-semibold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-primary sm:text-[17.5px] xl:text-[18px]">
                     {name}
                   </h3>
-                  <p className="mt-0.5 truncate text-[13px] leading-snug font-normal text-[#64748b] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:text-[#3f587a] sm:text-[13.5px] dark:text-muted-foreground dark:group-hover:text-foreground/85">
+                  <p className="mt-0.5 truncate text-[13px] leading-snug text-pretty text-muted-foreground sm:text-[13.5px]">
                     {detail}
                   </p>
                 </div>
-                <span className="relative z-10 hidden shrink-0 rounded-full bg-[#eef5ff] px-3.5 py-1 text-[12.5px] font-semibold text-[#1d6ef0] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:bg-[#dcebff] group-hover:text-[#155cd4] sm:inline-flex dark:bg-primary/14 dark:text-primary dark:group-hover:bg-primary/22">
+                <span className="hidden shrink-0 rounded-full bg-accent/70 px-3.5 py-1 text-xs font-semibold text-accent-foreground sm:inline-flex dark:bg-primary/15 dark:text-primary">
                   {label}
                 </span>
                 <ChevronRight
-                  className="relative z-10 size-4.5 shrink-0 text-[#94a3b8] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1 group-hover:text-[#1d6ef0] motion-reduce:transform-none dark:text-muted-foreground dark:group-hover:text-primary"
+                  className="size-4.5 shrink-0 text-muted-foreground/70 transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transform-none"
                   strokeWidth={2}
                   aria-hidden="true"
                 />

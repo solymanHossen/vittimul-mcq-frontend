@@ -33,16 +33,12 @@ const NAV_LINKS: NavLink[] = [
   { label: "Premium", href: "/pricing" },
 ]
 
-const BLUE_PILL_CLASS =
-  "group border-0 bg-[#1d6ef0] font-semibold text-white shadow-[0_8px_20px_-6px_rgba(29,110,240,0.44),0_2px_6px_-1px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#155cd4] hover:shadow-[0_14px_28px_-6px_rgba(21,92,212,0.5),0_4px_10px_-2px_rgba(15,23,42,0.1)] active:translate-y-0 active:scale-[0.985] dark:bg-primary dark:text-primary-foreground dark:shadow-[0_8px_20px_-6px_rgba(168,199,250,0.28)] dark:hover:bg-[#b8d2fb]"
+const PRIMARY_PILL_CLASS =
+  "group rounded-full border-0 bg-primary font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0"
 
 function subscribeScroll(callback: () => void) {
   window.addEventListener("scroll", callback, { passive: true })
   return () => window.removeEventListener("scroll", callback)
-}
-
-function ProjectLogo() {
-  return <BrandLogo />
 }
 
 export function Navbar() {
@@ -69,10 +65,10 @@ export function Navbar() {
     <header
       lang="en"
       className={cn(
-        "sticky top-0 z-50 h-18 w-full transition-[background-color,box-shadow] duration-200 xl:h-20",
+        "sticky top-0 z-50 h-18 w-full transition-[background-color,border-color,box-shadow] duration-200 ease-out xl:h-20",
         scrolled
-          ? "bg-card/90 shadow-[0_4px_20px_rgba(15,23,42,0.06)] backdrop-blur-xl"
-          : "bg-transparent"
+          ? "border-b border-border/50 bg-background/90 shadow-xs backdrop-blur-md"
+          : "border-b border-transparent bg-transparent"
       )}
     >
       <a
@@ -83,19 +79,17 @@ export function Navbar() {
       </a>
 
       <div className="landing-container flex h-full items-center justify-between gap-3">
-        <div className="flex shrink-0 items-center">
-          <Link
-            href="/"
-            aria-label="Vittimul MCQ Home"
-            className="flex shrink-0 items-center rounded-xl transition-opacity duration-200 hover:opacity-90"
-          >
-            <ProjectLogo />
-          </Link>
-        </div>
+        <Link
+          href="/"
+          aria-label="Vittimul MCQ Home"
+          className="flex shrink-0 items-center rounded-xl transition-opacity duration-200 ease-out hover:opacity-90"
+        >
+          <BrandLogo />
+        </Link>
 
         <nav
           aria-label="Primary"
-          className="hidden items-center gap-1 lg:flex xl:gap-5 2xl:gap-7"
+          className="hidden items-center gap-1 lg:flex xl:gap-4"
         >
           {NAV_LINKS.map((link) => {
             const active = isLinkActive(link)
@@ -105,10 +99,10 @@ export function Navbar() {
                 href={link.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "rounded-full text-[14.5px] whitespace-nowrap transition-colors xl:text-[15px]",
+                  "rounded-full text-sm whitespace-nowrap transition-colors duration-200 ease-out xl:text-[15px]",
                   active
-                    ? "bg-linear-to-r from-[#d4e7fe] to-[#c4dffc] px-5 py-1.5 font-semibold text-[#0b57d0] dark:bg-primary/20 dark:from-primary/20 dark:to-primary/20 dark:text-primary"
-                    : "px-3.5 py-1.5 font-medium text-[#0f172a] hover:bg-card/80 hover:text-[#0a63ee] dark:text-foreground/85 dark:hover:text-primary"
+                    ? "bg-accent px-4.5 py-1.5 font-semibold text-accent-foreground"
+                    : "px-3.5 py-1.5 font-medium text-foreground/80 hover:bg-card/80 hover:text-primary"
                 )}
               >
                 {link.label}
@@ -117,27 +111,27 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
+        <div className="flex items-center gap-2">
           <Link
             href="/question-bank"
             aria-label="Search questions"
             title="Search questions"
-            className="hidden size-9.5 items-center justify-center rounded-full bg-card text-[#0f172a] shadow-[0_4px_14px_rgba(15,23,42,0.06)] ring-1 ring-[#cfdcf0]/85 transition-all hover:text-[#0a63ee] hover:shadow-md sm:inline-flex xl:size-10 dark:text-foreground/85 dark:ring-border/50"
+            className="hidden size-9.5 items-center justify-center rounded-full bg-card text-foreground/80 shadow-xs ring-1 ring-border/60 transition-[color,box-shadow] duration-200 ease-out hover:text-primary hover:shadow-sm sm:inline-flex xl:size-10"
           >
-            <Search className="size-4" strokeWidth={2.2} aria-hidden="true" />
+            <Search className="size-4" strokeWidth={2} aria-hidden="true" />
           </Link>
 
           <ThemeToggle title="Toggle theme" />
 
-          <div className="hidden items-center gap-2 lg:flex xl:gap-2.5">
+          <div className="hidden items-center gap-2 lg:flex">
             {isAuthenticated ? (
               <>
                 <Button
                   asChild
                   size="sm"
                   className={cn(
-                    BLUE_PILL_CLASS,
-                    "h-9.5 rounded-full px-4.5 text-[13.5px] xl:h-10 xl:px-5 xl:text-[14px]"
+                    PRIMARY_PILL_CLASS,
+                    "h-9.5 px-4.5 text-sm xl:h-10 xl:px-5"
                   )}
                 >
                   <Link href={workspaceHref}>
@@ -150,7 +144,7 @@ export function Navbar() {
                 </Button>
                 <SignOutButton
                   variant="ghost"
-                  className="h-9.5 rounded-full bg-card px-4 text-[13.5px] shadow-[0_4px_14px_rgba(15,23,42,0.06)] ring-1 ring-[#cfdcf0]/90 xl:h-10 xl:text-[14px] dark:ring-border/50"
+                  className="h-9.5 rounded-full bg-card px-4 text-sm shadow-xs ring-1 ring-border/60 xl:h-10"
                 />
               </>
             ) : (
@@ -159,7 +153,7 @@ export function Navbar() {
                   asChild
                   variant="ghost"
                   size="sm"
-                  className="h-9.5 rounded-full bg-card px-4.5 text-[13.5px] font-medium text-[#07142b] shadow-[0_4px_14px_rgba(15,23,42,0.06)] ring-1 ring-[#cfdcf0]/90 transition-all hover:bg-[#f4f7fc] hover:text-[#07142b] xl:h-10 xl:px-5.5 xl:text-[14px] dark:text-foreground dark:ring-border/50"
+                  className="h-9.5 rounded-full bg-card px-4.5 text-sm font-medium text-foreground shadow-xs ring-1 ring-border/60 transition-[background-color,box-shadow] duration-200 ease-out hover:bg-secondary/80 xl:h-10 xl:px-5"
                 >
                   <Link href="/login">Log In</Link>
                 </Button>
@@ -167,14 +161,14 @@ export function Navbar() {
                   asChild
                   size="sm"
                   className={cn(
-                    BLUE_PILL_CLASS,
-                    "h-9.5 rounded-full px-4.5 text-[13.5px] xl:h-10 xl:px-5.5 xl:text-[14px]"
+                    PRIMARY_PILL_CLASS,
+                    "h-9.5 px-4.5 text-sm xl:h-10 xl:px-5"
                   )}
                 >
                   <Link href="/register">
                     Create Free Account
                     <ArrowRight
-                      className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5"
+                      className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
                       data-icon="inline-end"
                     />
                   </Link>
@@ -187,8 +181,8 @@ export function Navbar() {
             asChild
             size="sm"
             className={cn(
-              BLUE_PILL_CLASS,
-              "hidden h-9 rounded-full px-4 text-sm sm:inline-flex lg:hidden"
+              PRIMARY_PILL_CLASS,
+              "hidden h-9 px-4 text-sm sm:inline-flex lg:hidden"
             )}
           >
             <Link href={isAuthenticated ? workspaceHref : "/register"}>
@@ -202,7 +196,7 @@ export function Navbar() {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="rounded-full bg-card/90 shadow-xs ring-1 ring-border/40 lg:hidden"
+                className="rounded-full bg-card/90 shadow-xs ring-1 ring-border/50 lg:hidden"
                 aria-label="Open menu"
               >
                 <Menu aria-hidden="true" />
@@ -215,7 +209,7 @@ export function Navbar() {
             >
               <SheetHeader className="px-6 pt-7 pb-4">
                 <SheetTitle className="flex items-center gap-2.5">
-                  <ProjectLogo />
+                  <BrandLogo />
                 </SheetTitle>
               </SheetHeader>
               <nav
@@ -231,9 +225,9 @@ export function Navbar() {
                       onClick={() => setMobileOpen(false)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex items-center rounded-full px-5 py-3.5 text-base font-medium transition-colors",
+                        "flex items-center rounded-full px-5 py-3.5 text-base font-medium transition-colors duration-200 ease-out",
                         active
-                          ? "bg-[#cce1fc] font-semibold text-[#0b57d0] dark:bg-primary/20 dark:text-primary"
+                          ? "bg-accent font-semibold text-accent-foreground"
                           : "text-foreground/80 hover:bg-secondary"
                       )}
                     >
@@ -244,7 +238,7 @@ export function Navbar() {
                 <Link
                   href="/question-bank"
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2 rounded-full px-5 py-3.5 text-base font-medium text-foreground/80 transition-colors hover:bg-secondary"
+                  className="flex items-center gap-2 rounded-full px-5 py-3.5 text-base font-medium text-foreground/80 transition-colors duration-200 ease-out hover:bg-secondary"
                 >
                   <Search className="size-4" aria-hidden="true" />
                   Question Bank
@@ -255,7 +249,7 @@ export function Navbar() {
                   <>
                     <Button
                       asChild
-                      className={cn(BLUE_PILL_CLASS, "h-11 rounded-full")}
+                      className={cn(PRIMARY_PILL_CLASS, "h-11")}
                     >
                       <Link
                         href={workspaceHref}
@@ -273,7 +267,7 @@ export function Navbar() {
                   <>
                     <Button
                       asChild
-                      className={cn(BLUE_PILL_CLASS, "h-11 rounded-full")}
+                      className={cn(PRIMARY_PILL_CLASS, "h-11")}
                     >
                       <Link
                         href="/register"

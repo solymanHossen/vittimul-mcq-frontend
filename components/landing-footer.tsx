@@ -33,7 +33,7 @@ const FOOTER_GROUPS = [
 
 export function LandingFooter() {
   return (
-    <div className="bg-[#f2f7ff] dark:bg-background">
+    <div className="bg-background">
       <footer
         lang="bn"
         aria-label="ভিত্তিমূলের পরিচিতি ও প্রয়োজনীয় লিংক"
