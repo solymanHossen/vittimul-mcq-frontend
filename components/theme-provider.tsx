@@ -98,13 +98,19 @@ interface ThemeToggleProps {
   className?: string
   iconClassName?: string
   title?: string
+  ariaLabel?: string
 }
 
 /**
  * Renders the theme toggle immediately on SSR without hydration mismatch by
  * switching Sun/Moon visibility via the `.dark` class applied before first paint.
  */
-function ThemeToggle({ className, iconClassName, title }: ThemeToggleProps) {
+function ThemeToggle({
+  className,
+  iconClassName,
+  title,
+  ariaLabel = "Toggle theme",
+}: ThemeToggleProps) {
   const { resolvedTheme, setTheme } = useTheme()
 
   function handleToggle() {
@@ -123,11 +129,17 @@ function ThemeToggle({ className, iconClassName, title }: ThemeToggleProps) {
       size="icon"
       onClick={handleToggle}
       title={title}
-      aria-label="Toggle theme"
+      aria-label={ariaLabel}
       className={className}
     >
-      <Sun className={cn("hidden dark:block", iconClassName)} aria-hidden="true" />
-      <Moon className={cn("block dark:hidden", iconClassName)} aria-hidden="true" />
+      <Sun
+        className={cn("hidden dark:block", iconClassName)}
+        aria-hidden="true"
+      />
+      <Moon
+        className={cn("block dark:hidden", iconClassName)}
+        aria-hidden="true"
+      />
     </Button>
   )
 }

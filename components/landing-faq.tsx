@@ -23,7 +23,7 @@ export function LandingFaq({
         <AccordionItem
           key={q}
           value={`question-${index}`}
-          className="rounded-2xl border border-border bg-background/60 px-5.5 shadow-xs transition-[border-color,box-shadow,background-color] duration-200 ease-out hover:border-primary/35 hover:shadow-sm data-[state=open]:border-primary/40 data-[state=open]:bg-card data-[state=open]:shadow-md sm:px-6.5 dark:bg-background/40 dark:data-[state=open]:bg-card"
+          className="rounded-2xl border border-border bg-background/60 px-5.5 shadow-xs transition-[border-color,box-shadow,background-color] duration-200 ease-out hover:border-primary/35 hover:shadow-sm data-[state=open]:border-primary/40 data-[state=open]:bg-card data-[state=open]:shadow-md sm:px-6.5"
         >
           <AccordionTrigger className="items-center gap-5 py-5 text-[16px] leading-relaxed font-semibold text-foreground transition-colors duration-200 ease-out hover:text-primary hover:no-underline data-[state=open]:text-primary sm:text-[17px]">
             {q}

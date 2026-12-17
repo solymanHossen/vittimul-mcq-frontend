@@ -110,10 +110,10 @@ export function InteractiveMcqDemo() {
         lang="bn"
         className="w-full rounded-3xl border border-border bg-card p-7 text-center shadow-md sm:p-10"
       >
-        <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-accent/70 text-primary dark:bg-primary/15">
+        <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-accent text-primary">
           <Trophy className="size-8" aria-hidden="true" />
         </div>
-        <div className="mt-5 inline-flex items-center rounded-full bg-accent/70 px-3.5 py-1 text-[13px] font-semibold text-accent-foreground dark:bg-primary/15 dark:text-primary">
+        <div className="mt-5 inline-flex items-center rounded-full bg-accent px-3.5 py-1 text-[13px] font-semibold text-accent-foreground">
           নমুনা অনুশীলন শেষ
         </div>
         <h3 className="mt-4 text-2xl font-semibold text-balance text-foreground sm:text-[1.75rem]">
@@ -154,7 +154,7 @@ export function InteractiveMcqDemo() {
     >
       {/* Top metadata row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="inline-flex items-center rounded-full bg-accent/70 px-3.5 py-1 text-[13px] font-semibold text-accent-foreground tabular-nums dark:bg-primary/15 dark:text-primary">
+        <span className="inline-flex items-center rounded-full bg-accent px-3.5 py-1 text-[13px] font-semibold text-accent-foreground tabular-nums">
           প্রশ্ন {bn.format(currentIndex + 1)} /{" "}
           {bn.format(sampleQuestions.length)}
         </span>
@@ -171,7 +171,7 @@ export function InteractiveMcqDemo() {
             <Timer className="size-3.5" aria-hidden="true" />
             {timedOut ? "সময় শেষ" : `${bn.format(secondsLeft)} সেকেন্ড`}
           </span>
-          <span className="inline-flex items-center rounded-full bg-accent/70 px-3 py-1 font-semibold text-accent-foreground tabular-nums dark:bg-primary/15 dark:text-primary">
+          <span className="inline-flex items-center rounded-full bg-accent px-3 py-1 font-semibold text-accent-foreground tabular-nums">
             স্কোর {bn.format(score)}
           </span>
         </div>
@@ -194,9 +194,7 @@ export function InteractiveMcqDemo() {
 
       {/* Category, Question & Scoring Hint */}
       <div className="mt-6">
-        <p className="text-[13.5px] font-semibold text-primary">
-          {q.category}
-        </p>
+        <p className="text-[13.5px] font-semibold text-primary">{q.category}</p>
         <h3
           id="demo-question"
           className="mt-2.5 text-[1.2rem] leading-[1.55] font-semibold text-balance text-foreground sm:text-[1.4rem]"
@@ -233,8 +231,8 @@ export function InteractiveMcqDemo() {
                     "group relative flex min-h-14 cursor-pointer items-center gap-3.5 rounded-full border px-4 py-3 text-[15px] leading-snug font-medium transition-[background-color,border-color,color,box-shadow] duration-200 ease-out has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:text-[15.5px]",
                     !isSubmitted &&
                       (isChosen
-                        ? "border-primary bg-accent/80 text-accent-foreground shadow-xs dark:bg-primary/15 dark:text-primary"
-                        : "border-border/60 bg-secondary/75 text-foreground hover:border-primary/40 hover:bg-accent/50 hover:text-accent-foreground dark:hover:bg-primary/12 dark:hover:text-primary"),
+                        ? "border-primary bg-accent text-accent-foreground shadow-xs"
+                        : "border-border/60 bg-secondary/75 text-foreground hover:border-primary/40 hover:bg-accent hover:text-accent-foreground"),
                     isSubmitted &&
                       (isCorrect
                         ? "border-success/45 bg-success-subtle text-success"
@@ -260,9 +258,9 @@ export function InteractiveMcqDemo() {
                           : "bg-card text-muted-foreground shadow-2xs group-hover:bg-primary group-hover:text-primary-foreground"),
                       isSubmitted &&
                         (isCorrect
-                          ? "bg-success text-success-subtle"
+                          ? "bg-success-subtle text-success"
                           : isChosen
-                            ? "bg-destructive text-white dark:text-[#601410]"
+                            ? "bg-destructive-subtle text-destructive"
                             : "bg-card/80 text-muted-foreground")
                     )}
                   >
@@ -294,7 +292,7 @@ export function InteractiveMcqDemo() {
       {/* Explanation alert once submitted */}
       <div aria-live="polite" role="status">
         {isSubmitted && (
-          <Alert className="mt-5 rounded-2xl border-0 bg-accent/45 text-foreground dark:bg-primary/10">
+          <Alert className="mt-5 rounded-2xl border-0 bg-accent/45 text-foreground">
             <CircleHelp className="text-primary" aria-hidden="true" />
             <AlertTitle className="font-semibold text-foreground">
               {timedOut

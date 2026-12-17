@@ -21,10 +21,9 @@ function NotesResourceIcon({ className }: { className?: string }) {
       />
       <path
         d="M8 8H16M8 11.2H16M8 14.4H16M8 17.3H12.8"
-        stroke="white"
+        stroke="var(--card)"
         strokeWidth="1.7"
         strokeLinecap="round"
-        className="dark:stroke-[#131314]"
       />
     </svg>
   )
@@ -132,209 +131,161 @@ const RING_INCORRECT_LEN = RING_CIRCUMFERENCE * RING_INCORRECT
 const RING_INCORRECT_OFFSET = -RING_CIRCUMFERENCE * RING_PROGRESS
 const RING_OFFSET = RING_CIRCUMFERENCE * (1 - RING_PROGRESS)
 
-export function LandingContinuation() {
+export function LandingProgress() {
   return (
-    <div className="grid items-center gap-10 lg:grid-cols-[0.94fr_1.06fr] lg:gap-12 xl:gap-16">
-      {/* Left editorial column: eyebrow, dual-weight headline, copy & 2 floating action cards */}
-      <div className="min-w-0">
-        <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold text-foreground sm:py-2 sm:text-[13px]">
-          <ArrowUpRight
-            className="size-3.5 shrink-0 text-primary"
-            strokeWidth={2.3}
-            aria-hidden="true"
-          />
-          <span>ফলাফল ও উন্নতির পথ</span>
-        </div>
-
-        <h2
-          id="continuation-title"
-          className="font-display mt-5 text-[2.25rem] leading-[1.18] font-bold tracking-tight text-balance text-foreground sm:text-[2.75rem] lg:text-[2.5rem] xl:text-[3.15rem]"
-        >
-          <span>ফল থেকে শিখুন,</span>
-          <br />
-          <span className="font-extrabold text-primary">প্রস্তুতি এগিয়ে নিন</span>
+    <div className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold text-foreground sm:text-lg">
+          আপনার অগ্রগতি
         </h2>
-
-        <p className="mt-4 max-w-[31rem] text-[15.5px] leading-[1.78] font-normal text-pretty text-muted-foreground sm:text-base xl:text-[17px]">
-          নিজের ফলাফল বুঝুন, কোন বিষয়ে আরও চর্চা প্রয়োজন দেখুন এবং শেখার
-          রিসোর্স দিয়ে দুর্বলতা কাটিয়ে উঠুন।
-        </p>
-
-        <nav
-          aria-label="পরের প্রস্তুতির পদক্ষেপ"
-          className="mt-7 flex flex-col gap-3.5"
-        >
-          {ACTION_CARDS.map(({ icon: Icon, title, text, href }) => (
-            <Link
-              key={href}
-              href={href}
-              className="group flex items-center gap-4 rounded-2xl border border-border bg-card px-5 py-4.5 shadow-xs transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-md sm:px-6 sm:py-5"
-            >
-              <span
-                aria-hidden="true"
-                className="flex size-13 shrink-0 items-center justify-center rounded-2xl bg-accent/65 text-primary transition-colors duration-200 ease-out group-hover:bg-primary group-hover:text-primary-foreground dark:bg-primary/15"
-              >
-                <Icon
-                  className="size-5.5"
-                  strokeWidth={2.1}
-                  aria-hidden="true"
-                />
-              </span>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-[16.5px] leading-snug font-semibold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-primary sm:text-[17.5px]">
-                  {title}
-                </h3>
-                <p className="mt-0.5 text-[13.5px] leading-relaxed text-pretty text-muted-foreground">
-                  {text}
-                </p>
-              </div>
-              <ChevronRight
-                className="size-4.5 shrink-0 text-muted-foreground/70 transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transform-none"
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-            </Link>
-          ))}
-        </nav>
+        <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground">
+          উদাহরণ ডেটা
+        </span>
       </div>
 
-      {/* Right column: Progress Donut Preview Card + Learning Resources Card */}
-      <div className="flex min-w-0 flex-col gap-5">
-        {/* Top card: Sample Progress Donut + Breakdown */}
-        <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
-          <div className="flex flex-wrap items-center gap-3">
-            <h3 className="text-[18px] font-semibold text-balance text-foreground sm:text-[20px]">
-              আপনার অগ্রগতি
-            </h3>
-            <span className="inline-flex items-center rounded-full bg-accent/70 px-3 py-1 text-xs font-semibold text-accent-foreground dark:bg-primary/15 dark:text-primary">
-              উদাহরণ ডেটা
+      <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:gap-5">
+        <div
+          role="img"
+          aria-label="নমুনা ফলাফল: ৭৬% সঠিক উত্তর, ১৮% ভুল উত্তর, ৬% উত্তর না দেওয়া"
+          className="relative flex size-32 shrink-0 items-center justify-center"
+        >
+          <svg
+            viewBox="0 0 144 144"
+            className="size-full -rotate-90"
+            aria-hidden="true"
+          >
+            <circle
+              cx="72"
+              cy="72"
+              r={RING_RADIUS}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="14"
+              className="text-secondary"
+            />
+            <circle
+              cx="72"
+              cy="72"
+              r={RING_RADIUS}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="14"
+              strokeLinecap="round"
+              strokeDasharray={`${RING_INCORRECT_LEN} ${RING_CIRCUMFERENCE}`}
+              strokeDashoffset={RING_INCORRECT_OFFSET}
+              className="text-destructive"
+            />
+            <circle
+              cx="72"
+              cy="72"
+              r={RING_RADIUS}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="14"
+              strokeLinecap="round"
+              strokeDasharray={RING_CIRCUMFERENCE}
+              strokeDashoffset={RING_OFFSET}
+              className="text-primary"
+            />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span className="text-[28px] leading-none font-bold text-foreground tabular-nums">
+              ৭৬%
+            </span>
+            <span className="mt-1.5 text-xs font-medium text-muted-foreground">
+              সঠিকতার হার
             </span>
           </div>
+        </div>
 
-          <div className="mt-6 flex flex-col items-center gap-7 sm:flex-row sm:items-center sm:gap-10">
-            {/* Crisp SVG Progress Donut with screen-reader summary */}
-            <div
-              role="img"
-              aria-label="নমুনা ফলাফল: ৭৬% সঠিক উত্তর, ১৮% ভুল উত্তর, ৬% উত্তর না দেওয়া"
-              className="relative flex size-36 shrink-0 items-center justify-center sm:size-40"
+        <ul className="flex w-full flex-1 flex-col gap-3">
+          {PROGRESS_STATS.map(({ label, value, dot }) => (
+            <li
+              key={label}
+              className="flex items-center justify-between gap-3 text-sm"
             >
-              <svg
-                viewBox="0 0 144 144"
-                className="size-full -rotate-90"
-                aria-hidden="true"
-              >
-                <circle
-                  cx="72"
-                  cy="72"
-                  r={RING_RADIUS}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="14"
-                  className="text-secondary"
-                />
-                <circle
-                  cx="72"
-                  cy="72"
-                  r={RING_RADIUS}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="14"
-                  strokeLinecap="round"
-                  strokeDasharray={`${RING_INCORRECT_LEN} ${RING_CIRCUMFERENCE}`}
-                  strokeDashoffset={RING_INCORRECT_OFFSET}
-                  className="text-rose-500/85"
-                />
-                <circle
-                  cx="72"
-                  cy="72"
-                  r={RING_RADIUS}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="14"
-                  strokeLinecap="round"
-                  strokeDasharray={RING_CIRCUMFERENCE}
-                  strokeDashoffset={RING_OFFSET}
-                  className="text-primary"
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span className="flex items-center gap-2.5 text-foreground/85">
                 <span
-                  lang="en"
-                  className="text-[28px] leading-none font-bold text-foreground tabular-nums sm:text-[32px]"
-                >
-                  76%
-                </span>
-                <span className="mt-1.5 text-xs font-medium text-muted-foreground">
-                  সঠিকতার হার
-                </span>
-              </div>
-            </div>
+                  aria-hidden="true"
+                  className={cn("size-2.5 shrink-0 rounded-full", dot)}
+                />
+                <span>{label}</span>
+              </span>
+              <span className="font-semibold text-foreground tabular-nums">
+                {value}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
 
-            {/* 3 Stat Legend Rows */}
-            <ul className="flex w-full flex-1 flex-col gap-4">
-              {PROGRESS_STATS.map(({ label, value, dot }) => (
-                <li
-                  key={label}
-                  className="flex items-center justify-between gap-4 text-[15px]"
-                >
-                  <span className="flex items-center gap-3 text-foreground/85">
-                    <span
-                      aria-hidden="true"
-                      className={cn("size-3 shrink-0 rounded-full", dot)}
-                    />
-                    <span>{label}</span>
-                  </span>
-                  <span className="font-semibold text-foreground tabular-nums">
-                    {value}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
+      <nav
+        aria-label="অগ্রগতি ও রিভিশন"
+        className="mt-4 grid grid-cols-2 gap-2 border-t border-border pt-3"
+      >
+        {ACTION_CARDS.map(({ icon: Icon, title, href }) => (
+          <Link
+            key={href}
+            href={href}
+            className="group flex min-h-11 items-center gap-2 rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          >
+            <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span className="min-w-0 flex-1">{title}</span>
+            <ChevronRight
+              className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </Link>
+        ))}
+      </nav>
+    </div>
+  )
+}
 
-        {/* Bottom card: 4 Interactive Learning Resource Tiles */}
-        <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-7">
-          <h3 className="text-[18px] font-semibold text-balance text-foreground sm:text-[19.5px]">
-            শেখার রিসোর্স
-          </h3>
+export function LandingResources() {
+  return (
+    <div className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
+      <h2
+        id="resources-title"
+        className="text-base font-semibold text-foreground sm:text-lg"
+      >
+        প্রস্তুতির উপকরণ
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        শেখা, অনুশীলন ও রিভিশনের প্রয়োজনীয় রিসোর্স।
+      </p>
 
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-            {STUDY_RESOURCES.map(({ label, href, external, renderIcon }) => {
-              const cardClasses =
-                "group flex min-h-24 flex-col items-center justify-center gap-3 rounded-2xl px-2 py-3.5 text-center ring-1 ring-border/40 transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-secondary/50 hover:ring-primary/30 active:translate-y-0"
-              const content = (
-                <>
-                  <span
-                    aria-hidden="true"
-                    className="flex size-13 items-center justify-center rounded-2xl bg-accent/65 text-primary transition-colors duration-200 ease-out group-hover:bg-primary group-hover:text-primary-foreground dark:bg-primary/15"
-                  >
-                    {renderIcon()}
-                  </span>
-                  <span className="text-[13.5px] font-semibold text-foreground transition-colors duration-200 ease-out group-hover:text-primary">
-                    {label}
-                  </span>
-                </>
-              )
+      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+        {STUDY_RESOURCES.map(({ label, href, external, renderIcon }) => {
+          const cardClasses =
+            "group flex min-h-24 flex-col items-center justify-center gap-2.5 rounded-xl border border-border/70 px-2 py-3 text-center transition-colors duration-200 hover:border-primary/35 hover:bg-secondary/60"
+          const content = (
+            <>
+              <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                {renderIcon()}
+              </span>
+              <span className="text-xs font-semibold text-foreground transition-colors group-hover:text-primary">
+                {label}
+              </span>
+            </>
+          )
 
-              return external ? (
-                <a
-                  key={label}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={cardClasses}
-                >
-                  {content}
-                </a>
-              ) : (
-                <Link key={label} href={href} className={cardClasses}>
-                  {content}
-                </Link>
-              )
-            })}
-          </div>
-        </div>
+          return external ? (
+            <a
+              key={label}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cardClasses}
+            >
+              {content}
+            </a>
+          ) : (
+            <Link key={label} href={href} className={cardClasses}>
+              {content}
+            </Link>
+          )
+        })}
       </div>
     </div>
   )

@@ -49,7 +49,7 @@ export function LandingExams() {
   if (loading) {
     return (
       <div
-        className="grid gap-5 md:grid-cols-3 xl:gap-6"
+        className="grid gap-3 sm:grid-cols-2 xl:gap-4"
         lang="bn"
         aria-label="পরীক্ষার সময়সূচি লোড হচ্ছে"
       >
@@ -64,9 +64,9 @@ export function LandingExams() {
     return (
       <div
         lang="bn"
-        className="flex flex-col items-center rounded-3xl border border-border bg-background/60 px-6 py-12 text-center shadow-xs sm:px-10 sm:py-14 dark:bg-background/40"
+        className="flex flex-col items-center rounded-3xl border border-border bg-background/60 px-6 py-12 text-center shadow-xs sm:px-10 sm:py-14"
       >
-        <span className="flex size-15 items-center justify-center rounded-2xl bg-accent/70 text-primary dark:bg-primary/15">
+        <span className="flex size-15 items-center justify-center rounded-2xl bg-accent text-primary">
           <CalendarDays
             className="size-7"
             strokeWidth={1.9}
@@ -96,7 +96,7 @@ export function LandingExams() {
   }
 
   return (
-    <div lang="bn" className="grid gap-5 md:grid-cols-3 xl:gap-6">
+    <div lang="bn" className="grid gap-3 sm:grid-cols-2 xl:gap-4">
       {exams.map((exam) => {
         const isScheduled = Boolean(exam.startsAtMs)
         const formattedSchedule = exam.startsAtMs
@@ -110,12 +110,12 @@ export function LandingExams() {
         return (
           <article
             key={exam.id}
-            className="group flex h-full flex-col rounded-3xl border border-border bg-background/50 p-6 shadow-xs transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-primary/45 hover:bg-card hover:shadow-md sm:p-7 dark:bg-background/40 dark:hover:bg-card"
+            className="group flex h-full flex-col rounded-3xl border border-border bg-background/50 p-6 shadow-xs transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-primary/45 hover:bg-card hover:shadow-md sm:p-7"
           >
             <div className="flex flex-1 flex-col">
               {/* Top row: category pill + live/upcoming status pill */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center rounded-full bg-accent/70 px-3 py-1 text-xs font-semibold text-accent-foreground dark:bg-primary/15 dark:text-primary">
+                <span className="inline-flex items-center rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
                   {exam.categoryName ||
                     trackLabels[exam.targetTrack] ||
                     exam.targetTrack}
@@ -132,7 +132,7 @@ export function LandingExams() {
                     aria-hidden="true"
                     className={cn(
                       "size-1.5 rounded-full",
-                      isScheduled ? "bg-amber-600 dark:bg-amber-400" : "bg-emerald-600 dark:bg-emerald-400"
+                      isScheduled ? "bg-warning" : "bg-success"
                     )}
                   />
                   {isScheduled ? "আসন্ন" : "উন্মুক্ত"}
@@ -153,10 +153,7 @@ export function LandingExams() {
                   {bn.format(exam.questionIds.length)}টি প্রশ্ন
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Clock
-                    className="size-3.5 text-primary"
-                    aria-hidden="true"
-                  />
+                  <Clock className="size-3.5 text-primary" aria-hidden="true" />
                   {bn.format(exam.durationMin)} মিনিট
                 </span>
               </div>
@@ -173,7 +170,7 @@ export function LandingExams() {
               <div className="mt-5">
                 <Link
                   href={`/exams/${exam.id}`}
-                  className="group/btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-accent/70 px-6 text-[14.5px] font-semibold text-accent-foreground transition-colors duration-200 ease-out group-hover:bg-primary group-hover:text-primary-foreground dark:bg-primary/15 dark:text-primary dark:group-hover:bg-primary dark:group-hover:text-primary-foreground"
+                  className="group/btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-6 text-[14.5px] font-semibold text-accent-foreground transition-colors duration-200 ease-out group-hover:bg-primary group-hover:text-primary-foreground"
                 >
                   <span>পরীক্ষার বিস্তারিত</span>
                   <ArrowRight

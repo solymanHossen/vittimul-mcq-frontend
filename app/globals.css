@@ -199,6 +199,56 @@
   --sidebar-ring: #5b8fff;
 }
 
+.landing-page {
+  --brand-navy: #062f33;
+  --background: #fbfdfc;
+  --foreground: #102a2e;
+  --card: #ffffff;
+  --card-foreground: #102a2e;
+  --popover: #ffffff;
+  --popover-foreground: #102a2e;
+  --primary: #07765f;
+  --primary-foreground: #ffffff;
+  --secondary: #eef7f4;
+  --secondary-foreground: #23443b;
+  --muted: #eef5f2;
+  --muted-foreground: #52645f;
+  --accent: #dff3ea;
+  --accent-foreground: #075c47;
+  --border: #dce8e3;
+  --input: #647a72;
+  --ring: #07765f;
+  --destructive: #b91c1c;
+  --destructive-subtle: #fee2e2;
+  --success: #07765f;
+  --success-subtle: #dcfce7;
+  --shadow-color: #0a2b2512;
+}
+
+.dark .landing-page {
+  --brand-navy: #041f20;
+  --background: #061a19;
+  --foreground: #eff9f5;
+  --card: #0d2825;
+  --card-foreground: #eff9f5;
+  --popover: #143531;
+  --popover-foreground: #eff9f5;
+  --primary: #34d399;
+  --primary-foreground: #05291f;
+  --secondary: #12332c;
+  --secondary-foreground: #d0f0e2;
+  --muted: #12332c;
+  --muted-foreground: #b1cfc3;
+  --accent: #133d32;
+  --accent-foreground: #ccf7e2;
+  --border: #234b3f;
+  --input: #5f8c7c;
+  --ring: #34d399;
+  --success: #6ee7b7;
+  --success-subtle: #073d2e;
+  --shadow-color: #00000059;
+}
+
 /* Standard responsive container (max 1400px), shared across the entire site. */
 @utility landing-container {
   @apply mx-auto w-full max-w-(--site-container-max) px-4 sm:px-6 lg:px-8;

@@ -1,13 +1,5 @@
 import Link from "next/link"
-import {
-  ArrowRight,
-  Atom,
-  ChevronRight,
-  Command,
-  Search,
-  Star,
-} from "lucide-react"
-import { cn } from "@/lib/utils"
+import { ArrowRight, Atom, Command, Star } from "lucide-react"
 
 function SparkleStarIcon({ className }: { className?: string }) {
   return (
@@ -97,7 +89,6 @@ const SUBJECTS = [
     name: "বাংলা",
     detail: "ভাষা ও সাহিত্য",
     query: "বাংলা",
-    tone: "bg-accent/70 text-primary group-hover:bg-primary group-hover:text-primary-foreground dark:bg-primary/15",
     renderIcon: () => (
       <span lang="bn" className="text-[21px] leading-none font-bold">
         ব
@@ -108,7 +99,6 @@ const SUBJECTS = [
     name: "English",
     detail: "Grammar & Usage",
     query: "English",
-    tone: "bg-sky-100 text-sky-700 group-hover:bg-sky-600 group-hover:text-white dark:bg-sky-500/20 dark:text-sky-300",
     renderIcon: () => (
       <span lang="en" className="text-[19px] leading-none font-bold">
         Aa
@@ -119,7 +109,6 @@ const SUBJECTS = [
     name: "গণিত",
     detail: "গাণিতিক যুক্তি ও দক্ষতা",
     query: "গাণিতিক",
-    tone: "bg-success-subtle/75 text-success group-hover:bg-success group-hover:text-success-subtle dark:bg-emerald-500/15 dark:text-emerald-400",
     renderIcon: () => (
       <span lang="en" className="text-[22px] leading-none font-bold">
         Σ
@@ -130,7 +119,6 @@ const SUBJECTS = [
     name: "তথ্যপ্রযুক্তি",
     detail: "ICT ও কম্পিউটার",
     query: "আইসিটি",
-    tone: "bg-warning-subtle/80 text-warning group-hover:bg-amber-600 group-hover:text-white dark:bg-amber-500/15 dark:text-amber-400",
     renderIcon: () => (
       <Command className="size-5.5" strokeWidth={2.1} aria-hidden="true" />
     ),
@@ -139,7 +127,6 @@ const SUBJECTS = [
     name: "পদার্থবিজ্ঞান",
     detail: "ধারণা ও প্রয়োগ",
     query: "পদার্থবিজ্ঞান",
-    tone: "bg-accent/70 text-primary group-hover:bg-primary group-hover:text-primary-foreground dark:bg-primary/15",
     renderIcon: () => (
       <Atom className="size-6" strokeWidth={1.9} aria-hidden="true" />
     ),
@@ -148,21 +135,18 @@ const SUBJECTS = [
     name: "রসায়ন",
     detail: "বিজ্ঞানভিত্তিক চর্চা",
     query: "রসায়ন",
-    tone: "bg-sky-100 text-sky-700 group-hover:bg-sky-600 group-hover:text-white dark:bg-sky-500/20 dark:text-sky-300",
     renderIcon: () => <ChemistryGlyphIcon className="size-6" />,
   },
   {
     name: "জীববিজ্ঞান",
     detail: "জীবন ও প্রকৃতি",
     query: "জীববিজ্ঞান",
-    tone: "bg-success-subtle/75 text-success group-hover:bg-success group-hover:text-success-subtle dark:bg-emerald-500/15 dark:text-emerald-400",
     renderIcon: () => <BotanicalFlowerIcon className="size-6" />,
   },
   {
     name: "বাংলাদেশ বিষয়াবলি",
     detail: "ইতিহাস ও সাধারণ জ্ঞান",
     query: "বাংলাদেশ",
-    tone: "bg-warning-subtle/80 text-warning group-hover:bg-amber-600 group-hover:text-white dark:bg-amber-500/15 dark:text-amber-400",
     renderIcon: () => (
       <Star
         className="size-5.5 fill-current"
@@ -173,131 +157,61 @@ const SUBJECTS = [
   },
 ] as const
 
-const QUICK_CHIPS = [
-  { label: "বাংলা", query: "বাংলা" },
-  { label: "English", query: "English" },
-  { label: "গণিত", query: "গাণিতিক" },
-  { label: "ICT", query: "আইসিটি" },
-] as const
-
 export function LandingSubjectDirectory() {
   return (
-    <div className="grid items-center gap-10 lg:grid-cols-[0.88fr_1.18fr] lg:gap-12 xl:gap-16">
-      {/* Left editorial column */}
-      <div className="min-w-0">
-        <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold text-foreground sm:py-2 sm:text-[13px]">
-          <SparkleStarIcon className="size-3.5 shrink-0 text-primary" />
-          <span>বিষয়ভিত্তিক অনুশীলন</span>
-        </div>
-
-        <h2
-          id="subjects-title"
-          className="font-display mt-5 text-[2.25rem] leading-[1.16] font-bold tracking-tight text-balance text-foreground sm:text-[2.75rem] lg:text-[2.5rem] xl:text-[3.15rem]"
-        >
-          <span>বিষয় বেছে নিন,</span>
-          <br />
-          <span className="font-extrabold text-primary">অনুশীলন শুরু করুন</span>
-        </h2>
-
-        <p className="mt-4 max-w-[30rem] text-[15.5px] leading-[1.78] font-normal text-pretty text-muted-foreground sm:text-base xl:text-[17px]">
-          বাংলা থেকে বিজ্ঞান—আপনার প্রয়োজনের বিষয়টি খুঁজে প্রশ্ন সমাধান করুন এবং
-          ব্যাখ্যা পড়ে নিজের প্রস্তুতি আরও শক্তিশালী করুন।
-        </p>
-
-        <form action="/quick-practice" className="mt-7 max-w-[29rem]">
-          <label htmlFor="landing-subject" className="sr-only">
-            কোন বিষয় অনুশীলন করবেন?
-          </label>
-          <div className="flex items-center gap-2 rounded-full border border-border bg-card p-1.5 pl-4.5 shadow-sm transition-[border-color,box-shadow] duration-200 ease-out focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/30 sm:p-2 sm:pl-5">
-            <Search
-              className="size-4.5 shrink-0 text-muted-foreground"
-              strokeWidth={1.9}
-              aria-hidden="true"
-            />
-            <input
-              id="landing-subject"
-              name="q"
-              type="search"
-              placeholder="বিষয়ের নাম লিখুন..."
-              required
-              className="h-11 min-w-0 flex-1 bg-transparent pr-2 text-[15px] text-foreground outline-none placeholder:text-muted-foreground"
-            />
-            <button
-              type="submit"
-              aria-label="বিষয় খুঁজুন"
-              className="group inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-xs transition-[transform,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 active:translate-y-0"
-            >
-              <span>খুঁজুন</span>
-              <ArrowRight
-                className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </button>
+    <div>
+      <div className="mb-5 flex flex-col justify-between gap-3 sm:mb-6 sm:flex-row sm:items-end">
+        <div>
+          <div className="inline-flex items-center gap-2 text-xs font-semibold text-primary sm:text-sm">
+            <SparkleStarIcon className="size-3.5 shrink-0" />
+            <span>বিষয়ভিত্তিক অনুশীলন</span>
           </div>
-        </form>
-
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground">
-            দ্রুত শুরু:
-          </span>
-          {QUICK_CHIPS.map((chip) => (
-            <Link
-              key={chip.query}
-              href={`/quick-practice?q=${encodeURIComponent(chip.query)}`}
-              className="inline-flex min-h-8.5 items-center rounded-full bg-card px-3 py-1 text-xs font-medium text-foreground/85 ring-1 ring-border/60 transition-colors duration-200 ease-out hover:bg-accent hover:text-accent-foreground hover:ring-primary/30"
-            >
-              {chip.label}
-            </Link>
-          ))}
-        </div>
-
-        <div className="mt-5">
-          <Link
-            href="/quick-practice"
-            className="group inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-primary transition-colors duration-200 ease-out hover:text-primary/80"
+          <h2
+            id="subjects-title"
+            className="mt-2 font-display text-2xl leading-tight font-bold tracking-normal text-balance text-foreground sm:text-[1.8rem]"
           >
-            <span>সব বিষয় দেখুন</span>
-            <ArrowRight
-              className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
-              aria-hidden="true"
-            />
-          </Link>
+            বিষয় বেছে নিন, অনুশীলন শুরু করুন
+          </h2>
         </div>
+        <Link
+          href="/quick-practice"
+          className="group inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-primary/80"
+        >
+          <span>সব বিষয় দেখুন</span>
+          <ArrowRight
+            className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
+        </Link>
       </div>
 
-      {/* Right 2x4 grid of crisp floating subject cards */}
       <nav
         aria-label="অনুশীলনের বিষয়"
-        className="grid gap-4 sm:grid-cols-2 xl:gap-5"
+        className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3 xl:grid-cols-8"
       >
-        {SUBJECTS.map(({ name, detail, query, tone, renderIcon }) => (
+        {SUBJECTS.map(({ name, detail, query, renderIcon }) => (
           <Link
             key={query}
             href={`/quick-practice?q=${encodeURIComponent(query)}`}
-            className="group flex min-h-19 items-center gap-4 rounded-2xl border border-border bg-card p-4.5 shadow-xs transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-primary/45 hover:bg-card hover:shadow-md active:translate-y-0 sm:px-5 xl:px-5.5 xl:py-5"
+            className="group flex min-h-28 min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-card px-2.5 py-3 text-center shadow-xs transition-[border-color,background-color,box-shadow] duration-200 hover:border-primary/40 hover:bg-card hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-32 sm:gap-2.5 sm:px-3"
           >
             <span
               aria-hidden="true"
-              className={cn(
-                "flex size-12.5 shrink-0 items-center justify-center rounded-2xl transition-colors duration-200 ease-out xl:size-13",
-                tone
-              )}
+              className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground sm:size-11"
             >
               {renderIcon()}
             </span>
-            <div className="min-w-0 flex-1">
-              <h3 className="truncate text-base leading-snug font-semibold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-primary xl:text-[17px]">
+            <span className="min-w-0">
+              <span
+                lang={name === "English" ? "en" : "bn"}
+                className="block text-sm leading-tight font-semibold text-foreground group-hover:text-primary sm:text-[15px]"
+              >
                 {name}
-              </h3>
-              <p className="mt-0.5 truncate text-[13px] leading-snug text-pretty text-muted-foreground">
+              </span>
+              <span className="mt-1 block text-[11px] leading-snug text-muted-foreground sm:text-xs">
                 {detail}
-              </p>
-            </div>
-            <ChevronRight
-              className="size-4.5 shrink-0 text-muted-foreground/70 transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transform-none"
-              strokeWidth={2}
-              aria-hidden="true"
-            />
+              </span>
+            </span>
           </Link>
         ))}
       </nav>

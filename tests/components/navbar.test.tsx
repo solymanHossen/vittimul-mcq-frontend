@@ -48,6 +48,18 @@ describe("Navbar", () => {
     expect(html).toContain("Create Free Account")
   })
 
+  it("supports Bengali labels when requested without changing the English default", () => {
+    render(<Navbar locale="bn" />)
+
+    expect(screen.getAllByRole("link", { name: "পরীক্ষা" })).not.toHaveLength(0)
+    expect(
+      screen.getByRole("button", { name: "থিম পরিবর্তন" })
+    ).toBeInTheDocument()
+    expect(
+      screen.getAllByRole("link", { name: "ফ্রি অ্যাকাউন্ট তৈরি করুন" })
+    ).not.toHaveLength(0)
+  })
+
   it("renders dashboard link and sign-out button when authenticated", () => {
     mockUseAuth.mockReturnValue({
       user: demoUser,

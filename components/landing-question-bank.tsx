@@ -123,10 +123,9 @@ function BankLedgerIcon({ className }: { className?: string }) {
       />
       <path
         d="M8 8H16M8 11.2H16M8 14.4H16M8 17.3H12.8"
-        stroke="white"
+        stroke="var(--card)"
         strokeWidth="1.7"
         strokeLinecap="round"
-        className="dark:stroke-[#131314]"
       />
     </svg>
   )
@@ -171,107 +170,88 @@ const QUESTION_BANKS = [
 
 export function LandingQuestionBank() {
   return (
-    <div className="grid items-center gap-10 lg:grid-cols-[0.88fr_1.18fr] lg:gap-12 xl:gap-16">
-      {/* Left editorial column: eyebrow, dual-weight display headline, copy, solid CTA & soft watermark */}
-      <div className="min-w-0">
-        <div className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-4 py-1.5 text-xs font-semibold text-foreground sm:py-2 sm:text-[13px]">
-          <EyebrowDocIcon className="size-4 shrink-0 text-primary" />
-          <span>পরীক্ষাভিত্তিক প্রশ্নব্যাংক</span>
-        </div>
-
-        <h2
-          id="bank-title"
-          className="font-display mt-5 text-[2.25rem] leading-[1.16] font-bold tracking-tight text-balance text-foreground sm:text-[2.75rem] lg:text-[2.5rem] xl:text-[3.15rem]"
-        >
-          <span>প্রশ্নের ধরন বুঝুন,</span>
-          <br />
-          <span className="font-extrabold text-primary">প্রস্তুতি গুছিয়ে নিন</span>
-        </h2>
-
-        <p className="mt-4 max-w-[30rem] text-[15.5px] leading-[1.78] font-normal text-pretty text-muted-foreground sm:text-base xl:text-[17px]">
-          বিষয় শেখার পাশাপাশি পরীক্ষাভিত্তিক প্রশ্নের সঙ্গে পরিচিত হোন। প্রয়োজনের
-          প্রশ্ন খুঁজুন এবং ব্যাখ্যা পড়ে সমাধানের যুক্তি বুঝুন।
-        </p>
-
-        <div className="mt-7">
-          <Link
-            href="/question-bank"
-            className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-7 text-[15px] font-semibold whitespace-nowrap text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0 xl:h-13 xl:px-8"
+    <div>
+      <div className="mb-5 flex flex-col justify-between gap-3 sm:mb-6 sm:flex-row sm:items-end">
+        <div>
+          <div className="inline-flex items-center gap-2 text-xs font-semibold text-primary sm:text-sm">
+            <EyebrowDocIcon className="size-4 shrink-0" />
+            <span>প্রস্তুতির লক্ষ্য</span>
+          </div>
+          <h2
+            id="bank-title"
+            className="mt-2 font-display text-2xl leading-tight font-bold tracking-normal text-balance text-foreground sm:text-[1.8rem]"
           >
-            <span>পুরো প্রশ্নব্যাংক দেখুন</span>
-            <ArrowRight
-              className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
+            আপনার লক্ষ্য অনুযায়ী প্রস্তুতি নিন
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm study-copy text-pretty text-muted-foreground">
+            চাকরি, ভর্তি কিংবা ব্যাংক—আপনার পরীক্ষার প্রশ্ন ও ব্যাখ্যা এক জায়গায় অনুশীলন
+            করুন।
+          </p>
+        </div>
+        <Link
+          href="/question-bank"
+          className="group inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-primary/80"
+        >
+          <span>পুরো প্রশ্নব্যাংক দেখুন</span>
+          <ArrowRight
+            className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
+        </Link>
+      </div>
+
+      <nav
+        aria-label="পরীক্ষার প্রশ্নব্যাংক"
+        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        {QUESTION_BANKS.map(({ name, detail, query, label, renderIcon }) => (
+          <Link
+            key={query}
+            href={`/question-bank?q=${encodeURIComponent(query)}`}
+            className="group flex min-h-20 min-w-0 items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-xs transition-[border-color,background-color,box-shadow] duration-200 hover:border-primary/40 hover:shadow-sm sm:gap-3.5 sm:p-4"
+          >
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
+              {renderIcon()}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="inline-flex items-center gap-2">
+                <span className="text-[11px] font-semibold text-primary">
+                  {label}
+                </span>
+                <span
+                  className="size-1 rounded-full bg-border"
+                  aria-hidden="true"
+                />
+              </span>
+              <span className="mt-0.5 block text-sm leading-snug font-semibold text-foreground transition-colors group-hover:text-primary">
+                {name}
+              </span>
+              <span className="mt-0.5 block text-xs leading-snug text-pretty text-muted-foreground">
+                {detail}
+              </span>
+            </span>
+            <ChevronRight
+              className="size-4 shrink-0 text-muted-foreground/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary"
               aria-hidden="true"
             />
           </Link>
-        </div>
-
-        {/* Clean functional value-prop chips replacing decorative illustration */}
-        <ul className="mt-7 flex flex-wrap gap-2.5">
-          {BANK_HIGHLIGHTS.map((item) => (
-            <li
-              key={item}
-              className="inline-flex items-center gap-2 rounded-full bg-card px-3.5 py-2 text-[13px] font-medium text-foreground/90 shadow-2xs ring-1 ring-border/60"
-            >
-              <CheckCircle2
-                className="size-4 shrink-0 text-primary"
-                aria-hidden="true"
-              />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {/* Right floating card containing the 4 exam question banks */}
-      <nav
-        aria-label="পরীক্ষার প্রশ্নব্যাংক"
-        className="rounded-3xl border border-border bg-background/60 p-3 shadow-sm sm:p-4 lg:p-5 dark:bg-background/40"
-      >
-        <div className="mb-2 flex items-center justify-between px-3 pt-1 pb-2 text-xs font-medium text-muted-foreground">
-          <span className="inline-flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="size-2 rounded-full bg-primary"
-            />
-            প্রধান পরীক্ষার ট্র্যাক
-          </span>
-          <span className="tabular-nums">৪টি ক্যাটাগরি</span>
-        </div>
-        <div className="divide-y divide-border/50">
-          {QUESTION_BANKS.map(({ name, detail, query, label, renderIcon }) => (
-            <div key={query} className="py-1.5 first:pt-0 last:pb-0">
-              <Link
-                href={`/question-bank?q=${encodeURIComponent(query)}`}
-                className="group flex min-h-16 items-center gap-4 rounded-2xl px-3.5 py-4 transition-colors duration-200 ease-out hover:bg-secondary/50 sm:gap-4.5 sm:px-5 sm:py-4.5"
-              >
-                <span
-                  aria-hidden="true"
-                  className="flex size-13 shrink-0 items-center justify-center rounded-2xl bg-accent/65 text-primary transition-colors duration-200 ease-out group-hover:bg-primary group-hover:text-primary-foreground xl:size-13.5 dark:bg-primary/15"
-                >
-                  {renderIcon()}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-[16.5px] leading-snug font-semibold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-primary sm:text-[17.5px] xl:text-[18px]">
-                    {name}
-                  </h3>
-                  <p className="mt-0.5 truncate text-[13px] leading-snug text-pretty text-muted-foreground sm:text-[13.5px]">
-                    {detail}
-                  </p>
-                </div>
-                <span className="hidden shrink-0 rounded-full bg-accent/70 px-3.5 py-1 text-xs font-semibold text-accent-foreground sm:inline-flex dark:bg-primary/15 dark:text-primary">
-                  {label}
-                </span>
-                <ChevronRight
-                  className="size-4.5 shrink-0 text-muted-foreground/70 transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transform-none"
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-              </Link>
-            </div>
-          ))}
-        </div>
+        ))}
       </nav>
+
+      <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
+        {BANK_HIGHLIGHTS.map((item) => (
+          <li
+            key={item}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+          >
+            <CheckCircle2
+              className="size-3.5 text-primary"
+              aria-hidden="true"
+            />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
