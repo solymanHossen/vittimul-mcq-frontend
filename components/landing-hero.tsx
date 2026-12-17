@@ -1,7 +1,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { BookOpen, Check, CirclePlay, Layers } from "lucide-react"
-import studentsLearning from "@/public/images/students-learning-premium.webp"
+import studentsLearning from "@/public/images/vittimul-students-blue-hero.webp"
 
 const LEARNING_STEPS = [
   {
