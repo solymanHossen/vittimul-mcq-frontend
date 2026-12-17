@@ -12,8 +12,8 @@
     var(--font-google-sans), var(--font-noto-sans-bengali), ui-sans-serif,
     system-ui, sans-serif;
   --font-display:
-    var(--font-google-sans), var(--font-anek-bangla),
-    var(--font-noto-sans-bengali), ui-sans-serif, system-ui, sans-serif;
+    var(--font-google-sans), var(--font-noto-sans-bengali), ui-sans-serif,
+    system-ui, sans-serif;
   --font-mono:
     var(--font-geist-mono), var(--font-google-sans),
     var(--font-noto-sans-bengali), ui-monospace, monospace;
