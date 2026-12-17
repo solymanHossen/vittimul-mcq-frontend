@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next"
-import { Geist_Mono, Google_Sans, Noto_Sans_Bengali } from "next/font/google"
+import { Open_Sans, Noto_Sans_Bengali } from "next/font/google"
 import "./globals.css"
 import { Providers } from "@/components/providers"
 import { cn } from "@/lib/utils"
 
-const fontSans = Google_Sans({
+const fontSans = Open_Sans({
   subsets: ["latin"],
-  variable: "--font-google-sans",
+  variable: "--font-open-sans",
   display: "swap",
   adjustFontFallback: false,
   fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
@@ -17,12 +17,6 @@ const fontBangla = Noto_Sans_Bengali({
   variable: "--font-noto-sans-bengali",
   display: "swap",
   adjustFontFallback: false,
-})
-
-const fontMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-geist-mono",
-  display: "swap",
 })
 
 export const viewport: Viewport = {
@@ -69,7 +63,6 @@ export default function RootLayout({
       suppressHydrationWarning
       className={cn(
         "antialiased",
-        fontMono.variable,
         "font-sans",
         fontSans.variable,
         fontBangla.variable

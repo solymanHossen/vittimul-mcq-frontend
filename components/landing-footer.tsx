@@ -37,7 +37,7 @@ export function LandingFooter() {
       <footer
         lang="bn"
         aria-label="ভিত্তিমূলের পরিচিতি ও প্রয়োজনীয় লিংক"
-        className="dark relative isolate overflow-hidden rounded-t-3xl border-t border-white/10 bg-brand-navy text-foreground"
+        className="relative isolate overflow-hidden rounded-t-3xl border-t border-border bg-card text-foreground"
       >
         <div
           aria-hidden="true"
@@ -50,7 +50,7 @@ export function LandingFooter() {
               className="inline-flex w-fit items-center rounded-xl transition-opacity duration-200 hover:opacity-90"
               aria-label="ভিত্তিমূল MCQ হোম"
             >
-              <BrandLogo size="lg" forceDark />
+              <BrandLogo size="lg" />
             </Link>
             <a
               href={SITE_CHANNEL.href}
