@@ -64,7 +64,7 @@ export function LandingExams() {
     return (
       <div
         lang="bn"
-        className="flex flex-col items-center rounded-3xl bg-card px-6 py-12 text-center shadow-sm ring-1 ring-border/50 sm:px-10 sm:py-14"
+        className="flex flex-col items-center rounded-3xl border border-border bg-background/60 px-6 py-12 text-center shadow-xs sm:px-10 sm:py-14 dark:bg-background/40"
       >
         <span className="flex size-15 items-center justify-center rounded-2xl bg-accent/70 text-primary dark:bg-primary/15">
           <CalendarDays
@@ -110,7 +110,7 @@ export function LandingExams() {
         return (
           <article
             key={exam.id}
-            className="group flex h-full flex-col rounded-3xl bg-card p-6 shadow-sm ring-1 ring-border/50 transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md sm:p-7"
+            className="group flex h-full flex-col rounded-3xl border border-border bg-background/50 p-6 shadow-xs transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-primary/45 hover:bg-card hover:shadow-md sm:p-7 dark:bg-background/40 dark:hover:bg-card"
           >
             <div className="flex flex-1 flex-col">
               {/* Top row: category pill + live/upcoming status pill */}

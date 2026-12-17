@@ -108,7 +108,7 @@ export function InteractiveMcqDemo() {
     return (
       <div
         lang="bn"
-        className="w-full rounded-3xl bg-card p-7 text-center shadow-sm ring-1 ring-border/50 sm:p-10"
+        className="w-full rounded-3xl border border-border bg-card p-7 text-center shadow-md sm:p-10"
       >
         <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-accent/70 text-primary dark:bg-primary/15">
           <Trophy className="size-8" aria-hidden="true" />
@@ -150,7 +150,7 @@ export function InteractiveMcqDemo() {
   return (
     <div
       lang="bn"
-      className="w-full rounded-3xl bg-card p-6 shadow-sm ring-1 ring-border/50 sm:p-8 lg:p-9"
+      className="w-full rounded-3xl border border-border bg-card p-6 shadow-md sm:p-8 lg:p-9"
     >
       {/* Top metadata row */}
       <div className="flex flex-wrap items-center justify-between gap-3">

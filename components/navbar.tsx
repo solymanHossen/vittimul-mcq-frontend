@@ -67,7 +67,7 @@ export function Navbar() {
       className={cn(
         "sticky top-0 z-50 h-18 w-full transition-[background-color,border-color,box-shadow] duration-200 ease-out xl:h-20",
         scrolled
-          ? "border-b border-border/50 bg-background/90 shadow-xs backdrop-blur-md"
+          ? "border-b border-border/80 bg-background/92 shadow-xs backdrop-blur-md"
           : "border-b border-transparent bg-transparent"
       )}
     >
@@ -89,7 +89,7 @@ export function Navbar() {
 
         <nav
           aria-label="Primary"
-          className="hidden items-center gap-1 rounded-full bg-card/85 p-1 shadow-xs ring-1 ring-border/50 backdrop-blur-sm lg:flex xl:gap-1.5"
+          className="hidden items-center gap-1 rounded-full border border-border/80 bg-card/90 p-1 shadow-xs backdrop-blur-sm lg:flex xl:gap-1.5"
         >
           {NAV_LINKS.map((link) => {
             const active = isLinkActive(link)
@@ -101,8 +101,8 @@ export function Navbar() {
                 className={cn(
                   "rounded-full text-sm whitespace-nowrap transition-colors duration-200 ease-out xl:text-[15px]",
                   active
-                    ? "bg-accent px-4.5 py-1.5 font-semibold text-accent-foreground shadow-2xs"
-                    : "px-3.5 py-1.5 font-medium text-foreground/80 hover:bg-secondary/70 hover:text-primary"
+                    ? "bg-foreground px-4.5 py-1.5 font-semibold text-background shadow-2xs"
+                    : "px-3.5 py-1.5 font-medium text-foreground/80 hover:bg-secondary hover:text-foreground"
                 )}
               >
                 {link.label}

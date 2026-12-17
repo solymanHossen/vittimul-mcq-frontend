@@ -11,10 +11,10 @@ export function LandingMcqSection() {
   return (
     <div className="grid items-center gap-10 lg:grid-cols-[0.82fr_1.22fr] lg:gap-12 xl:gap-16">
       <div className="min-w-0">
-        <div className="inline-flex items-center gap-2 rounded-full bg-accent/70 px-4 py-1.5 text-xs font-semibold text-accent-foreground sm:py-2 sm:text-[13px] dark:bg-primary/15 dark:text-primary">
+        <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold text-foreground sm:py-2 sm:text-[13px]">
           <CircleDot
-            className="size-3.5 shrink-0"
-            strokeWidth={2.2}
+            className="size-3.5 shrink-0 text-primary"
+            strokeWidth={2.3}
             aria-hidden="true"
           />
           <span>পড়া থেকে প্রয়োগে</span>
@@ -22,11 +22,11 @@ export function LandingMcqSection() {
 
         <h2
           id="demo-title"
-          className="font-display mt-5 text-[2.25rem] leading-[1.2] font-semibold text-balance text-foreground sm:text-[2.75rem] lg:text-[2.5rem] xl:text-[3.1rem]"
+          className="font-display mt-5 text-[2.25rem] leading-[1.16] font-bold tracking-tight text-balance text-foreground sm:text-[2.75rem] lg:text-[2.5rem] xl:text-[3.15rem]"
         >
           <span>ব্যাখ্যাসহ MCQ</span>
           <br />
-          <span className="font-bold text-primary">অনুশীলন।</span>
+          <span className="font-extrabold text-primary">অনুশীলন।</span>
         </h2>
 
         <p className="mt-4 max-w-[30rem] text-[15.5px] leading-[1.78] font-normal text-pretty text-muted-foreground sm:text-base xl:text-[17px]">

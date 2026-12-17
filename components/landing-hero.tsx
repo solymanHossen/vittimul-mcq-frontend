@@ -70,11 +70,12 @@ const FEATURE_CARDS = [
     line1: "Online",
     line2: "Courses",
     subtitle: "Learn at your pace",
+    tag: "Structured",
     href: "/study-materials",
     iconTone:
-      "bg-accent/70 text-primary group-hover:bg-primary group-hover:text-primary-foreground dark:bg-primary/15",
+      "bg-accent text-accent-foreground group-hover:bg-primary group-hover:text-primary-foreground dark:bg-primary/15 dark:text-primary",
     renderIcon: () => (
-      <GraduationCap className="size-6.5" strokeWidth={1.85} aria-hidden="true" />
+      <GraduationCap className="size-6.5" strokeWidth={1.9} aria-hidden="true" />
     ),
   },
   {
@@ -82,13 +83,14 @@ const FEATURE_CARDS = [
     line1: "Mock",
     line2: "Exams",
     subtitle: "Practice to succeed",
+    tag: "Live Timer",
     href: "/exams",
     iconTone:
-      "bg-violet-50 text-violet-600 group-hover:bg-violet-600 group-hover:text-white dark:bg-violet-500/15 dark:text-violet-400",
+      "bg-sky-100 text-sky-700 group-hover:bg-sky-600 group-hover:text-white dark:bg-sky-500/20 dark:text-sky-300",
     renderIcon: () => (
       <ClipboardCheck
         className="size-6.5"
-        strokeWidth={1.85}
+        strokeWidth={1.9}
         aria-hidden="true"
       />
     ),
@@ -98,11 +100,12 @@ const FEATURE_CARDS = [
     line1: "Spaced",
     line2: "Review",
     subtitle: "Remember for longer",
+    tag: "FSRS",
     href: "/practice",
     iconTone:
-      "bg-success-subtle/80 text-success group-hover:bg-success group-hover:text-success-subtle dark:bg-emerald-500/15 dark:text-emerald-400",
+      "bg-success-subtle text-success group-hover:bg-success group-hover:text-white dark:bg-emerald-500/20 dark:text-emerald-300",
     renderIcon: () => (
-      <Layers className="size-6.5" strokeWidth={1.85} aria-hidden="true" />
+      <Layers className="size-6.5" strokeWidth={1.9} aria-hidden="true" />
     ),
   },
   {
@@ -110,9 +113,10 @@ const FEATURE_CARDS = [
     line1: "Speech",
     line2: "Recognition",
     subtitle: "Build speaking skills",
+    tag: "AI Tutor",
     href: "/ai-tutor",
     iconTone:
-      "bg-warning-subtle/85 text-warning group-hover:bg-amber-600 group-hover:text-white dark:bg-amber-500/15 dark:text-amber-400",
+      "bg-warning-subtle text-warning group-hover:bg-amber-600 group-hover:text-white dark:bg-amber-500/20 dark:text-amber-300",
     renderIcon: () => <SpeechMicIcon className="size-6.5" />,
   },
 ] as const
@@ -159,11 +163,10 @@ export function LandingHero() {
         <div className="grid items-center gap-10 lg:grid-cols-[1.16fr_0.98fr] lg:gap-8 xl:gap-10">
           {/* Left column: eyebrow pill, balanced display headline, subtitle, CTAs & proof */}
           <div className="relative z-10 min-w-0">
-            <div className="inline-flex items-center gap-2 rounded-full bg-accent/70 px-4 py-1.5 text-xs font-semibold text-accent-foreground sm:py-2 dark:bg-primary/15 dark:text-primary">
-              <GraduationCap
-                className="size-4 shrink-0"
-                strokeWidth={1.9}
+            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary/90 px-4 py-1.5 text-xs font-semibold tracking-tight text-foreground sm:py-2">
+              <span
                 aria-hidden="true"
+                className="size-2 rounded-full bg-primary"
               />
               <span>Your Smarter Learning Journey</span>
             </div>
@@ -171,39 +174,39 @@ export function LandingHero() {
             <h1
               id="hero-title"
               style={{
-                fontVariationSettings: '"wght" 620, "opsz" 96, "wdth" 98',
+                fontVariationSettings: '"wght" 720, "opsz" 96, "wdth" 98',
               }}
               className={cn(
                 heroDisplay.className,
-                "mt-6 text-[2.5rem] leading-[1.08] font-semibold tracking-tight text-balance text-foreground min-[390px]:text-[2.85rem] sm:text-[3.45rem] md:text-[3.85rem] lg:text-[2.95rem] xl:mt-7 xl:text-[3.65rem] 2xl:text-[4.15rem]"
+                "mt-6 text-[2.6rem] leading-[1.04] font-bold tracking-[-0.025em] text-balance text-foreground min-[390px]:text-[2.95rem] sm:text-[3.55rem] md:text-[4rem] lg:text-[3.1rem] xl:mt-7 xl:text-[3.85rem] 2xl:text-[4.35rem]"
               )}
             >
               <span className="relative inline-block sm:whitespace-nowrap">
                 <span>Learn </span>
-                <span className="font-bold text-primary">Smarter.</span>
+                <span className="font-extrabold text-primary">Smarter.</span>
                 {/* 3 crisp diagonal accent burst lines */}
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 36 36"
                   fill="none"
-                  className="pointer-events-none absolute -top-4 -right-8 size-7 text-primary/70 sm:-top-5 sm:-right-10 sm:size-8 xl:-top-6 xl:-right-12 xl:size-9"
+                  className="pointer-events-none absolute -top-4 -right-8 size-7 text-primary/75 sm:-top-5 sm:-right-10 sm:size-8 xl:-top-6 xl:-right-12 xl:size-9"
                 >
                   <path
                     d="M10 19L13 4"
                     stroke="currentColor"
-                    strokeWidth="2.4"
+                    strokeWidth="2.6"
                     strokeLinecap="round"
                   />
                   <path
                     d="M18 23L29 12"
                     stroke="currentColor"
-                    strokeWidth="2.4"
+                    strokeWidth="2.6"
                     strokeLinecap="round"
                   />
                   <path
                     d="M21 30L33 26"
                     stroke="currentColor"
-                    strokeWidth="2.4"
+                    strokeWidth="2.6"
                     strokeLinecap="round"
                   />
                 </svg>
@@ -212,18 +215,20 @@ export function LandingHero() {
               <span className="sm:whitespace-nowrap">
                 <span>Prepare with </span>
                 <span className="relative inline-block">
-                  <span className="font-bold text-primary">Confidence.</span>
+                  <span className="font-extrabold text-primary">
+                    Confidence.
+                  </span>
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 220 12"
                     fill="none"
                     preserveAspectRatio="none"
-                    className="pointer-events-none absolute right-0 -bottom-1.5 left-0 h-2.5 w-full text-primary/75 sm:-bottom-2 xl:h-3"
+                    className="pointer-events-none absolute right-0 -bottom-1.5 left-0 h-2.5 w-full text-primary/80 sm:-bottom-2 xl:h-3"
                   >
                     <path
                       d="M4 9C66 2.5 148 2 216 8.2"
                       stroke="currentColor"
-                      strokeWidth="3"
+                      strokeWidth="3.2"
                       strokeLinecap="round"
                     />
                   </svg>
@@ -234,9 +239,9 @@ export function LandingHero() {
             <div className="mt-6 flex max-w-[34rem] items-stretch gap-3.5 xl:mt-7 xl:max-w-[37rem]">
               <span
                 aria-hidden="true"
-                className="my-1 w-[3px] shrink-0 rounded-full bg-primary/80"
+                className="my-1 w-[3px] shrink-0 rounded-full bg-primary"
               />
-              <p className="text-base leading-[1.7] font-normal text-pretty text-muted-foreground sm:text-[17px] xl:text-[18px]">
+              <p className="text-base leading-[1.68] font-medium text-pretty text-muted-foreground sm:text-[17.5px] xl:text-[18.5px]">
                 Courses, mock exams, spaced review and speech recognition —
                 everything you need to prepare with confidence.
               </p>
@@ -390,11 +395,20 @@ export function LandingHero() {
         {/* Bottom 4 crisp Bento feature cards */}
         <div className="mt-10 grid grid-cols-1 gap-4 sm:mt-12 sm:grid-cols-2 sm:gap-5 lg:mt-10 lg:grid-cols-4 xl:mt-14">
           {FEATURE_CARDS.map(
-            ({ key, line1, line2, subtitle, href, iconTone, renderIcon }) => (
+            ({
+              key,
+              line1,
+              line2,
+              subtitle,
+              tag,
+              href,
+              iconTone,
+              renderIcon,
+            }) => (
               <Link
                 key={key}
                 href={href}
-                className="group flex items-center gap-3.5 rounded-3xl bg-card p-5 shadow-sm ring-1 ring-border/50 transition-[transform,box-shadow,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-card hover:shadow-md hover:ring-primary/30 active:translate-y-0 xl:p-5.5"
+                className="group flex items-center gap-3.5 rounded-3xl border border-border bg-card p-5 shadow-xs transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md active:translate-y-0 xl:p-5.5"
               >
                 <span
                   className={cn(
@@ -405,17 +419,18 @@ export function LandingHero() {
                   {renderIcon()}
                 </span>
                 <span className="min-w-0 flex-1">
+                  <span className="inline-block rounded-full bg-secondary px-2 py-0.5 text-[10.5px] font-semibold tracking-wide text-secondary-foreground uppercase">
+                    {tag}
+                  </span>
                   <span
                     className={cn(
                       heroDisplay.className,
-                      "block text-[17.5px] leading-[1.2] font-semibold text-foreground transition-colors duration-200 ease-out group-hover:text-primary xl:text-[18.5px]"
+                      "mt-1 block text-[17.5px] leading-[1.15] font-bold text-foreground transition-colors duration-200 ease-out group-hover:text-primary xl:text-[18.5px]"
                     )}
                   >
-                    {line1}
-                    <br />
-                    {line2}
+                    {line1} {line2}
                   </span>
-                  <span className="mt-1 block text-[13px] leading-snug text-pretty text-muted-foreground">
+                  <span className="mt-0.5 block text-[12.5px] leading-snug text-pretty text-muted-foreground">
                     {subtitle}
                   </span>
                 </span>

@@ -174,18 +174,18 @@ export function LandingQuestionBank() {
     <div className="grid items-center gap-10 lg:grid-cols-[0.88fr_1.18fr] lg:gap-12 xl:gap-16">
       {/* Left editorial column: eyebrow, dual-weight display headline, copy, solid CTA & soft watermark */}
       <div className="min-w-0">
-        <div className="inline-flex items-center gap-2 rounded-full bg-accent/70 px-4 py-1.5 text-xs font-semibold text-accent-foreground sm:py-2 sm:text-[13px] dark:bg-primary/15 dark:text-primary">
-          <EyebrowDocIcon className="size-4 shrink-0" />
+        <div className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-4 py-1.5 text-xs font-semibold text-foreground sm:py-2 sm:text-[13px]">
+          <EyebrowDocIcon className="size-4 shrink-0 text-primary" />
           <span>পরীক্ষাভিত্তিক প্রশ্নব্যাংক</span>
         </div>
 
         <h2
           id="bank-title"
-          className="font-display mt-5 text-[2.25rem] leading-[1.2] font-semibold text-balance text-foreground sm:text-[2.75rem] lg:text-[2.5rem] xl:text-[3.1rem]"
+          className="font-display mt-5 text-[2.25rem] leading-[1.16] font-bold tracking-tight text-balance text-foreground sm:text-[2.75rem] lg:text-[2.5rem] xl:text-[3.15rem]"
         >
           <span>প্রশ্নের ধরন বুঝুন,</span>
           <br />
-          <span className="font-bold text-primary">প্রস্তুতি গুছিয়ে নিন</span>
+          <span className="font-extrabold text-primary">প্রস্তুতি গুছিয়ে নিন</span>
         </h2>
 
         <p className="mt-4 max-w-[30rem] text-[15.5px] leading-[1.78] font-normal text-pretty text-muted-foreground sm:text-base xl:text-[17px]">
@@ -226,7 +226,7 @@ export function LandingQuestionBank() {
       {/* Right floating card containing the 4 exam question banks */}
       <nav
         aria-label="পরীক্ষার প্রশ্নব্যাংক"
-        className="rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/55 sm:p-4 lg:p-5"
+        className="rounded-3xl border border-border bg-background/60 p-3 shadow-sm sm:p-4 lg:p-5 dark:bg-background/40"
       >
         <div className="mb-2 flex items-center justify-between px-3 pt-1 pb-2 text-xs font-medium text-muted-foreground">
           <span className="inline-flex items-center gap-2">

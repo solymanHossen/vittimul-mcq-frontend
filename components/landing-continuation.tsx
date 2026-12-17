@@ -137,9 +137,9 @@ export function LandingContinuation() {
     <div className="grid items-center gap-10 lg:grid-cols-[0.94fr_1.06fr] lg:gap-12 xl:gap-16">
       {/* Left editorial column: eyebrow, dual-weight headline, copy & 2 floating action cards */}
       <div className="min-w-0">
-        <div className="inline-flex items-center gap-2 rounded-full bg-accent/70 px-4 py-1.5 text-xs font-semibold text-accent-foreground sm:py-2 sm:text-[13px] dark:bg-primary/15 dark:text-primary">
+        <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold text-foreground sm:py-2 sm:text-[13px]">
           <ArrowUpRight
-            className="size-3.5 shrink-0"
+            className="size-3.5 shrink-0 text-primary"
             strokeWidth={2.3}
             aria-hidden="true"
           />
@@ -148,11 +148,11 @@ export function LandingContinuation() {
 
         <h2
           id="continuation-title"
-          className="font-display mt-5 text-[2.25rem] leading-[1.24] font-semibold text-balance text-foreground sm:text-[2.75rem] lg:text-[2.5rem] xl:text-[3.1rem]"
+          className="font-display mt-5 text-[2.25rem] leading-[1.18] font-bold tracking-tight text-balance text-foreground sm:text-[2.75rem] lg:text-[2.5rem] xl:text-[3.15rem]"
         >
           <span>ফল থেকে শিখুন,</span>
           <br />
-          <span className="font-bold text-primary">প্রস্তুতি এগিয়ে নিন</span>
+          <span className="font-extrabold text-primary">প্রস্তুতি এগিয়ে নিন</span>
         </h2>
 
         <p className="mt-4 max-w-[31rem] text-[15.5px] leading-[1.78] font-normal text-pretty text-muted-foreground sm:text-base xl:text-[17px]">
@@ -168,7 +168,7 @@ export function LandingContinuation() {
             <Link
               key={href}
               href={href}
-              className="group flex items-center gap-4 rounded-2xl bg-card px-5 py-4.5 shadow-sm ring-1 ring-border/50 transition-[transform,box-shadow,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-secondary/30 hover:shadow-md sm:px-6 sm:py-5"
+              className="group flex items-center gap-4 rounded-2xl border border-border bg-card px-5 py-4.5 shadow-xs transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-md sm:px-6 sm:py-5"
             >
               <span
                 aria-hidden="true"
@@ -201,7 +201,7 @@ export function LandingContinuation() {
       {/* Right column: Progress Donut Preview Card + Learning Resources Card */}
       <div className="flex min-w-0 flex-col gap-5">
         {/* Top card: Sample Progress Donut + Breakdown */}
-        <div className="rounded-3xl bg-card p-6 shadow-sm ring-1 ring-border/50 sm:p-8">
+        <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="text-[18px] font-semibold text-balance text-foreground sm:text-[20px]">
               আপনার অগ্রগতি
@@ -294,7 +294,7 @@ export function LandingContinuation() {
         </div>
 
         {/* Bottom card: 4 Interactive Learning Resource Tiles */}
-        <div className="rounded-3xl bg-card p-6 shadow-sm ring-1 ring-border/50 sm:p-7">
+        <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-7">
           <h3 className="text-[18px] font-semibold text-balance text-foreground sm:text-[19.5px]">
             শেখার রিসোর্স
           </h3>

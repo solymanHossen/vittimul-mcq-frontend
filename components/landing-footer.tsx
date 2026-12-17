@@ -37,7 +37,7 @@ export function LandingFooter() {
       <footer
         lang="bn"
         aria-label="ভিত্তিমূলের পরিচিতি ও প্রয়োজনীয় লিংক"
-        className="dark relative isolate overflow-hidden rounded-t-3xl border-t border-border/60 bg-background text-foreground"
+        className="dark relative isolate overflow-hidden rounded-t-3xl border-t border-white/10 bg-brand-navy text-foreground"
       >
         <div
           aria-hidden="true"

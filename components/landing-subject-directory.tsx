@@ -108,7 +108,7 @@ const SUBJECTS = [
     name: "English",
     detail: "Grammar & Usage",
     query: "English",
-    tone: "bg-violet-50 text-violet-600 group-hover:bg-violet-600 group-hover:text-white dark:bg-violet-500/15 dark:text-violet-400",
+    tone: "bg-sky-100 text-sky-700 group-hover:bg-sky-600 group-hover:text-white dark:bg-sky-500/20 dark:text-sky-300",
     renderIcon: () => (
       <span lang="en" className="text-[19px] leading-none font-bold">
         Aa
@@ -148,7 +148,7 @@ const SUBJECTS = [
     name: "রসায়ন",
     detail: "বিজ্ঞানভিত্তিক চর্চা",
     query: "রসায়ন",
-    tone: "bg-violet-50 text-violet-600 group-hover:bg-violet-600 group-hover:text-white dark:bg-violet-500/15 dark:text-violet-400",
+    tone: "bg-sky-100 text-sky-700 group-hover:bg-sky-600 group-hover:text-white dark:bg-sky-500/20 dark:text-sky-300",
     renderIcon: () => <ChemistryGlyphIcon className="size-6" />,
   },
   {
@@ -185,18 +185,18 @@ export function LandingSubjectDirectory() {
     <div className="grid items-center gap-10 lg:grid-cols-[0.88fr_1.18fr] lg:gap-12 xl:gap-16">
       {/* Left editorial column */}
       <div className="min-w-0">
-        <div className="inline-flex items-center gap-2 rounded-full bg-accent/70 px-4 py-1.5 text-xs font-semibold text-accent-foreground sm:py-2 sm:text-[13px] dark:bg-primary/15 dark:text-primary">
-          <SparkleStarIcon className="size-3.5 shrink-0" />
+        <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold text-foreground sm:py-2 sm:text-[13px]">
+          <SparkleStarIcon className="size-3.5 shrink-0 text-primary" />
           <span>বিষয়ভিত্তিক অনুশীলন</span>
         </div>
 
         <h2
           id="subjects-title"
-          className="font-display mt-5 text-[2.25rem] leading-[1.2] font-semibold text-balance text-foreground sm:text-[2.75rem] lg:text-[2.5rem] xl:text-[3.1rem]"
+          className="font-display mt-5 text-[2.25rem] leading-[1.16] font-bold tracking-tight text-balance text-foreground sm:text-[2.75rem] lg:text-[2.5rem] xl:text-[3.15rem]"
         >
           <span>বিষয় বেছে নিন,</span>
           <br />
-          <span className="font-bold text-primary">অনুশীলন শুরু করুন</span>
+          <span className="font-extrabold text-primary">অনুশীলন শুরু করুন</span>
         </h2>
 
         <p className="mt-4 max-w-[30rem] text-[15.5px] leading-[1.78] font-normal text-pretty text-muted-foreground sm:text-base xl:text-[17px]">
@@ -208,7 +208,7 @@ export function LandingSubjectDirectory() {
           <label htmlFor="landing-subject" className="sr-only">
             কোন বিষয় অনুশীলন করবেন?
           </label>
-          <div className="flex items-center gap-2 rounded-full bg-card p-1.5 pl-4.5 shadow-sm ring-1 ring-border/60 transition-shadow duration-200 ease-out focus-within:ring-2 focus-within:ring-ring/50 sm:p-2 sm:pl-5">
+          <div className="flex items-center gap-2 rounded-full border border-border bg-card p-1.5 pl-4.5 shadow-sm transition-[border-color,box-shadow] duration-200 ease-out focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/30 sm:p-2 sm:pl-5">
             <Search
               className="size-4.5 shrink-0 text-muted-foreground"
               strokeWidth={1.9}
@@ -274,7 +274,7 @@ export function LandingSubjectDirectory() {
           <Link
             key={query}
             href={`/quick-practice?q=${encodeURIComponent(query)}`}
-            className="group flex min-h-19 items-center gap-4 rounded-2xl bg-card p-4.5 shadow-sm ring-1 ring-border/50 transition-[transform,box-shadow,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-secondary/30 hover:shadow-md hover:ring-primary/30 active:translate-y-0 sm:px-5 xl:px-5.5 xl:py-5"
+            className="group flex min-h-19 items-center gap-4 rounded-2xl border border-border bg-card p-4.5 shadow-xs transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-primary/45 hover:bg-card hover:shadow-md active:translate-y-0 sm:px-5 xl:px-5.5 xl:py-5"
           >
             <span
               aria-hidden="true"
