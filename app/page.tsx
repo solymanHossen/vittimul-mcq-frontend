@@ -1,5 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import Image from "next/image"
+import ctaBackground from "@/public/images/cta-blue-paper-background.webp"
 import {
   ArrowRight,
   CalendarDays,
@@ -247,7 +249,16 @@ export default function HomePage() {
           className="bg-background py-14 sm:py-20"
         >
           <div className="landing-container">
-            <div className="flex flex-col items-center rounded-3xl bg-accent/60 px-6 py-14 text-center sm:px-12 sm:py-20">
+            <div className="relative isolate flex flex-col items-center overflow-hidden rounded-3xl border border-primary/10 bg-accent/60 px-6 py-14 text-center sm:px-12 sm:py-20">
+              <Image
+                src={ctaBackground}
+                alt=""
+                aria-hidden="true"
+                fill
+                sizes="(min-width: 1440px) 1380px, 100vw"
+                placeholder="blur"
+                className="pointer-events-none -z-10 object-cover object-center dark:opacity-10"
+              />
               <span className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-card px-3.5 py-1.5 text-xs font-semibold text-primary">
                 <span
                   aria-hidden="true"
