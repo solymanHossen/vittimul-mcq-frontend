@@ -5,6 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-landing-surface: var(--landing-surface);
   --font-mono: Menlo, var(--font-noto-sans-bengali), monospace;
   --font-serif: Georgia, var(--font-noto-sans-bengali), serif;
   --font-sans:
@@ -433,4 +434,13 @@
   --primary: #59bdff;
   --primary-foreground: #081a2e;
   --ring: #59bdff;
+}
+
+/* Warm neutral section surfaces complement the landing page's blue accents. */
+.landing-page {
+  --landing-surface: #f3f0eb;
+}
+
+.dark .landing-page {
+  --landing-surface: #1d1c1a;
 }

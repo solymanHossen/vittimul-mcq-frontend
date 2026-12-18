@@ -94,7 +94,7 @@ export default function HomePage() {
           className="bg-background pt-1 pb-3 sm:pb-5"
         >
           <div className="landing-container">
-            <dl className="grid grid-cols-2 overflow-hidden rounded-3xl border border-primary/10 bg-accent/35 px-2 py-2 sm:grid-cols-4 sm:px-5 sm:py-6">
+            <dl className="grid grid-cols-2 overflow-hidden rounded-3xl border border-border bg-landing-surface px-2 py-2 sm:grid-cols-4 sm:px-5 sm:py-6">
               {VALUE_PILLARS.map((item, index) => (
                 <div
                   key={item.metric}
@@ -127,7 +127,7 @@ export default function HomePage() {
         <section
           id="features"
           aria-labelledby="bank-title"
-          className="border-y border-border/60 bg-accent/20 py-12 sm:py-16 lg:py-20"
+          className="border-y border-border/60 bg-landing-surface py-12 sm:py-16 lg:py-20"
         >
           <div className="landing-container">
             <LandingQuestionBank />
@@ -149,7 +149,7 @@ export default function HomePage() {
         <section
           id="upcoming-exams"
           aria-labelledby="exams-title"
-          className="border-y border-border/60 bg-accent/20 py-12 sm:py-16 lg:py-20"
+          className="border-y border-border/60 bg-landing-surface py-12 sm:py-16 lg:py-20"
         >
           <div className="landing-container grid items-start gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(20rem,0.8fr)] lg:gap-14">
             <div className="min-w-0">
@@ -249,7 +249,7 @@ export default function HomePage() {
           className="bg-background py-14 sm:py-20"
         >
           <div className="landing-container">
-            <div className="relative isolate flex flex-col items-center overflow-hidden rounded-3xl border border-primary/10 bg-accent/60 px-6 py-14 text-center sm:px-12 sm:py-20">
+            <div className="relative isolate flex flex-col items-center overflow-hidden rounded-3xl border border-border bg-landing-surface px-6 py-14 text-center sm:px-12 sm:py-20">
               <Image
                 src={ctaBackground}
                 alt=""
@@ -257,7 +257,7 @@ export default function HomePage() {
                 fill
                 sizes="(min-width: 1440px) 1380px, 100vw"
                 placeholder="blur"
-                className="pointer-events-none -z-10 object-cover object-center dark:opacity-10"
+                className="pointer-events-none -z-10 object-cover object-center opacity-55 mix-blend-luminosity dark:opacity-10"
               />
               <span className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-card px-3.5 py-1.5 text-xs font-semibold text-primary">
                 <span
