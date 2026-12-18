@@ -134,8 +134,8 @@ describe("React Hook Form Auth Components", () => {
 
     render(<LoginForm />)
 
-    await user.type(screen.getByLabelText(/mobile number/i), "01700000001")
-    await user.click(screen.getByRole("button", { name: /^login$/i }))
+    await user.type(screen.getByLabelText(/mobile number/i), "1700000001")
+    await user.click(screen.getByRole("button", { name: /send otp/i }))
 
     expect(await screen.findByText(/654321/)).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: /fill otp/i }))
@@ -301,12 +301,12 @@ describe("React Hook Form Auth Components", () => {
         <div>Form Slot</div>
       </AuthShell>
     )
-    expect(screen.getByRole("link", { name: /^home$/i })).toHaveAttribute(
-      "href",
-      "/"
-    )
+    expect(
+      screen.getByText("প্রস্তুতি হোক আত্মবিশ্বাসের।")
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: /^home$/i })).not.toBeInTheDocument()
     expect(screen.getByText("Form Slot")).toBeInTheDocument()
-    expect(screen.getByAltText(/দুজন শিক্ষার্থী/)).toBeInTheDocument()
+    expect(screen.getByAltText(/একজন শিক্ষার্থী/)).toBeInTheDocument()
     for (const [path, guidance] of [
       ["/register", "বড় সম্ভাবনা।"],
       ["/forgot-password", "থেমে থাকবে না।"],

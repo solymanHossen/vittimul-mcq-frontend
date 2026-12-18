@@ -22,10 +22,7 @@ import { Button } from "@/components/ui/button"
 import {
   AuthInput,
   AUTH_BUTTON_CLASS,
-  AUTH_EYEBROW_CLASS,
   AUTH_SECONDARY_BUTTON_CLASS,
-  AUTH_TITLE_ACCENT_CLASS,
-  AUTH_TITLE_ACCENT_STYLE,
   AUTH_TITLE_BASE_STYLE,
   AUTH_TITLE_CLASS,
   PasswordVisibilityToggle,
@@ -44,12 +41,11 @@ import {
 } from "@/components/ui/card"
 import {
   Lock,
-  LogIn,
   Mail,
-  Phone,
   KeyRound,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
 } from "lucide-react"
 
 interface LoginResponse {
@@ -215,32 +211,28 @@ export function LoginForm() {
   }
 
   return (
-    <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
-        <span className={AUTH_EYEBROW_CLASS}>
-          <LogIn className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>Sign In</span>
-        </span>
+    <Card className="w-full gap-5 rounded-none border-0 bg-transparent p-0 shadow-none">
+      <CardHeader className="flex flex-col items-center gap-2 p-0 text-center">
+        <p
+          className="mb-1 text-[30px] leading-none font-extrabold tracking-tight text-foreground"
+          aria-label="Vittimul"
+        >
+          Vitti<span className="text-primary">mul</span>
+        </p>
         <CardTitle
           role="heading"
           aria-level={1}
           style={AUTH_TITLE_BASE_STYLE}
           className={AUTH_TITLE_CLASS}
         >
-          Welcome to{" "}
-          <span
-            style={AUTH_TITLE_ACCENT_STYLE}
-            className={AUTH_TITLE_ACCENT_CLASS}
-          >
-            Vittimul
-          </span>
+          Welcome back
         </CardTitle>
-        <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
+        <CardDescription className="text-base leading-relaxed text-foreground/65">
           Sign in to continue your preparation.
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-5 p-0">
+      <CardContent className="flex flex-col gap-4 p-0">
         {isRegistered && (
           <Alert className="bg-success-subtle text-success">
             <CheckCircle2 className="size-4" />
@@ -290,18 +282,18 @@ export function LoginForm() {
             setServerError("")
             setOauthNotice("")
           }}
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-4"
         >
           <TabsList className="grid min-h-13 w-full grid-cols-2 rounded-xl bg-accent/55 p-1">
             <TabsTrigger
               value="mobile"
-              className="rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:bg-background data-[state=active]:text-foreground"
+              className="min-h-11 rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
             >
               Mobile OTP
             </TabsTrigger>
             <TabsTrigger
               value="password"
-              className="rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:bg-background data-[state=active]:text-foreground"
+              className="min-h-11 rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
             >
               Email &amp; Password
             </TabsTrigger>
@@ -312,20 +304,41 @@ export function LoginForm() {
               <form
                 onSubmit={phoneForm.handleSubmit(onRequestOtp)}
                 noValidate
-                className="flex flex-col gap-5"
+                className="flex flex-col gap-4"
               >
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="phone" className="pl-1 text-sm font-bold">
-                    Mobile Number
+                  <Label htmlFor="phone" className="text-sm font-bold">
+                    Mobile number
                   </Label>
                   <AuthInput
                     id="phone"
                     type="tel"
-                    placeholder="01700000001"
+                    placeholder="1XXXXXXXXX"
                     autoComplete="tel"
-                    icon={<Phone />}
+                    icon={
+                      <span className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex size-5 items-center justify-center rounded-[3px] bg-[#006a4e]"
+                        >
+                          <span className="size-2.5 rounded-full bg-[#f42a41]" />
+                        </span>
+                        <ChevronDown
+                          aria-hidden="true"
+                          className="size-3.5 text-muted-foreground"
+                        />
+                        <span>+880</span>
+                        <span
+                          aria-hidden="true"
+                          className="h-7 w-px bg-border"
+                        />
+                      </span>
+                    }
                     aria-invalid={Boolean(phoneForm.formState.errors.phone)}
-                    {...phoneForm.register("phone")}
+                    {...phoneForm.register("phone", {
+                      setValueAs: (value: string) =>
+                        /^1\d{9}$/.test(value) ? `0${value}` : value,
+                    })}
                   />
                   {phoneForm.formState.errors.phone && (
                     <p className="pl-2 text-sm text-destructive" role="alert">
@@ -342,7 +355,7 @@ export function LoginForm() {
                 >
                   {phoneForm.formState.isSubmitting
                     ? "Sending OTP..."
-                    : "Login"}
+                    : "Send OTP"}
                   {!phoneForm.formState.isSubmitting && (
                     <ArrowRight data-icon="inline-end" />
                   )}
@@ -352,7 +365,7 @@ export function LoginForm() {
               <form
                 onSubmit={otpForm.handleSubmit(onVerifyOtp)}
                 noValidate
-                className="flex flex-col gap-5"
+                className="flex flex-col gap-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted/60 px-4 py-2.5 text-xs">
                   <span className="text-muted-foreground">
@@ -532,7 +545,7 @@ export function LoginForm() {
         <div className="flex items-center gap-3 py-1">
           <Separator className="flex-1" />
           <span className="shrink-0 text-xs font-medium text-muted-foreground">
-            Other Options
+            or
           </span>
           <Separator className="flex-1" />
         </div>
@@ -549,18 +562,18 @@ export function LoginForm() {
           className={AUTH_SECONDARY_BUTTON_CLASS}
         >
           <GoogleIcon />
-          Login with Google
+          Continue with Google
         </Button>
       </CardContent>
 
       <CardFooter className="flex-col items-stretch gap-3 border-0 bg-transparent p-0 text-center">
         <p className="text-sm text-muted-foreground">
-          Don&apos;t have an account yet?{" "}
+          New to Vittimul?{" "}
           <Link
             href="/register"
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
-            Register now
+            Create an account
           </Link>
         </p>
       </CardFooter>
