@@ -176,7 +176,7 @@ function WorkspaceSidebar({
       variant="sidebar"
       className="border-r border-border/60"
     >
-      <SidebarHeader className="h-16 justify-center border-b border-border/50 px-3 group-data-[collapsible=icon]:px-2">
+      <SidebarHeader className="h-[76px] justify-center border-b border-border/50 px-3 group-data-[collapsible=icon]:px-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -223,12 +223,15 @@ function WorkspaceSidebar({
 
       <SidebarContent className="gap-1 px-2 py-3 group-data-[collapsible=icon]:px-1.5">
         {navGroups.map((group) => (
-          <SidebarGroup key={group.label} className="px-1 py-1.5">
-            <SidebarGroupLabel className="px-3 text-[11px] font-medium tracking-wide text-muted-foreground/85 uppercase">
+          <SidebarGroup
+            key={group.label}
+            className="border-b border-sidebar-border px-1 py-2.5 last:border-b-0"
+          >
+            <SidebarGroupLabel className="px-3 text-xs font-semibold tracking-wide text-muted-foreground/85 uppercase">
               {group.label}
             </SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu className="gap-1">
+              <SidebarMenu className="gap-1.5">
                 {group.items.map((item) => {
                   const Icon = item.icon
                   const active =
@@ -244,7 +247,7 @@ function WorkspaceSidebar({
                         asChild
                         isActive={active}
                         tooltip={item.label}
-                        className="h-10 gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground data-[active=true]:bg-accent data-[active=true]:font-medium data-[active=true]:text-accent-foreground [&>svg]:size-[18px]"
+                        className="h-11 gap-3 rounded-xl px-3 text-base font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground data-[active=true]:bg-accent data-[active=true]:font-bold data-[active=true]:text-accent-foreground [&>svg]:size-5"
                       >
                         <Link
                           href={item.href}
@@ -268,7 +271,7 @@ function WorkspaceSidebar({
         <Button
           asChild
           variant="outline"
-          className="w-full group-data-[collapsible=icon]:hidden"
+          className="h-12 w-full rounded-full border-border bg-card text-base font-bold shadow-sm group-data-[collapsible=icon]:hidden"
         >
           <Link
             href={isAdminPage ? "/admin?tab=reports" : "/practice"}
@@ -553,8 +556,10 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
       <SidebarProvider
         style={
           {
-            "--sidebar-width": "17rem",
+            "--sidebar-width": "16.5rem",
             "--sidebar-width-icon": "3.75rem",
+            "--radius": isAdminPage ? "1.3rem" : "0.65rem",
+            "--workspace-card-padding": isAdminPage ? "1.75rem" : "1.25rem",
           } as React.CSSProperties
         }
       >
@@ -566,9 +571,14 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           streakDays={streakDays}
         />
 
-        <SidebarInset className="min-w-0 bg-background">
+        <SidebarInset
+          className={cn(
+            "min-w-0 bg-background",
+            !isAdminPage && "workspace-design"
+          )}
+        >
           <header
-            className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 transition-colors sm:px-6"
+            className="sticky top-0 z-30 flex h-[76px] shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 transition-colors sm:px-6"
             style={
               !isAdminPage && activeCategory
                 ? {
@@ -586,7 +596,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 orientation="vertical"
                 className="mx-1 hidden h-5 sm:block"
               />
-              <p className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-base">
+              <p className="truncate text-base font-bold tracking-tight text-foreground sm:text-xl">
                 {pageTitle}
               </p>
             </div>
@@ -626,7 +636,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                       type="button"
                       variant="outline"
                       aria-label="Select exam category"
-                      className="h-10 gap-2.5 rounded-full border-border/80 bg-card pr-3.5 pl-2 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-secondary/60"
+                      className="h-11 gap-2.5 rounded-full border-border/80 bg-card pr-3.5 pl-2 text-sm font-bold text-foreground shadow-xs transition-colors hover:bg-secondary/60"
                     >
                       <span
                         aria-hidden="true"
@@ -649,7 +659,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                           <Layers className="size-3.5" strokeWidth={1.9} />
                         )}
                       </span>
-                      <span className="max-w-[130px] truncate sm:max-w-[190px]">
+                      <span className="max-w-[130px] truncate text-base font-bold sm:max-w-[190px]">
                         {activeCategory
                           ? activeCategory.name
                           : "All Categories"}
@@ -783,7 +793,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   asChild
                   variant={activePlan.tier === "FREE" ? "outline" : "secondary"}
                   size="sm"
-                  className="hidden h-9 rounded-full px-3 text-xs font-medium lg:inline-flex"
+                  className="hidden h-11 rounded-full px-3 text-sm font-bold lg:inline-flex"
                 >
                   <Link href="/plans" title="Manage subscription plan">
                     <Crown
@@ -803,7 +813,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 variant="outline"
                 size="sm"
                 className={cn(
-                  "hidden h-9 rounded-full bg-card px-3 text-xs font-medium xl:inline-flex",
+                  "hidden h-11 rounded-full bg-card px-3 text-sm font-bold xl:inline-flex",
                   isAdminPage && "xl:hidden"
                 )}
               >
@@ -965,7 +975,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
             </div>
           </header>
 
-          <div className="landing-container flex min-w-0 flex-1 flex-col gap-8 py-6 sm:py-8">
+          <div className="workspace-content landing-container flex min-w-0 flex-1 flex-col gap-6 py-5">
             {children}
           </div>
         </SidebarInset>

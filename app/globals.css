@@ -519,3 +519,35 @@
   --landing-card: var(--card);
   --landing-card-shadow: 0 4px 16px rgb(0 0 0 / 22%);
 }
+
+/* Keep workspace pages aligned to the compact dashboard card system. */
+.workspace-design [data-slot="card"] {
+  gap: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  padding-block: var(--workspace-card-padding, 1.25rem);
+}
+
+.workspace-design [data-slot="card-header"],
+.workspace-design [data-slot="card-content"] {
+  padding-inline: var(--workspace-card-padding, 1.25rem);
+}
+
+.workspace-design [data-slot="card-footer"] {
+  padding: var(--workspace-card-padding, 1.25rem);
+}
+
+.workspace-design [data-slot="card"]:has(> [data-slot="card-footer"]) {
+  padding-bottom: 0;
+}
+
+.workspace-design [data-slot="card-title"] {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.workspace-design [data-slot="card-description"] {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.55;
+}
