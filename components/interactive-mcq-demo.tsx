@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import {
   ArrowRight,
+  BookOpen,
   CheckCircle2,
   CircleHelp,
   RotateCcw,
@@ -108,7 +109,7 @@ export function InteractiveMcqDemo() {
     return (
       <div
         lang="bn"
-        className="w-full rounded-3xl bg-card p-7 text-center shadow-md sm:p-10"
+        className="w-full rounded-3xl landing-card p-7 text-center sm:p-10"
       >
         <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-accent text-primary">
           <Trophy className="size-8" aria-hidden="true" />
@@ -116,7 +117,7 @@ export function InteractiveMcqDemo() {
         <div className="mt-5 inline-flex items-center rounded-full bg-accent px-3.5 py-1 text-[13px] font-semibold text-accent-foreground">
           নমুনা অনুশীলন শেষ
         </div>
-        <h3 className="mt-4 text-2xl font-semibold text-balance text-foreground sm:text-[1.75rem]">
+        <h3 className="mt-4 text-2xl font-extrabold text-balance text-foreground sm:text-[1.75rem]">
           ছোট অনুশীলন, শেখার নতুন শুরু।
         </h3>
         <p className="mx-auto mt-3 max-w-md text-[15px] leading-[1.75] text-pretty text-muted-foreground tabular-nums">
@@ -150,28 +151,41 @@ export function InteractiveMcqDemo() {
   return (
     <div
       lang="bn"
-      className="w-full rounded-3xl border-0 landing-card p-6 sm:p-8 lg:p-9"
+      className="w-full overflow-hidden rounded-3xl border-0 landing-card p-5 sm:p-7 lg:p-8"
     >
-      {/* Top metadata row */}
+      <div className="mb-6 flex items-center gap-3">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-background text-primary">
+          <BookOpen aria-hidden="true" className="size-6" />
+        </span>
+        <div>
+          <p className="text-lg font-extrabold text-foreground">
+            নিজেকে যাচাই করুন
+          </p>
+          <p className="mt-0.5 text-sm font-medium text-foreground/60">
+            ৩ প্রশ্নের ছোট অনুশীলন · অ্যাকাউন্ট লাগবে না
+          </p>
+        </div>
+      </div>
+      {/* Session status */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="inline-flex items-center rounded-full bg-accent px-3.5 py-1 text-[13px] font-semibold text-accent-foreground tabular-nums">
+        <span className="inline-flex items-center rounded-lg bg-background px-3 py-2 text-sm font-bold text-foreground tabular-nums">
           প্রশ্ন {bn.format(currentIndex + 1)} /{" "}
           {bn.format(sampleQuestions.length)}
         </span>
 
-        <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 font-semibold tabular-nums transition-colors duration-200",
+              "inline-flex items-center gap-1.5 rounded-lg px-3 py-2 font-bold tabular-nums transition-colors duration-200",
               secondsLeft < 10
                 ? "bg-destructive-subtle text-destructive"
-                : "bg-accent text-foreground/70"
+                : "bg-background text-foreground/75"
             )}
           >
             <Timer className="size-3.5" aria-hidden="true" />
             {timedOut ? "সময় শেষ" : `${bn.format(secondsLeft)} সেকেন্ড`}
           </span>
-          <span className="inline-flex items-center rounded-full bg-accent px-3 py-1 font-semibold text-accent-foreground tabular-nums">
+          <span className="inline-flex items-center rounded-lg bg-background px-3 py-2 font-bold text-foreground tabular-nums">
             স্কোর {bn.format(score)}
           </span>
         </div>
@@ -184,7 +198,7 @@ export function InteractiveMcqDemo() {
         aria-valuenow={currentIndex + 1}
         aria-valuemin={1}
         aria-valuemax={sampleQuestions.length}
-        className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-muted"
+        className="mt-4 h-1 w-full overflow-hidden rounded-full bg-background"
       >
         <div
           className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out"
@@ -194,14 +208,14 @@ export function InteractiveMcqDemo() {
 
       {/* Category, Question & Scoring Hint */}
       <div className="mt-6">
-        <p className="text-[13.5px] font-semibold text-primary">{q.category}</p>
+        <p className="text-sm font-bold text-foreground/60">{q.category}</p>
         <h3
           id="demo-question"
-          className="mt-2.5 text-xl leading-[1.55] font-bold text-balance text-foreground sm:text-2xl"
+          className="mt-3 text-xl leading-[1.6] font-extrabold text-balance text-foreground sm:text-2xl"
         >
           {q.question}
         </h3>
-        <p className="mt-2 text-[13.5px] leading-relaxed text-pretty text-muted-foreground">
+        <p className="mt-3 text-sm leading-relaxed text-pretty text-foreground/65">
           সঠিক উত্তরে ১, ভুল উত্তরে −০.২৫। প্রথম উত্তর বাছাই করলে সময় গণনা শুরু হবে।
         </p>
       </div>
@@ -217,7 +231,7 @@ export function InteractiveMcqDemo() {
               setSelectedOption(Number(val))
               setStarted(true)
             }}
-            className="grid gap-3.5 sm:grid-cols-2"
+            className="grid gap-3 sm:grid-cols-2"
           >
             {q.options.map((option, idx) => {
               const isChosen = selectedOption === idx
@@ -228,11 +242,11 @@ export function InteractiveMcqDemo() {
                   key={option}
                   htmlFor={optionId}
                   className={cn(
-                    "group relative flex min-h-14 cursor-pointer items-center gap-3.5 rounded-xl px-4 py-3 text-base leading-snug font-semibold transition-[background-color,border-color,color,box-shadow] duration-200 ease-out has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:text-lg",
+                    "group relative flex min-h-17 cursor-pointer items-center gap-3 rounded-2xl px-4 py-4 text-base leading-snug font-bold transition-[background-color,color,box-shadow] duration-200 ease-out has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:text-lg",
                     !isSubmitted &&
                       (isChosen
-                        ? "bg-accent text-accent-foreground shadow-xs"
-                        : "bg-accent/35 text-foreground hover:bg-accent hover:text-foreground"),
+                        ? "bg-foreground text-background shadow-sm"
+                        : "bg-background text-foreground shadow-sm hover:bg-background/80 hover:shadow-md"),
                     isSubmitted &&
                       (isCorrect
                         ? "bg-success-subtle text-success"
@@ -251,11 +265,11 @@ export function InteractiveMcqDemo() {
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "flex size-8.5 shrink-0 items-center justify-center rounded-full text-[13.5px] font-semibold transition-colors duration-200 ease-out",
+                      "flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold transition-colors duration-200 ease-out",
                       !isSubmitted &&
                         (isChosen
-                          ? "bg-primary text-primary-foreground shadow-xs"
-                          : "bg-card text-muted-foreground shadow-2xs group-hover:bg-accent group-hover:text-foreground"),
+                          ? "bg-background/15 text-background"
+                          : "bg-accent/60 text-foreground/65 group-hover:bg-accent group-hover:text-foreground"),
                       isSubmitted &&
                         (isCorrect
                           ? "bg-success-subtle text-success"
@@ -267,6 +281,12 @@ export function InteractiveMcqDemo() {
                     {OPTION_LETTERS[idx]}
                   </span>
                   <span className="flex-1">{option}</span>
+                  {!isSubmitted && isChosen && (
+                    <CheckCircle2
+                      aria-hidden="true"
+                      className="size-5 shrink-0"
+                    />
+                  )}
                   {isSubmitted && isCorrect && (
                     <>
                       <CheckCircle2
@@ -292,16 +312,16 @@ export function InteractiveMcqDemo() {
       {/* Explanation alert once submitted */}
       <div aria-live="polite" role="status">
         {isSubmitted && (
-          <Alert className="mt-5 rounded-2xl border-0 bg-accent/45 text-foreground">
+          <Alert className="mt-5 rounded-2xl border-0 bg-background text-foreground">
             <CircleHelp className="text-primary" aria-hidden="true" />
-            <AlertTitle className="font-semibold text-foreground">
+            <AlertTitle className="text-base font-bold text-foreground">
               {timedOut
                 ? "সময় শেষ—সমাধান দেখে নিন"
                 : selectedOption === q.correctAnswer
                   ? "সঠিক! কারণটাও জেনে নিন"
                   : "ভুল থেকেই নতুন শেখা"}
             </AlertTitle>
-            <AlertDescription className="text-pretty text-muted-foreground">
+            <AlertDescription className="text-sm leading-relaxed text-pretty text-foreground/75">
               <p className="leading-loose">{q.explanation}</p>
               {timedOut && <p>এই প্রশ্নের জন্য কোনো নম্বর যোগ বা বিয়োগ হয়নি।</p>}
             </AlertDescription>
@@ -310,11 +330,11 @@ export function InteractiveMcqDemo() {
       </div>
 
       {/* Action footer */}
-      <div className="mt-7 flex flex-wrap items-center justify-between gap-3 pt-5">
+      <div className="mt-6 flex flex-col-reverse items-stretch justify-between gap-3 rounded-2xl bg-background/45 p-3 sm:flex-row sm:items-center">
         <button
           type="button"
           onClick={handleReset}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors duration-200 ease-out hover:bg-accent hover:text-foreground"
+          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors duration-200 ease-out hover:bg-accent hover:text-foreground"
         >
           <RotateCcw className="size-4" aria-hidden="true" />
           <span>নতুন করে শুরু</span>
@@ -325,7 +345,7 @@ export function InteractiveMcqDemo() {
             type="button"
             onClick={handleSubmit}
             disabled={selectedOption === null}
-            className="group inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-primary px-6.5 text-[14.5px] font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0 disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none"
+            className="group inline-flex min-h-12 items-center justify-center gap-3 rounded-xl bg-primary px-6 text-base font-bold text-primary-foreground transition-colors duration-200 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring disabled:cursor-not-allowed disabled:bg-background disabled:text-foreground/45"
           >
             <span>উত্তর যাচাই করুন</span>
             <ArrowRight
@@ -337,7 +357,7 @@ export function InteractiveMcqDemo() {
           <button
             type="button"
             onClick={handleNext}
-            className="group inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-primary px-6.5 text-[14.5px] font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0"
+            className="group inline-flex min-h-12 items-center justify-center gap-3 rounded-xl bg-primary px-6 text-base font-bold text-primary-foreground transition-colors duration-200 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
           >
             <span>
               {currentIndex === sampleQuestions.length - 1
