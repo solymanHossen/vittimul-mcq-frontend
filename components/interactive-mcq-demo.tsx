@@ -151,7 +151,7 @@ export function InteractiveMcqDemo() {
   return (
     <div
       lang="bn"
-      className="w-full overflow-hidden rounded-3xl border-0 landing-card p-5 sm:p-7 lg:p-8"
+      className="w-full overflow-hidden rounded-3xl landing-card p-5 sm:p-7 lg:p-8"
     >
       <div className="mb-6 flex items-center gap-3">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-background text-primary">
@@ -242,17 +242,17 @@ export function InteractiveMcqDemo() {
                   key={option}
                   htmlFor={optionId}
                   className={cn(
-                    "group relative flex min-h-17 cursor-pointer items-center gap-3 rounded-2xl px-4 py-4 text-base leading-snug font-bold transition-[background-color,color,box-shadow] duration-200 ease-out has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:text-lg",
+                    "group relative flex min-h-17 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-4 text-base leading-snug font-bold transition-[background-color,color,box-shadow] duration-200 ease-out has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:text-lg",
                     !isSubmitted &&
                       (isChosen
-                        ? "bg-foreground text-background shadow-sm"
-                        : "bg-background text-foreground shadow-sm hover:bg-background/80 hover:shadow-md"),
+                        ? "border-foreground bg-foreground text-background shadow-sm"
+                        : "border-foreground/15 bg-background text-foreground shadow-sm hover:border-primary/50 hover:bg-background/80 hover:shadow-md"),
                     isSubmitted &&
                       (isCorrect
-                        ? "bg-success-subtle text-success"
+                        ? "border-success/40 bg-success-subtle text-success"
                         : isChosen
-                          ? "bg-destructive-subtle text-destructive"
-                          : "bg-muted/40 text-muted-foreground"),
+                          ? "border-destructive/40 bg-destructive-subtle text-destructive"
+                          : "border-transparent bg-muted/40 text-muted-foreground"),
                     isSubmitted && "cursor-default"
                   )}
                 >

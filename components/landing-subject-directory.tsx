@@ -204,7 +204,7 @@ export function LandingSubjectDirectory() {
         <p className="text-base font-medium text-foreground/65">
           যে বিষয়ে আরও চর্চা দরকার, সেখান থেকেই শুরু করুন।
         </p>
-        <div className="flex min-h-12 items-center gap-2 rounded-xl bg-card px-4 focus-within:ring-2 focus-within:ring-ring/40 sm:w-72">
+        <div className="flex min-h-12 items-center gap-2 rounded-xl border border-foreground/20 bg-card px-4 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40 sm:w-72">
           <Search
             aria-hidden="true"
             className="size-4 shrink-0 text-foreground/50"
