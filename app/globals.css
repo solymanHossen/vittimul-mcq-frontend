@@ -444,3 +444,42 @@
 .dark .landing-page {
   --landing-surface: #1d1c1a;
 }
+
+/* Borderless surfaces use tonal contrast and soft elevation for separation. */
+.landing-page {
+  --landing-card: color-mix(
+    in srgb,
+    var(--background) 65%,
+    var(--landing-surface)
+  );
+  --landing-card-shadow: 0 6px 24px
+    color-mix(in srgb, var(--foreground) 5%, transparent);
+  --landing-card-hover-shadow: 0 14px 36px
+    color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+.dark .landing-page {
+  --landing-card: var(--card);
+  --landing-card-shadow: 0 6px 24px rgb(0 0 0 / 18%);
+  --landing-card-hover-shadow: 0 14px 36px rgb(0 0 0 / 30%);
+}
+@utility landing-card {
+  border-width: 0;
+  background-color: var(--landing-card);
+  box-shadow: var(--landing-card-shadow);
+}
+@utility landing-card-interactive {
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    background-color 220ms ease;
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    &:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--landing-card-hover-shadow);
+    }
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 4px;
+  }
+}

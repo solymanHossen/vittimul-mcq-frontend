@@ -90,18 +90,18 @@ export function LandingHero() {
                   <Link
                     key={href}
                     href={href}
-                    className="group flex min-w-0 items-center gap-4 rounded-2xl border border-border bg-background p-4 transition-colors duration-200 hover:border-primary/50 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-24 sm:gap-3 xl:min-h-28 xl:gap-4 xl:p-5"
+                    className="group flex min-w-0 landing-card-interactive items-center gap-4 rounded-2xl landing-card p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-24 sm:gap-3 xl:min-h-28 xl:gap-4 xl:p-5"
                   >
                     <Icon
                       aria-hidden="true"
                       className="size-8 shrink-0 text-primary xl:size-10"
                       strokeWidth={1.65}
                     />
-                    <div className="min-w-0 border-l border-border pl-4 sm:pl-3 xl:pl-4">
+                    <div className="min-w-0 pl-4 sm:pl-3 xl:pl-4">
                       <p className="text-base leading-snug font-bold text-foreground sm:text-sm xl:text-xl">
                         {title}
                       </p>
-                      <p className="mt-1 text-sm leading-relaxed text-foreground/65 sm:text-xs xl:text-sm">
+                      <p className="mt-1 text-base leading-relaxed text-foreground/65 sm:text-xs xl:text-sm">
                         {description}
                       </p>
                     </div>

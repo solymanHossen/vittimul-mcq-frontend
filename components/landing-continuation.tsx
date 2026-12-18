@@ -133,7 +133,7 @@ const RING_OFFSET = RING_CIRCUMFERENCE * (1 - RING_PROGRESS)
 
 export function LandingProgress() {
   return (
-    <div className="rounded-[1.4rem] border border-border bg-background p-5 sm:p-6">
+    <div className="rounded-3xl landing-card p-6 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-2xl leading-snug font-bold text-foreground sm:text-3xl">
           আপনার অগ্রগতি
@@ -219,10 +219,7 @@ export function LandingProgress() {
         </ul>
       </div>
 
-      <nav
-        aria-label="অগ্রগতি ও রিভিশন"
-        className="mt-7 grid gap-3 border-t border-border pt-5"
-      >
+      <nav aria-label="অগ্রগতি ও রিভিশন" className="mt-7 grid gap-3 pt-5">
         {ACTION_CARDS.map(({ icon: Icon, title, href }) => (
           <Link
             key={href}
@@ -244,7 +241,7 @@ export function LandingProgress() {
 
 export function LandingResources() {
   return (
-    <div className="rounded-[1.4rem] border border-border bg-background p-5 sm:p-6">
+    <div className="rounded-3xl landing-card p-6 sm:p-7">
       <h2
         id="resources-title"
         className="text-2xl leading-snug font-bold text-foreground sm:text-3xl"
@@ -258,13 +255,13 @@ export function LandingResources() {
       <div className="mt-5 grid grid-cols-2 gap-3">
         {STUDY_RESOURCES.map(({ label, href, external, renderIcon }) => {
           const cardClasses =
-            "group flex min-h-23 flex-col items-center justify-center gap-2.5 rounded-xl border border-border/70 px-2 py-3 text-center transition-colors duration-200 hover:border-primary/45 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring hover:bg-accent/60"
+            "landing-card-interactive group flex min-h-23 bg-accent/35 flex-col items-center justify-center gap-2.5 rounded-xl px-2 py-3 text-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring hover:bg-accent/60"
           const content = (
             <>
               <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary transition-colors group-hover:bg-accent group-hover:text-foreground">
                 {renderIcon()}
               </span>
-              <span className="text-base font-bold text-foreground transition-colors group-hover:text-foreground">
+              <span className="text-lg font-bold text-foreground transition-colors group-hover:text-foreground">
                 {label}
               </span>
             </>

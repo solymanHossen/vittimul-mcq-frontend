@@ -94,11 +94,11 @@ export default function HomePage() {
           className="bg-background pt-1 pb-3 sm:pb-5"
         >
           <div className="landing-container">
-            <dl className="grid grid-cols-2 overflow-hidden rounded-3xl border border-border bg-landing-surface px-2 py-2 sm:grid-cols-4 sm:px-5 sm:py-6">
-              {VALUE_PILLARS.map((item, index) => (
+            <dl className="grid grid-cols-2 overflow-hidden rounded-3xl bg-landing-surface px-2 py-2 sm:grid-cols-4 sm:px-5 sm:py-6">
+              {VALUE_PILLARS.map((item) => (
                 <div
                   key={item.metric}
-                  className={`flex min-w-0 flex-col px-4 py-5 sm:px-5 sm:py-2 lg:px-8 ${index % 2 === 1 ? "border-l border-primary/15" : ""} ${index === 2 ? "sm:border-l sm:border-primary/15" : ""}`}
+                  className="flex min-w-0 flex-col px-4 py-5 sm:px-5 sm:py-2 lg:px-8"
                 >
                   <dt className="font-display text-3xl leading-tight font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
                     {item.metric}
@@ -127,7 +127,7 @@ export default function HomePage() {
         <section
           id="features"
           aria-labelledby="bank-title"
-          className="border-y border-border/60 bg-landing-surface py-12 sm:py-16 lg:py-20"
+          className="bg-landing-surface py-12 sm:py-16 lg:py-20"
         >
           <div className="landing-container">
             <LandingQuestionBank />
@@ -149,7 +149,7 @@ export default function HomePage() {
         <section
           id="upcoming-exams"
           aria-labelledby="exams-title"
-          className="border-y border-border/60 bg-landing-surface py-12 sm:py-16 lg:py-20"
+          className="bg-landing-surface py-12 sm:py-16 lg:py-20"
         >
           <div className="landing-container grid items-start gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(20rem,0.8fr)] lg:gap-14">
             <div className="min-w-0">
@@ -193,7 +193,7 @@ export default function HomePage() {
         <section
           id="how-it-works"
           aria-labelledby="faq-title"
-          className="border-b border-border bg-background py-12 sm:py-16 lg:py-20"
+          className="bg-background py-12 sm:py-16 lg:py-20"
         >
           <div className="landing-container">
             <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
@@ -201,7 +201,7 @@ export default function HomePage() {
                 <LandingResources />
                 <Link
                   href="/community"
-                  className="group flex items-center gap-3 rounded-2xl border border-border bg-background px-5 py-4 transition-colors hover:border-primary/45 hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                  className="group flex landing-card-interactive items-center gap-3 rounded-2xl landing-card px-5 py-4 hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
                     <MessageSquare className="size-4.5" aria-hidden="true" />
@@ -249,7 +249,7 @@ export default function HomePage() {
           className="bg-background py-14 sm:py-20"
         >
           <div className="landing-container">
-            <div className="relative isolate flex flex-col items-center overflow-hidden rounded-3xl border border-border bg-landing-surface px-6 py-14 text-center sm:px-12 sm:py-20">
+            <div className="relative isolate flex flex-col items-center overflow-hidden rounded-3xl bg-landing-surface px-6 py-14 text-center sm:px-12 sm:py-20">
               <Image
                 src={ctaBackground}
                 alt=""
@@ -259,7 +259,7 @@ export default function HomePage() {
                 placeholder="blur"
                 className="pointer-events-none -z-10 object-cover object-center opacity-55 mix-blend-luminosity dark:opacity-10"
               />
-              <span className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-card px-3.5 py-1.5 text-xs font-semibold text-primary">
+              <span className="inline-flex items-center gap-2 rounded-full bg-card px-3.5 py-1.5 text-xs font-semibold text-primary">
                 <span
                   aria-hidden="true"
                   className="size-2 rounded-full bg-primary"
@@ -291,7 +291,7 @@ export default function HomePage() {
                 </Link>
                 <Link
                   href="/exams"
-                  className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full border border-border bg-card px-7 text-base font-bold text-foreground transition-colors duration-200 ease-out hover:border-primary/40 hover:text-primary sm:w-auto"
+                  className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-background px-7 text-base font-bold text-foreground transition-colors duration-200 ease-out hover:text-primary sm:w-auto"
                 >
                   <span>সব পরীক্ষা দেখুন</span>
                 </Link>

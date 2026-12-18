@@ -108,7 +108,7 @@ export function InteractiveMcqDemo() {
     return (
       <div
         lang="bn"
-        className="w-full rounded-3xl border border-border bg-card p-7 text-center shadow-md sm:p-10"
+        className="w-full rounded-3xl bg-card p-7 text-center shadow-md sm:p-10"
       >
         <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-accent text-primary">
           <Trophy className="size-8" aria-hidden="true" />
@@ -150,7 +150,7 @@ export function InteractiveMcqDemo() {
   return (
     <div
       lang="bn"
-      className="w-full rounded-3xl border border-border bg-background p-6 sm:p-8 lg:p-9"
+      className="w-full rounded-3xl border-0 landing-card p-6 sm:p-8 lg:p-9"
     >
       {/* Top metadata row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -228,17 +228,17 @@ export function InteractiveMcqDemo() {
                   key={option}
                   htmlFor={optionId}
                   className={cn(
-                    "group relative flex min-h-14 cursor-pointer items-center gap-3.5 rounded-xl border px-4 py-3 text-[15px] leading-snug font-medium transition-[background-color,border-color,color,box-shadow] duration-200 ease-out has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:text-[15.5px]",
+                    "group relative flex min-h-14 cursor-pointer items-center gap-3.5 rounded-xl px-4 py-3 text-base leading-snug font-semibold transition-[background-color,border-color,color,box-shadow] duration-200 ease-out has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:text-lg",
                     !isSubmitted &&
                       (isChosen
-                        ? "border-primary bg-accent text-accent-foreground shadow-xs"
-                        : "border-border/60 bg-background text-foreground hover:border-primary/40 hover:bg-accent hover:text-foreground"),
+                        ? "bg-accent text-accent-foreground shadow-xs"
+                        : "bg-accent/35 text-foreground hover:bg-accent hover:text-foreground"),
                     isSubmitted &&
                       (isCorrect
-                        ? "border-success/45 bg-success-subtle text-success"
+                        ? "bg-success-subtle text-success"
                         : isChosen
-                          ? "border-destructive/45 bg-destructive-subtle text-destructive"
-                          : "border-transparent bg-muted/40 text-muted-foreground"),
+                          ? "bg-destructive-subtle text-destructive"
+                          : "bg-muted/40 text-muted-foreground"),
                     isSubmitted && "cursor-default"
                   )}
                 >
@@ -310,7 +310,7 @@ export function InteractiveMcqDemo() {
       </div>
 
       {/* Action footer */}
-      <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-5">
+      <div className="mt-7 flex flex-wrap items-center justify-between gap-3 pt-5">
         <button
           type="button"
           onClick={handleReset}

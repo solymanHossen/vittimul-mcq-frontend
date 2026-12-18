@@ -42,7 +42,7 @@ const BN_NAV_LABELS: Record<string, string> = {
 }
 
 const PRIMARY_PILL_CLASS =
-  "group rounded-full border-0 bg-primary font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0"
+  "group rounded-full bg-primary font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0"
 
 function subscribeScroll(callback: () => void) {
   window.addEventListener("scroll", callback, { passive: true })
@@ -82,8 +82,8 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
       className={cn(
         "sticky top-0 z-50 h-20 w-full transition-[background-color,border-color,box-shadow] duration-200 ease-out xl:h-20",
         scrolled
-          ? "border-b border-border/80 bg-background/92 shadow-xs backdrop-blur-md"
-          : "border-b border-border/60 bg-background/95 backdrop-blur-md"
+          ? "bg-background/92 shadow-xs backdrop-blur-md"
+          : "bg-background/95 backdrop-blur-md"
       )}
     >
       <a
@@ -160,7 +160,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                 </Button>
                 <SignOutButton
                   variant="ghost"
-                  className="h-9.5 rounded-full bg-card px-4 text-sm shadow-xs ring-1 ring-border/60 xl:h-10"
+                  className="h-9.5 rounded-full bg-card px-4 text-sm shadow-xs xl:h-10"
                 />
               </>
             ) : (
@@ -213,7 +213,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-11 rounded-full bg-card/90 shadow-xs ring-1 ring-border/50 lg:hidden"
+                className="size-11 rounded-full bg-card/90 shadow-xs lg:hidden"
                 aria-label={isBn ? "মেনু খুলুন" : "Open menu"}
               >
                 <Menu aria-hidden="true" />
@@ -222,7 +222,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
             <SheetContent
               lang={locale}
               side="right"
-              className="flex w-[86%] flex-col gap-0 rounded-l-3xl border-0 bg-card p-0 shadow-xl sm:max-w-sm"
+              className="flex w-[86%] flex-col gap-0 rounded-l-3xl bg-card p-0 shadow-xl sm:max-w-sm"
             >
               <SheetHeader className="px-6 pt-7 pb-4">
                 <SheetTitle className="flex items-center gap-2.5">

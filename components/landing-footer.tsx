@@ -1,7 +1,6 @@
 import Link from "next/link"
 import { ArrowUp, ArrowUpRight, CirclePlay } from "lucide-react"
 import { BrandLogo } from "@/components/brand-logo"
-import { Separator } from "@/components/ui/separator"
 import { SITE_CHANNEL } from "@/lib/site"
 
 const FOOTER_GROUPS = [
@@ -37,14 +36,14 @@ export function LandingFooter() {
       <footer
         lang="bn"
         aria-label="ভিত্তিমূলের পরিচিতি ও প্রয়োজনীয় লিংক"
-        className="landing-deep relative isolate overflow-hidden border-t border-border bg-background text-foreground"
+        className="landing-deep relative isolate overflow-hidden bg-background text-foreground"
       >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-10 bg-radial-[at_0%_0%] from-accent/30 via-transparent to-transparent"
         />
         <div className="landing-container">
-          <div className="flex flex-col justify-between gap-6 border-b border-border/60 py-7 sm:py-8 md:flex-row md:items-center">
+          <div className="flex flex-col justify-between gap-6 py-7 sm:py-8 md:flex-row md:items-center">
             <Link
               href="/"
               className="inline-flex w-fit items-center rounded-xl transition-opacity duration-200 hover:opacity-90"
@@ -56,7 +55,7 @@ export function LandingFooter() {
               href={SITE_CHANNEL.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex w-fit items-center gap-3 rounded-xl border border-border bg-card/60 px-4 py-3 transition-colors hover:border-primary/40 hover:bg-accent/20"
+              className="group flex w-fit items-center gap-3 rounded-xl bg-card/60 px-4 py-3 transition-colors hover:bg-accent/20"
             >
               <CirclePlay
                 className="size-6 shrink-0 text-primary"
@@ -110,7 +109,6 @@ export function LandingFooter() {
               ))}
             </div>
           </div>
-          <Separator className="opacity-60" />
           <div className="flex flex-col justify-between gap-3 py-5 text-sm leading-relaxed text-muted-foreground sm:flex-row sm:items-center">
             <p>© 2026 ভিত্তিমূল MCQ। সর্বস্বত্ব সংরক্ষিত।</p>
             <a
