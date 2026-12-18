@@ -255,7 +255,7 @@ export function LandingResources() {
       <div className="mt-5 grid grid-cols-2 gap-3">
         {STUDY_RESOURCES.map(({ label, href, external, renderIcon }) => {
           const cardClasses =
-            "landing-card-interactive group flex min-h-22 flex-col items-start justify-center gap-2 rounded-2xl bg-background px-3.5 py-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring hover:bg-background/85"
+            "landing-card-interactive group flex min-h-22 flex-col items-start justify-center gap-2 rounded-2xl bg-background px-5 py-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring hover:bg-background/85"
           const content = (
             <>
               <span className="flex w-full items-center justify-between gap-2">
