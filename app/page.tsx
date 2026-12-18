@@ -4,6 +4,9 @@ import Image from "next/image"
 import ctaBackground from "@/public/images/cta-blue-paper-background.webp"
 import {
   ArrowRight,
+  BookOpen,
+  ListChecks,
+  RotateCcw,
   CalendarDays,
   Check,
   ChevronRight,
@@ -58,22 +61,27 @@ const RISK_REVERSAL_POINTS = [
   "মোবাইল ও ডেস্কটপ সাপোর্ট",
 ] as const
 
-const VALUE_PILLARS = [
+const START_PATHS = [
   {
-    metric: "১০,০০০+",
-    label: "ব্যাখ্যাসহ যাচাইকৃত প্রশ্ন",
+    number: "০১",
+    title: "নতুন কিছু শিখব",
+    description: "বিষয়ভিত্তিক নোট ও শিক্ষাসামগ্রী",
+    href: "/study-materials",
+    icon: BookOpen,
   },
   {
-    metric: "FSRS",
-    label: "স্মার্ট রিভিশন ইঞ্জিন",
+    number: "০২",
+    title: "প্রস্তুতি যাচাই করব",
+    description: "অ্যাকাউন্ট ছাড়াই নমুনা অনুশীলন",
+    href: "#live-demo",
+    icon: ListChecks,
   },
   {
-    metric: "−০.২৫",
-    label: "রিয়েল-টাইম নেগেটিভ মার্কিং",
-  },
-  {
-    metric: "১০০%",
-    label: "তাৎক্ষণিক ভুল ও স্কোর বিশ্লেষণ",
+    number: "০৩",
+    title: "ভুলগুলো আবার শিখব",
+    description: "রিভিশন ও পুনরায় অনুশীলন",
+    href: "/practice",
+    icon: RotateCcw,
   },
 ] as const
 
@@ -87,28 +95,54 @@ export default function HomePage() {
       <main id="main-content" tabIndex={-1} className="flex-1">
         <LandingHero />
 
-        {/* A quiet summary of the platform, continuous with the hero. */}
-        <section
-          lang="bn"
-          aria-label="প্ল্যাটফর্মের মূল সক্ষমতা"
-          className="bg-background pt-1 pb-3 sm:pb-5"
-        >
+        <section aria-labelledby="start-title" className="bg-background pb-5">
           <div className="landing-container">
-            <dl className="grid grid-cols-2 overflow-hidden rounded-3xl bg-landing-surface px-2 py-2 sm:grid-cols-4 sm:px-5 sm:py-6">
-              {VALUE_PILLARS.map((item) => (
-                <div
-                  key={item.metric}
-                  className="flex min-w-0 flex-col px-4 py-5 sm:px-5 sm:py-2 lg:px-8"
+            <div className="rounded-3xl bg-landing-surface p-5 sm:p-7">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                <h2
+                  id="start-title"
+                  className="text-xl font-extrabold text-foreground sm:text-2xl"
                 >
-                  <dt className="font-display text-3xl leading-tight font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
-                    {item.metric}
-                  </dt>
-                  <dd className="mt-2 text-base leading-relaxed font-semibold text-foreground/65 lg:text-lg">
-                    {item.label}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+                  আপনি আজ কী করতে চান?
+                </h2>
+                <p className="text-sm font-medium text-foreground/60">
+                  নিজের প্রয়োজন অনুযায়ী শুরু করুন
+                </p>
+              </div>
+              <nav
+                aria-label="শুরু করার পথ"
+                className="grid gap-3 lg:grid-cols-3"
+              >
+                {START_PATHS.map(
+                  ({ number, title, description, href, icon: Icon }) => (
+                    <Link
+                      key={href}
+                      href={href}
+                      className="group flex min-w-0 items-center gap-3 rounded-2xl bg-background px-4 py-4 transition-colors hover:bg-background/75 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                    >
+                      <Icon
+                        aria-hidden="true"
+                        className="size-6 shrink-0 text-primary"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-lg font-bold text-foreground">
+                          {title}
+                        </span>
+                        <span className="mt-1 block text-sm leading-relaxed text-foreground/65">
+                          {description}
+                        </span>
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="text-xs font-bold text-foreground/35 group-hover:text-primary"
+                      >
+                        {number}
+                      </span>
+                    </Link>
+                  )
+                )}
+              </nav>
+            </div>
           </div>
         </section>
 

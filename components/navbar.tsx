@@ -35,6 +35,10 @@ const NAV_LINKS: NavLink[] = [
 
 const BN_NAV_LABELS: Record<string, string> = {
   Home: "হোম",
+  Subjects: "বিষয়সমূহ",
+  Questions: "প্রশ্নব্যাংক",
+  Demo: "অনুশীলন",
+  Help: "সাধারণ প্রশ্ন",
   Courses: "শিক্ষাসামগ্রী",
   Exams: "পরীক্ষা",
   Practice: "অনুশীলন",
@@ -58,6 +62,16 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
   )
   const { user, status } = useAuth()
   const pathname = usePathname()
+  const navLinks =
+    pathname === "/" && isBn
+      ? [
+          { label: "Subjects", href: "#categories" },
+          { label: "Questions", href: "#features" },
+          { label: "Demo", href: "#live-demo" },
+          { label: "Exams", href: "#upcoming-exams" },
+          { label: "Help", href: "#how-it-works" },
+        ]
+      : NAV_LINKS
 
   const isAuthenticated = status === "authenticated" && Boolean(user)
   const isStaff = isAuthenticated && isStaffRole(user?.role)
@@ -106,7 +120,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
           aria-label={isBn ? "প্রধান নেভিগেশন" : "Primary"}
           className="hidden items-center gap-1 lg:flex xl:gap-2"
         >
-          {NAV_LINKS.map((link) => {
+          {navLinks.map((link) => {
             const active = isLinkActive(link)
             return (
               <Link
@@ -233,7 +247,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                 aria-label={isBn ? "মোবাইল নেভিগেশন" : "Mobile"}
                 className="flex flex-1 flex-col gap-1.5 overflow-auto px-4 py-2"
               >
-                {NAV_LINKS.map((link) => {
+                {navLinks.map((link) => {
                   const active = isLinkActive(link)
                   return (
                     <Link

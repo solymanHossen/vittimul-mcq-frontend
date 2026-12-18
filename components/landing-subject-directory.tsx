@@ -1,5 +1,16 @@
+"use client"
+
+import { useState } from "react"
 import Link from "next/link"
-import { ArrowRight, ArrowUpRight, Atom, Command, Star } from "lucide-react"
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Search,
+  X,
+  Atom,
+  Command,
+  Star,
+} from "lucide-react"
 
 function SparkleStarIcon({ className }: { className?: string }) {
   return (
@@ -158,6 +169,13 @@ const SUBJECTS = [
 ] as const
 
 export function LandingSubjectDirectory() {
+  const [search, setSearch] = useState("")
+  const needle = search.trim().toLocaleLowerCase()
+  const subjects = SUBJECTS.filter((subject) =>
+    `${subject.name} ${subject.detail} ${subject.query}`
+      .toLocaleLowerCase()
+      .includes(needle)
+  )
   return (
     <div>
       <div className="mb-8 flex flex-col justify-between gap-5 sm:mb-10 sm:flex-row sm:items-end">
@@ -182,11 +200,58 @@ export function LandingSubjectDirectory() {
         </Link>
       </div>
 
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-base font-medium text-foreground/65">
+          যে বিষয়ে আরও চর্চা দরকার, সেখান থেকেই শুরু করুন।
+        </p>
+        <div className="flex min-h-12 items-center gap-2 rounded-xl bg-card px-4 focus-within:ring-2 focus-within:ring-ring/40 sm:w-72">
+          <Search
+            aria-hidden="true"
+            className="size-4 shrink-0 text-foreground/50"
+          />
+          <label htmlFor="subject-search" className="sr-only">
+            বিষয় খুঁজুন
+          </label>
+          <input
+            id="subject-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="বিষয় খুঁজুন…"
+            className="min-w-0 flex-1 bg-transparent py-3 text-base text-foreground outline-none placeholder:text-foreground/50"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="খোঁজা মুছুন"
+              className="flex size-9 items-center justify-center rounded-lg hover:bg-accent"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          )}
+        </div>
+      </div>
+      <p className="sr-only" role="status">
+        {subjects.length}টি বিষয় পাওয়া গেছে
+      </p>
+      {subjects.length === 0 && (
+        <div className="rounded-2xl bg-card p-6 text-center">
+          <p className="text-lg font-bold">এই নামে কোনো বিষয় পাওয়া যায়নি</p>
+          <button
+            type="button"
+            onClick={() => setSearch("")}
+            className="mt-3 min-h-11 rounded-xl bg-accent px-5 font-bold text-foreground"
+          >
+            সব বিষয় দেখুন
+          </button>
+        </div>
+      )}
       <nav
         aria-label="অনুশীলনের বিষয়"
         className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
       >
-        {SUBJECTS.map(({ name, detail, query, renderIcon }) => (
+        {subjects.map(({ name, detail, query, renderIcon }) => (
           <Link
             key={query}
             href={`/quick-practice?q=${encodeURIComponent(query)}`}
