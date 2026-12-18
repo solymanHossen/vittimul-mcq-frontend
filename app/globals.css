@@ -447,15 +447,13 @@
 
 /* Borderless surfaces use tonal contrast and soft elevation for separation. */
 .landing-page {
-  --landing-card: color-mix(
-    in srgb,
-    var(--background) 65%,
-    var(--landing-surface)
-  );
-  --landing-card-shadow: 0 6px 24px
-    color-mix(in srgb, var(--foreground) 5%, transparent);
-  --landing-card-hover-shadow: 0 14px 36px
-    color-mix(in srgb, var(--foreground) 10%, transparent);
+  --landing-card: color-mix(in srgb, var(--accent) 72%, var(--background));
+  --landing-card-shadow:
+    0 3px 6px color-mix(in srgb, var(--foreground) 3%, transparent),
+    0 10px 24px color-mix(in srgb, var(--foreground) 7%, transparent);
+  --landing-card-hover-shadow:
+    0 6px 12px color-mix(in srgb, var(--foreground) 5%, transparent),
+    0 18px 36px color-mix(in srgb, var(--foreground) 12%, transparent);
 }
 .dark .landing-page {
   --landing-card: var(--card);

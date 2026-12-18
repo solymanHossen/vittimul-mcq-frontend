@@ -1,6 +1,6 @@
 import Image from "next/image"
 import Link from "next/link"
-import { BookOpen, Check, CirclePlay, Layers } from "lucide-react"
+import { ArrowUpRight, BookOpen, Check, CirclePlay, Layers } from "lucide-react"
 import studentsLearning from "@/public/images/vittimul-students-blue-hero.webp"
 
 const LEARNING_STEPS = [
@@ -92,19 +92,25 @@ export function LandingHero() {
                     href={href}
                     className="group flex min-w-0 landing-card-interactive items-center gap-4 rounded-2xl landing-card p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-24 sm:gap-3 xl:min-h-28 xl:gap-4 xl:p-5"
                   >
-                    <Icon
-                      aria-hidden="true"
-                      className="size-8 shrink-0 text-primary xl:size-10"
-                      strokeWidth={1.65}
-                    />
-                    <div className="min-w-0 pl-4 sm:pl-3 xl:pl-4">
-                      <p className="text-base leading-snug font-bold text-foreground sm:text-sm xl:text-xl">
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-background text-primary">
+                      <Icon
+                        aria-hidden="true"
+                        className="size-7"
+                        strokeWidth={1.8}
+                      />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-lg leading-snug font-bold text-foreground xl:text-xl">
                         {title}
                       </p>
-                      <p className="mt-1 text-base leading-relaxed text-foreground/65 sm:text-xs xl:text-sm">
+                      <p className="mt-1 text-sm leading-relaxed text-foreground/65">
                         {description}
                       </p>
                     </div>
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-foreground/45 transition-colors group-hover:text-primary"
+                    />
                   </Link>
                 )
               )}

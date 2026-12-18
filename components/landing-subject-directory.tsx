@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowRight, Atom, Command, Star } from "lucide-react"
+import { ArrowRight, ArrowUpRight, Atom, Command, Star } from "lucide-react"
 
 function SparkleStarIcon({ className }: { className?: string }) {
   return (
@@ -190,13 +190,19 @@ export function LandingSubjectDirectory() {
           <Link
             key={query}
             href={`/quick-practice?q=${encodeURIComponent(query)}`}
-            className="group flex min-h-32 min-w-0 landing-card-interactive flex-col items-start justify-center gap-3 rounded-[1.1rem] landing-card p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-32 sm:p-5"
+            className="group flex min-h-32 min-w-0 landing-card-interactive flex-col items-start justify-start gap-4 rounded-[1.1rem] landing-card p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-40 sm:p-6"
           >
-            <span
-              aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-accent group-hover:text-foreground sm:size-11"
-            >
-              {renderIcon()}
+            <span className="flex w-full items-center justify-between gap-3">
+              <span
+                aria-hidden="true"
+                className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-background text-primary shadow-sm"
+              >
+                {renderIcon()}
+              </span>
+              <ArrowUpRight
+                aria-hidden="true"
+                className="size-5 text-foreground/45 transition-colors group-hover:text-primary"
+              />
             </span>
             <span className="min-w-0">
               <span
