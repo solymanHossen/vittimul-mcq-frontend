@@ -412,7 +412,7 @@
 /* Shared editorial heading scale for the landing sections. */
 @utility landing-section-title {
   font-family: var(--font-display);
-  font-size: clamp(2rem, 3.2vw, 3.5rem);
+  font-size: clamp(2.15rem, 3.6vw, 3.75rem);
   line-height: 1.3;
   font-weight: 800;
   letter-spacing: -0.025em;
@@ -498,4 +498,18 @@
 }
 .dark .landing-category-card .text-primary {
   color: var(--category-dark-label, var(--foreground));
+}
+
+/* A restrained neutral surface system below the hero. */
+.landing-page main > section:not(:first-child) {
+  --landing-card: color-mix(in srgb, var(--background) 96%, var(--foreground));
+  --landing-card-shadow: 0 4px 16px
+    color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.landing-page main > section.bg-landing-surface {
+  --landing-card: var(--background);
+}
+.dark .landing-page main > section:not(:first-child) {
+  --landing-card: var(--card);
+  --landing-card-shadow: 0 4px 16px rgb(0 0 0 / 22%);
 }

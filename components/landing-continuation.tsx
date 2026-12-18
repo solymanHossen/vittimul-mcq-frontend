@@ -133,9 +133,9 @@ const RING_OFFSET = RING_CIRCUMFERENCE * (1 - RING_PROGRESS)
 
 export function LandingProgress() {
   return (
-    <div className="rounded-3xl landing-card p-6 sm:p-7">
+    <div className="rounded-3xl landing-card p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-2xl leading-snug font-bold text-foreground sm:text-3xl">
+        <h2 className="text-2xl leading-snug font-extrabold text-foreground sm:text-3xl">
           আপনার অগ্রগতি
         </h2>
         <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground">
@@ -241,25 +241,25 @@ export function LandingProgress() {
 
 export function LandingResources() {
   return (
-    <div className="rounded-3xl landing-card p-6 sm:p-7">
+    <div className="rounded-3xl landing-card p-5 sm:p-6">
       <h2
         id="resources-title"
-        className="text-2xl leading-snug font-bold text-foreground sm:text-3xl"
+        className="text-2xl leading-snug font-extrabold text-foreground sm:text-3xl"
       >
         প্রস্তুতির উপকরণ
       </h2>
-      <p className="mt-3 text-base leading-relaxed text-foreground/65">
+      <p className="mt-3 text-lg leading-relaxed text-foreground/65">
         শেখা, অনুশীলন ও রিভিশনের প্রয়োজনীয় রিসোর্স।
       </p>
 
       <div className="mt-5 grid grid-cols-2 gap-3">
         {STUDY_RESOURCES.map(({ label, href, external, renderIcon }) => {
           const cardClasses =
-            "landing-card-interactive group flex min-h-28 flex-col items-start justify-center gap-3 rounded-2xl bg-background px-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring hover:bg-background/85"
+            "landing-card-interactive group flex min-h-22 flex-col items-start justify-center gap-2 rounded-2xl bg-background px-3.5 py-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring hover:bg-background/85"
           const content = (
             <>
               <span className="flex w-full items-center justify-between gap-2">
-                <span className="flex size-11 items-center justify-center rounded-xl bg-accent text-primary">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-accent text-primary">
                   {renderIcon()}
                 </span>
                 <ArrowUpRight
@@ -267,7 +267,7 @@ export function LandingResources() {
                   className="size-4 text-foreground/45 transition-colors group-hover:text-primary"
                 />
               </span>
-              <span className="text-lg font-bold text-foreground transition-colors group-hover:text-foreground">
+              <span className="text-xl font-extrabold text-foreground transition-colors group-hover:text-foreground">
                 {label}
               </span>
             </>

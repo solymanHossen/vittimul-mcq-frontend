@@ -246,7 +246,6 @@ export function LandingQuestionBank() {
                 "--category-dark-accent": dark.accent,
                 "--category-light-label": light.accentForeground,
                 "--category-dark-label": dark.accentForeground,
-                "--landing-card": `color-mix(in srgb, ${hex} 11%, var(--background))`,
               } as CSSProperties
             }
             return (
@@ -256,15 +255,15 @@ export function LandingQuestionBank() {
                 href={`/question-bank?q=${encodeURIComponent(query)}`}
                 className={cn(
                   category && "landing-category-card",
-                  "group flex min-h-28 min-w-0 landing-card-interactive items-center gap-4 rounded-[1.1rem] landing-card p-5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-5"
+                  "group flex min-w-0 landing-card-interactive items-center gap-3 rounded-[1.1rem] landing-card p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-4"
                 )}
               >
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-accent group-hover:text-foreground">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-accent group-hover:text-foreground">
                   {renderIcon()}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="inline-flex items-center gap-2">
-                    <span className="text-xs font-semibold text-primary">
+                    <span className="text-sm font-semibold text-foreground/60">
                       {label}
                     </span>
                     <span
@@ -272,10 +271,10 @@ export function LandingQuestionBank() {
                       aria-hidden="true"
                     />
                   </span>
-                  <span className="mt-1 block text-xl leading-snug font-bold text-foreground transition-colors group-hover:text-foreground sm:text-xl">
+                  <span className="mt-1 block text-xl leading-snug font-extrabold text-foreground transition-colors group-hover:text-foreground sm:text-2xl">
                     {name}
                   </span>
-                  <span className="mt-1 block text-base leading-relaxed font-medium text-pretty text-muted-foreground">
+                  <span className="mt-1 block text-base leading-snug font-medium text-pretty text-muted-foreground">
                     {detail}
                   </span>
                 </span>

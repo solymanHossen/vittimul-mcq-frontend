@@ -19,7 +19,7 @@ export function LandingMcqSection() {
           <h2 id="demo-title" className="mt-3 landing-section-title">
             শুধু পড়া নয়, বুঝে অনুশীলন।
           </h2>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-foreground/65 sm:text-lg">
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-foreground/65 sm:text-lg">
             উত্তর বেছে সঙ্গে সঙ্গে যাচাই করুন—সঠিক বা ভুল, প্রতিটি উত্তর থেকেই শিখুন।
           </p>
         </div>
@@ -27,7 +27,7 @@ export function LandingMcqSection() {
           {HIGHLIGHTS.map((item) => (
             <li
               key={item}
-              className="inline-flex items-center gap-2.5 text-base font-medium text-muted-foreground"
+              className="inline-flex items-center gap-2.5 text-lg font-medium text-muted-foreground"
             >
               <Check
                 className="size-3.5 shrink-0 text-primary"

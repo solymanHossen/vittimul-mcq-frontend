@@ -190,12 +190,12 @@ export function LandingSubjectDirectory() {
           <Link
             key={query}
             href={`/quick-practice?q=${encodeURIComponent(query)}`}
-            className="group flex min-h-32 min-w-0 landing-card-interactive flex-col items-start justify-start gap-4 rounded-[1.1rem] landing-card p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-40 sm:p-6"
+            className="group flex min-w-0 landing-card-interactive flex-col items-start justify-start gap-2.5 rounded-[1.1rem] landing-card p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-4"
           >
             <span className="flex w-full items-center justify-between gap-3">
               <span
                 aria-hidden="true"
-                className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-background text-primary shadow-sm"
+                className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background text-primary shadow-sm"
               >
                 {renderIcon()}
               </span>
@@ -207,11 +207,11 @@ export function LandingSubjectDirectory() {
             <span className="min-w-0">
               <span
                 lang={name === "English" ? "en" : "bn"}
-                className="block text-xl leading-snug font-bold text-foreground group-hover:text-foreground sm:text-2xl"
+                className="block text-[1.35rem] leading-snug font-extrabold text-foreground group-hover:text-foreground sm:text-2xl"
               >
                 {name}
               </span>
-              <span className="mt-1 block text-base leading-relaxed font-medium text-foreground/65">
+              <span className="mt-1 block text-base leading-snug font-medium text-foreground/65">
                 {detail}
               </span>
             </span>

@@ -82,7 +82,7 @@ export function LandingFooter() {
                 <br />
                 নিজের লক্ষ্যে এগিয়ে যান।
               </p>
-              <p className="mt-4 max-w-sm text-base leading-relaxed font-medium text-muted-foreground">
+              <p className="mt-4 max-w-sm text-lg leading-relaxed font-medium text-muted-foreground">
                 চাকরি, ভর্তি কিংবা নতুন কোনো বিষয়—পড়াশোনা, প্রশ্নের অনুশীলন আর পরীক্ষা
                 দিয়ে মজবুত হোক আপনার শেখার ভিত্তি।
               </p>
@@ -98,7 +98,7 @@ export function LandingFooter() {
                       <li key={link.href}>
                         <Link
                           href={link.href}
-                          className="inline-flex min-h-11 items-center rounded-md py-2 text-base leading-relaxed font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+                          className="inline-flex min-h-11 items-center rounded-md py-2 text-lg leading-relaxed font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
                         >
                           {link.label}
                         </Link>

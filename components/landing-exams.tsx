@@ -110,7 +110,7 @@ export function LandingExams() {
         return (
           <article
             key={exam.id}
-            className="group flex h-full landing-card-interactive flex-col rounded-[1.4rem] landing-card p-5 transition-[transform,box-shadow,background-color] ease-out sm:p-6"
+            className="group flex h-full landing-card-interactive flex-col rounded-[1.4rem] landing-card p-4 transition-[transform,box-shadow,background-color] ease-out sm:p-5"
           >
             <div className="flex flex-1 flex-col">
               {/* Top row: category pill + live/upcoming status pill */}
@@ -139,7 +139,7 @@ export function LandingExams() {
                 </span>
               </div>
 
-              <h3 className="mt-4 text-xl leading-[1.5] font-bold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-foreground xl:text-2xl">
+              <h3 className="mt-3 text-2xl leading-[1.5] font-bold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-foreground xl:text-2xl">
                 {exam.title}
               </h3>
 
@@ -159,7 +159,7 @@ export function LandingExams() {
               </div>
 
               {/* Schedule strip */}
-              <div className="mt-4 flex flex-1 items-start gap-2 rounded-2xl bg-accent/50 px-3.5 py-2.5 text-[13px] leading-relaxed text-pretty text-muted-foreground">
+              <div className="mt-4 flex flex-1 items-start gap-2 rounded-2xl bg-accent/50 px-3.5 py-2.5 text-base leading-relaxed text-pretty text-muted-foreground">
                 <CalendarDays
                   className="mt-0.5 size-3.5 shrink-0 text-primary"
                   aria-hidden="true"

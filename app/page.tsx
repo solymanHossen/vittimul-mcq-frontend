@@ -103,7 +103,7 @@ export default function HomePage() {
                   <dt className="font-display text-3xl leading-tight font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
                     {item.metric}
                   </dt>
-                  <dd className="mt-2 text-sm leading-relaxed font-semibold text-foreground/65 lg:text-base">
+                  <dd className="mt-2 text-base leading-relaxed font-semibold text-foreground/65 lg:text-lg">
                     {item.label}
                   </dd>
                 </div>
@@ -165,7 +165,7 @@ export default function HomePage() {
                   <h2 id="exams-title" className="mt-3 landing-section-title">
                     লাইভ পরীক্ষা
                   </h2>
-                  <p className="mt-4 max-w-xl text-base leading-relaxed text-foreground/65 sm:text-lg">
+                  <p className="mt-4 max-w-xl text-lg leading-relaxed text-foreground/65 sm:text-xl">
                     সময়, প্রশ্নসংখ্যা ও নিয়ম জেনে পরীক্ষায় অংশ নিন।
                   </p>
                 </div>
@@ -207,7 +207,7 @@ export default function HomePage() {
                     <MessageSquare className="size-4.5" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-base font-bold text-foreground group-hover:text-foreground">
+                    <span className="block text-lg font-bold text-foreground group-hover:text-foreground">
                       আরও প্রশ্ন আছে?
                     </span>
                     <span className="mt-1 block text-sm text-foreground/65">
@@ -233,7 +233,7 @@ export default function HomePage() {
                   <h2 id="faq-title" className="mt-3 landing-section-title">
                     শুরুটা সহজ হোক
                   </h2>
-                  <p className="mt-4 text-base leading-relaxed text-foreground/65 sm:text-lg">
+                  <p className="mt-4 text-lg leading-relaxed text-foreground/65 sm:text-xl">
                     অনুশীলন, পরীক্ষা ও অ্যাকাউন্ট নিয়ে সাধারণ প্রশ্নের উত্তর।
                   </p>
                 </div>
@@ -273,7 +273,7 @@ export default function HomePage() {
                 আপনার পরের অধ্যায় শুরু হোক আজই।
               </h2>
 
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-foreground/65 sm:text-lg">
+              <p className="mt-5 max-w-xl text-lg leading-relaxed text-foreground/65 sm:text-xl">
                 বিনামূল্যে অ্যাকাউন্ট তৈরি করে লাইভ পরীক্ষা, প্রশ্নব্যাংক ও স্পেসড রিভিশন
                 দিয়ে নিজের প্রস্তুতি যাচাই করুন।
               </p>
