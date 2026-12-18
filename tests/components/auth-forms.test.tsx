@@ -67,6 +67,7 @@ describe("React Hook Form Auth Components", () => {
     )
 
     render(<LoginForm />)
+    expect(screen.getAllByAltText("Vittimul MCQ").length).toBeGreaterThan(0)
 
     // Switch to Password tab and submit empty form to trigger Zod validation
     await user.click(screen.getByRole("tab", { name: /password/i }))

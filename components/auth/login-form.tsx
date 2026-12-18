@@ -18,6 +18,7 @@ import { sanitizeCallbackUrl } from "@/lib/security"
 import { getDefaultWorkspaceRoute } from "@/auth.config"
 import { useAuth } from "@/components/auth-provider"
 import type { SafeUser } from "@/types/auth"
+import { BrandLogo } from "@/components/brand-logo"
 import { Button } from "@/components/ui/button"
 import {
   AuthInput,
@@ -213,12 +214,7 @@ export function LoginForm() {
   return (
     <Card className="w-full gap-5 rounded-none border-0 bg-transparent p-0 shadow-none">
       <CardHeader className="flex flex-col items-center gap-2 p-0 text-center">
-        <p
-          className="mb-1 text-[30px] leading-none font-extrabold tracking-tight text-foreground"
-          aria-label="Vittimul"
-        >
-          Vitti<span className="text-primary">mul</span>
-        </p>
+        <BrandLogo size="lg" className="mb-1" />
         <CardTitle
           role="heading"
           aria-level={1}
