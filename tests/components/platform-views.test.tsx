@@ -137,6 +137,22 @@ describe("Platform Interactive UI Views", () => {
     renderWithQuery(<DashboardHubClient />)
 
     expect(
+      await screen.findByRole("heading", { name: "BCS Preparation" })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("heading", { name: "Today's Priority" })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: /review 3 questions/i })
+    ).toHaveAttribute("href", "/practice")
+    expect(
+      screen.getByRole("heading", { name: "Continue Learning" })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("heading", { name: "Learning Cycle" })
+    ).toBeInTheDocument()
+
+    expect(
       await screen.findByText("47th BCS Central Model Test")
     ).toBeInTheDocument()
     expect(screen.getByText("Bangladesh Bank AD Sprint")).toBeInTheDocument()
@@ -156,6 +172,34 @@ describe("Platform Interactive UI Views", () => {
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith("/exams/exam_fixit_1")
     })
+  })
+
+  it("shows a spaced-review action when there are no due reviews", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith("/api/v1/reviews")) {
+        return jsonRes({ dueCount: 0, cards: [] })
+      }
+      if (url.includes("/api/v1/exams")) {
+        return jsonRes({ exams: [] })
+      }
+      if (url.endsWith("/api/v1/attempts")) {
+        return jsonRes({ attempts: [] })
+      }
+      if (url.endsWith("/api/v1/curriculum")) {
+        return jsonRes({ topicMastery: [], confusionGroups: [] })
+      }
+      return jsonRes({})
+    })
+
+    renderWithQuery(<DashboardHubClient />)
+
+    expect(
+      await screen.findByText(/caught up on reviews/i)
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: /open spaced review/i })
+    ).toHaveAttribute("href", "/practice")
   })
 
   it("ExamRoomClient supports option selection, confidence toggle, submission, and graded result filtering", async () => {

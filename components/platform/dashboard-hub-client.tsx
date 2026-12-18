@@ -38,20 +38,19 @@ import {
 } from "@/components/ui/card"
 import {
   ArrowRight,
-  ArrowUpRight,
   Award,
   BookOpen,
+  CalendarCheck,
+  ClipboardCheck,
   Crosshair,
   Flame,
   GraduationCap,
   Layers,
   Search,
-  Radio,
   RotateCcw,
   Target,
   TrendingUp,
   Zap,
-  Database,
   Trophy,
   ChevronRight,
   Clock,
@@ -225,25 +224,27 @@ export function DashboardHubClient() {
   if (loading) {
     return (
       <div
-        className="flex flex-col gap-8"
+        className="flex flex-col gap-5 sm:gap-6"
         role="status"
         aria-label="Loading dashboard"
         aria-busy="true"
       >
         <span className="sr-only">Loading your learning workspace…</span>
+        <Skeleton className="h-16 w-72 rounded-2xl" />
+        <Skeleton className="h-24 rounded-2xl" />
         <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-44 rounded-3xl" />
+            <Skeleton key={i} className="h-24 rounded-2xl" />
           ))}
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 rounded-3xl sm:h-32" />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-44 rounded-2xl" />
           ))}
         </div>
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-          <Skeleton className="h-80 rounded-3xl" />
-          <Skeleton className="h-80 rounded-3xl" />
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <Skeleton className="h-80 rounded-2xl" />
+          <Skeleton className="h-80 rounded-2xl" />
         </div>
       </div>
     )
@@ -269,45 +270,10 @@ export function DashboardHubClient() {
     ...dailyOutput.map((d) => d.questionsSolved)
   )
   const topThree = summary.topLeaderboard ?? []
-  const liveCount =
-    summary.liveExamCount ??
-    exams.filter((e) => e.type === "LIVE_MODEL_TEST").length
-  const totalBankQuestions = summary.totalQuestions ?? 0
   const displayXp = summary.xp ?? 0
   const displayAccuracy =
     metrics.totalAttempts > 0 ? metrics.accuracy : (summary.accuracy ?? 0)
   const recentActivities = summary.recentActivities ?? []
-
-  const quickActions = [
-    {
-      href: "/exams",
-      label: "Live Exams",
-      meta: `${liveCount} Live`,
-      icon: Radio,
-      highlight: true,
-    },
-    {
-      href: "/quick-practice",
-      label: "Quick Practice",
-      meta: null,
-      icon: Zap,
-      highlight: false,
-    },
-    {
-      href: "/question-bank",
-      label: "Question Bank",
-      meta: `${totalBankQuestions.toLocaleString()} Questions`,
-      icon: Database,
-      highlight: false,
-    },
-    {
-      href: "/ai-tutor",
-      label: "AI Tutor",
-      meta: null,
-      icon: GraduationCap,
-      highlight: false,
-    },
-  ]
 
   const performanceMetrics = [
     {
@@ -337,51 +303,86 @@ export function DashboardHubClient() {
       icon: RotateCcw,
     },
   ]
+  const dashboardTitle = activeCategory
+    ? /\bpreparation\b/i.test(activeCategory.name)
+      ? activeCategory.name
+      : `${activeCategory.name} Preparation`
+    : "BCS Preparation"
+  const dashboardSubtitle =
+    activeCategory?.code.toUpperCase() === "BCS" || !activeCategory
+      ? "বাংলাদেশ সিভিল সার্ভিস পরীক্ষার প্রস্তুতি"
+      : (activeCategory.description || "আপনার পরীক্ষাভিত্তিক প্রস্তুতি")
 
   return (
     <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
-      <h1 className="sr-only">Dashboard</h1>
-      {activeCategory && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3.5">
-            <span
-              aria-hidden="true"
-              className="flex size-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-xs"
-              style={{
-                backgroundColor: normalizeHexColor(
-                  activeCategory.brandColor,
-                  DEFAULT_BRAND_COLOR
-                ),
-              }}
-            >
-              <CategoryBrandIcon
-                iconKey={activeCategory.brandIcon}
-                className="size-5"
-              />
-            </span>
-            <div className="min-w-0">
-              <h2 className="truncate text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                {activeCategory.name}
-              </h2>
-              {activeCategory.description && (
-                <p className="truncate text-sm text-muted-foreground">
-                  {activeCategory.description}
-                </p>
-              )}
-            </div>
-          </div>
+      <header className="flex min-w-0 items-center gap-4">
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
+          {activeCategory ? (
+            <CategoryBrandIcon
+              iconKey={activeCategory.brandIcon}
+              className="size-7"
+            />
+          ) : (
+            <GraduationCap className="size-7" aria-hidden="true" />
+          )}
+        </span>
+        <div className="min-w-0">
+          <h1 className="truncate text-2xl leading-tight font-bold tracking-tight text-foreground sm:text-3xl">
+            {dashboardTitle}
+          </h1>
+          <p className="mt-1 truncate text-sm text-muted-foreground sm:text-base">
+            {dashboardSubtitle}
+          </p>
+        </div>
+      </header>
+
+      <section
+        aria-label="Today's priority"
+        className="grid gap-4 rounded-2xl border border-primary/15 bg-linear-to-r from-accent/70 via-accent/40 to-card p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:px-5 sm:py-4"
+      >
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <CalendarCheck className="size-6" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold tracking-tight text-foreground sm:text-xl">
+            Today&apos;s Priority
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+            {dueCount > 0 ? (
+              <>
+                <span className="font-bold text-primary">
+                  {dueCount.toLocaleString()}
+                </span>{" "}
+                questions due for review. Review now to strengthen your
+                learning.
+              </>
+            ) : (
+              "You’re caught up on reviews. Keep your momentum with a quick practice."
+            )}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+          <Button asChild className="h-11 rounded-xl px-4 font-semibold">
+            <Link href="/practice">
+              {dueCount > 0
+                ? `Review ${dueCount.toLocaleString()} Questions`
+                : "Open Spaced Review"}
+              <ArrowRight data-icon="inline-end" />
+            </Link>
+          </Button>
           <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-9 gap-1.5 rounded-full px-3.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
-            onClick={() => setSelectedTrack("ALL")}
+            asChild
+            variant="link"
+            className="h-11 gap-1 px-1 font-semibold text-primary"
           >
-            <X className="size-3.5" aria-hidden="true" />
-            All Categories
+            <Link href="/quick-practice">
+              Quick Practice
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
           </Button>
         </div>
-      )}
+      </section>
+
       <section
         aria-label="Performance metrics"
         className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
@@ -390,7 +391,7 @@ export function DashboardHubClient() {
           <Link
             key={label}
             href={href}
-            className="group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.045] p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.1] hover:shadow-lg active:scale-[0.98] sm:p-5"
+            className="group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl border border-border/70 bg-linear-to-br from-card via-card to-primary/[0.045] p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.1] hover:shadow-lg active:scale-[0.98] sm:p-5"
           >
             <div className="relative flex items-center justify-between gap-2">
               <h2 className="truncate text-sm font-medium text-muted-foreground">
@@ -419,66 +420,101 @@ export function DashboardHubClient() {
       </section>
 
       <section
-        aria-label="Quick launch modules"
-        className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+        aria-label="Learning overview"
+        className="grid grid-cols-1 gap-4 lg:grid-cols-3"
       >
-        {quickActions.map(({ href, label, meta, icon: Icon, highlight }) => (
-          <Link
-            key={href}
-            href={href}
-            className={cn(
-              "group relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg active:scale-[0.98] sm:px-5 sm:py-4",
-              highlight
-                ? "bg-linear-to-br from-card via-card to-primary/[0.11] hover:to-primary/[0.17]"
-                : "bg-linear-to-br from-card via-card to-primary/[0.04] hover:to-primary/[0.09]"
-            )}
-          >
-            <div className="flex min-w-0 items-center gap-3.5">
-              <span
-                className={cn(
-                  "flex size-10 shrink-0 items-center justify-center rounded-xl transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110",
-                  highlight
-                    ? "bg-linear-to-br from-primary to-primary/80 text-primary-foreground shadow-xs"
-                    : "bg-secondary/85 text-foreground group-hover:bg-primary/14 group-hover:text-primary"
-                )}
+        <Card className="gap-4 border border-border/70 bg-card py-5 shadow-xs">
+          <CardHeader className="flex flex-row items-center gap-3 px-5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+              <BookOpen className="size-5" aria-hidden="true" />
+            </span>
+            <CardTitle className="text-base font-bold tracking-tight">
+              <h2>Continue Learning</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-1 flex-col items-start gap-4 px-5">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Pick a topic and continue your preparation from Study Materials.
+            </p>
+            <Button asChild variant="outline" className="mt-auto w-full">
+              <Link href="/study-materials">
+                Browse Study Materials
+                <ArrowRight data-icon="inline-end" />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="gap-4 border border-border/70 bg-card py-5 shadow-xs">
+          <CardHeader className="flex flex-row items-center gap-3 px-5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+              <Target className="size-5" aria-hidden="true" />
+            </span>
+            <CardTitle className="text-base font-bold tracking-tight">
+              <h2>Improve Accuracy</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-1 flex-col items-start gap-4 px-5">
+            <span className="inline-flex items-center rounded-full bg-accent px-3 py-1 text-sm font-bold text-accent-foreground">
+              {displayAccuracy}% accuracy
+            </span>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Practice more to spot weak topics and build confidence.
+            </p>
+            <Button asChild className="mt-auto w-full">
+              <Link href="/quick-practice">
+                Start Practice
+                <ArrowRight data-icon="inline-end" />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="gap-4 border border-primary/10 bg-accent/35 py-5 shadow-xs">
+          <CardHeader className="flex flex-row items-center gap-3 px-5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <RotateCcw className="size-5" aria-hidden="true" />
+            </span>
+            <CardTitle className="text-base font-bold tracking-tight">
+              <h2>Learning Cycle</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-1 items-center justify-between gap-2 px-5">
+            {[
+              { label: "Practice", icon: Zap },
+              { label: "Check mistakes", icon: ClipboardCheck },
+              { label: "Review again", icon: RotateCcw },
+            ].map(({ label, icon: Icon }, index, steps) => (
+              <div
+                key={label}
+                className="flex min-w-0 flex-1 items-center gap-1.5"
               >
-                <Icon
-                  className="size-4.5"
-                  strokeWidth={1.85}
-                  aria-hidden="true"
-                />
-              </span>
-              <div className="flex min-w-0 flex-col">
-                <h2 className="truncate text-[15px] font-semibold tracking-tight text-foreground">
-                  {label}
-                </h2>
-                {meta && (
-                  <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-                    {highlight && (
-                      <span
-                        aria-hidden="true"
-                        className="size-1.5 shrink-0 rounded-full bg-primary"
-                      />
-                    )}
-                    <span className="truncate">{meta}</span>
-                  </p>
+                <div className="flex min-w-0 flex-1 flex-col items-center gap-2 rounded-xl bg-card px-2 py-3 text-center">
+                  <Icon
+                    className="size-5 text-primary"
+                    aria-hidden="true"
+                  />
+                  <span className="text-xs leading-tight font-semibold text-foreground">
+                    {label}
+                  </span>
+                </div>
+                {index < steps.length - 1 && (
+                  <ArrowRight
+                    className="size-3.5 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
                 )}
               </div>
-            </div>
-            <ArrowUpRight
-              className="size-4 shrink-0 text-muted-foreground/60 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
-              strokeWidth={1.85}
-              aria-hidden="true"
-            />
-          </Link>
-        ))}
+            ))}
+          </CardContent>
+        </Card>
       </section>
 
       <section
-        className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]"
+        className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
         aria-label="Activity and rankings"
       >
-        <Card className="border-0 shadow-sm">
+        <Card className="border border-border/70 py-5 shadow-sm">
           <CardHeader>
             <CardTitle>
               <h2>Daily Output</h2>
@@ -558,7 +594,7 @@ export function DashboardHubClient() {
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-sm">
+        <Card className="border border-border/70 py-5 shadow-sm">
           <CardHeader>
             <CardTitle>
               <h2>Leaderboard</h2>
