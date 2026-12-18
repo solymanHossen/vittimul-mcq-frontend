@@ -66,16 +66,16 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             aria-level={1}
             className="text-3xl leading-tight font-extrabold tracking-tight text-foreground sm:text-4xl"
           >
-            Invalid Reset Link
+            লিংকটি আর কার্যকর নেই
           </CardTitle>
           <CardDescription className="text-base leading-relaxed">
-            No valid reset token was detected in your URL. Please request a new
-            password reset link.
+            এই পাসওয়ার্ড রিসেট লিংকটি মেয়াদোত্তীর্ণ বা ভুল। নতুন একটি লিংক
+            চেয়ে নিন।
           </CardDescription>
         </CardHeader>
         <CardFooter className="justify-start border-0 bg-transparent p-0">
           <Button asChild size="lg" className={AUTH_BUTTON_CLASS}>
-            <Link href="/forgot-password">Request New Link</Link>
+            <Link href="/forgot-password">নতুন লিংক চান</Link>
           </Button>
         </CardFooter>
       </Card>
@@ -104,7 +104,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
       <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
         <span className={AUTH_EYEBROW_CLASS}>
           <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>Security Update</span>
+          <span>নিরাপত্তা আপডেট</span>
         </span>
         <CardTitle
           role="heading"
@@ -112,16 +112,16 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           style={AUTH_TITLE_BASE_STYLE}
           className={AUTH_TITLE_CLASS}
         >
-          Set new{" "}
+          নতুন পাসওয়ার্ড{" "}
           <span
             style={AUTH_TITLE_ACCENT_STYLE}
             className={AUTH_TITLE_ACCENT_CLASS}
           >
-            password
+            তৈরি করুন
           </span>
         </CardTitle>
         <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
-          Enter your new password below.
+          একটি শক্তিশালী নতুন পাসওয়ার্ড দিন, যাতে আপনার অ্যাকাউন্ট সুরক্ষিত থাকে।
         </CardDescription>
       </CardHeader>
 
@@ -142,12 +142,12 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           <div className="grid grid-cols-1 gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="password" className="pl-1 text-sm font-bold">
-                New Password
+                নতুন পাসওয়ার্ড
               </Label>
               <AuthInput
                 id="password"
                 type={showPassword ? "text" : "password"}
-                placeholder="Min 8 chars"
+                placeholder="কমপক্ষে ৮ অক্ষর"
                 autoComplete="new-password"
                 icon={<Lock />}
                 endAdornment={
@@ -171,12 +171,12 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
                 htmlFor="confirmPassword"
                 className="pl-1 text-sm font-bold"
               >
-                Confirm New Password
+                নতুন পাসওয়ার্ড নিশ্চিত করুন
               </Label>
               <AuthInput
                 id="confirmPassword"
                 type={showPassword ? "text" : "password"}
-                placeholder="Confirm"
+                placeholder="আবার লিখুন"
                 autoComplete="new-password"
                 icon={<Lock />}
                 aria-invalid={Boolean(errors.confirmPassword)}
@@ -198,7 +198,9 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             className={AUTH_BUTTON_CLASS}
             disabled={isSubmitting}
           >
-            {isSubmitting ? "Updating Password..." : "Save & Set New Password"}
+            {isSubmitting
+              ? "পাসওয়ার্ড বদলানো হচ্ছে..."
+              : "নতুন পাসওয়ার্ড সংরক্ষণ করুন"}
           </Button>
 
           <Link
@@ -206,7 +208,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
-            Back to Sign In
+            লগ ইন পাতায় ফিরে যান
           </Link>
         </CardFooter>
       </form>

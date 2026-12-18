@@ -91,7 +91,7 @@ export function RegisterForm() {
       <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
         <span className={AUTH_EYEBROW_CLASS}>
           <GraduationCap className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>Get Started Free</span>
+          <span>শুরু করুন বিনামূল্যে</span>
         </span>
         <CardTitle
           role="heading"
@@ -99,16 +99,16 @@ export function RegisterForm() {
           style={AUTH_TITLE_BASE_STYLE}
           className={AUTH_TITLE_CLASS}
         >
-          Create your{" "}
+          প্রস্তুতি শুরু হোক{" "}
           <span
             style={AUTH_TITLE_ACCENT_STYLE}
             className={AUTH_TITLE_ACCENT_CLASS}
           >
-            account
+            আজই
           </span>
         </CardTitle>
         <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
-          Start with focused practice, live exams, and daily review.
+          বিষয়ভিত্তিক অনুশীলন, মডেল টেস্ট আর স্মার্ট রিভিশন—সব এক জায়গায়।
         </CardDescription>
       </CardHeader>
 
@@ -126,11 +126,11 @@ export function RegisterForm() {
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="name" className="pl-1 text-sm font-bold">
-              Full Name
+              পুরো নাম
             </Label>
             <AuthInput
               id="name"
-              placeholder="e.g. Solyman Hossen"
+              placeholder="আপনার পূর্ণ নাম"
               autoComplete="name"
               icon={<User />}
               aria-invalid={Boolean(errors.name)}
@@ -145,12 +145,12 @@ export function RegisterForm() {
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="email" className="pl-1 text-sm font-bold">
-              Email Address
+              ইমেইল ঠিকানা
             </Label>
             <AuthInput
               id="email"
               type="email"
-              placeholder="aspirant@example.com"
+              placeholder="name@example.com"
               autoComplete="email"
               icon={<Mail />}
               aria-invalid={Boolean(errors.email)}
@@ -166,12 +166,12 @@ export function RegisterForm() {
           <div className="grid grid-cols-1 gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="password" className="pl-1 text-sm font-bold">
-                Password
+                পাসওয়ার্ড
               </Label>
               <AuthInput
                 id="password"
                 type={showPassword ? "text" : "password"}
-                placeholder="Password"
+                placeholder="কমপক্ষে ৮ অক্ষর"
                 autoComplete="new-password"
                 icon={<Lock />}
                 endAdornment={
@@ -195,12 +195,12 @@ export function RegisterForm() {
                 htmlFor="confirmPassword"
                 className="pl-1 text-sm font-bold"
               >
-                Confirm Password
+                পাসওয়ার্ড নিশ্চিত করুন
               </Label>
               <AuthInput
                 id="confirmPassword"
                 type={showPassword ? "text" : "password"}
-                placeholder="Confirm"
+                placeholder="আবার লিখুন"
                 autoComplete="new-password"
                 icon={<Lock />}
                 aria-invalid={Boolean(errors.confirmPassword)}
@@ -222,17 +222,17 @@ export function RegisterForm() {
             className={AUTH_BUTTON_CLASS}
             disabled={isSubmitting}
           >
-            {isSubmitting ? "Creating Account..." : "Create Aspirant Account"}
+            {isSubmitting ? "অ্যাকাউন্ট তৈরি হচ্ছে..." : "অ্যাকাউন্ট তৈরি করুন"}
             {!isSubmitting && <ArrowRight data-icon="inline-end" />}
           </Button>
 
           <p className="text-center text-sm text-muted-foreground">
-            Already registered?{" "}
+            আগে থেকেই অ্যাকাউন্ট আছে?{" "}
             <Link
               href="/login"
               className="font-medium text-primary underline underline-offset-4"
             >
-              Sign in
+              লগ ইন করুন
             </Link>
           </p>
         </CardFooter>

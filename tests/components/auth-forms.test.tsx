@@ -180,24 +180,27 @@ describe("React Hook Form Auth Components", () => {
     expect(screen.queryByText(/1 uppercase letter/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/1 lowercase letter/i)).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText(/full name/i), "Solyman")
-    await user.type(screen.getByLabelText(/email address/i), "new@vittimul.com")
-    await user.type(screen.getByLabelText(/^password$/i), "StrongPass1")
-    await user.type(screen.getByLabelText(/confirm password/i), "Mismatch1")
+    await user.type(screen.getByLabelText(/পুরো নাম/), "Solyman")
+    await user.type(screen.getByLabelText(/ইমেইল ঠিকানা/), "new@vittimul.com")
+    await user.type(screen.getByLabelText(/^পাসওয়ার্ড$/), "StrongPass1")
+    await user.type(
+      screen.getByLabelText(/পাসওয়ার্ড নিশ্চিত করুন/),
+      "Mismatch1"
+    )
 
     await user.click(
-      screen.getByRole("button", { name: /create aspirant account/i })
+      screen.getByRole("button", { name: /অ্যাকাউন্ট তৈরি করুন/ })
     )
     expect(
       await screen.findByText(/passwords do not match/i)
     ).toBeInTheDocument()
 
     // Fix confirmPassword and submit
-    const confirmInput = screen.getByLabelText(/confirm password/i)
+    const confirmInput = screen.getByLabelText(/পাসওয়ার্ড নিশ্চিত করুন/)
     await user.clear(confirmInput)
     await user.type(confirmInput, "StrongPass1")
     await user.click(
-      screen.getByRole("button", { name: /create aspirant account/i })
+      screen.getByRole("button", { name: /অ্যাকাউন্ট তৈরি করুন/ })
     )
 
     await waitFor(() => {
@@ -226,19 +229,19 @@ describe("React Hook Form Auth Components", () => {
     render(<ForgotPasswordForm />)
 
     await user.type(
-      screen.getByLabelText(/registered email/i),
+      screen.getByLabelText(/নিবন্ধিত ইমেইল/),
       "student@vittimul.com"
     )
     await user.click(
-      screen.getByRole("button", { name: /send password reset link/i })
+      screen.getByRole("button", { name: /রিসেট লিংক পাঠান/ })
     )
 
-    expect(await screen.findByText(/reset link sent!/i)).toBeInTheDocument()
+    expect(await screen.findByText(/পাসওয়ার্ড বদলের লিংক পাঠানো হয়েছে/)).toBeInTheDocument()
   })
 
   it("ResetPasswordForm handles missing token and submits valid password reset", async () => {
     const { rerender } = render(<ResetPasswordForm token="" />)
-    expect(screen.getByText(/invalid reset link/i)).toBeInTheDocument()
+    expect(screen.getByText(/লিংকটি আর কার্যকর নেই/)).toBeInTheDocument()
 
     const user = userEvent.setup()
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
@@ -253,13 +256,13 @@ describe("React Hook Form Auth Components", () => {
     )
 
     rerender(<ResetPasswordForm token="valid-token-123" />)
-    await user.type(screen.getByLabelText(/^new password$/i), "UpdatedPass1")
+    await user.type(screen.getByLabelText(/নতুন পাসওয়ার্ড$/), "UpdatedPass1")
     await user.type(
-      screen.getByLabelText(/confirm new password/i),
+      screen.getByLabelText(/নতুন পাসওয়ার্ড নিশ্চিত করুন/),
       "UpdatedPass1"
     )
     await user.click(
-      screen.getByRole("button", { name: /save & set new password/i })
+      screen.getByRole("button", { name: /নতুন পাসওয়ার্ড সংরক্ষণ করুন/ })
     )
 
     await waitFor(() => {
@@ -283,18 +286,18 @@ describe("React Hook Form Auth Components", () => {
     render(<VerifyEmailForm />)
 
     await user.type(
-      screen.getByLabelText(/email address/i),
+      screen.getByLabelText(/ইমেইল ঠিকানা/),
       "student@vittimul.com"
     )
     await user.click(
-      screen.getByRole("button", { name: /resend verification code/i })
+      screen.getByRole("button", { name: /নতুন কোড পাঠান/ })
     )
 
-    expect(await screen.findByText(/fresh otp sent!/i)).toBeInTheDocument()
+    expect(await screen.findByText(/নতুন ৬ সংখ্যার যাচাইকরণ কোড/)).toBeInTheDocument()
     expect(screen.getByText("654321")).toBeInTheDocument()
   })
 
-  it("AuthShell keeps home navigation and route-specific guidance across account flows", () => {
+  it("AuthShell preserves login and shows unique imagery for other auth flows", () => {
     mockPathname = "/login"
     const { rerender } = render(
       <AuthShell>
@@ -307,11 +310,27 @@ describe("React Hook Form Auth Components", () => {
     expect(screen.queryByRole("link", { name: /^home$/i })).not.toBeInTheDocument()
     expect(screen.getByText("Form Slot")).toBeInTheDocument()
     expect(screen.getByAltText(/একজন শিক্ষার্থী/)).toBeInTheDocument()
-    for (const [path, guidance] of [
-      ["/register", "বড় সম্ভাবনা।"],
-      ["/forgot-password", "থেমে থাকবে না।"],
-      ["/reset-password/token", "থেমে থাকবে না।"],
-      ["/verify-email", "আপনার নিরাপত্তা।"],
+    for (const [path, guidance, imageAlt] of [
+      [
+        "/register",
+        "প্রস্তুতি হোক আত্মবিশ্বাসের।",
+        "লাইব্রেরিতে বই হাতে বসে আছেন একজন শিক্ষার্থী",
+      ],
+      [
+        "/forgot-password",
+        "প্রস্তুতি থেমে নয়।",
+        "লাইব্রেরিতে বসে ফোনে অ্যাকাউন্টের তথ্য দেখছেন একজন শিক্ষার্থী",
+      ],
+      [
+        "/reset-password/token",
+        "নিরাপদ থাকুন।",
+        "লাইব্রেরিতে বসে ফোনে অ্যাকাউন্টের তথ্য দেখছেন একজন শিক্ষার্থী",
+      ],
+      [
+        "/verify-email",
+        "যাচাই হলেই শুরু।",
+        "লাইব্রেরিতে খাতায় লিখে পড়ছেন একজন শিক্ষার্থী",
+      ],
     ]) {
       mockPathname = path!
       rerender(
@@ -320,10 +339,8 @@ describe("React Hook Form Auth Components", () => {
         </AuthShell>
       )
       expect(screen.getByText(guidance!)).toBeInTheDocument()
-      expect(screen.getByRole("link", { name: /^home$/i })).toHaveAttribute(
-        "href",
-        "/"
-      )
+      expect(screen.getByAltText(imageAlt!)).toBeInTheDocument()
+      expect(screen.queryByRole("link", { name: /^home$/i })).not.toBeInTheDocument()
     }
   })
 })

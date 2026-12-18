@@ -95,7 +95,7 @@ export function VerifyEmailForm() {
       if (error instanceof ApiError) {
         setServerError(error.message)
       } else {
-        setServerError("Verification failed. Please try again.")
+        setServerError("যাচাই করা যায়নি। আবার চেষ্টা করুন।")
       }
     }
   }
@@ -103,7 +103,7 @@ export function VerifyEmailForm() {
   const handleResend = async () => {
     const email = getValues("email").trim()
     if (!email) {
-      setServerError("Please enter your email address first.")
+      setServerError("আগে আপনার ইমেইল ঠিকানাটি লিখুন।")
       return
     }
 
@@ -111,13 +111,11 @@ export function VerifyEmailForm() {
     setInfoMessage("")
     setResending(true)
     try {
-      const { data, message } = await api.post<ResendResponse>(
+      const { data } = await api.post<ResendResponse>(
         "/auth/resend-verification",
         { email }
       )
-      setInfoMessage(
-        message ?? "A new 6-digit verification code has been sent."
-      )
+      setInfoMessage("নতুন ৬ সংখ্যার যাচাইকরণ কোডটি আপনার ইমেইলে পাঠানো হয়েছে।")
       if (data.devVerificationOtp) {
         setDevOtpHint(data.devVerificationOtp)
       }
@@ -125,7 +123,7 @@ export function VerifyEmailForm() {
       if (error instanceof ApiError) {
         setServerError(error.message)
       } else {
-        setServerError("Could not resend verification code.")
+        setServerError("নতুন কোড পাঠানো যায়নি। আবার চেষ্টা করুন।")
       }
     } finally {
       setResending(false)
@@ -137,7 +135,7 @@ export function VerifyEmailForm() {
       <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
         <span className={AUTH_EYEBROW_CLASS}>
           <MailCheck className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>Email Verification</span>
+          <span>ইমেইল যাচাই</span>
         </span>
         <CardTitle
           role="heading"
@@ -145,16 +143,16 @@ export function VerifyEmailForm() {
           style={AUTH_TITLE_BASE_STYLE}
           className={AUTH_TITLE_CLASS}
         >
-          Verify your{" "}
+          আপনার ইমেইল{" "}
           <span
             style={AUTH_TITLE_ACCENT_STYLE}
             className={AUTH_TITLE_ACCENT_CLASS}
           >
-            email
+            নিশ্চিত করুন
           </span>
         </CardTitle>
         <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
-          Enter the 6-digit verification code sent to your email.
+          আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন, তাহলেই অ্যাকাউন্ট তৈরি সম্পূর্ণ।
         </CardDescription>
       </CardHeader>
 
@@ -191,12 +189,12 @@ export function VerifyEmailForm() {
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="email" className="pl-1 text-sm font-bold">
-              Email Address
+              ইমেইল ঠিকানা
             </Label>
             <AuthInput
               id="email"
               type="email"
-              placeholder="aspirant@example.com"
+              placeholder="name@example.com"
               autoComplete="email"
               icon={<Mail />}
               aria-invalid={Boolean(errors.email)}
@@ -211,7 +209,7 @@ export function VerifyEmailForm() {
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="otp" className="pl-1 text-sm font-bold">
-              6-Digit Verification Code
+              ৬ সংখ্যার যাচাইকরণ কোড
             </Label>
             <div className="flex justify-center pt-1">
               <Controller
@@ -223,7 +221,7 @@ export function VerifyEmailForm() {
                     maxLength={6}
                     value={field.value}
                     onChange={field.onChange}
-                    aria-label="6-digit verification code"
+                    aria-label="৬ সংখ্যার যাচাইকরণ কোড"
                   >
                     <InputOTPGroup className="gap-1.5 sm:gap-2">
                       {[0, 1, 2, 3, 4, 5].map((index) => (
@@ -253,7 +251,7 @@ export function VerifyEmailForm() {
             className={AUTH_BUTTON_CLASS}
             disabled={isSubmitting}
           >
-            {isSubmitting ? "Verifying..." : "Verify Email Address"}
+            {isSubmitting ? "যাচাই হচ্ছে..." : "ইমেইল নিশ্চিত করুন"}
           </Button>
 
           <Button
@@ -266,7 +264,7 @@ export function VerifyEmailForm() {
             <RefreshCw
               className={`size-4 ${resending ? "animate-spin" : ""}`}
             />
-            {resending ? "Sending new code..." : "Resend verification code"}
+            {resending ? "নতুন কোড পাঠানো হচ্ছে..." : "নতুন কোড পাঠান"}
           </Button>
 
           <Link
@@ -274,7 +272,7 @@ export function VerifyEmailForm() {
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
-            Back to Sign In
+            লগ ইন পাতায় ফিরে যান
           </Link>
         </CardFooter>
       </form>

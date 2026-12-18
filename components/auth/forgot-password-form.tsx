@@ -58,13 +58,12 @@ export function ForgotPasswordForm() {
     setSuccessMessage("")
     setDevResetUrl("")
     try {
-      const { data, message } = await api.post<ForgotPasswordResponse>(
+      const { data } = await api.post<ForgotPasswordResponse>(
         "/auth/forgot-password",
         values
       )
       setSuccessMessage(
-        message ??
-          "If an account with that email exists, a password reset link has been sent."
+        "এই ইমেইলে অ্যাকাউন্ট থাকলে পাসওয়ার্ড বদলের লিংক পাঠানো হয়েছে।"
       )
       if (data.devResetUrl) {
         setDevResetUrl(data.devResetUrl)
@@ -83,7 +82,7 @@ export function ForgotPasswordForm() {
       <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
         <span className={AUTH_EYEBROW_CLASS}>
           <KeyRound className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>Account Recovery</span>
+          <span>অ্যাকাউন্ট পুনরুদ্ধার</span>
         </span>
         <CardTitle
           role="heading"
@@ -91,16 +90,16 @@ export function ForgotPasswordForm() {
           style={AUTH_TITLE_BASE_STYLE}
           className={AUTH_TITLE_CLASS}
         >
-          Reset your{" "}
+          অ্যাকাউন্টে{" "}
           <span
             style={AUTH_TITLE_ACCENT_STYLE}
             className={AUTH_TITLE_ACCENT_CLASS}
           >
-            password
+            ফিরে আসুন
           </span>
         </CardTitle>
         <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
-          Enter your registered email address to receive a recovery link.
+          নিবন্ধিত ইমেইল ঠিকানাটি লিখুন। আমরা সেখানে পাসওয়ার্ড বদলের লিংক পাঠাব।
         </CardDescription>
       </CardHeader>
 
@@ -127,7 +126,7 @@ export function ForgotPasswordForm() {
                       href={devResetUrl}
                       className="underline underline-offset-4"
                     >
-                      Open Password Reset Link
+                      পাসওয়ার্ড বদলের লিংক খুলুন
                     </Link>
                   </p>
                 )}
@@ -137,12 +136,12 @@ export function ForgotPasswordForm() {
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="email" className="pl-1 text-sm font-bold">
-              Registered Email
+              নিবন্ধিত ইমেইল
             </Label>
             <AuthInput
               id="email"
               type="email"
-              placeholder="aspirant@example.com"
+              placeholder="name@example.com"
               autoComplete="email"
               icon={<Mail />}
               aria-invalid={Boolean(errors.email)}
@@ -163,7 +162,7 @@ export function ForgotPasswordForm() {
             className={AUTH_BUTTON_CLASS}
             disabled={isSubmitting}
           >
-            {isSubmitting ? "Sending Link..." : "Send Password Reset Link"}
+            {isSubmitting ? "লিংক পাঠানো হচ্ছে..." : "রিসেট লিংক পাঠান"}
           </Button>
 
           <Link
@@ -171,7 +170,7 @@ export function ForgotPasswordForm() {
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
-            Back to Sign In
+            লগ ইন পাতায় ফিরে যান
           </Link>
         </CardFooter>
       </form>
