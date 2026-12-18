@@ -481,3 +481,21 @@
     outline-offset: 4px;
   }
 }
+
+/* Read category hues from the same saved brand tokens as the workspace. */
+.landing-category-card {
+  --primary: var(--category-light-primary, inherit);
+  --accent: var(--category-light-accent, inherit);
+  --ring: var(--category-light-primary, inherit);
+}
+.landing-category-card .text-primary {
+  color: var(--category-light-label, var(--foreground));
+}
+.dark .landing-category-card {
+  --primary: var(--category-dark-primary, inherit);
+  --accent: var(--category-dark-accent, inherit);
+  --ring: var(--category-dark-primary, inherit);
+}
+.dark .landing-category-card .text-primary {
+  color: var(--category-dark-label, var(--foreground));
+}
