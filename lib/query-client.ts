@@ -31,8 +31,13 @@ export function makeQueryClient() {
 
 export const queryKeys = {
   categories: ["categories"] as const,
-  workspaceSummary: (shell = false) =>
-    ["workspace-summary", shell ? "shell" : "full"] as const,
+  workspaceSummary: (shell = false, track?: string, days?: number) =>
+    [
+      "workspace-summary",
+      shell ? "shell" : "full",
+      ...(track ? [track] : []),
+      ...(days && days !== 7 ? [days] : []),
+    ] as const,
   exams: {
     all: ["exams"] as const,
     list: (params: {

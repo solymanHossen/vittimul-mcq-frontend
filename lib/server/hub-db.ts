@@ -4415,8 +4415,10 @@ export const hubDb = {
 
     async getSummary(
       currentUser: { id: string; name: string | null; email: string },
-      track?: string
+      track?: string,
+      days = 7
     ) {
+      const safeDays = days === 14 || days === 30 ? days : 7
       if (isMemoryTestMode()) {
         const platform = getPlatformState()
         const hub = getHubState()
@@ -4445,9 +4447,9 @@ export const hubDb = {
         }
       }
 
-      const sevenDaysAgo = new Date()
-      sevenDaysAgo.setUTCHours(0, 0, 0, 0)
-      sevenDaysAgo.setUTCDate(sevenDaysAgo.getUTCDate() - 6)
+      const startDay = new Date()
+      startDay.setUTCHours(0, 0, 0, 0)
+      startDay.setUTCDate(startDay.getUTCDate() - (safeDays - 1))
 
       const [
         lb,
@@ -4462,7 +4464,7 @@ export const hubDb = {
         this.getLeaderboardForSummary(currentUser, track),
         ensureStarterNotificationsPrisma(currentUser.id),
         prisma.dailyLearningActivity.findMany({
-          where: { userId: currentUser.id, day: { gte: sevenDaysAgo } },
+          where: { userId: currentUser.id, day: { gte: startDay } },
         }),
         prisma.exam.count({
           where: {
@@ -4496,7 +4498,7 @@ export const hubDb = {
       )
       const dailyOutput: DailyOutputPoint[] = []
       const now = new Date()
-      for (let offset = 6; offset >= 0; offset--) {
+      for (let offset = safeDays - 1; offset >= 0; offset--) {
         const d = new Date(now)
         d.setUTCHours(0, 0, 0, 0)
         d.setUTCDate(d.getUTCDate() - offset)
