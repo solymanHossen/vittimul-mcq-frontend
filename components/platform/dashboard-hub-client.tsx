@@ -443,7 +443,7 @@ export function DashboardHubClient() {
               href={href}
               className="dashboard-surface-interactive group flex min-w-0 items-center gap-3.5 border border-border px-4 py-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <span className="dashboard-tile flex size-11 shrink-0 items-center justify-center bg-accent text-primary transition-transform duration-200 group-hover:scale-105 sm:size-12">
+              <span className="dashboard-tile flex size-11 shrink-0 items-center justify-center bg-accent text-primary transition-colors duration-150 ease-out group-hover:bg-primary group-hover:text-primary-foreground sm:size-12">
                 <Icon
                   className="size-5 sm:size-6"
                   strokeWidth={2}
@@ -612,7 +612,7 @@ export function DashboardHubClient() {
                   className="dashboard-surface-interactive dashboard-tile group flex min-h-20 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 border border-border/60 px-2 py-2.5 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <Icon
-                    className="size-5 text-primary transition-transform duration-200 group-hover:scale-110"
+                    className="size-5 text-primary transition-colors duration-150 ease-out"
                     strokeWidth={2}
                     aria-hidden="true"
                   />

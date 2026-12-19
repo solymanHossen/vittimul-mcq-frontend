@@ -499,7 +499,7 @@ export function AnkiDeckStudy({
                     className={cn(
                       "group flex min-h-14 w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-[15px] transition-all sm:px-5 sm:text-base",
                       !session.revealed &&
-                        "cursor-pointer bg-secondary/55 hover:bg-secondary active:scale-[0.985]",
+                        "cursor-pointer bg-secondary/55 hover:bg-secondary",
                       showCorrect &&
                         "bg-success-subtle font-medium text-success shadow-2xs",
                       showWrong &&
@@ -539,7 +539,7 @@ export function AnkiDeckStudy({
                 type="button"
                 size="lg"
                 onClick={handleReveal}
-                className="h-12 w-full gap-2 rounded-full text-[15px] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md"
+                className="h-12 w-full gap-2 rounded-full text-[15px] shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-md"
               >
                 <Eye className="size-4.5" />
                 Show Answer
@@ -623,7 +623,7 @@ export function AnkiDeckStudy({
                             disabled={rateMutation.isPending}
                             onClick={() => handleRate(btn.rating)}
                             className={cn(
-                              "flex cursor-pointer flex-col items-center gap-1 rounded-2xl px-3 py-3.5 text-sm font-semibold shadow-2xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] disabled:opacity-60",
+                              "flex cursor-pointer flex-col items-center gap-1 rounded-2xl px-3 py-3.5 text-sm font-semibold shadow-2xs transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-md disabled:opacity-60",
                               btn.className,
                               isSuggested &&
                                 "ring-2 ring-current/35 ring-offset-2 ring-offset-card"

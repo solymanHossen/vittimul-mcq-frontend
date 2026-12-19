@@ -46,7 +46,7 @@ const BN_NAV_LABELS: Record<string, string> = {
 }
 
 const PRIMARY_PILL_CLASS =
-  "group rounded-full bg-primary font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0"
+  "group rounded-full bg-primary font-semibold text-primary-foreground shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-primary/92 hover:shadow-md"
 
 function subscribeScroll(callback: () => void) {
   window.addEventListener("scroll", callback, { passive: true })
@@ -195,7 +195,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                   <Link href="/register">
                     {isBn ? "শুরু করুন" : "Get Started"}
                     <ArrowRight
-                      className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
+                      className="size-4 transition-colors duration-150 ease-out"
                       data-icon="inline-end"
                     />
                   </Link>

@@ -463,12 +463,12 @@ export function PlansHubClient() {
           className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
         >
           {/* Active Plan Metric Card */}
-          <div className="group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.09] p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.15] hover:shadow-lg sm:p-5">
+          <div className="group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.09] p-4 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:to-primary/[0.15] hover:shadow-lg sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="truncate text-sm font-medium text-muted-foreground">
                 Active Plan
               </span>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary to-primary/80 text-primary-foreground shadow-xs transition-transform duration-300 group-hover:scale-110">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary to-primary/80 text-primary-foreground shadow-xs transition-colors duration-150 ease-out">
                 <Crown className="size-4" strokeWidth={1.85} aria-hidden="true" />
               </span>
             </div>
@@ -518,7 +518,7 @@ export function PlansHubClient() {
               <div
                 key={label}
                 className={cn(
-                  "group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg sm:p-5",
+                  "group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-lg sm:p-5",
                   nearCap
                     ? "bg-linear-to-br from-card via-card to-warning/[0.08] hover:to-warning/[0.14]"
                     : "bg-linear-to-br from-card via-card to-primary/[0.045] hover:to-primary/[0.1]"
@@ -530,7 +530,7 @@ export function PlansHubClient() {
                   </span>
                   <span
                     className={cn(
-                      "flex size-8 shrink-0 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110",
+                      "flex size-8 shrink-0 items-center justify-center rounded-xl transition-[background-color,border-color,color,box-shadow] duration-150 ease-out",
                       nearCap
                         ? "bg-warning-subtle text-warning"
                         : "bg-secondary/80 text-muted-foreground group-hover:bg-primary/14 group-hover:text-primary"
@@ -683,7 +683,7 @@ export function PlansHubClient() {
               <Card
                 key={plan.id}
                 className={cn(
-                  "flex flex-col justify-between border-0 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1.5 hover:shadow-xl",
+                  "flex flex-col justify-between border-0 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-xl",
                   plan.isPopular
                     ? "bg-linear-to-br from-card via-card to-primary/[0.08] ring-2 ring-primary/25"
                     : "bg-card"

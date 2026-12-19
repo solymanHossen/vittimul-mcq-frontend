@@ -169,7 +169,7 @@ export function StudyMaterialsClient() {
               variant="ghost"
               size="icon"
               aria-label="Back to subjects"
-              className="size-10 shrink-0 rounded-full bg-card shadow-sm transition-all hover:-translate-x-0.5 hover:bg-card hover:shadow-md"
+              className="size-10 shrink-0 rounded-full bg-card shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-card hover:shadow-md"
               onClick={() => setSelectedSubjectId(null)}
             >
               <ArrowLeft className="size-4.5" strokeWidth={1.9} />
@@ -199,12 +199,12 @@ export function StudyMaterialsClient() {
             return (
               <div
                 key={topic.id}
-                className="group flex min-w-0 flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.04] p-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.09] hover:shadow-lg sm:p-7"
+                className="group flex min-w-0 flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.04] p-6 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:to-primary/[0.09] hover:shadow-lg sm:p-7"
               >
                 <div className="flex flex-col gap-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3.5">
-                      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-base font-semibold text-primary tabular-nums transition-transform duration-300 group-hover:scale-105">
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-base font-semibold text-primary tabular-nums transition-colors duration-150 ease-out">
                         {String(topic.order || idx + 1).padStart(2, "0")}
                       </span>
                       <h2 className="text-xl leading-snug font-semibold tracking-tight text-foreground sm:text-[22px]">
@@ -309,7 +309,7 @@ export function StudyMaterialsClient() {
               {data.confusionGroups.map((cg) => (
                 <div
                   key={cg.id}
-                  className="rounded-2xl bg-secondary/45 p-5 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:bg-secondary/65 hover:shadow-sm"
+                  className="rounded-2xl bg-secondary/45 p-5 transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-secondary/65 hover:shadow-sm"
                 >
                   <p className="text-lg leading-snug font-semibold text-foreground sm:text-[19px]">
                     {cg.title}
@@ -387,11 +387,11 @@ export function StudyMaterialsClient() {
               key={subject.id}
               type="button"
               onClick={() => setSelectedSubjectId(subject.id)}
-              className="group flex flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 text-left shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.1] hover:shadow-lg active:scale-[0.98]"
+              className="group flex flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 text-left shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:to-primary/[0.1] hover:shadow-lg"
             >
               <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:bg-primary group-hover:text-primary-foreground">
+                  <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary transition-[background-color,border-color,color,box-shadow] duration-150 ease-out group-hover:bg-primary group-hover:text-primary-foreground">
                     <BookOpen className="size-5.5" strokeWidth={1.85} />
                   </span>
                   {subject.videoCount > 0 && (
@@ -432,7 +432,7 @@ export function StudyMaterialsClient() {
                     {subject.avgMastery}%
                   </span>
                   <ArrowRight
-                    className="size-4.5 text-muted-foreground/70 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-1 group-hover:text-primary"
+                    className="size-4.5 text-muted-foreground/70 transition-colors duration-150 ease-out group-hover:text-primary"
                     strokeWidth={1.9}
                     aria-hidden="true"
                   />

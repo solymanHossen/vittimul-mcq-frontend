@@ -219,7 +219,7 @@ export function LandingQuestionBank() {
         >
           <span>পুরো প্রশ্নব্যাংক দেখুন</span>
           <ArrowRight
-            className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+            className="size-4 transition-colors duration-150 ease-out"
             aria-hidden="true"
           />
         </Link>
@@ -279,7 +279,7 @@ export function LandingQuestionBank() {
                   </span>
                 </span>
                 <ChevronRight
-                  className="size-4 shrink-0 text-muted-foreground/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary"
+                  className="size-4 shrink-0 text-muted-foreground/70 transition-colors duration-150 ease-out group-hover:text-primary"
                   aria-hidden="true"
                 />
               </Link>

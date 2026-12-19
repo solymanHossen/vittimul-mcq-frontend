@@ -217,7 +217,7 @@ export function DeckFormDialog({
                     aria-label={preset.name}
                     onClick={() => setAccentColor(preset.hex)}
                     className={cn(
-                      "flex size-8 cursor-pointer items-center justify-center rounded-full text-white transition-transform hover:scale-110",
+                      "flex size-8 cursor-pointer items-center justify-center rounded-full text-white transition-[border-color,box-shadow] duration-150 ease-out hover:ring-2 hover:ring-ring/50",
                       selected && "ring-2 ring-foreground/40 ring-offset-2"
                     )}
                     style={{ backgroundColor: preset.hex }}

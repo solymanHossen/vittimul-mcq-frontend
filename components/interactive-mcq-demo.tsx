@@ -135,11 +135,11 @@ export function InteractiveMcqDemo() {
           </button>
           <Link
             href="/register"
-            className="group inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-primary px-7 text-[14.5px] font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0"
+            className="group inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-primary px-7 text-[14.5px] font-semibold text-primary-foreground shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-primary/92 hover:shadow-md"
           >
             <span>শেখা শুরু করুন</span>
             <ArrowRight
-              className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
+              className="size-4 transition-colors duration-150 ease-out"
               aria-hidden="true"
             />
           </Link>
@@ -349,7 +349,7 @@ export function InteractiveMcqDemo() {
           >
             <span>উত্তর যাচাই করুন</span>
             <ArrowRight
-              className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
+              className="size-4 transition-colors duration-150 ease-out"
               aria-hidden="true"
             />
           </button>
@@ -365,7 +365,7 @@ export function InteractiveMcqDemo() {
                 : "পরের প্রশ্ন"}
             </span>
             <ArrowRight
-              className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
+              className="size-4 transition-colors duration-150 ease-out"
               aria-hidden="true"
             />
           </button>

@@ -209,7 +209,7 @@ export default function HomePage() {
                 >
                   <span>সব পরীক্ষা</span>
                   <ArrowRight
-                    className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                    className="size-4 transition-colors duration-150 ease-out"
                     aria-hidden="true"
                   />
                 </Link>
@@ -249,7 +249,7 @@ export default function HomePage() {
                     </span>
                   </span>
                   <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                    className="size-4 shrink-0 text-muted-foreground transition-colors duration-150 ease-out group-hover:text-primary"
                     aria-hidden="true"
                   />
                 </Link>
@@ -315,11 +315,11 @@ export default function HomePage() {
               <div className="mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
                 <Link
                   href="/register"
-                  className="group inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-primary px-7 text-base font-bold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md active:translate-y-0 sm:w-auto"
+                  className="group inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-primary px-7 text-base font-bold text-primary-foreground shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-primary/90 hover:shadow-md sm:w-auto"
                 >
                   <span>ফ্রি অ্যাকাউন্ট তৈরি করুন</span>
                   <ArrowRight
-                    className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
+                    className="size-4 transition-colors duration-150 ease-out"
                     aria-hidden="true"
                   />
                 </Link>

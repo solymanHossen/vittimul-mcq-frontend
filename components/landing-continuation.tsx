@@ -229,7 +229,7 @@ export function LandingProgress() {
             <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span className="min-w-0 flex-1">{title}</span>
             <ChevronRight
-              className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+              className="size-3.5 shrink-0 transition-colors duration-150 ease-out"
               aria-hidden="true"
             />
           </Link>

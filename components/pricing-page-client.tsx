@@ -154,7 +154,7 @@ export function PricingPageClient() {
                 <Card
                   key={plan.id}
                   className={cn(
-                    "flex flex-col justify-between border-0 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1.5 hover:shadow-xl",
+                    "flex flex-col justify-between border-0 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-xl",
                     plan.isPopular
                       ? "bg-linear-to-br from-card via-card to-primary/[0.08] ring-2 ring-primary/25"
                       : "bg-card"

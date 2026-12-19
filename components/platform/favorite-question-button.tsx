@@ -30,7 +30,7 @@ export function FavoriteQuestionButton({
         onToggle()
       }}
       className={cn(
-        "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-medium transition-all duration-200 active:scale-95 disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-medium transition-[background-color,border-color,color,box-shadow] duration-150 ease-out disabled:pointer-events-none disabled:opacity-50",
         showLabel ? "h-8 px-3" : "size-8",
         saved
           ? "bg-warning-subtle text-warning shadow-2xs hover:bg-warning-subtle/90"

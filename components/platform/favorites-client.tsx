@@ -155,7 +155,7 @@ export function FavoritesClient() {
           )}
           <Button
             asChild
-            className="h-10 rounded-full px-5 text-sm font-medium shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
+            className="h-10 rounded-full px-5 text-sm font-medium shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-md"
           >
             <Link href="/practice?mode=FAVORITES">
               Study in Anki

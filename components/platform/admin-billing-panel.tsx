@@ -578,7 +578,7 @@ export function AdminBillingPanel() {
             <div
               key={label}
               className={cn(
-                "group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg sm:p-5",
+                "group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-lg sm:p-5",
                 tone === "warning"
                   ? "bg-linear-to-br from-card via-card to-warning/[0.08] hover:to-warning/[0.15]"
                   : tone === "success"
@@ -592,7 +592,7 @@ export function AdminBillingPanel() {
                 </span>
                 <span
                   className={cn(
-                    "flex size-8 shrink-0 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110",
+                    "flex size-8 shrink-0 items-center justify-center rounded-xl transition-[background-color,border-color,color,box-shadow] duration-150 ease-out",
                     tone === "warning"
                       ? "bg-warning-subtle text-warning"
                       : tone === "success"
@@ -885,7 +885,7 @@ export function AdminBillingPanel() {
               <Card
                 key={plan.id}
                 className={cn(
-                  "flex flex-col justify-between border-0 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg",
+                  "flex flex-col justify-between border-0 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-lg",
                   plan.isPopular &&
                     "bg-linear-to-br from-card via-card to-primary/[0.07]"
                 )}

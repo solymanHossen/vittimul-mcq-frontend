@@ -298,7 +298,7 @@ export function AnkiDeckWorkspace({
               setStudyAll(readyCount === 0)
               setStudying(true)
             }}
-            className="h-11 rounded-full px-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md"
+            className="h-11 rounded-full px-6 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-md"
           >
             <Play className="size-4 fill-current" />
             {readyCount > 0 ? `Study Now (${readyCount})` : "Practice All"}
@@ -384,7 +384,7 @@ export function AnkiDeckWorkspace({
               <button
                 type="button"
                 onClick={() => setImportOpen(true)}
-                className="group flex cursor-pointer flex-col items-start gap-3 rounded-2xl bg-linear-to-br from-secondary/55 to-primary/[0.08] p-5 text-left transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.985]"
+                className="group flex cursor-pointer flex-col items-start gap-3 rounded-2xl bg-linear-to-br from-secondary/55 to-primary/[0.08] p-5 text-left transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-md"
               >
                 <span className="flex size-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-xs">
                   <Download className="size-5" />
@@ -400,14 +400,14 @@ export function AnkiDeckWorkspace({
                 </div>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
                   Choose questions
-                  <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                  <ArrowRight className="size-3.5 transition-colors duration-150 ease-out" />
                 </span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setAddCardOpen(true)}
-                className="group flex cursor-pointer flex-col items-start gap-3 rounded-2xl bg-secondary/55 p-5 text-left transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:bg-secondary/80 hover:shadow-md active:scale-[0.985]"
+                className="group flex cursor-pointer flex-col items-start gap-3 rounded-2xl bg-secondary/55 p-5 text-left transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-secondary/80 hover:shadow-md"
               >
                 <span className="flex size-11 items-center justify-center rounded-2xl bg-card text-foreground shadow-xs">
                   <Plus className="size-5" />
@@ -423,7 +423,7 @@ export function AnkiDeckWorkspace({
                 </div>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-foreground">
                   Write manually
-                  <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                  <ArrowRight className="size-3.5 transition-colors duration-150 ease-out" />
                 </span>
               </button>
             </div>

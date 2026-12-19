@@ -75,7 +75,7 @@ function BackToHomeLink() {
     >
       <ArrowLeft
         aria-hidden="true"
-        className="size-4 shrink-0 transition-transform duration-200 group-hover:-translate-x-0.5"
+        className="size-4 shrink-0 transition-colors duration-150 ease-out"
       />
       <span className="sm:hidden">Home</span>
       <span className="hidden sm:inline">Back to Home</span>

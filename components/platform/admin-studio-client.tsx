@@ -2440,7 +2440,7 @@ export function AdminStudioClient({
                         aria-label={`Select ${preset.name}`}
                         onClick={() => setCatBrandColor(preset.hex)}
                         className={cn(
-                          "flex size-7 items-center justify-center rounded-full border-2 transition-transform hover:scale-110",
+                          "flex size-7 items-center justify-center rounded-full border-2 transition-[border-color,box-shadow] duration-150 ease-out hover:ring-2 hover:ring-ring/50",
                           selected
                             ? "scale-110 border-foreground shadow-sm"
                             : "border-transparent"

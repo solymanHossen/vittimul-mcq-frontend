@@ -299,7 +299,7 @@ export function QuestionBankClient({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-10 shrink-0 rounded-full bg-card shadow-sm transition-all hover:-translate-x-0.5 hover:bg-card hover:shadow-md"
+              className="size-10 shrink-0 rounded-full bg-card shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-card hover:shadow-md"
               aria-label="Back to folder"
               onClick={closePaperStudy}
             >
@@ -476,7 +476,7 @@ export function QuestionBankClient({
               asChild
               variant="ghost"
               size="icon"
-              className="size-10 shrink-0 rounded-full bg-card shadow-sm transition-all hover:-translate-x-0.5 hover:bg-card hover:shadow-md"
+              className="size-10 shrink-0 rounded-full bg-card shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-card hover:shadow-md"
               aria-label="Go back"
             >
               <Link href={backHref}>
@@ -522,10 +522,10 @@ export function QuestionBankClient({
                 <Link
                   key={child.id}
                   href={`/question-bank/${child.id}`}
-                  className="group flex min-w-0 flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.1] hover:shadow-lg active:scale-[0.98]"
+                  className="group flex min-w-0 flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:to-primary/[0.1] hover:shadow-lg"
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary transition-all duration-300 group-hover:scale-110 group-hover:bg-primary group-hover:text-primary-foreground">
+                    <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary transition-[background-color,border-color,color,box-shadow] duration-150 ease-out group-hover:bg-primary group-hover:text-primary-foreground">
                       <FolderOpen className="size-5.5" strokeWidth={1.85} />
                     </span>
                     <span className="rounded-full bg-secondary/80 px-3 py-1 font-mono text-xs font-semibold text-muted-foreground">
@@ -543,7 +543,7 @@ export function QuestionBankClient({
                         {child.paperCount === 1 ? "set" : "sets"}
                       </span>
                       <ArrowRight
-                        className="size-4.5 text-muted-foreground/70 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-primary"
+                        className="size-4.5 text-muted-foreground/70 transition-colors duration-150 ease-out group-hover:text-primary"
                         strokeWidth={1.9}
                       />
                     </div>
@@ -567,11 +567,11 @@ export function QuestionBankClient({
                 return (
                   <div
                     key={paper.id}
-                    className="group flex min-w-0 flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.1] hover:shadow-lg"
+                    className="group flex min-w-0 flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:to-primary/[0.1] hover:shadow-lg"
                   >
                     <div className="flex flex-col gap-3.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/12 text-primary transition-transform duration-300 group-hover:scale-105">
+                        <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/12 text-primary transition-colors duration-150 ease-out">
                           <FileText className="size-5" strokeWidth={1.85} />
                         </span>
                         <span className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground tabular-nums">
@@ -717,7 +717,7 @@ export function QuestionBankClient({
             aria-pressed={selectedCategory === "ALL"}
             onClick={() => setSelectedCategory("ALL")}
             className={cn(
-              "h-10 rounded-full px-5 text-sm font-medium shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm",
+              "h-10 rounded-full px-5 text-sm font-medium shadow-xs transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-sm",
               selectedCategory === "ALL"
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : "bg-card text-foreground"
@@ -739,7 +739,7 @@ export function QuestionBankClient({
                 aria-pressed={isSelected}
                 onClick={() => setSelectedCategory(cat.code)}
                 className={cn(
-                  "inline-flex h-10 items-center gap-2 rounded-full pr-4.5 pl-2.5 text-sm font-medium shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm",
+                  "inline-flex h-10 items-center gap-2 rounded-full pr-4.5 pl-2.5 text-sm font-medium shadow-xs transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-sm",
                   isSelected
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "bg-card text-foreground"
@@ -805,12 +805,12 @@ export function QuestionBankClient({
               <Link
                 key={folder.id}
                 href={`/question-bank/${folder.id}`}
-                className="group flex min-w-0 flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 text-left shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.1] hover:shadow-lg active:scale-[0.98]"
+                className="group flex min-w-0 flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 text-left shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:to-primary/[0.1] hover:shadow-lg"
               >
                 <div className="flex flex-col gap-4">
                   <div className="flex items-center justify-between gap-3">
                     <span
-                      className="flex size-11 shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110"
+                      className="flex size-11 shrink-0 items-center justify-center rounded-2xl transition-colors duration-150 ease-out"
                       style={{
                         backgroundColor: `${swatch}18`,
                         color: swatch,
@@ -854,7 +854,7 @@ export function QuestionBankClient({
                     {folder.paperCount === 1 ? "set" : "sets"}
                   </span>
                   <ArrowRight
-                    className="size-4.5 text-muted-foreground/70 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-1 group-hover:text-primary"
+                    className="size-4.5 text-muted-foreground/70 transition-colors duration-150 ease-out group-hover:text-primary"
                     strokeWidth={1.9}
                     aria-hidden="true"
                   />

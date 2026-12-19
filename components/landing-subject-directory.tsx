@@ -194,7 +194,7 @@ export function LandingSubjectDirectory() {
         >
           <span>সব বিষয় দেখুন</span>
           <ArrowRight
-            className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+            className="size-4 transition-colors duration-150 ease-out"
             aria-hidden="true"
           />
         </Link>

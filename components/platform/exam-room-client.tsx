@@ -753,7 +753,7 @@ export function ExamRoomClient({
                           selectOptionForQuestion(idx, opt.optionKey)
                         }}
                         aria-pressed={selected}
-                        className={`flex min-h-13 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-[15px] transition-all duration-150 active:scale-[0.98] sm:text-base ${
+                        className={`flex min-h-13 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-[15px] transition-[background-color,border-color,color,box-shadow] duration-150 ease-out sm:text-base ${
                           selected
                             ? "bg-primary/12 font-semibold text-foreground ring-2 ring-primary"
                             : "bg-secondary/55 font-normal text-foreground hover:bg-secondary"

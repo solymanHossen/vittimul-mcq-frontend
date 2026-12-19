@@ -212,7 +212,7 @@ export function ExamsCatalogClient({
             return (
               <div
                 key={exam.id}
-                className="group flex min-w-0 flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.1] hover:shadow-lg"
+                className="group flex min-w-0 flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:to-primary/[0.1] hover:shadow-lg"
               >
                 <div className="flex flex-col gap-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -295,7 +295,7 @@ export function ExamsCatalogClient({
                   ) : (
                     <Button
                       asChild
-                      className="h-11 w-full rounded-full text-[15px] font-medium shadow-xs transition-transform duration-200 group-hover:scale-[1.01]"
+                      className="h-11 w-full rounded-full text-[15px] font-medium shadow-xs transition-colors duration-150 ease-out"
                     >
                       <Link href={`/exams/${exam.id}`}>
                         Start Exam

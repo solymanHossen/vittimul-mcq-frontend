@@ -67,7 +67,7 @@ export function AddToDeckButton({
           title={inAnyDeck ? "Saved in Anki deck" : "Add to Anki deck"}
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-medium transition-all duration-200 active:scale-95",
+            "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-medium transition-[background-color,border-color,color,box-shadow] duration-150 ease-out",
             showLabel || inAnyDeck ? "h-8 px-2.5" : "size-8",
             inAnyDeck
               ? "bg-primary/12 text-primary hover:bg-primary/18"

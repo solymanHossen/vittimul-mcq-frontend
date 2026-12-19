@@ -84,7 +84,7 @@ export function HeroGoalExplorer() {
             <TabsTrigger
               key={value}
               value={value}
-              className="min-h-10 min-w-0 gap-1.5 rounded-full px-2 text-xs font-medium text-muted-foreground transition-all duration-200 hover:text-foreground data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-primary data-[state=active]:shadow-[0_2px_10px_rgba(11,87,208,0.14)] sm:text-[13.5px]"
+              className="min-h-10 min-w-0 gap-1.5 rounded-full px-2 text-xs font-medium text-muted-foreground transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:text-foreground data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-primary data-[state=active]:shadow-[0_2px_10px_rgba(11,87,208,0.14)] sm:text-[13.5px]"
             >
               <Icon
                 className="hidden size-3.5 shrink-0 min-[420px]:block"
@@ -108,12 +108,12 @@ export function HeroGoalExplorer() {
               <Button
                 asChild
                 size="lg"
-                className="group/btn h-12 rounded-full border-0 bg-linear-to-r from-[#0b57d0] via-[#1a73e8] to-[#3b82f6] px-7 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(11,87,208,0.3)] transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(11,87,208,0.42)] active:scale-[0.98] dark:from-primary dark:via-[#8ab4f8] dark:to-[#c2d8fc] dark:text-[#062e6f]"
+                className="group/btn h-12 rounded-full border-0 bg-linear-to-r from-[#0b57d0] via-[#1a73e8] to-[#3b82f6] px-7 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(11,87,208,0.3)] transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-[0_12px_30px_rgba(11,87,208,0.42)] dark:from-primary dark:via-[#8ab4f8] dark:to-[#c2d8fc] dark:text-[#062e6f]"
               >
                 <Link href={href}>
                   {action}
                   <ArrowRight
-                    className="size-4 transition-transform duration-200 group-hover/btn:translate-x-0.5"
+                    className="size-4 transition-colors duration-150 ease-out"
                     data-icon="inline-end"
                   />
                 </Link>
@@ -122,7 +122,7 @@ export function HeroGoalExplorer() {
                 asChild
                 variant="ghost"
                 size="lg"
-                className="h-12 rounded-full bg-secondary/80 px-5.5 text-sm font-medium text-foreground transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:bg-primary/[0.1] hover:text-primary active:scale-[0.98]"
+                className="h-12 rounded-full bg-secondary/80 px-5.5 text-sm font-medium text-foreground transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-primary/[0.1] hover:text-primary"
               >
                 <Link href="#live-demo">
                   <CirclePlay className="size-4" data-icon="inline-start" />

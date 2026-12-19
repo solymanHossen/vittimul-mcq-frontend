@@ -737,7 +737,7 @@ export function FsrsDeckClient({
                 setEditingDeck(null)
                 setDeckDialogOpen(true)
               }}
-              className="h-10 rounded-full px-4.5 text-sm font-medium shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md"
+              className="h-10 rounded-full px-4.5 text-sm font-medium shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-md"
             >
               <Plus className="size-4" />
               New Deck
@@ -867,7 +867,7 @@ export function FsrsDeckClient({
                 setMode(counts.due > 0 ? "DUE" : "TODAY")
                 setView("review")
               }}
-              className="h-12 shrink-0 rounded-full px-6 text-[15px] shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]"
+              className="h-12 shrink-0 rounded-full px-6 text-[15px] shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-md"
             >
               {counts.due > 0 ? "Start Today's Review" : "Practice New Cards"}
               <ArrowRight className="size-4" />
@@ -928,12 +928,12 @@ export function FsrsDeckClient({
                     setMode(tile.mode)
                     setView("review")
                   }}
-                  className="group flex cursor-pointer flex-col justify-between gap-4 rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.03] p-4 text-left shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg active:scale-[0.98] sm:p-5"
+                  className="group flex cursor-pointer flex-col justify-between gap-4 rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.03] p-4 text-left shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-lg sm:p-5"
                 >
                   <div className="flex w-full items-center justify-between gap-2">
                     <span
                       className={cn(
-                        "flex size-10 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105",
+                        "flex size-10 items-center justify-center rounded-xl transition-colors duration-150 ease-out",
                         tile.iconClass
                       )}
                     >
@@ -1065,12 +1065,12 @@ export function FsrsDeckClient({
                           openDeck(deck.id, false, false)
                         }
                       }}
-                      className="group flex cursor-pointer flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.04] p-6 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg"
+                      className="group flex cursor-pointer flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.04] p-6 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-lg"
                     >
                       <div className="flex flex-col gap-3.5">
                         <div className="flex items-start justify-between gap-2">
                           <span
-                            className="flex size-11 items-center justify-center rounded-2xl text-white shadow-xs transition-transform duration-300 group-hover:scale-105"
+                            className="flex size-11 items-center justify-center rounded-2xl text-white shadow-xs transition-colors duration-150 ease-out"
                             style={{ backgroundColor: color }}
                           >
                             <CategoryBrandIcon
@@ -1264,7 +1264,7 @@ export function FsrsDeckClient({
                       setMode(tab.value)
                     }}
                     className={cn(
-                      "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all duration-200",
+                      "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-[background-color,border-color,color,box-shadow] duration-150 ease-out",
                       active
                         ? "bg-primary text-primary-foreground shadow-xs"
                         : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
@@ -1496,7 +1496,7 @@ export function FsrsDeckClient({
                 <article
                   key={`${current.question.id}-${session.reviewed}`}
                   className={cn(
-                    "flex flex-col gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-5 shadow-sm transition-all duration-200 sm:p-8",
+                    "flex flex-col gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-5 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out sm:p-8",
                     switching && "opacity-60"
                   )}
                 >
@@ -1559,9 +1559,9 @@ export function FsrsDeckClient({
                           aria-pressed={isSelected}
                           onClick={() => handleSelectOption(opt.optionKey)}
                           className={cn(
-                            "group flex min-h-14 w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-[15px] transition-all duration-200 sm:px-5 sm:text-base",
+                            "group flex min-h-14 w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-[15px] transition-[background-color,border-color,color,box-shadow] duration-150 ease-out sm:px-5 sm:text-base",
                             !session.revealed &&
-                              "cursor-pointer bg-secondary/55 font-normal text-foreground hover:bg-secondary active:scale-[0.985]",
+                              "cursor-pointer bg-secondary/55 font-normal text-foreground hover:bg-secondary",
                             showCorrect &&
                               "bg-success-subtle font-medium text-success shadow-xs",
                             showWrong &&
@@ -1608,7 +1608,7 @@ export function FsrsDeckClient({
                         size="lg"
                         onClick={handleReveal}
                         aria-label="Reveal Answer & Explanation"
-                        className="h-12 w-full gap-2.5 rounded-full bg-primary text-[15px] font-medium text-primary-foreground shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md"
+                        className="h-12 w-full gap-2.5 rounded-full bg-primary text-[15px] font-medium text-primary-foreground shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-md"
                       >
                         <Eye className="size-4.5" />
                         <span>Reveal Answer</span>
@@ -1685,7 +1685,7 @@ export function FsrsDeckClient({
                                 aria-label={`[${btn.rating}] ${btn.label} (${interval})`}
                                 onClick={() => rateCard(btn.rating)}
                                 className={cn(
-                                  "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-3 py-3.5 text-sm font-semibold shadow-xs transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] disabled:opacity-60",
+                                  "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-3 py-3.5 text-sm font-semibold shadow-xs transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-md disabled:opacity-60",
                                   btn.className,
                                   isSuggested &&
                                     "ring-2 ring-current/35 ring-offset-2 ring-offset-card"
