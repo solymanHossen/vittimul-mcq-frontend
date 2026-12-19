@@ -186,7 +186,7 @@ function WorkspaceSidebar({
               asChild
               size="lg"
               tooltip={isAdminPage ? "Vittimul Admin" : "Vittimul MCQ"}
-              className="h-[72px] rounded-xl px-2 group-data-[collapsible=icon]:h-11 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-secondary/70"
+              className="h-[72px] rounded-xl px-2 group-data-[collapsible=icon]:h-11 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-sidebar-hover"
             >
               <Link
                 href={isAdminPage ? "/admin" : "/dashboard"}
@@ -237,7 +237,7 @@ function WorkspaceSidebar({
                         asChild
                         isActive={active}
                         tooltip={item.label}
-                        className="h-11 gap-3 rounded-xl px-3 text-base font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground data-[active=true]:bg-accent data-[active=true]:font-bold data-[active=true]:text-accent-foreground [&>svg]:size-5"
+                        className="h-11 gap-3 rounded-xl px-3 text-base font-semibold text-muted-foreground transition-colors hover:bg-sidebar-hover hover:text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-bold data-[active=true]:text-sidebar-accent-foreground data-[active=true]:hover:bg-sidebar-accent data-[active=true]:hover:text-sidebar-accent-foreground [&>svg]:size-5"
                       >
                         <Link
                           href={item.href}
@@ -280,7 +280,7 @@ function WorkspaceSidebar({
                   ? "Review moderation reports"
                   : `${streakDays} day streak · Start a review`
               }
-              className="justify-center rounded-xl bg-secondary/60 text-primary hover:bg-accent"
+              className="justify-center rounded-xl bg-sidebar-hover text-primary hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
               <Link
                 href={isAdminPage ? "/admin?tab=reports" : "/practice"}
@@ -576,7 +576,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           <header className="sticky top-0 z-30 flex h-[76px] shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 transition-colors sm:px-6">
             <div className="flex min-w-0 items-center gap-2">
               <SidebarTrigger
-                className="-ml-1 size-9 rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="-ml-1 size-9 rounded-xl text-muted-foreground hover:bg-sidebar-hover hover:text-foreground"
                 aria-label="Toggle sidebar"
               />
               <Separator
@@ -623,7 +623,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                       type="button"
                       variant="outline"
                       aria-label="Select exam category"
-                      className="h-11 gap-2.5 rounded-full border-border/80 bg-card pr-3.5 pl-2 text-sm font-bold text-foreground shadow-xs transition-colors hover:bg-secondary/60"
+                      className="h-11 gap-2.5 rounded-full border-border/80 bg-card pr-3.5 pl-2 text-sm font-bold text-foreground shadow-xs transition-colors hover:bg-sidebar-hover"
                     >
                       <span
                         aria-hidden="true"
@@ -660,14 +660,14 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                         className={cn(
                           "flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors",
                           !activeCategory
-                            ? "bg-secondary/80 font-semibold text-foreground"
+                            ? "bg-muted font-semibold text-foreground"
                             : "font-medium text-foreground"
                         )}
                       >
                         <span className="flex min-w-0 items-center gap-3">
                           <span
                             aria-hidden="true"
-                            className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground"
+                            className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground"
                           >
                             <Layers className="size-4" strokeWidth={1.85} />
                           </span>
@@ -852,10 +852,10 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                             href={n.href}
                             onClick={() => setNotifOpen(false)}
                             className={cn(
-                              "flex flex-col gap-1 rounded-xl border p-2.5 transition-colors hover:bg-secondary/70",
+                              "flex flex-col gap-1 rounded-xl border p-2.5 transition-colors hover:bg-muted",
                               n.read
                                 ? "border-transparent"
-                                : "border-border bg-secondary/40"
+                                : "border-border bg-muted/60"
                             )}
                           >
                             <div className="flex items-center justify-between gap-2">
