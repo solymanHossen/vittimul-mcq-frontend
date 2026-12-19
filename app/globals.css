@@ -33,8 +33,10 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-text: var(--accent-text);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-text: var(--destructive-text);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -127,13 +129,13 @@
   --foreground: oklch(0.1884 0.0128 248.5103);
   --surface-elevated: oklch(1 0 0);
   --surface-shadow:
-    0 2px 10px -2px oklch(0.1884 0.0128 248.5103 / 0.05),
-    0 1px 3px -1px oklch(0.1884 0.0128 248.5103 / 0.04);
+    0 1px 2px 0 oklch(0.1884 0.0128 248.5103 / 0.04);
   --surface-shadow-hover:
-    0 10px 24px -6px oklch(0.1884 0.0128 248.5103 / 0.09),
-    0 2px 6px -1px oklch(0.1884 0.0128 248.5103 / 0.05);
-  --workspace-radius: 0.875rem;
-  --workspace-radius-sm: 0.625rem;
+    0 4px 12px -2px oklch(0.1884 0.0128 248.5103 / 0.08),
+    0 1px 3px 0 oklch(0.1884 0.0128 248.5103 / 0.04);
+  --workspace-radius: 0.5rem;
+  --workspace-radius-sm: 0.375rem;
+  --workspace-radius-xs: 0.25rem;
   --workspace-card-padding: 1rem;
   --card: oklch(0.9784 0.0011 197.1387);
   --card-foreground: oklch(0.1884 0.0128 248.5103);
@@ -147,8 +149,10 @@
   --muted-foreground: oklch(0.46 0.015 248.5);
   --accent: oklch(0.9392 0.0166 250.8453);
   --accent-foreground: oklch(0.6723 0.1606 244.9955);
+  --accent-text: #0369a1;
   --destructive: oklch(0.6188 0.2376 25.7658);
   --destructive-foreground: oklch(1 0 0);
+  --destructive-text: #b91c1c;
   --border: oklch(0.9317 0.0118 231.6594);
   --input: oklch(0.9809 0.0025 228.7836);
   --ring: oklch(0.6818 0.1584 243.354);
@@ -233,8 +237,10 @@
   --muted-foreground: oklch(0.68 0.01 248);
   --accent: oklch(0.1928 0.0331 242.5459);
   --accent-foreground: oklch(0.6692 0.1607 245.011);
+  --accent-text: #7dd3fc;
   --destructive: oklch(0.6188 0.2376 25.7658);
   --destructive-foreground: oklch(1 0 0);
+  --destructive-text: #fca5a5;
   --border: oklch(0.2674 0.0047 248.0045);
   --input: oklch(0.302 0.0288 244.8244);
   --ring: oklch(0.6818 0.1584 243.354);
@@ -573,7 +579,23 @@
   line-height: 1.5;
 }
 
-/* Semantic workspace card & accent surfaces adapting to dynamic category tokens in light & dark mode. */
+/* Crisp Swiss-modern radius & surface discipline scoped to the Dashboard. */
+.dashboard-scope [data-slot="button"],
+.dashboard-scope [data-slot="select-trigger"] {
+  border-radius: var(--workspace-radius-sm);
+}
+
+.dashboard-scope [data-slot="badge"] {
+  border-radius: var(--workspace-radius-xs);
+}
+
+.dashboard-scope [data-slot="avatar"],
+.dashboard-scope [data-slot="avatar"]::after,
+.dashboard-scope [data-slot="avatar-fallback"] {
+  border-radius: var(--workspace-radius-sm);
+}
+
+/* Semantic workspace card & accent surfaces adapting to theme tokens in light & dark mode. */
 @utility dashboard-surface {
   border-radius: var(--workspace-radius);
   background-color: var(--surface-elevated);
@@ -585,54 +607,76 @@
   background-color: var(--surface-elevated);
   box-shadow: var(--surface-shadow);
   transition:
-    box-shadow 180ms ease-out,
-    border-color 180ms ease-out,
-    background-color 180ms ease-out;
+    box-shadow 160ms ease-out,
+    border-color 160ms ease-out,
+    background-color 160ms ease-out;
 
   @media (hover: hover) {
     &:hover {
-      border-color: color-mix(in srgb, var(--primary) 38%, var(--border));
+      border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
       background-color: color-mix(
         in srgb,
-        var(--accent) 18%,
+        var(--muted) 45%,
         var(--surface-elevated)
       );
       box-shadow: var(--surface-shadow-hover);
     }
   }
+}
 
+@utility dashboard-hero-icon {
+  border-radius: var(--workspace-radius);
 }
 
 @utility dashboard-tile {
   border-radius: var(--workspace-radius-sm);
 }
 
+@utility dashboard-tag {
+  border-radius: var(--workspace-radius-xs);
+}
+
 @utility dashboard-bar {
-  border-top-left-radius: var(--workspace-radius-sm);
-  border-top-right-radius: var(--workspace-radius-sm);
+  border-top-left-radius: var(--workspace-radius-xs);
+  border-top-right-radius: var(--workspace-radius-xs);
 }
 
 @utility dashboard-priority-surface {
-  border: 1px solid color-mix(in srgb, var(--primary) 16%, var(--border));
+  border: 1px solid var(--border);
   border-radius: var(--workspace-radius);
   box-shadow: var(--surface-shadow);
-  background: linear-gradient(90deg,
-      color-mix(in srgb, var(--accent) 44%, var(--surface-elevated)) 0%,
-      color-mix(in srgb, var(--accent) 68%, var(--surface-elevated)) 55%,
-      color-mix(in srgb, var(--accent) 95%, var(--surface-elevated)) 100%);
+  background-color: var(--surface-elevated);
+}
+
+@utility dashboard-priority-warning {
+  border-left: 4px solid var(--warning);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--warning-subtle) 50%, var(--surface-elevated)) 0%,
+    var(--surface-elevated) 42%
+  );
+}
+
+@utility dashboard-priority-success {
+  border-left: 4px solid var(--success);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--success-subtle) 48%, var(--surface-elevated)) 0%,
+    var(--surface-elevated) 42%
+  );
 }
 
 @utility dashboard-cycle-surface {
-  border: 1px solid color-mix(in srgb, var(--primary) 14%, var(--border));
+  border: 1px solid var(--border);
   border-radius: var(--workspace-radius);
   box-shadow: var(--surface-shadow);
-  background-color: color-mix(in srgb, var(--accent) 52%, var(--surface-elevated));
+  background-color: color-mix(in srgb, var(--muted) 52%, var(--surface-elevated));
 }
 
 @utility dashboard-rank-banner {
-  border: 1px solid color-mix(in srgb, var(--primary) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border));
   border-radius: var(--workspace-radius-sm);
-  background-color: color-mix(in srgb, var(--accent) 72%, var(--surface-elevated));
+  background-color: color-mix(in srgb, var(--accent) 68%, var(--surface-elevated));
 }
 
 /* Scoped category identity badges (never mutate global primary/button/sidebar theme). */
@@ -644,5 +688,5 @@
 @utility category-badge-soft {
   border: 1px solid color-mix(in srgb, var(--category-badge-bg, var(--primary)) 22%, transparent);
   background-color: var(--category-badge-subtle, var(--accent));
-  color: var(--category-badge-subtle-fg, var(--accent-foreground));
+  color: var(--category-badge-subtle-fg, var(--accent-text));
 }
