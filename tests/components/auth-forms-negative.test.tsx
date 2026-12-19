@@ -117,23 +117,16 @@ describe("Auth Forms Negative & Resilience Tests", () => {
     )
 
     render(<RegisterForm />)
-    await user.type(screen.getByLabelText(/পুরো নাম/), "Solyman")
+    await user.type(screen.getByLabelText(/full name/i), "Solyman")
     await user.type(
-      screen.getByLabelText(/ইমেইল ঠিকানা/),
+      screen.getByLabelText(/email address/i),
       "student@vittimul.com"
     )
-    await user.type(screen.getByLabelText(/^পাসওয়ার্ড$/), "StrongPass1")
-    await user.type(
-      screen.getByLabelText(/পাসওয়ার্ড নিশ্চিত করুন/),
-      "StrongPass1"
-    )
-    await user.click(
-      screen.getByRole("button", { name: /অ্যাকাউন্ট তৈরি করুন/ })
-    )
+    await user.type(screen.getByLabelText(/^password$/i), "StrongPass1")
+    await user.type(screen.getByLabelText(/confirm password/i), "StrongPass1")
+    await user.click(screen.getByRole("button", { name: /create account/i }))
 
-    expect(
-      await screen.findByText(/already exists/i)
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/already exists/i)).toBeInTheDocument()
   })
 
   it("ForgotPasswordForm and ResetPasswordForm gracefully handle network/API failures", async () => {
@@ -144,12 +137,10 @@ describe("Auth Forms Negative & Resilience Tests", () => {
 
     render(<ForgotPasswordForm />)
     await user.type(
-      screen.getByLabelText(/নিবন্ধিত ইমেইল/),
+      screen.getByLabelText(/registered email/i),
       "student@vittimul.com"
     )
-    await user.click(
-      screen.getByRole("button", { name: /রিসেট লিংক পাঠান/ })
-    )
+    await user.click(screen.getByRole("button", { name: /send reset link/i }))
     expect(
       await screen.findByText(/unable to process reset request/i)
     ).toBeInTheDocument()
@@ -166,14 +157,12 @@ describe("Auth Forms Negative & Resilience Tests", () => {
     )
 
     render(<ResetPasswordForm token="expired-tok" />)
-    await user.type(screen.getByLabelText(/নতুন পাসওয়ার্ড$/), "UpdatedPass1")
+    await user.type(screen.getByLabelText(/^new password$/i), "UpdatedPass1")
     await user.type(
-      screen.getByLabelText(/নতুন পাসওয়ার্ড নিশ্চিত করুন/),
+      screen.getByLabelText(/confirm new password/i),
       "UpdatedPass1"
     )
-    await user.click(
-      screen.getByRole("button", { name: /নতুন পাসওয়ার্ড সংরক্ষণ করুন/ })
-    )
+    await user.click(screen.getByRole("button", { name: /save new password/i }))
     expect(
       await screen.findByText(/password reset link has expired/i)
     ).toBeInTheDocument()
@@ -185,12 +174,10 @@ describe("Auth Forms Negative & Resilience Tests", () => {
 
     render(<VerifyEmailForm />)
     await user.type(
-      screen.getByLabelText(/ইমেইল ঠিকানা/),
+      screen.getByLabelText(/email address/i),
       "student@vittimul.com"
     )
-    await user.click(
-      screen.getByRole("button", { name: /ইমেইল নিশ্চিত করুন/ })
-    )
+    await user.click(screen.getByRole("button", { name: /verify email/i }))
 
     expect(
       await screen.findByText(/otp must be exactly 6 digits/i)

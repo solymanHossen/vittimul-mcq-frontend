@@ -91,7 +91,7 @@ export function RegisterForm() {
       <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
         <span className={AUTH_EYEBROW_CLASS}>
           <GraduationCap className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>শুরু করুন বিনামূল্যে</span>
+          <span>Get started for free</span>
         </span>
         <CardTitle
           role="heading"
@@ -99,16 +99,16 @@ export function RegisterForm() {
           style={AUTH_TITLE_BASE_STYLE}
           className={AUTH_TITLE_CLASS}
         >
-          প্রস্তুতি শুরু হোক{" "}
+          Start preparing{" "}
           <span
             style={AUTH_TITLE_ACCENT_STYLE}
             className={AUTH_TITLE_ACCENT_CLASS}
           >
-            আজই
+            today
           </span>
         </CardTitle>
         <CardDescription className="text-base leading-[1.75] text-foreground/70 sm:text-lg">
-          বিষয়ভিত্তিক অনুশীলন, মডেল টেস্ট আর স্মার্ট রিভিশন—সব এক জায়গায়।
+          Topic-wise practice, model tests, and smart revision—all in one place.
         </CardDescription>
       </CardHeader>
 
@@ -129,11 +129,11 @@ export function RegisterForm() {
               htmlFor="name"
               className="pl-1 text-[15px] font-bold sm:text-base"
             >
-              পুরো নাম
+              Full name
             </Label>
             <AuthInput
               id="name"
-              placeholder="আপনার পূর্ণ নাম"
+              placeholder="Your full name"
               autoComplete="name"
               icon={<User />}
               aria-invalid={Boolean(errors.name)}
@@ -151,7 +151,7 @@ export function RegisterForm() {
               htmlFor="email"
               className="pl-1 text-[15px] font-bold sm:text-base"
             >
-              ইমেইল ঠিকানা
+              Email address
             </Label>
             <AuthInput
               id="email"
@@ -175,12 +175,12 @@ export function RegisterForm() {
                 htmlFor="password"
                 className="pl-1 text-[15px] font-bold sm:text-base"
               >
-                পাসওয়ার্ড
+                Password
               </Label>
               <AuthInput
                 id="password"
                 type={showPassword ? "text" : "password"}
-                placeholder="কমপক্ষে ৮ অক্ষর"
+                placeholder="At least 8 characters"
                 autoComplete="new-password"
                 icon={<Lock />}
                 endAdornment={
@@ -204,12 +204,12 @@ export function RegisterForm() {
                 htmlFor="confirmPassword"
                 className="pl-1 text-[15px] font-bold sm:text-base"
               >
-                পাসওয়ার্ড নিশ্চিত করুন
+                Confirm password
               </Label>
               <AuthInput
                 id="confirmPassword"
                 type={showPassword ? "text" : "password"}
-                placeholder="আবার লিখুন"
+                placeholder="Re-enter your password"
                 autoComplete="new-password"
                 icon={<Lock />}
                 aria-invalid={Boolean(errors.confirmPassword)}
@@ -231,17 +231,17 @@ export function RegisterForm() {
             className={AUTH_BUTTON_CLASS}
             disabled={isSubmitting}
           >
-            {isSubmitting ? "অ্যাকাউন্ট তৈরি হচ্ছে..." : "অ্যাকাউন্ট তৈরি করুন"}
+            {isSubmitting ? "Creating account..." : "Create account"}
             {!isSubmitting && <ArrowRight data-icon="inline-end" />}
           </Button>
 
           <p className="text-center text-[15px] text-muted-foreground sm:text-base">
-            আগে থেকেই অ্যাকাউন্ট আছে?{" "}
+            Already have an account?{" "}
             <Link
               href="/login"
               className="font-bold text-primary underline underline-offset-4"
             >
-              লগ ইন করুন
+              Sign in
             </Link>
           </p>
         </CardFooter>

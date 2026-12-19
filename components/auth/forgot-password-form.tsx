@@ -63,7 +63,7 @@ export function ForgotPasswordForm() {
         values
       )
       setSuccessMessage(
-        "এই ইমেইলে অ্যাকাউন্ট থাকলে পাসওয়ার্ড বদলের লিংক পাঠানো হয়েছে।"
+        "If an account exists for this email, a password reset link has been sent."
       )
       if (data.devResetUrl) {
         setDevResetUrl(data.devResetUrl)
@@ -82,7 +82,7 @@ export function ForgotPasswordForm() {
       <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
         <span className={AUTH_EYEBROW_CLASS}>
           <KeyRound className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>অ্যাকাউন্ট পুনরুদ্ধার</span>
+          <span>Account recovery</span>
         </span>
         <CardTitle
           role="heading"
@@ -90,16 +90,17 @@ export function ForgotPasswordForm() {
           style={AUTH_TITLE_BASE_STYLE}
           className={AUTH_TITLE_CLASS}
         >
-          অ্যাকাউন্টে{" "}
+          Recover your{" "}
           <span
             style={AUTH_TITLE_ACCENT_STYLE}
             className={AUTH_TITLE_ACCENT_CLASS}
           >
-            ফিরে আসুন
+            account
           </span>
         </CardTitle>
         <CardDescription className="text-base leading-[1.75] text-foreground/70 sm:text-lg">
-          নিবন্ধিত ইমেইল ঠিকানাটি লিখুন। আমরা সেখানে পাসওয়ার্ড বদলের লিংক পাঠাব।
+          Enter your registered email address and we will send you a password
+          reset link.
         </CardDescription>
       </CardHeader>
 
@@ -126,7 +127,7 @@ export function ForgotPasswordForm() {
                       href={devResetUrl}
                       className="underline underline-offset-4"
                     >
-                      পাসওয়ার্ড বদলের লিংক খুলুন
+                      Open password reset link
                     </Link>
                   </p>
                 )}
@@ -139,7 +140,7 @@ export function ForgotPasswordForm() {
               htmlFor="email"
               className="pl-1 text-[15px] font-bold sm:text-base"
             >
-              নিবন্ধিত ইমেইল
+              Registered email
             </Label>
             <AuthInput
               id="email"
@@ -165,7 +166,7 @@ export function ForgotPasswordForm() {
             className={AUTH_BUTTON_CLASS}
             disabled={isSubmitting}
           >
-            {isSubmitting ? "লিংক পাঠানো হচ্ছে..." : "রিসেট লিংক পাঠান"}
+            {isSubmitting ? "Sending link..." : "Send reset link"}
           </Button>
 
           <Link
@@ -173,7 +174,7 @@ export function ForgotPasswordForm() {
             className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted-foreground transition-colors hover:text-foreground sm:text-base"
           >
             <ArrowLeft className="size-4" />
-            লগ ইন পাতায় ফিরে যান
+            Back to Sign In
           </Link>
         </CardFooter>
       </form>

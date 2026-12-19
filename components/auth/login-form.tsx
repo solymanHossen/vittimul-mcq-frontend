@@ -216,7 +216,7 @@ export function LoginForm() {
       <CardHeader className="flex flex-col items-center gap-2.5 p-0 text-center">
         <Link
           href="/"
-          aria-label="ভিত্তিমূল MCQ হোম"
+          aria-label="Vittimul MCQ Home"
           className="mb-1 inline-flex rounded-xl transition-opacity duration-200 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
           <BrandLogo size="lg" />

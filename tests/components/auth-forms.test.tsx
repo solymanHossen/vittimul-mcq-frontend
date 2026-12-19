@@ -181,21 +181,21 @@ describe("React Hook Form Auth Components", () => {
     expect(screen.queryByText(/1 uppercase letter/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/1 lowercase letter/i)).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText(/পুরো নাম/), "Solyman")
-    await user.type(screen.getByLabelText(/ইমেইল ঠিকানা/), "new@vittimul.com")
-    await user.type(screen.getByLabelText(/^পাসওয়ার্ড$/), "StrongPass1")
-    await user.type(screen.getByLabelText(/পাসওয়ার্ড নিশ্চিত করুন/), "Mismatch1")
+    await user.type(screen.getByLabelText(/full name/i), "Solyman")
+    await user.type(screen.getByLabelText(/email address/i), "new@vittimul.com")
+    await user.type(screen.getByLabelText(/^password$/i), "StrongPass1")
+    await user.type(screen.getByLabelText(/confirm password/i), "Mismatch1")
 
-    await user.click(screen.getByRole("button", { name: /অ্যাকাউন্ট তৈরি করুন/ }))
+    await user.click(screen.getByRole("button", { name: /create account/i }))
     expect(
       await screen.findByText(/passwords do not match/i)
     ).toBeInTheDocument()
 
     // Fix confirmPassword and submit
-    const confirmInput = screen.getByLabelText(/পাসওয়ার্ড নিশ্চিত করুন/)
+    const confirmInput = screen.getByLabelText(/confirm password/i)
     await user.clear(confirmInput)
     await user.type(confirmInput, "StrongPass1")
-    await user.click(screen.getByRole("button", { name: /অ্যাকাউন্ট তৈরি করুন/ }))
+    await user.click(screen.getByRole("button", { name: /create account/i }))
 
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith(
@@ -223,19 +223,19 @@ describe("React Hook Form Auth Components", () => {
     render(<ForgotPasswordForm />)
 
     await user.type(
-      screen.getByLabelText(/নিবন্ধিত ইমেইল/),
+      screen.getByLabelText(/registered email/i),
       "student@vittimul.com"
     )
-    await user.click(screen.getByRole("button", { name: /রিসেট লিংক পাঠান/ }))
+    await user.click(screen.getByRole("button", { name: /send reset link/i }))
 
     expect(
-      await screen.findByText(/পাসওয়ার্ড বদলের লিংক পাঠানো হয়েছে/)
+      await screen.findByText(/password reset link has been sent/i)
     ).toBeInTheDocument()
   })
 
   it("ResetPasswordForm handles missing token and submits valid password reset", async () => {
     const { rerender } = render(<ResetPasswordForm token="" />)
-    expect(screen.getByText(/লিংকটি আর কার্যকর নেই/)).toBeInTheDocument()
+    expect(screen.getByText(/no longer valid/i)).toBeInTheDocument()
 
     const user = userEvent.setup()
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
@@ -250,14 +250,12 @@ describe("React Hook Form Auth Components", () => {
     )
 
     rerender(<ResetPasswordForm token="valid-token-123" />)
-    await user.type(screen.getByLabelText(/নতুন পাসওয়ার্ড$/), "UpdatedPass1")
+    await user.type(screen.getByLabelText(/^new password$/i), "UpdatedPass1")
     await user.type(
-      screen.getByLabelText(/নতুন পাসওয়ার্ড নিশ্চিত করুন/),
+      screen.getByLabelText(/confirm new password/i),
       "UpdatedPass1"
     )
-    await user.click(
-      screen.getByRole("button", { name: /নতুন পাসওয়ার্ড সংরক্ষণ করুন/ })
-    )
+    await user.click(screen.getByRole("button", { name: /save new password/i }))
 
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith("/login?reset=true")
@@ -280,13 +278,15 @@ describe("React Hook Form Auth Components", () => {
     render(<VerifyEmailForm />)
 
     await user.type(
-      screen.getByLabelText(/ইমেইল ঠিকানা/),
+      screen.getByLabelText(/email address/i),
       "student@vittimul.com"
     )
-    await user.click(screen.getByRole("button", { name: /নতুন কোড পাঠান/ }))
+    await user.click(
+      screen.getByRole("button", { name: /resend verification code/i })
+    )
 
     expect(
-      await screen.findByText(/নতুন ৬ সংখ্যার যাচাইকরণ কোড/)
+      await screen.findByText(/new 6-digit verification code/i)
     ).toBeInTheDocument()
     expect(screen.getByText("654321")).toBeInTheDocument()
   })
@@ -298,33 +298,33 @@ describe("React Hook Form Auth Components", () => {
         <div>Form Slot</div>
       </AuthShell>
     )
-    expect(screen.getByText("প্রস্তুতি হোক আত্মবিশ্বাসের।")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /হোম পেজে ফিরুন/ })).toHaveAttribute(
+    expect(screen.getByText("Prepare with confidence.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /back to home/i })).toHaveAttribute(
       "href",
       "/"
     )
     expect(screen.getByText("Form Slot")).toBeInTheDocument()
-    expect(screen.getByAltText(/একজন শিক্ষার্থী/)).toBeInTheDocument()
+    expect(screen.getByAltText(/two students studying/i)).toBeInTheDocument()
     for (const [path, guidance, imageAlt] of [
       [
         "/register",
-        "প্রস্তুতি হোক আত্মবিশ্বাসের।",
-        "লাইব্রেরিতে বই হাতে বসে আছেন একজন শিক্ষার্থী",
+        "Prepare with confidence.",
+        "Student holding books in a library",
       ],
       [
         "/forgot-password",
-        "প্রস্তুতি থেমে নয়।",
-        "লাইব্রেরিতে বসে ফোনে অ্যাকাউন্টের তথ্য দেখছেন একজন শিক্ষার্থী",
+        "Never lose your progress.",
+        "Student checking account recovery details on a phone in a library",
       ],
       [
         "/reset-password/token",
-        "নিরাপদ থাকুন।",
-        "লাইব্রেরিতে বসে ফোনে অ্যাকাউন্টের তথ্য দেখছেন একজন শিক্ষার্থী",
+        "Stay protected.",
+        "Student checking account recovery details on a phone in a library",
       ],
       [
         "/verify-email",
-        "যাচাই হলেই শুরু।",
-        "লাইব্রেরিতে খাতায় লিখে পড়ছেন একজন শিক্ষার্থী",
+        "Verify to begin.",
+        "Student studying with a notebook in a library",
       ],
     ]) {
       mockPathname = path!
@@ -336,10 +336,10 @@ describe("React Hook Form Auth Components", () => {
       expect(screen.getByText(guidance!)).toBeInTheDocument()
       expect(screen.getByAltText(imageAlt!)).toBeInTheDocument()
       expect(
-        screen.getByRole("link", { name: /হোম পেজে ফিরুন/ })
+        screen.getByRole("link", { name: /back to home/i })
       ).toHaveAttribute("href", "/")
       expect(
-        screen.getByRole("link", { name: /ভিত্তিমূল MCQ হোম/ })
+        screen.getByRole("link", { name: /vittimul mcq home/i })
       ).toHaveAttribute("href", "/")
     }
   })
