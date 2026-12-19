@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button"
 import {
   AuthInput,
   AUTH_BUTTON_CLASS,
+  AUTH_DESCRIPTION_CLASS,
+  AUTH_LABEL_CLASS,
   AUTH_TITLE_ACCENT_CLASS,
   AUTH_TITLE_ACCENT_STYLE,
   AUTH_TITLE_BASE_STYLE,
@@ -92,7 +94,7 @@ export function RegisterForm() {
   }
 
   return (
-    <Card className="w-full gap-5 rounded-none border-0 bg-transparent p-0 shadow-none">
+    <Card className="w-full gap-4 rounded-none border-0 bg-transparent p-0 shadow-none sm:gap-5">
       <CardHeader className="flex flex-col gap-1.5 p-0 text-center">
         <CardTitle
           role="heading"
@@ -108,7 +110,7 @@ export function RegisterForm() {
             today
           </span>
         </CardTitle>
-        <CardDescription className="text-base leading-relaxed text-muted-foreground sm:text-lg">
+        <CardDescription className={AUTH_DESCRIPTION_CLASS}>
           Topic-wise practice, model tests, and smart revision.
         </CardDescription>
       </CardHeader>
@@ -116,10 +118,10 @@ export function RegisterForm() {
       <form
         onSubmit={handleSubmit(onSubmit)}
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-4 sm:gap-5"
       >
         <CardContent className="p-0">
-          <FieldGroup className="gap-4">
+          <FieldGroup className="gap-3.5 sm:gap-4">
             {serverError && (
               <Alert variant="destructive" role="alert">
                 <AlertDescription>{serverError}</AlertDescription>
@@ -130,10 +132,7 @@ export function RegisterForm() {
               data-invalid={Boolean(errors.name) || undefined}
               data-disabled={isSubmitting || undefined}
             >
-              <FieldLabel
-                htmlFor="name"
-                className="pl-1 text-[15px] font-bold sm:text-base"
-              >
+              <FieldLabel htmlFor="name" className={AUTH_LABEL_CLASS}>
                 Full name
               </FieldLabel>
               <AuthInput
@@ -152,10 +151,7 @@ export function RegisterForm() {
               data-invalid={Boolean(errors.email) || undefined}
               data-disabled={isSubmitting || undefined}
             >
-              <FieldLabel
-                htmlFor="email"
-                className="pl-1 text-[15px] font-bold sm:text-base"
-              >
+              <FieldLabel htmlFor="email" className={AUTH_LABEL_CLASS}>
                 Email address
               </FieldLabel>
               <AuthInput
@@ -171,15 +167,12 @@ export function RegisterForm() {
               <FieldError errors={[errors.email]} className="pl-1" />
             </Field>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
               <Field
                 data-invalid={Boolean(errors.password) || undefined}
                 data-disabled={isSubmitting || undefined}
               >
-                <FieldLabel
-                  htmlFor="password"
-                  className="pl-1 text-[15px] font-bold sm:text-base"
-                >
+                <FieldLabel htmlFor="password" className={AUTH_LABEL_CLASS}>
                   Password
                 </FieldLabel>
                 <AuthInput
@@ -207,7 +200,7 @@ export function RegisterForm() {
               >
                 <FieldLabel
                   htmlFor="confirmPassword"
-                  className="pl-1 text-[15px] font-bold sm:text-base"
+                  className={AUTH_LABEL_CLASS}
                 >
                   Confirm password
                 </FieldLabel>
@@ -230,7 +223,7 @@ export function RegisterForm() {
           </FieldGroup>
         </CardContent>
 
-        <CardFooter className="flex-col items-stretch gap-3.5 border-0 bg-transparent p-0">
+        <CardFooter className="flex-col items-stretch gap-3 border-0 bg-transparent p-0">
           <Button
             type="submit"
             size="lg"
@@ -242,7 +235,7 @@ export function RegisterForm() {
             {!isSubmitting && <ArrowRight data-icon="inline-end" />}
           </Button>
 
-          <p className="text-center text-[15px] text-muted-foreground sm:text-base">
+          <p className="text-center text-sm text-muted-foreground sm:text-[15px]">
             Already have an account?{" "}
             <Link
               href="/login"

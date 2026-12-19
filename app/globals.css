@@ -42,8 +42,11 @@
   --color-destructive-subtle: var(--destructive-subtle);
   --color-overlay: var(--overlay);
   --color-brand-navy: var(--brand-navy);
+  --color-brand-navy-foreground: var(--brand-navy-foreground);
   --color-brand-sky: var(--brand-sky);
   --color-brand-orange: var(--brand-orange);
+  --color-brand-flag-green: var(--brand-flag-green);
+  --color-brand-flag-red: var(--brand-flag-red);
   --color-brand-google-blue: var(--brand-google-blue);
   --color-brand-google-red: var(--brand-google-red);
   --color-brand-google-yellow: var(--brand-google-yellow);
@@ -178,8 +181,11 @@
   --spacing: 0.25rem;
   color-scheme: light;
   --brand-navy: #030a26;
+  --brand-navy-foreground: #ffffff;
   --brand-sky: #0284c7;
   --brand-orange: #ea580c;
+  --brand-flag-green: #006a4e;
+  --brand-flag-red: #f42a41;
   --destructive-subtle: #fee2e2;
   --success: #047857;
   --success-subtle: #d1fae5;
@@ -255,8 +261,11 @@
   --shadow-2xl: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0);
   color-scheme: dark;
   --brand-navy: #030a26;
+  --brand-navy-foreground: #ffffff;
   --brand-sky: #38bdf8;
   --brand-orange: #fb923c;
+  --brand-flag-green: #006a4e;
+  --brand-flag-red: #f42a41;
   --destructive-subtle: #450a0a;
   --success: #6ee7b7;
   --success-subtle: #064e3b;

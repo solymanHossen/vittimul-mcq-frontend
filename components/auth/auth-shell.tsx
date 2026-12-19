@@ -66,20 +66,20 @@ function getRouteCopy(pathname: string) {
   }
 }
 
-function BackToHomeButton() {
+function BackToHomeLink() {
   return (
-    <div lang="en" className="w-full">
-      <Link
-        href="/"
-        className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-border/80 bg-background/95 px-4 py-2 text-sm font-bold text-foreground/80 shadow-2xs transition-all duration-200 hover:border-primary/40 hover:bg-accent/70 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5 sm:text-[15px]"
-      >
-        <ArrowLeft
-          aria-hidden="true"
-          className="size-4 shrink-0 transition-transform duration-200 group-hover:-translate-x-0.5"
-        />
-        <span>Back to Home</span>
-      </Link>
-    </div>
+    <Link
+      href="/"
+      aria-label="Back to Home"
+      className="group inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-1.5 py-1.5 text-sm font-semibold whitespace-nowrap text-foreground/80 transition-colors duration-200 hover:bg-accent/60 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-2.5 sm:text-[15px]"
+    >
+      <ArrowLeft
+        aria-hidden="true"
+        className="size-4 shrink-0 transition-transform duration-200 group-hover:-translate-x-0.5"
+      />
+      <span className="sm:hidden">Home</span>
+      <span className="hidden sm:inline">Back to Home</span>
+    </Link>
   )
 }
 
@@ -92,10 +92,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
     return (
       <div
         lang="en"
-        className="grid min-h-svh bg-background text-foreground md:grid-cols-2"
+        className="grid min-h-svh bg-background text-foreground lg:grid-cols-2"
       >
         <aside
-          className="relative hidden overflow-hidden md:sticky md:top-0 md:block md:h-svh"
+          className="relative hidden overflow-hidden bg-brand-navy lg:sticky lg:top-0 lg:block lg:h-svh"
           aria-label="Prepare with Vittimul MCQ"
         >
           <Image
@@ -103,29 +103,33 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             alt="Two students studying together with books and notes"
             fill
             preload
-            sizes="(min-width: 768px) 50vw, 100vw"
+            sizes="(min-width: 1024px) 50vw, 0px"
             className="object-cover object-[42%_center]"
           />
           <div
             aria-hidden="true"
             className="absolute inset-0 bg-gradient-to-t from-brand-navy/90 via-brand-navy/5 to-transparent"
           />
-          <div className="absolute inset-x-0 bottom-0 p-8 text-white sm:p-10 lg:p-12">
+          <div className="absolute inset-x-0 bottom-0 p-10 text-brand-navy-foreground xl:p-12">
             <h2 className="font-display text-[clamp(2.35rem,3.6vw,4.1rem)] leading-[1.18] font-extrabold tracking-[-0.035em]">
               Prepare with confidence.
             </h2>
-            <p className="mt-3.5 text-lg leading-[1.75] text-white/90 sm:text-xl lg:text-2xl">
+            <p className="mt-3.5 text-xl leading-[1.75] text-brand-navy-foreground/90 xl:text-2xl">
               Practice today, succeed tomorrow.
             </p>
           </div>
         </aside>
         <main
           id="main-content"
-          className="flex min-h-svh flex-col px-5 py-4 sm:px-10 sm:py-5 lg:px-14"
+          className="flex min-h-svh flex-col px-4 pb-6 sm:px-8 sm:pb-8 lg:px-12 lg:py-6 xl:px-14"
         >
-          <BackToHomeButton />
-          <div className="flex flex-1 items-center justify-center py-3 sm:py-4">
-            <div className="w-full max-w-[500px]">{children}</div>
+          <header className="sticky top-0 z-30 -mx-4 flex min-h-14 items-center justify-between gap-3 border-b border-border/60 bg-background/95 px-4 backdrop-blur-md sm:-mx-8 sm:min-h-16 sm:px-8 lg:static lg:mx-0 lg:min-h-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
+            <BackToHomeLink />
+          </header>
+          <div className="flex flex-1 items-center justify-center py-6 sm:py-8 lg:py-4">
+            <div className="w-full max-w-[440px] sm:max-w-[480px]">
+              {children}
+            </div>
           </div>
         </main>
       </div>
@@ -135,10 +139,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <div
       lang="en"
-      className="grid min-h-svh bg-background text-foreground md:grid-cols-2"
+      className="grid min-h-svh bg-background text-foreground lg:grid-cols-2"
     >
       <aside
-        className="relative min-h-[240px] overflow-hidden bg-brand-navy sm:min-h-[300px] md:sticky md:top-0 md:h-svh md:min-h-0"
+        className="relative hidden overflow-hidden bg-brand-navy lg:sticky lg:top-0 lg:block lg:h-svh"
         aria-label={copy.heroTitle}
       >
         <Image
@@ -146,42 +150,42 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           alt={copy.imageAlt}
           fill
           preload
-          sizes="(min-width: 768px) 50vw, 100vw"
+          sizes="(min-width: 1024px) 50vw, 0px"
           className="object-cover object-center"
         />
         <div
           aria-hidden="true"
           className="absolute inset-0 bg-gradient-to-t from-brand-navy/95 via-brand-navy/5 to-transparent"
         />
-        <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-10 lg:p-12">
-          <p className="mb-3 flex items-center gap-2 text-sm font-bold text-white/85 sm:text-base">
+        <div className="absolute inset-x-0 bottom-0 p-10 text-brand-navy-foreground xl:p-12">
+          <p className="mb-3 flex items-center gap-2 text-base font-bold text-brand-navy-foreground/85">
             <Icon aria-hidden="true" className="size-4.5" />
             {copy.eyebrow}
           </p>
           <h2 className="font-display text-[clamp(2.35rem,3.6vw,4.1rem)] leading-[1.18] font-extrabold tracking-[-0.035em]">
             {copy.heroTitle}
           </h2>
-          <p className="mt-3.5 max-w-lg text-lg leading-[1.75] text-white/90 sm:text-xl lg:text-2xl">
+          <p className="mt-3.5 max-w-lg text-xl leading-[1.75] text-brand-navy-foreground/90 xl:text-2xl">
             {copy.heroDescription}
           </p>
         </div>
       </aside>
       <main
         id="main-content"
-        className="flex min-h-[calc(100svh-240px)] flex-col px-5 py-4 sm:min-h-[calc(100svh-300px)] sm:px-10 sm:py-5 md:min-h-svh md:px-10 lg:px-14"
+        className="flex min-h-svh flex-col px-4 pb-6 sm:px-8 sm:pb-8 lg:px-12 lg:py-6 xl:px-14"
       >
-        <BackToHomeButton />
-        <div className="flex flex-1 items-center justify-center py-3 sm:py-4">
-          <div className="w-full max-w-[540px]">
-            <div className="mb-4 flex justify-center sm:mb-5">
-              <Link
-                href="/"
-                aria-label="Vittimul MCQ Home"
-                className="inline-flex rounded-xl transition-opacity duration-200 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-              >
-                <BrandLogo size="md" />
-              </Link>
-            </div>
+        <header className="sticky top-0 z-30 -mx-4 flex min-h-14 items-center justify-between gap-3 border-b border-border/60 bg-background/95 px-4 backdrop-blur-md sm:-mx-8 sm:min-h-16 sm:px-8 lg:static lg:mx-0 lg:min-h-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
+          <BackToHomeLink />
+          <Link
+            href="/"
+            aria-label="Vittimul MCQ Home"
+            className="inline-flex shrink-0 rounded-lg transition-opacity duration-200 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          >
+            <BrandLogo size="sm" />
+          </Link>
+        </header>
+        <div className="flex flex-1 items-center justify-center py-6 sm:py-8 lg:py-4">
+          <div className="w-full max-w-[440px] sm:max-w-[500px] lg:max-w-[520px]">
             {children}
           </div>
         </div>

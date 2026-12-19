@@ -5,6 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  KeyRound,
+  Lock,
+  Mail,
+} from "lucide-react"
 import api, { ApiError } from "@/lib/api"
 import {
   loginSchema,
@@ -23,12 +31,13 @@ import { Button } from "@/components/ui/button"
 import {
   AuthInput,
   AUTH_BUTTON_CLASS,
+  AUTH_DESCRIPTION_CLASS,
+  AUTH_LABEL_CLASS,
   AUTH_SECONDARY_BUTTON_CLASS,
   AUTH_TITLE_BASE_STYLE,
   AUTH_TITLE_CLASS,
   PasswordVisibilityToggle,
 } from "@/components/auth/auth-input"
-import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -41,13 +50,12 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import {
-  Lock,
-  Mail,
-  KeyRound,
-  ArrowRight,
-  CheckCircle2,
-  ChevronDown,
-} from "lucide-react"
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
+import { Spinner } from "@/components/ui/spinner"
 
 interface LoginResponse {
   user: SafeUser
@@ -64,7 +72,7 @@ type AuthTab = "mobile" | "password"
 
 function GoogleIcon() {
   return (
-    <svg className="size-5" viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="size-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
       <path
         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
         className="fill-brand-google-blue"
@@ -212,14 +220,15 @@ export function LoginForm() {
   }
 
   return (
-    <Card className="w-full gap-5 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="flex flex-col items-center gap-2.5 p-0 text-center">
+    <Card className="w-full gap-4 rounded-none border-0 bg-transparent p-0 shadow-none sm:gap-5">
+      <CardHeader className="flex flex-col items-center gap-1.5 p-0 text-center sm:gap-2">
         <Link
           href="/"
           aria-label="Vittimul MCQ Home"
           className="mb-1 inline-flex rounded-xl transition-opacity duration-200 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
-          <BrandLogo size="lg" />
+          <BrandLogo size="md" className="sm:hidden" />
+          <BrandLogo size="lg" className="hidden sm:inline-flex" />
         </Link>
         <CardTitle
           role="heading"
@@ -229,12 +238,12 @@ export function LoginForm() {
         >
           Welcome back
         </CardTitle>
-        <CardDescription className="text-base leading-[1.75] text-foreground/70 sm:text-lg">
+        <CardDescription className={AUTH_DESCRIPTION_CLASS}>
           Sign in to continue your preparation.
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-4 p-0">
+      <CardContent className="flex flex-col gap-3.5 p-0 sm:gap-4">
         {isRegistered && (
           <Alert className="bg-success-subtle text-success">
             <CheckCircle2 className="size-4" />
@@ -284,18 +293,18 @@ export function LoginForm() {
             setServerError("")
             setOauthNotice("")
           }}
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-3.5 sm:gap-4"
         >
-          <TabsList className="grid min-h-14 w-full grid-cols-2 rounded-xl bg-accent/55 p-1">
+          <TabsList className="grid min-h-12 w-full grid-cols-2 rounded-xl bg-accent/55 p-1 sm:min-h-13">
             <TabsTrigger
               value="mobile"
-              className="min-h-12 rounded-lg text-[15px] font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:text-base"
+              className="min-h-10 rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:min-h-11 sm:text-[15px]"
             >
               Mobile OTP
             </TabsTrigger>
             <TabsTrigger
               value="password"
-              className="min-h-12 rounded-lg text-[15px] font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:text-base"
+              className="min-h-10 rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:min-h-11 sm:text-[15px]"
             >
               Email &amp; Password
             </TabsTrigger>
@@ -306,51 +315,57 @@ export function LoginForm() {
               <form
                 onSubmit={phoneForm.handleSubmit(onRequestOtp)}
                 noValidate
-                className="flex flex-col gap-4"
+                className="flex flex-col gap-3.5 sm:gap-4"
               >
-                <div className="flex flex-col gap-2">
-                  <Label
-                    htmlFor="phone"
-                    className="text-[15px] font-bold sm:text-base"
-                  >
-                    Mobile number
-                  </Label>
-                  <AuthInput
-                    id="phone"
-                    type="tel"
-                    placeholder="1XXXXXXXXX"
-                    autoComplete="tel"
-                    icon={
-                      <span className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
-                        <span
-                          aria-hidden="true"
-                          className="inline-flex size-5 items-center justify-center rounded-[3px] bg-[#006a4e]"
-                        >
-                          <span className="size-2.5 rounded-full bg-[#f42a41]" />
-                        </span>
-                        <ChevronDown
-                          aria-hidden="true"
-                          className="size-3.5 text-muted-foreground"
-                        />
-                        <span>+880</span>
-                        <span
-                          aria-hidden="true"
-                          className="h-7 w-px bg-border"
-                        />
-                      </span>
+                <FieldGroup className="gap-3.5 sm:gap-4">
+                  <Field
+                    data-invalid={
+                      Boolean(phoneForm.formState.errors.phone) || undefined
                     }
-                    aria-invalid={Boolean(phoneForm.formState.errors.phone)}
-                    {...phoneForm.register("phone", {
-                      setValueAs: (value: string) =>
-                        /^1\d{9}$/.test(value) ? `0${value}` : value,
-                    })}
-                  />
-                  {phoneForm.formState.errors.phone && (
-                    <p className="pl-2 text-sm text-destructive" role="alert">
-                      {phoneForm.formState.errors.phone.message}
-                    </p>
-                  )}
-                </div>
+                    data-disabled={
+                      phoneForm.formState.isSubmitting || undefined
+                    }
+                  >
+                    <FieldLabel htmlFor="phone" className={AUTH_LABEL_CLASS}>
+                      Mobile number
+                    </FieldLabel>
+                    <AuthInput
+                      id="phone"
+                      type="tel"
+                      placeholder="1XXXXXXXXX"
+                      autoComplete="tel"
+                      disabled={phoneForm.formState.isSubmitting}
+                      icon={
+                        <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                          <span
+                            aria-hidden="true"
+                            className="inline-flex size-4.5 items-center justify-center rounded-[3px] bg-brand-flag-green"
+                          >
+                            <span className="size-2 rounded-full bg-brand-flag-red" />
+                          </span>
+                          <ChevronDown
+                            aria-hidden="true"
+                            className="size-3.5 text-muted-foreground"
+                          />
+                          <span>+880</span>
+                          <span
+                            aria-hidden="true"
+                            className="h-6 w-px bg-border"
+                          />
+                        </span>
+                      }
+                      aria-invalid={Boolean(phoneForm.formState.errors.phone)}
+                      {...phoneForm.register("phone", {
+                        setValueAs: (value: string) =>
+                          /^1\d{9}$/.test(value) ? `0${value}` : value,
+                      })}
+                    />
+                    <FieldError
+                      errors={[phoneForm.formState.errors.phone]}
+                      className="pl-1"
+                    />
+                  </Field>
+                </FieldGroup>
 
                 <Button
                   type="submit"
@@ -358,6 +373,9 @@ export function LoginForm() {
                   className={AUTH_BUTTON_CLASS}
                   disabled={phoneForm.formState.isSubmitting}
                 >
+                  {phoneForm.formState.isSubmitting && (
+                    <Spinner data-icon="inline-start" />
+                  )}
                   {phoneForm.formState.isSubmitting
                     ? "Sending OTP..."
                     : "Send OTP"}
@@ -370,9 +388,9 @@ export function LoginForm() {
               <form
                 onSubmit={otpForm.handleSubmit(onVerifyOtp)}
                 noValidate
-                className="flex flex-col gap-4"
+                className="flex flex-col gap-3.5 sm:gap-4"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted/60 px-4 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/60 px-3.5 py-2 text-xs">
                   <span className="text-muted-foreground">
                     OTP sent to{" "}
                     <strong className="font-semibold text-foreground">
@@ -418,40 +436,47 @@ export function LoginForm() {
                   </Alert>
                 )}
 
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between px-1">
-                    <Label htmlFor="otp" className="text-sm font-bold">
-                      6-Digit OTP
-                    </Label>
-                    <Button
-                      type="button"
-                      variant="link"
-                      size="sm"
-                      onClick={handleResendOtp}
-                      disabled={resendingOtp}
-                      className="h-auto p-0 text-xs text-muted-foreground"
-                    >
-                      {resendingOtp ? "Resending..." : "Resend OTP"}
-                    </Button>
-                  </div>
-                  <AuthInput
-                    id="otp"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="••••••"
-                    autoComplete="one-time-code"
-                    icon={<KeyRound />}
-                    className="font-semibold tracking-[0.28em] sm:tracking-[0.35em]"
-                    aria-invalid={Boolean(otpForm.formState.errors.otp)}
-                    {...otpForm.register("otp")}
-                  />
-                  {otpForm.formState.errors.otp && (
-                    <p className="pl-2 text-sm text-destructive" role="alert">
-                      {otpForm.formState.errors.otp.message}
-                    </p>
-                  )}
-                </div>
+                <FieldGroup className="gap-3.5 sm:gap-4">
+                  <Field
+                    data-invalid={
+                      Boolean(otpForm.formState.errors.otp) || undefined
+                    }
+                    data-disabled={otpForm.formState.isSubmitting || undefined}
+                  >
+                    <div className="flex items-center justify-between px-0.5">
+                      <FieldLabel htmlFor="otp" className="text-sm font-bold">
+                        6-Digit OTP
+                      </FieldLabel>
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        onClick={handleResendOtp}
+                        disabled={resendingOtp}
+                        className="h-auto p-0 text-xs text-muted-foreground"
+                      >
+                        {resendingOtp ? "Resending..." : "Resend OTP"}
+                      </Button>
+                    </div>
+                    <AuthInput
+                      id="otp"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="••••••"
+                      autoComplete="one-time-code"
+                      disabled={otpForm.formState.isSubmitting}
+                      icon={<KeyRound aria-hidden="true" />}
+                      className="font-semibold tracking-[0.25em] sm:tracking-[0.35em]"
+                      aria-invalid={Boolean(otpForm.formState.errors.otp)}
+                      {...otpForm.register("otp")}
+                    />
+                    <FieldError
+                      errors={[otpForm.formState.errors.otp]}
+                      className="pl-1"
+                    />
+                  </Field>
+                </FieldGroup>
 
                 <Button
                   type="submit"
@@ -459,6 +484,9 @@ export function LoginForm() {
                   className={AUTH_BUTTON_CLASS}
                   disabled={otpForm.formState.isSubmitting}
                 >
+                  {otpForm.formState.isSubmitting && (
+                    <Spinner data-icon="inline-start" />
+                  )}
                   {otpForm.formState.isSubmitting
                     ? "Verifying..."
                     : "Verify & Sign In"}
@@ -474,74 +502,92 @@ export function LoginForm() {
             <form
               onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}
               noValidate
-              className="flex flex-col gap-4"
+              className="flex flex-col gap-3.5 sm:gap-4"
             >
-              <div className="flex flex-col gap-2">
-                <Label
-                  htmlFor="email"
-                  className="pl-1 text-[15px] font-bold sm:text-base"
-                >
-                  Email Address
-                </Label>
-                <AuthInput
-                  id="email"
-                  type="email"
-                  placeholder="student@vittimul.com"
-                  autoComplete="email"
-                  icon={<Mail />}
-                  aria-invalid={Boolean(passwordForm.formState.errors.email)}
-                  {...passwordForm.register("email")}
-                />
-                {passwordForm.formState.errors.email && (
-                  <p className="pl-2 text-sm text-destructive" role="alert">
-                    {passwordForm.formState.errors.email.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between px-1">
-                  <Label
-                    htmlFor="password"
-                    className="text-[15px] font-bold sm:text-base"
-                  >
-                    Password
-                  </Label>
-                  <Link
-                    href="/forgot-password"
-                    className="text-sm font-semibold text-muted-foreground hover:text-primary hover:underline"
-                  >
-                    Forgot password?
-                  </Link>
-                </div>
-                <AuthInput
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  icon={<Lock />}
-                  endAdornment={
-                    <PasswordVisibilityToggle
-                      visible={showPassword}
-                      onToggle={() => setShowPassword((prev) => !prev)}
-                    />
+              <FieldGroup className="gap-3.5 sm:gap-4">
+                <Field
+                  data-invalid={
+                    Boolean(passwordForm.formState.errors.email) || undefined
                   }
-                  aria-invalid={Boolean(passwordForm.formState.errors.password)}
-                  {...passwordForm.register("password")}
-                />
-                {passwordForm.formState.errors.password && (
-                  <p className="pl-2 text-sm text-destructive" role="alert">
-                    {passwordForm.formState.errors.password.message}
-                  </p>
-                )}
-              </div>
+                  data-disabled={
+                    passwordForm.formState.isSubmitting || undefined
+                  }
+                >
+                  <FieldLabel htmlFor="email" className={AUTH_LABEL_CLASS}>
+                    Email Address
+                  </FieldLabel>
+                  <AuthInput
+                    id="email"
+                    type="email"
+                    placeholder="student@vittimul.com"
+                    autoComplete="email"
+                    disabled={passwordForm.formState.isSubmitting}
+                    icon={<Mail aria-hidden="true" />}
+                    aria-invalid={Boolean(passwordForm.formState.errors.email)}
+                    {...passwordForm.register("email")}
+                  />
+                  <FieldError
+                    errors={[passwordForm.formState.errors.email]}
+                    className="pl-1"
+                  />
+                </Field>
+
+                <Field
+                  data-invalid={
+                    Boolean(passwordForm.formState.errors.password) || undefined
+                  }
+                  data-disabled={
+                    passwordForm.formState.isSubmitting || undefined
+                  }
+                >
+                  <div className="flex items-center justify-between px-0.5">
+                    <FieldLabel
+                      htmlFor="password"
+                      className="text-sm font-bold sm:text-[15px]"
+                    >
+                      Password
+                    </FieldLabel>
+                    <Link
+                      href="/forgot-password"
+                      className="text-xs font-semibold text-muted-foreground hover:text-primary hover:underline sm:text-sm"
+                    >
+                      Forgot password?
+                    </Link>
+                  </div>
+                  <AuthInput
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="••••••••"
+                    autoComplete="current-password"
+                    disabled={passwordForm.formState.isSubmitting}
+                    icon={<Lock aria-hidden="true" />}
+                    endAdornment={
+                      <PasswordVisibilityToggle
+                        visible={showPassword}
+                        onToggle={() => setShowPassword((prev) => !prev)}
+                      />
+                    }
+                    aria-invalid={Boolean(
+                      passwordForm.formState.errors.password
+                    )}
+                    {...passwordForm.register("password")}
+                  />
+                  <FieldError
+                    errors={[passwordForm.formState.errors.password]}
+                    className="pl-1"
+                  />
+                </Field>
+              </FieldGroup>
 
               <Button
                 type="submit"
                 size="lg"
-                className={`mt-1 ${AUTH_BUTTON_CLASS}`}
+                className={AUTH_BUTTON_CLASS}
                 disabled={passwordForm.formState.isSubmitting}
               >
+                {passwordForm.formState.isSubmitting && (
+                  <Spinner data-icon="inline-start" />
+                )}
                 {passwordForm.formState.isSubmitting
                   ? "Signing in..."
                   : "Sign In"}
@@ -553,9 +599,9 @@ export function LoginForm() {
           </TabsContent>
         </Tabs>
 
-        <div className="flex items-center gap-3 py-1">
+        <div className="flex items-center gap-3 py-0.5">
           <Separator className="flex-1" />
-          <span className="shrink-0 text-sm font-medium text-muted-foreground">
+          <span className="shrink-0 text-xs font-medium text-muted-foreground sm:text-sm">
             or
           </span>
           <Separator className="flex-1" />
@@ -577,8 +623,8 @@ export function LoginForm() {
         </Button>
       </CardContent>
 
-      <CardFooter className="flex-col items-stretch gap-3 border-0 bg-transparent p-0 text-center">
-        <p className="text-[15px] text-muted-foreground sm:text-base">
+      <CardFooter className="flex-col items-stretch gap-2 border-0 bg-transparent p-0 text-center">
+        <p className="text-sm text-muted-foreground sm:text-[15px]">
           New to Vittimul?{" "}
           <Link
             href="/register"
