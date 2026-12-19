@@ -1,12 +1,10 @@
 import Image from "next/image"
-import logoLight from "@/public/images/vittimul-logo.png"
-import logoDark from "@/public/images/vittimul-logo-dark.png"
-import logoMark from "@/public/images/vittimul-logo-mark.png"
+import logo from "@/public/images/vittimul-logo.png"
 import { cn } from "@/lib/utils"
 
 interface BrandLogoProps {
   size?: "sm" | "md" | "lg"
-  forceDark?: boolean
+  onDarkSurface?: boolean
   className?: string
 }
 
@@ -19,16 +17,17 @@ export function BrandLogoMark({
     <span
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center",
+        "dark:rounded-lg dark:bg-white dark:p-1",
         className
       )}
     >
       <Image
-        src={logoMark}
+        src={logo}
         alt=""
         aria-hidden="true"
         fill
         sizes="56px"
-        className="object-contain"
+        className="object-cover object-left"
       />
     </span>
   )
@@ -36,7 +35,7 @@ export function BrandLogoMark({
 
 export function BrandLogo({
   size = "md",
-  forceDark = false,
+  onDarkSurface = false,
   className,
 }: BrandLogoProps) {
   const heightClass =
@@ -45,41 +44,27 @@ export function BrandLogo({
       : size === "sm"
         ? "h-9 sm:h-10"
         : "h-11 sm:h-12"
+  const imageSizes = size === "lg" ? "200px" : size === "sm" ? "128px" : "160px"
 
   return (
-    <span className={cn("inline-flex shrink-0 items-center", className)}>
-      {forceDark ? (
-        <Image
-          src={logoDark}
-          alt="Vittimul MCQ"
-          width={990}
-          height={460}
-          priority
-          className={cn("w-auto object-contain", heightClass)}
-        />
-      ) : (
-        <>
-          <Image
-            src={logoLight}
-            alt="Vittimul MCQ"
-            width={990}
-            height={460}
-            priority
-            className={cn("w-auto object-contain dark:hidden", heightClass)}
-          />
-          <Image
-            src={logoDark}
-            alt="Vittimul MCQ"
-            width={990}
-            height={460}
-            priority
-            className={cn(
-              "hidden w-auto object-contain dark:block",
-              heightClass
-            )}
-          />
-        </>
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center",
+        onDarkSurface
+          ? "rounded-md bg-white px-1.5"
+          : "dark:rounded-md dark:bg-white dark:px-1.5",
+        className
       )}
+    >
+      <Image
+        src={logo}
+        alt="Vittimul MCQ"
+        width={2007}
+        height={783}
+        priority
+        sizes={imageSizes}
+        className={cn("w-auto object-contain", heightClass)}
+      />
     </span>
   )
 }

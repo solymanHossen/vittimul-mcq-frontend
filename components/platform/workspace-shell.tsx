@@ -6,7 +6,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { isAdminRole, isStaffRole } from "@/auth.config"
-import { BrandLogoMark } from "@/components/brand-logo"
+import { BrandLogo, BrandLogoMark } from "@/components/brand-logo"
 import { ThemeToggle } from "@/components/theme-provider"
 import { SignOutButton } from "@/components/sign-out-button"
 import { Button } from "@/components/ui/button"
@@ -183,38 +183,25 @@ function WorkspaceSidebar({
               asChild
               size="lg"
               tooltip={isAdminPage ? "Vittimul Admin" : "Vittimul MCQ"}
-              className="h-11 rounded-2xl px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-secondary/70"
+              className="h-[72px] rounded-xl px-2 group-data-[collapsible=icon]:h-11 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-secondary/70"
             >
               <Link
                 href={isAdminPage ? "/admin" : "/dashboard"}
                 onClick={closeMobile}
+                className="flex min-w-0 items-center gap-2 group-data-[collapsible=icon]:justify-center"
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent/40">
-                  {isAdminPage ? (
-                    <Shield
-                      className="size-4 text-accent-foreground"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <BrandLogoMark className="size-7.5" />
-                  )}
+                <BrandLogo
+                  size="lg"
+                  className="group-data-[collapsible=icon]:hidden"
+                />
+                <span className="hidden group-data-[collapsible=icon]:inline-flex">
+                  <BrandLogoMark className="size-8" />
                 </span>
-                <span className="flex min-w-0 items-center gap-2 group-data-[collapsible=icon]:hidden">
-                  <span className="truncate text-base font-bold tracking-tight text-[#081c59] dark:text-foreground">
-                    Vittimul
-                    <span className="text-[#0057ff] dark:text-primary">
-                      MCQ
-                    </span>
-                  </span>
-                  {isAdminPage && (
-                    <Badge
-                      variant="secondary"
-                      className="rounded-full px-2 py-0 text-[10px]"
-                    >
-                      Admin
-                    </Badge>
-                  )}
-                </span>
+                {isAdminPage && (
+                  <Badge className="rounded-full px-2 py-0 text-[10px] group-data-[collapsible=icon]:hidden">
+                    Admin
+                  </Badge>
+                )}
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

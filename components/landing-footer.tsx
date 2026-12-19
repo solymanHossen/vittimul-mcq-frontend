@@ -49,7 +49,7 @@ export function LandingFooter() {
               className="inline-flex w-fit items-center rounded-xl transition-opacity duration-200 hover:opacity-90"
               aria-label="ভিত্তিমূল MCQ হোম"
             >
-              <BrandLogo size="lg" forceDark />
+              <BrandLogo size="lg" onDarkSurface />
             </Link>
             <a
               href={SITE_CHANNEL.href}

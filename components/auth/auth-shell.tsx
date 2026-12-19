@@ -149,7 +149,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             aria-label="ভিত্তিমূল MCQ হোম"
             className="mb-8 flex justify-center rounded-xl transition-opacity hover:opacity-85"
           >
-            <BrandLogo forceDark size="lg" />
+            <BrandLogo size="lg" />
           </Link>
           {children}
         </div>
