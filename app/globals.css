@@ -130,6 +130,9 @@
   --surface-shadow-hover:
     0 10px 24px -6px oklch(0.1884 0.0128 248.5103 / 0.09),
     0 2px 6px -1px oklch(0.1884 0.0128 248.5103 / 0.05);
+  --workspace-radius: 0.875rem;
+  --workspace-radius-sm: 0.625rem;
+  --workspace-card-padding: 1rem;
   --card: oklch(0.9784 0.0011 197.1387);
   --card-foreground: oklch(0.1884 0.0128 248.5103);
   --popover: oklch(1 0 0);
@@ -542,19 +545,19 @@
 
 /* Keep workspace pages aligned to the compact dashboard card system. */
 .workspace-design [data-slot="card"] {
-  gap: 1rem;
+  gap: 0.75rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius-2xl);
-  padding-block: var(--workspace-card-padding, 1.25rem);
+  border-radius: var(--workspace-radius);
+  padding-block: var(--workspace-card-padding, 1rem);
 }
 
 .workspace-design [data-slot="card-header"],
 .workspace-design [data-slot="card-content"] {
-  padding-inline: var(--workspace-card-padding, 1.25rem);
+  padding-inline: var(--workspace-card-padding, 1rem);
 }
 
 .workspace-design [data-slot="card-footer"] {
-  padding: var(--workspace-card-padding, 1.25rem);
+  padding: var(--workspace-card-padding, 1rem);
 }
 
 .workspace-design [data-slot="card"]:has(> [data-slot="card-footer"]) {
@@ -562,23 +565,25 @@
 }
 
 .workspace-design [data-slot="card-title"] {
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -0.02em;
 }
 
 .workspace-design [data-slot="card-description"] {
   font-size: 0.9375rem;
-  font-weight: 500;
-  line-height: 1.55;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 /* Semantic workspace card & accent surfaces adapting to dynamic category tokens in light & dark mode. */
 @utility dashboard-surface {
+  border-radius: var(--workspace-radius);
   background-color: var(--surface-elevated);
   box-shadow: var(--surface-shadow);
 }
 
 @utility dashboard-surface-interactive {
+  border-radius: var(--workspace-radius);
   background-color: var(--surface-elevated);
   box-shadow: var(--surface-shadow);
   transition:
@@ -598,8 +603,18 @@
   }
 }
 
+@utility dashboard-tile {
+  border-radius: var(--workspace-radius-sm);
+}
+
+@utility dashboard-bar {
+  border-top-left-radius: var(--workspace-radius-sm);
+  border-top-right-radius: var(--workspace-radius-sm);
+}
+
 @utility dashboard-priority-surface {
   border: 1px solid color-mix(in srgb, var(--primary) 16%, var(--border));
+  border-radius: var(--workspace-radius);
   box-shadow: var(--surface-shadow);
   background: linear-gradient(
     90deg,
@@ -611,11 +626,13 @@
 
 @utility dashboard-cycle-surface {
   border: 1px solid color-mix(in srgb, var(--primary) 14%, var(--border));
+  border-radius: var(--workspace-radius);
   box-shadow: var(--surface-shadow);
   background-color: color-mix(in srgb, var(--accent) 52%, var(--surface-elevated));
 }
 
 @utility dashboard-rank-banner {
   border: 1px solid color-mix(in srgb, var(--primary) 14%, transparent);
+  border-radius: var(--workspace-radius-sm);
   background-color: color-mix(in srgb, var(--accent) 72%, var(--surface-elevated));
 }

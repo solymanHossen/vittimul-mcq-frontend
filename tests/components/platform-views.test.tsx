@@ -42,63 +42,18 @@ describe("Platform Interactive UI Views", () => {
     mockPush.mockClear()
   })
 
-  it("DashboardHubClient renders KPIs, filters by track/search, and launches Fix-It Drill", async () => {
-    const user = userEvent.setup()
-    const allExams = [
-      {
-        id: "exam_bcs",
-        title: "47th BCS Central Model Test",
-        type: "LIVE_MODEL_TEST",
-        targetTrack: "BCS",
-        visibility: "PUBLIC",
-        status: "PUBLISHED",
-        latestVersion: 1,
-        durationMin: 15,
-        marksPerCorrectCenti: 100,
-        negativeMarkCenti: 50,
-        shuffleQuestions: true,
-        shuffleOptions: true,
-        questionIds: ["q1", "q2"],
-      },
-      {
-        id: "exam_bank",
-        title: "Bangladesh Bank AD Sprint",
-        type: "PRACTICE",
-        targetTrack: "BANK",
-        visibility: "PUBLIC",
-        status: "PUBLISHED",
-        latestVersion: 1,
-        durationMin: 10,
-        marksPerCorrectCenti: 100,
-        negativeMarkCenti: 25,
-        shuffleQuestions: true,
-        shuffleOptions: true,
-        questionIds: ["q3"],
-      },
-    ]
-
+  it("DashboardHubClient renders KPIs, Today's Priority, weak-topic insights, Daily Output, and Leaderboard", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input)
-      if (url.includes("/api/v1/exams")) {
-        const parsed = new URL(url, "http://localhost")
-        const q = (parsed.searchParams.get("q") ?? "").toLowerCase()
-        const filtered = q
-          ? allExams.filter((e) => e.title.toLowerCase().includes(q))
-          : allExams
-        return jsonRes({
-          exams: filtered,
-          exam: { id: "exam_fixit_1" },
-        })
-      }
       if (url.endsWith("/api/v1/attempts")) {
         return jsonRes({
           attempts: [
             {
               id: "att_1",
+              examId: "exam_bcs",
               examTitle: "47th BCS Central Model Test",
-              finalScoreCenti: 150,
-              whatIfNoGuessScoreCenti: 200,
-              secondThoughtLossCenti: 0,
+              status: "IN_PROGRESS",
+              finalScoreCenti: 225,
               totalCorrect: 2,
               totalWrong: 1,
               totalSkipped: 0,
@@ -114,22 +69,46 @@ describe("Platform Interactive UI Views", () => {
               topicName: "Constitution of Bangladesh",
               subjectName: "Bangladesh Affairs",
               totalAnswered: 10,
-              totalCorrect: 8,
-              masteryScore: 80,
-            },
-          ],
-          confusionGroups: [
-            {
-              id: "cg_1",
-              title: "Article 7 vs 7A",
-              comparisonNote: "7 = Supremacy, 7A = Abolition offense",
-              questionIds: ["q1"],
+              totalCorrect: 4,
+              masteryScore: 40,
             },
           ],
         })
       }
       if (url.endsWith("/api/v1/reviews")) {
         return jsonRes({ dueCount: 3, cards: [] })
+      }
+      if (url.includes("/api/v1/workspace/summary")) {
+        return jsonRes({
+          xp: 170,
+          accuracy: 67,
+          rank: 10,
+          dailyOutput: [
+            {
+              dayLabel: "14",
+              dateIso: "2026-12-14",
+              questionsSolved: 76,
+              accuracy: 67,
+              minutesStudied: 45,
+            },
+          ],
+          topLeaderboard: [
+            {
+              userId: "u_1",
+              name: "Super Administrator",
+              points: 650,
+              accuracy: 92,
+              streakDays: 10,
+            },
+          ],
+          currentUserEntry: {
+            userId: "u_me",
+            name: "Learner",
+            points: 170,
+            accuracy: 67,
+            streakDays: 3,
+          },
+        })
       }
       return jsonRes({})
     })
@@ -149,29 +128,31 @@ describe("Platform Interactive UI Views", () => {
       screen.getByRole("heading", { name: "Continue Learning" })
     ).toBeInTheDocument()
     expect(
+      screen.getByRole("link", { name: /resume unfinished exam/i })
+    ).toHaveAttribute("href", "/exams/exam_bcs")
+    expect(
+      screen.getByRole("heading", { name: "Improve Accuracy" })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/focus on constitution of bangladesh \(40%\)/i)
+    ).toBeInTheDocument()
+    expect(
       screen.getByRole("heading", { name: "Learning Cycle" })
     ).toBeInTheDocument()
-
     expect(
-      await screen.findByText("47th BCS Central Model Test")
+      screen.getByRole("heading", { name: "Daily Output" })
     ).toBeInTheDocument()
-    expect(screen.getByText("Bangladesh Bank AD Sprint")).toBeInTheDocument()
-
-    // Search with no match shows EmptyState and Clear search restores list
-    await user.type(screen.getByLabelText(/search exams/i), "nonexistent")
     expect(
-      await screen.findByText(/no matching exams found/i)
+      screen.getByRole("heading", { name: "Leaderboard" })
     ).toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: /clear search/i }))
+    expect(await screen.findByText("Super Administrator")).toBeInTheDocument()
+    expect(screen.getAllByText("#10")).toHaveLength(2)
     expect(
-      await screen.findByText("47th BCS Central Model Test")
-    ).toBeInTheDocument()
-
-    // Launching Fix-It Drill redirects to new custom exam room
-    await user.click(screen.getByRole("button", { name: /fix-it drill/i }))
-    await waitFor(() => {
-      expect(mockPush).toHaveBeenCalledWith("/exams/exam_fixit_1")
-    })
+      screen.queryByRole("heading", { name: "Topic Mastery" })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: /fix-it drill/i })
+    ).not.toBeInTheDocument()
   })
 
   it("shows a spaced-review action when there are no due reviews", async () => {
