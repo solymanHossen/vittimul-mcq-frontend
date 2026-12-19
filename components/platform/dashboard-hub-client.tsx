@@ -329,7 +329,7 @@ export function DashboardHubClient() {
 
       {/* Category Hero Header */}
       <header className="flex min-w-0 items-center gap-3.5">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm sm:size-14">
+        <span className="category-badge-solid flex size-12 shrink-0 items-center justify-center rounded-full shadow-sm sm:size-14">
           {activeCategory ? (
             <CategoryBrandIcon
               iconKey={activeCategory.brandIcon}
@@ -340,9 +340,16 @@ export function DashboardHubClient() {
           )}
         </span>
         <div className="min-w-0">
-          <h1 className="truncate font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
-            {dashboardTitle}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="truncate font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
+              {dashboardTitle}
+            </h1>
+            {activeCategory && (
+              <Badge className="category-badge-soft text-xs font-extrabold">
+                {activeCategory.code}
+              </Badge>
+            )}
+          </div>
           <p className="mt-0.5 truncate text-sm font-semibold text-muted-foreground sm:text-base">
             {dashboardSubtitle}
           </p>

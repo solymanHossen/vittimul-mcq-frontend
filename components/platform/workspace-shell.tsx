@@ -573,16 +573,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
             !isAdminPage && "workspace-design"
           )}
         >
-          <header
-            className="sticky top-0 z-30 flex h-[76px] shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 transition-colors sm:px-6"
-            style={
-              !isAdminPage && activeCategory
-                ? {
-                    borderBottomColor: `${normalizeHexColor(activeCategory.brandColor, DEFAULT_BRAND_COLOR)}45`,
-                  }
-                : undefined
-            }
-          >
+          <header className="sticky top-0 z-30 flex h-[76px] shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 transition-colors sm:px-6">
             <div className="flex min-w-0 items-center gap-2">
               <SidebarTrigger
                 className="-ml-1 size-9 rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -636,15 +627,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     >
                       <span
                         aria-hidden="true"
-                        className="flex size-6 shrink-0 items-center justify-center rounded-full text-white"
-                        style={{
-                          backgroundColor: activeCategory
-                            ? normalizeHexColor(
-                                activeCategory.brandColor,
-                                DEFAULT_BRAND_COLOR
-                              )
-                            : DEFAULT_BRAND_COLOR,
-                        }}
+                        className="category-badge-solid flex size-6 shrink-0 items-center justify-center rounded-full"
                       >
                         {activeCategory ? (
                           <CategoryBrandIcon

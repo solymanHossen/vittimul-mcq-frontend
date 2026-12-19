@@ -653,16 +653,7 @@ export function FsrsDeckClient({
               </h1>
 
             {activeCategory && (
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold shadow-2xs"
-                style={{
-                  backgroundColor: `${normalizeHexColor(activeCategory.brandColor, DEFAULT_BRAND_COLOR)}18`,
-                  color: normalizeHexColor(
-                    activeCategory.brandColor,
-                    DEFAULT_BRAND_COLOR
-                  ),
-                }}
-              >
+              <span className="category-badge-soft inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold shadow-2xs">
                 <CategoryBrandIcon
                   iconKey={activeCategory.brandIcon}
                   className="size-3.5"

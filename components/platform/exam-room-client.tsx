@@ -2,13 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { useTheme } from "next-themes"
 import { useQueryClient } from "@tanstack/react-query"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
-import { applyBrandColorToDocument } from "@/lib/brand-colors"
 import { CategoryBrandIcon } from "@/lib/category-icons"
-import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
@@ -107,18 +104,6 @@ export function ExamRoomClient({
   }
 }) {
   const queryClient = useQueryClient()
-  const { resolvedTheme } = useTheme()
-  const { activeCategory } = useWorkspaceCategory()
-  const isDark = resolvedTheme === "dark"
-
-  // Auto-brand the Exam Room to this specific exam's category brandColor
-  useEffect(() => {
-    if (!examCategory?.brandColor) return
-    applyBrandColorToDocument(examCategory.brandColor, isDark)
-    return () => {
-      applyBrandColorToDocument(activeCategory?.brandColor ?? null, isDark)
-    }
-  }, [examCategory?.brandColor, activeCategory?.brandColor, isDark])
   const [attemptId, setAttemptId] = useState<string | null>(null)
   const [examTitle, setExamTitle] = useState("")
   const [marksPerCorrectCenti, setMarksPerCorrectCenti] = useState(100)

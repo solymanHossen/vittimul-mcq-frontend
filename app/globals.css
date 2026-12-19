@@ -636,3 +636,15 @@
   border-radius: var(--workspace-radius-sm);
   background-color: color-mix(in srgb, var(--accent) 72%, var(--surface-elevated));
 }
+
+/* Scoped category identity badges (never mutate global primary/button/sidebar theme). */
+@utility category-badge-solid {
+  background-color: var(--category-badge-bg, var(--primary));
+  color: var(--category-badge-fg, var(--primary-foreground));
+}
+
+@utility category-badge-soft {
+  border: 1px solid color-mix(in srgb, var(--category-badge-bg, var(--primary)) 22%, transparent);
+  background-color: var(--category-badge-subtle, var(--accent));
+  color: var(--category-badge-subtle-fg, var(--accent-foreground));
+}
