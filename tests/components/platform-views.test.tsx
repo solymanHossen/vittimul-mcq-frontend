@@ -134,8 +134,9 @@ describe("Platform Interactive UI Views", () => {
       screen.getByRole("heading", { name: "Improve Accuracy" })
     ).toBeInTheDocument()
     expect(
-      screen.getByText(/focus on constitution of bangladesh \(40%\)/i)
+      screen.getByText("Constitution of Bangladesh")
     ).toBeInTheDocument()
+    expect(screen.getByText("40%")).toBeInTheDocument()
     expect(
       screen.getByRole("heading", { name: "Learning Cycle" })
     ).toBeInTheDocument()

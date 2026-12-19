@@ -29,9 +29,9 @@ import {
   Empty,
   EmptyDescription,
   EmptyHeader,
-  EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
+import { Progress } from "@/components/ui/progress"
 import {
   Select,
   SelectContent,
@@ -55,6 +55,7 @@ import {
   BookOpen,
   CalendarCheck,
   ChevronRight,
+  Clock,
   GraduationCap,
   Layers,
   ListChecks,
@@ -119,6 +120,7 @@ function getAccuracyTone(accuracy: number) {
       iconClass: "bg-success-subtle text-success",
       badgeClass: "border border-success/25 bg-success-subtle text-success",
       valueClass: "text-success",
+      barClass: "bg-success",
     }
   }
   if (accuracy >= 40) {
@@ -127,6 +129,7 @@ function getAccuracyTone(accuracy: number) {
       iconClass: "bg-warning-subtle text-warning",
       badgeClass: "border border-warning/25 bg-warning-subtle text-warning",
       valueClass: "text-warning",
+      barClass: "bg-warning",
     }
   }
   return {
@@ -135,6 +138,7 @@ function getAccuracyTone(accuracy: number) {
     badgeClass:
       "border border-destructive/25 bg-destructive-subtle text-destructive-text",
     valueClass: "text-destructive-text",
+    barClass: "bg-destructive",
   }
 }
 
@@ -588,49 +592,70 @@ export function DashboardHubClient() {
       >
         {/* Card 1: Continue Learning */}
         <Card className="dashboard-surface flex flex-col justify-between gap-3 border border-border py-4">
-          <CardHeader className="flex flex-row items-center gap-2.5 px-4 sm:px-5">
-            <span className="dashboard-tile flex size-8 shrink-0 items-center justify-center bg-accent text-accent-text">
-              <BookOpen
-                className="size-4.5"
-                strokeWidth={2.1}
-                aria-hidden="true"
-              />
-            </span>
-            <CardTitle className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
-              <h2>Continue Learning</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-1 flex-col items-center justify-between gap-3 px-4 text-center sm:px-5">
-            {unfinishedAttempt ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-1.5 py-1">
-                <Badge className="border border-primary/25 bg-accent text-xs font-extrabold text-accent-text">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 px-4 sm:px-5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="dashboard-tile flex size-8 shrink-0 items-center justify-center bg-accent text-accent-text">
+                <BookOpen
+                  className="size-4.5"
+                  strokeWidth={2.1}
+                  aria-hidden="true"
+                />
+              </span>
+              <CardTitle className="truncate font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                <h2>Continue Learning</h2>
+              </CardTitle>
+            </div>
+            {unfinishedAttempt && (
+              <CardAction className="shrink-0 self-center">
+                <Badge className="border border-primary/25 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text">
                   In progress
                 </Badge>
+              </CardAction>
+            )}
+          </CardHeader>
+          <CardContent className="flex flex-1 flex-col justify-between gap-3 px-4 sm:px-5">
+            {unfinishedAttempt ? (
+              <div className="dashboard-tile flex flex-1 flex-col justify-center gap-1.5 border border-border bg-muted/40 px-3.5 py-3 text-left">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold text-muted-foreground">
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="size-3.5" aria-hidden="true" />
+                    Active session
+                  </span>
+                  {unfinishedAttempt.totalCorrect +
+                    unfinishedAttempt.totalWrong >
+                    0 && (
+                    <span className="tabular-nums">
+                      {unfinishedAttempt.totalCorrect +
+                        unfinishedAttempt.totalWrong}{" "}
+                      answered
+                    </span>
+                  )}
+                </div>
                 <p className="line-clamp-2 text-base leading-snug font-extrabold text-foreground">
                   {unfinishedAttempt.examTitle}
                 </p>
-                <p className="text-sm font-semibold text-muted-foreground">
+                <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
                   Pick up right where you paused.
                 </p>
               </div>
             ) : (
-              <Empty className="gap-1.5 border-0 p-1">
-                <EmptyHeader className="gap-1">
-                  <EmptyMedia>
-                    <BookOpen
-                      className="size-7 text-muted-foreground"
-                      strokeWidth={1.8}
-                      aria-hidden="true"
-                    />
-                  </EmptyMedia>
-                  <EmptyTitle className="text-base font-extrabold text-foreground">
+              <div className="dashboard-tile flex flex-1 items-center gap-3 border border-dashed border-border bg-muted/30 px-3.5 py-3 text-left">
+                <span className="dashboard-tile flex size-9 shrink-0 items-center justify-center bg-background text-muted-foreground">
+                  <BookOpen
+                    className="size-4.5"
+                    strokeWidth={1.9}
+                    aria-hidden="true"
+                  />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold text-foreground sm:text-base">
                     No unfinished lessons
-                  </EmptyTitle>
-                  <EmptyDescription className="text-sm font-semibold text-muted-foreground">
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold text-muted-foreground sm:text-sm">
                     Start a new topic from Study Materials.
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
+                  </p>
+                </div>
+              </div>
             )}
 
             <Button
@@ -657,40 +682,88 @@ export function DashboardHubClient() {
 
         {/* Card 2: Improve Accuracy */}
         <Card className="dashboard-surface flex flex-col justify-between gap-3 border border-border py-4">
-          <CardHeader className="flex flex-row items-center gap-2.5 px-4 sm:px-5">
-            <span
-              className={cn(
-                "dashboard-tile flex size-8 shrink-0 items-center justify-center",
-                accuracyTone.iconClass
-              )}
-            >
-              <Target
-                className="size-4.5"
-                strokeWidth={2.1}
-                aria-hidden="true"
-              />
-            </span>
-            <CardTitle className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
-              <h2>Improve Accuracy</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-1 flex-col items-center justify-between gap-3 px-4 text-center sm:px-5">
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-1">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 px-4 sm:px-5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                className={cn(
+                  "dashboard-tile flex size-8 shrink-0 items-center justify-center",
+                  accuracyTone.iconClass
+                )}
+              >
+                <Target
+                  className="size-4.5"
+                  strokeWidth={2.1}
+                  aria-hidden="true"
+                />
+              </span>
+              <CardTitle className="truncate font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                <h2>Improve Accuracy</h2>
+              </CardTitle>
+            </div>
+            <CardAction className="shrink-0 self-center">
               <Badge
                 className={cn(
-                  "px-3 py-1 text-sm font-extrabold tabular-nums sm:text-base",
+                  "px-2 py-0.5 text-xs font-extrabold",
                   accuracyTone.badgeClass
                 )}
               >
-                <span>{displayAccuracy}% accuracy</span>
-                <span aria-hidden="true">·</span>
-                <span>{accuracyTone.label}</span>
+                {accuracyTone.label}
               </Badge>
-              <p className="max-w-xs text-sm leading-snug font-semibold text-muted-foreground sm:text-base">
-                {weakestTopic
-                  ? `Focus on ${weakestTopic.topicName} (${weakestTopic.masteryScore}%) to raise your accuracy.`
-                  : "Practice more to unlock weak-topic insights."}
-              </p>
+            </CardAction>
+          </CardHeader>
+          <CardContent className="flex flex-1 flex-col justify-between gap-3 px-4 sm:px-5">
+            <div className="flex flex-1 flex-col justify-center gap-2.5 text-left">
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex items-baseline gap-1.5">
+                    <span
+                      className={cn(
+                        "text-2xl leading-none font-extrabold tabular-nums sm:text-3xl",
+                        accuracyTone.valueClass
+                      )}
+                    >
+                      {displayAccuracy}%
+                    </span>
+                    <span className="text-xs font-bold text-muted-foreground sm:text-sm">
+                      accuracy
+                    </span>
+                  </div>
+                  <span className="text-xs font-bold text-muted-foreground tabular-nums">
+                    Target 70%
+                  </span>
+                </div>
+                <Progress
+                  value={displayAccuracy}
+                  label="Current accuracy"
+                  className="h-1.5"
+                  indicatorClassName={accuracyTone.barClass}
+                />
+              </div>
+
+              {weakestTopic ? (
+                <div className="dashboard-tile flex items-center justify-between gap-3 border border-border bg-muted/40 px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-muted-foreground">
+                      Weakest topic
+                    </p>
+                    <p className="truncate text-sm leading-snug font-extrabold text-foreground">
+                      {weakestTopic.topicName}
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      "dashboard-tag shrink-0 px-2 py-0.5 text-xs font-extrabold tabular-nums",
+                      getAccuracyTone(weakestTopic.masteryScore).badgeClass
+                    )}
+                  >
+                    {weakestTopic.masteryScore}%
+                  </span>
+                </div>
+              ) : (
+                <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
+                  Practice more to unlock weak-topic insights.
+                </p>
+              )}
             </div>
 
             <Button
