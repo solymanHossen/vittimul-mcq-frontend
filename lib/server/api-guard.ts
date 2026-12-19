@@ -47,9 +47,12 @@ export function verifySameOriginRequest(request: Request): boolean {
   if (!originHost) return false
 
   const expectedHosts = new Set<string>()
-  const forwardedHost = extractHostname(
-    request.headers.get("x-forwarded-host")
-  )
+  const trustProxy =
+    process.env.NODE_ENV !== "production" ||
+    process.env.TRUST_PROXY === "true"
+  const forwardedHost = trustProxy
+    ? extractHostname(request.headers.get("x-forwarded-host"))
+    : null
   const directHost = extractHostname(request.headers.get("host"))
   if (forwardedHost) expectedHosts.add(forwardedHost)
   if (directHost) expectedHosts.add(directHost)

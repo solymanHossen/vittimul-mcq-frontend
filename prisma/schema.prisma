@@ -28,6 +28,8 @@ enum TargetTrack {
 enum ContentStatus {
   DRAFT
   IN_REVIEW
+  SCHEDULED
+  LIVE
   PUBLISHED
   REJECTED
   ARCHIVED
@@ -75,6 +77,19 @@ enum AuthChallengePurpose {
   VERIFY_EMAIL
   RESET_PASSWORD
   LOGIN_OTP
+}
+
+enum PhoneOtpPurpose {
+  AUTH
+  REGISTER
+  LINK_PHONE
+  RECOVERY
+}
+
+enum ExamArchiveAction {
+  ARCHIVED
+  RESTORED
+  AUTO_ARCHIVED
 }
 
 enum ChallengeStatus {
@@ -145,6 +160,10 @@ model User {
   isActive             Boolean                 @default(true)
   emailVerified        Boolean                 @default(false)
   emailVerifiedAt      DateTime?
+  phoneVerifiedAt      DateTime?
+  hasPassword          Boolean                 @default(true)
+  onboardingCompleted  Boolean                 @default(true)
+  profileCompletedAt   DateTime?
   tokenVersion         Int                     @default(0)
   failedLoginAttempts  Int                     @default(0)
   lockedUntil          DateTime?
@@ -163,7 +182,11 @@ model User {
   passwordResetTokens  PasswordResetToken[]
   sessions             AuthSession[]
   authChallenges       AuthChallenge[]
+  phoneOtpChallenges   PhoneOtpChallenge[]
   createdExams         Exam[]                  @relation("ExamCreator")
+  archivedExams        Exam[]                  @relation("ExamArchiver")
+  examArchiveEvents    ExamArchiveEvent[]
+  examBookmarks        ExamBookmark[]
   createdQuestions     Question[]              @relation("QuestionCreator")
   reviewedQuestions    Question[]              @relation("QuestionReviewer")
   attempts             ExamAttempt[]
@@ -201,29 +224,61 @@ model User {
   categoryRef          ExamCategory?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@unique([email, activeMarker])
+  @@unique([phone, activeMarker])
   @@index([phone])
   @@index([role, deletedAt])
   @@index([isActive, role, deletedAt])
   @@index([targetTrack, deletedAt])
   @@index([categoryId, deletedAt])
   @@index([isActive, deletedAt, contributorPoints(sort: Desc)])
+  @@index([isActive, deletedAt, targetTrack, contributorPoints(sort: Desc)])
   @@map("users")
 }
 
 model RefreshToken {
-  id        String    @id @default(cuid()) @db.VarChar(30)
-  jti       String    @unique @db.VarChar(128)
-  familyId  String    @db.VarChar(128)
-  userId    String    @db.VarChar(30)
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
-  revokedAt DateTime?
-  createdAt DateTime  @default(now())
+  id            String    @id @default(cuid()) @db.VarChar(30)
+  jti           String    @unique @db.VarChar(128)
+  familyId      String    @db.VarChar(128)
+  userId        String    @db.VarChar(30)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientType    String    @default("WEB") @db.VarChar(16)
+  deviceName    String?   @db.VarChar(120)
+  userAgent     String?   @db.VarChar(255)
+  ipHash        String?   @db.Char(64)
+  replacedByJti String?   @db.VarChar(128)
+  lastUsedAt    DateTime?
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  createdAt     DateTime  @default(now())
 
   @@index([userId])
+  @@index([userId, revokedAt, expiresAt])
   @@index([familyId])
+  @@index([familyId, revokedAt])
   @@index([expiresAt])
   @@map("refresh_tokens")
+}
+
+model PhoneOtpChallenge {
+  id                String          @id @default(cuid()) @db.VarChar(30)
+  phone             String          @db.VarChar(24)
+  purpose           PhoneOtpPurpose @default(AUTH)
+  otpHash           String          @db.Char(64)
+  otpSalt           String          @db.Char(32)
+  failedAttempts    Int             @default(0) @db.TinyInt
+  maxAttempts       Int             @default(5) @db.TinyInt
+  ipHash            String?         @db.Char(64)
+  resendAvailableAt DateTime
+  expiresAt         DateTime
+  consumedAt        DateTime?
+  userId            String?         @db.VarChar(30)
+  createdAt         DateTime        @default(now())
+  user              User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([phone, purpose, consumedAt, createdAt(sort: Desc)])
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("phone_otp_challenges")
 }
 
 model VerificationOtp {
@@ -236,6 +291,7 @@ model VerificationOtp {
   createdAt DateTime  @default(now())
 
   @@index([email, usedAt])
+  @@index([email, usedAt, createdAt(sort: Desc)])
   @@index([expiresAt])
   @@map("verification_otps")
 }
@@ -286,6 +342,7 @@ model AuthChallenge {
   user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, purpose, expiresAt])
+  @@index([userId, purpose, consumedAt, createdAt(sort: Desc)])
   @@index([expiresAt])
   @@map("auth_challenges")
 }
@@ -300,6 +357,7 @@ model Subject {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   topics       Topic[]
+  exams        Exam[]
 
   @@unique([name, activeMarker])
   @@unique([slug, activeMarker])
@@ -426,6 +484,7 @@ model Question {
   @@index([confusionGroupId])
   @@index([status, deletedAt])
   @@index([status, deletedAt, createdAt(sort: Desc)])
+  @@index([deletedAt, createdAt(sort: Desc), id(sort: Desc)])
   @@index([createdById])
   @@index([reviewedById])
   @@fulltext([statement])
@@ -486,43 +545,102 @@ model QuestionRevision {
 }
 
 model Exam {
-  id                   String            @id @default(cuid()) @db.VarChar(30)
-  title                String            @db.VarChar(200)
-  slug                 String            @db.VarChar(191)
-  activeMarker         Boolean?          @default(true)
-  type                 ExamType          @default(PRACTICE)
-  visibility           ExamVisibility    @default(PUBLIC)
-  targetTrack          TargetTrack       @default(BCS)
-  categoryId           String?           @db.VarChar(30)
-  status               ContentStatus     @default(DRAFT)
-  latestVersion        Int               @default(0)
-  durationMin          Int               @db.SmallInt
-  marksPerCorrectCenti Int               @default(100)
-  negativeMarkCenti    Int               @default(50)
-  maxAttempts          Int?              @db.SmallInt
+  id                   String              @id @default(cuid()) @db.VarChar(30)
+  title                String              @db.VarChar(200)
+  slug                 String              @db.VarChar(191)
+  activeMarker         Boolean?            @default(true)
+  type                 ExamType            @default(PRACTICE)
+  visibility           ExamVisibility      @default(PUBLIC)
+  targetTrack          TargetTrack         @default(BCS)
+  categoryId           String?             @db.VarChar(30)
+  subjectId            String?             @db.VarChar(30)
+  status               ContentStatus       @default(DRAFT)
+  latestVersion        Int                 @default(0)
+  durationMin          Int                 @db.SmallInt
+  marksPerCorrectCenti Int                 @default(100)
+  negativeMarkCenti    Int                 @default(50)
+  maxAttempts          Int?                @db.SmallInt
+  difficulty           Int                 @default(2) @db.TinyInt
+  archiveYear          Int?                @db.SmallInt
+  archiveSession       String?             @db.VarChar(64)
+  archivedAt           DateTime?
+  archivedById         String?             @db.VarChar(30)
+  archiveReason        String?             @db.VarChar(300)
+  questionCount        Int                 @default(0) @db.SmallInt
+  totalAttempts        Int                 @default(0)
+  rankedAttempts       Int                 @default(0)
+  avgScoreCenti        Int                 @default(0)
+  topScoreCenti        Int                 @default(0)
+  bookmarkCount        Int                 @default(0)
+  hasSolutions         Boolean             @default(true)
   startsAt             DateTime?
   endsAt               DateTime?
-  shuffleQuestions     Boolean           @default(true)
-  shuffleOptions       Boolean           @default(true)
-  createdById          String?           @db.VarChar(30)
+  shuffleQuestions     Boolean             @default(true)
+  shuffleOptions       Boolean             @default(true)
+  createdById          String?             @db.VarChar(30)
   deletedAt            DateTime?
-  createdAt            DateTime          @default(now())
-  updatedAt            DateTime          @updatedAt
-  createdBy            User?             @relation("ExamCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  categoryRef          ExamCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  createdBy            User?               @relation("ExamCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  archivedBy           User?               @relation("ExamArchiver", fields: [archivedById], references: [id], onDelete: SetNull)
+  categoryRef          ExamCategory?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  subjectRef           Subject?            @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   draftQuestions       ExamQuestion[]
   revisions            ExamRevision[]
   attempts             ExamAttempt[]
   challenges           FriendChallenge[]
   questionBankPapers   QuestionBankPaper[]
+  archiveEvents        ExamArchiveEvent[]
+  bookmarks            ExamBookmark[]
 
   @@unique([slug, activeMarker])
   @@index([type, status, deletedAt, startsAt])
   @@index([status, deletedAt, startsAt(sort: Desc)])
+  @@index([status, deletedAt, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([status, deletedAt, archivedAt(sort: Desc), id(sort: Desc)])
+  @@index([status, deletedAt, categoryId, archivedAt(sort: Desc), id(sort: Desc)])
+  @@index([status, deletedAt, archiveYear, archivedAt(sort: Desc)])
+  @@index([status, deletedAt, subjectId, archivedAt(sort: Desc)])
+  @@index([status, deletedAt, difficulty, archivedAt(sort: Desc)])
+  @@index([status, deletedAt, totalAttempts(sort: Desc), id(sort: Desc)])
+  @@index([status, deletedAt, endsAt])
   @@index([targetTrack, status, deletedAt])
   @@index([categoryId, status, deletedAt])
   @@index([createdById])
+  @@index([archivedById])
+  @@fulltext([title])
   @@map("exams")
+}
+
+model ExamArchiveEvent {
+  id            String            @id @default(cuid()) @db.VarChar(30)
+  examId        String            @db.VarChar(30)
+  action        ExamArchiveAction
+  fromStatus    ContentStatus
+  toStatus      ContentStatus
+  reason        String?           @db.VarChar(300)
+  actorId       String?           @db.VarChar(30)
+  snapshotStats Json?
+  createdAt     DateTime          @default(now())
+  exam          Exam              @relation(fields: [examId], references: [id], onDelete: Cascade)
+  actor         User?             @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([examId, createdAt(sort: Desc)])
+  @@index([actorId, createdAt(sort: Desc)])
+  @@map("exam_archive_events")
+}
+
+model ExamBookmark {
+  userId    String   @db.VarChar(30)
+  examId    String   @db.VarChar(30)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@id([userId, examId])
+  @@index([examId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("exam_bookmarks")
 }
 
 model ExamQuestion {
@@ -591,6 +709,7 @@ model FriendChallenge {
   attempts       ExamAttempt[]
 
   @@index([hostId, status])
+  @@index([hostId, createdAt])
   @@index([examId])
   @@index([examRevisionId])
   @@index([status, expiresAt])
@@ -617,6 +736,7 @@ model ExamAttempt {
   challengeId             String?           @db.VarChar(30)
   attemptNumber           Int               @default(1) @db.SmallInt
   isRanked                Boolean           @default(true)
+  isArchivePractice       Boolean           @default(false)
   activeSlot              String?           @unique @db.VarChar(64)
   lockVersion             Int               @default(0)
   scoringVersion          String            @default("v1") @db.VarChar(32)
@@ -642,9 +762,11 @@ model ExamAttempt {
 
   @@unique([userId, examId, attemptNumber])
   @@index([userId, examId, status, expiresAt])
+  @@index([userId, examId, status, finalScoreCenti(sort: Desc)])
   @@index([examId, status, isRanked, finalScoreCenti(sort: Desc), durationSec(sort: Asc)])
   @@index([challengeId, status, finalScoreCenti(sort: Desc), durationSec(sort: Asc)])
   @@index([userId, startedAt(sort: Desc)])
+  @@index([userId, submittedAt(sort: Desc)])
   @@index([userId, status, submittedAt(sort: Desc)])
   @@index([status, expiresAt])
   @@index([examRevisionId])
@@ -834,8 +956,11 @@ model AuditLog {
 
   @@index([timestamp])
   @@index([action])
+  @@index([action, timestamp(sort: Desc)])
   @@index([severity])
+  @@index([severity, timestamp(sort: Desc)])
   @@index([actorUserId])
+  @@index([actorUserId, timestamp(sort: Desc)])
   @@index([actorEmail])
   @@map("audit_logs")
 }

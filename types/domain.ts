@@ -2,9 +2,19 @@ export type TargetTrack = "BCS" | "NTRCA" | "BANK" | "PRIMARY" | "GENERAL"
 export type ContentStatus =
   | "DRAFT"
   | "IN_REVIEW"
+  | "SCHEDULED"
+  | "LIVE"
   | "PUBLISHED"
   | "REJECTED"
   | "ARCHIVED"
+export type ExamArchiveAction = "ARCHIVED" | "RESTORED" | "AUTO_ARCHIVED"
+export type ArchiveSortOption =
+  | "newest"
+  | "oldest"
+  | "most_attempted"
+  | "popular"
+  | "highest_score"
+export type ArchiveAttemptFilter = "ALL" | "ATTEMPTED" | "UNATTEMPTED"
 export type ExamType =
   | "PRACTICE"
   | "LIVE_MODEL_TEST"
@@ -136,6 +146,8 @@ export interface Exam {
   categoryId?: string | null
   categoryCode?: string
   categoryName?: string
+  subjectId?: string | null
+  subjectName?: string | null
   visibility: ExamVisibility
   ownerId?: string | null
   status: ContentStatus
@@ -143,11 +155,89 @@ export interface Exam {
   durationMin: number
   marksPerCorrectCenti: number
   negativeMarkCenti: number
+  difficulty?: number
+  archiveYear?: number | null
+  archiveSession?: string | null
+  archivedAtMs?: number | null
+  archivedById?: string | null
+  archiveReason?: string | null
+  questionCount?: number
+  totalAttempts?: number
+  rankedAttempts?: number
+  avgScoreCenti?: number
+  topScoreCenti?: number
+  bookmarkCount?: number
+  hasSolutions?: boolean
   shuffleQuestions: boolean
   shuffleOptions: boolean
   startsAtMs?: number | null
   endsAtMs?: number | null
   questionIds: string[]
+}
+
+export interface ArchivedExamUserState {
+  attempted: boolean
+  attemptCount: number
+  bestScoreCenti: number | null
+  lastAttemptedAtMs: number | null
+  inProgressAttemptId: string | null
+  isBookmarked: boolean
+}
+
+export interface ArchivedExamItem {
+  id: string
+  title: string
+  slug: string
+  type: ExamType
+  targetTrack: TargetTrack
+  categoryId: string | null
+  categoryCode: string
+  categoryName: string
+  categoryColor: string
+  subjectId: string | null
+  subjectName: string | null
+  status: ContentStatus
+  difficulty: number
+  archiveYear: number | null
+  archiveSession: string | null
+  archivedAtMs: number
+  archiveReason: string | null
+  durationMin: number
+  marksPerCorrectCenti: number
+  negativeMarkCenti: number
+  questionCount: number
+  totalAttempts: number
+  rankedAttempts: number
+  avgScoreCenti: number
+  topScoreCenti: number
+  bookmarkCount: number
+  hasSolutions: boolean
+  startsAtMs: number | null
+  endsAtMs: number | null
+  userState: ArchivedExamUserState
+}
+
+export interface ArchiveFacets {
+  categories: Array<{ code: string; name: string; count: number }>
+  subjects: Array<{ id: string; name: string; count: number }>
+  years: Array<{ year: number; count: number }>
+  sessions: Array<{ session: string; count: number }>
+  totalArchived: number
+  attemptedByUser: number
+  bookmarkedByUser: number
+}
+
+export interface ExamArchiveEventDto {
+  id: string
+  examId: string
+  action: ExamArchiveAction
+  fromStatus: ContentStatus
+  toStatus: ContentStatus
+  reason: string | null
+  actorId: string | null
+  actorName: string | null
+  snapshotStats: Record<string, unknown> | null
+  createdAtMs: number
 }
 
 export interface LiveAttemptQuestion {
@@ -188,6 +278,8 @@ export interface ExamAttempt {
   examType: ExamType
   examRevisionVersion: number
   challengeId?: string | null
+  isRanked?: boolean
+  isArchivePractice?: boolean
   status: AttemptStatus
   marksPerCorrectCenti: number
   negativeMarkCenti: number

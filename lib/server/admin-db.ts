@@ -1766,112 +1766,215 @@ export const adminDb = {
   /* 6. Users & RBAC Management                                               */
   /* ======================================================================== */
   users: {
-    async list(q?: string): Promise<AdminUserSummary[]> {
+    async listPaginated(
+      q?: string,
+      page = 1,
+      pageSize = 20
+    ): Promise<{ users: AdminUserSummary[]; total: number }> {
       if (isMemoryTestMode()) {
-        return []
+        return { users: [], total: 0 }
       }
 
-      const rows = await prisma.user.findMany({
-        where: {
-          deletedAt: null,
-          ...(q
-            ? {
-                OR: [
-                  { name: { contains: q } },
-                  { email: { contains: q } },
-                  { phone: { contains: q } },
-                ],
-              }
-            : {}),
-        },
-        include: {
-          categoryRef: { select: { name: true } },
-          _count: { select: { attempts: true } },
-        },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-      })
+      const where = {
+        deletedAt: null,
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q } },
+                { email: { contains: q } },
+                { phone: { contains: q } },
+              ],
+            }
+          : {}),
+      }
 
-      return rows.map((u) => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        phone: u.phone,
-        role: u.role,
-        isActive: u.isActive,
-        targetTrack: u.targetTrack,
-        categoryId: u.categoryId,
-        categoryName: u.categoryRef?.name ?? u.targetTrack,
-        contributorPoints: u.contributorPoints,
-        streakDays: u.streakDays,
-        attemptCount: u._count.attempts,
-        createdAtMs: u.createdAt.getTime(),
-      }))
+      const safePage = Math.max(1, page)
+      const safePageSize = Math.min(Math.max(1, pageSize), 100)
+      const [total, rows] = await Promise.all([
+        prisma.user.count({ where }),
+        prisma.user.findMany({
+          where,
+          include: {
+            categoryRef: { select: { name: true } },
+            _count: { select: { attempts: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          skip: (safePage - 1) * safePageSize,
+          take: safePageSize,
+        }),
+      ])
+
+      return {
+        total,
+        users: rows.map((u) => ({
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          phone: u.phone,
+          role: u.role,
+          isActive: u.isActive,
+          targetTrack: u.targetTrack,
+          categoryId: u.categoryId,
+          categoryName: u.categoryRef?.name ?? u.targetTrack,
+          contributorPoints: u.contributorPoints,
+          streakDays: u.streakDays,
+          attemptCount: u._count.attempts,
+          createdAtMs: u.createdAt.getTime(),
+        })),
+      }
+    },
+
+    async list(q?: string): Promise<AdminUserSummary[]> {
+      const { users } = await this.listPaginated(q, 1, 100)
+      return users
     },
 
     async update(
       id: string,
-      input: { role?: UserRole; isActive?: boolean }
-    ): Promise<AdminUserSummary | null> {
+      input: { role?: UserRole; isActive?: boolean; actorRole?: UserRole }
+    ): Promise<
+      | { ok: true; user: AdminUserSummary }
+      | { ok: false; status: number; code: string; message: string }
+    > {
       if (isMemoryTestMode()) {
+        const existingMem = await db.users.findById(id)
+        if (!existingMem) {
+          return {
+            ok: false,
+            status: 404,
+            code: "USER_NOT_FOUND",
+            message: "User not found.",
+          }
+        }
+        if (
+          existingMem.role === "SUPER_ADMIN" &&
+          input.actorRole &&
+          input.actorRole !== "SUPER_ADMIN"
+        ) {
+          return {
+            ok: false,
+            status: 403,
+            code: "SUPER_ADMIN_PROTECTED",
+            message: "Only a Super Admin can modify another Super Admin.",
+          }
+        }
+        const shouldRevoke =
+          (input.role !== undefined && input.role !== existingMem.role) ||
+          input.isActive === false
         const updatedMem = await db.users.update(id, {
           ...(input.role !== undefined ? { role: input.role } : {}),
           ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         })
-        if (!updatedMem) return null
+        if (!updatedMem) {
+          return {
+            ok: false,
+            status: 404,
+            code: "USER_NOT_FOUND",
+            message: "User not found.",
+          }
+        }
+        if (shouldRevoke) {
+          await db.users.incrementTokenVersion(id)
+          await db.refreshTokens.revokeAllForUser(id)
+        }
         return {
-          id: updatedMem.id,
-          name: updatedMem.name,
-          email: updatedMem.email,
-          phone: updatedMem.phone ?? null,
-          role: updatedMem.role,
-          isActive: updatedMem.isActive,
-          targetTrack: "GENERAL",
-          categoryId: null,
-          categoryName: null,
-          contributorPoints: 0,
-          streakDays: 0,
-          attemptCount: 0,
-          createdAtMs: Date.parse(updatedMem.createdAt) || Date.now(),
+          ok: true,
+          user: {
+            id: updatedMem.id,
+            name: updatedMem.name,
+            email: updatedMem.email,
+            phone: updatedMem.phone ?? null,
+            role: updatedMem.role,
+            isActive: updatedMem.isActive,
+            targetTrack: updatedMem.targetTrack,
+            categoryId: updatedMem.categoryId ?? null,
+            categoryName: null,
+            contributorPoints: 0,
+            streakDays: 0,
+            attemptCount: 0,
+            createdAtMs: Date.parse(updatedMem.createdAt) || Date.now(),
+          },
         }
       }
 
       const existing = await prisma.user.findFirst({
         where: { id, deletedAt: null },
+        select: { id: true, role: true, isActive: true },
       })
-      if (!existing) return null
+      if (!existing) {
+        return {
+          ok: false,
+          status: 404,
+          code: "USER_NOT_FOUND",
+          message: "User not found.",
+        }
+      }
 
-      const updated = await prisma.user.update({
-        where: { id },
-        data: {
-          ...(input.role !== undefined ? { role: input.role } : {}),
-          ...(input.isActive !== undefined
-            ? {
-                isActive: input.isActive,
-                disabledAt: input.isActive ? null : new Date(),
-              }
-            : {}),
-        },
-        include: {
-          categoryRef: { select: { name: true } },
-          _count: { select: { attempts: true } },
-        },
+      if (
+        existing.role === "SUPER_ADMIN" &&
+        input.actorRole &&
+        input.actorRole !== "SUPER_ADMIN"
+      ) {
+        return {
+          ok: false,
+          status: 403,
+          code: "SUPER_ADMIN_PROTECTED",
+          message: "Only a Super Admin can modify another Super Admin.",
+        }
+      }
+
+      const shouldRevokeSessions =
+        (input.role !== undefined && input.role !== existing.role) ||
+        input.isActive === false
+
+      const updated = await prisma.$transaction(async (tx) => {
+        const u = await tx.user.update({
+          where: { id },
+          data: {
+            ...(input.role !== undefined ? { role: input.role } : {}),
+            ...(input.isActive !== undefined
+              ? {
+                  isActive: input.isActive,
+                  disabledAt: input.isActive ? null : new Date(),
+                }
+              : {}),
+            ...(shouldRevokeSessions
+              ? { tokenVersion: { increment: 1 } }
+              : {}),
+          },
+          include: {
+            categoryRef: { select: { name: true } },
+            _count: { select: { attempts: true } },
+          },
+        })
+
+        if (shouldRevokeSessions) {
+          await tx.refreshToken.updateMany({
+            where: { userId: id, revokedAt: null },
+            data: { revokedAt: new Date() },
+          })
+        }
+
+        return u
       })
 
       return {
-        id: updated.id,
-        name: updated.name,
-        email: updated.email,
-        phone: updated.phone,
-        role: updated.role,
-        isActive: updated.isActive,
-        targetTrack: updated.targetTrack,
-        categoryId: updated.categoryId,
-        categoryName: updated.categoryRef?.name ?? updated.targetTrack,
-        contributorPoints: updated.contributorPoints,
-        streakDays: updated.streakDays,
-        attemptCount: updated._count.attempts,
-        createdAtMs: updated.createdAt.getTime(),
+        ok: true,
+        user: {
+          id: updated.id,
+          name: updated.name,
+          email: updated.email,
+          phone: updated.phone,
+          role: updated.role,
+          isActive: updated.isActive,
+          targetTrack: updated.targetTrack,
+          categoryId: updated.categoryId,
+          categoryName: updated.categoryRef?.name ?? updated.targetTrack,
+          contributorPoints: updated.contributorPoints,
+          streakDays: updated.streakDays,
+          attemptCount: updated._count.attempts,
+          createdAtMs: updated.createdAt.getTime(),
+        },
       }
     },
   },

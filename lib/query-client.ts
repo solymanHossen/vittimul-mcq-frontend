@@ -43,6 +43,13 @@ export const queryKeys = {
       pageSize?: number
     }) => ["exams", "list", params] as const,
   },
+  archive: {
+    all: ["archive"] as const,
+    list: (params: Record<string, unknown>) =>
+      ["archive", "list", params] as const,
+    detail: (examId: string) => ["archive", "detail", examId] as const,
+  },
+  authSessions: ["auth", "sessions"] as const,
   attempts: {
     all: ["attempts"] as const,
   },
@@ -121,5 +128,9 @@ export const queryKeys = {
       page?: number
       pageSize?: number
     }) => ["admin", "billing", "payments", params] as const,
+    archive: (params: { status?: string; q?: string }) =>
+      ["admin", "archive", params] as const,
+    archiveHistory: (examId: string) =>
+      ["admin", "archive", "history", examId] as const,
   },
 } as const

@@ -77,7 +77,9 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { AdminBillingPanel } from "@/components/platform/admin-billing-panel"
+import { AdminArchivePanel } from "@/components/platform/admin-archive-panel"
 import {
+  Archive,
   ArrowRight,
   BookOpen,
   ClipboardCheck,
@@ -153,6 +155,7 @@ type StudioTab =
   | "CURRICULUM"
   | "QUESTION_BANK"
   | "EXAMS"
+  | "ARCHIVE"
   | "USERS"
   | "BILLING"
   | "REPORTS"
@@ -180,6 +183,7 @@ const STUDIO_SECTIONS = [
     icon: Database,
   },
   { value: "EXAMS", slug: "exams", label: "Exams", icon: Timer },
+  { value: "ARCHIVE", slug: "archive", label: "Archive", icon: Archive },
   { value: "USERS", slug: "users", label: "Users", icon: Users },
   {
     value: "BILLING",
@@ -1998,6 +2002,13 @@ export function AdminStudioClient({
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* =================================================================== */}
+        {/* TAB 5B: ARCHIVE LIFECYCLE MANAGEMENT                                */}
+        {/* =================================================================== */}
+        <TabsContent value="ARCHIVE">
+          <AdminArchivePanel />
         </TabsContent>
 
         {/* =================================================================== */}

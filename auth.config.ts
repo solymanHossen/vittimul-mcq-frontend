@@ -19,6 +19,7 @@ export const protectedRoutes = [
   "/dashboard",
   "/study-materials",
   "/exams",
+  "/archive",
   "/quick-practice",
   "/question-bank",
   "/practice",

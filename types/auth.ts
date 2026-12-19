@@ -7,9 +7,19 @@ export type UserRole =
   | "ADMIN"
   | "SUPER_ADMIN"
 
+export type SessionClientType = "WEB" | "MOBILE"
+
 export interface SafeUser {
   id: string
   email: string
+  phone?: string | null
+  phoneVerified?: boolean
+  phoneVerifiedAt?: string | null
+  hasPassword?: boolean
+  onboardingCompleted?: boolean
+  isSyntheticEmail?: boolean
+  targetTrack?: string
+  categoryId?: string | null
   name: string | null
   role: UserRole
   isActive: boolean
@@ -18,9 +28,25 @@ export interface SafeUser {
   updatedAt: string
 }
 
+export interface ActiveSessionInfo {
+  id: string
+  familyId: string
+  clientType: SessionClientType
+  deviceName: string
+  userAgent: string | null
+  createdAt: string
+  lastUsedAt: string | null
+  expiresAt: string
+  isCurrent: boolean
+}
+
 export interface AuthSession {
   user: SafeUser
   accessToken: string
+  refreshToken?: string
+  expiresIn?: number
+  isNewUser?: boolean
+  requiresOnboarding?: boolean
 }
 
 export interface ApiSuccessResponse<T = unknown> {

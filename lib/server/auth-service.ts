@@ -5,21 +5,90 @@ import { isAdminRole, isStaffRole } from "@/auth.config"
 import { db, type StoredUser } from "./db"
 import { recordAuditEvent } from "./audit"
 import { apiError } from "./response"
+import { sha256 } from "./crypto"
+import { getClientIp } from "./rate-limit"
 import {
+  ACCESS_TOKEN_TTL_SECONDS,
   REFRESH_TOKEN_TTL_SECONDS,
   signAccessToken,
   signRefreshToken,
   verifyAccessToken,
 } from "./jwt"
-import { ACCESS_TOKEN_COOKIE } from "./cookies"
-import type { ApiErrorResponse } from "@/types/auth"
+import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "./cookies"
+import type { ApiErrorResponse, SessionClientType } from "@/types/auth"
+
+export function detectClientType(
+  request?: NextRequest,
+  explicit?: SessionClientType
+): SessionClientType {
+  if (explicit === "MOBILE" || explicit === "WEB") return explicit
+  const header = request?.headers.get("x-client-type")?.trim().toUpperCase()
+  if (header === "MOBILE") return "MOBILE"
+  return "WEB"
+}
+
+export function deriveDeviceName(
+  request?: NextRequest,
+  explicitName?: string | null,
+  clientType: SessionClientType = "WEB"
+): string {
+  const custom = explicitName?.trim()
+  if (custom) return custom.slice(0, 120)
+
+  const ua = request?.headers.get("user-agent") ?? ""
+  if (!ua) {
+    return clientType === "MOBILE" ? "Mobile App" : "Web Browser"
+  }
+
+  let browser = "Browser"
+  if (/Edg\//i.test(ua)) browser = "Edge"
+  else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = "Chrome"
+  else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = "Safari"
+  else if (/Firefox\//i.test(ua)) browser = "Firefox"
+  else if (/okhttp|VittimulMobile|ReactNative|Flutter/i.test(ua))
+    browser = "Vittimul App"
+
+  let os = ""
+  if (/iPhone|iPad/i.test(ua)) os = "iOS"
+  else if (/Android/i.test(ua)) os = "Android"
+  else if (/Mac OS X|Macintosh/i.test(ua)) os = "macOS"
+  else if (/Windows/i.test(ua)) os = "Windows"
+  else if (/Linux/i.test(ua)) os = "Linux"
+
+  return os ? `${browser} on ${os}` : browser
+}
+
+export interface IssueTokenOptions {
+  existingFamilyId?: string
+  request?: NextRequest
+  clientType?: SessionClientType
+  deviceName?: string | null
+  jti?: string
+}
 
 export async function issueTokenPair(
   user: StoredUser,
-  existingFamilyId?: string
-): Promise<{ accessToken: string; refreshToken: string; familyId: string }> {
-  const jti = randomUUID()
-  const familyId = existingFamilyId ?? randomUUID()
+  optionsOrFamilyId?: string | IssueTokenOptions
+): Promise<{
+  accessToken: string
+  refreshToken: string
+  familyId: string
+  jti: string
+  sessionId: string
+  clientType: SessionClientType
+  expiresIn: number
+}> {
+  const opts: IssueTokenOptions =
+    typeof optionsOrFamilyId === "string"
+      ? { existingFamilyId: optionsOrFamilyId }
+      : (optionsOrFamilyId ?? {})
+
+  const jti = opts.jti ?? randomUUID()
+  const familyId = opts.existingFamilyId ?? randomUUID()
+  const clientType = detectClientType(opts.request, opts.clientType)
+  const deviceName = deriveDeviceName(opts.request, opts.deviceName, clientType)
+  const userAgent = opts.request?.headers.get("user-agent")?.slice(0, 255) ?? null
+  const ipHash = opts.request ? sha256(getClientIp(opts.request)) : null
 
   const [accessToken, refreshToken] = await Promise.all([
     signAccessToken({
@@ -40,14 +109,26 @@ export async function issueTokenPair(
   ])
 
   const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000)
-  await db.refreshTokens.create({
+  const created = await db.refreshTokens.create({
     jti,
     familyId,
     userId: user.id,
     expiresAt,
+    clientType,
+    deviceName,
+    userAgent,
+    ipHash,
   })
 
-  return { accessToken, refreshToken, familyId }
+  return {
+    accessToken,
+    refreshToken,
+    familyId,
+    jti,
+    sessionId: created.id,
+    clientType,
+    expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+  }
 }
 
 export function extractAccessToken(request: NextRequest): string | null {
@@ -58,6 +139,18 @@ export function extractAccessToken(request: NextRequest): string | null {
   }
 
   return request.cookies.get(ACCESS_TOKEN_COOKIE)?.value ?? null
+}
+
+export function extractRefreshToken(
+  request: NextRequest,
+  bodyRefreshToken?: string
+): string | null {
+  if (bodyRefreshToken && bodyRefreshToken.trim()) {
+    return bodyRefreshToken.trim()
+  }
+  const headerToken = request.headers.get("x-refresh-token")?.trim()
+  if (headerToken) return headerToken
+  return request.cookies.get(REFRESH_TOKEN_COOKIE)?.value ?? null
 }
 
 export async function authenticateRequest(

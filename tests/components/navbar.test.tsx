@@ -45,7 +45,7 @@ describe("Navbar", () => {
     expect(html).toContain('href="/login"')
     expect(html).toContain("Log In")
     expect(html).toContain('href="/register"')
-    expect(html).toContain("Create Free Account")
+    expect(html).toContain("Get Started")
   })
 
   it("supports Bengali labels when requested without changing the English default", () => {
@@ -56,7 +56,7 @@ describe("Navbar", () => {
       screen.getByRole("button", { name: "থিম পরিবর্তন" })
     ).toBeInTheDocument()
     expect(
-      screen.getAllByRole("link", { name: "ফ্রি অ্যাকাউন্ট তৈরি করুন" })
+      screen.getAllByRole("link", { name: "শুরু করুন" })
     ).not.toHaveLength(0)
   })
 

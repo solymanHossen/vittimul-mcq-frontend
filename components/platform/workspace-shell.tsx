@@ -56,6 +56,7 @@ import type { SafeUser } from "@/types/auth"
 import type { ExamCategory, WorkspaceNotification } from "@/types/domain"
 import {
   LayoutDashboard,
+  Archive,
   BookOpen,
   Timer,
   Zap,
@@ -112,6 +113,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/study-materials": "Study Materials",
   "/exams": "Live Exams",
+  "/archive": "Exam Archive",
   "/quick-practice": "Quick Practice",
   "/question-bank": "Question Bank",
   "/practice": "Spaced Review",
@@ -132,6 +134,7 @@ const ADMIN_SECTION_TITLES: Record<string, string> = {
   overview: "Admin Overview",
   questions: "Questions",
   exams: "Exams",
+  archive: "Archive Lifecycle",
   "question-bank": "Question Bank",
   categories: "Categories",
   curriculum: "Curriculum",
@@ -413,6 +416,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
         { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
         { href: "/study-materials", label: "Study Materials", icon: BookOpen },
         { href: "/exams", label: "Live Exams", icon: Timer },
+        { href: "/archive", label: "Exam Archive", icon: Archive },
         { href: "/quick-practice", label: "Quick Practice", icon: Zap },
         { href: "/question-bank", label: "Question Bank", icon: Database },
         { href: "/practice", label: "Spaced Review", icon: Layers },
@@ -457,6 +461,11 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               icon: FileQuestion,
             },
             { href: "/admin?tab=exams", label: "Exams", icon: Timer },
+            {
+              href: "/admin?tab=archive",
+              label: "Archive Lifecycle",
+              icon: Archive,
+            },
             {
               href: "/admin?tab=question-bank",
               label: "Question Bank",

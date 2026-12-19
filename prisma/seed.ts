@@ -1744,8 +1744,404 @@ async function main() {
     })
   }
 
+  // -------------------------------------------------------------------------
+  // Mobile-First Demo Accounts & Rich Multi-Year Archive Showcase
+  // -------------------------------------------------------------------------
+  const mobileDemoUser = await prisma.user.upsert({
+    where: { email: "mobile_8801811223344@mobile.vittimul.local" },
+    update: {
+      phone: "+8801811223344",
+      phoneVerifiedAt: new Date(),
+      hasPassword: false,
+      onboardingCompleted: true,
+    },
+    create: {
+      name: "Nusrat Jahan (Mobile OTP)",
+      email: "mobile_8801811223344@mobile.vittimul.local",
+      phone: "+8801811223344",
+      phoneVerifiedAt: new Date(),
+      hasPassword: false,
+      onboardingCompleted: true,
+      profileCompletedAt: new Date(),
+      passwordHash: studentHash,
+      role: "STUDENT",
+      isActive: true,
+      emailVerified: true,
+      targetTrack: "BCS",
+      contributorPoints: 420,
+      streakDays: 6,
+    },
+  })
+
+  // Ensure demo student & admin have phoneVerifiedAt populated
+  await prisma.user.updateMany({
+    where: { phone: { not: null }, phoneVerifiedAt: null },
+    data: { phoneVerifiedAt: new Date() },
+  })
+
+  const allSeededQuestions = await prisma.question.findMany({
+    where: { status: "PUBLISHED", deletedAt: null },
+    include: {
+      options: { orderBy: { order: "asc" } },
+      revisions: { orderBy: { version: "desc" }, take: 1 },
+    },
+    orderBy: { createdAt: "asc" },
+    take: 40,
+  })
+  const seededCategories = await prisma.examCategory.findMany({
+    where: { deletedAt: null },
+    select: { id: true, code: true },
+  })
+  const catIdByCode = new Map(seededCategories.map((c) => [c.code, c.id]))
+  const seededSubjects = await prisma.subject.findMany({
+    where: { deletedAt: null },
+    select: { id: true, slug: true },
+  })
+  const firstSubjId = seededSubjects[0]?.id ?? null
+  const secondSubjId = seededSubjects[1]?.id ?? firstSubjId
+  const thirdSubjId = seededSubjects[2]?.id ?? firstSubjId
+
+  const archivedExamSeeds = [
+    {
+      id: "exam_arch_46_bcs_mega",
+      slug: "46th-bcs-preliminary-mega-model-test-archive",
+      title: "৪৬তম বিসিএস প্রিলিমিনারি মেগা মডেল টেস্ট (আর্কাইভ)",
+      type: "LIVE_MODEL_TEST" as const,
+      targetTrack: "BCS" as const,
+      categoryCode: "BCS",
+      subjectId: firstSubjId,
+      difficulty: 3,
+      durationMin: 40,
+      archiveYear: 2025,
+      archiveSession: "46th BCS Preliminary",
+      archiveReason: "Live model test window concluded — preserved for unlimited practice",
+      daysAgo: 12,
+      totalAttempts: 1842,
+      rankedAttempts: 1210,
+      avgScoreCenti: 745,
+      topScoreCenti: 1000,
+      bookmarkCount: 318,
+      qSliceStart: 0,
+      qCount: 10,
+    },
+    {
+      id: "exam_arch_45_bcs_constitution",
+      slug: "45th-bcs-constitution-bangladesh-archive",
+      title: "৪৫তম বিসিএস বাংলাদেশ ও সংবিধান স্পেশাল টেস্ট",
+      type: "LIVE_MODEL_TEST" as const,
+      targetTrack: "BCS" as const,
+      categoryCode: "BCS",
+      subjectId: secondSubjId,
+      difficulty: 2,
+      durationMin: 25,
+      archiveYear: 2024,
+      archiveSession: "45th BCS Batch",
+      archiveReason: "Archived after batch completion with full explanations",
+      daysAgo: 45,
+      totalAttempts: 1420,
+      rankedAttempts: 980,
+      avgScoreCenti: 685,
+      topScoreCenti: 975,
+      bookmarkCount: 245,
+      qSliceStart: 5,
+      qCount: 10,
+    },
+    {
+      id: "exam_arch_bb_ad_2025",
+      slug: "bangladesh-bank-ad-2025-archive-model-test",
+      title: "Bangladesh Bank AD 2025 Full Preliminary Mock",
+      type: "LIVE_MODEL_TEST" as const,
+      targetTrack: "BANK" as const,
+      categoryCode: "BANK",
+      subjectId: thirdSubjId,
+      difficulty: 3,
+      durationMin: 35,
+      archiveYear: 2025,
+      archiveSession: "BB AD 2025",
+      archiveReason: "Official live ranking closed — archived for practice retakes",
+      daysAgo: 20,
+      totalAttempts: 964,
+      rankedAttempts: 710,
+      avgScoreCenti: 620,
+      topScoreCenti: 950,
+      bookmarkCount: 192,
+      qSliceStart: 10,
+      qCount: 10,
+    },
+    {
+      id: "exam_arch_du_a_2024",
+      slug: "du-unit-a-science-final-model-2024-archive",
+      title: "DU Unit A Science Final Revision Model Test 2024",
+      type: "PRACTICE" as const,
+      targetTrack: "GENERAL" as const,
+      categoryCode: "ADMISSION",
+      subjectId: firstSubjId,
+      difficulty: 2,
+      durationMin: 30,
+      archiveYear: 2024,
+      archiveSession: "DU Admission 2024-25",
+      archiveReason: "Admission season archive with immutable answer keys",
+      daysAgo: 62,
+      totalAttempts: 1105,
+      rankedAttempts: 640,
+      avgScoreCenti: 710,
+      topScoreCenti: 980,
+      bookmarkCount: 274,
+      qSliceStart: 15,
+      qCount: 10,
+    },
+    {
+      id: "exam_arch_mbbs_2024",
+      slug: "mbbs-medical-admission-2024-archive-mock",
+      title: "MBBS Medical Admission 2024 National Mock Archive",
+      type: "LIVE_MODEL_TEST" as const,
+      targetTrack: "GENERAL" as const,
+      categoryCode: "MEDICAL",
+      subjectId: secondSubjId,
+      difficulty: 3,
+      durationMin: 30,
+      archiveYear: 2024,
+      archiveSession: "MBBS 2024-25",
+      archiveReason: "Medical exam window concluded — archived with solutions",
+      daysAgo: 80,
+      totalAttempts: 1580,
+      rankedAttempts: 1120,
+      avgScoreCenti: 790,
+      topScoreCenti: 1000,
+      bookmarkCount: 410,
+      qSliceStart: 20,
+      qCount: 10,
+    },
+    {
+      id: "exam_arch_ntrca_18th",
+      slug: "18th-ntrca-preliminary-archive-test",
+      title: "১৮তম নিবন্ধন (NTRCA) প্রিলিমিনারি পূর্ণাঙ্গ মডেল টেস্ট",
+      type: "PRACTICE" as const,
+      targetTrack: "NTRCA" as const,
+      categoryCode: "NTRCA",
+      subjectId: thirdSubjId,
+      difficulty: 1,
+      durationMin: 25,
+      archiveYear: 2023,
+      archiveSession: "18th NTRCA",
+      archiveReason: "Historical reference archive for NTRCA aspirants",
+      daysAgo: 140,
+      totalAttempts: 830,
+      rankedAttempts: 490,
+      avgScoreCenti: 760,
+      topScoreCenti: 975,
+      bookmarkCount: 135,
+      qSliceStart: 2,
+      qCount: 8,
+    },
+  ]
+
+  for (const seedEx of archivedExamSeeds) {
+    const qSlice = allSeededQuestions.slice(
+      seedEx.qSliceStart,
+      seedEx.qSliceStart + seedEx.qCount
+    )
+    if (qSlice.length === 0) continue
+
+    const archivedAt = new Date(Date.now() - seedEx.daysAgo * 86_400_000)
+    const startsAt = new Date(archivedAt.getTime() - 2 * 86_400_000)
+    const endsAt = new Date(archivedAt.getTime() - 3600_000)
+
+    const examRow = await prisma.exam.upsert({
+      where: { id: seedEx.id },
+      update: {
+        status: "ARCHIVED",
+        archivedAt,
+        archivedById: admin.id,
+        archiveReason: seedEx.archiveReason,
+        archiveYear: seedEx.archiveYear,
+        archiveSession: seedEx.archiveSession,
+        subjectId: seedEx.subjectId,
+        difficulty: seedEx.difficulty,
+        questionCount: qSlice.length,
+        totalAttempts: seedEx.totalAttempts,
+        rankedAttempts: seedEx.rankedAttempts,
+        avgScoreCenti: seedEx.avgScoreCenti,
+        topScoreCenti: seedEx.topScoreCenti,
+        bookmarkCount: seedEx.bookmarkCount,
+        hasSolutions: true,
+      },
+      create: {
+        id: seedEx.id,
+        title: seedEx.title,
+        slug: seedEx.slug,
+        type: seedEx.type,
+        visibility: "PUBLIC",
+        targetTrack: seedEx.targetTrack,
+        categoryId: catIdByCode.get(seedEx.categoryCode) ?? null,
+        subjectId: seedEx.subjectId,
+        status: "ARCHIVED",
+        latestVersion: 1,
+        durationMin: seedEx.durationMin,
+        marksPerCorrectCenti: 100,
+        negativeMarkCenti: 50,
+        difficulty: seedEx.difficulty,
+        archiveYear: seedEx.archiveYear,
+        archiveSession: seedEx.archiveSession,
+        archivedAt,
+        archivedById: admin.id,
+        archiveReason: seedEx.archiveReason,
+        questionCount: qSlice.length,
+        totalAttempts: seedEx.totalAttempts,
+        rankedAttempts: seedEx.rankedAttempts,
+        avgScoreCenti: seedEx.avgScoreCenti,
+        topScoreCenti: seedEx.topScoreCenti,
+        bookmarkCount: seedEx.bookmarkCount,
+        hasSolutions: true,
+        startsAt,
+        endsAt,
+        createdById: admin.id,
+      },
+    })
+
+    for (let i = 0; i < qSlice.length; i++) {
+      const q = qSlice[i]!
+      await prisma.examQuestion.upsert({
+        where: { examId_questionId: { examId: examRow.id, questionId: q.id } },
+        update: { order: i + 1 },
+        create: { examId: examRow.id, questionId: q.id, order: i + 1 },
+      })
+    }
+
+    const rev = await prisma.examRevision.upsert({
+      where: { examId_version: { examId: examRow.id, version: 1 } },
+      update: {},
+      create: {
+        examId: examRow.id,
+        version: 1,
+        title: examRow.title,
+        durationMin: examRow.durationMin,
+        marksPerCorrectCenti: examRow.marksPerCorrectCenti,
+        negativeMarkCenti: examRow.negativeMarkCenti,
+        shuffleQuestions: true,
+        shuffleOptions: true,
+        startsAt,
+        endsAt,
+      },
+    })
+
+    for (let i = 0; i < qSlice.length; i++) {
+      const q = qSlice[i]!
+      let qrId = q.revisions[0]?.id
+      if (!qrId) {
+        const createdQr = await prisma.questionRevision.upsert({
+          where: { questionId_version: { questionId: q.id, version: 1 } },
+          update: {},
+          create: {
+            questionId: q.id,
+            version: 1,
+            statement: q.statement,
+            explanation: q.explanation,
+            options: q.options as unknown as object,
+            metadata: { difficulty: q.difficulty, topicId: q.topicId },
+          },
+        })
+        qrId = createdQr.id
+      }
+      await prisma.examRevisionQuestion.upsert({
+        where: {
+          examRevisionId_questionRevisionId: {
+            examRevisionId: rev.id,
+            questionRevisionId: qrId,
+          },
+        },
+        update: {},
+        create: {
+          examRevisionId: rev.id,
+          questionRevisionId: qrId,
+          position: i + 1,
+        },
+      })
+    }
+
+    const existingEvent = await prisma.examArchiveEvent.findFirst({
+      where: { examId: examRow.id, action: "ARCHIVED" },
+      select: { id: true },
+    })
+    if (!existingEvent) {
+      await prisma.examArchiveEvent.create({
+        data: {
+          examId: examRow.id,
+          action: "ARCHIVED",
+          fromStatus: "PUBLISHED",
+          toStatus: "ARCHIVED",
+          reason: seedEx.archiveReason,
+          actorId: admin.id,
+          snapshotStats: {
+            questionCount: qSlice.length,
+            totalAttempts: seedEx.totalAttempts,
+            rankedAttempts: seedEx.rankedAttempts,
+            avgScoreCenti: seedEx.avgScoreCenti,
+            topScoreCenti: seedEx.topScoreCenti,
+            latestVersion: 1,
+          },
+          createdAt: archivedAt,
+        },
+      })
+    }
+  }
+
+  // Seed 2 learner bookmarks on archived exams for demo student
+  for (const bmExamId of ["exam_arch_46_bcs_mega", "exam_arch_mbbs_2024"]) {
+    await prisma.examBookmark.upsert({
+      where: {
+        userId_examId: { userId: student.id, examId: bmExamId },
+      },
+      update: {},
+      create: {
+        userId: student.id,
+        examId: bmExamId,
+      },
+    })
+  }
+
+  // Seed 1 concluded live model test ready for Admin "Auto-Archive Concluded" demonstration
+  if (allSeededQuestions.length >= 6) {
+    const concludedExam = await prisma.exam.upsert({
+      where: { id: "exam_live_concluded_demo" },
+      update: {},
+      create: {
+        id: "exam_live_concluded_demo",
+        title: "৪৭তম বিসিএস সাপ্তাহিক লাইভ টেস্ট — ব্যাচ ০১ (সমাপ্ত)",
+        slug: "47th-bcs-weekly-live-batch-01-concluded",
+        type: "LIVE_MODEL_TEST",
+        visibility: "PUBLIC",
+        targetTrack: "BCS",
+        categoryId: catIdByCode.get("BCS") ?? null,
+        subjectId: firstSubjId,
+        status: "PUBLISHED",
+        latestVersion: 1,
+        durationMin: 20,
+        marksPerCorrectCenti: 100,
+        negativeMarkCenti: 50,
+        difficulty: 2,
+        archiveYear: 2026,
+        archiveSession: "47th BCS Weekly",
+        questionCount: 6,
+        startsAt: new Date(Date.now() - 3 * 86_400_000),
+        endsAt: new Date(Date.now() - 86_400_000),
+        createdById: admin.id,
+      },
+    })
+    for (let i = 0; i < 6; i++) {
+      const q = allSeededQuestions[i]!
+      await prisma.examQuestion.upsert({
+        where: {
+          examId_questionId: { examId: concludedExam.id, questionId: q.id },
+        },
+        update: { order: i + 1 },
+        create: { examId: concludedExam.id, questionId: q.id, order: i + 1 },
+      })
+    }
+  }
+
   console.log(
-    `Seeded complete Vittimul MCQ MySQL database (${allQuestionsToSeed.length} real questions across 8 subjects & 16 chapters, ${extraExams.length} exams, 3 subscription plans, 3 promo coupons, RBAC staff accounts, ranked leaderboards, topic mastery, study chats, notifications, community, reels, AI tutor & audit logs).`
+    `Seeded complete Vittimul MCQ MySQL database (${allQuestionsToSeed.length} real questions across 8 subjects & 16 chapters, ${extraExams.length} exams + ${archivedExamSeeds.length} archived exams, mobile demo user ${mobileDemoUser.phone}, 3 subscription plans, 3 promo coupons, RBAC staff accounts, ranked leaderboards, topic mastery, study chats, notifications, community, reels, AI tutor & audit logs).`
   )
 }
 

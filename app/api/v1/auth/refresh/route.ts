@@ -1,19 +1,39 @@
+import { randomUUID } from "node:crypto"
 import type { NextRequest } from "next/server"
+import { refreshTokenRequestSchema } from "@/lib/validators"
 import { db, toSafeUser } from "@/lib/server/db"
 import { verifyRefreshToken } from "@/lib/server/jwt"
-import { issueTokenPair } from "@/lib/server/auth-service"
 import {
-  clearAuthCookies,
-  REFRESH_TOKEN_COOKIE,
-  setAuthCookies,
-} from "@/lib/server/cookies"
+  detectClientType,
+  extractRefreshToken,
+  issueTokenPair,
+} from "@/lib/server/auth-service"
+import { clearAuthCookies, setAuthCookies } from "@/lib/server/cookies"
 import { recordAuditEvent } from "@/lib/server/audit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import { apiError, apiSuccess } from "@/lib/server/response"
 
 async function handleRefresh(request: NextRequest) {
-  const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value
+  let bodyToken: string | undefined
+  let explicitClientType: "WEB" | "MOBILE" | undefined
+  let explicitDeviceName: string | undefined
+
+  const rawBody = await request.text()
+  if (rawBody.trim().length > 0) {
+    try {
+      const parsed = refreshTokenRequestSchema.safeParse(JSON.parse(rawBody))
+      if (parsed.success) {
+        bodyToken = parsed.data.refreshToken
+        explicitClientType = parsed.data.clientType
+        explicitDeviceName = parsed.data.deviceName
+      }
+    } catch {
+      return apiError("Invalid JSON request body.", 400, "INVALID_JSON")
+    }
+  }
+
+  const refreshToken = extractRefreshToken(request, bodyToken)
   if (!refreshToken) {
     return apiError("Refresh token is missing.", 401, "MISSING_REFRESH_TOKEN")
   }
@@ -36,7 +56,7 @@ async function handleRefresh(request: NextRequest) {
     return res
   }
 
-  // Reuse detection: if an already-revoked token is replayed, revoke the entire token family
+  // Reuse detection: if an already-revoked token is replayed, revoke the entire token family immediately
   if (stored.revokedAt) {
     await db.refreshTokens.revokeFamily(stored.familyId)
     await recordAuditEvent({
@@ -44,7 +64,7 @@ async function handleRefresh(request: NextRequest) {
       action: "AUTH_REFRESH_REUSE_DETECTED",
       severity: "CRITICAL",
       actorUserId: stored.userId,
-      metadata: { familyId: stored.familyId },
+      metadata: { familyId: stored.familyId, clientType: stored.clientType },
     })
     const res = apiError(
       "Refresh token reuse detected. Session revoked.",
@@ -70,8 +90,9 @@ async function handleRefresh(request: NextRequest) {
     return res
   }
 
-  // Atomically claim the refresh token so concurrent browser tabs do not race or trigger false-positive family revocation
-  const claimed = await db.refreshTokens.claimForRotation(stored.jti)
+  const nextJti = randomUUID()
+  // Atomically claim the refresh token so concurrent requests do not race
+  const claimed = await db.refreshTokens.claimForRotation(stored.jti, nextJti)
   if (!claimed) {
     return apiError(
       "A concurrent session refresh is already in progress. Please retry.",
@@ -79,7 +100,22 @@ async function handleRefresh(request: NextRequest) {
       "CONCURRENT_REFRESH"
     )
   }
-  const tokens = await issueTokenPair(user, stored.familyId)
+
+  const clientType = detectClientType(
+    request,
+    explicitClientType ??
+      (bodyToken || request.headers.has("x-refresh-token")
+        ? "MOBILE"
+        : stored.clientType)
+  )
+
+  const tokens = await issueTokenPair(user, {
+    existingFamilyId: stored.familyId,
+    jti: nextJti,
+    request,
+    clientType,
+    deviceName: explicitDeviceName ?? stored.deviceName,
+  })
 
   await recordAuditEvent({
     request,
@@ -87,20 +123,28 @@ async function handleRefresh(request: NextRequest) {
     severity: "INFO",
     actorUserId: user.id,
     actorEmail: user.email,
+    metadata: { clientType },
   })
 
   const response = apiSuccess(
     {
       user: toSafeUser(user),
       accessToken: tokens.accessToken,
+      expiresIn: tokens.expiresIn,
+      sessionId: tokens.sessionId,
+      ...(clientType === "MOBILE"
+        ? { refreshToken: tokens.refreshToken }
+        : {}),
     },
     "Session refreshed successfully."
   )
 
-  setAuthCookies(response, {
-    accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-  })
+  if (clientType === "WEB") {
+    setAuthCookies(response, {
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    })
+  }
 
   return response
 }

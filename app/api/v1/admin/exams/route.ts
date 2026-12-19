@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server"
 import { z } from "zod"
 import { requireRole } from "@/lib/server/auth-service"
 import { adminDb } from "@/lib/server/admin-db"
+import { archiveService } from "@/lib/server/archive-service"
 import { recordAuditEvent } from "@/lib/server/audit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
@@ -20,7 +21,8 @@ const createExamSchema = z.object({
 
 const patchExamSchema = z.object({
   id: z.string().trim().min(2).max(60),
-  status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
+  status: z.enum(["DRAFT", "SCHEDULED", "LIVE", "PUBLISHED", "ARCHIVED"]),
+  reason: z.string().trim().max(300).optional(),
 })
 
 async function handleGetAdminExams(request: NextRequest) {
@@ -70,10 +72,36 @@ async function handlePatchAdminExam(request: NextRequest) {
   const body = await parseValidatedBody(request, patchExamSchema)
   if (!body.ok) return body.response
 
+  if (body.data.status === "ARCHIVED") {
+    const res = await archiveService.archiveExam(auth.user.id, body.data.id, {
+      reason: body.data.reason ?? "Archived via Admin Studio",
+    })
+    if (!res.ok) {
+      return apiError(res.message, res.status, res.code)
+    }
+    await recordAuditEvent({
+      request,
+      action: "ADMIN_EXAM_ARCHIVED",
+      severity: "INFO",
+      actorUserId: auth.user.id,
+      actorEmail: auth.user.email,
+      metadata: { examId: body.data.id, reason: body.data.reason ?? null },
+    })
+    return apiSuccess({ updated: true, archivedAtMs: res.archivedAtMs }, "Exam archived.")
+  }
+
   const ok = await adminDb.exams.updateStatus(body.data.id, body.data.status)
   if (!ok) {
     return apiError("Exam not found.", 404, "EXAM_NOT_FOUND")
   }
+  await recordAuditEvent({
+    request,
+    action: "ADMIN_EXAM_RESTORED",
+    severity: "INFO",
+    actorUserId: auth.user.id,
+    actorEmail: auth.user.email,
+    metadata: { examId: body.data.id, status: body.data.status },
+  })
   return apiSuccess({ updated: true }, "Exam status updated.")
 }
 

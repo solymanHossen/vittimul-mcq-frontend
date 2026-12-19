@@ -895,8 +895,13 @@ export const hubDb = {
         })
       }
 
+      const activeStatuses: Array<"PUBLISHED" | "LIVE" | "SCHEDULED"> = [
+        "PUBLISHED",
+        "LIVE",
+        "SCHEDULED",
+      ]
       const baseWhere = {
-        status: "PUBLISHED" as const,
+        status: { in: activeStatuses },
         deletedAt: null,
         questionBankPapers: { none: {} },
         AND: baseAnd,
@@ -908,6 +913,7 @@ export const hubDb = {
           ...baseAnd,
           { type: "LIVE_MODEL_TEST" as const },
           { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+          { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
         ],
       }
 
@@ -1285,20 +1291,53 @@ export const hubDb = {
       }))
     },
 
+    async hasActiveInProgress(
+      userId: string,
+      examId: string,
+      challengeId: string | null = null
+    ): Promise<boolean> {
+      const now = new Date()
+      if (isMemoryTestMode()) {
+        return getPlatformState().attempts.some(
+          (a) =>
+            a.userId === userId &&
+            a.examId === examId &&
+            (a.challengeId ?? null) === (challengeId ?? null) &&
+            a.status === "IN_PROGRESS" &&
+            a.expiresAtMs > now.getTime()
+        )
+      }
+      const found = await prisma.examAttempt.findFirst({
+        where: {
+          userId,
+          examId,
+          challengeId: challengeId ?? null,
+          status: "IN_PROGRESS",
+          expiresAt: { gt: now },
+        },
+        select: { id: true },
+      })
+      return Boolean(found)
+    },
+
     async startForExam(
       userId: string,
       examId: string,
-      challengeId: string | null
+      challengeId: string | null,
+      options?: { allowArchivePractice?: boolean }
     ): Promise<
-      | { ok: true; attempt: ExamAttempt; exam: Exam }
+      | { ok: true; attempt: ExamAttempt; exam: Exam; resumed?: boolean }
       | { ok: false; status: number; code: string; message: string }
     > {
+      const allowArchivePractice = options?.allowArchivePractice ?? true
       if (isMemoryTestMode()) {
         const state = getPlatformState()
         const exam = state.exams.find(
           (e) =>
             e.id === examId &&
-            e.status === "PUBLISHED" &&
+            (e.status === "PUBLISHED" ||
+              e.status === "LIVE" ||
+              (allowArchivePractice && e.status === "ARCHIVED")) &&
             (e.visibility === "PUBLIC" || e.ownerId === userId)
         )
         if (!exam) {
@@ -1309,6 +1348,8 @@ export const hubDb = {
             message: "Exam not found.",
           }
         }
+        const isArchivePractice = exam.status === "ARCHIVED"
+        const isRanked = !isArchivePractice && exam.type === "LIVE_MODEL_TEST"
         if (challengeId) {
           const challenge = state.challenges.find((c) => c.id === challengeId)
           if (!challenge) {
@@ -1380,6 +1421,8 @@ export const hubDb = {
           examType: exam.type,
           examRevisionVersion: exam.latestVersion,
           challengeId,
+          isRanked,
+          isArchivePractice,
           status: "IN_PROGRESS",
           marksPerCorrectCenti: exam.marksPerCorrectCenti,
           negativeMarkCenti: exam.negativeMarkCenti,
@@ -1398,13 +1441,17 @@ export const hubDb = {
           gradedQuestions: [],
         }
         state.attempts.unshift(attempt)
-        return { ok: true, attempt, exam }
+        return { ok: true, attempt, exam, resumed: false }
       }
+
+      const allowedStatuses = allowArchivePractice
+        ? (["PUBLISHED", "LIVE", "ARCHIVED"] as const)
+        : (["PUBLISHED", "LIVE"] as const)
 
       const dbExam = await prisma.exam.findFirst({
         where: {
           id: examId,
-          status: "PUBLISHED",
+          status: { in: [...allowedStatuses] },
           deletedAt: null,
           OR: [{ visibility: "PUBLIC" }, { createdById: userId }],
         },
@@ -1422,6 +1469,9 @@ export const hubDb = {
           message: "Exam not found.",
         }
       }
+
+      const isArchivePractice = dbExam.status === "ARCHIVED"
+      const isRanked = !isArchivePractice && dbExam.type === "LIVE_MODEL_TEST"
 
       if (challengeId) {
         const dbChallenge = await prisma.friendChallenge.findUnique({
@@ -1619,6 +1669,7 @@ export const hubDb = {
         where: {
           userId,
           examId: dbExam.id,
+          challengeId: challengeId ?? null,
           status: "IN_PROGRESS",
           expiresAt: { gt: new Date(now) },
         },
@@ -1627,10 +1678,14 @@ export const hubDb = {
       })
 
       if (activeExisting) {
+        const mapped = mapDbInProgressAttempt(activeExisting, freshLiveQuestions)
+        mapped.isRanked = activeExisting.isRanked
+        mapped.isArchivePractice = activeExisting.isArchivePractice
         return {
           ok: true,
-          attempt: mapDbInProgressAttempt(activeExisting, freshLiveQuestions),
+          attempt: mapped,
           exam,
+          resumed: true,
         }
       }
 
@@ -1654,57 +1709,81 @@ export const hubDb = {
         orderedQuestions
       )
 
-      // 4. Create lightweight ExamAttempt + compact normalized AttemptQuestion rows
+      // 4. Atomically create lightweight ExamAttempt + compact normalized AttemptQuestion rows
       const latestAttempt = await prisma.examAttempt.findFirst({
         where: { userId, examId: dbExam.id },
         orderBy: { attemptNumber: "desc" },
         select: { attemptNumber: true },
       })
       const nextAttemptNumber = (latestAttempt?.attemptNumber ?? 0) + 1
+      const activeSlotKey = `${userId}:${dbExam.id}:${validChallengeId ?? "std"}`
 
       try {
-        const created = await prisma.examAttempt.create({
-          data: {
-            userId,
-            examId: dbExam.id,
-            examRevisionId: revisionId,
-            challengeId: validChallengeId,
-            attemptNumber: nextAttemptNumber,
-            status: "IN_PROGRESS",
-            startedAt: new Date(now),
-            expiresAt: new Date(now + dbExam.durationMin * 60 * 1000),
-            proctoringEvents: {
-              seed,
-              schema: "normalized-v1",
-            } as unknown as object,
-          },
+        const created = await prisma.$transaction(async (tx) => {
+          await tx.examAttempt.updateMany({
+            where: {
+              activeSlot: activeSlotKey,
+              expiresAt: { lte: new Date(now) },
+            },
+            data: {
+              status: "AUTO_SUBMITTED",
+              submittedAt: new Date(now),
+              activeSlot: null,
+            },
+          })
+
+          const att = await tx.examAttempt.create({
+            data: {
+              userId,
+              examId: dbExam.id,
+              examRevisionId: revisionId,
+              challengeId: validChallengeId,
+              attemptNumber: nextAttemptNumber,
+              isRanked,
+              isArchivePractice,
+              activeSlot: activeSlotKey,
+              status: "IN_PROGRESS",
+              startedAt: new Date(now),
+              expiresAt: new Date(now + dbExam.durationMin * 60 * 1000),
+              proctoringEvents: {
+                seed,
+                schema: "normalized-v1",
+              } as unknown as object,
+            },
+          })
+
+          const attemptQuestionRows = freshLiveQuestions
+            .map((lq) => {
+              const revisionQuestionId = revQByQuestionId.get(lq.questionId)
+              if (!revisionQuestionId) return null
+              return {
+                attemptId: att.id,
+                revisionQuestionId,
+                position: lq.position,
+                optionOrder: lq.optionOrder.map((o) => o.optionKey),
+                confidence: "SURE" as const,
+              }
+            })
+            .filter((r): r is NonNullable<typeof r> => r !== null)
+
+          if (attemptQuestionRows.length > 0) {
+            await tx.attemptQuestion.createMany({
+              data: attemptQuestionRows,
+              skipDuplicates: true,
+            })
+          }
+
+          return att
         })
 
-        const attemptQuestionRows = freshLiveQuestions
-          .map((lq) => {
-            const revisionQuestionId = revQByQuestionId.get(lq.questionId)
-            if (!revisionQuestionId) return null
-            return {
-              attemptId: created.id,
-              revisionQuestionId,
-              position: lq.position,
-              optionOrder: lq.optionOrder.map((o) => o.optionKey),
-              confidence: "SURE" as const,
-            }
-          })
-          .filter((r): r is NonNullable<typeof r> => r !== null)
-
-        if (attemptQuestionRows.length > 0) {
-          await prisma.attemptQuestion.createMany({
-            data: attemptQuestionRows,
-            skipDuplicates: true,
-          })
-        }
-
+        const mapped = mapDbInProgressAttempt(created, freshLiveQuestions)
+        mapped.isRanked = isRanked
+        mapped.isArchivePractice = isArchivePractice
         return {
           ok: true,
-          attempt: mapDbInProgressAttempt(created, freshLiveQuestions),
+          attempt: mapped,
           exam,
+          resumed: false,
         }
       } catch (err) {
         const prismaErr = err as { code?: string }
@@ -1719,10 +1798,14 @@ export const hubDb = {
             orderBy: { startedAt: "desc" },
           })
           if (raced) {
+            const mapped = mapDbInProgressAttempt(raced, freshLiveQuestions)
+            mapped.isRanked = raced.isRanked
+            mapped.isArchivePractice = raced.isArchivePractice
             return {
               ok: true,
-              attempt: mapDbInProgressAttempt(raced, freshLiveQuestions),
+              attempt: mapped,
               exam,
+              resumed: true,
             }
           }
         }
@@ -1882,12 +1965,13 @@ export const hubDb = {
         where: { id: attemptId },
         include: {
           exam: { include: { draftQuestions: { orderBy: { order: "asc" } } } },
+          examRevision: true,
           questions: {
             orderBy: { position: "asc" },
             include: {
               revisionQuestion: {
-                select: {
-                  questionRevision: { select: { questionId: true } },
+                include: {
+                  questionRevision: true,
                 },
               },
             },
@@ -1919,29 +2003,79 @@ export const hubDb = {
         }
       }
 
+      // Use immutable ExamRevision scoring rules when present so mid-exam edits/archival never distort scores
       const exam: Exam = {
         id: dbAttempt.exam.id,
-        title: dbAttempt.exam.title,
+        title: dbAttempt.examRevision?.title ?? dbAttempt.exam.title,
         slug: dbAttempt.exam.slug,
         type: dbAttempt.exam.type,
         targetTrack: dbAttempt.exam.targetTrack,
         visibility: dbAttempt.exam.visibility,
         ownerId: dbAttempt.exam.createdById,
         status: dbAttempt.exam.status,
-        latestVersion: dbAttempt.exam.latestVersion,
-        durationMin: dbAttempt.exam.durationMin,
-        marksPerCorrectCenti: dbAttempt.exam.marksPerCorrectCenti,
-        negativeMarkCenti: dbAttempt.exam.negativeMarkCenti,
-        shuffleQuestions: dbAttempt.exam.shuffleQuestions,
-        shuffleOptions: dbAttempt.exam.shuffleOptions,
+        latestVersion: dbAttempt.examRevision?.version ?? dbAttempt.exam.latestVersion,
+        durationMin: dbAttempt.examRevision?.durationMin ?? dbAttempt.exam.durationMin,
+        marksPerCorrectCenti:
+          dbAttempt.examRevision?.marksPerCorrectCenti ??
+          dbAttempt.exam.marksPerCorrectCenti,
+        negativeMarkCenti:
+          dbAttempt.examRevision?.negativeMarkCenti ??
+          dbAttempt.exam.negativeMarkCenti,
+        shuffleQuestions:
+          dbAttempt.examRevision?.shuffleQuestions ??
+          dbAttempt.exam.shuffleQuestions,
+        shuffleOptions:
+          dbAttempt.examRevision?.shuffleOptions ??
+          dbAttempt.exam.shuffleOptions,
         questionIds: dbAttempt.exam.draftQuestions.map((dq) => dq.questionId),
       }
 
-      // Scoped primary-key lookup ONLY for this exam's questions (zero full-table scan)
-      const questions = await loadPrismaQuestionsWithOptions({
+      // Build immutable answer-key pool from QuestionRevision snapshots first (prevents archived/edited questions breaking grading),
+      // enriched with live question metadata when still available
+      const liveQuestionsList = await loadPrismaQuestionsWithOptions({
         ids: exam.questionIds,
       })
-      const questionsById = new Map(questions.map((q) => [q.id, q]))
+      const questionsById = new Map<string, Question>(
+        liveQuestionsList.map((q) => [q.id, q])
+      )
+      for (const aq of dbAttempt.questions) {
+        const qr = aq.revisionQuestion.questionRevision
+        const liveQ = questionsById.get(qr.questionId)
+        const snapOpts = Array.isArray(qr.options)
+          ? (qr.options as unknown as Question["options"])
+          : []
+        const meta = (qr.metadata ?? {}) as {
+          topicId?: string
+          difficulty?: number
+        }
+        questionsById.set(qr.questionId, {
+          id: qr.questionId,
+          topicId: liveQ?.topicId ?? meta.topicId ?? "",
+          videoId: liveQ?.videoId ?? null,
+          videoStartSec: liveQ?.videoStartSec ?? null,
+          videoEndSec: liveQ?.videoEndSec ?? null,
+          isVideoCheckpoint: liveQ?.isVideoCheckpoint ?? false,
+          confusionGroupId: liveQ?.confusionGroupId ?? null,
+          statement: qr.statement || liveQ?.statement || "",
+          explanation: qr.explanation ?? liveQ?.explanation ?? "",
+          difficulty: liveQ?.difficulty ?? meta.difficulty ?? 2,
+          contentHash: liveQ?.contentHash ?? "",
+          status: liveQ?.status ?? "PUBLISHED",
+          latestVersion: qr.version,
+          createdById: liveQ?.createdById ?? "",
+          reviewedById: liveQ?.reviewedById ?? null,
+          examSourceNames: liveQ?.examSourceNames ?? [],
+          options:
+            snapOpts.length > 0 ? snapOpts : (liveQ?.options ?? []),
+          revisions: liveQ?.revisions ?? [],
+          stats: liveQ?.stats ?? {
+            totalAttempts: 0,
+            totalCorrect: 0,
+            avgTimeSec: 0,
+          },
+        })
+      }
+      const questions = Array.from(questionsById.values())
 
       const reconstructedLive =
         dbAttempt.questions.length > 0
@@ -1969,11 +2103,17 @@ export const hubDb = {
         submittedAtMs >
         dbAttempt.expiresAt.getTime() + ATTEMPT_GRACE_PERIOD_MS
       ) {
-        await prisma.examAttempt.update({
-          where: { id: dbAttempt.id },
+        await prisma.examAttempt.updateMany({
+          where: {
+            id: dbAttempt.id,
+            status: "IN_PROGRESS",
+            lockVersion: dbAttempt.lockVersion,
+          },
           data: {
             status: "AUTO_SUBMITTED",
             submittedAt: dbAttempt.expiresAt,
+            activeSlot: null,
+            lockVersion: { increment: 1 },
           },
         })
         return {
@@ -2022,23 +2162,39 @@ export const hubDb = {
         existingProgressRows.map((p) => [p.questionId, p])
       )
 
-      const txOps: Array<Prisma.PrismaPromise<unknown>> = [
-        prisma.examAttempt.update({
-          where: { id: dbAttempt.id },
-          data: {
-            status: graded.status,
-            submittedAt: new Date(submittedAtMs),
-            durationSec: graded.durationSec,
-            totalCorrect: graded.totalCorrect,
-            totalWrong: graded.totalWrong,
-            totalSkipped: graded.totalSkipped,
-            finalScoreCenti: graded.finalScoreCenti,
-            whatIfNoGuessScoreCenti: graded.whatIfNoGuessScoreCenti,
-            secondThoughtLossCenti: graded.secondThoughtLossCenti,
-            tabSwitchCount: graded.tabSwitchCount,
-          },
-        }),
-      ]
+      // Optimistic-locking atomic claim prevents concurrent double-submissions (XP/FSRS/stats corruption)
+      const claimedAttempt = await prisma.examAttempt.updateMany({
+        where: {
+          id: dbAttempt.id,
+          status: "IN_PROGRESS",
+          lockVersion: dbAttempt.lockVersion,
+        },
+        data: {
+          status: graded.status,
+          submittedAt: new Date(submittedAtMs),
+          durationSec: graded.durationSec,
+          totalCorrect: graded.totalCorrect,
+          totalWrong: graded.totalWrong,
+          totalSkipped: graded.totalSkipped,
+          finalScoreCenti: graded.finalScoreCenti,
+          whatIfNoGuessScoreCenti: graded.whatIfNoGuessScoreCenti,
+          secondThoughtLossCenti: graded.secondThoughtLossCenti,
+          tabSwitchCount: graded.tabSwitchCount,
+          activeSlot: null,
+          lockVersion: { increment: 1 },
+        },
+      })
+
+      if (claimedAttempt.count !== 1) {
+        return {
+          ok: false,
+          status: 409,
+          code: "ATTEMPT_ALREADY_SUBMITTED",
+          message: "This attempt has already been submitted and is locked.",
+        }
+      }
+
+      const txOps: Array<Prisma.PrismaPromise<unknown>> = []
 
       // Persist every normalized AttemptQuestion answer + marks
       for (const gq of graded.gradedQuestions) {
@@ -2154,7 +2310,33 @@ export const hubDb = {
         }
       }
 
-      await prisma.$transaction(txOps)
+      if (txOps.length > 0) {
+        await prisma.$transaction(txOps)
+      }
+
+      // Refresh lightweight pre-computed archive/catalog summary statistics on Exam
+      const prevTotal = dbAttempt.exam.totalAttempts ?? 0
+      const nextTotal = prevTotal + 1
+      const nextAvg = Math.round(
+        ((dbAttempt.exam.avgScoreCenti ?? 0) * prevTotal +
+          graded.finalScoreCenti) /
+          nextTotal
+      )
+      const nextTop = Math.max(
+        dbAttempt.exam.topScoreCenti ?? 0,
+        graded.finalScoreCenti
+      )
+      await prisma.exam
+        .update({
+          where: { id: dbAttempt.exam.id },
+          data: {
+            totalAttempts: nextTotal,
+            rankedAttempts: dbAttempt.isRanked ? { increment: 1 } : undefined,
+            avgScoreCenti: nextAvg,
+            topScoreCenti: nextTop,
+          },
+        })
+        .catch(() => {})
 
       // Update aggregated UserTopicMastery in one batched pass per affected topic
       const affectedTopicIds = Array.from(topicAgg.keys())

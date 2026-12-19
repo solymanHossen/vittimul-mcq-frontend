@@ -825,7 +825,7 @@ async function notifyUserBilling(
         type: "SYSTEM",
         title: title.slice(0, 160),
         body: body.slice(0, 500),
-        href: "/plans",
+        data: { href: "/plans" },
       },
     })
     .catch(() => {})

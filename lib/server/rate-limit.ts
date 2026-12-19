@@ -22,6 +22,8 @@ export interface RateLimitResult {
 export const RATE_LIMIT_POLICIES = {
   authStrict: { limit: 15, windowMs: 15 * 60 * 1000 },
   otp: { limit: 5, windowMs: 15 * 60 * 1000 },
+  otpPerPhone: { limit: 5, windowMs: 15 * 60 * 1000 },
+  otpVerifyPerPhone: { limit: 10, windowMs: 15 * 60 * 1000 },
   authSession: { limit: 60, windowMs: 15 * 60 * 1000 },
   aiTutor: { limit: 25, windowMs: 5 * 60 * 1000 },
   billingQuote: { limit: 20, windowMs: 10 * 60 * 1000 },
@@ -226,18 +228,18 @@ export function resetRateLimiter(): void {
 }
 
 export function getClientIp(request: Request): string {
-  // Prefer edge/reverse-proxy authenticated client IP headers that clients cannot trivially spoof
-  const cfIp = request.headers.get("cf-connecting-ip")?.trim()
-  if (cfIp) return cfIp
-
-  const realIp = request.headers.get("x-real-ip")?.trim()
-  if (realIp) return realIp
-
-  // Only honor x-forwarded-for when behind a trusted proxy or in non-production dev/tests
-  const trustForwarded =
+  // Only trust reverse-proxy headers when explicitly behind a trusted proxy or in non-production
+  const trustProxy =
     process.env.NODE_ENV !== "production" ||
     process.env.TRUST_PROXY === "true"
-  if (trustForwarded) {
+
+  if (trustProxy) {
+    const cfIp = request.headers.get("cf-connecting-ip")?.trim()
+    if (cfIp) return cfIp
+
+    const realIp = request.headers.get("x-real-ip")?.trim()
+    if (realIp) return realIp
+
     const forwarded = request.headers.get("x-forwarded-for")
     if (forwarded) {
       const first = forwarded.split(",")[0]?.trim()

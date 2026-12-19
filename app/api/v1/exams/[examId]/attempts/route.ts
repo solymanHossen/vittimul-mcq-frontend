@@ -45,9 +45,16 @@ async function handleStartAttempt(request: NextRequest, context: RouteContext) {
     challengeId = parsed.data.challengeId ?? null
   }
 
-  const quota = await planService.assertDailyQuota(auth.user, "EXAM")
-  if (!quota.allowed) {
-    return apiError(quota.message, quota.status, quota.code)
+  const isResuming = await hubDb.attempts.hasActiveInProgress(
+    auth.user.id,
+    examId,
+    challengeId
+  )
+  if (!isResuming) {
+    const quota = await planService.assertDailyQuota(auth.user, "EXAM")
+    if (!quota.allowed) {
+      return apiError(quota.message, quota.status, quota.code)
+    }
   }
 
   const result = await hubDb.attempts.startForExam(
@@ -67,6 +74,8 @@ async function handleStartAttempt(request: NextRequest, context: RouteContext) {
         examId: attempt.examId,
         examTitle: attempt.examTitle,
         examType: attempt.examType,
+        isRanked: attempt.isRanked ?? true,
+        isArchivePractice: attempt.isArchivePractice ?? false,
         status: attempt.status,
         durationMin: exam.durationMin,
         marksPerCorrectCenti: attempt.marksPerCorrectCenti,
@@ -76,8 +85,8 @@ async function handleStartAttempt(request: NextRequest, context: RouteContext) {
         questions: attempt.liveQuestions ?? [],
       },
     },
-    "Attempt started.",
-    201
+    result.resumed ? "Resumed active attempt." : "Attempt started.",
+    result.resumed ? 200 : 201
   )
 }
 

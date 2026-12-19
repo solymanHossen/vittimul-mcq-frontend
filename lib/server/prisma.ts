@@ -3,7 +3,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb"
 import { PrismaClient } from "@/lib/generated/prisma/client"
 import { env } from "@/lib/env"
 
-const PRISMA_CLIENT_REVISION = "v9_anki_study_decks"
+const PRISMA_CLIENT_REVISION = "v10_mobile_auth_and_archive_system"
 
 const globalForPrisma = globalThis as unknown as {
   __vittimulPrisma?: PrismaClient
@@ -99,7 +99,10 @@ function isFreshClient(client: PrismaClient | undefined): boolean {
       c.paymentOrder &&
       c.paymentWebhookEvent &&
       c.studyDeck &&
-      c.studyDeckCard
+      c.studyDeckCard &&
+      c.phoneOtpChallenge &&
+      c.examArchiveEvent &&
+      c.examBookmark
   )
 }
 
