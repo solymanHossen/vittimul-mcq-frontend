@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { ArrowRight, Lock, Mail, User } from "lucide-react"
 import api, { ApiError } from "@/lib/api"
 import { registerSchema, type RegisterInput } from "@/lib/validators"
 import type { SafeUser } from "@/types/auth"
@@ -12,14 +13,12 @@ import { Button } from "@/components/ui/button"
 import {
   AuthInput,
   AUTH_BUTTON_CLASS,
-  AUTH_EYEBROW_CLASS,
   AUTH_TITLE_ACCENT_CLASS,
   AUTH_TITLE_ACCENT_STYLE,
   AUTH_TITLE_BASE_STYLE,
   AUTH_TITLE_CLASS,
   PasswordVisibilityToggle,
 } from "@/components/auth/auth-input"
-import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
   Card,
@@ -29,7 +28,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { User, Mail, Lock, ArrowRight, GraduationCap } from "lucide-react"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
+import { Spinner } from "@/components/ui/spinner"
 
 interface RegisterResponse {
   user: SafeUser
@@ -87,12 +92,8 @@ export function RegisterForm() {
   }
 
   return (
-    <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
-        <span className={AUTH_EYEBROW_CLASS}>
-          <GraduationCap className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>Get started for free</span>
-        </span>
+    <Card className="w-full gap-5 rounded-none border-0 bg-transparent p-0 shadow-none">
+      <CardHeader className="flex flex-col gap-1.5 p-0 text-center">
         <CardTitle
           role="heading"
           aria-level={1}
@@ -107,8 +108,8 @@ export function RegisterForm() {
             today
           </span>
         </CardTitle>
-        <CardDescription className="text-base leading-[1.75] text-foreground/70 sm:text-lg">
-          Topic-wise practice, model tests, and smart revision—all in one place.
+        <CardDescription className="text-base leading-relaxed text-muted-foreground sm:text-lg">
+          Topic-wise practice, model tests, and smart revision.
         </CardDescription>
       </CardHeader>
 
@@ -117,120 +118,126 @@ export function RegisterForm() {
         noValidate
         className="flex flex-col gap-5"
       >
-        <CardContent className="flex flex-col gap-4.5 p-0">
-          {serverError && (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>{serverError}</AlertDescription>
-            </Alert>
-          )}
-
-          <div className="flex flex-col gap-2">
-            <Label
-              htmlFor="name"
-              className="pl-1 text-[15px] font-bold sm:text-base"
-            >
-              Full name
-            </Label>
-            <AuthInput
-              id="name"
-              placeholder="Your full name"
-              autoComplete="name"
-              icon={<User />}
-              aria-invalid={Boolean(errors.name)}
-              {...register("name")}
-            />
-            {errors.name && (
-              <p className="pl-1 text-sm text-destructive" role="alert">
-                {errors.name.message}
-              </p>
+        <CardContent className="p-0">
+          <FieldGroup className="gap-4">
+            {serverError && (
+              <Alert variant="destructive" role="alert">
+                <AlertDescription>{serverError}</AlertDescription>
+              </Alert>
             )}
-          </div>
 
-          <div className="flex flex-col gap-2">
-            <Label
-              htmlFor="email"
-              className="pl-1 text-[15px] font-bold sm:text-base"
+            <Field
+              data-invalid={Boolean(errors.name) || undefined}
+              data-disabled={isSubmitting || undefined}
             >
-              Email address
-            </Label>
-            <AuthInput
-              id="email"
-              type="email"
-              placeholder="name@example.com"
-              autoComplete="email"
-              icon={<Mail />}
-              aria-invalid={Boolean(errors.email)}
-              {...register("email")}
-            />
-            {errors.email && (
-              <p className="pl-1 text-sm text-destructive" role="alert">
-                {errors.email.message}
-              </p>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-4">
-            <div className="flex flex-col gap-2">
-              <Label
-                htmlFor="password"
+              <FieldLabel
+                htmlFor="name"
                 className="pl-1 text-[15px] font-bold sm:text-base"
               >
-                Password
-              </Label>
+                Full name
+              </FieldLabel>
               <AuthInput
-                id="password"
-                type={showPassword ? "text" : "password"}
-                placeholder="At least 8 characters"
-                autoComplete="new-password"
-                icon={<Lock />}
-                endAdornment={
-                  <PasswordVisibilityToggle
-                    visible={showPassword}
-                    onToggle={() => setShowPassword((prev) => !prev)}
-                  />
-                }
-                aria-invalid={Boolean(errors.password)}
-                {...register("password")}
+                id="name"
+                placeholder="Your full name"
+                autoComplete="name"
+                disabled={isSubmitting}
+                icon={<User aria-hidden="true" />}
+                aria-invalid={Boolean(errors.name)}
+                {...register("name")}
               />
-              {errors.password && (
-                <p className="pl-1 text-sm text-destructive" role="alert">
-                  {errors.password.message}
-                </p>
-              )}
-            </div>
+              <FieldError errors={[errors.name]} className="pl-1" />
+            </Field>
 
-            <div className="flex flex-col gap-2">
-              <Label
-                htmlFor="confirmPassword"
+            <Field
+              data-invalid={Boolean(errors.email) || undefined}
+              data-disabled={isSubmitting || undefined}
+            >
+              <FieldLabel
+                htmlFor="email"
                 className="pl-1 text-[15px] font-bold sm:text-base"
               >
-                Confirm password
-              </Label>
+                Email address
+              </FieldLabel>
               <AuthInput
-                id="confirmPassword"
-                type={showPassword ? "text" : "password"}
-                placeholder="Re-enter your password"
-                autoComplete="new-password"
-                icon={<Lock />}
-                aria-invalid={Boolean(errors.confirmPassword)}
-                {...register("confirmPassword")}
+                id="email"
+                type="email"
+                placeholder="name@example.com"
+                autoComplete="email"
+                disabled={isSubmitting}
+                icon={<Mail aria-hidden="true" />}
+                aria-invalid={Boolean(errors.email)}
+                {...register("email")}
               />
-              {errors.confirmPassword && (
-                <p className="pl-1 text-sm text-destructive" role="alert">
-                  {errors.confirmPassword.message}
-                </p>
-              )}
+              <FieldError errors={[errors.email]} className="pl-1" />
+            </Field>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field
+                data-invalid={Boolean(errors.password) || undefined}
+                data-disabled={isSubmitting || undefined}
+              >
+                <FieldLabel
+                  htmlFor="password"
+                  className="pl-1 text-[15px] font-bold sm:text-base"
+                >
+                  Password
+                </FieldLabel>
+                <AuthInput
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Min. 8 characters"
+                  autoComplete="new-password"
+                  disabled={isSubmitting}
+                  icon={<Lock aria-hidden="true" />}
+                  endAdornment={
+                    <PasswordVisibilityToggle
+                      visible={showPassword}
+                      onToggle={() => setShowPassword((prev) => !prev)}
+                    />
+                  }
+                  aria-invalid={Boolean(errors.password)}
+                  {...register("password")}
+                />
+                <FieldError errors={[errors.password]} className="pl-1" />
+              </Field>
+
+              <Field
+                data-invalid={Boolean(errors.confirmPassword) || undefined}
+                data-disabled={isSubmitting || undefined}
+              >
+                <FieldLabel
+                  htmlFor="confirmPassword"
+                  className="pl-1 text-[15px] font-bold sm:text-base"
+                >
+                  Confirm password
+                </FieldLabel>
+                <AuthInput
+                  id="confirmPassword"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Re-enter password"
+                  autoComplete="new-password"
+                  disabled={isSubmitting}
+                  icon={<Lock aria-hidden="true" />}
+                  aria-invalid={Boolean(errors.confirmPassword)}
+                  {...register("confirmPassword")}
+                />
+                <FieldError
+                  errors={[errors.confirmPassword]}
+                  className="pl-1"
+                />
+              </Field>
             </div>
-          </div>
+          </FieldGroup>
         </CardContent>
 
-        <CardFooter className="flex-col items-stretch gap-4 border-0 bg-transparent p-0">
+        <CardFooter className="flex-col items-stretch gap-3.5 border-0 bg-transparent p-0">
           <Button
             type="submit"
             size="lg"
             className={AUTH_BUTTON_CLASS}
             disabled={isSubmitting}
           >
+            {isSubmitting && <Spinner data-icon="inline-start" />}
             {isSubmitting ? "Creating account..." : "Create account"}
             {!isSubmitting && <ArrowRight data-icon="inline-end" />}
           </Button>
@@ -239,7 +246,7 @@ export function RegisterForm() {
             Already have an account?{" "}
             <Link
               href="/login"
-              className="font-bold text-primary underline underline-offset-4"
+              className="font-bold text-primary underline underline-offset-4 hover:text-primary/85"
             >
               Sign in
             </Link>

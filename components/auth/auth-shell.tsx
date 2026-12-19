@@ -95,7 +95,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         className="grid min-h-svh bg-background text-foreground md:grid-cols-2"
       >
         <aside
-          className="relative hidden min-h-svh overflow-hidden md:block"
+          className="relative hidden overflow-hidden md:sticky md:top-0 md:block md:h-svh"
           aria-label="Prepare with Vittimul MCQ"
         >
           <Image
@@ -121,10 +121,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         </aside>
         <main
           id="main-content"
-          className="flex min-h-svh flex-col px-5 py-6 sm:px-10 sm:py-8 lg:px-14"
+          className="flex min-h-svh flex-col px-5 py-4 sm:px-10 sm:py-5 lg:px-14"
         >
           <BackToHomeButton />
-          <div className="flex flex-1 items-center justify-center py-6 sm:py-8">
+          <div className="flex flex-1 items-center justify-center py-3 sm:py-4">
             <div className="w-full max-w-[500px]">{children}</div>
           </div>
         </main>
@@ -138,7 +138,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       className="grid min-h-svh bg-background text-foreground md:grid-cols-2"
     >
       <aside
-        className="relative min-h-[280px] overflow-hidden bg-brand-navy sm:min-h-[360px] md:min-h-svh"
+        className="relative min-h-[240px] overflow-hidden bg-brand-navy sm:min-h-[300px] md:sticky md:top-0 md:h-svh md:min-h-0"
         aria-label={copy.heroTitle}
       >
         <Image
@@ -168,18 +168,18 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       </aside>
       <main
         id="main-content"
-        className="flex min-h-[calc(100svh-280px)] flex-col px-5 py-6 sm:min-h-[calc(100svh-360px)] sm:px-10 sm:py-8 md:min-h-svh md:px-12 lg:px-16"
+        className="flex min-h-[calc(100svh-240px)] flex-col px-5 py-4 sm:min-h-[calc(100svh-300px)] sm:px-10 sm:py-5 md:min-h-svh md:px-10 lg:px-14"
       >
         <BackToHomeButton />
-        <div className="flex flex-1 items-center justify-center py-6 sm:py-8">
-          <div className="w-full max-w-[520px]">
-            <div className="mb-7 flex justify-center">
+        <div className="flex flex-1 items-center justify-center py-3 sm:py-4">
+          <div className="w-full max-w-[540px]">
+            <div className="mb-4 flex justify-center sm:mb-5">
               <Link
                 href="/"
                 aria-label="Vittimul MCQ Home"
                 className="inline-flex rounded-xl transition-opacity duration-200 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
               >
-                <BrandLogo size="lg" />
+                <BrandLogo size="md" />
               </Link>
             </div>
             {children}
