@@ -98,7 +98,7 @@ export function ForgotPasswordForm() {
             ফিরে আসুন
           </span>
         </CardTitle>
-        <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
+        <CardDescription className="text-base leading-[1.75] text-foreground/70 sm:text-lg">
           নিবন্ধিত ইমেইল ঠিকানাটি লিখুন। আমরা সেখানে পাসওয়ার্ড বদলের লিংক পাঠাব।
         </CardDescription>
       </CardHeader>
@@ -135,7 +135,10 @@ export function ForgotPasswordForm() {
           )}
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="email" className="pl-1 text-sm font-bold">
+            <Label
+              htmlFor="email"
+              className="pl-1 text-[15px] font-bold sm:text-base"
+            >
               নিবন্ধিত ইমেইল
             </Label>
             <AuthInput
@@ -167,7 +170,7 @@ export function ForgotPasswordForm() {
 
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted-foreground transition-colors hover:text-foreground sm:text-base"
           >
             <ArrowLeft className="size-4" />
             লগ ইন পাতায় ফিরে যান

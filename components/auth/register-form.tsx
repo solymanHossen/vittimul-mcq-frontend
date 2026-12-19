@@ -107,7 +107,7 @@ export function RegisterForm() {
             আজই
           </span>
         </CardTitle>
-        <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
+        <CardDescription className="text-base leading-[1.75] text-foreground/70 sm:text-lg">
           বিষয়ভিত্তিক অনুশীলন, মডেল টেস্ট আর স্মার্ট রিভিশন—সব এক জায়গায়।
         </CardDescription>
       </CardHeader>
@@ -125,7 +125,10 @@ export function RegisterForm() {
           )}
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="name" className="pl-1 text-sm font-bold">
+            <Label
+              htmlFor="name"
+              className="pl-1 text-[15px] font-bold sm:text-base"
+            >
               পুরো নাম
             </Label>
             <AuthInput
@@ -144,7 +147,10 @@ export function RegisterForm() {
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="email" className="pl-1 text-sm font-bold">
+            <Label
+              htmlFor="email"
+              className="pl-1 text-[15px] font-bold sm:text-base"
+            >
               ইমেইল ঠিকানা
             </Label>
             <AuthInput
@@ -165,7 +171,10 @@ export function RegisterForm() {
 
           <div className="grid grid-cols-1 gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="password" className="pl-1 text-sm font-bold">
+              <Label
+                htmlFor="password"
+                className="pl-1 text-[15px] font-bold sm:text-base"
+              >
                 পাসওয়ার্ড
               </Label>
               <AuthInput
@@ -193,7 +202,7 @@ export function RegisterForm() {
             <div className="flex flex-col gap-2">
               <Label
                 htmlFor="confirmPassword"
-                className="pl-1 text-sm font-bold"
+                className="pl-1 text-[15px] font-bold sm:text-base"
               >
                 পাসওয়ার্ড নিশ্চিত করুন
               </Label>
@@ -226,11 +235,11 @@ export function RegisterForm() {
             {!isSubmitting && <ArrowRight data-icon="inline-end" />}
           </Button>
 
-          <p className="text-center text-sm text-muted-foreground">
+          <p className="text-center text-[15px] text-muted-foreground sm:text-base">
             আগে থেকেই অ্যাকাউন্ট আছে?{" "}
             <Link
               href="/login"
-              className="font-medium text-primary underline underline-offset-4"
+              className="font-bold text-primary underline underline-offset-4"
             >
               লগ ইন করুন
             </Link>

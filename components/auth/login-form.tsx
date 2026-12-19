@@ -213,8 +213,14 @@ export function LoginForm() {
 
   return (
     <Card className="w-full gap-5 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="flex flex-col items-center gap-2 p-0 text-center">
-        <BrandLogo size="lg" className="mb-1" />
+      <CardHeader className="flex flex-col items-center gap-2.5 p-0 text-center">
+        <Link
+          href="/"
+          aria-label="ভিত্তিমূল MCQ হোম"
+          className="mb-1 inline-flex rounded-xl transition-opacity duration-200 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        >
+          <BrandLogo size="lg" />
+        </Link>
         <CardTitle
           role="heading"
           aria-level={1}
@@ -223,7 +229,7 @@ export function LoginForm() {
         >
           Welcome back
         </CardTitle>
-        <CardDescription className="text-base leading-relaxed text-foreground/65">
+        <CardDescription className="text-base leading-[1.75] text-foreground/70 sm:text-lg">
           Sign in to continue your preparation.
         </CardDescription>
       </CardHeader>
@@ -280,16 +286,16 @@ export function LoginForm() {
           }}
           className="flex flex-col gap-4"
         >
-          <TabsList className="grid min-h-13 w-full grid-cols-2 rounded-xl bg-accent/55 p-1">
+          <TabsList className="grid min-h-14 w-full grid-cols-2 rounded-xl bg-accent/55 p-1">
             <TabsTrigger
               value="mobile"
-              className="min-h-11 rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              className="min-h-12 rounded-lg text-[15px] font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:text-base"
             >
               Mobile OTP
             </TabsTrigger>
             <TabsTrigger
               value="password"
-              className="min-h-11 rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              className="min-h-12 rounded-lg text-[15px] font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:text-base"
             >
               Email &amp; Password
             </TabsTrigger>
@@ -303,7 +309,10 @@ export function LoginForm() {
                 className="flex flex-col gap-4"
               >
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="phone" className="text-sm font-bold">
+                  <Label
+                    htmlFor="phone"
+                    className="text-[15px] font-bold sm:text-base"
+                  >
                     Mobile number
                   </Label>
                   <AuthInput
@@ -468,7 +477,10 @@ export function LoginForm() {
               className="flex flex-col gap-4"
             >
               <div className="flex flex-col gap-2">
-                <Label htmlFor="email" className="pl-1 text-sm font-bold">
+                <Label
+                  htmlFor="email"
+                  className="pl-1 text-[15px] font-bold sm:text-base"
+                >
                   Email Address
                 </Label>
                 <AuthInput
@@ -489,12 +501,15 @@ export function LoginForm() {
 
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between px-1">
-                  <Label htmlFor="password" className="text-sm font-bold">
+                  <Label
+                    htmlFor="password"
+                    className="text-[15px] font-bold sm:text-base"
+                  >
                     Password
                   </Label>
                   <Link
                     href="/forgot-password"
-                    className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+                    className="text-sm font-semibold text-muted-foreground hover:text-primary hover:underline"
                   >
                     Forgot password?
                   </Link>
@@ -540,7 +555,7 @@ export function LoginForm() {
 
         <div className="flex items-center gap-3 py-1">
           <Separator className="flex-1" />
-          <span className="shrink-0 text-xs font-medium text-muted-foreground">
+          <span className="shrink-0 text-sm font-medium text-muted-foreground">
             or
           </span>
           <Separator className="flex-1" />
@@ -563,11 +578,11 @@ export function LoginForm() {
       </CardContent>
 
       <CardFooter className="flex-col items-stretch gap-3 border-0 bg-transparent p-0 text-center">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[15px] text-muted-foreground sm:text-base">
           New to Vittimul?{" "}
           <Link
             href="/register"
-            className="font-medium text-primary underline-offset-4 hover:underline"
+            className="font-bold text-primary underline-offset-4 hover:underline"
           >
             Create an account
           </Link>

@@ -3,7 +3,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { BookOpen, ShieldCheck } from "lucide-react"
+import { ArrowLeft, BookOpen, ShieldCheck } from "lucide-react"
 import { BrandLogo } from "@/components/brand-logo"
 import studentsLearning from "@/public/images/vittimul-students-blue-hero.webp"
 import registerReferenceImage from "@/public/images/auth-reference-register.webp"
@@ -61,6 +61,23 @@ function getRouteCopy(pathname: string) {
   }
 }
 
+function BackToHomeButton() {
+  return (
+    <div lang="bn" className="w-full">
+      <Link
+        href="/"
+        className="group inline-flex min-h-11 items-center gap-2 rounded-full border border-border/80 bg-background/95 px-4 py-2 text-sm font-bold text-foreground/80 shadow-2xs transition-all duration-200 hover:border-primary/40 hover:bg-accent/70 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5 sm:text-[15px]"
+      >
+        <ArrowLeft
+          aria-hidden="true"
+          className="size-4 shrink-0 transition-transform duration-200 group-hover:-translate-x-0.5"
+        />
+        <span>হোম পেজে ফিরুন</span>
+      </Link>
+    </div>
+  )
+}
+
 export function AuthShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const copy = getRouteCopy(pathname)
@@ -87,19 +104,22 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             className="absolute inset-0 bg-gradient-to-t from-brand-navy/90 via-brand-navy/5 to-transparent"
           />
           <div className="absolute inset-x-0 bottom-0 p-8 text-white sm:p-10 lg:p-12">
-            <h2 className="font-display text-3xl leading-tight font-extrabold tracking-tight lg:text-4xl xl:text-5xl">
+            <h2 className="font-display text-[clamp(2.35rem,3.6vw,4.1rem)] leading-[1.18] font-extrabold tracking-[-0.035em]">
               প্রস্তুতি হোক আত্মবিশ্বাসের।
             </h2>
-            <p className="mt-3 text-lg leading-relaxed text-white/90 lg:text-xl">
+            <p className="mt-3.5 text-lg leading-[1.75] text-white/90 sm:text-xl lg:text-2xl">
               আজকের অনুশীলন, আগামী দিনের সফলতা।
             </p>
           </div>
         </aside>
         <main
           id="main-content"
-          className="flex min-h-svh items-center justify-center px-5 py-10 sm:px-10 lg:px-14"
+          className="flex min-h-svh flex-col px-5 py-6 sm:px-10 sm:py-8 lg:px-14"
         >
-          <div className="w-full max-w-[464px]">{children}</div>
+          <BackToHomeButton />
+          <div className="flex flex-1 items-center justify-center py-6 sm:py-8">
+            <div className="w-full max-w-[500px]">{children}</div>
+          </div>
         </main>
       </div>
     )
@@ -127,31 +147,36 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           className="absolute inset-0 bg-gradient-to-t from-brand-navy/95 via-brand-navy/5 to-transparent"
         />
         <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-10 lg:p-12">
-          <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-white/80">
-            <Icon aria-hidden="true" className="size-4" />
+          <p className="mb-3 flex items-center gap-2 text-sm font-bold text-white/85 sm:text-base">
+            <Icon aria-hidden="true" className="size-4.5" />
             {copy.eyebrow}
           </p>
-          <h2 className="font-display text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
+          <h2 className="font-display text-[clamp(2.35rem,3.6vw,4.1rem)] leading-[1.18] font-extrabold tracking-[-0.035em]">
             {copy.heroTitle}
           </h2>
-          <p className="mt-3 max-w-lg text-base leading-relaxed text-white/90 sm:text-lg">
+          <p className="mt-3.5 max-w-lg text-lg leading-[1.75] text-white/90 sm:text-xl lg:text-2xl">
             {copy.heroDescription}
           </p>
         </div>
       </aside>
       <main
         id="main-content"
-        className="flex min-h-[calc(100svh-280px)] items-center justify-center px-5 py-10 sm:min-h-[calc(100svh-360px)] sm:px-10 md:min-h-svh md:px-12 lg:px-16"
+        className="flex min-h-[calc(100svh-280px)] flex-col px-5 py-6 sm:min-h-[calc(100svh-360px)] sm:px-10 sm:py-8 md:min-h-svh md:px-12 lg:px-16"
       >
-        <div className="w-full max-w-[480px]">
-          <Link
-            href="/"
-            aria-label="ভিত্তিমূল MCQ হোম"
-            className="mb-8 flex justify-center rounded-xl transition-opacity hover:opacity-85"
-          >
-            <BrandLogo size="lg" />
-          </Link>
-          {children}
+        <BackToHomeButton />
+        <div className="flex flex-1 items-center justify-center py-6 sm:py-8">
+          <div className="w-full max-w-[520px]">
+            <div className="mb-7 flex justify-center">
+              <Link
+                href="/"
+                aria-label="ভিত্তিমূল MCQ হোম"
+                className="inline-flex rounded-xl transition-opacity duration-200 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              >
+                <BrandLogo size="lg" />
+              </Link>
+            </div>
+            {children}
+          </div>
         </div>
       </main>
     </div>

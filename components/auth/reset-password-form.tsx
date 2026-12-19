@@ -64,13 +64,13 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
           <CardTitle
             role="heading"
             aria-level={1}
-            className="text-3xl leading-tight font-extrabold tracking-tight text-foreground sm:text-4xl"
+            style={AUTH_TITLE_BASE_STYLE}
+            className={AUTH_TITLE_CLASS}
           >
             লিংকটি আর কার্যকর নেই
           </CardTitle>
-          <CardDescription className="text-base leading-relaxed">
-            এই পাসওয়ার্ড রিসেট লিংকটি মেয়াদোত্তীর্ণ বা ভুল। নতুন একটি লিংক
-            চেয়ে নিন।
+          <CardDescription className="text-base leading-[1.75] text-foreground/70 sm:text-lg">
+            এই পাসওয়ার্ড রিসেট লিংকটি মেয়াদোত্তীর্ণ বা ভুল। নতুন একটি লিংক চেয়ে নিন।
           </CardDescription>
         </CardHeader>
         <CardFooter className="justify-start border-0 bg-transparent p-0">
@@ -120,7 +120,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             তৈরি করুন
           </span>
         </CardTitle>
-        <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
+        <CardDescription className="text-base leading-[1.75] text-foreground/70 sm:text-lg">
           একটি শক্তিশালী নতুন পাসওয়ার্ড দিন, যাতে আপনার অ্যাকাউন্ট সুরক্ষিত থাকে।
         </CardDescription>
       </CardHeader>
@@ -141,7 +141,10 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 
           <div className="grid grid-cols-1 gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="password" className="pl-1 text-sm font-bold">
+              <Label
+                htmlFor="password"
+                className="pl-1 text-[15px] font-bold sm:text-base"
+              >
                 নতুন পাসওয়ার্ড
               </Label>
               <AuthInput
@@ -169,7 +172,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             <div className="flex flex-col gap-2">
               <Label
                 htmlFor="confirmPassword"
-                className="pl-1 text-sm font-bold"
+                className="pl-1 text-[15px] font-bold sm:text-base"
               >
                 নতুন পাসওয়ার্ড নিশ্চিত করুন
               </Label>
@@ -205,7 +208,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted-foreground transition-colors hover:text-foreground sm:text-base"
           >
             <ArrowLeft className="size-4" />
             লগ ইন পাতায় ফিরে যান

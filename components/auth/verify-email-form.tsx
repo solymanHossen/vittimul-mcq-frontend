@@ -151,7 +151,7 @@ export function VerifyEmailForm() {
             নিশ্চিত করুন
           </span>
         </CardTitle>
-        <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
+        <CardDescription className="text-base leading-[1.75] text-foreground/70 sm:text-lg">
           আপনার ইমেইলে পাঠানো ৬ সংখ্যার কোডটি লিখুন, তাহলেই অ্যাকাউন্ট তৈরি সম্পূর্ণ।
         </CardDescription>
       </CardHeader>
@@ -188,7 +188,10 @@ export function VerifyEmailForm() {
           )}
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="email" className="pl-1 text-sm font-bold">
+            <Label
+              htmlFor="email"
+              className="pl-1 text-[15px] font-bold sm:text-base"
+            >
               ইমেইল ঠিকানা
             </Label>
             <AuthInput
@@ -208,7 +211,10 @@ export function VerifyEmailForm() {
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="otp" className="pl-1 text-sm font-bold">
+            <Label
+              htmlFor="otp"
+              className="pl-1 text-[15px] font-bold sm:text-base"
+            >
               ৬ সংখ্যার যাচাইকরণ কোড
             </Label>
             <div className="flex justify-center pt-1">
@@ -269,7 +275,7 @@ export function VerifyEmailForm() {
 
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted-foreground transition-colors hover:text-foreground sm:text-base"
           >
             <ArrowLeft className="size-4" />
             লগ ইন পাতায় ফিরে যান

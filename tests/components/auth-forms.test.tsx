@@ -184,14 +184,9 @@ describe("React Hook Form Auth Components", () => {
     await user.type(screen.getByLabelText(/পুরো নাম/), "Solyman")
     await user.type(screen.getByLabelText(/ইমেইল ঠিকানা/), "new@vittimul.com")
     await user.type(screen.getByLabelText(/^পাসওয়ার্ড$/), "StrongPass1")
-    await user.type(
-      screen.getByLabelText(/পাসওয়ার্ড নিশ্চিত করুন/),
-      "Mismatch1"
-    )
+    await user.type(screen.getByLabelText(/পাসওয়ার্ড নিশ্চিত করুন/), "Mismatch1")
 
-    await user.click(
-      screen.getByRole("button", { name: /অ্যাকাউন্ট তৈরি করুন/ })
-    )
+    await user.click(screen.getByRole("button", { name: /অ্যাকাউন্ট তৈরি করুন/ }))
     expect(
       await screen.findByText(/passwords do not match/i)
     ).toBeInTheDocument()
@@ -200,9 +195,7 @@ describe("React Hook Form Auth Components", () => {
     const confirmInput = screen.getByLabelText(/পাসওয়ার্ড নিশ্চিত করুন/)
     await user.clear(confirmInput)
     await user.type(confirmInput, "StrongPass1")
-    await user.click(
-      screen.getByRole("button", { name: /অ্যাকাউন্ট তৈরি করুন/ })
-    )
+    await user.click(screen.getByRole("button", { name: /অ্যাকাউন্ট তৈরি করুন/ }))
 
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith(
@@ -233,11 +226,11 @@ describe("React Hook Form Auth Components", () => {
       screen.getByLabelText(/নিবন্ধিত ইমেইল/),
       "student@vittimul.com"
     )
-    await user.click(
-      screen.getByRole("button", { name: /রিসেট লিংক পাঠান/ })
-    )
+    await user.click(screen.getByRole("button", { name: /রিসেট লিংক পাঠান/ }))
 
-    expect(await screen.findByText(/পাসওয়ার্ড বদলের লিংক পাঠানো হয়েছে/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/পাসওয়ার্ড বদলের লিংক পাঠানো হয়েছে/)
+    ).toBeInTheDocument()
   })
 
   it("ResetPasswordForm handles missing token and submits valid password reset", async () => {
@@ -290,11 +283,11 @@ describe("React Hook Form Auth Components", () => {
       screen.getByLabelText(/ইমেইল ঠিকানা/),
       "student@vittimul.com"
     )
-    await user.click(
-      screen.getByRole("button", { name: /নতুন কোড পাঠান/ })
-    )
+    await user.click(screen.getByRole("button", { name: /নতুন কোড পাঠান/ }))
 
-    expect(await screen.findByText(/নতুন ৬ সংখ্যার যাচাইকরণ কোড/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/নতুন ৬ সংখ্যার যাচাইকরণ কোড/)
+    ).toBeInTheDocument()
     expect(screen.getByText("654321")).toBeInTheDocument()
   })
 
@@ -305,10 +298,11 @@ describe("React Hook Form Auth Components", () => {
         <div>Form Slot</div>
       </AuthShell>
     )
-    expect(
-      screen.getByText("প্রস্তুতি হোক আত্মবিশ্বাসের।")
-    ).toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: /^home$/i })).not.toBeInTheDocument()
+    expect(screen.getByText("প্রস্তুতি হোক আত্মবিশ্বাসের।")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /হোম পেজে ফিরুন/ })).toHaveAttribute(
+      "href",
+      "/"
+    )
     expect(screen.getByText("Form Slot")).toBeInTheDocument()
     expect(screen.getByAltText(/একজন শিক্ষার্থী/)).toBeInTheDocument()
     for (const [path, guidance, imageAlt] of [
@@ -341,7 +335,12 @@ describe("React Hook Form Auth Components", () => {
       )
       expect(screen.getByText(guidance!)).toBeInTheDocument()
       expect(screen.getByAltText(imageAlt!)).toBeInTheDocument()
-      expect(screen.queryByRole("link", { name: /^home$/i })).not.toBeInTheDocument()
+      expect(
+        screen.getByRole("link", { name: /হোম পেজে ফিরুন/ })
+      ).toHaveAttribute("href", "/")
+      expect(
+        screen.getByRole("link", { name: /ভিত্তিমূল MCQ হোম/ })
+      ).toHaveAttribute("href", "/")
     }
   })
 })
