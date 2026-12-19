@@ -793,7 +793,10 @@ export function DashboardHubClient() {
                           <div className="flex w-full flex-1 items-end justify-center pt-6">
                             <div
                               className={cn(
-                                "relative w-full max-w-12 rounded-t-lg transition-colors duration-200",
+                                "relative w-full rounded-t-lg transition-colors duration-200",
+                                dailyOutput.length <= 7
+                                  ? "max-w-16"
+                                  : "max-w-10",
                                 point.questionsSolved === 0
                                   ? "bg-transparent"
                                   : isHighlighted

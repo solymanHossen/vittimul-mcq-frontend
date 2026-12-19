@@ -971,7 +971,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
             </div>
           </header>
 
-          <div className="workspace-content landing-container flex min-w-0 flex-1 flex-col gap-6 py-5">
+          <div className="workspace-content flex w-full min-w-0 flex-1 flex-col gap-6 px-4 py-5 sm:px-6">
             {children}
           </div>
         </SidebarInset>
