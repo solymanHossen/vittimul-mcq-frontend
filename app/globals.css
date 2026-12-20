@@ -579,24 +579,24 @@
   line-height: 1.5;
 }
 
-/* Crisp Swiss-modern radius & surface discipline scoped to the Dashboard. */
-.dashboard-scope [data-slot="button"],
-.dashboard-scope [data-slot="select-trigger"] {
+/* Crisp Swiss-modern radius & surface discipline scoped to workspace pages. */
+:is(.dashboard-scope, .workspace-page) [data-slot="button"],
+:is(.dashboard-scope, .workspace-page) [data-slot="select-trigger"] {
   border-radius: var(--workspace-radius-sm);
 }
 
-.dashboard-scope [data-slot="badge"] {
+:is(.dashboard-scope, .workspace-page) [data-slot="badge"] {
   border-radius: var(--workspace-radius-xs);
 }
 
-.dashboard-scope [role="progressbar"],
-.dashboard-scope [role="progressbar"] > div {
+:is(.dashboard-scope, .workspace-page) [role="progressbar"],
+:is(.dashboard-scope, .workspace-page) [role="progressbar"] > div {
   border-radius: var(--workspace-radius-xs);
 }
 
-.dashboard-scope [data-slot="avatar"],
-.dashboard-scope [data-slot="avatar"]::after,
-.dashboard-scope [data-slot="avatar-fallback"] {
+:is(.dashboard-scope, .workspace-page) [data-slot="avatar"],
+:is(.dashboard-scope, .workspace-page) [data-slot="avatar"]::after,
+:is(.dashboard-scope, .workspace-page) [data-slot="avatar-fallback"] {
   border-radius: var(--workspace-radius-sm);
 }
 

@@ -12,7 +12,6 @@ import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
-import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
 import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { useWorkspaceStore } from "@/stores/use-workspace-store"
@@ -29,9 +28,22 @@ import type {
   UserQuestionProgress,
 } from "@/types/domain"
 import type { StudyDeckSummary } from "@/types/study-deck"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import { Progress } from "@/components/ui/progress"
+import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Popover,
   PopoverContent,
@@ -40,6 +52,7 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -47,15 +60,15 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
   ArrowRight,
-  BookOpen,
+  CalendarCheck,
   CheckCircle2,
-  Clock,
   Eye,
   HelpCircle,
   Layers,
@@ -66,6 +79,7 @@ import {
   Plus,
   RotateCcw,
   Star,
+  Target,
   Trash2,
   X,
   XCircle,
@@ -187,19 +201,20 @@ const CARD_STATE_META: Record<
 > = {
   RELEARN: {
     label: "Relearn",
-    className: "bg-destructive-subtle/85 text-destructive",
+    className:
+      "border border-destructive/25 bg-destructive-subtle text-destructive-text",
   },
   DUE: {
     label: "Due",
-    className: "bg-primary/12 text-primary",
+    className: "border border-primary/25 bg-accent text-accent-text",
   },
   FAVORITE: {
     label: "Saved",
-    className: "bg-warning-subtle/85 text-warning",
+    className: "border border-warning/25 bg-warning-subtle text-warning",
   },
   NEW: {
     label: "New",
-    className: "bg-success-subtle/85 text-success",
+    className: "border border-success/25 bg-success-subtle text-success",
   },
 }
 
@@ -212,35 +227,45 @@ const RATING_OPTIONS: Array<{
     rating: 1,
     label: "Again",
     className:
-      "bg-destructive-subtle text-destructive hover:bg-destructive-subtle/90",
+      "border border-destructive/25 bg-destructive-subtle text-destructive-text hover:border-destructive/50",
   },
   {
     rating: 2,
     label: "Hard",
-    className: "bg-warning-subtle text-warning hover:bg-warning-subtle/90",
+    className:
+      "border border-warning/25 bg-warning-subtle text-warning hover:border-warning/50",
   },
   {
     rating: 3,
     label: "Good",
-    className: "bg-primary text-primary-foreground hover:bg-primary/92",
+    className:
+      "border border-primary bg-primary text-primary-foreground hover:bg-primary/90",
   },
   {
     rating: 4,
     label: "Easy",
-    className: "bg-success-subtle text-success hover:bg-success-subtle/90",
+    className:
+      "border border-success/25 bg-success-subtle text-success hover:border-success/50",
   },
 ]
 
 function getDifficultyMeta(difficulty: number) {
   if (difficulty <= 2) {
-    return { label: "Easy", className: "bg-success-subtle/75 text-success" }
+    return {
+      label: "Easy",
+      className: "border border-success/25 bg-success-subtle text-success",
+    }
   }
   if (difficulty === 3) {
-    return { label: "Medium", className: "bg-warning-subtle/80 text-warning" }
+    return {
+      label: "Medium",
+      className: "border border-warning/25 bg-warning-subtle text-warning",
+    }
   }
   return {
     label: "Hard",
-    className: "bg-destructive-subtle/75 text-destructive",
+    className:
+      "border border-destructive/25 bg-destructive-subtle text-destructive-text",
   }
 }
 
@@ -639,245 +664,258 @@ export function FsrsDeckClient({
   return (
     <div
       className={cn(
-        "mx-auto flex w-full min-w-0 flex-col gap-6",
-        view === "decks" ? "max-w-5xl" : "max-w-3xl"
+        "workspace-page flex w-full min-w-0 flex-col gap-5",
+        view === "review" && "mx-auto max-w-3xl"
       )}
     >
       {/* Unified Header */}
       <header className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
                 Spaced Review
               </h1>
 
-            {activeCategory && (
-              <span className="category-badge-soft inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold shadow-2xs">
-                <CategoryBrandIcon
-                  iconKey={activeCategory.brandIcon}
-                  className="size-3.5"
-                />
-                {activeCategory.name}
-              </span>
-            )}
+              {activeCategory && (
+                <Badge className="category-badge-soft gap-1.5 text-xs font-extrabold">
+                  <CategoryBrandIcon
+                    iconKey={activeCategory.brandIcon}
+                    className="size-3.5"
+                  />
+                  {activeCategory.name}
+                </Badge>
+              )}
 
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="How Spaced Review works"
-                  className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-card text-muted-foreground shadow-2xs transition-colors hover:bg-secondary hover:text-foreground"
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="How Spaced Review works"
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    <HelpCircle aria-hidden="true" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="start"
+                  className="w-80 border-border bg-popover p-4 shadow-md"
                 >
-                  <HelpCircle className="size-4" aria-hidden="true" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="start"
-                className="w-80 rounded-2xl border-0 bg-card p-5 shadow-xl"
-              >
-                <div className="flex flex-col gap-3 text-sm">
-                  <p className="font-semibold text-foreground">
-                    Anki Memory System (FSRS)
-                  </p>
-                  <p className="leading-relaxed text-muted-foreground">
-                    Create your own subject decks, write manual flashcards, or
-                    import MCQs from any category, chapter, or Favorites. Cards
-                    return right before you forget them.
-                  </p>
-                  <div className="flex flex-col gap-1.5 rounded-xl bg-secondary/55 p-3 text-xs">
-                    <div className="flex justify-between">
-                      <span className="font-semibold text-primary">New</span>
-                      <span className="text-muted-foreground">
-                        Not studied yet
-                      </span>
+                  <div className="flex flex-col gap-3 text-sm">
+                    <p className="font-extrabold text-foreground">
+                      Anki Memory System (FSRS)
+                    </p>
+                    <p className="leading-relaxed text-muted-foreground">
+                      Create your own subject decks, write manual flashcards, or
+                      import MCQs from any category, chapter, or Favorites.
+                      Cards return right before you forget them.
+                    </p>
+                    <div className="dashboard-tile flex flex-col gap-1.5 border border-border bg-muted/40 p-3 text-xs">
+                      <div className="flex justify-between">
+                        <span className="font-bold text-accent-text">New</span>
+                        <span className="text-muted-foreground">
+                          Not studied yet
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="font-bold text-destructive-text">
+                          Learn
+                        </span>
+                        <span className="text-muted-foreground">
+                          Missed / repeats inside session
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="font-bold text-success">Due</span>
+                        <span className="text-muted-foreground">
+                          Ready for memory review today
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="font-semibold text-destructive">
-                        Learn
-                      </span>
-                      <span className="text-muted-foreground">
-                        Missed / repeats inside session
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="font-semibold text-success">Due</span>
-                      <span className="text-muted-foreground">
-                        Ready for memory review today
-                      </span>
-                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Shortcuts: <strong>Space</strong> reveal ·{" "}
+                      <strong>1–4</strong> rate · <strong>F</strong> favorite
+                    </p>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Shortcuts: <strong>Space</strong> reveal ·{" "}
-                    <strong>1–4</strong> rate · <strong>F</strong> favorite
-                  </p>
-                </div>
-              </PopoverContent>
-            </Popover>
+                </PopoverContent>
+              </Popover>
             </div>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm font-semibold text-muted-foreground sm:text-base">
               Revise questions right before you forget them.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button
-              asChild
-              variant="secondary"
-              className="h-10 rounded-full px-4 text-sm font-medium"
-            >
+          <div className="flex items-center gap-2.5">
+            <Button asChild variant="outline" size="sm" className="font-bold">
               <Link href="/favorites">
-                <Star className="size-3.5 fill-current text-warning" />
+                <Star
+                  data-icon="inline-start"
+                  className="fill-current text-warning"
+                  aria-hidden="true"
+                />
                 Favorites
               </Link>
             </Button>
             <Button
               type="button"
+              size="sm"
               onClick={() => {
                 setEditingDeck(null)
                 setDeckDialogOpen(true)
               }}
-              className="h-10 rounded-full px-4.5 text-sm font-medium shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-md"
+              className="font-extrabold"
             >
-              <Plus className="size-4" />
+              <Plus data-icon="inline-start" aria-hidden="true" />
               New Deck
             </Button>
           </div>
         </div>
 
-        {/* Top Switcher: My Decks vs Quick Review */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-1 rounded-full bg-card p-1.5 shadow-sm">
-            <button
-              type="button"
-              onClick={() => setView("decks")}
-              className={cn(
-                "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-all",
-                view === "decks"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
-              )}
-            >
-              <Layers className="size-3.5" />
-              My Decks
-              {decks.length > 0 && (
-                <span
-                  className={cn(
-                    "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
-                    view === "decks"
-                      ? "bg-primary-foreground/20"
-                      : "bg-secondary"
-                  )}
-                >
-                  {decks.length}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("review")}
-              className={cn(
-                "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-all",
-                view === "review"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
-              )}
-            >
-              <Play className="size-3.5" />
-              Quick Review
-            </button>
-          </div>
+        {/* View Switcher Tabs: My Decks vs Quick Review */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+          <Tabs
+            value={view}
+            onValueChange={(next) => setView(next as "decks" | "review")}
+          >
+            <TabsList className="dashboard-tile bg-muted/60 p-1">
+              <TabsTrigger
+                value="decks"
+                className="dashboard-tag gap-1.5 px-3.5 text-sm font-bold"
+              >
+                <Layers className="size-4" aria-hidden="true" />
+                My Decks
+                {decks.length > 0 && (
+                  <Badge
+                    variant="accent"
+                    className="px-1.5 py-0 text-xs font-extrabold tabular-nums"
+                  >
+                    {decks.length}
+                  </Badge>
+                )}
+              </TabsTrigger>
+              <TabsTrigger
+                value="review"
+                className="dashboard-tag gap-1.5 px-3.5 text-sm font-bold"
+              >
+                <Play className="size-4" aria-hidden="true" />
+                Quick Review
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
           {view === "review" && current && (
-            <div className="inline-flex items-center gap-2 rounded-full bg-card px-3.5 py-1.5 text-sm font-medium text-foreground shadow-sm tabular-nums">
+            <Badge
+              variant="outline"
+              className="gap-2 px-3 py-1 text-xs font-bold text-foreground tabular-nums"
+            >
               <span>
                 {session.completed + 1} / {totalInSession}
               </span>
-              <span className="size-1 rounded-full bg-muted-foreground/40" />
+              <span aria-hidden="true">·</span>
               <span className="text-muted-foreground">{remaining} left</span>
-            </div>
+            </Badge>
           )}
         </div>
       </header>
 
       {/* VIEW 1: ANKI MY DECKS HOME */}
       {view === "decks" ? (
-        <div className="flex flex-col gap-6">
-          {/* Calm 3-Step First-Time Micro-Guide (dismissible) */}
+        <div className="flex flex-col gap-5">
+          {/* Calm 3-Step Micro-Guide (dismissible) */}
           {hasHydrated && !hideReviewGuide && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card/85 px-4 py-3 text-xs text-muted-foreground shadow-2xs sm:px-5">
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-                <span className="inline-flex items-center gap-2">
-                  <span className="flex size-5 items-center justify-center rounded-full bg-primary/12 text-[11px] font-semibold text-primary">
-                    1
-                  </span>
-                  <span className="font-medium text-foreground">
-                    Test your memory
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="flex size-5 items-center justify-center rounded-full bg-primary/12 text-[11px] font-semibold text-primary">
-                    2
-                  </span>
-                  <span className="font-medium text-foreground">
-                    Rate how easy it felt
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="flex size-5 items-center justify-center rounded-full bg-primary/12 text-[11px] font-semibold text-primary">
-                    3
-                  </span>
-                  <span className="font-medium text-foreground">
-                    Returns before you forget
-                  </span>
-                </span>
+            <div className="dashboard-surface flex flex-col justify-between gap-3 border border-border bg-muted/35 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
+              <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+                {[
+                  {
+                    step: "1",
+                    title: "Test your memory",
+                    hint: "Try to recall the answer.",
+                  },
+                  {
+                    step: "2",
+                    title: "Rate how easy it felt",
+                    hint: "Tell us how well you remembered.",
+                  },
+                  {
+                    step: "3",
+                    title: "Returns before you forget",
+                    hint: "We'll show it again at the right time.",
+                  },
+                ].map((item) => (
+                  <div key={item.step} className="flex items-start gap-2.5">
+                    <span className="dashboard-tag flex size-6 shrink-0 items-center justify-center bg-accent text-xs font-extrabold text-accent-text tabular-nums">
+                      {item.step}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-extrabold text-foreground">
+                        {item.title}
+                      </p>
+                      <p className="text-xs font-medium text-muted-foreground">
+                        {item.hint}
+                      </p>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 aria-label="Dismiss guide"
                 onClick={dismissReviewGuide}
-                className="flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="shrink-0 self-end text-muted-foreground hover:text-foreground sm:self-center"
               >
-                <X className="size-3.5" />
-              </button>
+                <X aria-hidden="true" />
+              </Button>
             </div>
           )}
 
           {/* Hero Daily Action Banner */}
-          <section className="flex flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.065] p-6 shadow-sm sm:flex-row sm:items-center sm:p-7">
-            <div className="flex flex-col gap-1.5">
-              <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                {counts.due > 0
-                  ? `${counts.due} card${counts.due === 1 ? "" : "s"} waiting for review today`
-                  : counts.mistakes > 0
-                    ? `All caught up — ${counts.mistakes} mistake${counts.mistakes === 1 ? "" : "s"} to practice`
-                    : "All caught up for today"}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {counts.due > 0
-                  ? "Start your daily queue — missed questions repeat until you remember them."
-                  : "Review new questions or open one of your own Anki decks below."}
-              </p>
+          <section className="dashboard-surface flex flex-col justify-between gap-4 border border-border px-5 py-4 sm:flex-row sm:items-center sm:px-6 sm:py-5">
+            <div className="flex min-w-0 items-center gap-4">
+              <span className="dashboard-tile flex size-11 shrink-0 items-center justify-center bg-accent text-accent-text">
+                <Layers className="size-5.5" strokeWidth={2} aria-hidden="true" />
+              </span>
+              <Separator
+                orientation="vertical"
+                className="hidden h-10 sm:block"
+              />
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
+                  {counts.due > 0
+                    ? `${counts.due} card${counts.due === 1 ? "" : "s"} waiting for review today`
+                    : counts.mistakes > 0
+                      ? `All caught up — ${counts.mistakes} mistake${counts.mistakes === 1 ? "" : "s"} to practice`
+                      : "All caught up for today"}
+                </h2>
+                <p className="mt-0.5 text-sm font-semibold text-muted-foreground">
+                  {counts.due > 0
+                    ? "Start your daily queue — missed questions repeat until you remember them."
+                    : "Review new questions or open one of your own Anki decks below."}
+                </p>
+              </div>
             </div>
 
             <Button
               type="button"
-              size="lg"
+              size="default"
               onClick={() => {
                 setMode(counts.due > 0 ? "DUE" : "TODAY")
                 setView("review")
               }}
-              className="h-12 shrink-0 rounded-full px-6 text-[15px] shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-md"
+              className="w-full shrink-0 text-sm font-extrabold sm:w-auto sm:text-base"
             >
               {counts.due > 0 ? "Start Today's Review" : "Practice New Cards"}
-              <ArrowRight className="size-4" />
+              <ArrowRight data-icon="inline-end" aria-hidden="true" />
             </Button>
           </section>
 
-          {/* 4 Crystal-Clear Smart Study Tiles */}
+          {/* 4 Color-Coded Smart Review KPI Cards */}
           <section
             aria-label="Smart review sets"
-            className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
+            className="grid grid-cols-2 gap-3.5 lg:grid-cols-4"
           >
             {(
               [
@@ -886,7 +924,7 @@ export function FsrsDeckClient({
                   title: "Due Today",
                   hint: "Ready to revise now",
                   count: counts.due,
-                  icon: Clock,
+                  icon: CalendarCheck,
                   iconClass: "bg-success-subtle text-success",
                   countClass: "text-success",
                 },
@@ -895,9 +933,9 @@ export function FsrsDeckClient({
                   title: "Mistakes",
                   hint: "Questions you missed",
                   count: counts.mistakes,
-                  icon: RotateCcw,
-                  iconClass: "bg-destructive-subtle text-destructive",
-                  countClass: "text-destructive",
+                  icon: Target,
+                  iconClass: "bg-destructive-subtle text-destructive-text",
+                  countClass: "text-destructive-text",
                 },
                 {
                   mode: "FAVORITES" as const,
@@ -913,9 +951,9 @@ export function FsrsDeckClient({
                   title: "New Cards",
                   hint: "Not practiced yet",
                   count: counts.new,
-                  icon: BookOpen,
-                  iconClass: "bg-primary/12 text-primary",
-                  countClass: "text-primary",
+                  icon: Layers,
+                  iconClass: "bg-accent text-accent-text",
+                  countClass: "text-accent-text",
                 },
               ] as const
             ).map((tile) => {
@@ -928,124 +966,137 @@ export function FsrsDeckClient({
                     setMode(tile.mode)
                     setView("review")
                   }}
-                  className="group flex cursor-pointer flex-col justify-between gap-4 rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.03] p-4 text-left shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-lg sm:p-5"
+                  className="dashboard-surface-interactive flex min-w-0 items-center justify-between gap-3 border border-border px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5 sm:py-4"
                 >
-                  <div className="flex w-full items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-3">
                     <span
                       className={cn(
-                        "flex size-10 items-center justify-center rounded-xl transition-colors duration-150 ease-out",
+                        "dashboard-tile flex size-10 shrink-0 items-center justify-center",
                         tile.iconClass
                       )}
                     >
                       <Icon
                         className={cn(
-                          "size-4.5",
+                          "size-5",
                           tile.mode === "FAVORITES" && "fill-current"
                         )}
+                        strokeWidth={2}
+                        aria-hidden="true"
                       />
                     </span>
-                    <span
-                      className={cn(
-                        "text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl",
-                        tile.countClass
-                      )}
-                    >
-                      {tile.count}
-                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-extrabold text-foreground sm:text-base">
+                        {tile.title}
+                      </p>
+                      <p className="truncate text-xs font-semibold text-muted-foreground">
+                        {tile.hint}
+                      </p>
+                    </div>
                   </div>
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-[15px] font-semibold tracking-tight text-foreground">
-                      {tile.title}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {tile.hint}
-                    </span>
-                  </div>
+                  <span
+                    className={cn(
+                      "shrink-0 text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl",
+                      tile.countClass
+                    )}
+                  >
+                    {tile.count}
+                  </span>
                 </button>
               )
             })}
           </section>
 
-          {/* Personal Decks Grid */}
-          <section className="flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                  Your Anki Decks
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Group your own flashcards and saved MCQs by subject or chapter.
-                </p>
+          {/* Personal Anki Decks (Clean Full-Width Horizontal Rows) */}
+          <section className="flex flex-col gap-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Layers
+                  className="size-5 shrink-0 text-accent-text"
+                  aria-hidden="true"
+                />
+                <div>
+                  <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                    Your Anki Decks
+                  </h2>
+                  <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
+                    Group your own flashcards and saved MCQs by subject or
+                    chapter.
+                  </p>
+                </div>
               </div>
               {activeCategory && decks.length === 0 && (
-                <button
+                <Button
                   type="button"
+                  variant="link"
+                  size="xs"
                   onClick={() => setSelectedCode("ALL")}
-                  className="cursor-pointer text-xs font-medium text-primary hover:underline"
+                  className="px-0 font-bold text-accent-text"
                 >
                   Show all categories
-                </button>
+                </Button>
               )}
             </div>
 
             {decksQuery.isPending && !decksQuery.data ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="flex flex-col gap-3">
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <Skeleton key={i} className="h-56 w-full rounded-3xl" />
+                  <Skeleton key={i} className="dashboard-surface h-20 w-full" />
                 ))}
               </div>
             ) : decks.length === 0 ? (
-              <div className="flex flex-col items-center gap-5 rounded-3xl bg-card p-8 text-center shadow-sm sm:p-11">
-                <span className="flex size-14 items-center justify-center rounded-2xl bg-primary/12 text-primary">
-                  <Layers className="size-7" />
-                </span>
-                <div className="flex max-w-md flex-col gap-1.5">
-                  <h3 className="text-xl font-semibold tracking-tight text-foreground">
-                    Create Your First Deck
-                  </h3>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    Make a folder for any topic you want to master — pick a
-                    quick name below or create your own.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {STARTER_DECK_NAMES.map((presetName) => (
-                    <button
-                      key={presetName}
+              <div className="dashboard-surface border border-dashed border-border py-10">
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <Layers aria-hidden="true" />
+                    </EmptyMedia>
+                    <EmptyTitle className="font-extrabold">
+                      Create Your First Deck
+                    </EmptyTitle>
+                    <EmptyDescription>
+                      Make a folder for any topic you want to master — pick a
+                      quick name below or create your own.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                  <EmptyContent className="flex-col gap-4">
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {STARTER_DECK_NAMES.map((presetName) => (
+                        <Button
+                          key={presetName}
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          className="font-bold"
+                          onClick={() => {
+                            setEditingDeck(null)
+                            setStarterDeckName(presetName)
+                            setDeckDialogOpen(true)
+                          }}
+                        >
+                          <Plus data-icon="inline-start" aria-hidden="true" />
+                          {presetName}
+                        </Button>
+                      ))}
+                    </div>
+                    <Button
                       type="button"
+                      size="sm"
+                      className="font-extrabold"
                       onClick={() => {
                         setEditingDeck(null)
-                        setStarterDeckName(presetName)
+                        setStarterDeckName("")
                         setDeckDialogOpen(true)
                       }}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-secondary/75 px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-primary/12 hover:text-primary"
                     >
-                      <Plus className="size-3.5" />
-                      {presetName}
-                    </button>
-                  ))}
-                </div>
-                <Button
-                  type="button"
-                  size="lg"
-                  onClick={() => {
-                    setEditingDeck(null)
-                    setStarterDeckName("")
-                    setDeckDialogOpen(true)
-                  }}
-                  className="h-11 rounded-full px-6"
-                >
-                  <Plus className="size-4" />
-                  Custom Deck
-                </Button>
+                      <Plus data-icon="inline-start" aria-hidden="true" />
+                      Custom Deck
+                    </Button>
+                  </EmptyContent>
+                </Empty>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="flex flex-col gap-3">
                 {decks.map((deck) => {
-                  const color = normalizeHexColor(
-                    deck.accentColor,
-                    DEFAULT_BRAND_COLOR
-                  )
                   const ready =
                     deck.newCount + deck.learningCount + deck.dueCount
                   const mastered = Math.max(0, deck.totalCards - ready)
@@ -1053,6 +1104,7 @@ export function FsrsDeckClient({
                     deck.totalCards > 0
                       ? Math.round((mastered / deck.totalCards) * 100)
                       : 0
+
                   return (
                     <div
                       key={deck.id}
@@ -1065,174 +1117,169 @@ export function FsrsDeckClient({
                           openDeck(deck.id, false, false)
                         }
                       }}
-                      className="group flex cursor-pointer flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.04] p-6 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-lg"
+                      className="dashboard-surface-interactive flex flex-col gap-4 border border-border px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5 lg:flex-row lg:items-center lg:gap-6"
                     >
-                      <div className="flex flex-col gap-3.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <span
-                            className="flex size-11 items-center justify-center rounded-2xl text-white shadow-xs transition-colors duration-150 ease-out"
-                            style={{ backgroundColor: color }}
-                          >
-                            <CategoryBrandIcon
-                              iconKey={deck.iconKey}
-                              className="size-5"
-                            />
-                          </span>
-
-                          <div
-                            className="flex items-center gap-1"
-                            onClick={(e) => e.stopPropagation()}
-                          >
+                      {/* Left: Icon + Name */}
+                      <div className="flex min-w-0 items-center gap-3.5 lg:w-64 lg:shrink-0">
+                        <span className="dashboard-tile flex size-11 shrink-0 items-center justify-center bg-accent text-accent-text">
+                          <CategoryBrandIcon
+                            iconKey={deck.iconKey}
+                            className="size-5"
+                          />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <h3 className="truncate text-base font-extrabold text-foreground">
+                              {deck.name}
+                            </h3>
                             {deck.categoryName && (
-                              <span className="max-w-[110px] truncate rounded-full bg-secondary/75 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                                {deck.categoryName}
-                              </span>
-                            )}
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <button
-                                  type="button"
-                                  aria-label={`${deck.name} options`}
-                                  className="flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
-                                >
-                                  <MoreHorizontal className="size-4" />
-                                </button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent
-                                align="end"
-                                className="w-40 rounded-2xl border-0 p-1.5 shadow-xl"
+                              <Badge
+                                variant="outline"
+                                className="max-w-28 truncate text-xs font-bold"
                               >
-                                <DropdownMenuItem
-                                  onClick={() => {
-                                    setEditingDeck(deck)
-                                    setDeckDialogOpen(true)
-                                  }}
-                                  className="rounded-xl"
-                                >
-                                  <Pencil className="size-3.5" />
-                                  Edit Deck
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  onClick={() => {
-                                    if (
-                                      window.confirm(
-                                        `Delete "${deck.name}" and its cards?`
-                                      )
-                                    ) {
-                                      deleteDeckMutation.mutate(deck.id)
-                                    }
-                                  }}
-                                  className="rounded-xl text-destructive focus:text-destructive"
-                                >
-                                  <Trash2 className="size-3.5" />
-                                  Delete
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
+                                {deck.categoryName}
+                              </Badge>
+                            )}
                           </div>
-                        </div>
-
-                        <div className="flex flex-col gap-1">
-                          <h3 className="line-clamp-2 text-lg leading-snug font-semibold tracking-tight text-foreground">
-                            {deck.name}
-                          </h3>
                           {deck.description && (
-                            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                            <p className="truncate text-xs font-medium text-muted-foreground">
                               {deck.description}
                             </p>
                           )}
                         </div>
                       </div>
 
-                      <div className="flex flex-col gap-3.5">
-                        <div className="grid grid-cols-3 gap-2 rounded-2xl bg-secondary/50 px-3 py-2.5 text-center text-xs font-semibold tabular-nums">
-                          <div title="Cards you have not studied yet">
-                            <span className="block text-base text-primary">
-                              {deck.newCount}
-                            </span>
-                            <span className="text-[10px] font-medium text-muted-foreground">
-                              New
-                            </span>
-                          </div>
-                          <div title="Cards you missed and need to retry">
-                            <span className="block text-base text-destructive">
-                              {deck.learningCount}
-                            </span>
-                            <span className="text-[10px] font-medium text-muted-foreground">
-                              Learn
-                            </span>
-                          </div>
-                          <div title="Cards ready for review today">
-                            <span className="block text-base text-success">
-                              {deck.dueCount}
-                            </span>
-                            <span className="text-[10px] font-medium text-muted-foreground">
-                              Due
-                            </span>
-                          </div>
+                      {/* Middle-left: New / Learn / Due counts */}
+                      <div className="grid grid-cols-3 gap-4 text-center tabular-nums lg:w-52 lg:shrink-0">
+                        <div title="Cards you have not studied yet">
+                          <span className="block text-base font-extrabold text-accent-text">
+                            {deck.newCount}
+                          </span>
+                          <span className="text-xs font-bold text-muted-foreground">
+                            New
+                          </span>
                         </div>
+                        <div title="Cards you missed and need to retry">
+                          <span className="block text-base font-extrabold text-destructive-text">
+                            {deck.learningCount}
+                          </span>
+                          <span className="text-xs font-bold text-muted-foreground">
+                            Learn
+                          </span>
+                        </div>
+                        <div title="Cards ready for review today">
+                          <span className="block text-base font-extrabold text-success">
+                            {deck.dueCount}
+                          </span>
+                          <span className="text-xs font-bold text-muted-foreground">
+                            Due
+                          </span>
+                        </div>
+                      </div>
 
-                        {deck.totalCards > 0 && (
-                          <div className="flex flex-col gap-1">
-                            <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
-                              <span>
-                                {mastered} of {deck.totalCards} learned
-                              </span>
-                              <span>{masteryPct}%</span>
-                            </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary/80">
-                              <div
-                                className="h-full rounded-full transition-all duration-500"
-                                style={{
-                                  width: `${masteryPct}%`,
-                                  backgroundColor: color,
-                                }}
-                              />
-                            </div>
-                          </div>
+                      <Separator
+                        orientation="vertical"
+                        className="hidden h-9 lg:block"
+                      />
+
+                      {/* Middle-right: Progress bar */}
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-2 text-xs font-bold text-muted-foreground tabular-nums">
+                          <span>
+                            {mastered} of {deck.totalCards} learned
+                          </span>
+                          <span className="font-extrabold text-foreground">
+                            {masteryPct}%
+                          </span>
+                        </div>
+                        <Progress
+                          value={masteryPct}
+                          label={`${deck.name} progress`}
+                          className="h-2"
+                        />
+                      </div>
+
+                      {/* Right: Study CTA + Options Menu */}
+                      <div
+                        className="flex shrink-0 items-center justify-end gap-2"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {deck.totalCards > 0 ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline-primary"
+                            onClick={() =>
+                              openDeck(deck.id, true, ready === 0)
+                            }
+                            className="font-extrabold text-accent-text hover:text-accent-text"
+                          >
+                            <Play data-icon="inline-start" aria-hidden="true" />
+                            {ready > 0 ? `Study (${ready})` : "Study"}
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openDeck(deck.id, false, false)}
+                            className="font-bold"
+                          >
+                            <Plus data-icon="inline-start" aria-hidden="true" />
+                            Add Cards
+                          </Button>
                         )}
 
-                        <div
-                          className="flex items-center gap-2"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {deck.totalCards > 0 ? (
-                            <>
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={() =>
-                                  openDeck(deck.id, true, ready === 0)
-                                }
-                                className="h-9 flex-1 rounded-full text-xs font-semibold"
-                              >
-                                <Play className="size-3 fill-current" />
-                                {ready > 0 ? `Study (${ready})` : "Practice"}
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => openDeck(deck.id, false, false)}
-                                className="h-9 rounded-full px-3.5 text-xs font-medium"
-                              >
-                                Manage
-                              </Button>
-                            </>
-                          ) : (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
                             <Button
                               type="button"
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => openDeck(deck.id, false, false)}
-                              className="h-9 w-full rounded-full text-xs font-semibold"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`${deck.name} options`}
+                              className="text-muted-foreground hover:text-foreground"
                             >
-                              <Plus className="size-3.5" />
-                              Add Cards
+                              <MoreHorizontal aria-hidden="true" />
                             </Button>
-                          )}
-                        </div>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            <DropdownMenuGroup>
+                              <DropdownMenuItem
+                                onClick={() => openDeck(deck.id, false, false)}
+                              >
+                                <Layers aria-hidden="true" />
+                                Manage Cards
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  setEditingDeck(deck)
+                                  setDeckDialogOpen(true)
+                                }}
+                              >
+                                <Pencil aria-hidden="true" />
+                                Edit Deck
+                              </DropdownMenuItem>
+                            </DropdownMenuGroup>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuGroup>
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  if (
+                                    window.confirm(
+                                      `Delete "${deck.name}" and its cards?`
+                                    )
+                                  ) {
+                                    deleteDeckMutation.mutate(deck.id)
+                                  }
+                                }}
+                                className="text-destructive focus:text-destructive"
+                              >
+                                <Trash2 aria-hidden="true" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuGroup>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </div>
                   )
@@ -1245,81 +1292,75 @@ export function FsrsDeckClient({
         /* VIEW 2: QUICK PLATFORM REVIEW (Anki Modes + Subject Filter) */
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div
-              role="tablist"
-              aria-label="Review deck mode"
-              className="inline-flex w-full max-w-full flex-wrap items-center gap-1 rounded-full bg-card p-1.5 shadow-sm sm:w-fit"
+            <Tabs
+              value={mode}
+              onValueChange={(next) => {
+                setSubmitError("")
+                setMode(next as ReviewDeckMode)
+              }}
             >
-              {MODE_TABS.map((tab) => {
-                const active = mode === tab.value
-                const count = counts[tab.countKey]
-                return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => {
-                      setSubmitError("")
-                      setMode(tab.value)
-                    }}
-                    className={cn(
-                      "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-[background-color,border-color,color,box-shadow] duration-150 ease-out",
-                      active
-                        ? "bg-primary text-primary-foreground shadow-xs"
-                        : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
-                    )}
-                  >
-                    {tab.value === "FAVORITES" && (
-                      <Star
-                        className={cn("size-3.5", active && "fill-current")}
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span>{tab.label}</span>
-                    {reviewsQuery.data?.counts && (
-                      <span
-                        className={cn(
-                          "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
-                          active
-                            ? "bg-primary-foreground/20 text-primary-foreground"
-                            : "bg-secondary text-muted-foreground"
-                        )}
-                      >
-                        {count}
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
+              <TabsList
+                aria-label="Review deck mode"
+                className="dashboard-tile flex h-auto flex-wrap bg-muted/60 p-1"
+              >
+                {MODE_TABS.map((tab) => {
+                  const active = mode === tab.value
+                  const count = counts[tab.countKey]
+                  return (
+                    <TabsTrigger
+                      key={tab.value}
+                      value={tab.value}
+                      className="dashboard-tag gap-1.5 px-3 py-1.5 text-xs font-bold sm:text-sm"
+                    >
+                      {tab.value === "FAVORITES" && (
+                        <Star
+                          className={cn("size-3.5", active && "fill-current")}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{tab.label}</span>
+                      {reviewsQuery.data?.counts && (
+                        <Badge
+                          variant={active ? "accent" : "outline"}
+                          className="px-1.5 py-0 text-xs font-extrabold tabular-nums"
+                        >
+                          {count}
+                        </Badge>
+                      )}
+                    </TabsTrigger>
+                  )
+                })}
+              </TabsList>
+            </Tabs>
 
             {subjects.length > 0 && (
               <Select value={subjectId} onValueChange={setSubjectId}>
                 <SelectTrigger
                   aria-label="Filter by subject"
-                  className="h-10 w-full rounded-full border-0 bg-card px-4 text-sm shadow-sm sm:w-52"
+                  className="h-10 w-full border-border bg-surface-elevated px-3.5 text-sm font-semibold sm:w-52"
                 >
                   <SelectValue placeholder="All Subjects" />
                 </SelectTrigger>
-                <SelectContent className="rounded-2xl border-0 shadow-xl">
-                  <SelectItem value="ALL">All Subjects</SelectItem>
-                  {subjects.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="ALL">All Subjects</SelectItem>
+                    {subjects.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
             <span>{MODE_DESCRIPTIONS[mode]}</span>
             {mode === "FAVORITES" && (
               <Link
                 href="/favorites"
-                className="font-medium text-primary hover:underline"
+                className="font-bold text-accent-text hover:underline"
               >
                 Open full list →
               </Link>
@@ -1327,83 +1368,75 @@ export function FsrsDeckClient({
           </div>
 
           {current && (
-            <div
-              role="progressbar"
-              aria-label="Review progress"
-              aria-valuenow={session.completed}
-              aria-valuemin={0}
-              aria-valuemax={Math.max(1, totalInSession)}
-              className="h-1.5 w-full overflow-hidden rounded-full bg-secondary/85"
-            >
-              <div
-                className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
+            <Progress
+              value={progressPercent}
+              label="Review progress"
+              className="h-1.5"
+            />
           )}
 
           {loadingReviews ? (
             <div
-              className="flex flex-col gap-5 rounded-3xl bg-card p-6 shadow-sm sm:p-8"
+              className="dashboard-surface flex flex-col gap-4 border border-border p-6"
               aria-label="Loading review deck"
             >
-              <Skeleton className="h-8 w-11/12 rounded-xl" />
-              <div className="flex flex-col gap-3">
-                <Skeleton className="h-14 w-full rounded-2xl" />
-                <Skeleton className="h-14 w-full rounded-2xl" />
-                <Skeleton className="h-14 w-full rounded-2xl" />
-                <Skeleton className="h-14 w-full rounded-2xl" />
+              <Skeleton className="dashboard-tile h-8 w-11/12" />
+              <div className="flex flex-col gap-2.5">
+                <Skeleton className="dashboard-tile h-14 w-full" />
+                <Skeleton className="dashboard-tile h-14 w-full" />
+                <Skeleton className="dashboard-tile h-14 w-full" />
+                <Skeleton className="dashboard-tile h-14 w-full" />
               </div>
-              <Skeleton className="h-12 w-full rounded-full" />
+              <Skeleton className="dashboard-tile h-11 w-full" />
             </div>
           ) : reviewsQuery.isError && !reviewsQuery.data ? (
-            <section className="flex flex-col items-center gap-4 rounded-3xl bg-card p-10 text-center shadow-sm">
-              <span className="flex size-14 items-center justify-center rounded-full bg-warning-subtle text-warning">
-                <Lock className="size-6" />
+            <section className="dashboard-surface flex flex-col items-center gap-4 border border-border p-10 text-center">
+              <span className="dashboard-tile flex size-14 items-center justify-center bg-warning-subtle text-warning">
+                <Lock className="size-6" aria-hidden="true" />
               </span>
-              <h2 className="text-xl font-semibold">
+              <h2 className="font-display text-xl font-extrabold">
                 {reviewsQuery.error instanceof ApiError &&
                 reviewsQuery.error.code === "LIVE_EXAM_IN_PROGRESS"
                   ? "Review Paused During Exam"
                   : "Could Not Load Cards"}
               </h2>
-              <p className="max-w-md text-sm text-muted-foreground">
+              <p className="max-w-md text-sm font-medium text-muted-foreground">
                 {reviewsQuery.error instanceof ApiError
                   ? reviewsQuery.error.message
                   : "Please try again."}
               </p>
-              <Button asChild className="h-10 rounded-full px-6">
+              <Button asChild size="sm" className="font-bold">
                 <Link href="/exams">Go to Live Exams</Link>
               </Button>
             </section>
           ) : !current ? (
             <section
               className={cn(
-                "flex flex-col items-center gap-6 rounded-3xl bg-linear-to-br from-card via-card to-success/[0.06] p-8 text-center shadow-sm sm:p-12",
+                "dashboard-surface flex flex-col items-center gap-5 border border-border p-8 text-center sm:p-10",
                 switching && "opacity-60"
               )}
             >
               <span
                 className={cn(
-                  "flex size-16 items-center justify-center rounded-full shadow-xs",
+                  "dashboard-hero-icon flex size-14 items-center justify-center",
                   mode === "FAVORITES"
                     ? "bg-warning-subtle text-warning"
                     : "bg-success-subtle text-success"
                 )}
               >
                 {mode === "FAVORITES" ? (
-                  <Star className="size-8" />
+                  <Star className="size-7" aria-hidden="true" />
                 ) : (
-                  <CheckCircle2 className="size-8" />
+                  <CheckCircle2 className="size-7" aria-hidden="true" />
                 )}
               </span>
               <div className="flex max-w-md flex-col gap-1.5">
-                <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                <h2 className="font-display text-2xl font-extrabold tracking-tight text-foreground">
                   {session.reviewed > 0
                     ? "All Due Cards Reviewed!"
                     : activeTabMeta.emptyTitle}
                 </h2>
-                <p className="text-[15px] leading-relaxed text-muted-foreground">
+                <p className="text-sm font-medium text-muted-foreground sm:text-base">
                   {activeCategory && session.reviewed === 0
                     ? `No ${activeTabMeta.label.toLowerCase()} cards in ${activeCategory.name} right now.`
                     : activeTabMeta.emptyHint}
@@ -1412,34 +1445,37 @@ export function FsrsDeckClient({
 
               {session.reviewed > 0 && (
                 <div className="grid w-full max-w-md grid-cols-3 gap-3">
-                  <div className="rounded-2xl bg-secondary/65 p-3.5">
-                    <p className="text-2xl font-semibold tabular-nums">
+                  <div className="dashboard-tile border border-border bg-muted/40 p-3">
+                    <p className="text-2xl font-extrabold tabular-nums">
                       {session.completed}
                     </p>
-                    <p className="text-xs text-muted-foreground">Mastered</p>
+                    <p className="text-xs font-bold text-muted-foreground">
+                      Mastered
+                    </p>
                   </div>
-                  <div className="rounded-2xl bg-success-subtle/70 p-3.5 text-success">
-                    <p className="text-2xl font-semibold tabular-nums">
+                  <div className="dashboard-tile border border-success/25 bg-success-subtle p-3 text-success">
+                    <p className="text-2xl font-extrabold tabular-nums">
                       {session.remembered}
                     </p>
-                    <p className="text-xs opacity-90">Recalled</p>
+                    <p className="text-xs font-bold">Recalled</p>
                   </div>
-                  <div className="rounded-2xl bg-destructive-subtle/65 p-3.5 text-destructive">
-                    <p className="text-2xl font-semibold tabular-nums">
+                  <div className="dashboard-tile border border-destructive/25 bg-destructive-subtle p-3 text-destructive-text">
+                    <p className="text-2xl font-extrabold tabular-nums">
                       {session.again}
                     </p>
-                    <p className="text-xs opacity-90">Repeated</p>
+                    <p className="text-xs font-bold">Repeated</p>
                   </div>
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
                 {activeCategory && session.reviewed === 0 && (
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="outline"
+                    size="sm"
                     onClick={() => setSelectedCode("ALL")}
-                    className="h-11 rounded-full px-6"
+                    className="font-bold"
                   >
                     Show All Categories
                   </Button>
@@ -1447,19 +1483,21 @@ export function FsrsDeckClient({
                 {mode !== "NEW" && counts.new > 0 && (
                   <Button
                     type="button"
+                    size="sm"
                     onClick={() => setMode("NEW")}
-                    className="h-11 rounded-full px-6"
+                    className="font-bold"
                   >
                     Study New Cards
-                    <ArrowRight className="size-4" />
+                    <ArrowRight data-icon="inline-end" aria-hidden="true" />
                   </Button>
                 )}
                 <Button
                   asChild
+                  size="sm"
                   variant={
-                    mode !== "NEW" && counts.new > 0 ? "secondary" : "default"
+                    mode !== "NEW" && counts.new > 0 ? "outline" : "default"
                   }
-                  className="h-11 rounded-full px-6"
+                  className="font-bold"
                 >
                   <Link href="/dashboard">Back to Dashboard</Link>
                 </Button>
@@ -1467,10 +1505,11 @@ export function FsrsDeckClient({
                   <Button
                     type="button"
                     variant="ghost"
+                    size="sm"
                     onClick={() => void reviewsQuery.refetch()}
-                    className="h-11 rounded-full px-5 text-muted-foreground"
+                    className="font-bold text-muted-foreground"
                   >
-                    <RotateCcw className="size-4" />
+                    <RotateCcw data-icon="inline-start" aria-hidden="true" />
                     Load More
                   </Button>
                 )}
@@ -1496,39 +1535,37 @@ export function FsrsDeckClient({
                 <article
                   key={`${current.question.id}-${session.reviewed}`}
                   className={cn(
-                    "flex flex-col gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-5 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out sm:p-8",
+                    "dashboard-surface flex flex-col gap-5 border border-border p-5 sm:p-7",
                     switching && "opacity-60"
                   )}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-primary/12 px-2.5 text-xs font-semibold text-primary tabular-nums">
+                      <Badge
+                        variant="accent"
+                        className="font-extrabold text-accent-text tabular-nums"
+                      >
                         {String(session.completed + 1).padStart(2, "0")}
-                      </span>
-                      <span
-                        className={cn(
-                          "rounded-full px-3 py-1 text-xs font-semibold",
-                          cardStateMeta.className
-                        )}
+                      </Badge>
+                      <Badge
+                        className={cn("font-bold", cardStateMeta.className)}
                       >
                         {cardStateMeta.label}
-                      </span>
+                      </Badge>
                       {contextTag && (
-                        <span className="max-w-[200px] truncate rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-muted-foreground sm:max-w-xs">
+                        <Badge
+                          variant="outline"
+                          className="max-w-52 truncate font-semibold"
+                        >
                           {contextTag}
-                        </span>
+                        </Badge>
                       )}
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <span
-                        className={cn(
-                          "rounded-full px-3 py-1 text-xs font-semibold",
-                          difficulty.className
-                        )}
-                      >
+                      <Badge className={cn("font-bold", difficulty.className)}>
                         {difficulty.label}
-                      </span>
+                      </Badge>
                       <AddToDeckButton questionId={current.question.id} />
                       <FavoriteQuestionButton
                         saved={saved}
@@ -1537,11 +1574,11 @@ export function FsrsDeckClient({
                     </div>
                   </div>
 
-                  <h2 className="study-copy text-xl leading-relaxed font-medium tracking-tight text-foreground sm:text-[23px]">
+                  <h2 className="study-copy text-xl leading-relaxed font-extrabold tracking-tight text-foreground sm:text-2xl">
                     {current.question.statement}
                   </h2>
 
-                  <div className="grid grid-cols-1 gap-2.5 sm:gap-3">
+                  <div className="grid grid-cols-1 gap-2.5">
                     {current.question.options.map((opt) => {
                       const isSelected = session.selectedKey === opt.optionKey
                       const isCorrectOption = opt.isCorrect
@@ -1559,26 +1596,26 @@ export function FsrsDeckClient({
                           aria-pressed={isSelected}
                           onClick={() => handleSelectOption(opt.optionKey)}
                           className={cn(
-                            "group flex min-h-14 w-full items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left text-[15px] transition-[background-color,border-color,color,box-shadow] duration-150 ease-out sm:px-5 sm:text-base",
+                            "dashboard-tile group flex min-h-13 w-full items-center gap-3 border px-4 py-3 text-left text-sm transition-colors duration-150 ease-out sm:text-base",
                             !session.revealed &&
-                              "cursor-pointer bg-secondary/55 font-normal text-foreground hover:bg-secondary",
+                              "cursor-pointer border-border bg-surface-elevated font-semibold text-foreground hover:border-primary/45 hover:bg-muted/50",
                             showCorrect &&
-                              "bg-success-subtle font-medium text-success shadow-xs",
+                              "border-success/50 bg-success-subtle font-bold text-success",
                             showWrong &&
-                              "bg-destructive-subtle font-medium text-destructive",
+                              "border-destructive/50 bg-destructive-subtle font-bold text-destructive-text",
                             showDimmed &&
-                              "bg-secondary/35 text-muted-foreground/75"
+                              "border-border/60 bg-muted/30 text-muted-foreground"
                           )}
                         >
                           <span
                             className={cn(
-                              "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors",
+                              "dashboard-tag flex size-8 shrink-0 items-center justify-center text-sm font-extrabold transition-colors",
                               !session.revealed &&
-                                "bg-card text-foreground shadow-xs group-hover:bg-primary group-hover:text-primary-foreground",
+                                "bg-muted text-foreground group-hover:bg-primary group-hover:text-primary-foreground",
                               showCorrect && "bg-success text-success-subtle",
                               showWrong &&
-                                "bg-destructive text-destructive-subtle",
-                              showDimmed && "bg-card/70 text-muted-foreground"
+                                "bg-destructive text-destructive-foreground",
+                              showDimmed && "bg-muted text-muted-foreground"
                             )}
                           >
                             {opt.optionKey}
@@ -1587,10 +1624,16 @@ export function FsrsDeckClient({
                             {opt.label}
                           </span>
                           {showCorrect && (
-                            <CheckCircle2 className="size-5 shrink-0 text-success" />
+                            <CheckCircle2
+                              className="size-5 shrink-0 text-success"
+                              aria-hidden="true"
+                            />
                           )}
                           {showWrong && (
-                            <XCircle className="size-5 shrink-0 text-destructive" />
+                            <XCircle
+                              className="size-5 shrink-0 text-destructive-text"
+                              aria-hidden="true"
+                            />
                           )}
                         </button>
                       )
@@ -1598,75 +1641,77 @@ export function FsrsDeckClient({
                   </div>
 
                   {!session.revealed ? (
-                    <div className="flex flex-col gap-2.5 pt-1">
-                      <p className="text-center text-xs text-muted-foreground">
+                    <div className="flex flex-col gap-2 pt-1">
+                      <p className="text-center text-xs font-medium text-muted-foreground">
                         Tap an option to test yourself, or reveal the answer
                         below.
                       </p>
                       <Button
                         type="button"
-                        size="lg"
+                        size="default"
                         onClick={handleReveal}
                         aria-label="Reveal Answer & Explanation"
-                        className="h-12 w-full gap-2.5 rounded-full bg-primary text-[15px] font-medium text-primary-foreground shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-md"
+                        className="w-full text-sm font-extrabold sm:text-base"
                       >
-                        <Eye className="size-4.5" />
+                        <Eye data-icon="inline-start" aria-hidden="true" />
                         <span>Reveal Answer</span>
-                        <span className="hidden rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] font-medium sm:inline-flex">
+                        <Badge className="hidden bg-primary-foreground/20 text-xs font-bold text-primary-foreground sm:inline-flex">
                           Space
-                        </span>
+                        </Badge>
                       </Button>
                     </div>
                   ) : (
-                    <div className="flex flex-col gap-5 animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
-                      <div className="flex flex-col gap-2.5 rounded-2xl bg-secondary/55 p-5 sm:p-6">
+                    <div className="flex flex-col gap-4">
+                      <div className="dashboard-tile flex flex-col gap-2 border border-border bg-muted/40 p-4 sm:p-5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 text-[15px] font-semibold text-foreground sm:text-base">
-                            <CheckCircle2 className="size-4.5 shrink-0 text-success" />
+                          <div className="flex items-center gap-2 text-sm font-extrabold text-foreground sm:text-base">
+                            <CheckCircle2
+                              className="size-4.5 shrink-0 text-success"
+                              aria-hidden="true"
+                            />
                             <span className="study-copy">
                               {correct?.optionKey} — {correct?.label}
                             </span>
                           </div>
                           {session.selectedKey !== null && (
-                            <span
+                            <Badge
                               className={cn(
-                                "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                                "font-extrabold",
                                 isPickedCorrect
-                                  ? "bg-success-subtle text-success"
-                                  : "bg-destructive-subtle text-destructive"
+                                  ? "border border-success/25 bg-success-subtle text-success"
+                                  : "border border-destructive/25 bg-destructive-subtle text-destructive-text"
                               )}
                             >
                               {isPickedCorrect ? "Correct" : "Missed"}
-                            </span>
+                            </Badge>
                           )}
                         </div>
                         {hasExplanation && (
                           <SafeRichText
                             as="p"
-                            className="study-copy text-[15px] leading-relaxed text-muted-foreground sm:text-base"
+                            className="study-copy text-sm font-medium text-muted-foreground sm:text-base"
                             content={current.question.explanation}
                           />
                         )}
                       </div>
 
                       {submitError && (
-                        <p
-                          role="alert"
-                          className="rounded-2xl bg-destructive-subtle/80 px-4 py-3 text-sm font-medium text-destructive"
-                        >
-                          {submitError}
-                        </p>
+                        <Alert variant="destructive" role="alert">
+                          <AlertDescription className="font-semibold">
+                            {submitError}
+                          </AlertDescription>
+                        </Alert>
                       )}
 
                       <div className="flex flex-col gap-2.5">
-                        <p className="text-center text-xs font-medium text-muted-foreground">
+                        <p className="text-center text-xs font-semibold text-muted-foreground">
                           {session.selectedKey !== null && !isPickedCorrect
                             ? "Missed it — tap Again so it comes back soon in this session."
                             : isPickedCorrect
                               ? "Nice! Tap Good for normal review, or Easy if it felt effortless."
                               : "How easily did you remember this? We will schedule it accordingly."}
                         </p>
-                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                           {RATING_OPTIONS.map((btn) => {
                             const interval =
                               btn.rating === 1
@@ -1685,19 +1730,19 @@ export function FsrsDeckClient({
                                 aria-label={`[${btn.rating}] ${btn.label} (${interval})`}
                                 onClick={() => rateCard(btn.rating)}
                                 className={cn(
-                                  "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-3 py-3.5 text-sm font-semibold shadow-xs transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-md disabled:opacity-60",
+                                  "dashboard-tile flex cursor-pointer flex-col items-center justify-center gap-1 px-3 py-3 text-sm font-extrabold transition-colors duration-150 ease-out disabled:opacity-60",
                                   btn.className,
                                   isSuggested &&
-                                    "ring-2 ring-current/35 ring-offset-2 ring-offset-card"
+                                    "ring-2 ring-ring ring-offset-2 ring-offset-background"
                                 )}
                               >
                                 <span className="inline-flex items-center gap-1.5">
                                   <span>{btn.label}</span>
-                                  <span className="hidden h-4.5 min-w-4.5 items-center justify-center rounded-md bg-current/12 px-1 text-[11px] font-medium tabular-nums sm:inline-flex">
+                                  <span className="dashboard-tag hidden size-5 items-center justify-center bg-current/12 text-xs font-bold tabular-nums sm:inline-flex">
                                     {btn.rating}
                                   </span>
                                 </span>
-                                <span className="text-xs font-medium opacity-80 tabular-nums">
+                                <span className="text-xs font-semibold opacity-85 tabular-nums">
                                   {interval}
                                 </span>
                               </button>
