@@ -18,31 +18,34 @@ import type { Exam } from "@/types/domain"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
 import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+  FilterField,
+  FilterPopover,
+  FilterSearchInput,
+  FilterSegmentGroup,
+  FilterToolbar,
+  type ActiveFilterChip,
+  type FilterSegmentOption,
+} from "@/components/ui/filter-toolbar"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   ArrowRight,
   BellRing,
   Calendar,
   Clock,
   FileText,
+  FilterX,
   PlayCircle,
   Radio,
-  Search,
   Target,
-  X,
 } from "lucide-react"
 
 interface ExamsCatalogClientProps {
@@ -55,6 +58,7 @@ export function ExamsCatalogClient({
   exams: initialExams,
 }: ExamsCatalogClientProps) {
   const {
+    categories,
     selectedCode,
     activeCategory,
     setSelectedCode,
@@ -62,6 +66,7 @@ export function ExamsCatalogClient({
   } = useWorkspaceCategory()
   const [tab, setTab] = useState<ExamTab>("LIVE")
   const [search, setSearch] = useState("")
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useResettablePage(
     `${selectedCode}::${tab}::${debouncedSearch}`
@@ -119,74 +124,120 @@ export function ExamsCatalogClient({
     toggleExamReminder(id)
   }
 
-  return (
-    <div className="flex min-w-0 flex-col gap-3.5">
-      {/* Compact Header + Search */}
-      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text shadow-2xs sm:size-11">
-            <Radio className="size-5" strokeWidth={2.2} aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
-                Live Exams
-              </h1>
-              {counts.live > 0 && (
-                <Badge className="rounded-sm border border-destructive/25 bg-destructive-subtle px-2 py-0.5 text-xs font-extrabold text-destructive-text tabular-nums">
-                  <span
-                    aria-hidden="true"
-                    className="size-1.5 rounded-full bg-destructive"
-                  />
-                  {counts.live} Live
-                </Badge>
-              )}
-              {activeCategory && (
-                <Badge
-                  variant="outline"
-                  className="rounded-sm border-category-badge-bg/25 bg-category-badge-subtle px-2 py-0.5 text-xs font-extrabold text-category-badge-subtle-fg"
-                >
-                  {activeCategory.code}
-                </Badge>
-              )}
-            </div>
-            <p className="mt-0.5 truncate text-xs font-bold text-muted-foreground sm:text-sm">
-              Timed model tests, live merit rankings, and scheduled sessions.
-            </p>
-          </div>
-        </div>
-
-        <InputGroup className="h-10 w-full rounded-md border-border bg-surface-elevated shadow-2xs sm:w-80">
-          <InputGroupAddon align="inline-start" className="pl-3">
-            <Search className="text-muted-foreground" aria-hidden="true" />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search exams..."
-            aria-label="Search live exams"
-            className="h-full text-sm font-semibold"
+  const statusOptions: FilterSegmentOption[] = useMemo(
+    () => [
+      {
+        value: "LIVE",
+        label: "Live",
+        count: counts.live,
+        icon: (
+          <span
+            aria-hidden="true"
+            className="size-2 shrink-0 rounded-full bg-destructive"
           />
-          {search && (
-            <InputGroupAddon align="inline-end" className="pr-1">
-              <InputGroupButton
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                aria-label="Clear search"
-                onClick={() => setSearch("")}
-              >
-                <X aria-hidden="true" />
-              </InputGroupButton>
-            </InputGroupAddon>
+        ),
+      },
+      {
+        value: "UPCOMING",
+        label: "Upcoming",
+        count: counts.upcoming,
+      },
+      {
+        value: "ALL",
+        label: "All",
+        count: counts.all,
+      },
+    ],
+    [counts.live, counts.upcoming, counts.all]
+  )
+
+  const activeFacetCount = activeCategory ? 1 : 0
+
+  const activeChips: ActiveFilterChip[] = []
+  if (activeCategory) {
+    activeChips.push({
+      key: "category",
+      label: `Category: ${activeCategory.name}`,
+      onClear: () => setSelectedCode("ALL"),
+    })
+  }
+  if (debouncedSearch) {
+    activeChips.push({
+      key: "search",
+      label: `Search: "${debouncedSearch}"`,
+      onClear: () => setSearch(""),
+    })
+  }
+
+  const resetAllFilters = () => {
+    setSearch("")
+    setSelectedCode("ALL")
+  }
+
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      <h1 className="sr-only">Live Exams</h1>
+
+      <FilterToolbar
+        aria-label="Filter live exams"
+        chips={activeChips}
+        onResetAll={resetAllFilters}
+      >
+        <FilterSegmentGroup
+          value={tab}
+          onValueChange={(value) => setTab(value as ExamTab)}
+          options={statusOptions}
+          ariaLabel="Filter exams by status"
+        />
+
+        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
+          <FilterSearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search live exams in English or বাংলা..."
+            ariaLabel="Search live exams"
+          />
+
+          {categories.length > 0 && (
+            <FilterPopover
+              open={filtersOpen}
+              onOpenChange={setFiltersOpen}
+              activeCount={activeFacetCount}
+              title="Filter Live Exams"
+              onClear={() => setSelectedCode("ALL")}
+            >
+              <FilterField label="Category">
+                <Select
+                  value={selectedCode || "ALL"}
+                  onValueChange={setSelectedCode}
+                >
+                  <SelectTrigger
+                    aria-label="Filter by category"
+                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                  >
+                    <SelectValue placeholder="All Categories" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All Categories</SelectItem>
+                      {categories.map((cat) => (
+                        <SelectItem key={cat.id} value={cat.code}>
+                          {cat.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+            </FilterPopover>
           )}
-        </InputGroup>
-      </header>
+        </div>
+      </FilterToolbar>
 
       {examsQuery.isError && (
         <Alert variant="destructive" role="alert">
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2.5">
-            <span className="font-bold">
+            <span className="text-sm font-bold">
               Could not refresh live exams right now.
             </span>
             <Button
@@ -201,58 +252,6 @@ export function ExamsCatalogClient({
           </AlertDescription>
         </Alert>
       )}
-
-      {/* Status Filter Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <Tabs value={tab} onValueChange={(v) => setTab(v as ExamTab)}>
-          <TabsList className="h-auto max-w-full flex-wrap justify-start gap-1 rounded-md border border-border bg-muted/50 p-1">
-            <TabsTrigger
-              value="LIVE"
-              className="gap-1.5 rounded-sm px-3 py-1.5 text-xs font-extrabold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs sm:text-sm"
-            >
-              <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full bg-destructive"
-              />
-              Live
-              <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-extrabold text-foreground tabular-nums">
-                {counts.live}
-              </span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="UPCOMING"
-              className="gap-1.5 rounded-sm px-3 py-1.5 text-xs font-extrabold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs sm:text-sm"
-            >
-              Upcoming
-              <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-extrabold text-foreground tabular-nums">
-                {counts.upcoming}
-              </span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="ALL"
-              className="gap-1.5 rounded-sm px-3 py-1.5 text-xs font-extrabold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs sm:text-sm"
-            >
-              All
-              <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-extrabold text-foreground tabular-nums">
-                {counts.all}
-              </span>
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-
-        {activeCategory && (
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            className="h-8 rounded-md font-bold"
-            onClick={() => setSelectedCode("ALL")}
-          >
-            Showing {activeCategory.name}
-            <X data-icon="inline-end" aria-hidden="true" />
-          </Button>
-        )}
-      </div>
 
       {/* Exam Cards Grid */}
       {exams.length === 0 ? (
@@ -272,28 +271,18 @@ export function ExamsCatalogClient({
           description={
             activeCategory
               ? `No exams in ${activeCategory.name} right now.`
-              : "Try another tab or clear your search."
+              : "Try switching status tabs or clearing your search."
           }
           action={
-            activeCategory ? (
+            activeChips.length > 0 ? (
               <Button
                 type="button"
-                variant="outline"
                 size="sm"
-                className="rounded-md font-bold"
-                onClick={() => setSelectedCode("ALL")}
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
+                onClick={resetAllFilters}
               >
-                Show All Categories
-              </Button>
-            ) : search ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="rounded-md font-bold"
-                onClick={() => setSearch("")}
-              >
-                Clear Search
+                <FilterX data-icon="inline-start" aria-hidden="true" />
+                Reset Filters
               </Button>
             ) : undefined
           }
@@ -301,7 +290,7 @@ export function ExamsCatalogClient({
       ) : (
         <div
           className={cn(
-            "grid grid-cols-1 gap-3 transition-opacity xl:grid-cols-2 2xl:grid-cols-3",
+            "grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3",
             loading && "opacity-60"
           )}
         >
@@ -317,52 +306,34 @@ export function ExamsCatalogClient({
               exam.questionCount ?? exam.questionIds.length
 
             return (
-              <Card
+              <article
                 key={exam.id}
-                className="flex min-w-0 flex-col justify-between gap-2.5 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40"
+                className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6"
               >
-                <CardHeader className="flex flex-col gap-2 px-3.5 sm:px-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge className="gap-1.5 rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text">
+                <div className="flex flex-col gap-3">
+                  {/* Top Row: Category + Status pinned cleanly */}
+                  <div className="flex w-full items-center justify-between gap-3">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <Badge className="gap-1.5 rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text sm:text-sm">
                         <CategoryBrandIcon
                           iconKey={examCat?.brandIcon}
                           className="size-3.5"
                         />
                         {categoryLabel}
                       </Badge>
-                      <Badge
-                        className={cn(
-                          "gap-1.5 rounded-sm border px-2 py-0.5 text-xs font-extrabold",
-                          isLive
-                            ? "border-destructive/25 bg-destructive-subtle text-destructive-text"
-                            : isUpcoming
-                              ? "border-warning/25 bg-warning-subtle text-warning"
-                              : "border-border bg-muted/50 text-muted-foreground"
-                        )}
-                      >
-                        {isLive && (
-                          <span
-                            aria-hidden="true"
-                            className="size-1.5 rounded-full bg-destructive"
-                          />
-                        )}
-                        {isUpcoming
-                          ? "Upcoming"
-                          : isLive
-                            ? "Live"
-                            : "Practice"}
-                      </Badge>
                       {exam.videoLesson && (
                         <Badge
                           className={cn(
-                            "gap-1 rounded-sm border px-2 py-0.5 text-xs font-extrabold",
+                            "gap-1.5 rounded-sm border px-2.5 py-0.5 text-xs font-extrabold sm:text-sm",
                             exam.requireVideoBeforeExam
                               ? "border-warning/30 bg-warning-subtle text-warning"
                               : "border-primary/25 bg-accent text-accent-text"
                           )}
                         >
-                          <PlayCircle className="size-3.5" aria-hidden="true" />
+                          <PlayCircle
+                            className="size-3.5"
+                            aria-hidden="true"
+                          />
                           {exam.requireVideoBeforeExam
                             ? "Watch First"
                             : "Video Lesson"}
@@ -370,50 +341,39 @@ export function ExamsCatalogClient({
                       )}
                     </div>
 
-                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-extrabold text-muted-foreground tabular-nums">
-                      <Clock className="size-3.5" aria-hidden="true" />
-                      {exam.durationMin} min
-                    </span>
+                    <Badge
+                      className={cn(
+                        "shrink-0 gap-1.5 rounded-sm border px-2.5 py-0.5 text-xs font-extrabold sm:text-sm",
+                        isLive
+                          ? "border-destructive/25 bg-destructive-subtle text-destructive-text"
+                          : isUpcoming
+                            ? "border-warning/25 bg-warning-subtle text-warning"
+                            : "border-border bg-muted/50 text-muted-foreground"
+                      )}
+                    >
+                      {isLive && (
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 rounded-full bg-destructive"
+                        />
+                      )}
+                      {isUpcoming
+                        ? "Upcoming"
+                        : isLive
+                          ? "Live"
+                          : "Practice"}
+                    </Badge>
                   </div>
 
-                  <CardTitle className="font-display text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
-                    <h2 className="line-clamp-2 text-pretty wrap-anywhere">
+                  {/* Title & Schedule Subtitle */}
+                  <div className="flex flex-col gap-1.5">
+                    <h2 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
                       {exam.title}
                     </h2>
-                  </CardTitle>
-                </CardHeader>
-
-                <CardContent className="flex flex-1 flex-col justify-between gap-3 px-3.5 sm:px-4">
-                  <div className="flex flex-col gap-2">
-                    <div className="grid grid-cols-2 gap-2 rounded-md border border-border bg-muted/35 px-3 py-2 text-xs tabular-nums">
-                      <div className="flex items-center gap-1.5 font-bold text-muted-foreground">
-                        <FileText
-                          className="size-3.5 shrink-0 text-accent-text"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          <strong className="font-extrabold text-foreground">
-                            {questionTotal}
-                          </strong>{" "}
-                          Questions
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5 font-bold text-muted-foreground">
-                        <Target
-                          className="size-3.5 shrink-0 text-accent-text"
-                          aria-hidden="true"
-                        />
-                        <span className="font-extrabold text-foreground">
-                          +{formatCentiMarks(exam.marksPerCorrectCenti)} / −
-                          {formatCentiMarks(exam.negativeMarkCenti)}
-                        </span>
-                      </div>
-                    </div>
-
                     {isUpcoming && exam.startsAtMs && (
-                      <p className="inline-flex items-center gap-1.5 rounded-md border border-warning/25 bg-warning-subtle/60 px-2.5 py-1.5 text-xs font-bold text-warning tabular-nums">
+                      <p className="inline-flex items-center gap-2 text-sm font-semibold text-warning tabular-nums sm:text-base">
                         <Calendar
-                          className="size-3.5 shrink-0"
+                          className="size-4 shrink-0"
                           aria-hidden="true"
                         />
                         <span>
@@ -422,54 +382,95 @@ export function ExamsCatalogClient({
                       </p>
                     )}
                   </div>
+                </div>
 
-                  <div className="mt-auto pt-0.5">
-                    {isUpcoming ? (
-                      <Button
-                        type="button"
-                        variant={reminded ? "outline-primary" : "outline"}
-                        size="sm"
-                        className={cn(
-                          "h-9 w-full rounded-md text-sm font-extrabold",
-                          reminded &&
-                            "border-primary/40 bg-accent text-accent-text hover:text-accent-text"
-                        )}
-                        onClick={() => toggleReminder(exam.id)}
-                        aria-pressed={reminded}
-                      >
-                        {reminded ? (
-                          <BellRing
-                            data-icon="inline-start"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Calendar
-                            data-icon="inline-start"
-                            aria-hidden="true"
-                          />
-                        )}
-                        {reminded ? "Reminder Set" : "Remind Me"}
-                      </Button>
-                    ) : (
-                      <Button
-                        asChild
-                        size="sm"
-                        className="h-9 w-full rounded-md text-sm font-extrabold"
-                      >
-                        <Link href={`/exams/${exam.id}`}>
-                          {exam.videoLesson && exam.requireVideoBeforeExam
-                            ? "Watch & Start Exam"
-                            : "Start Exam"}
-                          <ArrowRight
-                            data-icon="inline-end"
-                            aria-hidden="true"
-                          />
-                        </Link>
-                      </Button>
-                    )}
+                {/* Clean Borderless Metadata Row + Primary CTA */}
+                <div className="mt-auto flex flex-col gap-4">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/75 pt-4 text-sm tabular-nums sm:text-base">
+                    <div className="flex items-center gap-2 font-semibold text-muted-foreground">
+                      <FileText
+                        className="size-4 shrink-0 text-accent-text"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        <strong className="font-extrabold text-foreground">
+                          {questionTotal}
+                        </strong>{" "}
+                        MCQs
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 font-semibold text-muted-foreground">
+                      <Clock
+                        className="size-4 shrink-0 text-accent-text"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        <strong className="font-extrabold text-foreground">
+                          {exam.durationMin}
+                        </strong>{" "}
+                        min
+                      </span>
+                    </div>
+                    <div className="col-span-2 flex items-center gap-2 font-semibold text-muted-foreground">
+                      <Target
+                        className="size-4 shrink-0 text-accent-text"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Marking:{" "}
+                        <strong className="font-extrabold text-foreground">
+                          +{formatCentiMarks(exam.marksPerCorrectCenti)} / −
+                          {formatCentiMarks(exam.negativeMarkCenti)}
+                        </strong>
+                      </span>
+                    </div>
                   </div>
-                </CardContent>
-              </Card>
+
+                  {isUpcoming ? (
+                    <Button
+                      type="button"
+                      variant={reminded ? "outline-primary" : "outline"}
+                      size="sm"
+                      className={cn(
+                        "h-11 w-full rounded-md text-sm font-extrabold sm:text-base",
+                        reminded &&
+                          "border-primary/40 bg-accent text-accent-text hover:text-accent-text"
+                      )}
+                      onClick={() => toggleReminder(exam.id)}
+                      aria-pressed={reminded}
+                    >
+                      {reminded ? (
+                        <BellRing
+                          data-icon="inline-start"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Calendar
+                          data-icon="inline-start"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {reminded ? "Reminder Set" : "Remind Me"}
+                    </Button>
+                  ) : (
+                    <Button
+                      asChild
+                      size="sm"
+                      className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
+                    >
+                      <Link href={`/exams/${exam.id}`}>
+                        {exam.videoLesson && exam.requireVideoBeforeExam
+                          ? "Watch & Start Exam"
+                          : "Start Exam"}
+                        <ArrowRight
+                          data-icon="inline-end"
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+              </article>
             )
           })}
         </div>

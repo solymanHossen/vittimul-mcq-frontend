@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -23,11 +23,7 @@ import { formatPhoneDisplay, normalizePhoneNumber } from "@/lib/phone"
 import { getInitials } from "@/lib/utils"
 import { useAuth } from "@/components/auth-provider"
 import type { ActiveSessionInfo, SafeUser } from "@/types/auth"
-import { Button } from "@/components/ui/button"
-import { PageHeader } from "@/components/ui/page-header"
-import { EmptyState } from "@/components/ui/empty-state"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
+import { PhoneInput } from "@/components/auth/phone-input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
   AlertDialog,
@@ -40,31 +36,32 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  FilterSearchInput,
+  FilterSegmentGroup,
+  FilterToolbar,
+  type ActiveFilterChip,
+} from "@/components/ui/filter-toolbar"
+import { Input } from "@/components/ui/input"
 import {
   InputOTP,
   InputOTPGroup,
   InputOTPSlot,
 } from "@/components/ui/input-otp"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { PhoneInput } from "@/components/auth/phone-input"
 
 interface AccountSettingsClientProps {
   user: SafeUser
   defaultTab?: "profile" | "security"
 }
+
+const EMPTY_SESSIONS: ActiveSessionInfo[] = []
 
 export function AccountSettingsClient({
   user: initialUser,
@@ -73,6 +70,9 @@ export function AccountSettingsClient({
   const router = useRouter()
   const queryClient = useQueryClient()
   const { setUser } = useAuth()
+
+  const [activeTab, setActiveTab] = useState<"profile" | "security">(defaultTab)
+  const [sessionSearch, setSessionSearch] = useState("")
 
   const [currentUser, setCurrentUser] = useState<SafeUser>(initialUser)
   const [name, setName] = useState(initialUser.name ?? "")
@@ -124,6 +124,27 @@ export function AccountSettingsClient({
       return data.sessions
     },
   })
+
+  const sessions = sessionsQuery.data ?? EMPTY_SESSIONS
+
+  const filteredSessions = useMemo(() => {
+    const q = sessionSearch.trim().toLowerCase()
+    if (!q) return sessions
+    return sessions.filter(
+      (s) =>
+        s.deviceName.toLowerCase().includes(q) ||
+        s.clientType.toLowerCase().includes(q)
+    )
+  }, [sessions, sessionSearch])
+
+  const activeChips: ActiveFilterChip[] = []
+  if (activeTab === "security" && sessionSearch.trim()) {
+    activeChips.push({
+      key: "sessionSearch",
+      label: `Device: "${sessionSearch.trim()}"`,
+      onClear: () => setSessionSearch(""),
+    })
+  }
 
   const initials = getInitials(name, currentUser.email)
   const hasPassword = currentUser.hasPassword !== false
@@ -286,102 +307,126 @@ export function AccountSettingsClient({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-3">
-      <PageHeader
-        title="Account Settings"
-        subtitle="প্রোফাইল তথ্য, মোবাইল ভেরিফিকেশন, পাসওয়ার্ড ও অ্যাক্টিভ ডিভাইস ম্যানেজ করো"
-        icon={
-          defaultTab === "security" ? (
-            <ShieldCheck strokeWidth={2.2} />
-          ) : (
-            <User strokeWidth={2.2} />
-          )
-        }
-        badge={
-          <Badge
-            variant="outline"
-            className="rounded-sm border-primary/25 bg-accent text-xs font-extrabold text-accent-text"
-          >
-            {currentUser.role}
-          </Badge>
-        }
-      />
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      <h1 className="sr-only">Account Settings</h1>
 
-      {/* Compact Identity Banner */}
-      <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
-        <CardHeader className="flex flex-row items-center gap-3.5 px-3.5 sm:px-4">
-          <Avatar className="size-12 shrink-0 rounded-md after:rounded-md">
-            <AvatarFallback className="rounded-md bg-accent text-base font-extrabold text-accent-text">
+      {/* Unified FilterToolbar for Section Switching & Device Search */}
+      <FilterToolbar
+        aria-label="Account settings navigation"
+        chips={activeChips}
+        onResetAll={() => setSessionSearch("")}
+      >
+        <FilterSegmentGroup
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as "profile" | "security")}
+          ariaLabel="Account settings sections"
+          options={[
+            {
+              value: "profile",
+              label: "Profile & Mobile",
+              icon: <User className="size-4" aria-hidden="true" />,
+            },
+            {
+              value: "security",
+              label: "Security & Devices",
+              count: sessions.length > 0 ? sessions.length : undefined,
+              icon: <ShieldCheck className="size-4" aria-hidden="true" />,
+            },
+          ]}
+        />
+
+        {activeTab === "security" && (
+          <div className="flex flex-1 sm:max-w-sm xl:justify-end">
+            <FilterSearchInput
+              value={sessionSearch}
+              onChange={setSessionSearch}
+              placeholder="Search active devices..."
+              ariaLabel="Search active devices"
+            />
+          </div>
+        )}
+      </FilterToolbar>
+
+      {/* Clean Full-Width Identity Summary Card */}
+      <section
+        aria-label="Account identity"
+        className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+      >
+        <div className="flex min-w-0 items-center gap-4">
+          <Avatar className="size-14 shrink-0 rounded-md after:rounded-md">
+            <AvatarFallback className="rounded-md bg-accent text-lg font-extrabold text-accent-text">
               {initials}
             </AvatarFallback>
           </Avatar>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <CardTitle className="truncate font-display text-base font-extrabold text-foreground sm:text-lg">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2 className="truncate font-display text-2xl leading-snug font-extrabold tracking-tight text-foreground sm:text-3xl">
               {currentUser.name || "Your Account"}
-            </CardTitle>
-            <CardDescription className="truncate text-xs font-bold sm:text-sm">
+            </h2>
+            <p className="truncate text-sm font-semibold text-muted-foreground sm:text-base">
               {currentUser.phone
                 ? formatPhoneDisplay(currentUser.phone)
                 : currentUser.email}
-            </CardDescription>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              {currentUser.phoneVerified && (
-                <Badge
-                  variant="success"
-                  className="gap-1 rounded-sm text-xs font-extrabold"
-                >
-                  <Phone className="size-3" aria-hidden="true" />
-                  Mobile Verified
-                </Badge>
-              )}
-              {currentUser.emailVerified && !currentUser.isSyntheticEmail && (
-                <Badge
-                  variant="success"
-                  className="gap-1 rounded-sm text-xs font-extrabold"
-                >
-                  <CheckCircle2 className="size-3" aria-hidden="true" />
-                  Email Verified
-                </Badge>
-              )}
-            </div>
+            </p>
           </div>
-        </CardHeader>
-      </Card>
+        </div>
 
-      <Tabs defaultValue={defaultTab} className="flex min-w-0 flex-col gap-3">
-        <TabsList className="max-w-full rounded-md">
-          <TabsTrigger value="profile" className="gap-1.5 rounded-sm font-extrabold">
-            <User className="size-4" aria-hidden="true" />
-            Profile
-          </TabsTrigger>
-          <TabsTrigger value="security" className="gap-1.5 rounded-sm font-extrabold">
-            <ShieldCheck className="size-4" aria-hidden="true" />
-            Security &amp; Devices
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge
+            variant="accent"
+            className="rounded-sm px-2.5 py-1 text-xs font-extrabold sm:text-sm"
+          >
+            {currentUser.role}
+          </Badge>
+          {currentUser.phoneVerified && (
+            <Badge
+              variant="success"
+              className="gap-1.5 rounded-sm px-2.5 py-1 text-xs font-extrabold sm:text-sm"
+            >
+              <Phone className="size-3.5" aria-hidden="true" />
+              Mobile Verified
+            </Badge>
+          )}
+          {currentUser.emailVerified && !currentUser.isSyntheticEmail && (
+            <Badge
+              variant="success"
+              className="gap-1.5 rounded-sm px-2.5 py-1 text-xs font-extrabold sm:text-sm"
+            >
+              <CheckCircle2 className="size-3.5" aria-hidden="true" />
+              Email Verified
+            </Badge>
+          )}
+        </div>
+      </section>
 
-        <TabsContent value="profile" className="flex flex-col gap-3">
+      {activeTab === "profile" ? (
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
           {/* Personal Information Card */}
-          <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
-            <form onSubmit={handleSaveProfile} className="flex flex-col gap-3">
-              <CardHeader className="flex flex-row items-center gap-2.5 px-3.5 sm:px-4">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
-                  <User className="size-4" strokeWidth={2.2} aria-hidden="true" />
-                </span>
-                <div>
-                  <CardTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
+          <section
+            aria-label="Personal information"
+            className="rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+          >
+            <form onSubmit={handleSaveProfile} className="flex flex-col gap-5">
+              <div className="flex items-start gap-3">
+                <User
+                  className="mt-0.5 size-6 shrink-0 text-accent-text"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
                     Personal Information
-                  </CardTitle>
-                  <CardDescription className="text-xs font-semibold">
+                  </h2>
+                  <p className="mt-1 text-sm font-semibold text-muted-foreground sm:text-base">
                     Keep your display name and contact details up to date.
-                  </CardDescription>
+                  </p>
                 </div>
-              </CardHeader>
-              <CardContent className="px-3.5 sm:px-4">
-                <FieldGroup className="gap-3">
+              </div>
+
+              <div className="border-t border-border/75 pt-4">
+                <FieldGroup className="gap-4">
                   {profileError && (
                     <Alert variant="destructive" className="rounded-lg">
-                      <AlertDescription className="font-bold">
+                      <AlertDescription className="text-sm font-bold sm:text-base">
                         {profileError}
                       </AlertDescription>
                     </Alert>
@@ -389,7 +434,7 @@ export function AccountSettingsClient({
                   <Field>
                     <FieldLabel
                       htmlFor="profile-name"
-                      className="text-xs font-extrabold"
+                      className="text-sm font-extrabold"
                     >
                       Full Name
                     </FieldLabel>
@@ -399,28 +444,28 @@ export function AccountSettingsClient({
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Your display name"
-                      className="h-10 rounded-md text-sm font-semibold"
+                      className="h-11 rounded-md text-sm font-semibold sm:text-base"
                       required
                     />
                   </Field>
                   <Field>
                     <FieldLabel
                       htmlFor="profile-email"
-                      className="text-xs font-extrabold"
+                      className="text-sm font-extrabold"
                     >
                       Email Address
                     </FieldLabel>
                     {currentUser.isSyntheticEmail ? (
-                      <div className="flex flex-col gap-1">
+                      <div className="flex flex-col gap-1.5">
                         <Input
                           id="profile-email"
                           type="email"
                           value={emailInput}
                           onChange={(e) => setEmailInput(e.target.value)}
                           placeholder="Add an email for account recovery"
-                          className="h-10 rounded-md text-sm font-semibold"
+                          className="h-11 rounded-md text-sm font-semibold sm:text-base"
                         />
-                        <p className="text-xs font-semibold text-muted-foreground">
+                        <p className="text-sm font-semibold text-muted-foreground">
                           Your account was created with Mobile OTP. Add an email
                           address anytime for backup access.
                         </p>
@@ -429,62 +474,69 @@ export function AccountSettingsClient({
                       <Input
                         id="profile-email"
                         value={currentUser.email}
-                        className="h-10 rounded-md text-sm font-semibold"
+                        className="h-11 rounded-md text-sm font-semibold sm:text-base"
                         disabled
                         readOnly
                       />
                     )}
                   </Field>
                 </FieldGroup>
-              </CardContent>
-              <CardFooter className="justify-end border-t border-border bg-muted/30 px-3.5 py-2.5 sm:px-4">
+              </div>
+
+              <div className="flex justify-end border-t border-border/75 pt-4">
                 <Button
                   type="submit"
                   size="sm"
-                  className="h-9 rounded-md px-4 text-sm font-extrabold"
+                  className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
                   disabled={savingProfile || !name.trim()}
                 >
                   {savingProfile && <Spinner data-icon="inline-start" />}
                   Save Changes
                 </Button>
-              </CardFooter>
+              </div>
             </form>
-          </Card>
+          </section>
 
           {/* Mobile Number Verification Card */}
-          <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
-            <CardHeader className="flex flex-row items-center gap-2.5 px-3.5 sm:px-4">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-success-subtle text-success">
-                <Phone className="size-4" strokeWidth={2.2} aria-hidden="true" />
-              </span>
-              <div>
-                <CardTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
+          <section
+            aria-label="Mobile number verification"
+            className="flex flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+          >
+            <div className="flex items-start gap-3">
+              <Phone
+                className="mt-0.5 size-6 shrink-0 text-success"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
                   Mobile Number
-                </CardTitle>
-                <CardDescription className="text-xs font-semibold">
+                </h2>
+                <p className="mt-1 text-sm font-semibold text-muted-foreground sm:text-base">
                   Use a verified mobile number for instant 1-tap OTP sign-in on
                   web and mobile.
-                </CardDescription>
+                </p>
               </div>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3 px-3.5 sm:px-4">
+            </div>
+
+            <div className="flex flex-col gap-4 border-t border-border/75 pt-4">
               {phoneError && (
                 <Alert variant="destructive" className="rounded-lg">
-                  <AlertDescription className="font-bold">
+                  <AlertDescription className="text-sm font-bold sm:text-base">
                     {phoneError}
                   </AlertDescription>
                 </Alert>
               )}
 
               {!editingPhone ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/35 p-3">
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-sm font-extrabold text-foreground">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex flex-col gap-1">
+                    <span className="font-display text-lg font-extrabold text-foreground sm:text-xl">
                       {currentUser.phone
                         ? formatPhoneDisplay(currentUser.phone)
                         : "No mobile number linked"}
                     </span>
-                    <span className="text-xs font-bold text-muted-foreground">
+                    <span className="text-sm font-semibold text-muted-foreground sm:text-base">
                       {currentUser.phoneVerified
                         ? "Verified for OTP sign-in"
                         : "Link and verify your number to sign in faster"}
@@ -494,7 +546,7 @@ export function AccountSettingsClient({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-9 rounded-md px-3 text-xs font-extrabold"
+                    className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
                     onClick={() => {
                       setEditingPhone(true)
                       setPhoneOtpStep("input")
@@ -507,13 +559,13 @@ export function AccountSettingsClient({
               ) : phoneOtpStep === "input" ? (
                 <form
                   onSubmit={handleRequestPhoneOtp}
-                  className="flex flex-col gap-3"
+                  className="flex flex-col gap-4"
                 >
                   <FieldGroup>
                     <Field>
                       <FieldLabel
                         htmlFor="link-phone-input"
-                        className="text-xs font-extrabold"
+                        className="text-sm font-extrabold"
                       >
                         Mobile Number
                       </FieldLabel>
@@ -530,12 +582,12 @@ export function AccountSettingsClient({
                       />
                     </Field>
                   </FieldGroup>
-                  <div className="flex flex-wrap justify-end gap-2">
+                  <div className="flex flex-wrap justify-end gap-2.5 border-t border-border/75 pt-4">
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-9 rounded-md font-bold"
+                      className="h-11 rounded-md px-4 text-sm font-bold sm:text-base"
                       onClick={() => {
                         setEditingPhone(false)
                         setPhoneError("")
@@ -546,7 +598,7 @@ export function AccountSettingsClient({
                     <Button
                       type="submit"
                       size="sm"
-                      className="h-9 rounded-md font-extrabold"
+                      className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
                       disabled={phoneBusy || !rawPhone.trim()}
                     >
                       {phoneBusy && <Spinner data-icon="inline-start" />}
@@ -557,10 +609,10 @@ export function AccountSettingsClient({
               ) : (
                 <form
                   onSubmit={handleVerifyPhoneOtp}
-                  className="flex flex-col gap-3"
+                  className="flex flex-col gap-4"
                 >
                   {phoneDevOtp && (
-                    <Alert className="flex items-center justify-between rounded-lg border-primary/25 bg-accent/50 py-2 text-sm">
+                    <Alert className="flex items-center justify-between rounded-lg border-primary/25 bg-accent/50 py-2.5 text-sm sm:text-base">
                       <span className="font-bold">
                         Dev OTP:{" "}
                         <strong className="font-mono font-extrabold">
@@ -570,8 +622,8 @@ export function AccountSettingsClient({
                       <Button
                         type="button"
                         variant="link"
-                        size="xs"
-                        className="h-auto p-0 text-xs font-extrabold"
+                        size="sm"
+                        className="h-auto p-0 text-sm font-extrabold"
                         onClick={() => setPhoneOtp(phoneDevOtp)}
                       >
                         Fill OTP
@@ -580,20 +632,20 @@ export function AccountSettingsClient({
                   )}
                   <FieldGroup>
                     <Field>
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <FieldLabel
                           htmlFor="link-phone-otp"
-                          className="text-xs font-extrabold"
+                          className="text-sm font-extrabold"
                         >
                           6-Digit Verification Code
                         </FieldLabel>
                         <Button
                           type="button"
                           variant="link"
-                          size="xs"
+                          size="sm"
                           disabled={phoneBusy || phoneCooldown > 0}
                           onClick={(e) => void handleRequestPhoneOtp(e)}
-                          className="h-auto p-0 text-xs font-extrabold"
+                          className="h-auto p-0 text-sm font-extrabold"
                         >
                           <RefreshCw
                             data-icon="inline-start"
@@ -604,7 +656,7 @@ export function AccountSettingsClient({
                             : "Resend"}
                         </Button>
                       </div>
-                      <div className="flex justify-center pt-1">
+                      <div className="flex justify-center pt-2">
                         <InputOTP
                           id="link-phone-otp"
                           maxLength={6}
@@ -612,7 +664,7 @@ export function AccountSettingsClient({
                           onChange={setPhoneOtp}
                           disabled={phoneBusy}
                         >
-                          <InputOTPGroup className="gap-1.5 sm:gap-2">
+                          <InputOTPGroup className="gap-2">
                             {[0, 1, 2, 3, 4, 5].map((idx) => (
                               <InputOTPSlot key={idx} index={idx} />
                             ))}
@@ -621,12 +673,12 @@ export function AccountSettingsClient({
                       </div>
                     </Field>
                   </FieldGroup>
-                  <div className="flex flex-wrap justify-end gap-2">
+                  <div className="flex flex-wrap justify-end gap-2.5 border-t border-border/75 pt-4">
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-9 rounded-md font-bold"
+                      className="h-11 rounded-md px-4 text-sm font-bold sm:text-base"
                       onClick={() => setPhoneOtpStep("input")}
                     >
                       Back
@@ -634,7 +686,7 @@ export function AccountSettingsClient({
                     <Button
                       type="submit"
                       size="sm"
-                      className="h-9 rounded-md font-extrabold"
+                      className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
                       disabled={phoneBusy || phoneOtp.length !== 6}
                     >
                       {phoneBusy && <Spinner data-icon="inline-start" />}
@@ -643,239 +695,276 @@ export function AccountSettingsClient({
                   </div>
                 </form>
               )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="security" className="flex min-w-0 flex-col gap-3">
-          {/* Password Management Card */}
-          <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
-            <form
-              onSubmit={handleChangePassword}
-              className="flex flex-col gap-3"
+            </div>
+          </section>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+          {/* Left Column: Password Management + Primary Email */}
+          <div className="flex min-w-0 flex-col gap-5">
+            <section
+              aria-label="Password management"
+              className="rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
             >
-              <CardHeader className="flex flex-row items-center gap-2.5 px-3.5 sm:px-4">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+              <form
+                onSubmit={handleChangePassword}
+                className="flex flex-col gap-5"
+              >
+                <div className="flex items-start gap-3">
                   <KeyRound
-                    className="size-4"
+                    className="mt-0.5 size-6 shrink-0 text-accent-text"
                     strokeWidth={2.2}
                     aria-hidden="true"
                   />
-                </span>
-                <div>
-                  <CardTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
-                    {hasPassword ? "Change Password" : "Set Account Password"}
-                  </CardTitle>
-                  <CardDescription className="text-xs font-semibold">
-                    {hasPassword
-                      ? "Changing your password signs out all other active devices."
-                      : "Your account currently uses Mobile OTP. Set a password if you also want email/password sign-in."}
-                  </CardDescription>
+                  <div className="min-w-0">
+                    <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                      {hasPassword ? "Change Password" : "Set Account Password"}
+                    </h2>
+                    <p className="mt-1 text-sm font-semibold text-muted-foreground sm:text-base">
+                      {hasPassword
+                        ? "Changing your password signs out all other active devices."
+                        : "Your account currently uses Mobile OTP. Set a password if you also want email/password sign-in."}
+                    </p>
+                  </div>
                 </div>
-              </CardHeader>
-              <CardContent className="px-3.5 sm:px-4">
-                <FieldGroup className="gap-3">
-                  {passwordError && (
-                    <Alert variant="destructive" className="rounded-lg">
-                      <AlertDescription className="font-bold">
-                        {passwordError}
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                  {hasPassword && (
+
+                <div className="border-t border-border/75 pt-4">
+                  <FieldGroup className="gap-4">
+                    {passwordError && (
+                      <Alert variant="destructive" className="rounded-lg">
+                        <AlertDescription className="text-sm font-bold sm:text-base">
+                          {passwordError}
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                    {hasPassword && (
+                      <Field>
+                        <FieldLabel
+                          htmlFor="current-password"
+                          className="text-sm font-extrabold"
+                        >
+                          Current Password
+                        </FieldLabel>
+                        <Input
+                          id="current-password"
+                          type="password"
+                          autoComplete="current-password"
+                          value={currentPassword}
+                          onChange={(e) => setCurrentPassword(e.target.value)}
+                          className="h-11 rounded-md text-sm font-semibold sm:text-base"
+                          required
+                        />
+                      </Field>
+                    )}
                     <Field>
                       <FieldLabel
-                        htmlFor="current-password"
-                        className="text-xs font-extrabold"
+                        htmlFor="new-password"
+                        className="text-sm font-extrabold"
                       >
-                        Current Password
+                        New Password
                       </FieldLabel>
                       <Input
-                        id="current-password"
+                        id="new-password"
                         type="password"
-                        autoComplete="current-password"
-                        value={currentPassword}
-                        onChange={(e) => setCurrentPassword(e.target.value)}
-                        className="h-10 rounded-md text-sm font-semibold"
+                        autoComplete="new-password"
+                        aria-describedby="new-password-requirements"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        className="h-11 rounded-md text-sm font-semibold sm:text-base"
+                        required
+                      />
+                      <p
+                        id="new-password-requirements"
+                        className="text-sm font-semibold text-muted-foreground"
+                      >
+                        At least 8 characters with uppercase, lowercase and a
+                        number.
+                      </p>
+                    </Field>
+                    <Field>
+                      <FieldLabel
+                        htmlFor="confirm-new-password"
+                        className="text-sm font-extrabold"
+                      >
+                        Confirm New Password
+                      </FieldLabel>
+                      <Input
+                        id="confirm-new-password"
+                        type="password"
+                        autoComplete="new-password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        className="h-11 rounded-md text-sm font-semibold sm:text-base"
                         required
                       />
                     </Field>
-                  )}
-                  <Field>
-                    <FieldLabel
-                      htmlFor="new-password"
-                      className="text-xs font-extrabold"
-                    >
-                      New Password
-                    </FieldLabel>
-                    <Input
-                      id="new-password"
-                      type="password"
-                      autoComplete="new-password"
-                      aria-describedby="new-password-requirements"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      className="h-10 rounded-md text-sm font-semibold"
-                      required
-                    />
-                    <p
-                      id="new-password-requirements"
-                      className="text-xs font-semibold text-muted-foreground"
-                    >
-                      At least 8 characters with uppercase, lowercase and a
-                      number.
-                    </p>
-                  </Field>
-                  <Field>
-                    <FieldLabel
-                      htmlFor="confirm-new-password"
-                      className="text-xs font-extrabold"
-                    >
-                      Confirm New Password
-                    </FieldLabel>
-                    <Input
-                      id="confirm-new-password"
-                      type="password"
-                      autoComplete="new-password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="h-10 rounded-md text-sm font-semibold"
-                      required
-                    />
-                  </Field>
-                </FieldGroup>
-              </CardContent>
-              <CardFooter className="justify-end border-t border-border bg-muted/30 px-3.5 py-2.5 sm:px-4">
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="h-9 rounded-md px-4 text-sm font-extrabold"
-                  disabled={
-                    savingPassword ||
-                    (hasPassword && !currentPassword) ||
-                    !newPassword ||
-                    !confirmPassword
-                  }
-                >
-                  {savingPassword && <Spinner data-icon="inline-start" />}
-                  {hasPassword ? "Update Password" : "Set Password"}
-                </Button>
-              </CardFooter>
-            </form>
-          </Card>
+                  </FieldGroup>
+                </div>
 
-          {/* Active Sessions & Devices Card */}
-          <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
-            <CardHeader className="flex flex-row items-center justify-between gap-2 px-3.5 sm:px-4">
-              <div className="flex items-center gap-2.5">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
-                  <Laptop
-                    className="size-4"
-                    strokeWidth={2.2}
-                    aria-hidden="true"
-                  />
-                </span>
-                <div>
-                  <CardTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
+                <div className="flex justify-end border-t border-border/75 pt-4">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
+                    disabled={
+                      savingPassword ||
+                      (hasPassword && !currentPassword) ||
+                      !newPassword ||
+                      !confirmPassword
+                    }
+                  >
+                    {savingPassword && <Spinner data-icon="inline-start" />}
+                    {hasPassword ? "Update Password" : "Set Password"}
+                  </Button>
+                </div>
+              </form>
+            </section>
+
+            {!currentUser.isSyntheticEmail && (
+              <section
+                aria-label="Primary email"
+                className="flex items-center gap-3.5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+              >
+                <Mail
+                  className="size-6 shrink-0 text-accent-text"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <h2 className="font-display text-lg font-extrabold text-foreground sm:text-xl">
+                    Primary Email
+                  </h2>
+                  <p className="truncate text-sm font-semibold text-muted-foreground sm:text-base">
+                    {currentUser.email}
+                  </p>
+                </div>
+              </section>
+            )}
+          </div>
+
+          {/* Right Column: Active Sessions & Devices */}
+          <section
+            aria-label="Active sessions and devices"
+            className="flex min-w-0 flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <Laptop
+                  className="mt-0.5 size-6 shrink-0 text-warning"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
                     Active Sessions &amp; Devices
-                  </CardTitle>
-                  <CardDescription className="text-xs font-semibold">
+                  </h2>
+                  <p className="mt-1 text-sm font-semibold text-muted-foreground sm:text-base">
                     Manage browsers and mobile apps currently signed in to your
                     account.
-                  </CardDescription>
+                  </p>
                 </div>
               </div>
-              {sessionsQuery.data && sessionsQuery.data.length > 0 && (
-                <CardAction className="self-center">
-                  <Badge
-                    variant="outline"
-                    className="rounded-sm text-xs font-extrabold tabular-nums"
-                  >
-                    {sessionsQuery.data.length} active
-                  </Badge>
-                </CardAction>
+              {sessions.length > 0 && (
+                <span className="shrink-0 text-sm font-extrabold text-muted-foreground tabular-nums">
+                  {sessions.length} active
+                </span>
               )}
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2 px-3.5 sm:px-4">
+            </div>
+
+            <div className="border-t border-border/75 pt-2">
               {sessionsQuery.isLoading ? (
-                <div className="flex flex-col gap-2">
-                  <Skeleton className="h-14 w-full rounded-md" />
-                  <Skeleton className="h-14 w-full rounded-md" />
+                <div className="flex flex-col gap-3 pt-2">
+                  <Skeleton className="h-16 w-full rounded-md" />
+                  <Skeleton className="h-16 w-full rounded-md" />
                 </div>
               ) : sessionsQuery.isError ? (
-                <Alert variant="destructive" className="rounded-lg">
-                  <AlertDescription className="font-bold">
+                <Alert variant="destructive" className="mt-2 rounded-lg">
+                  <AlertDescription className="text-sm font-bold sm:text-base">
                     Unable to load active sessions right now.
                   </AlertDescription>
                 </Alert>
-              ) : (sessionsQuery.data ?? []).length === 0 ? (
+              ) : filteredSessions.length === 0 ? (
                 <EmptyState
-                  icon={<Laptop />}
-                  title="No active tracked sessions"
-                  description="Devices you sign into will appear here."
-                  className="py-5"
+                  icon={<Laptop aria-hidden="true" />}
+                  title={
+                    sessions.length === 0
+                      ? "No active tracked sessions"
+                      : "No matching devices"
+                  }
+                  description={
+                    sessions.length === 0
+                      ? "Devices you sign into will appear here."
+                      : "Try clearing your device search."
+                  }
+                  className="border-0 bg-transparent px-2 py-8"
                 />
               ) : (
-                (sessionsQuery.data ?? []).map((sess) => (
-                  <div
-                    key={sess.id}
-                    className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-border bg-muted/30 p-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
-                        {sess.clientType === "MOBILE" ? (
-                          <Smartphone className="size-4" aria-hidden="true" />
-                        ) : (
-                          <Laptop className="size-4" aria-hidden="true" />
-                        )}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="truncate text-sm font-extrabold text-foreground">
-                            {sess.deviceName}
+                <div className="flex flex-col divide-y divide-border/75">
+                  {filteredSessions.map((sess) => (
+                    <div
+                      key={sess.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-3 last:pb-0"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                          {sess.clientType === "MOBILE" ? (
+                            <Smartphone className="size-5" aria-hidden="true" />
+                          ) : (
+                            <Laptop className="size-5" aria-hidden="true" />
+                          )}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="truncate text-base font-extrabold text-foreground">
+                              {sess.deviceName}
+                            </p>
+                            <Badge
+                              variant={sess.isCurrent ? "success" : "outline"}
+                              className="rounded-sm px-2 py-0.5 text-xs font-extrabold sm:text-sm"
+                            >
+                              {sess.isCurrent
+                                ? "Current device"
+                                : sess.clientType}
+                            </Badge>
+                          </div>
+                          <p className="mt-0.5 text-sm font-semibold text-muted-foreground tabular-nums">
+                            Signed in{" "}
+                            {new Date(sess.createdAt).toLocaleDateString()}
+                            {sess.lastUsedAt
+                              ? ` · Last active ${new Date(sess.lastUsedAt).toLocaleString()}`
+                              : ""}
                           </p>
-                          <Badge
-                            variant={sess.isCurrent ? "success" : "outline"}
-                            className="rounded-sm text-xs font-extrabold"
-                          >
-                            {sess.isCurrent
-                              ? "Current device"
-                              : sess.clientType}
-                          </Badge>
                         </div>
-                        <p className="text-xs font-bold text-muted-foreground tabular-nums">
-                          Signed in{" "}
-                          {new Date(sess.createdAt).toLocaleDateString()}
-                          {sess.lastUsedAt
-                            ? ` · Last active ${new Date(sess.lastUsedAt).toLocaleString()}`
-                            : ""}
-                        </p>
                       </div>
-                    </div>
 
-                    {!sess.isCurrent && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        className="h-8 rounded-md px-2.5 text-xs font-extrabold text-destructive-text hover:bg-destructive-subtle hover:text-destructive-text"
-                        disabled={revokingSessionId === sess.id}
-                        onClick={() => void handleRevokeSession(sess.id)}
-                      >
-                        {revokingSessionId === sess.id ? (
-                          <Spinner data-icon="inline-start" />
-                        ) : (
-                          <Trash2 data-icon="inline-start" aria-hidden="true" />
-                        )}
-                        Revoke
-                      </Button>
-                    )}
-                  </div>
-                ))
+                      {!sess.isCurrent && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-9 rounded-md px-3 text-sm font-extrabold text-destructive-text hover:bg-destructive-subtle hover:text-destructive-text"
+                          disabled={revokingSessionId === sess.id}
+                          onClick={() => void handleRevokeSession(sess.id)}
+                        >
+                          {revokingSessionId === sess.id ? (
+                            <Spinner data-icon="inline-start" />
+                          ) : (
+                            <Trash2
+                              data-icon="inline-start"
+                              aria-hidden="true"
+                            />
+                          )}
+                          Revoke
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
               )}
-            </CardContent>
-            <CardFooter className="flex-col items-stretch justify-between gap-3 border-t border-border bg-muted/30 px-3.5 py-2.5 sm:flex-row sm:items-center sm:px-4">
-              <p className="text-xs font-bold text-muted-foreground sm:text-sm">
+            </div>
+
+            <div className="flex flex-col items-stretch justify-between gap-3 border-t border-border/75 pt-4 sm:flex-row sm:items-center">
+              <p className="text-sm font-semibold text-muted-foreground">
                 Sign out every web browser and mobile app immediately.
               </p>
               <AlertDialog>
@@ -884,7 +973,7 @@ export function AccountSettingsClient({
                     type="button"
                     variant="destructive"
                     size="sm"
-                    className="h-9 w-full rounded-md text-xs font-extrabold sm:w-auto sm:text-sm"
+                    className="h-11 w-full shrink-0 rounded-md px-5 text-sm font-extrabold sm:w-auto sm:text-base"
                     disabled={revokingAll}
                   >
                     {revokingAll ? (
@@ -895,49 +984,33 @@ export function AccountSettingsClient({
                     Revoke All Sessions
                   </Button>
                 </AlertDialogTrigger>
-                <AlertDialogContent className="rounded-lg">
+                <AlertDialogContent className="rounded-lg p-6">
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Sign out all devices?</AlertDialogTitle>
-                    <AlertDialogDescription>
+                    <AlertDialogTitle className="font-display text-xl font-extrabold">
+                      Sign out all devices?
+                    </AlertDialogTitle>
+                    <AlertDialogDescription className="text-sm font-semibold sm:text-base">
                       This immediately revokes every active session across web
                       browsers and mobile devices, including this device.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel className="rounded-md font-bold">
+                    <AlertDialogCancel className="h-10 rounded-md font-bold">
                       Cancel
                     </AlertDialogCancel>
                     <AlertDialogAction
                       onClick={() => void handleLogoutAll()}
-                      className="rounded-md bg-destructive font-extrabold text-destructive-foreground hover:bg-destructive/90"
+                      className="h-10 rounded-md bg-destructive font-extrabold text-destructive-foreground hover:bg-destructive/90"
                     >
                       Sign Out Everywhere
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
-            </CardFooter>
-          </Card>
-
-          {!currentUser.isSyntheticEmail && (
-            <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
-              <CardHeader className="flex flex-row items-center gap-2.5 px-3.5 sm:px-4">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
-                  <Mail className="size-4" strokeWidth={2.2} aria-hidden="true" />
-                </span>
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <CardTitle className="font-display text-base font-extrabold text-foreground">
-                    Primary Email
-                  </CardTitle>
-                  <CardDescription className="truncate text-xs font-bold sm:text-sm">
-                    {currentUser.email}
-                  </CardDescription>
-                </div>
-              </CardHeader>
-            </Card>
-          )}
-        </TabsContent>
-      </Tabs>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   )
 }

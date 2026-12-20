@@ -9,22 +9,29 @@ import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import type { DailyOutputPoint, Exam, TopicMastery } from "@/types/domain"
-import { Button } from "@/components/ui/button"
-import { PageHeader } from "@/components/ui/page-header"
-import { EmptyState } from "@/components/ui/empty-state"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
+import {
+  FilterField,
+  FilterPopover,
+  FilterSearchInput,
+  FilterSegmentGroup,
+  FilterToolbar,
+  type ActiveFilterChip,
+} from "@/components/ui/filter-toolbar"
 import { Progress } from "@/components/ui/progress"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { StatCard } from "@/components/ui/stat-card"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import {
   Tooltip,
   TooltipContent,
@@ -55,6 +62,9 @@ interface AttemptRow {
   totalWrong: number
   totalSkipped: number
 }
+
+type MasteryTier = "ALL" | "WEAK" | "BUILDING" | "STRONG"
+type OutputMetric = "questions" | "minutes" | "accuracy"
 
 const EMPTY_ATTEMPTS: AttemptRow[] = []
 const EMPTY_MASTERY: TopicMastery[] = []
@@ -87,6 +97,11 @@ export function AnalyticsClient() {
   const router = useRouter()
   const [launching, setLaunching] = useState(false)
   const [selectedDateIso, setSelectedDateIso] = useState<string | null>(null)
+  const [masteryTier, setMasteryTier] = useState<MasteryTier>("ALL")
+  const [subjectFilter, setSubjectFilter] = useState("ALL")
+  const [outputMetric, setOutputMetric] = useState<OutputMetric>("questions")
+  const [searchQuery, setSearchQuery] = useState("")
+  const [filtersOpen, setFiltersOpen] = useState(false)
 
   const attemptsQuery = useQuery({
     queryKey: queryKeys.attempts.all,
@@ -158,7 +173,12 @@ export function AnalyticsClient() {
       0
     )
     const weakest = [...mastery].sort((a, b) => a.masteryScore - b.masteryScore)
-    const weakCount = weakest.filter((m) => m.masteryScore < 70).length
+    const weakCount = weakest.filter((m) => m.masteryScore < 40).length
+    const buildingCount = weakest.filter(
+      (m) => m.masteryScore >= 40 && m.masteryScore < 70
+    ).length
+    const strongCount = weakest.filter((m) => m.masteryScore >= 70).length
+    const needsWorkCount = weakest.filter((m) => m.masteryScore < 70).length
     return {
       accuracy,
       avgScoreCenti,
@@ -166,8 +186,100 @@ export function AnalyticsClient() {
       totalSecondThoughtLossCenti,
       weakest,
       weakCount,
+      buildingCount,
+      strongCount,
+      needsWorkCount,
     }
   }, [attempts, mastery])
+
+  const uniqueSubjects = useMemo(() => {
+    const set = new Set<string>()
+    for (const item of mastery) {
+      if (item.subjectName) set.add(item.subjectName)
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b))
+  }, [mastery])
+
+  const normalizedSearch = searchQuery.trim().toLowerCase()
+
+  const filteredTopics = useMemo(() => {
+    return stats.weakest.filter((m) => {
+      if (masteryTier === "WEAK" && m.masteryScore >= 40) return false
+      if (
+        masteryTier === "BUILDING" &&
+        (m.masteryScore < 40 || m.masteryScore >= 70)
+      ) {
+        return false
+      }
+      if (masteryTier === "STRONG" && m.masteryScore < 70) return false
+      if (subjectFilter !== "ALL" && m.subjectName !== subjectFilter) {
+        return false
+      }
+      if (!normalizedSearch) return true
+      return (
+        m.topicName.toLowerCase().includes(normalizedSearch) ||
+        m.subjectName.toLowerCase().includes(normalizedSearch)
+      )
+    })
+  }, [stats.weakest, masteryTier, subjectFilter, normalizedSearch])
+
+  const filteredAttempts = useMemo(() => {
+    if (!normalizedSearch) return attempts
+    return attempts.filter((att) =>
+      att.examTitle.toLowerCase().includes(normalizedSearch)
+    )
+  }, [attempts, normalizedSearch])
+
+  const activeFacetCount = [
+    subjectFilter !== "ALL",
+    outputMetric !== "questions",
+  ].filter(Boolean).length
+
+  const activeChips: ActiveFilterChip[] = []
+  if (masteryTier !== "ALL") {
+    const labelMap: Record<MasteryTier, string> = {
+      ALL: "All Topics",
+      WEAK: "Needs Focus (<40%)",
+      BUILDING: "Building (40–69%)",
+      STRONG: "Strong (70%+)",
+    }
+    activeChips.push({
+      key: "tier",
+      label: labelMap[masteryTier],
+      onClear: () => setMasteryTier("ALL"),
+    })
+  }
+  if (subjectFilter !== "ALL") {
+    activeChips.push({
+      key: "subject",
+      label: `Subject: ${subjectFilter}`,
+      onClear: () => setSubjectFilter("ALL"),
+    })
+  }
+  if (outputMetric !== "questions") {
+    activeChips.push({
+      key: "metric",
+      label:
+        outputMetric === "minutes"
+          ? "Chart: Minutes Studied"
+          : "Chart: Accuracy %",
+      onClear: () => setOutputMetric("questions"),
+    })
+  }
+  if (searchQuery.trim()) {
+    activeChips.push({
+      key: "search",
+      label: `Search: "${searchQuery.trim()}"`,
+      onClear: () => setSearchQuery(""),
+    })
+  }
+
+  const resetAllFilters = () => {
+    setMasteryTier("ALL")
+    setSubjectFilter("ALL")
+    setOutputMetric("questions")
+    setSearchQuery("")
+  }
 
   const launchFixIt = async () => {
     setLaunching(true)
@@ -185,330 +297,149 @@ export function AnalyticsClient() {
   if (loading) {
     return (
       <div
-        className="flex flex-col gap-3"
+        className="flex w-full min-w-0 flex-col gap-5"
         role="status"
         aria-label="Loading analytics"
         aria-busy="true"
       >
-        <div className="flex items-center gap-3">
-          <Skeleton className="size-11 rounded-lg" />
-          <div className="flex flex-col gap-1.5">
-            <Skeleton className="h-6 w-40 rounded-sm" />
-            <Skeleton className="h-4 w-64 rounded-sm" />
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Skeleton className="h-11 w-80 rounded-lg" />
+          <Skeleton className="h-11 w-72 rounded-md" />
         </div>
-        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-18 rounded-lg" />
+            <Skeleton key={i} className="h-32 rounded-lg" />
           ))}
         </div>
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-          <Skeleton className="h-56 rounded-lg lg:col-span-7" />
-          <Skeleton className="h-56 rounded-lg lg:col-span-5" />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <Skeleton className="h-72 rounded-lg lg:col-span-7" />
+          <Skeleton className="h-72 rounded-lg lg:col-span-5" />
         </div>
       </div>
     )
   }
 
-  const maxDaily = Math.max(1, ...dailyOutput.map((d) => d.questionsSolved))
+  const getMetricValue = (point: DailyOutputPoint) => {
+    if (outputMetric === "minutes") return point.minutesStudied
+    if (outputMetric === "accuracy") return point.accuracy
+    return point.questionsSolved
+  }
+
+  const maxDaily = Math.max(
+    1,
+    outputMetric === "accuracy" ? 100 : 1,
+    ...dailyOutput.map(getMetricValue)
+  )
   const totalSolved = dailyOutput.reduce((s, d) => s + d.questionsSolved, 0)
+  const totalMinutes = dailyOutput.reduce((s, d) => s + d.minutesStudied, 0)
   const latestPoint = dailyOutput[dailyOutput.length - 1]
   const activePoint =
     dailyOutput.find((d) => d.dateIso === selectedDateIso) ?? latestPoint
 
-  const accuracyCardTone =
+  const accuracyValueClass =
     attempts.length === 0
-      ? "default"
+      ? "text-foreground"
       : stats.accuracy >= 70
-        ? "success"
+        ? "text-success"
         : stats.accuracy >= 40
-          ? "warning"
-          : "destructive"
+          ? "text-warning"
+          : "text-destructive-text"
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <PageHeader
-        title="Analytics"
-        subtitle="দুর্বল টপিক, নেগেটিভ মার্কিং লস ও প্রতিদিনের অনুশীলন অগ্রগতি"
-        icon={<BarChart2 strokeWidth={2.2} />}
-        actions={
-          <Button
-            type="button"
-            size="sm"
-            disabled={launching}
-            className="h-9 rounded-md px-3.5 text-sm font-extrabold"
-            onClick={() => void launchFixIt()}
-          >
-            {launching ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <Zap data-icon="inline-start" aria-hidden="true" />
-            )}
-            {launching ? "Building..." : "Fix-It Drill"}
-          </Button>
-        }
-      />
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      <h1 className="sr-only">Analytics</h1>
 
-      <section
-        aria-label="Performance"
-        className="grid grid-cols-2 gap-2.5 xl:grid-cols-4"
+      {/* Unified Filter Toolbar + Fix-It Drill CTA */}
+      <FilterToolbar
+        aria-label="Filter analytics"
+        chips={activeChips}
+        onResetAll={resetAllFilters}
       >
-        <StatCard
-          label="Accuracy"
-          value={attempts.length > 0 ? `${stats.accuracy}%` : "—"}
-          icon={<Target />}
-          tone={accuracyCardTone}
+        <FilterSegmentGroup
+          value={masteryTier}
+          onValueChange={(v) => setMasteryTier(v as MasteryTier)}
+          ariaLabel="Topic mastery filter"
+          options={[
+            { value: "ALL", label: "All Topics", count: mastery.length },
+            { value: "WEAK", label: "Needs Focus", count: stats.weakCount },
+            {
+              value: "BUILDING",
+              label: "Building",
+              count: stats.buildingCount,
+            },
+            { value: "STRONG", label: "Strong", count: stats.strongCount },
+          ]}
         />
-        <StatCard
-          label="Average Score"
-          unit={attempts.length > 0 ? "pts" : undefined}
-          value={
-            attempts.length > 0 ? formatCentiMarks(stats.avgScoreCenti) : "—"
-          }
-          icon={<Award />}
-          tone="primary"
-        />
-        <StatCard
-          label="Guess Loss"
-          value={formatCentiMarks(stats.totalGuessGainCenti)}
-          unit="pts"
-          icon={<TrendingDown />}
-          tone={stats.totalGuessGainCenti > 0 ? "warning" : "success"}
-        />
-        <StatCard
-          label="Due Reviews"
-          value={dueCount}
-          icon={<Layers />}
-          tone={dueCount > 0 ? "warning" : "success"}
-        />
-      </section>
 
-      <section
-        aria-label="Activity and score diagnostics"
-        className="grid grid-cols-1 gap-3 lg:grid-cols-12"
-      >
-        {/* Daily Output Chart */}
-        <Card className="min-w-0 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs lg:col-span-7">
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4">
-            <div className="flex items-center gap-2">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
-                <BarChart2
-                  className="size-4"
-                  strokeWidth={2.2}
-                  aria-hidden="true"
-                />
-              </span>
-              <CardTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
-                Daily Output
-              </CardTitle>
-            </div>
-            {dailyOutput.length > 0 && (
-              <CardAction className="self-center">
-                <Badge
-                  variant="outline"
-                  className="rounded-sm border-primary/25 bg-accent text-xs font-extrabold text-accent-text tabular-nums"
-                >
-                  {totalSolved.toLocaleString()} Qs total
-                </Badge>
-              </CardAction>
-            )}
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2.5 px-3.5 sm:px-4">
-            {dailyOutput.length === 0 ? (
-              <EmptyState
-                icon={<BarChart2 />}
-                title="No activity yet"
-                description="Solve practice questions to unlock your daily output trend."
-                action={
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="rounded-md font-extrabold"
+        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
+          <FilterSearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search topics, subjects, or exams..."
+            ariaLabel="Search analytics topics and attempts"
+          />
+
+          <div className="flex items-center gap-2">
+            <FilterPopover
+              open={filtersOpen}
+              onOpenChange={setFiltersOpen}
+              activeCount={activeFacetCount}
+              title="Analytics Options"
+              onClear={() => {
+                setSubjectFilter("ALL")
+                setOutputMetric("questions")
+              }}
+            >
+              <FilterField label="Subject">
+                <Select value={subjectFilter} onValueChange={setSubjectFilter}>
+                  <SelectTrigger
+                    aria-label="Filter by subject"
+                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
                   >
-                    <Link href="/quick-practice">Start practice</Link>
-                  </Button>
-                }
-                className="py-5"
-              />
-            ) : (
-              <>
-                {activePoint && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/35 px-3 py-1.5 text-xs">
-                    <div className="flex items-center gap-2 font-extrabold text-foreground tabular-nums">
-                      <span>{activePoint.dateIso}</span>
-                      <Separator
-                        orientation="vertical"
-                        className="h-3.5 bg-border"
-                      />
-                      <span className="text-accent-text">
-                        {activePoint.questionsSolved} Qs
-                      </span>
-                    </div>
-                    <span className="font-bold text-muted-foreground tabular-nums">
-                      {activePoint.minutesStudied} min studied ·{" "}
-                      {activePoint.accuracy}% acc
-                    </span>
-                  </div>
-                )}
+                    <SelectValue placeholder="All Subjects" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All Subjects</SelectItem>
+                      {uniqueSubjects.map((subj) => (
+                        <SelectItem key={subj} value={subj}>
+                          {subj}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
 
-                <div
-                  className="relative grid h-40 grid-cols-12 gap-1.5 sm:h-44 sm:gap-2"
-                  role="group"
-                  aria-label="Daily questions solved chart"
+              <FilterField label="Daily Chart Metric">
+                <Select
+                  value={outputMetric}
+                  onValueChange={(v) => setOutputMetric(v as OutputMetric)}
                 >
-                  <div
-                    className="col-span-1 flex flex-col justify-between pb-5 text-right text-xs font-extrabold text-muted-foreground tabular-nums"
-                    aria-hidden="true"
+                  <SelectTrigger
+                    aria-label="Select daily output chart metric"
+                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
                   >
-                    <span>{maxDaily}</span>
-                    <span>{Math.round(maxDaily / 2)}</span>
-                    <span>0</span>
-                  </div>
+                    <SelectValue placeholder="Questions Solved" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="questions">
+                        Questions Solved
+                      </SelectItem>
+                      <SelectItem value="minutes">Minutes Studied</SelectItem>
+                      <SelectItem value="accuracy">Accuracy %</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+            </FilterPopover>
 
-                  <div className="relative col-span-11 flex items-end gap-1 sm:gap-2">
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 bottom-5 flex flex-col justify-between"
-                    >
-                      <Separator className="border-dashed bg-border/60" />
-                      <Separator className="border-dashed bg-border/60" />
-                      <Separator className="bg-border" />
-                    </div>
-
-                    <TooltipProvider delayDuration={120}>
-                      {dailyOutput.map((point, idx) => {
-                        const isSelected =
-                          activePoint?.dateIso === point.dateIso
-                        const isLatest = idx === dailyOutput.length - 1
-                        const pct =
-                          point.questionsSolved > 0
-                            ? Math.max(
-                                8,
-                                Math.round(
-                                  (point.questionsSolved / maxDaily) * 100
-                                )
-                              )
-                            : 0
-                        return (
-                          <Tooltip key={point.dateIso}>
-                            <TooltipTrigger asChild>
-                              <button
-                                type="button"
-                                aria-pressed={isSelected}
-                                aria-label={`${point.dateIso}: ${point.questionsSolved} questions`}
-                                onClick={() =>
-                                  setSelectedDateIso(point.dateIso)
-                                }
-                                className={cn(
-                                  "relative flex h-full min-w-0 flex-1 flex-col items-center gap-1 rounded-sm transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                  isSelected && "bg-accent/35"
-                                )}
-                              >
-                                <div className="flex w-full flex-1 items-end justify-center pt-5">
-                                  <div
-                                    style={
-                                      point.questionsSolved > 0
-                                        ? { height: `${pct}%` }
-                                        : undefined
-                                    }
-                                    className={cn(
-                                      "relative w-full max-w-10 rounded-t-sm transition-colors duration-150 ease-out",
-                                      point.questionsSolved === 0
-                                        ? "h-0.5 bg-border"
-                                        : isSelected || isLatest
-                                          ? "bg-primary"
-                                          : "bg-primary/35 hover:bg-primary/60"
-                                    )}
-                                  >
-                                    <span
-                                      className={cn(
-                                        "absolute -top-4.5 left-1/2 -translate-x-1/2 text-xs font-extrabold tabular-nums",
-                                        point.questionsSolved === 0
-                                          ? "text-muted-foreground"
-                                          : isSelected
-                                            ? "text-accent-text"
-                                            : "text-foreground"
-                                      )}
-                                    >
-                                      {point.questionsSolved}
-                                    </span>
-                                  </div>
-                                </div>
-                                <span
-                                  className={cn(
-                                    "flex h-4 items-center text-xs font-bold tabular-nums",
-                                    isSelected || isLatest
-                                      ? "font-extrabold text-accent-text"
-                                      : "text-muted-foreground"
-                                  )}
-                                >
-                                  {point.dayLabel}
-                                </span>
-                              </button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p className="font-bold">{point.dateIso}</p>
-                              <p className="text-xs font-bold opacity-90">
-                                {point.questionsSolved} Qs ·{" "}
-                                {point.minutesStudied} min
-                              </p>
-                            </TooltipContent>
-                          </Tooltip>
-                        )
-                      })}
-                    </TooltipProvider>
-                  </div>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Score Diagnostics Card */}
-        <Card className="flex min-w-0 flex-col justify-between rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs lg:col-span-5">
-          <CardHeader className="flex flex-row items-center gap-2 px-3.5 sm:px-4">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
-              <AlertTriangle
-                className="size-4"
-                strokeWidth={2.2}
-                aria-hidden="true"
-              />
-            </span>
-            <CardTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
-              Score Diagnostics
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-1 flex-col justify-between gap-3 px-3.5 sm:px-4">
-            <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
-              <div className="flex flex-col gap-1 rounded-md border border-border bg-muted/35 p-3">
-                <dt className="text-xs font-extrabold text-muted-foreground">
-                  Loss from low-confidence guesses
-                </dt>
-                <dd className="flex items-baseline gap-1 text-2xl font-extrabold tracking-tight text-warning tabular-nums">
-                  {formatCentiMarks(stats.totalGuessGainCenti)}
-                  <span className="text-xs font-bold text-muted-foreground">
-                    pts
-                  </span>
-                </dd>
-              </div>
-              <div className="flex flex-col gap-1 rounded-md border border-border bg-muted/35 p-3">
-                <dt className="text-xs font-extrabold text-muted-foreground">
-                  Loss from changed answers
-                </dt>
-                <dd className="flex items-baseline gap-1 text-2xl font-extrabold tracking-tight text-destructive-text tabular-nums">
-                  {formatCentiMarks(stats.totalSecondThoughtLossCenti)}
-                  <span className="text-xs font-bold text-muted-foreground">
-                    pts
-                  </span>
-                </dd>
-              </div>
-            </dl>
             <Button
               type="button"
               size="sm"
-              className="mt-auto h-10 w-full rounded-md text-sm font-extrabold"
               disabled={launching}
+              className="h-11 shrink-0 rounded-md px-5 text-sm font-extrabold sm:text-base"
               onClick={() => void launchFixIt()}
             >
               {launching ? (
@@ -516,65 +447,403 @@ export function AnalyticsClient() {
               ) : (
                 <Zap data-icon="inline-start" aria-hidden="true" />
               )}
-              {launching ? "Building..." : "Launch Fix-It Drill"}
-              <ArrowRight data-icon="inline-end" aria-hidden="true" />
+              {launching ? "Building..." : "Fix-It Drill"}
             </Button>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
+      </FilterToolbar>
+
+      {/* Bold Performance KPI Row */}
+      <section
+        aria-label="Performance"
+        className="grid grid-cols-2 gap-4 xl:grid-cols-4"
+      >
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-sm font-extrabold text-muted-foreground">
+              Accuracy
+            </span>
+            <Target
+              className={cn("size-5 shrink-0", accuracyValueClass)}
+              aria-hidden="true"
+            />
+          </div>
+          <p
+            className={cn(
+              "font-display text-3xl leading-none font-extrabold tracking-tight tabular-nums sm:text-4xl",
+              accuracyValueClass
+            )}
+          >
+            {attempts.length > 0 ? `${stats.accuracy}%` : "—"}
+          </p>
+        </div>
+
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-sm font-extrabold text-muted-foreground">
+              Average Score
+            </span>
+            <Award
+              className="size-5 shrink-0 text-accent-text"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="flex flex-wrap items-baseline gap-1.5">
+            <p className="font-display text-3xl leading-none font-extrabold tracking-tight text-accent-text tabular-nums sm:text-4xl">
+              {attempts.length > 0
+                ? formatCentiMarks(stats.avgScoreCenti)
+                : "—"}
+            </p>
+            {attempts.length > 0 && (
+              <span className="text-sm font-extrabold text-muted-foreground">
+                pts
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-sm font-extrabold text-muted-foreground">
+              Guess Loss
+            </span>
+            <TrendingDown
+              className={cn(
+                "size-5 shrink-0",
+                stats.totalGuessGainCenti > 0 ? "text-warning" : "text-success"
+              )}
+              aria-hidden="true"
+            />
+          </div>
+          <div className="flex flex-wrap items-baseline gap-1.5">
+            <p
+              className={cn(
+                "font-display text-3xl leading-none font-extrabold tracking-tight tabular-nums sm:text-4xl",
+                stats.totalGuessGainCenti > 0 ? "text-warning" : "text-success"
+              )}
+            >
+              {formatCentiMarks(stats.totalGuessGainCenti)}
+            </p>
+            <span className="text-sm font-extrabold text-muted-foreground">
+              pts
+            </span>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-sm font-extrabold text-muted-foreground">
+              Due Reviews
+            </span>
+            <Layers
+              className={cn(
+                "size-5 shrink-0",
+                dueCount > 0 ? "text-warning" : "text-success"
+              )}
+              aria-hidden="true"
+            />
+          </div>
+          <p
+            className={cn(
+              "font-display text-3xl leading-none font-extrabold tracking-tight tabular-nums sm:text-4xl",
+              dueCount > 0 ? "text-warning" : "text-success"
+            )}
+          >
+            {dueCount}
+          </p>
+        </div>
       </section>
 
+      {/* Daily Output Chart + Score Diagnostics */}
       <section
-        className="grid grid-cols-1 gap-3 lg:grid-cols-2"
+        aria-label="Activity and score diagnostics"
+        className="grid grid-cols-1 gap-5 lg:grid-cols-12"
+      >
+        <div className="flex min-w-0 flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <BarChart2
+                className="size-6 shrink-0 text-accent-text"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+              <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                Daily Output
+              </h2>
+            </div>
+            {dailyOutput.length > 0 && (
+              <Badge
+                variant="accent"
+                className="rounded-sm px-2.5 py-0.5 text-sm font-extrabold tabular-nums"
+              >
+                {outputMetric === "minutes"
+                  ? `${totalMinutes.toLocaleString()} min total`
+                  : `${totalSolved.toLocaleString()} Qs total`}
+              </Badge>
+            )}
+          </div>
+
+          {dailyOutput.length === 0 ? (
+            <EmptyState
+              icon={<BarChart2 aria-hidden="true" />}
+              title="No activity yet"
+              description="Solve practice questions to unlock your daily output trend."
+              action={
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="h-10 rounded-md px-4 text-sm font-extrabold"
+                >
+                  <Link href="/quick-practice">Start practice</Link>
+                </Button>
+              }
+              className="border-0 bg-transparent px-2 py-8"
+            />
+          ) : (
+            <div className="flex flex-col gap-5 border-t border-border/75 pt-4">
+              {activePoint && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm sm:text-base">
+                  <div className="flex items-center gap-2.5 font-extrabold text-foreground tabular-nums">
+                    <span>{activePoint.dateIso}</span>
+                    <Separator
+                      orientation="vertical"
+                      className="h-4 bg-border"
+                    />
+                    <span className="text-accent-text">
+                      {activePoint.questionsSolved} Qs
+                    </span>
+                  </div>
+                  <span className="font-semibold text-muted-foreground tabular-nums">
+                    {activePoint.minutesStudied} min studied ·{" "}
+                    {activePoint.accuracy}% acc
+                  </span>
+                </div>
+              )}
+
+              <div
+                className="relative grid h-48 grid-cols-12 gap-2 sm:h-52"
+                role="group"
+                aria-label="Daily output chart"
+              >
+                <div
+                  className="col-span-1 flex flex-col justify-between pb-6 text-right text-xs font-extrabold text-muted-foreground tabular-nums sm:text-sm"
+                  aria-hidden="true"
+                >
+                  <span>{maxDaily}</span>
+                  <span>{Math.round(maxDaily / 2)}</span>
+                  <span>0</span>
+                </div>
+
+                <div className="relative col-span-11 flex items-end gap-1.5 sm:gap-2">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 bottom-6 flex flex-col justify-between"
+                  >
+                    <Separator className="border-dashed bg-border/60" />
+                    <Separator className="border-dashed bg-border/60" />
+                    <Separator className="bg-border" />
+                  </div>
+
+                  <TooltipProvider delayDuration={120}>
+                    {dailyOutput.map((point, idx) => {
+                      const isSelected = activePoint?.dateIso === point.dateIso
+                      const isLatest = idx === dailyOutput.length - 1
+                      const val = getMetricValue(point)
+                      const pct =
+                        val > 0
+                          ? Math.max(8, Math.round((val / maxDaily) * 100))
+                          : 0
+                      return (
+                        <Tooltip key={point.dateIso}>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              aria-pressed={isSelected}
+                              aria-label={`${point.dateIso}: ${point.questionsSolved} questions, ${point.minutesStudied} minutes, ${point.accuracy}% accuracy`}
+                              onClick={() => setSelectedDateIso(point.dateIso)}
+                              className={cn(
+                                "relative flex h-full min-w-0 flex-1 flex-col items-center gap-1.5 rounded-sm transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                isSelected && "bg-accent/35"
+                              )}
+                            >
+                              <div className="flex w-full flex-1 items-end justify-center pt-6">
+                                <div
+                                  style={
+                                    val > 0
+                                      ? { height: `${pct}%` }
+                                      : undefined
+                                  }
+                                  className={cn(
+                                    "relative w-full max-w-11 rounded-t-sm transition-colors duration-150 ease-out",
+                                    val === 0
+                                      ? "h-0.5 bg-border"
+                                      : isSelected || isLatest
+                                        ? "bg-primary"
+                                        : "bg-primary/35 hover:bg-primary/60"
+                                  )}
+                                >
+                                  <span
+                                    className={cn(
+                                      "absolute -top-5 left-1/2 -translate-x-1/2 text-xs font-extrabold tabular-nums sm:text-sm",
+                                      val === 0
+                                        ? "text-muted-foreground"
+                                        : isSelected
+                                          ? "text-accent-text"
+                                          : "text-foreground"
+                                    )}
+                                  >
+                                    {val}
+                                  </span>
+                                </div>
+                              </div>
+                              <span
+                                className={cn(
+                                  "flex h-5 items-center text-xs font-bold tabular-nums sm:text-sm",
+                                  isSelected || isLatest
+                                    ? "font-extrabold text-accent-text"
+                                    : "text-muted-foreground"
+                                )}
+                              >
+                                {point.dayLabel}
+                              </span>
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p className="text-sm font-extrabold">
+                              {point.dateIso}
+                            </p>
+                            <p className="text-xs font-bold opacity-90">
+                              {point.questionsSolved} Qs ·{" "}
+                              {point.minutesStudied} min · {point.accuracy}%
+                            </p>
+                          </TooltipContent>
+                        </Tooltip>
+                      )
+                    })}
+                  </TooltipProvider>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Score Diagnostics Card */}
+        <div className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6 lg:col-span-5">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle
+                className="size-6 shrink-0 text-warning"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+              <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                Score Diagnostics
+              </h2>
+            </div>
+
+            <dl className="flex flex-col divide-y divide-border/75 border-t border-border/75">
+              <div className="flex flex-col gap-1.5 py-4 first:pt-4">
+                <dt className="text-sm font-semibold text-muted-foreground sm:text-base">
+                  Loss from low-confidence guesses
+                </dt>
+                <dd className="flex items-baseline gap-1.5 font-display text-3xl font-extrabold tracking-tight text-warning tabular-nums sm:text-4xl">
+                  {formatCentiMarks(stats.totalGuessGainCenti)}
+                  <span className="text-sm font-extrabold text-muted-foreground">
+                    pts
+                  </span>
+                </dd>
+              </div>
+              <div className="flex flex-col gap-1.5 py-4 last:pb-0">
+                <dt className="text-sm font-semibold text-muted-foreground sm:text-base">
+                  Loss from changed answers
+                </dt>
+                <dd className="flex items-baseline gap-1.5 font-display text-3xl font-extrabold tracking-tight text-destructive-text tabular-nums sm:text-4xl">
+                  {formatCentiMarks(stats.totalSecondThoughtLossCenti)}
+                  <span className="text-sm font-extrabold text-muted-foreground">
+                    pts
+                  </span>
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <Button
+            type="button"
+            size="sm"
+            className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
+            disabled={launching}
+            onClick={() => void launchFixIt()}
+          >
+            {launching ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <Zap data-icon="inline-start" aria-hidden="true" />
+            )}
+            {launching ? "Building..." : "Launch Fix-It Drill"}
+            <ArrowRight data-icon="inline-end" aria-hidden="true" />
+          </Button>
+        </div>
+      </section>
+
+      {/* Topic Mastery & Recent Attempts */}
+      <section
+        className="grid grid-cols-1 gap-5 lg:grid-cols-2"
         aria-label="Topics and attempts"
       >
         {/* Topic Mastery Card */}
-        <Card className="min-w-0 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
-          <CardHeader className="flex flex-row items-center justify-between gap-2 px-3.5 sm:px-4">
-            <div className="flex items-center gap-2">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-success-subtle text-success">
-                <Target
-                  className="size-4"
-                  strokeWidth={2.2}
-                  aria-hidden="true"
-                />
-              </span>
-              <CardTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
-                Topic Mastery
-              </CardTitle>
-            </div>
-            {stats.weakCount > 0 && (
-              <CardAction className="self-center">
-                <Badge
-                  variant="warning"
-                  className="rounded-sm text-xs font-extrabold tabular-nums"
-                >
-                  {stats.weakCount} need focus
-                </Badge>
-              </CardAction>
-            )}
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2.5 px-3.5 sm:px-4">
-            {stats.weakest.length === 0 ? (
-              <EmptyState
-                icon={<Target />}
-                title="No topic results yet"
-                description="Take an exam or quick practice to map your topic mastery."
-                className="py-5"
+        <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <Target
+                className="size-6 shrink-0 text-success"
+                strokeWidth={2.2}
+                aria-hidden="true"
               />
-            ) : (
-              stats.weakest.map((m) => {
+              <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                Topic Mastery
+              </h2>
+            </div>
+            {stats.needsWorkCount > 0 && (
+              <Badge
+                variant="warning"
+                className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold tabular-nums sm:text-sm"
+              >
+                {stats.needsWorkCount} need focus
+              </Badge>
+            )}
+          </div>
+
+          {filteredTopics.length === 0 ? (
+            <EmptyState
+              icon={<Target aria-hidden="true" />}
+              title={
+                mastery.length === 0
+                  ? "No topic results yet"
+                  : "No matching topics"
+              }
+              description={
+                mastery.length === 0
+                  ? "Take an exam or quick practice to map your topic mastery."
+                  : "Try clearing your search or mastery filter."
+              }
+              className="border-0 bg-transparent px-2 py-8"
+            />
+          ) : (
+            <div className="flex flex-col divide-y divide-border/75 border-t border-border/75">
+              {filteredTopics.map((m) => {
                 const tone = getMasteryTone(m.masteryScore)
                 return (
                   <div
                     key={m.topicId}
-                    className="flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-3"
+                    className="flex flex-col gap-2.5 py-4 first:pt-4 last:pb-0"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-extrabold text-foreground">
+                        <p className="truncate text-base font-extrabold text-foreground">
                           {m.topicName}
                         </p>
-                        <p className="text-xs font-bold text-muted-foreground tabular-nums">
+                        <p className="mt-0.5 text-sm font-semibold text-muted-foreground tabular-nums">
                           {m.subjectName} · {m.totalCorrect}/{m.totalAnswered}{" "}
                           correct
                         </p>
@@ -582,7 +851,7 @@ export function AnalyticsClient() {
                       <Badge
                         variant="outline"
                         className={cn(
-                          "shrink-0 rounded-sm text-xs font-extrabold tabular-nums",
+                          "shrink-0 rounded-sm px-2.5 py-0.5 text-xs font-extrabold tabular-nums sm:text-sm",
                           tone.badgeClass
                         )}
                       >
@@ -592,93 +861,97 @@ export function AnalyticsClient() {
                     <Progress
                       value={m.masteryScore}
                       label={m.topicName}
-                      className="h-1.5 rounded-sm"
+                      className="h-2 rounded-sm"
                       indicatorClassName={tone.barClass}
                     />
                   </div>
                 )
-              })
-            )}
-          </CardContent>
-        </Card>
+              })}
+            </div>
+          )}
+        </div>
 
         {/* Recent Attempts Card */}
-        <Card className="min-w-0 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
-          <CardHeader className="flex flex-row items-center justify-between gap-2 px-3.5 sm:px-4">
-            <div className="flex items-center gap-2">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
-                <History
-                  className="size-4"
-                  strokeWidth={2.2}
-                  aria-hidden="true"
-                />
-              </span>
-              <CardTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
+        <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <History
+                className="size-6 shrink-0 text-accent-text"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+              <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
                 Recent Attempts
-              </CardTitle>
+              </h2>
             </div>
-            {attempts.length > 0 && (
-              <CardAction className="self-center">
-                <Badge
-                  variant="outline"
-                  className="rounded-sm text-xs font-extrabold tabular-nums"
-                >
-                  {attempts.length} total
-                </Badge>
-              </CardAction>
+            {filteredAttempts.length > 0 && (
+              <span className="text-sm font-extrabold text-muted-foreground tabular-nums">
+                {filteredAttempts.length} total
+              </span>
             )}
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2 px-3.5 sm:px-4">
-            {attempts.length === 0 ? (
-              <EmptyState
-                icon={<History />}
-                title="No completed attempts"
-                description="Completed model tests and drills will show up here for review."
-                action={
+          </div>
+
+          {filteredAttempts.length === 0 ? (
+            <EmptyState
+              icon={<History aria-hidden="true" />}
+              title={
+                attempts.length === 0
+                  ? "No completed attempts"
+                  : "No matching attempts"
+              }
+              description={
+                attempts.length === 0
+                  ? "Completed model tests and drills will show up here for review."
+                  : "Try another search keyword to find past exam attempts."
+              }
+              action={
+                attempts.length === 0 ? (
                   <Button
                     asChild
                     variant="outline"
                     size="sm"
-                    className="rounded-md font-extrabold"
+                    className="h-10 rounded-md px-4 text-sm font-extrabold"
                   >
                     <Link href="/exams">Browse exams</Link>
                   </Button>
-                }
-                className="py-5"
-              />
-            ) : (
-              attempts.slice(0, 6).map((att) => (
+                ) : undefined
+              }
+              className="border-0 bg-transparent px-2 py-8"
+            />
+          ) : (
+            <div className="flex flex-col divide-y divide-border/75 border-t border-border/75">
+              {filteredAttempts.slice(0, 8).map((att) => (
                 <Link
                   key={att.id}
                   href={`/exams/${att.examId}`}
-                  className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/30 px-3 py-2.5 transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="flex items-center justify-between gap-3 py-4 transition-colors duration-150 ease-out first:pt-4 last:pb-0 hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-extrabold text-foreground">
+                    <p className="truncate text-base font-extrabold text-foreground">
                       {att.examTitle}
                     </p>
-                    <p className="mt-0.5 text-xs font-bold text-muted-foreground tabular-nums">
+                    <p className="mt-0.5 text-sm font-semibold text-muted-foreground tabular-nums">
                       {att.totalCorrect} correct · {att.totalWrong} wrong ·{" "}
                       {att.totalSkipped} skipped
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2.5">
                     <Badge
-                      variant="outline"
-                      className="rounded-sm border-primary/25 bg-accent text-xs font-extrabold text-accent-text tabular-nums"
+                      variant="accent"
+                      className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold tabular-nums sm:text-sm"
                     >
                       {formatCentiMarks(att.finalScoreCenti)} pts
                     </Badge>
                     <ChevronRight
-                      className="size-4 text-muted-foreground"
+                      className="size-5 text-muted-foreground"
                       aria-hidden="true"
                     />
                   </div>
                 </Link>
-              ))
-            )}
-          </CardContent>
-        </Card>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
     </div>
   )

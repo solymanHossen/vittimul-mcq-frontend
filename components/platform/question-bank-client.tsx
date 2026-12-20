@@ -21,11 +21,12 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group"
+  FilterSearchInput,
+  FilterSegmentGroup,
+  FilterToolbar,
+  type ActiveFilterChip,
+  type FilterSegmentOption,
+} from "@/components/ui/filter-toolbar"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
@@ -47,11 +48,10 @@ import {
   Eye,
   EyeOff,
   FileText,
+  FilterX,
   Folder,
   FolderOpen,
   Play,
-  Search,
-  X,
 } from "lucide-react"
 
 interface PaperQuestionItem {
@@ -71,6 +71,8 @@ interface QuestionBankClientProps {
   initialPaperId?: string
 }
 
+type FolderSectionFilter = "ALL" | "FOLDERS" | "PAPERS"
+
 export function QuestionBankClient({
   folderId,
   initialPaperId,
@@ -79,6 +81,7 @@ export function QuestionBankClient({
   const router = useRouter()
   const {
     categories,
+    activeCategory,
     selectedCode: globalCategoryCode,
     setSelectedCode: setGlobalCategoryCode,
   } = useWorkspaceCategory()
@@ -96,6 +99,8 @@ export function QuestionBankClient({
     `${folderId ?? ""}::${selectedCategory}::${debouncedSearch}`
   )
   const [itemFilter, setItemFilter] = useState("")
+  const [sectionFilter, setSectionFilter] =
+    useState<FolderSectionFilter>("ALL")
 
   // Study Reader State (inline study mode with full question list & answer toggle)
   const [selectedPaperId, setSelectedPaperId] = useState<string | null>(
@@ -154,10 +159,9 @@ export function QuestionBankClient({
         paper: QuestionBankPaper
         breadcrumbs?: QuestionBankBreadcrumb[]
         questions: PaperQuestionItem[]
-      }>(
-        `/question-bank?paperId=${encodeURIComponent(selectedPaperId!)}`,
-        { signal }
-      )
+      }>(`/question-bank?paperId=${encodeURIComponent(selectedPaperId!)}`, {
+        signal,
+      })
       return res.data
     },
     enabled: Boolean(selectedPaperId),
@@ -211,6 +215,23 @@ export function QuestionBankClient({
         p.subtitle.toLowerCase().includes(q)
     )
   }, [folderView, itemFilter])
+
+  const categorySegmentOptions: FilterSegmentOption[] = useMemo(
+    () => [
+      {
+        value: "ALL",
+        label: "All",
+      },
+      ...categories.map((cat) => ({
+        value: cat.code,
+        label: cat.name,
+        icon: (
+          <CategoryBrandIcon iconKey={cat.brandIcon} className="size-3.5" />
+        ),
+      })),
+    ],
+    [categories]
+  )
 
   const openPaperStudy = (paper: QuestionBankPaper) => {
     setOptimisticPaper(paper)
@@ -271,23 +292,20 @@ export function QuestionBankClient({
   if (loading) {
     return (
       <div
-        className="flex min-w-0 flex-col gap-3.5"
+        className="flex w-full min-w-0 flex-col gap-5"
         role="status"
         aria-label="Loading question bank"
         aria-busy="true"
       >
-        <div className="flex items-center gap-3">
-          <Skeleton className="size-10 rounded-lg sm:size-11" />
-          <div className="flex flex-col gap-1.5">
-            <Skeleton className="h-6 w-48 rounded-sm" />
-            <Skeleton className="h-4 w-64 rounded-sm" />
-          </div>
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <Skeleton className="h-11 w-80 rounded-lg" />
+          <Skeleton className="h-11 w-full rounded-md xl:max-w-md" />
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton
               key={i}
-              className="h-36 w-full rounded-lg bg-surface-elevated shadow-2xs"
+              className="h-48 w-full rounded-lg bg-surface-elevated shadow-2xs"
             />
           ))}
         </div>
@@ -297,15 +315,17 @@ export function QuestionBankClient({
 
   if (loadError && !folderView && folders.length === 0) {
     return (
-      <div className="flex flex-col gap-3">
+      <div className="flex w-full min-w-0 flex-col gap-4">
         <Alert variant="destructive" role="alert">
-          <AlertDescription className="font-bold">{loadError}</AlertDescription>
+          <AlertDescription className="text-sm font-bold">
+            {loadError}
+          </AlertDescription>
         </Alert>
         <Button
           asChild
           variant="outline"
           size="sm"
-          className="w-fit rounded-md font-bold"
+          className="h-10 w-fit rounded-md px-4 text-sm font-extrabold"
         >
           <Link href="/question-bank">
             <ArrowLeft data-icon="inline-start" aria-hidden="true" />
@@ -316,45 +336,47 @@ export function QuestionBankClient({
     )
   }
 
-  /* Study Mode: Centered Clean Paper Reader */
+  /* Study Mode: Clean Full-Width Paper Reader */
   if (activePaper) {
     const isLaunchingActive = launchingPaperId === activePaper.id
     return (
-      <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3.5 pb-8">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-surface-elevated px-3.5 py-2.5 shadow-2xs sm:px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex w-full min-w-0 flex-col gap-5 pb-8">
+        <header className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:flex-row sm:items-center sm:p-6">
+          <div className="flex min-w-0 items-start gap-3">
             <Button
               type="button"
               variant="outline"
-              size="icon-sm"
-              className="shrink-0 rounded-md"
+              size="icon"
+              className="mt-0.5 shrink-0 rounded-md"
               aria-label="Back to folder"
               onClick={closePaperStudy}
             >
               <ArrowLeft aria-hidden="true" />
             </Button>
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs font-bold text-muted-foreground tabular-nums">
-              {activePaper.unitCode && (
-                <Badge
-                  variant="outline"
-                  className="rounded-sm border-border bg-muted/45 px-2 py-0.5 text-xs font-extrabold text-foreground"
-                >
-                  {activePaper.unitCode}
-                </Badge>
-              )}
-              <span>
-                {activePaper.year} · {activePaper.durationMin} min ·{" "}
-                {paperQuestions.length} Qs
-              </span>
+            <div className="flex min-w-0 flex-col gap-1">
+              <h1 className="font-display text-2xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-3xl">
+                {activePaper.title}
+              </h1>
+              <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-muted-foreground tabular-nums sm:text-base">
+                {activePaper.unitCode && (
+                  <Badge className="rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text sm:text-sm">
+                    {activePaper.unitCode}
+                  </Badge>
+                )}
+                <span>
+                  {activePaper.year} · {activePaper.durationMin} min ·{" "}
+                  {paperQuestions.length} MCQs
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="h-9 rounded-md px-3 text-xs font-extrabold sm:text-sm"
+              className="h-11 rounded-md px-4 text-sm font-extrabold sm:text-base"
               onClick={handleToggleRevealAll}
             >
               {revealAll ? (
@@ -372,7 +394,7 @@ export function QuestionBankClient({
             <Button
               type="button"
               size="sm"
-              className="h-9 rounded-md px-3.5 text-xs font-extrabold sm:text-sm"
+              className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
               disabled={isLaunchingActive}
               onClick={() => void handleStartPaperExam(activePaper)}
             >
@@ -384,53 +406,49 @@ export function QuestionBankClient({
               {isLaunchingActive ? "Starting..." : "Start Exam"}
             </Button>
           </div>
-        </div>
-
-        <h1 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
-          {activePaper.title}
-        </h1>
+        </header>
 
         {loadError && (
           <Alert variant="destructive" role="alert">
-            <AlertDescription className="font-bold">
+            <AlertDescription className="text-sm font-bold">
               {loadError}
             </AlertDescription>
           </Alert>
         )}
 
         {loadingPaper ? (
-          <div className="flex flex-col gap-3" role="status">
+          <div className="flex flex-col gap-4" role="status">
             {Array.from({ length: 4 }).map((_, i) => (
               <Skeleton
                 key={i}
-                className="h-40 w-full rounded-lg bg-surface-elevated shadow-2xs"
+                className="h-48 w-full rounded-lg bg-surface-elevated shadow-2xs"
               />
             ))}
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
             {paperQuestions.map((q, index) => {
               const revealed = revealedIds.includes(q.id)
               return (
                 <article
                   key={q.id}
-                  className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-3.5 shadow-2xs sm:p-4"
+                  className="flex flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-sm border border-primary/20 bg-accent px-2 text-xs font-extrabold text-accent-text tabular-nums">
+                  <div className="flex w-full flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-sm border border-primary/20 bg-accent px-2.5 text-sm font-extrabold text-accent-text tabular-nums">
                         {String(index + 1).padStart(2, "0")}
                       </span>
                       {q.topicName && (
                         <Badge
                           variant="outline"
-                          className="rounded-sm border-border bg-muted/45 px-2 py-0.5 text-xs font-bold text-muted-foreground"
+                          className="rounded-sm border-border bg-muted/45 px-2.5 py-0.5 text-xs font-extrabold text-muted-foreground sm:text-sm"
                         >
                           {q.topicName}
                         </Badge>
                       )}
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <AddToDeckButton questionId={q.id} />
                       <FavoriteQuestionButton
                         saved={isBookmarked(q.id)}
@@ -439,8 +457,8 @@ export function QuestionBankClient({
                       <Button
                         type="button"
                         variant="outline"
-                        size="xs"
-                        className="h-8 rounded-md px-2.5 text-xs font-bold text-foreground"
+                        size="sm"
+                        className="h-9 rounded-md px-3 text-sm font-extrabold text-foreground"
                         onClick={() => toggleReveal(q.id)}
                       >
                         {revealed ? (
@@ -461,26 +479,26 @@ export function QuestionBankClient({
                     </div>
                   </div>
 
-                  <p className="text-base leading-relaxed font-extrabold text-pretty wrap-anywhere text-foreground sm:text-lg">
+                  <p className="font-display text-xl leading-relaxed font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
                     {q.statement}
                   </p>
 
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     {q.options.map((opt) => {
                       const isCorrectShown = revealed && opt.isCorrect
                       return (
                         <div
                           key={opt.optionKey}
                           className={cn(
-                            "flex items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm sm:text-base",
+                            "flex items-center gap-3 rounded-md border px-4 py-3 text-sm sm:text-base",
                             isCorrectShown
-                              ? "border-success/45 bg-success-subtle font-bold text-success"
-                              : "border-border bg-muted/35 font-medium text-foreground"
+                              ? "border-success/45 bg-success-subtle font-extrabold text-success"
+                              : "border-border bg-muted/35 font-semibold text-foreground"
                           )}
                         >
                           <span
                             className={cn(
-                              "flex size-7 shrink-0 items-center justify-center rounded-sm text-xs font-extrabold",
+                              "flex size-8 shrink-0 items-center justify-center rounded-sm text-sm font-extrabold",
                               isCorrectShown
                                 ? "bg-success text-success-subtle"
                                 : "border border-border bg-surface-elevated text-foreground"
@@ -493,7 +511,7 @@ export function QuestionBankClient({
                           </span>
                           {isCorrectShown && (
                             <CheckCircle2
-                              className="size-4 shrink-0 text-success"
+                              className="size-5 shrink-0 text-success"
                               aria-hidden="true"
                             />
                           )}
@@ -503,7 +521,7 @@ export function QuestionBankClient({
                   </div>
 
                   {revealed && q.explanation && (
-                    <div className="rounded-md border border-primary/20 bg-accent/45 p-3.5 text-sm leading-relaxed text-pretty wrap-anywhere text-foreground">
+                    <div className="rounded-md border border-primary/20 bg-accent/45 p-4 text-sm leading-relaxed text-pretty wrap-anywhere text-foreground sm:text-base">
                       <span className="font-extrabold text-accent-text">
                         Explanation:{" "}
                       </span>
@@ -529,11 +547,50 @@ export function QuestionBankClient({
       ? `/question-bank/${parentCrumb.id}`
       : "/question-bank"
 
+    const hasBothSections =
+      folderView.childFolders.length > 0 && folderView.papers.length > 0
+    const showFolders = sectionFilter !== "PAPERS" && filteredChildFolders.length > 0
+    const showPapers = sectionFilter !== "FOLDERS" && filteredPapers.length > 0
+
+    const folderChips: ActiveFilterChip[] = []
+    if (sectionFilter !== "ALL") {
+      folderChips.push({
+        key: "section",
+        label: sectionFilter === "FOLDERS" ? "Folders Only" : "Test Sets Only",
+        onClear: () => setSectionFilter("ALL"),
+      })
+    }
+    if (itemFilter.trim()) {
+      folderChips.push({
+        key: "filter",
+        label: `Search: "${itemFilter.trim()}"`,
+        onClear: () => setItemFilter(""),
+      })
+    }
+
+    const folderSegmentOptions: FilterSegmentOption[] = [
+      {
+        value: "ALL",
+        label: "All",
+        count: folderView.childFolders.length + folderView.papers.length,
+      },
+      {
+        value: "FOLDERS",
+        label: "Folders",
+        count: folderView.childFolders.length,
+      },
+      {
+        value: "PAPERS",
+        label: "Test Sets",
+        count: folderView.papers.length,
+      },
+    ]
+
     return (
-      <div className="flex min-w-0 flex-col gap-3.5">
+      <div className="flex w-full min-w-0 flex-col gap-5">
         {loadError && (
           <Alert variant="destructive" role="alert">
-            <AlertDescription className="font-bold">
+            <AlertDescription className="text-sm font-bold">
               {loadError}
             </AlertDescription>
           </Alert>
@@ -543,7 +600,7 @@ export function QuestionBankClient({
         {folderView.breadcrumbs.length > 0 && (
           <nav
             aria-label="Question bank breadcrumb"
-            className="flex flex-wrap items-center gap-1 text-xs font-bold text-muted-foreground"
+            className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-muted-foreground"
           >
             <Link
               href="/question-bank"
@@ -556,7 +613,7 @@ export function QuestionBankClient({
               return (
                 <Fragment key={crumb.id}>
                   <ChevronRight
-                    className="size-3.5 shrink-0 text-muted-foreground"
+                    className="size-4 shrink-0 text-muted-foreground"
                     aria-hidden="true"
                   />
                   {isLast ? (
@@ -577,13 +634,13 @@ export function QuestionBankClient({
           </nav>
         )}
 
-        {/* Compact Folder Header + Filter Input */}
-        <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div className="flex min-w-0 items-center gap-2.5">
+        {/* Drill-down Folder Header */}
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
             <Button
               asChild
               variant="outline"
-              size="icon-sm"
+              size="icon"
               className="shrink-0 rounded-md"
               aria-label="Go back"
             >
@@ -591,18 +648,18 @@ export function QuestionBankClient({
                 <ArrowLeft aria-hidden="true" />
               </Link>
             </Button>
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text shadow-2xs">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text shadow-2xs">
               <FolderOpen
-                className="size-5"
+                className="size-5.5"
                 strokeWidth={2.2}
                 aria-hidden="true"
               />
             </span>
             <div className="min-w-0">
-              <h1 className="truncate font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
+              <h1 className="truncate font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
                 {folderView.folder.name}
               </h1>
-              <p className="mt-0.5 text-xs font-bold text-muted-foreground tabular-nums">
+              <p className="mt-0.5 text-sm font-semibold text-muted-foreground tabular-nums sm:text-base">
                 {folderView.childFolders.length > 0 &&
                   `${folderView.childFolders.length} folders · `}
                 {folderView.papers.length}{" "}
@@ -610,79 +667,88 @@ export function QuestionBankClient({
               </p>
             </div>
           </div>
-
-          <InputGroup className="h-10 w-full rounded-md border-border bg-surface-elevated shadow-2xs sm:w-72">
-            <InputGroupAddon align="inline-start" className="pl-3">
-              <Search className="text-muted-foreground" aria-hidden="true" />
-            </InputGroupAddon>
-            <InputGroupInput
-              value={itemFilter}
-              onChange={(e) => setItemFilter(e.target.value)}
-              placeholder="Filter sets or folders..."
-              aria-label="Filter items"
-              className="h-full text-sm font-semibold"
-            />
-            {itemFilter && (
-              <InputGroupAddon align="inline-end" className="pr-1">
-                <InputGroupButton
-                  type="button"
-                  size="icon-xs"
-                  variant="ghost"
-                  aria-label="Clear filter"
-                  onClick={() => setItemFilter("")}
-                >
-                  <X aria-hidden="true" />
-                </InputGroupButton>
-              </InputGroupAddon>
-            )}
-          </InputGroup>
         </header>
 
+        {/* Folder Filter Toolbar */}
+        <FilterToolbar
+          aria-label="Filter items in folder"
+          chips={folderChips}
+          onResetAll={() => {
+            setItemFilter("")
+            setSectionFilter("ALL")
+          }}
+        >
+          {hasBothSections ? (
+            <FilterSegmentGroup
+              value={sectionFilter}
+              onValueChange={(value) =>
+                setSectionFilter(value as FolderSectionFilter)
+              }
+              options={folderSegmentOptions}
+              ariaLabel="Filter folder contents"
+            />
+          ) : (
+            <div className="hidden xl:block" />
+          )}
+
+          <div className="flex flex-1 xl:max-w-md xl:justify-end">
+            <FilterSearchInput
+              value={itemFilter}
+              onChange={setItemFilter}
+              placeholder="Filter sets or folders..."
+              ariaLabel="Filter items"
+            />
+          </div>
+        </FilterToolbar>
+
         {/* Nested Sub-Folders Section */}
-        {filteredChildFolders.length > 0 && (
-          <section className="flex flex-col gap-2.5">
-            <h2 className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+        {showFolders && (
+          <section className="flex flex-col gap-3">
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
               Folders
             </h2>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filteredChildFolders.map((child) => (
                 <Link
                   key={child.id}
                   href={`/question-bank/${child.id}`}
-                  className="group flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-3.5 shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-4"
+                  className="group flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/35 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
-                      <FolderOpen
-                        className="size-4.5"
-                        strokeWidth={2.2}
-                        aria-hidden="true"
-                      />
-                    </span>
-                    <Badge
-                      variant="outline"
-                      className="rounded-sm border-border bg-muted/45 px-2 py-0.5 font-mono text-xs font-extrabold text-muted-foreground"
-                    >
-                      {child.shortCode}
-                    </Badge>
-                  </div>
+                  <div className="flex flex-col gap-4">
+                    <div className="flex w-full items-center justify-between gap-3">
+                      <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                        <FolderOpen
+                          className="size-6"
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className="rounded-sm border-border bg-muted/45 px-2.5 py-0.5 font-mono text-xs font-extrabold text-muted-foreground sm:text-sm"
+                      >
+                        {child.shortCode}
+                      </Badge>
+                    </div>
 
-                  <div className="flex flex-col gap-1.5">
-                    <h3 className="font-display text-base leading-snug font-extrabold tracking-tight text-foreground">
+                    <h3 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
                       {child.name}
                     </h3>
-                    <div className="flex items-center justify-between text-xs font-bold text-muted-foreground tabular-nums">
-                      <span>
-                        {child.paperCount}{" "}
-                        {child.paperCount === 1 ? "set" : "sets"}
-                      </span>
-                      <ArrowRight
-                        className="size-4 text-muted-foreground transition-colors duration-150 group-hover:text-accent-text"
-                        strokeWidth={2.2}
-                        aria-hidden="true"
-                      />
-                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 border-t border-border/75 pt-4 text-sm font-semibold text-muted-foreground tabular-nums sm:text-base">
+                    <span>
+                      <strong className="font-extrabold text-foreground">
+                        {child.paperCount}
+                      </strong>{" "}
+                      {child.paperCount === 1 ? "set" : "sets"}
+                    </span>
+                    <ArrowRight
+                      className="size-5 text-muted-foreground transition-colors duration-150 group-hover:text-accent-text"
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    />
                   </div>
                 </Link>
               ))}
@@ -691,147 +757,166 @@ export function QuestionBankClient({
         )}
 
         {/* Practice Exam / Test Sets Grid */}
-        {filteredPapers.length > 0 && (
-          <section className="flex flex-col gap-2.5">
-            <h2 className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+        {showPapers && (
+          <section className="flex flex-col gap-3">
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
               Test Sets
             </h2>
 
-            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 2xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {filteredPapers.map((paper) => {
                 const isLaunching = launchingPaperId === paper.id
                 return (
-                  <div
+                  <article
                     key={paper.id}
-                    className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-3.5 shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 sm:p-4"
+                    className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6"
                   >
-                    <div className="flex flex-col gap-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
-                          <FileText
-                            className="size-4.5"
-                            strokeWidth={2.2}
-                            aria-hidden="true"
-                          />
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-xs font-extrabold text-muted-foreground tabular-nums">
-                          <Clock className="size-3.5" aria-hidden="true" />
-                          {paper.durationMin} min
-                        </span>
+                    <div className="flex flex-col gap-3">
+                      <div className="flex w-full items-center justify-between gap-3">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          {paper.unitCode ? (
+                            <Badge className="rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text sm:text-sm">
+                              {paper.unitCode}
+                            </Badge>
+                          ) : (
+                            <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                              <FileText
+                                className="size-5"
+                                strokeWidth={2.2}
+                                aria-hidden="true"
+                              />
+                            </span>
+                          )}
+                          {paper.year && (
+                            <span className="text-sm font-extrabold text-muted-foreground tabular-nums sm:text-base">
+                              {paper.year}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="flex flex-col gap-0.5">
-                        <h3 className="font-display text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
+                      <div className="flex flex-col gap-1.5">
+                        <h3 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
                           {paper.title}
                         </h3>
                         {paper.subtitle && (
-                          <p className="line-clamp-1 text-xs font-semibold text-muted-foreground">
+                          <p className="line-clamp-1 text-sm font-semibold text-muted-foreground sm:text-base">
                             {paper.subtitle}
                           </p>
                         )}
                       </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
-                        <Badge
-                          variant="outline"
-                          className="rounded-sm border-border bg-muted/45 px-2 py-0.5 text-xs font-extrabold text-foreground"
-                        >
-                          {paper.questionCount} Questions
-                        </Badge>
-                        {paper.year && (
-                          <Badge
-                            variant="outline"
-                            className="rounded-sm border-border bg-background px-2 py-0.5 text-xs font-bold text-muted-foreground"
-                          >
-                            {paper.year}
-                          </Badge>
-                        )}
-                        {paper.unitCode && (
-                          <Badge className="rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text">
-                            {paper.unitCode}
-                          </Badge>
-                        )}
-                      </div>
                     </div>
 
-                    <div className="mt-auto flex items-center gap-2 pt-0.5">
-                      {paper.examId ? (
-                        <Button
-                          asChild
-                          size="sm"
-                          className="h-9 flex-1 rounded-md text-xs font-extrabold sm:text-sm"
-                        >
-                          <Link href={`/exams/${paper.examId}`}>
-                            <Play
-                              data-icon="inline-start"
-                              aria-hidden="true"
-                            />
-                            Start Exam
-                          </Link>
-                        </Button>
-                      ) : (
+                    <div className="mt-auto flex flex-col gap-4">
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/75 pt-4 text-sm tabular-nums sm:text-base">
+                        <div className="flex items-center gap-2 font-semibold text-muted-foreground">
+                          <FileText
+                            className="size-4 shrink-0 text-accent-text"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            <strong className="font-extrabold text-foreground">
+                              {paper.questionCount}
+                            </strong>{" "}
+                            MCQs
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 font-semibold text-muted-foreground">
+                          <Clock
+                            className="size-4 shrink-0 text-accent-text"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            <strong className="font-extrabold text-foreground">
+                              {paper.durationMin}
+                            </strong>{" "}
+                            min
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2.5">
+                        {paper.examId ? (
+                          <Button
+                            asChild
+                            size="sm"
+                            className="h-11 flex-1 rounded-md text-sm font-extrabold sm:text-base"
+                          >
+                            <Link href={`/exams/${paper.examId}`}>
+                              <Play
+                                data-icon="inline-start"
+                                aria-hidden="true"
+                              />
+                              Start Exam
+                            </Link>
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="h-11 flex-1 rounded-md text-sm font-extrabold sm:text-base"
+                            disabled={isLaunching}
+                            onClick={() => void handleStartPaperExam(paper)}
+                          >
+                            {isLaunching ? (
+                              <Spinner data-icon="inline-start" />
+                            ) : (
+                              <Play
+                                data-icon="inline-start"
+                                aria-hidden="true"
+                              />
+                            )}
+                            {isLaunching ? "Preparing..." : "Start Exam"}
+                          </Button>
+                        )}
                         <Button
                           type="button"
+                          variant="outline"
                           size="sm"
-                          className="h-9 flex-1 rounded-md text-xs font-extrabold sm:text-sm"
-                          disabled={isLaunching}
-                          onClick={() => void handleStartPaperExam(paper)}
+                          className="h-11 rounded-md px-4 text-sm font-extrabold sm:text-base"
+                          title="Read questions in study mode"
+                          onClick={() => void openPaperStudy(paper)}
                         >
-                          {isLaunching ? (
-                            <Spinner data-icon="inline-start" />
-                          ) : (
-                            <Play
-                              data-icon="inline-start"
-                              aria-hidden="true"
-                            />
-                          )}
-                          {isLaunching ? "Preparing..." : "Start Exam"}
+                          <BookOpen
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                          Study
                         </Button>
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-9 rounded-md px-3.5 text-xs font-bold sm:text-sm"
-                        title="Read questions in study mode"
-                        onClick={() => void openPaperStudy(paper)}
-                      >
-                        <BookOpen
-                          data-icon="inline-start"
-                          aria-hidden="true"
-                        />
-                        Study
-                      </Button>
+                      </div>
                     </div>
-                  </div>
+                  </article>
                 )
               })}
             </div>
           </section>
         )}
 
-        {filteredChildFolders.length === 0 && filteredPapers.length === 0 && (
+        {!showFolders && !showPapers && (
           <EmptyState
             icon={<FileText aria-hidden="true" />}
             title="No matching items found"
             description="Try another keyword or return to the parent folder."
             action={
-              itemFilter ? (
+              folderChips.length > 0 ? (
                 <Button
                   type="button"
-                  variant="outline"
                   size="sm"
-                  className="rounded-md font-bold"
-                  onClick={() => setItemFilter("")}
+                  className="h-10 rounded-md px-4 text-sm font-extrabold"
+                  onClick={() => {
+                    setItemFilter("")
+                    setSectionFilter("ALL")
+                  }}
                 >
-                  Clear Filter
+                  <FilterX data-icon="inline-start" aria-hidden="true" />
+                  Reset Filters
                 </Button>
               ) : (
                 <Button
                   asChild
                   variant="outline"
                   size="sm"
-                  className="rounded-md font-bold"
+                  className="h-10 rounded-md px-4 text-sm font-extrabold"
                 >
                   <Link href={backHref}>Back</Link>
                 </Button>
@@ -844,146 +929,88 @@ export function QuestionBankClient({
   }
 
   /* Root Vault Grid (/question-bank) */
-  return (
-    <div className="flex min-w-0 flex-col gap-3.5">
-      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text shadow-2xs sm:size-11">
-            <Database
-              className="size-5"
-              strokeWidth={2.2}
-              aria-hidden="true"
-            />
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
-                Question Bank
-              </h1>
-              <Badge className="rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text tabular-nums">
-                {pagination?.total ?? filteredRootFolders.length}
-              </Badge>
-            </div>
-            <p className="mt-0.5 truncate text-xs font-bold text-muted-foreground sm:text-sm">
-              Structured past-year exam sets, study mode solutions, and instant
-              mock launch.
-            </p>
-          </div>
-        </div>
+  const rootChips: ActiveFilterChip[] = []
+  if (activeCategory) {
+    rootChips.push({
+      key: "category",
+      label: `Category: ${activeCategory.name}`,
+      onClear: () => setSelectedCategory("ALL"),
+    })
+  }
+  if (debouncedSearch) {
+    rootChips.push({
+      key: "search",
+      label: `Search: "${debouncedSearch}"`,
+      onClear: () => setSearch(""),
+    })
+  }
 
-        <InputGroup className="h-10 w-full rounded-md border-border bg-surface-elevated shadow-2xs sm:w-80">
-          <InputGroupAddon align="inline-start" className="pl-3">
-            <Search className="text-muted-foreground" aria-hidden="true" />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search question banks..."
-            aria-label="Search question banks"
-            className="h-full text-sm font-semibold"
+  const resetRootFilters = () => {
+    setSearch("")
+    setSelectedCategory("ALL")
+  }
+
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      <h1 className="sr-only">Question Bank</h1>
+
+      <FilterToolbar
+        aria-label="Filter question banks"
+        chips={rootChips}
+        onResetAll={resetRootFilters}
+      >
+        {categories.length > 0 ? (
+          <FilterSegmentGroup
+            value={selectedCategory || "ALL"}
+            onValueChange={setSelectedCategory}
+            options={categorySegmentOptions}
+            ariaLabel="Filter question banks by category"
           />
-          {search && (
-            <InputGroupAddon align="inline-end" className="pr-1">
-              <InputGroupButton
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                aria-label="Clear search"
-                onClick={() => setSearch("")}
-              >
-                <X aria-hidden="true" />
-              </InputGroupButton>
-            </InputGroupAddon>
-          )}
-        </InputGroup>
-      </header>
+        ) : (
+          <div className="hidden xl:block" />
+        )}
+
+        <div className="flex flex-1 xl:max-w-md xl:justify-end">
+          <FilterSearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search question banks in English or বাংলা..."
+            ariaLabel="Search question banks"
+          />
+        </div>
+      </FilterToolbar>
 
       {loadError && (
         <Alert variant="destructive" role="alert">
-          <AlertDescription className="font-bold">{loadError}</AlertDescription>
+          <AlertDescription className="text-sm font-bold">
+            {loadError}
+          </AlertDescription>
         </Alert>
-      )}
-
-      {categories.length > 0 && (
-        <div
-          className="flex flex-wrap items-center gap-1.5"
-          role="group"
-          aria-label="Filter question banks by category"
-        >
-          <button
-            type="button"
-            aria-pressed={selectedCategory === "ALL"}
-            onClick={() => setSelectedCategory("ALL")}
-            className={cn(
-              "inline-flex h-9 items-center rounded-md border px-3 text-xs font-extrabold transition-[background-color,border-color,color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm",
-              selectedCategory === "ALL"
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
-            )}
-          >
-            All
-          </button>
-          {categories.map((cat) => {
-            const isSelected =
-              selectedCategory === cat.id || selectedCategory === cat.code
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => setSelectedCategory(cat.code)}
-                className={cn(
-                  "inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-extrabold transition-[background-color,border-color,color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm",
-                  isSelected
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "flex size-5 shrink-0 items-center justify-center rounded-sm",
-                    isSelected
-                      ? "bg-primary-foreground/15 text-primary-foreground"
-                      : "bg-accent text-accent-text"
-                  )}
-                >
-                  <CategoryBrandIcon
-                    iconKey={cat.brandIcon}
-                    className="size-3.5"
-                  />
-                </span>
-                {cat.name}
-              </button>
-            )
-          })}
-        </div>
       )}
 
       {filteredRootFolders.length === 0 ? (
         <EmptyState
           icon={<Database aria-hidden="true" />}
           title="No question banks found"
-          description="Try another keyword or category."
+          description="Try another keyword or clear your active category filter."
           action={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="rounded-md font-bold"
-              onClick={() => {
-                setSearch("")
-                setSelectedCategory("ALL")
-              }}
-            >
-              Reset
-            </Button>
+            rootChips.length > 0 ? (
+              <Button
+                type="button"
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
+                onClick={resetRootFilters}
+              >
+                <FilterX data-icon="inline-start" aria-hidden="true" />
+                Reset Filters
+              </Button>
+            ) : undefined
           }
         />
       ) : (
         <div
           className={cn(
-            "grid grid-cols-1 gap-3 transition-opacity sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4",
+            "grid grid-cols-1 gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
             fetching && "opacity-60"
           )}
         >
@@ -995,34 +1022,34 @@ export function QuestionBankClient({
               <Link
                 key={folder.id}
                 href={`/question-bank/${folder.id}`}
-                className="group flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-3.5 text-left shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-4"
+                className="group flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/35 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
               >
-                <div className="flex flex-col gap-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                <div className="flex flex-col gap-4">
+                  <div className="flex w-full items-center justify-between gap-3">
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
                       <Folder
-                        className="size-4.5"
-                        strokeWidth={2.2}
+                        className="size-6"
+                        strokeWidth={2}
                         aria-hidden="true"
                       />
                     </span>
                     <Badge
                       variant="outline"
-                      className="rounded-sm border-border bg-muted/45 px-2 py-0.5 font-mono text-xs font-extrabold text-muted-foreground"
+                      className="rounded-sm border-border bg-muted/45 px-2.5 py-0.5 font-mono text-xs font-extrabold text-muted-foreground sm:text-sm"
                     >
                       {folder.shortCode}
                     </Badge>
                   </div>
 
-                  <div className="flex flex-col gap-1.5">
-                    <h2 className="font-display text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
+                  <div className="flex flex-col gap-2">
+                    <h2 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
                       {folder.name}
                     </h2>
                     {folder.categoryName && (
-                      <Badge className="w-fit gap-1.5 rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text">
+                      <Badge className="w-fit gap-1.5 rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text sm:text-sm">
                         <CategoryBrandIcon
                           iconKey={folderCat?.brandIcon}
-                          className="size-3"
+                          className="size-3.5"
                         />
                         {folder.categoryName}
                       </Badge>
@@ -1030,16 +1057,18 @@ export function QuestionBankClient({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-xs font-bold text-muted-foreground tabular-nums">
+                <div className="flex items-center justify-between gap-3 border-t border-border/75 pt-4 text-sm font-semibold text-muted-foreground tabular-nums sm:text-base">
                   <span>
                     {(folder.childFolderCount ?? 0) > 0
                       ? `${folder.childFolderCount} folders · `
                       : ""}
-                    {folder.paperCount}{" "}
+                    <strong className="font-extrabold text-foreground">
+                      {folder.paperCount}
+                    </strong>{" "}
                     {folder.paperCount === 1 ? "set" : "sets"}
                   </span>
                   <ArrowRight
-                    className="size-4 text-muted-foreground transition-colors duration-150 group-hover:text-accent-text"
+                    className="size-5 text-muted-foreground transition-colors duration-150 group-hover:text-accent-text"
                     strokeWidth={2.2}
                     aria-hidden="true"
                   />

@@ -18,11 +18,8 @@ import {
   Lock,
   Play,
   RotateCcw,
-  Search,
-  SlidersHorizontal,
   Trophy,
   Users,
-  X,
 } from "lucide-react"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
@@ -46,16 +43,12 @@ import {
 } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
+  FilterField,
+  FilterPopover,
+  FilterSearchInput,
+  FilterSegmentGroup,
+  FilterToolbar,
+} from "@/components/ui/filter-toolbar"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import {
   Select,
@@ -67,7 +60,6 @@ import {
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 
 interface ArchiveListPayload {
@@ -503,348 +495,207 @@ export function ArchiveExplorerClient({
       <h1 className="sr-only">Exam Archive</h1>
 
       {/* Minimal Unified Filter & Search Toolbar */}
-      <section
+      <FilterToolbar
         aria-label="Filter archived exams"
-        className="flex flex-col gap-3"
+        chips={activeChips}
+        onResetAll={resetAllFilters}
       >
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          {/* Quick Status Segment */}
-          <ToggleGroup
-            type="single"
-            value={statusTabValue}
-            onValueChange={(value) => {
-              if (!value) return
-              if (value === "SAVED") {
-                setBookmarkedOnly(true)
-                setAttemptStatus("ALL")
-              } else {
-                setBookmarkedOnly(false)
-                setAttemptStatus(value as ArchiveAttemptFilter)
-              }
-            }}
-            aria-label="Filter by archive status"
-            className="inline-flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/50 p-1"
-          >
-            <ToggleGroupItem
-              value="ALL"
-              size="sm"
-              className="h-9 gap-1.5 rounded-md px-3.5 text-sm font-extrabold text-muted-foreground hover:text-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
-            >
-              <span>All</span>
-              <span className="text-xs font-bold opacity-75 tabular-nums">
-                {facets.totalArchived}
-              </span>
-            </ToggleGroupItem>
-            <ToggleGroupItem
-              value="UNATTEMPTED"
-              size="sm"
-              className="h-9 rounded-md px-3.5 text-sm font-extrabold text-muted-foreground hover:text-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
-            >
-              Unattempted
-            </ToggleGroupItem>
-            <ToggleGroupItem
-              value="ATTEMPTED"
-              size="sm"
-              className="h-9 gap-1.5 rounded-md px-3.5 text-sm font-extrabold text-muted-foreground hover:text-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
-            >
-              <span>Attempted</span>
-              {facets.attemptedByUser > 0 && (
-                <span className="text-xs font-bold opacity-75 tabular-nums">
-                  {facets.attemptedByUser}
-                </span>
-              )}
-            </ToggleGroupItem>
-            <ToggleGroupItem
-              value="SAVED"
-              size="sm"
-              className="h-9 gap-1.5 rounded-md px-3.5 text-sm font-extrabold text-muted-foreground hover:text-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
-            >
-              <Bookmark className="size-3.5" aria-hidden="true" />
-              <span>Saved</span>
-              {facets.bookmarkedByUser > 0 && (
-                <span className="text-xs font-bold opacity-75 tabular-nums">
-                  {facets.bookmarkedByUser}
-                </span>
-              )}
-            </ToggleGroupItem>
-          </ToggleGroup>
+        <FilterSegmentGroup
+          value={statusTabValue}
+          onValueChange={(value) => {
+            if (value === "SAVED") {
+              setBookmarkedOnly(true)
+              setAttemptStatus("ALL")
+            } else {
+              setBookmarkedOnly(false)
+              setAttemptStatus(value as ArchiveAttemptFilter)
+            }
+          }}
+          ariaLabel="Filter by archive status"
+          options={[
+            { value: "ALL", label: "All", count: facets.totalArchived },
+            { value: "UNATTEMPTED", label: "Unattempted" },
+            {
+              value: "ATTEMPTED",
+              label: "Attempted",
+              count:
+                facets.attemptedByUser > 0 ? facets.attemptedByUser : undefined,
+            },
+            {
+              value: "SAVED",
+              label: "Saved",
+              icon: <Bookmark className="size-3.5" aria-hidden="true" />,
+              count:
+                facets.bookmarkedByUser > 0
+                  ? facets.bookmarkedByUser
+                  : undefined,
+            },
+          ]}
+        />
 
-          {/* Search + Filters Popover + Sort */}
-          <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
-            <InputGroup className="h-11 flex-1 rounded-md border-border bg-surface-elevated shadow-2xs">
-              <InputGroupAddon align="inline-start" className="pl-3.5">
-                <Search className="text-muted-foreground" aria-hidden="true" />
-              </InputGroupAddon>
-              <InputGroupInput
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search archived exams in English or বাংলা..."
-                aria-label="Search archived exams"
-                className="h-full text-sm font-semibold sm:text-base"
-              />
-              {searchInput && (
-                <InputGroupAddon align="inline-end" className="pr-1">
-                  <InputGroupButton
-                    type="button"
-                    size="icon-xs"
-                    variant="ghost"
-                    aria-label="Clear search"
-                    onClick={() => setSearchInput("")}
+        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
+          <FilterSearchInput
+            value={searchInput}
+            onChange={setSearchInput}
+            placeholder="Search archived exams in English or বাংলা..."
+            ariaLabel="Search archived exams"
+          />
+
+          <div className="flex items-center gap-2">
+            <FilterPopover
+              open={filtersOpen}
+              onOpenChange={setFiltersOpen}
+              activeCount={activeFacetCount}
+              title="Filter Archive"
+              onClear={() => {
+                setCategory("ALL")
+                setSubjectId("")
+                setYear("")
+                setExamType("")
+                setDifficulty("")
+              }}
+            >
+              <FilterField label="Category">
+                <Select value={category} onValueChange={setCategory}>
+                  <SelectTrigger
+                    aria-label="Filter by category"
+                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
                   >
-                    <X aria-hidden="true" />
-                  </InputGroupButton>
-                </InputGroupAddon>
-              )}
-            </InputGroup>
+                    <SelectValue placeholder="All Categories" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All Categories</SelectItem>
+                      {facets.categories.map((c) => (
+                        <SelectItem key={c.code} value={c.code}>
+                          {c.name} ({c.count})
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
 
-            <div className="flex items-center gap-2">
-              <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant={activeFacetCount > 0 ? "outline-primary" : "outline"}
-                    size="sm"
-                    className="h-11 gap-2 rounded-md border-border bg-surface-elevated px-3.5 text-sm font-extrabold shadow-2xs"
+              <FilterField label="Subject">
+                <Select
+                  value={subjectId || "ALL"}
+                  onValueChange={(v) => setSubjectId(v === "ALL" ? "" : v)}
+                >
+                  <SelectTrigger
+                    aria-label="Filter by subject"
+                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
                   >
-                    <SlidersHorizontal
-                      data-icon="inline-start"
-                      aria-hidden="true"
-                    />
-                    <span>Filters</span>
-                    {activeFacetCount > 0 && (
-                      <Badge className="rounded-sm bg-primary px-1.5 py-0 text-xs font-extrabold text-primary-foreground tabular-nums">
-                        {activeFacetCount}
-                      </Badge>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="end"
-                  className="w-84 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-4 shadow-lg sm:w-96"
+                    <SelectValue placeholder="All Subjects" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All Subjects</SelectItem>
+                      {facets.subjects.map((s) => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.name} ({s.count})
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <FilterField label="Year">
+                  <Select
+                    value={year || "ALL"}
+                    onValueChange={(v) => setYear(v === "ALL" ? "" : v)}
+                  >
+                    <SelectTrigger
+                      aria-label="Filter by year"
+                      className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                    >
+                      <SelectValue placeholder="All Years" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="ALL">All Years</SelectItem>
+                        {facets.years.map((y) => (
+                          <SelectItem key={y.year} value={String(y.year)}>
+                            {y.year} ({y.count})
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </FilterField>
+
+                <FilterField label="Difficulty">
+                  <Select
+                    value={difficulty || "ALL"}
+                    onValueChange={(v) => setDifficulty(v === "ALL" ? "" : v)}
+                  >
+                    <SelectTrigger
+                      aria-label="Filter by difficulty"
+                      className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                    >
+                      <SelectValue placeholder="All Levels" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="ALL">All Levels</SelectItem>
+                        <SelectItem value="1">Easy</SelectItem>
+                        <SelectItem value="2">Medium</SelectItem>
+                        <SelectItem value="3">Hard</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </FilterField>
+              </div>
+
+              <FilterField label="Exam Type">
+                <Select
+                  value={examType || "ALL"}
+                  onValueChange={(v) => setExamType(v === "ALL" ? "" : v)}
                 >
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className="font-display text-base font-extrabold text-foreground">
-                      Filter Archive
-                    </span>
-                    {activeFacetCount > 0 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        className="h-7 rounded-md px-2 text-xs font-extrabold text-accent-text"
-                        onClick={() => {
-                          setCategory("ALL")
-                          setSubjectId("")
-                          setYear("")
-                          setExamType("")
-                          setDifficulty("")
-                        }}
-                      >
-                        Clear all
-                      </Button>
-                    )}
-                  </div>
-
-                  <div className="flex flex-col gap-3">
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
-                        Category
-                      </span>
-                      <Select value={category} onValueChange={setCategory}>
-                        <SelectTrigger
-                          aria-label="Filter by category"
-                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
-                        >
-                          <SelectValue placeholder="All Categories" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value="ALL">All Categories</SelectItem>
-                            {facets.categories.map((c) => (
-                              <SelectItem key={c.code} value={c.code}>
-                                {c.name} ({c.count})
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
-                        Subject
-                      </span>
-                      <Select
-                        value={subjectId || "ALL"}
-                        onValueChange={(v) =>
-                          setSubjectId(v === "ALL" ? "" : v)
-                        }
-                      >
-                        <SelectTrigger
-                          aria-label="Filter by subject"
-                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
-                        >
-                          <SelectValue placeholder="All Subjects" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value="ALL">All Subjects</SelectItem>
-                            {facets.subjects.map((s) => (
-                              <SelectItem key={s.id} value={s.id}>
-                                {s.name} ({s.count})
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div className="flex flex-col gap-1.5">
-                        <span className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
-                          Year
-                        </span>
-                        <Select
-                          value={year || "ALL"}
-                          onValueChange={(v) => setYear(v === "ALL" ? "" : v)}
-                        >
-                          <SelectTrigger
-                            aria-label="Filter by year"
-                            className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
-                          >
-                            <SelectValue placeholder="All Years" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              <SelectItem value="ALL">All Years</SelectItem>
-                              {facets.years.map((y) => (
-                                <SelectItem key={y.year} value={String(y.year)}>
-                                  {y.year} ({y.count})
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="flex flex-col gap-1.5">
-                        <span className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
-                          Difficulty
-                        </span>
-                        <Select
-                          value={difficulty || "ALL"}
-                          onValueChange={(v) =>
-                            setDifficulty(v === "ALL" ? "" : v)
-                          }
-                        >
-                          <SelectTrigger
-                            aria-label="Filter by difficulty"
-                            className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
-                          >
-                            <SelectValue placeholder="All Levels" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              <SelectItem value="ALL">All Levels</SelectItem>
-                              <SelectItem value="1">Easy</SelectItem>
-                              <SelectItem value="2">Medium</SelectItem>
-                              <SelectItem value="3">Hard</SelectItem>
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
-                        Exam Type
-                      </span>
-                      <Select
-                        value={examType || "ALL"}
-                        onValueChange={(v) => setExamType(v === "ALL" ? "" : v)}
-                      >
-                        <SelectTrigger
-                          aria-label="Filter by exam type"
-                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
-                        >
-                          <SelectValue placeholder="All Exam Types" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value="ALL">All Exam Types</SelectItem>
-                            <SelectItem value="LIVE_MODEL_TEST">
-                              Live Model Test
-                            </SelectItem>
-                            <SelectItem value="PRACTICE">
-                              Practice Test
-                            </SelectItem>
-                            <SelectItem value="MICRO_DRILL">
-                              Micro Drill
-                            </SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                </PopoverContent>
-              </Popover>
-
-              <Select
-                value={sort}
-                onValueChange={(value) => setSort(value as ArchiveSortOption)}
-              >
-                <SelectTrigger
-                  aria-label="Sort archived exams"
-                  className="h-11 w-44 rounded-md border-border bg-surface-elevated px-3.5 text-sm font-extrabold text-foreground shadow-2xs"
-                >
-                  <SelectValue placeholder="Sort by" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {SORT_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
+                  <SelectTrigger
+                    aria-label="Filter by exam type"
+                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                  >
+                    <SelectValue placeholder="All Exam Types" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All Exam Types</SelectItem>
+                      <SelectItem value="LIVE_MODEL_TEST">
+                        Live Model Test
                       </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </div>
+                      <SelectItem value="PRACTICE">Practice Test</SelectItem>
+                      <SelectItem value="MICRO_DRILL">Micro Drill</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+            </FilterPopover>
+
+            <Select
+              value={sort}
+              onValueChange={(value) => setSort(value as ArchiveSortOption)}
+            >
+              <SelectTrigger
+                aria-label="Sort archived exams"
+                className="h-11 w-44 rounded-md border-border bg-surface-elevated px-3.5 text-sm font-extrabold text-foreground shadow-2xs"
+              >
+                <SelectValue placeholder="Sort by" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {SORT_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </div>
         </div>
-
-        {/* Removable Active Filter Chips */}
-        {activeChips.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            {activeChips.map((chip) => (
-              <Badge
-                key={chip.key}
-                className="gap-1.5 rounded-sm border border-primary/20 bg-accent py-1 pr-1.5 pl-2.5 text-xs font-extrabold text-accent-text sm:text-sm"
-              >
-                <span>{chip.label}</span>
-                <button
-                  type="button"
-                  onClick={chip.onClear}
-                  aria-label={`Remove ${chip.label}`}
-                  className="rounded-sm p-0.5 transition-colors hover:bg-background/70"
-                >
-                  <X className="size-3.5" aria-hidden="true" />
-                </button>
-              </Badge>
-            ))}
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="h-8 rounded-md px-2.5 text-xs font-extrabold text-accent-text sm:text-sm"
-              onClick={resetAllFilters}
-            >
-              <FilterX data-icon="inline-start" aria-hidden="true" />
-              Reset all
-            </Button>
-          </div>
-        )}
-      </section>
+      </FilterToolbar>
 
       {/* Archive Results Grid */}
       {archiveQuery.isLoading ? (
