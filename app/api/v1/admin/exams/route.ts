@@ -12,6 +12,7 @@ const createExamSchema = z.object({
   title: z.string().trim().min(3).max(200),
   type: z.enum(["LIVE_MODEL_TEST", "PRACTICE"]).default("LIVE_MODEL_TEST"),
   categoryId: z.string().trim().min(2).max(60),
+  subjectId: z.string().trim().max(60).nullable().optional(),
   durationMin: z.number().int().min(5).max(240).default(30),
   marksPerCorrectCenti: z.number().int().min(25).max(500).default(100),
   negativeMarkCenti: z.number().int().min(0).max(200).default(25),
@@ -34,6 +35,7 @@ const patchExamSchema = z.object({
   reason: z.string().trim().max(300).optional(),
   endsAtIso: z.string().nullable().optional(),
   publishResultsNow: z.boolean().optional(),
+  subjectId: z.string().trim().max(60).nullable().optional(),
   youtubeUrl: z.string().trim().max(300).nullable().optional(),
   videoLessonId: z.string().trim().max(60).nullable().optional(),
   videoTitle: z.string().trim().max(255).nullable().optional(),
@@ -78,6 +80,7 @@ async function handleCreateAdminExam(request: NextRequest) {
     metadata: {
       examId: res.exam.id,
       title: res.exam.title,
+      subjectId: res.exam.subjectId ?? null,
       videoLessonId: res.exam.videoLessonId ?? null,
       requireVideoBeforeExam: Boolean(res.exam.requireVideoBeforeExam),
     },
@@ -95,14 +98,15 @@ async function handlePatchAdminExam(request: NextRequest) {
   const body = await parseValidatedBody(request, patchExamSchema)
   if (!body.ok) return body.response
 
-  const isVideoPatch =
+  const isStudyMaterialPatch =
+    body.data.subjectId !== undefined ||
     body.data.removeVideo !== undefined ||
     body.data.youtubeUrl !== undefined ||
     body.data.videoLessonId !== undefined ||
     body.data.requireVideoBeforeExam !== undefined ||
     body.data.minVideoWatchPercent !== undefined
 
-  if (isVideoPatch && !body.data.status) {
+  if (isStudyMaterialPatch && !body.data.status) {
     const res = await adminDb.exams.updateVideoGate(body.data.id, body.data)
     if (!res.ok) {
       return apiError(res.message, res.status, res.code)
@@ -115,6 +119,7 @@ async function handlePatchAdminExam(request: NextRequest) {
       actorEmail: auth.user.email,
       metadata: {
         examId: body.data.id,
+        subjectId: res.subjectId,
         videoLessonId: res.videoLesson?.id ?? null,
         requireVideoBeforeExam: res.requireVideoBeforeExam,
         minVideoWatchPercent: res.minVideoWatchPercent,
@@ -123,13 +128,15 @@ async function handlePatchAdminExam(request: NextRequest) {
     return apiSuccess(
       {
         updated: true,
+        subjectId: res.subjectId,
+        subjectName: res.subjectName,
         videoLesson: res.videoLesson,
         requireVideoBeforeExam: res.requireVideoBeforeExam,
         minVideoWatchPercent: res.minVideoWatchPercent,
       },
-      res.videoLesson
-        ? "YouTube lesson linked to exam."
-        : "YouTube lesson removed from exam."
+      res.videoLesson || res.subjectId
+        ? "Study material linked to exam."
+        : "Study material removed from exam."
     )
   }
 

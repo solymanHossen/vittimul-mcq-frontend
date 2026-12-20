@@ -43,6 +43,8 @@ import type {
   QuestionBankPaper,
   QuestionOption,
   RisingStar,
+  StudyMaterialExamOption,
+  StudyMaterialVideoItem,
   StudyReel,
   Subject,
   Topic,
@@ -402,143 +404,410 @@ async function buildBreadcrumbsFromPathPrisma(
     }))
 }
 
+function buildStudyMaterialsGraph(params: {
+  allSubjects: Subject[]
+  allTopics: Topic[]
+  allVideos: VideoLesson[]
+  activeExams: StudyMaterialExamOption[]
+  prerequisites: TopicPrerequisite[]
+  confusionGroups: ConfusionGroup[]
+  questions: Question[]
+  progressMap: Record<string, UserQuestionProgress>
+  options?: {
+    q?: string
+    examId?: string
+    subjectId?: string
+    skip?: number
+    take?: number
+  }
+}): {
+  subjects: Subject[]
+  allSubjects: Subject[]
+  topics: Topic[]
+  prerequisites: TopicPrerequisite[]
+  videos: VideoLesson[]
+  videoItems: StudyMaterialVideoItem[]
+  linkedExams: StudyMaterialExamOption[]
+  confusionGroups: ConfusionGroup[]
+  topicMastery: TopicMastery[]
+  totalSubjects: number
+} {
+  const {
+    allSubjects,
+    allTopics,
+    allVideos,
+    activeExams,
+    prerequisites,
+    confusionGroups,
+    questions,
+    progressMap,
+    options,
+  } = params
+
+  const trimmedQ = options?.q?.trim().slice(0, 80) || ""
+  const lowerQ = trimmedQ.toLowerCase()
+  const examIdFilter = options?.examId?.trim() || ""
+  const subjectIdFilter = options?.subjectId?.trim() || ""
+  const hasPagination =
+    typeof options?.skip === "number" ||
+    typeof options?.take === "number" ||
+    Boolean(trimmedQ) ||
+    Boolean(examIdFilter) ||
+    Boolean(subjectIdFilter)
+
+  const subjectById = new Map(allSubjects.map((s) => [s.id, s]))
+  const topicById = new Map(allTopics.map((t) => [t.id, t]))
+
+  const directExamsByVideoId = new Map<string, StudyMaterialExamOption[]>()
+  const examsBySubjectId = new Map<string, StudyMaterialExamOption[]>()
+  for (const ex of activeExams) {
+    if (ex.videoLessonId) {
+      const list = directExamsByVideoId.get(ex.videoLessonId) ?? []
+      list.push(ex)
+      directExamsByVideoId.set(ex.videoLessonId, list)
+    }
+    if (ex.subjectId) {
+      const list = examsBySubjectId.get(ex.subjectId) ?? []
+      list.push(ex)
+      examsBySubjectId.set(ex.subjectId, list)
+    }
+  }
+
+  const allVideoItems: StudyMaterialVideoItem[] = allVideos.map((v) => {
+    const topic = v.topicId ? (topicById.get(v.topicId) ?? null) : null
+    const directExams = directExamsByVideoId.get(v.id) ?? []
+    const fallbackSubjectId =
+      topic?.subjectId ??
+      directExams.find((ex) => Boolean(ex.subjectId))?.subjectId ??
+      null
+    const subject = fallbackSubjectId
+      ? (subjectById.get(fallbackSubjectId) ?? null)
+      : null
+    const subjectExams = fallbackSubjectId
+      ? (examsBySubjectId.get(fallbackSubjectId) ?? [])
+      : []
+
+    const linkedMap = new Map<
+      string,
+      {
+        id: string
+        title: string
+        requireVideoBeforeExam: boolean
+        minVideoWatchPercent: number
+      }
+    >()
+    for (const ex of directExams) {
+      linkedMap.set(ex.id, {
+        id: ex.id,
+        title: ex.title,
+        requireVideoBeforeExam: ex.requireVideoBeforeExam,
+        minVideoWatchPercent: ex.minVideoWatchPercent,
+      })
+    }
+    for (const ex of subjectExams) {
+      if (!linkedMap.has(ex.id)) {
+        linkedMap.set(ex.id, {
+          id: ex.id,
+          title: ex.title,
+          requireVideoBeforeExam: false,
+          minVideoWatchPercent: ex.minVideoWatchPercent,
+        })
+      }
+    }
+
+    return {
+      ...v,
+      subjectId: subject?.id ?? fallbackSubjectId,
+      subjectName: subject?.name ?? null,
+      topicName: topic?.name ?? null,
+      linkedExams: Array.from(linkedMap.values()),
+    }
+  })
+
+  const linkedExams = activeExams.filter(
+    (ex) =>
+      Boolean(ex.subjectId || ex.videoLessonId) ||
+      (examIdFilter && ex.id === examIdFilter)
+  )
+
+  let filteredSubjects = allSubjects
+  let filteredVideoItems = allVideoItems
+
+  if (examIdFilter) {
+    const selectedExam =
+      activeExams.find((ex) => ex.id === examIdFilter) ?? null
+    if (!selectedExam) {
+      filteredSubjects = []
+      filteredVideoItems = []
+    } else {
+      const allowedSubjectIds = new Set<string>()
+      const allowedVideoIds = new Set<string>()
+      if (selectedExam.subjectId) {
+        allowedSubjectIds.add(selectedExam.subjectId)
+      }
+      if (selectedExam.videoLessonId) {
+        allowedVideoIds.add(selectedExam.videoLessonId)
+        const directVid = allVideos.find(
+          (v) => v.id === selectedExam.videoLessonId
+        )
+        if (directVid?.topicId) {
+          const directTopic = topicById.get(directVid.topicId)
+          if (directTopic) allowedSubjectIds.add(directTopic.subjectId)
+        }
+      }
+      for (const item of allVideoItems) {
+        if (
+          selectedExam.subjectId &&
+          item.subjectId === selectedExam.subjectId
+        ) {
+          allowedVideoIds.add(item.id)
+        }
+      }
+      filteredSubjects = allSubjects.filter((s) => allowedSubjectIds.has(s.id))
+      filteredVideoItems = allVideoItems
+        .filter((item) => allowedVideoIds.has(item.id))
+        .sort((a, b) => {
+          const aPrimary = a.id === selectedExam.videoLessonId ? 0 : 1
+          const bPrimary = b.id === selectedExam.videoLessonId ? 0 : 1
+          return aPrimary - bPrimary
+        })
+    }
+  }
+
+  if (subjectIdFilter) {
+    filteredSubjects = filteredSubjects.filter((s) => s.id === subjectIdFilter)
+    filteredVideoItems = filteredVideoItems.filter(
+      (item) => item.subjectId === subjectIdFilter
+    )
+  }
+
+  if (lowerQ) {
+    filteredVideoItems = filteredVideoItems.filter((item) => {
+      if (item.title.toLowerCase().includes(lowerQ)) return true
+      if ((item.topicName ?? "").toLowerCase().includes(lowerQ)) return true
+      if ((item.subjectName ?? "").toLowerCase().includes(lowerQ)) return true
+      return item.linkedExams.some((ex) =>
+        ex.title.toLowerCase().includes(lowerQ)
+      )
+    })
+    const videoSubjectIdSet = new Set(
+      filteredVideoItems
+        .map((item) => item.subjectId)
+        .filter((id): id is string => Boolean(id))
+    )
+    filteredSubjects = filteredSubjects.filter((subject) => {
+      if (subject.name.toLowerCase().includes(lowerQ)) return true
+      if (videoSubjectIdSet.has(subject.id)) return true
+      return allTopics.some(
+        (t) =>
+          t.subjectId === subject.id &&
+          (t.name.toLowerCase().includes(lowerQ) ||
+            t.description.toLowerCase().includes(lowerQ))
+      )
+    })
+  }
+
+  const totalSubjects = filteredSubjects.length
+  const subjects = hasPagination
+    ? filteredSubjects.slice(
+        options?.skip ?? 0,
+        (options?.skip ?? 0) + (options?.take ?? filteredSubjects.length)
+      )
+    : filteredSubjects
+  const subjectIdSet = new Set(subjects.map((s) => s.id))
+  const topics = allTopics.filter((t) => subjectIdSet.has(t.subjectId))
+  const topicIdSet = new Set(topics.map((t) => t.id))
+
+  const topicVideos = allVideos.filter((v) => v.topicId && topicIdSet.has(v.topicId))
+  const topicVideoIdSet = new Set(topicVideos.map((v) => v.id))
+  const videos: VideoLesson[] = [
+    ...topicVideos,
+    ...filteredVideoItems
+      .filter((item) => !topicVideoIdSet.has(item.id))
+      .map((item) => ({
+        id: item.id,
+        youtubeVideoId: item.youtubeVideoId,
+        title: item.title,
+        durationSec: item.durationSec,
+        topicId: item.topicId,
+      })),
+  ]
+
+  const topicMastery = computeTopicMastery({
+    subjects,
+    topics,
+    questions,
+    progressMap,
+  })
+
+  return {
+    subjects,
+    allSubjects,
+    topics,
+    prerequisites,
+    videos,
+    videoItems: filteredVideoItems,
+    linkedExams,
+    confusionGroups,
+    topicMastery,
+    totalSubjects,
+  }
+}
+
 export const hubDb = {
   curriculum: {
     async getGraph(
       userId?: string,
-      options?: { q?: string; skip?: number; take?: number }
+      options?: {
+        q?: string
+        examId?: string
+        subjectId?: string
+        skip?: number
+        take?: number
+      }
     ): Promise<{
       subjects: Subject[]
+      allSubjects: Subject[]
       topics: Topic[]
       prerequisites: TopicPrerequisite[]
       videos: VideoLesson[]
+      videoItems: StudyMaterialVideoItem[]
+      linkedExams: StudyMaterialExamOption[]
       videoProgress: Record<string, UserVideoProgressSummary>
       confusionGroups: ConfusionGroup[]
       topicMastery: TopicMastery[]
       totalSubjects: number
     }> {
-      const trimmedQ = options?.q?.trim().slice(0, 80) || ""
-      const hasPagination =
-        typeof options?.skip === "number" ||
-        typeof options?.take === "number" ||
-        Boolean(trimmedQ)
-
       if (isMemoryTestMode()) {
         const state = getPlatformState()
         const progressMap = userId ? getUserProgressMap(userId) : {}
-        const lower = trimmedQ.toLowerCase()
-        const filteredSubjects = lower
-          ? state.subjects.filter((subject) => {
-              if (subject.name.toLowerCase().includes(lower)) return true
-              return state.topics.some(
-                (t) =>
-                  t.subjectId === subject.id &&
-                  (t.name.toLowerCase().includes(lower) ||
-                    t.description.toLowerCase().includes(lower))
-              )
-            })
-          : state.subjects
-        const totalSubjects = filteredSubjects.length
-        const subjects = hasPagination
-          ? filteredSubjects.slice(
-              options?.skip ?? 0,
-              (options?.skip ?? 0) + (options?.take ?? filteredSubjects.length)
-            )
-          : filteredSubjects
-        const subjectIdSet = new Set(subjects.map((s) => s.id))
-        const topics = state.topics.filter((t) => subjectIdSet.has(t.subjectId))
-        const topicIdSet = new Set(topics.map((t) => t.id))
-        const topicMastery = computeTopicMastery({
-          subjects,
-          topics,
+        const subjectMap = new Map(state.subjects.map((s) => [s.id, s.name]))
+        const activeExams: StudyMaterialExamOption[] = state.exams
+          .filter(
+            (e) =>
+              (e.status === "PUBLISHED" ||
+                e.status === "LIVE" ||
+                e.status === "SCHEDULED") &&
+              (e.visibility === "PUBLIC" ||
+                (Boolean(options?.examId) &&
+                  e.id === options?.examId &&
+                  (!userId || e.ownerId === userId)))
+          )
+          .map((e) => ({
+            id: e.id,
+            title: e.title,
+            type: e.type,
+            categoryName: e.categoryName ?? e.targetTrack,
+            subjectId: e.subjectId ?? null,
+            subjectName: e.subjectId
+              ? (e.subjectName ?? subjectMap.get(e.subjectId) ?? null)
+              : null,
+            videoLessonId: e.videoLessonId ?? null,
+            requireVideoBeforeExam: Boolean(e.requireVideoBeforeExam),
+            minVideoWatchPercent: e.minVideoWatchPercent ?? 80,
+            startsAtMs: e.startsAtMs ?? null,
+            endsAtMs: e.endsAtMs ?? null,
+          }))
+
+        const built = buildStudyMaterialsGraph({
+          allSubjects: state.subjects,
+          allTopics: state.topics,
+          allVideos: state.videos,
+          activeExams,
+          prerequisites: state.prerequisites,
+          confusionGroups: state.confusionGroups,
           questions: state.questions,
           progressMap,
+          options,
         })
-        const filteredVideos = state.videos.filter(
-          (v) => v.topicId && topicIdSet.has(v.topicId)
+
+        const allVideoIds = Array.from(
+          new Set([
+            ...built.videos.map((v) => v.id),
+            ...built.videoItems.map((v) => v.id),
+          ])
         )
         const videoProgress = userId
-          ? await getVideoProgressMapForUser(
-              userId,
-              filteredVideos.map((v) => v.id)
-            )
+          ? await getVideoProgressMapForUser(userId, allVideoIds)
           : {}
+
         return {
-          subjects,
-          topics,
-          prerequisites: state.prerequisites,
-          videos: filteredVideos,
+          ...built,
           videoProgress,
-          confusionGroups: state.confusionGroups,
-          topicMastery,
-          totalSubjects,
         }
       }
 
-      const subjectWhere = {
-        deletedAt: null,
-        ...(trimmedQ
-          ? {
-              OR: [
-                { name: { contains: trimmedQ } },
-                {
-                  topics: {
-                    some: {
-                      deletedAt: null,
-                      OR: [
-                        { name: { contains: trimmedQ } },
-                        { description: { contains: trimmedQ } },
-                      ],
-                    },
-                  },
-                },
-              ],
-            }
-          : {}),
-      }
+      const [
+        allSubjectRows,
+        allTopicRows,
+        allVideoRows,
+        activeExamRows,
+        progressRows,
+        prereqRows,
+        cgRows,
+      ] = await Promise.all([
+        prisma.subject.findMany({
+          where: { deletedAt: null },
+          orderBy: { order: "asc" },
+          take: 100,
+        }),
+        prisma.topic.findMany({
+          where: { deletedAt: null },
+          orderBy: { order: "asc" },
+          take: 500,
+        }),
+        prisma.videoLesson.findMany({
+          orderBy: { id: "asc" },
+          take: 300,
+        }),
+        prisma.exam.findMany({
+          where: {
+            deletedAt: null,
+            status: { in: ["PUBLISHED", "LIVE", "SCHEDULED"] },
+            questionBankPapers: { none: {} },
+            OR: [
+              { visibility: "PUBLIC" },
+              ...(options?.examId && userId
+                ? [{ id: options.examId, createdById: userId }]
+                : []),
+            ],
+          },
+          select: {
+            id: true,
+            title: true,
+            type: true,
+            targetTrack: true,
+            subjectId: true,
+            videoLessonId: true,
+            requireVideoBeforeExam: true,
+            minVideoWatchPercent: true,
+            startsAt: true,
+            endsAt: true,
+            categoryRef: { select: { name: true } },
+            subjectRef: { select: { id: true, name: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 100,
+        }),
+        userId
+          ? prisma.userQuestionProgress.findMany({
+              where: { userId },
+              take: 500,
+            })
+          : Promise.resolve([]),
+        prisma.topicPrerequisite.findMany({ take: 500 }),
+        prisma.confusionGroup.findMany({
+          include: { questions: { select: { id: true } } },
+          take: 24,
+        }),
+      ])
 
-      const [subjectRows, totalSubjects, progressRows, prereqRows, cgRows] =
-        await Promise.all([
-          prisma.subject.findMany({
-            where: subjectWhere,
-            orderBy: { order: "asc" },
-            ...(typeof options?.skip === "number"
-              ? { skip: options.skip }
-              : {}),
-            take: typeof options?.take === "number" ? options.take : 100,
-          }),
-          prisma.subject.count({ where: subjectWhere }),
-          userId
-            ? prisma.userQuestionProgress.findMany({
-                where: { userId },
-                take: 500,
-              })
-            : Promise.resolve([]),
-          prisma.topicPrerequisite.findMany({ take: 500 }),
-          prisma.confusionGroup.findMany({
-            include: { questions: { select: { id: true } } },
-            take: 24,
-          }),
-        ])
-
-      const pagedSubjectIds = subjectRows.map((s) => s.id)
       const progressQuestionIds = Array.from(
         new Set(progressRows.map((p) => p.questionId))
       )
-
-      const [topicRows, questionMetaRows] = await Promise.all([
-        pagedSubjectIds.length > 0
-          ? prisma.topic.findMany({
-              where: {
-                deletedAt: null,
-                subjectId: { in: pagedSubjectIds },
-              },
-              orderBy: { order: "asc" },
-              take: 300,
-            })
-          : Promise.resolve([]),
+      const questionMetaRows =
         progressQuestionIds.length > 0
-          ? prisma.question.findMany({
+          ? await prisma.question.findMany({
               where: {
                 id: { in: progressQuestionIds },
                 status: "PUBLISHED",
@@ -546,27 +815,16 @@ export const hubDb = {
               },
               select: { id: true, topicId: true, status: true },
             })
-          : Promise.resolve([]),
-      ])
-
-      const pagedTopicIds = topicRows.map((t) => t.id)
-      const videoRows =
-        pagedTopicIds.length > 0
-          ? await prisma.videoLesson.findMany({
-              where: { topicId: { in: pagedTopicIds } },
-              take: 200,
-            })
           : []
 
       const questions = questionMetaRows as unknown as Question[]
-
-      const subjects: Subject[] = subjectRows.map((s) => ({
+      const allSubjects: Subject[] = allSubjectRows.map((s) => ({
         id: s.id,
         name: s.name,
         slug: s.slug,
         order: s.order,
       }))
-      const topics: Topic[] = topicRows.map((t) => ({
+      const allTopics: Topic[] = allTopicRows.map((t) => ({
         id: t.id,
         subjectId: t.subjectId,
         parentId: t.parentId,
@@ -579,15 +837,28 @@ export const hubDb = {
         topicId: p.topicId,
         prerequisiteId: p.prerequisiteId,
       }))
-      const videos: VideoLesson[] = videoRows
-        .filter((v) => Boolean(v.topicId))
-        .map((v) => ({
-          id: v.id,
-          youtubeVideoId: v.youtubeVideoId,
-          title: v.title,
-          durationSec: v.durationSec,
-          topicId: v.topicId!,
-        }))
+      const allVideos: VideoLesson[] = allVideoRows.map((v) => ({
+        id: v.id,
+        youtubeVideoId: v.youtubeVideoId,
+        title: v.title,
+        durationSec: v.durationSec,
+        topicId: v.topicId,
+      }))
+      const activeExams: StudyMaterialExamOption[] = activeExamRows.map(
+        (e) => ({
+          id: e.id,
+          title: e.title,
+          type: e.type,
+          categoryName: e.categoryRef?.name ?? e.targetTrack,
+          subjectId: e.subjectId ?? null,
+          subjectName: e.subjectRef?.name ?? null,
+          videoLessonId: e.videoLessonId ?? null,
+          requireVideoBeforeExam: e.requireVideoBeforeExam,
+          minVideoWatchPercent: e.minVideoWatchPercent,
+          startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
+          endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
+        })
+      )
       const confusionGroups: ConfusionGroup[] = cgRows.map((cg) => ({
         id: cg.id,
         title: cg.title,
@@ -613,29 +884,31 @@ export const hubDb = {
         }
       }
 
-      const topicMastery = computeTopicMastery({
-        subjects,
-        topics,
+      const built = buildStudyMaterialsGraph({
+        allSubjects,
+        allTopics,
+        allVideos,
+        activeExams,
+        prerequisites,
+        confusionGroups,
         questions,
         progressMap,
+        options,
       })
 
+      const allVideoIds = Array.from(
+        new Set([
+          ...built.videos.map((v) => v.id),
+          ...built.videoItems.map((v) => v.id),
+        ])
+      )
       const videoProgress = userId
-        ? await getVideoProgressMapForUser(
-            userId,
-            videos.map((v) => v.id)
-          )
+        ? await getVideoProgressMapForUser(userId, allVideoIds)
         : {}
 
       return {
-        subjects,
-        topics,
-        prerequisites,
-        videos,
+        ...built,
         videoProgress,
-        confusionGroups,
-        topicMastery,
-        totalSubjects,
       }
     },
   },
@@ -659,6 +932,10 @@ export const hubDb = {
 
       if (isMemoryTestMode()) {
         const state = getPlatformState()
+        const subjectMap = new Map(state.subjects.map((s) => [s.id, s.name]))
+        const topicSubjectMap = new Map(
+          state.topics.map((t) => [t.id, t.subjectId])
+        )
         let exams = state.exams.filter(
           (e) =>
             e.status === "PUBLISHED" &&
@@ -683,7 +960,36 @@ export const hubDb = {
               (e.categoryName ?? "").toLowerCase().includes(needle)
           )
         }
-        return exams.slice(0, takeLimit)
+        const sliced = exams.slice(0, takeLimit)
+        const videoIds = sliced
+          .map((e) => e.videoLessonId)
+          .filter((id): id is string => Boolean(id))
+        const progressMap =
+          userId && videoIds.length > 0
+            ? await getVideoProgressMapForUser(userId, videoIds)
+            : {}
+        return sliced.map((e) => {
+          const vidSet = new Set<string>()
+          if (e.videoLessonId) vidSet.add(e.videoLessonId)
+          if (e.subjectId) {
+            for (const v of state.videos) {
+              if (v.topicId && topicSubjectMap.get(v.topicId) === e.subjectId) {
+                vidSet.add(v.id)
+              }
+            }
+          }
+          return {
+            ...e,
+            subjectId: e.subjectId ?? null,
+            subjectName: e.subjectId
+              ? (e.subjectName ?? subjectMap.get(e.subjectId) ?? null)
+              : null,
+            videoWatchedPercent: e.videoLessonId
+              ? (progressMap[e.videoLessonId]?.watchPercent ?? 0)
+              : null,
+            studyMaterialVideoCount: vidSet.size,
+          }
+        })
       }
 
       const VALID_TRACKS = new Set<Exam["targetTrack"]>([
@@ -753,6 +1059,7 @@ export const hubDb = {
           },
           include: {
             categoryRef: { select: { id: true, code: true, name: true } },
+            subjectRef: { select: { id: true, name: true } },
             videoLesson: {
               select: {
                 id: true,
@@ -771,40 +1078,94 @@ export const hubDb = {
           take: takeLimit,
         })
 
-        return rows.map((e) => ({
-          id: e.id,
-          title: e.title,
-          slug: e.slug,
-          type: e.type,
-          targetTrack: e.targetTrack,
-          categoryId: e.categoryId,
-          categoryCode: e.categoryRef?.code ?? e.targetTrack,
-          categoryName: e.categoryRef?.name ?? e.targetTrack,
-          visibility: e.visibility,
-          ownerId: e.createdById,
-          status: e.status,
-          latestVersion: e.latestVersion,
-          durationMin: e.durationMin,
-          marksPerCorrectCenti: e.marksPerCorrectCenti,
-          negativeMarkCenti: e.negativeMarkCenti,
-          shuffleQuestions: e.shuffleQuestions,
-          shuffleOptions: e.shuffleOptions,
-          startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
-          endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
-          videoLessonId: e.videoLessonId ?? null,
-          videoLesson: e.videoLesson
-            ? {
-                id: e.videoLesson.id,
-                youtubeVideoId: e.videoLesson.youtubeVideoId,
-                title: e.videoLesson.title,
-                durationSec: e.videoLesson.durationSec,
-                topicId: e.videoLesson.topicId,
-              }
-            : null,
-          requireVideoBeforeExam: e.requireVideoBeforeExam,
-          minVideoWatchPercent: e.minVideoWatchPercent,
-          questionIds: e.draftQuestions.map((dq) => dq.questionId),
-        }))
+        const subjectIds = Array.from(
+          new Set(
+            rows
+              .map((e) => e.subjectId)
+              .filter((id): id is string => Boolean(id))
+          )
+        )
+        const directVideoIds = Array.from(
+          new Set(
+            rows
+              .map((e) => e.videoLessonId)
+              .filter((id): id is string => Boolean(id))
+          )
+        )
+
+        const [subjectVideos, videoProgressMap] = await Promise.all([
+          subjectIds.length > 0
+            ? prisma.videoLesson.findMany({
+                where: {
+                  topic: { subjectId: { in: subjectIds }, deletedAt: null },
+                },
+                select: { id: true, topic: { select: { subjectId: true } } },
+              })
+            : Promise.resolve([]),
+          userId && directVideoIds.length > 0
+            ? getVideoProgressMapForUser(userId, directVideoIds)
+            : Promise.resolve({} as Record<string, UserVideoProgressSummary>),
+        ])
+
+        const videoIdsBySubject = new Map<string, string[]>()
+        for (const sv of subjectVideos) {
+          const sId = sv.topic?.subjectId
+          if (!sId) continue
+          const list = videoIdsBySubject.get(sId) ?? []
+          list.push(sv.id)
+          videoIdsBySubject.set(sId, list)
+        }
+
+        return rows.map((e) => {
+          const vidSet = new Set<string>()
+          if (e.videoLessonId) vidSet.add(e.videoLessonId)
+          if (e.subjectId) {
+            for (const vidId of videoIdsBySubject.get(e.subjectId) ?? []) {
+              vidSet.add(vidId)
+            }
+          }
+          return {
+            id: e.id,
+            title: e.title,
+            slug: e.slug,
+            type: e.type,
+            targetTrack: e.targetTrack,
+            categoryId: e.categoryId,
+            categoryCode: e.categoryRef?.code ?? e.targetTrack,
+            categoryName: e.categoryRef?.name ?? e.targetTrack,
+            subjectId: e.subjectId ?? null,
+            subjectName: e.subjectRef?.name ?? null,
+            visibility: e.visibility,
+            ownerId: e.createdById,
+            status: e.status,
+            latestVersion: e.latestVersion,
+            durationMin: e.durationMin,
+            marksPerCorrectCenti: e.marksPerCorrectCenti,
+            negativeMarkCenti: e.negativeMarkCenti,
+            shuffleQuestions: e.shuffleQuestions,
+            shuffleOptions: e.shuffleOptions,
+            startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
+            endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
+            videoLessonId: e.videoLessonId ?? null,
+            videoLesson: e.videoLesson
+              ? {
+                  id: e.videoLesson.id,
+                  youtubeVideoId: e.videoLesson.youtubeVideoId,
+                  title: e.videoLesson.title,
+                  durationSec: e.videoLesson.durationSec,
+                  topicId: e.videoLesson.topicId,
+                }
+              : null,
+            videoWatchedPercent:
+              userId && e.videoLessonId
+                ? (videoProgressMap[e.videoLessonId]?.watchPercent ?? 0)
+                : null,
+            studyMaterialVideoCount: vidSet.size,
+            requireVideoBeforeExam: e.requireVideoBeforeExam,
+            minVideoWatchPercent: e.minVideoWatchPercent,
+            questionIds: e.draftQuestions.map((dq) => dq.questionId),
+          }
+        })
       }
 
       if (!searchTerm && !userId) {
@@ -977,6 +1338,7 @@ export const hubDb = {
           where: activeWhere,
           include: {
             categoryRef: { select: { id: true, code: true, name: true } },
+            subjectRef: { select: { id: true, name: true } },
             videoLesson: {
               select: {
                 id: true,
@@ -1007,41 +1369,93 @@ export const hubDb = {
             ? upcomingCount
             : allCount
 
+      const subjectIds = Array.from(
+        new Set(
+          rows.map((e) => e.subjectId).filter((id): id is string => Boolean(id))
+        )
+      )
+      const directVideoIds = Array.from(
+        new Set(
+          rows
+            .map((e) => e.videoLessonId)
+            .filter((id): id is string => Boolean(id))
+        )
+      )
+
+      const [subjectVideos, videoProgressMap] = await Promise.all([
+        subjectIds.length > 0
+          ? prisma.videoLesson.findMany({
+              where: {
+                topic: { subjectId: { in: subjectIds }, deletedAt: null },
+              },
+              select: { id: true, topic: { select: { subjectId: true } } },
+            })
+          : Promise.resolve([]),
+        userId && directVideoIds.length > 0
+          ? getVideoProgressMapForUser(userId, directVideoIds)
+          : Promise.resolve({} as Record<string, UserVideoProgressSummary>),
+      ])
+
+      const videoIdsBySubject = new Map<string, string[]>()
+      for (const sv of subjectVideos) {
+        const sId = sv.topic?.subjectId
+        if (!sId) continue
+        const list = videoIdsBySubject.get(sId) ?? []
+        list.push(sv.id)
+        videoIdsBySubject.set(sId, list)
+      }
+
       return {
-        exams: rows.map((e) => ({
-          id: e.id,
-          title: e.title,
-          slug: e.slug,
-          type: e.type,
-          targetTrack: e.targetTrack,
-          categoryId: e.categoryId,
-          categoryCode: e.categoryRef?.code ?? e.targetTrack,
-          categoryName: e.categoryRef?.name ?? e.targetTrack,
-          visibility: e.visibility,
-          ownerId: e.createdById,
-          status: e.status,
-          latestVersion: e.latestVersion,
-          durationMin: e.durationMin,
-          marksPerCorrectCenti: e.marksPerCorrectCenti,
-          negativeMarkCenti: e.negativeMarkCenti,
-          shuffleQuestions: e.shuffleQuestions,
-          shuffleOptions: e.shuffleOptions,
-          startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
-          endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
-          videoLessonId: e.videoLessonId ?? null,
-          videoLesson: e.videoLesson
-            ? {
-                id: e.videoLesson.id,
-                youtubeVideoId: e.videoLesson.youtubeVideoId,
-                title: e.videoLesson.title,
-                durationSec: e.videoLesson.durationSec,
-                topicId: e.videoLesson.topicId,
-              }
-            : null,
-          requireVideoBeforeExam: e.requireVideoBeforeExam,
-          minVideoWatchPercent: e.minVideoWatchPercent,
-          questionIds: e.draftQuestions.map((dq) => dq.questionId),
-        })),
+        exams: rows.map((e) => {
+          const vidSet = new Set<string>()
+          if (e.videoLessonId) vidSet.add(e.videoLessonId)
+          if (e.subjectId) {
+            for (const vidId of videoIdsBySubject.get(e.subjectId) ?? []) {
+              vidSet.add(vidId)
+            }
+          }
+          return {
+            id: e.id,
+            title: e.title,
+            slug: e.slug,
+            type: e.type,
+            targetTrack: e.targetTrack,
+            categoryId: e.categoryId,
+            categoryCode: e.categoryRef?.code ?? e.targetTrack,
+            categoryName: e.categoryRef?.name ?? e.targetTrack,
+            subjectId: e.subjectId ?? null,
+            subjectName: e.subjectRef?.name ?? null,
+            visibility: e.visibility,
+            ownerId: e.createdById,
+            status: e.status,
+            latestVersion: e.latestVersion,
+            durationMin: e.durationMin,
+            marksPerCorrectCenti: e.marksPerCorrectCenti,
+            negativeMarkCenti: e.negativeMarkCenti,
+            shuffleQuestions: e.shuffleQuestions,
+            shuffleOptions: e.shuffleOptions,
+            startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
+            endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
+            videoLessonId: e.videoLessonId ?? null,
+            videoLesson: e.videoLesson
+              ? {
+                  id: e.videoLesson.id,
+                  youtubeVideoId: e.videoLesson.youtubeVideoId,
+                  title: e.videoLesson.title,
+                  durationSec: e.videoLesson.durationSec,
+                  topicId: e.videoLesson.topicId,
+                }
+              : null,
+            videoWatchedPercent:
+              userId && e.videoLessonId
+                ? (videoProgressMap[e.videoLessonId]?.watchPercent ?? 0)
+                : null,
+            studyMaterialVideoCount: vidSet.size,
+            requireVideoBeforeExam: e.requireVideoBeforeExam,
+            minVideoWatchPercent: e.minVideoWatchPercent,
+            questionIds: e.draftQuestions.map((dq) => dq.questionId),
+          }
+        }),
         total,
         page,
         pageSize,

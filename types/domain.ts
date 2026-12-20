@@ -65,6 +65,32 @@ export interface VideoLesson {
   topicId: string | null
 }
 
+export interface StudyMaterialExamOption {
+  id: string
+  title: string
+  type: ExamType
+  categoryName: string
+  subjectId: string | null
+  subjectName: string | null
+  videoLessonId: string | null
+  requireVideoBeforeExam: boolean
+  minVideoWatchPercent: number
+  startsAtMs: number | null
+  endsAtMs: number | null
+}
+
+export interface StudyMaterialVideoItem extends VideoLesson {
+  subjectId: string | null
+  subjectName: string | null
+  topicName: string | null
+  linkedExams: Array<{
+    id: string
+    title: string
+    requireVideoBeforeExam: boolean
+    minVideoWatchPercent: number
+  }>
+}
+
 export interface UserVideoProgressSummary {
   videoLessonId: string
   watchedSec: number
@@ -199,6 +225,8 @@ export interface Exam {
   endsAtMs?: number | null
   videoLessonId?: string | null
   videoLesson?: VideoLesson | null
+  videoWatchedPercent?: number | null
+  studyMaterialVideoCount?: number
   requireVideoBeforeExam?: boolean
   minVideoWatchPercent?: number
   questionIds: string[]

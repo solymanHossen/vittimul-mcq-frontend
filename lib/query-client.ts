@@ -82,8 +82,13 @@ export const queryKeys = {
   },
   curriculum: {
     all: ["curriculum"] as const,
-    list: (params: { q?: string; page?: number; pageSize?: number }) =>
-      ["curriculum", "list", params] as const,
+    list: (params: {
+      q?: string
+      examId?: string
+      subjectId?: string
+      page?: number
+      pageSize?: number
+    }) => ["curriculum", "list", params] as const,
   },
   questionBank: {
     all: ["question-bank"] as const,

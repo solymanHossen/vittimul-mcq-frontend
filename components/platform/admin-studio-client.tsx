@@ -535,6 +535,7 @@ export function AdminStudioClient({
     "LIVE_MODEL_TEST"
   )
   const [examCategoryId, setExamCategoryId] = useState("")
+  const [examSubjectId, setExamSubjectId] = useState("NONE")
   const [examDuration, setExamDuration] = useState("30")
   const [examNegCenti, setExamNegCenti] = useState("25")
   const [examStartsAt, setExamStartsAt] = useState("")
@@ -546,8 +547,9 @@ export function AdminStudioClient({
   const [examRequireVideo, setExamRequireVideo] = useState(true)
   const [examMinWatchPct, setExamMinWatchPct] = useState("80")
 
-  // Configure YouTube Video Gate for an existing exam
+  // Configure Study Material & YouTube Video for an existing exam
   const [videoGateExam, setVideoGateExam] = useState<AdminExamRow | null>(null)
+  const [gateSubjectId, setGateSubjectId] = useState("NONE")
   const [gateYoutubeUrl, setGateYoutubeUrl] = useState("")
   const [gateVideoLessonId, setGateVideoLessonId] = useState("NONE")
   const [gateVideoTitle, setGateVideoTitle] = useState("")
@@ -1071,6 +1073,7 @@ export function AdminStudioClient({
         title: examTitle.trim(),
         type: examType,
         categoryId: examCategoryId,
+        subjectId: examSubjectId !== "NONE" ? examSubjectId : null,
         durationMin: Number(examDuration) || 30,
         marksPerCorrectCenti: 100,
         negativeMarkCenti: Number(examNegCenti) || 25,
@@ -1093,6 +1096,7 @@ export function AdminStudioClient({
             : {}),
       })
       setExamTitle("")
+      setExamSubjectId("NONE")
       setExamStartsAt("")
       setExamEndsAt("")
       setExamSelectedQIds([])
@@ -1107,6 +1111,7 @@ export function AdminStudioClient({
 
   const openVideoGateDialog = (exam: AdminExamRow) => {
     setVideoGateExam(exam)
+    setGateSubjectId(exam.subjectId ?? "NONE")
     setGateYoutubeUrl(
       exam.videoLesson
         ? getYouTubeWatchUrl(exam.videoLesson.youtubeVideoId)
@@ -1125,32 +1130,33 @@ export function AdminStudioClient({
       setError("Please enter a valid YouTube video URL or 11-character video ID.")
       return
     }
-    if (!removeVideo && !trimmedUrl && gateVideoLessonId === "NONE") {
-      setError("Paste a YouTube video URL or choose a lesson from Curriculum.")
-      return
-    }
+    const nextSubjectId = gateSubjectId !== "NONE" ? gateSubjectId : null
+    const hasVideoSelection = Boolean(trimmedUrl || gateVideoLessonId !== "NONE")
     await runAction(
       async () => {
         await api.patch("/admin/exams", {
           id: videoGateExam.id,
+          subjectId: nextSubjectId,
           ...(removeVideo
             ? { removeVideo: true }
-            : {
-                youtubeUrl: trimmedUrl || undefined,
-                videoLessonId:
-                  !trimmedUrl && gateVideoLessonId !== "NONE"
-                    ? gateVideoLessonId
-                    : undefined,
-                videoTitle: gateVideoTitle.trim() || undefined,
-                requireVideoBeforeExam: gateRequireVideo,
-                minVideoWatchPercent: Number(gateMinWatchPct) || 80,
-              }),
+            : hasVideoSelection
+              ? {
+                  youtubeUrl: trimmedUrl || undefined,
+                  videoLessonId:
+                    !trimmedUrl && gateVideoLessonId !== "NONE"
+                      ? gateVideoLessonId
+                      : undefined,
+                  videoTitle: gateVideoTitle.trim() || undefined,
+                  requireVideoBeforeExam: gateRequireVideo,
+                  minVideoWatchPercent: Number(gateMinWatchPct) || 80,
+                }
+              : {}),
         })
         setVideoGateExam(null)
       },
       removeVideo
         ? "YouTube lesson removed from exam."
-        : "Pre-exam YouTube video gate saved."
+        : "Exam study material & video settings saved."
     )
   }
 
@@ -3383,6 +3389,18 @@ export function AdminStudioClient({
                               Answers Sealed
                             </Badge>
                           )}
+                          {ex.subjectName && (
+                            <Badge
+                              variant="outline"
+                              className="gap-1.5 rounded-sm px-2 py-0.5 text-xs font-extrabold text-foreground"
+                            >
+                              <BookOpen
+                                className="size-3.5 text-accent-text"
+                                aria-hidden="true"
+                              />
+                              {ex.subjectName}
+                            </Badge>
+                          )}
                           {ex.videoLesson && (
                             <Badge
                               variant={
@@ -3458,16 +3476,18 @@ export function AdminStudioClient({
                             type="button"
                             size="sm"
                             variant={
-                              ex.videoLesson ? "outline-primary" : "outline"
+                              ex.videoLesson || ex.subjectId
+                                ? "outline-primary"
+                                : "outline"
                             }
                             className="h-10 rounded-md px-3.5 text-sm font-extrabold"
                             onClick={() => openVideoGateDialog(ex)}
                           >
-                            <Video
+                            <BookOpen
                               data-icon="inline-start"
                               aria-hidden="true"
                             />
-                            {ex.videoLesson ? "Video Gate" : "Add Video"}
+                            Study Material
                           </Button>
                           <Button
                             asChild
@@ -4804,16 +4824,16 @@ export function AdminStudioClient({
                   />
                 </Field>
               </div>
-              {/* Pre-Exam YouTube Video Lesson Gate (Optional) */}
+              {/* Study Material & Pre-Exam YouTube Video Lesson (Optional) */}
               <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <PlayCircle
+                    <BookOpen
                       className="size-4 text-accent-text"
                       aria-hidden="true"
                     />
                     <span className="text-sm font-extrabold text-foreground">
-                      Pre-Exam YouTube Video Lesson (Optional)
+                      Study Material &amp; Pre-Exam Video (Optional)
                     </span>
                   </div>
                   {extractYouTubeVideoId(examYoutubeUrl) && (
@@ -4825,6 +4845,33 @@ export function AdminStudioClient({
                     </Badge>
                   )}
                 </div>
+
+                <Field>
+                  <FieldLabel htmlFor="ex-subject-pick">
+                    Link Study Material Subject (shows Study Material link on Exam card)
+                  </FieldLabel>
+                  <Select
+                    value={examSubjectId}
+                    onValueChange={setExamSubjectId}
+                  >
+                    <SelectTrigger
+                      id="ex-subject-pick"
+                      className={MODAL_SELECT_CLASS}
+                    >
+                      <SelectValue placeholder="No linked subject" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="NONE">No linked subject</SelectItem>
+                        {subjects.map((s) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field>
@@ -4953,7 +5000,7 @@ export function AdminStudioClient({
         </DialogContent>
       </Dialog>
 
-      {/* 8. Configure Pre-Exam YouTube Video Gate for an Existing Exam */}
+      {/* 8. Configure Study Material & Pre-Exam YouTube Video for an Existing Exam */}
       <Dialog
         open={videoGateExam !== null}
         onOpenChange={(open) => {
@@ -4963,17 +5010,40 @@ export function AdminStudioClient({
         <DialogContent className="rounded-lg sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
-              Pre-Exam YouTube Video Gate
+              Exam Study Material &amp; Video
             </DialogTitle>
             <DialogDescription className="text-sm font-semibold sm:text-base">
-              {videoGateExam?.title} — Students watch and listen to this YouTube
-              class before taking the MCQ exam.
+              {videoGateExam?.title} — Link a study material subject and/or
+              YouTube video class directly to this exam card.
             </DialogDescription>
           </DialogHeader>
           <FieldGroup className="gap-3.5">
             <Field>
+              <FieldLabel htmlFor="gate-subject-pick">
+                Study Material Subject (Optional)
+              </FieldLabel>
+              <Select value={gateSubjectId} onValueChange={setGateSubjectId}>
+                <SelectTrigger
+                  id="gate-subject-pick"
+                  className={MODAL_SELECT_CLASS}
+                >
+                  <SelectValue placeholder="Choose study material subject" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="NONE">No linked subject</SelectItem>
+                    {subjects.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
               <FieldLabel htmlFor="gate-yt-url">
-                YouTube Video URL or ID
+                YouTube Video URL or ID (Optional)
               </FieldLabel>
               <Input
                 id="gate-yt-url"
@@ -5122,7 +5192,7 @@ export function AdminStudioClient({
                 disabled={busy}
                 onClick={() => void saveExamVideoGate(false)}
               >
-                Save Video Gate
+                Save Study Material
               </Button>
             </div>
           </DialogFooter>

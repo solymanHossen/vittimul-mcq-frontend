@@ -1573,8 +1573,13 @@ export const adminDb = {
     > {
       if (isMemoryTestMode()) {
         const state = getPlatformState()
+        const subjectMap = new Map(state.subjects.map((s) => [s.id, s.name]))
         return state.exams.map((e) => ({
           ...e,
+          subjectId: e.subjectId ?? null,
+          subjectName: e.subjectId
+            ? (e.subjectName ?? subjectMap.get(e.subjectId) ?? null)
+            : null,
           attemptCount: state.attempts.filter((a) => a.examId === e.id).length,
           isArchivePaper: false,
         }))
@@ -1584,6 +1589,7 @@ export const adminDb = {
         where: { deletedAt: null },
         include: {
           categoryRef: { select: { id: true, code: true, name: true } },
+          subjectRef: { select: { id: true, name: true } },
           videoLesson: {
             select: {
               id: true,
@@ -1611,6 +1617,8 @@ export const adminDb = {
         categoryId: e.categoryId,
         categoryCode: e.categoryRef?.code ?? e.targetTrack,
         categoryName: e.categoryRef?.name ?? e.targetTrack,
+        subjectId: e.subjectId ?? null,
+        subjectName: e.subjectRef?.name ?? null,
         visibility: e.visibility,
         ownerId: e.createdById,
         status: e.status,
@@ -1646,6 +1654,7 @@ export const adminDb = {
         title: string
         type: "LIVE_MODEL_TEST" | "PRACTICE"
         categoryId: string
+        subjectId?: string | null
         durationMin: number
         marksPerCorrectCenti: number
         negativeMarkCenti: number
@@ -1700,15 +1709,29 @@ export const adminDb = {
         Math.min(100, Math.round(input.minVideoWatchPercent ?? 80))
       )
 
+      const trimmedSubjectId = input.subjectId?.trim() || null
+
       if (isMemoryTestMode()) {
         const hub = getHubState()
+        const state = getPlatformState()
         const cat = hub.categories.find(
           (c) => c.id === input.categoryId || c.code === input.categoryId
         )
+        const subject = trimmedSubjectId
+          ? state.subjects.find((s) => s.id === trimmedSubjectId) ?? null
+          : null
+        if (trimmedSubjectId && !subject) {
+          return {
+            ok: false,
+            status: 404,
+            code: "SUBJECT_NOT_FOUND",
+            message: "Selected study material subject not found.",
+          }
+        }
         const qIds =
           input.questionIds.length > 0
             ? input.questionIds
-            : getPlatformState().questions.slice(0, 6).map((q) => q.id)
+            : state.questions.slice(0, 6).map((q) => q.id)
         const exam: Exam = {
           id: `exam_${randomUUID().slice(0, 10)}`,
           title: input.title.trim(),
@@ -1718,6 +1741,8 @@ export const adminDb = {
           categoryId: cat?.id ?? null,
           categoryCode: cat?.code ?? "GENERAL",
           categoryName: cat?.name ?? "General",
+          subjectId: subject?.id ?? null,
+          subjectName: subject?.name ?? null,
           visibility: "PUBLIC",
           ownerId: actorId,
           status: "PUBLISHED",
@@ -1751,6 +1776,21 @@ export const adminDb = {
           status: 404,
           code: "CATEGORY_NOT_FOUND",
           message: "Category not found.",
+        }
+      }
+
+      const subject = trimmedSubjectId
+        ? await prisma.subject.findFirst({
+            where: { id: trimmedSubjectId, deletedAt: null },
+            select: { id: true, name: true },
+          })
+        : null
+      if (trimmedSubjectId && !subject) {
+        return {
+          ok: false,
+          status: 404,
+          code: "SUBJECT_NOT_FOUND",
+          message: "Selected study material subject not found.",
         }
       }
 
@@ -1790,6 +1830,7 @@ export const adminDb = {
           visibility: "PUBLIC",
           targetTrack: mapCategoryCodeToTrack(category.code),
           categoryId: category.id,
+          subjectId: subject?.id ?? null,
           status: "PUBLISHED",
           latestVersion: 1,
           durationMin: input.durationMin,
@@ -1873,6 +1914,8 @@ export const adminDb = {
           categoryId: created.categoryId,
           categoryCode: category.code,
           categoryName: category.name,
+          subjectId: subject?.id ?? null,
+          subjectName: subject?.name ?? null,
           visibility: created.visibility,
           ownerId: created.createdById,
           status: created.status,
@@ -1971,6 +2014,7 @@ export const adminDb = {
     async updateVideoGate(
       examId: string,
       input: {
+        subjectId?: string | null
         youtubeUrl?: string | null
         videoLessonId?: string | null
         videoTitle?: string | null
@@ -1982,6 +2026,8 @@ export const adminDb = {
     ): Promise<
       | {
           ok: true
+          subjectId: string | null
+          subjectName: string | null
           videoLesson: VideoLesson | null
           requireVideoBeforeExam: boolean
           minVideoWatchPercent: number
@@ -2000,13 +2046,12 @@ export const adminDb = {
         attachedVideo = resolved.videoLesson
       }
 
-      const minVideoWatchPercent = Math.max(
-        0,
-        Math.min(100, Math.round(input.minVideoWatchPercent ?? 80))
-      )
+      const hasSubjectChange = input.subjectId !== undefined
+      const trimmedSubjectId = input.subjectId?.trim() || null
 
       if (isMemoryTestMode()) {
-        const exam = getPlatformState().exams.find((e) => e.id === examId)
+        const state = getPlatformState()
+        const exam = state.exams.find((e) => e.id === examId)
         if (!exam) {
           return {
             ok: false,
@@ -2015,6 +2060,28 @@ export const adminDb = {
             message: "Exam not found.",
           }
         }
+        if (hasSubjectChange) {
+          if (trimmedSubjectId) {
+            const subject = state.subjects.find((s) => s.id === trimmedSubjectId)
+            if (!subject) {
+              return {
+                ok: false,
+                status: 404,
+                code: "SUBJECT_NOT_FOUND",
+                message: "Selected study material subject not found.",
+              }
+            }
+            exam.subjectId = subject.id
+            exam.subjectName = subject.name
+          } else {
+            exam.subjectId = null
+            exam.subjectName = null
+          }
+        }
+        const minVideoWatchPercent =
+          input.minVideoWatchPercent !== undefined
+            ? Math.max(0, Math.min(100, Math.round(input.minVideoWatchPercent)))
+            : (exam.minVideoWatchPercent ?? 80)
         exam.videoLessonId = input.removeVideo
           ? null
           : (attachedVideo?.id ?? exam.videoLessonId ?? null)
@@ -2023,10 +2090,15 @@ export const adminDb = {
           : (attachedVideo ?? exam.videoLesson ?? null)
         exam.requireVideoBeforeExam = input.removeVideo
           ? false
-          : Boolean(exam.videoLessonId && (input.requireVideoBeforeExam ?? true))
+          : Boolean(
+              exam.videoLessonId &&
+                (input.requireVideoBeforeExam ?? exam.requireVideoBeforeExam ?? true)
+            )
         exam.minVideoWatchPercent = minVideoWatchPercent
         return {
           ok: true,
+          subjectId: exam.subjectId ?? null,
+          subjectName: exam.subjectName ?? null,
           videoLesson: exam.videoLesson ?? null,
           requireVideoBeforeExam: exam.requireVideoBeforeExam,
           minVideoWatchPercent: exam.minVideoWatchPercent,
@@ -2036,6 +2108,7 @@ export const adminDb = {
       const existing = await prisma.exam.findFirst({
         where: { id: examId, deletedAt: null },
         include: {
+          subjectRef: { select: { id: true, name: true } },
           videoLesson: {
             select: {
               id: true,
@@ -2056,16 +2129,48 @@ export const adminDb = {
         }
       }
 
+      let nextSubjectId = existing.subjectId ?? null
+      let nextSubjectName = existing.subjectRef?.name ?? null
+      if (hasSubjectChange) {
+        if (trimmedSubjectId) {
+          const subject = await prisma.subject.findFirst({
+            where: { id: trimmedSubjectId, deletedAt: null },
+            select: { id: true, name: true },
+          })
+          if (!subject) {
+            return {
+              ok: false,
+              status: 404,
+              code: "SUBJECT_NOT_FOUND",
+              message: "Selected study material subject not found.",
+            }
+          }
+          nextSubjectId = subject.id
+          nextSubjectName = subject.name
+        } else {
+          nextSubjectId = null
+          nextSubjectName = null
+        }
+      }
+
+      const minVideoWatchPercent =
+        input.minVideoWatchPercent !== undefined
+          ? Math.max(0, Math.min(100, Math.round(input.minVideoWatchPercent)))
+          : existing.minVideoWatchPercent
       const nextVideoId = input.removeVideo
         ? null
         : (attachedVideo?.id ?? existing.videoLessonId ?? null)
       const nextRequire = input.removeVideo
         ? false
-        : Boolean(nextVideoId && (input.requireVideoBeforeExam ?? existing.requireVideoBeforeExam))
+        : Boolean(
+            nextVideoId &&
+              (input.requireVideoBeforeExam ?? existing.requireVideoBeforeExam)
+          )
 
       await prisma.exam.update({
         where: { id: examId },
         data: {
+          subjectId: nextSubjectId,
           videoLessonId: nextVideoId,
           requireVideoBeforeExam: nextRequire,
           minVideoWatchPercent,
@@ -2088,6 +2193,8 @@ export const adminDb = {
 
       return {
         ok: true,
+        subjectId: nextSubjectId,
+        subjectName: nextSubjectName,
         videoLesson: finalVideo,
         requireVideoBeforeExam: nextRequire,
         minVideoWatchPercent,

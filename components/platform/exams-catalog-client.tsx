@@ -40,7 +40,9 @@ import {
 import {
   ArrowRight,
   BellRing,
+  BookOpen,
   Calendar,
+  CheckCircle2,
   Clock,
   FileText,
   FilterX,
@@ -314,6 +316,14 @@ export function ExamsCatalogClient({
               examCat?.name ?? exam.categoryName ?? exam.targetTrack
             const questionTotal =
               exam.questionCount ?? exam.questionIds.length
+            const requiredWatch = exam.minVideoWatchPercent ?? 80
+            const watchedPct = exam.videoWatchedPercent ?? 0
+            const isVideoWatched =
+              Boolean(exam.videoLesson) && watchedPct >= requiredWatch
+            const hasStudyMaterial = Boolean(
+              exam.subjectId || exam.videoLesson
+            )
+            const materialVideoCount = exam.studyMaterialVideoCount ?? 0
 
             return (
               <article
@@ -331,24 +341,38 @@ export function ExamsCatalogClient({
                         />
                         {categoryLabel}
                       </Badge>
-                      {exam.videoLesson && (
-                        <Badge
-                          className={cn(
-                            "gap-1.5 rounded-sm border px-2.5 py-0.5 text-xs font-extrabold sm:text-sm",
-                            exam.requireVideoBeforeExam
-                              ? "border-warning/30 bg-warning-subtle text-warning"
-                              : "border-primary/25 bg-accent text-accent-text"
-                          )}
-                        >
-                          <PlayCircle
-                            className="size-3.5"
-                            aria-hidden="true"
-                          />
-                          {exam.requireVideoBeforeExam
-                            ? "Watch First"
-                            : "Video Lesson"}
-                        </Badge>
-                      )}
+                      {exam.videoLesson &&
+                        (isVideoWatched ? (
+                          <Badge
+                            variant="success"
+                            className="gap-1.5 rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                          >
+                            <CheckCircle2
+                              className="size-3.5"
+                              aria-hidden="true"
+                            />
+                            Watched
+                          </Badge>
+                        ) : (
+                          <Badge
+                            className={cn(
+                              "gap-1.5 rounded-sm border px-2.5 py-0.5 text-xs font-extrabold sm:text-sm",
+                              exam.requireVideoBeforeExam
+                                ? "border-warning/30 bg-warning-subtle text-warning"
+                                : "border-primary/25 bg-accent text-accent-text"
+                            )}
+                          >
+                            <PlayCircle
+                              className="size-3.5"
+                              aria-hidden="true"
+                            />
+                            {watchedPct > 0
+                              ? `${watchedPct}% Watched`
+                              : exam.requireVideoBeforeExam
+                                ? "Watch First"
+                                : "Video Lesson"}
+                          </Badge>
+                        ))}
                     </div>
 
                     <Badge
@@ -380,6 +404,15 @@ export function ExamsCatalogClient({
                     <h2 className="line-clamp-2 font-display text-base leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg">
                       {exam.title}
                     </h2>
+                    {exam.subjectName && (
+                      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:text-sm">
+                        <BookOpen
+                          className="size-3.5 shrink-0 text-accent-text"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{exam.subjectName}</span>
+                      </p>
+                    )}
                     {isUpcoming && exam.startsAtMs && (
                       <p className="inline-flex items-center gap-1.5 text-sm font-medium text-warning tabular-nums">
                         <Calendar
@@ -448,49 +481,74 @@ export function ExamsCatalogClient({
                     </div>
                   </div>
 
-                  {isUpcoming ? (
-                    <Button
-                      type="button"
-                      variant={reminded ? "outline-primary" : "outline"}
-                      size="sm"
-                      className={cn(
-                        "h-11 w-full rounded-md text-sm font-extrabold sm:text-base",
-                        reminded &&
-                          "border-primary/40 bg-accent text-accent-text hover:text-accent-text"
-                      )}
-                      onClick={() => toggleReminder(exam.id)}
-                      aria-pressed={reminded}
-                    >
-                      {reminded ? (
-                        <BellRing
-                          data-icon="inline-start"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Calendar
-                          data-icon="inline-start"
-                          aria-hidden="true"
-                        />
-                      )}
-                      {reminded ? "Reminder Set" : "Remind Me"}
-                    </Button>
-                  ) : (
-                    <Button
-                      asChild
-                      size="sm"
-                      className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
-                    >
-                      <Link href={`/exams/${exam.id}`}>
-                        {exam.videoLesson && exam.requireVideoBeforeExam
-                          ? "Watch & Start Exam"
-                          : "Start Exam"}
-                        <ArrowRight
-                          data-icon="inline-end"
-                          aria-hidden="true"
-                        />
-                      </Link>
-                    </Button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {hasStudyMaterial && (
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="h-10 rounded-md px-3.5 text-sm font-bold"
+                      >
+                        <Link href={`/study-materials?examId=${exam.id}`}>
+                          <BookOpen
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                          Study Material
+                          {materialVideoCount > 0 && (
+                            <span className="ml-0.5 text-xs font-extrabold text-accent-text tabular-nums">
+                              ({materialVideoCount})
+                            </span>
+                          )}
+                        </Link>
+                      </Button>
+                    )}
+                    {isUpcoming ? (
+                      <Button
+                        type="button"
+                        variant={reminded ? "outline-primary" : "outline"}
+                        size="sm"
+                        className={cn(
+                          "h-10 flex-1 rounded-md text-sm font-extrabold",
+                          reminded &&
+                            "border-primary/40 bg-accent text-accent-text hover:text-accent-text"
+                        )}
+                        onClick={() => toggleReminder(exam.id)}
+                        aria-pressed={reminded}
+                      >
+                        {reminded ? (
+                          <BellRing
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Calendar
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {reminded ? "Reminder Set" : "Remind Me"}
+                      </Button>
+                    ) : (
+                      <Button
+                        asChild
+                        size="sm"
+                        className="h-10 flex-1 rounded-md text-sm font-extrabold"
+                      >
+                        <Link href={`/exams/${exam.id}`}>
+                          {exam.videoLesson &&
+                          exam.requireVideoBeforeExam &&
+                          !isVideoWatched
+                            ? "Watch & Start"
+                            : "Start Exam"}
+                          <ArrowRight
+                            data-icon="inline-end"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </article>
             )

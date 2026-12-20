@@ -9,10 +9,14 @@ import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination"
 async function handleGetCurriculum(request: NextRequest) {
   const auth = await authenticateRequest(request)
   const q = (request.nextUrl.searchParams.get("q") ?? "").trim()
+  const examId = (request.nextUrl.searchParams.get("examId") ?? "").trim()
+  const subjectId = (request.nextUrl.searchParams.get("subjectId") ?? "").trim()
   const hasPageParams =
     request.nextUrl.searchParams.has("page") ||
     request.nextUrl.searchParams.has("pageSize") ||
-    Boolean(q)
+    Boolean(q) ||
+    Boolean(examId) ||
+    Boolean(subjectId)
 
   if (!hasPageParams) {
     const graph = await hubDb.curriculum.getGraph(auth?.user.id)
@@ -37,6 +41,8 @@ async function handleGetCurriculum(request: NextRequest) {
 
   const graph = await hubDb.curriculum.getGraph(auth?.user.id, {
     q: q || undefined,
+    examId: examId || undefined,
+    subjectId: subjectId || undefined,
     skip,
     take: pageSize,
   })
