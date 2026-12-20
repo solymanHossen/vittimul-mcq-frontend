@@ -20,6 +20,7 @@ import type {
   DailyOutputPoint,
   Exam,
   LeaderboardEntry,
+  Topic,
   TopicMastery,
 } from "@/types/domain"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -34,12 +35,36 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty"
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { Progress } from "@/components/ui/progress"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
@@ -52,15 +77,18 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import {
+  Archive,
   ArrowRight,
   Award,
   BarChart2,
   BookOpen,
   CalendarCheck,
   Check,
+  ChevronDown,
   ChevronRight,
   Clock,
   GraduationCap,
+  HelpCircle,
   History,
   Layers,
   ListChecks,
@@ -68,6 +96,7 @@ import {
   RefreshCw,
   Swords,
   Target,
+  Timer,
   Trophy,
   Zap,
 } from "lucide-react"
@@ -106,11 +135,13 @@ interface WorkspaceSummaryData {
 
 const EMPTY_ATTEMPTS: AttemptSummary[] = []
 const EMPTY_MASTERY: TopicMastery[] = []
+const EMPTY_TOPICS: Topic[] = []
 const EMPTY_SUMMARY: WorkspaceSummaryData = {}
 
 const DAILY_GOAL_STORAGE_KEY = "vittimul_daily_question_goal"
 const DAILY_GOAL_EVENT = "vittimul-daily-goal-change"
 const SPRINT_PRESETS = [5, 10, 25] as const
+const QUICK_TEST_COUNTS = [5, 10, 15, 25] as const
 const DEFAULT_DAILY_GOAL = 25
 
 function readStoredDailyGoal(): number {
@@ -200,7 +231,12 @@ function getRankVisual(index: number) {
 
 export function DashboardHubClient() {
   const router = useRouter()
-  const { selectedCode: selectedTrack, activeCategory } = useWorkspaceCategory()
+  const {
+    categories,
+    selectedCode: selectedTrack,
+    activeCategory,
+    setSelectedCode,
+  } = useWorkspaceCategory()
 
   const dailyGoal = useSyncExternalStore(
     subscribeDailyGoal,
@@ -218,6 +254,14 @@ export function DashboardHubClient() {
   )
   const [sprintCount, setSprintCount] = useState<number>(10)
   const [launchingKey, setLaunchingKey] = useState<string | null>(null)
+  const [trackPopoverOpen, setTrackPopoverOpen] = useState(false)
+  const [guidePopoverOpen, setGuidePopoverOpen] = useState(false)
+  const [quickTestOpen, setQuickTestOpen] = useState(false)
+  const [quickTestMode, setQuickTestMode] = useState<
+    "MIXED" | "WEAKEST" | "TOPIC"
+  >("MIXED")
+  const [quickTestTopicId, setQuickTestTopicId] = useState<string>("")
+  const [quickTestCount, setQuickTestCount] = useState<number>(10)
 
   const attemptsQuery = useQuery({
     queryKey: queryKeys.attempts.all,
@@ -232,10 +276,10 @@ export function DashboardHubClient() {
   const curriculumQuery = useQuery({
     queryKey: queryKeys.curriculum.list({}),
     queryFn: async ({ signal }) => {
-      const res = await api.get<{ topicMastery: TopicMastery[] }>(
-        "/curriculum",
-        { signal }
-      )
+      const res = await api.get<{
+        topics?: Topic[]
+        topicMastery: TopicMastery[]
+      }>("/curriculum", { signal })
       return res.data
     },
   })
@@ -273,6 +317,7 @@ export function DashboardHubClient() {
 
   const attempts = attemptsQuery.data ?? EMPTY_ATTEMPTS
   const mastery = curriculumQuery.data?.topicMastery ?? EMPTY_MASTERY
+  const availableTopics = curriculumQuery.data?.topics ?? EMPTY_TOPICS
   const dueCount = reviewsQuery.data?.dueCount ?? 0
   const summary = summaryQuery.data ?? EMPTY_SUMMARY
 
@@ -389,23 +434,25 @@ export function DashboardHubClient() {
   if (loading) {
     return (
       <div
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
         role="status"
         aria-label="Loading dashboard"
         aria-busy="true"
       >
         <span className="sr-only">Loading your learning workspace…</span>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Skeleton className="size-11 rounded-lg" />
-            <div className="flex flex-col gap-1.5">
-              <Skeleton className="h-6 w-48 rounded-sm" />
-              <Skeleton className="h-4 w-56 rounded-sm" />
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-10 w-32 rounded-md" />
+            <Skeleton className="h-10 w-40 rounded-md" />
+            <Skeleton className="h-10 w-24 rounded-md" />
           </div>
-          <Skeleton className="h-9 w-44 rounded-md" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-10 w-28 rounded-md" />
+            <Skeleton className="h-10 w-24 rounded-md" />
+            <Skeleton className="h-10 w-36 rounded-md" />
+          </div>
         </div>
-        <Skeleton className="h-16 w-full rounded-lg bg-surface-elevated shadow-2xs" />
+        <Skeleton className="h-18 w-full rounded-lg bg-surface-elevated shadow-2xs" />
         <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton
@@ -507,6 +554,7 @@ export function DashboardHubClient() {
     {
       step: "1",
       label: "Practice",
+      hint: "Solve MCQs daily to build speed and confidence.",
       href: "/quick-practice",
       icon: Pencil,
       iconTone: "bg-accent text-accent-text",
@@ -516,22 +564,26 @@ export function DashboardHubClient() {
     {
       step: "2",
       label: "Check mistakes",
+      hint: "Review wrong answers so you don't repeat them.",
       href: "/practice?mode=MISTAKES",
       icon: ListChecks,
       iconTone: "bg-warning-subtle text-warning",
-      done: false,
+      done: practicedToday && metrics.wrong === 0,
       badge: metrics.wrong > 0 ? `${metrics.wrong}` : undefined,
     },
     {
       step: "3",
       label: "Review again",
+      hint: "Spaced review resurfaces cards right before you forget.",
       href: "/practice",
       icon: RefreshCw,
       iconTone: "bg-success-subtle text-success",
-      done: false,
+      done: practicedToday && !hasDueReviews,
       badge: hasDueReviews ? `${dueCount}` : undefined,
     },
   ]
+
+  const completedCycleCount = learningCycleSteps.filter((s) => s.done).length
 
   const performanceMetrics = [
     {
@@ -622,34 +674,246 @@ export function DashboardHubClient() {
         </Alert>
       )}
 
-      {/* Clean Student Cockpit Header */}
-      <header className="flex min-w-0 flex-col gap-3.5 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-category-badge-bg text-category-badge-fg shadow-2xs">
-            {activeCategory ? (
-              <CategoryBrandIcon
-                iconKey={activeCategory.brandIcon}
-                className="size-6"
-              />
-            ) : (
-              <GraduationCap className="size-6" aria-hidden="true" />
-            )}
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
-                {dashboardTitle}
-              </h1>
-              {activeCategory && (
-                <Badge className="rounded-sm border border-category-badge-bg/25 bg-category-badge-subtle px-2 py-0.5 text-xs font-extrabold text-category-badge-subtle-fg">
-                  {activeCategory.code}
-                </Badge>
+      {/* Single-Row Clean Student Command & Status Strip (no bulky heading block) */}
+      <h1 className="sr-only">{dashboardTitle}</h1>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 1. Quick Test Builder Modal Trigger */}
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setQuickTestMode(activeWeakTopic ? "WEAKEST" : "MIXED")
+              if (!quickTestTopicId && availableTopics[0]) {
+                setQuickTestTopicId(availableTopics[0].id)
+              }
+              setQuickTestOpen(true)
+            }}
+            className="h-10 rounded-md px-3.5 text-sm font-extrabold shadow-2xs"
+          >
+            <Zap data-icon="inline-start" aria-hidden="true" />
+            Quick Test
+          </Button>
+
+          {/* 2. Compact Interactive Track Info & Quick Switcher Popover */}
+          <Popover open={trackPopoverOpen} onOpenChange={setTrackPopoverOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label="View or switch study track"
+                className="h-10 gap-2 rounded-md border-border bg-surface-elevated pr-3 pl-2.5 text-sm font-extrabold text-foreground shadow-2xs hover:border-primary/40 hover:bg-muted/40"
+              >
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-category-badge-bg text-category-badge-fg">
+                  {activeCategory ? (
+                    <CategoryBrandIcon
+                      iconKey={activeCategory.brandIcon}
+                      className="size-3.5"
+                    />
+                  ) : (
+                    <GraduationCap className="size-3.5" aria-hidden="true" />
+                  )}
+                </span>
+                <span className="max-w-44 truncate">
+                  {activeCategory ? activeCategory.name : "All Tracks"}
+                </span>
+                <ChevronDown
+                  data-icon="inline-end"
+                  className="opacity-70"
+                  aria-hidden="true"
+                />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-84 gap-3 p-4 sm:w-96">
+              <PopoverHeader className="gap-1">
+                <div className="flex items-center justify-between gap-2">
+                  <PopoverTitle className="font-display text-base font-extrabold text-foreground">
+                    {dashboardTitle}
+                  </PopoverTitle>
+                  {activeCategory && (
+                    <Badge className="rounded-sm border border-category-badge-bg/25 bg-category-badge-subtle px-2 py-0.5 text-xs font-extrabold text-category-badge-subtle-fg">
+                      {activeCategory.code}
+                    </Badge>
+                  )}
+                </div>
+                <PopoverDescription className="text-sm font-medium">
+                  {dashboardSubtitle}
+                </PopoverDescription>
+              </PopoverHeader>
+
+              {categories.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+                    Switch Track
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      type="button"
+                      variant={selectedTrack === "ALL" ? "default" : "outline"}
+                      size="xs"
+                      className="h-8 rounded-md px-2.5 text-xs font-extrabold"
+                      onClick={() => {
+                        setSelectedCode("ALL")
+                        setTrackPopoverOpen(false)
+                      }}
+                    >
+                      All Tracks
+                    </Button>
+                    {categories.map((cat) => (
+                      <Button
+                        key={cat.id}
+                        type="button"
+                        variant={
+                          activeCategory?.id === cat.id ? "default" : "outline"
+                        }
+                        size="xs"
+                        className="h-8 rounded-md px-2.5 text-xs font-extrabold"
+                        onClick={() => {
+                          setSelectedCode(cat.code)
+                          setTrackPopoverOpen(false)
+                        }}
+                      >
+                        {cat.name}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
               )}
-            </div>
-            <p className="mt-1 text-sm leading-relaxed font-semibold text-muted-foreground sm:text-base">
-              {dashboardSubtitle}
-            </p>
-          </div>
+
+              <Separator />
+
+              <div className="grid grid-cols-3 gap-2">
+                <Link
+                  href="/study-materials"
+                  onClick={() => setTrackPopoverOpen(false)}
+                  className="flex flex-col items-center gap-1.5 rounded-md border border-border bg-muted/30 p-2.5 text-center transition-colors hover:border-primary/40 hover:bg-muted/60"
+                >
+                  <BookOpen
+                    className="size-4 text-accent-text"
+                    aria-hidden="true"
+                  />
+                  <span className="text-xs font-extrabold text-foreground">
+                    Materials
+                  </span>
+                </Link>
+                <Link
+                  href="/exams"
+                  onClick={() => setTrackPopoverOpen(false)}
+                  className="flex flex-col items-center gap-1.5 rounded-md border border-border bg-muted/30 p-2.5 text-center transition-colors hover:border-primary/40 hover:bg-muted/60"
+                >
+                  <Timer
+                    className="size-4 text-destructive-text"
+                    aria-hidden="true"
+                  />
+                  <span className="text-xs font-extrabold text-foreground">
+                    Live Exams
+                  </span>
+                </Link>
+                <Link
+                  href="/archive"
+                  onClick={() => setTrackPopoverOpen(false)}
+                  className="flex flex-col items-center gap-1.5 rounded-md border border-border bg-muted/30 p-2.5 text-center transition-colors hover:border-primary/40 hover:bg-muted/60"
+                >
+                  <Archive
+                    className="size-4 text-warning"
+                    aria-hidden="true"
+                  />
+                  <span className="text-xs font-extrabold text-foreground">
+                    Archive
+                  </span>
+                </Link>
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          {/* 3. Friendly 3-Step Study Guide Popover */}
+          <Popover open={guidePopoverOpen} onOpenChange={setGuidePopoverOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label="How your dashboard works"
+                className="h-10 rounded-md border-border bg-surface-elevated px-3 text-sm font-extrabold text-muted-foreground shadow-2xs hover:border-primary/40 hover:bg-muted/40 hover:text-foreground"
+              >
+                <HelpCircle data-icon="inline-start" aria-hidden="true" />
+                <span>Guide</span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-84 gap-3 p-4 sm:w-96">
+              <PopoverHeader className="gap-1">
+                <PopoverTitle className="font-display text-base font-extrabold text-foreground">
+                  3 Steps to Score Higher
+                </PopoverTitle>
+                <PopoverDescription className="text-sm font-medium">
+                  Follow this simple loop every day — everything on your
+                  dashboard updates automatically.
+                </PopoverDescription>
+              </PopoverHeader>
+
+              <ol className="flex flex-col gap-2.5">
+                <li className="flex items-start gap-2.5 rounded-md border border-border bg-muted/25 p-2.5">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-accent text-xs font-extrabold text-accent-text tabular-nums">
+                    1
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-foreground">
+                      Clear Due Reviews First
+                    </p>
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Review scheduled cards before you forget them to lock
+                      answers into long-term memory.
+                    </p>
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5 rounded-md border border-border bg-muted/25 p-2.5">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-warning-subtle text-xs font-extrabold text-warning tabular-nums">
+                    2
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-foreground">
+                      Practice Weak Topics (Under 70%)
+                    </p>
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Use the 10Q button on your weakest chapter or launch a
+                      Quick Test anytime.
+                    </p>
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5 rounded-md border border-border bg-muted/25 p-2.5">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-success-subtle text-xs font-extrabold text-success tabular-nums">
+                    3
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-foreground">
+                      Hit Your Daily Goal &amp; Live Exams
+                    </p>
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Click Streak, Live, or Goal pills anytime to adjust your
+                      target or join an exam.
+                    </p>
+                  </div>
+                </li>
+              </ol>
+
+              <Button
+                asChild
+                size="sm"
+                className="h-10 w-full rounded-md text-sm font-extrabold"
+              >
+                <Link
+                  href={hasDueReviews ? "/practice" : "/quick-practice"}
+                  onClick={() => setGuidePopoverOpen(false)}
+                >
+                  {hasDueReviews
+                    ? `Start ${dueCount} Due Reviews`
+                    : "Start Quick Practice"}
+                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                </Link>
+              </Button>
+            </PopoverContent>
+          </Popover>
         </div>
 
         {/* Interactive Student Status Cockpit: Streak | Live Exams | Daily Goal */}
@@ -666,7 +930,7 @@ export function DashboardHubClient() {
           onUpdateGoal={persistDailyGoal}
           onLaunchPractice={handleLaunchPractice}
         />
-      </header>
+      </div>
 
       {/* Row 1: Clean Today's Priority Action Strip */}
       <section
@@ -1014,37 +1278,47 @@ export function DashboardHubClient() {
               {activeWeakTopic ? (
                 <div className="flex flex-col gap-2">
                   {weakTopics.length > 1 && (
-                    <div
-                      className="flex flex-wrap items-center gap-1.5"
-                      role="group"
-                      aria-label="Weak topics to inspect"
-                    >
-                      {weakTopics.map((topic, index) => {
-                        const isSelected =
-                          topic.topicId === activeWeakTopic.topicId
-                        return (
-                          <button
-                            key={topic.topicId}
-                            type="button"
-                            aria-pressed={isSelected}
-                            onClick={() =>
-                              setSelectedWeakTopicId(topic.topicId)
-                            }
-                            className={cn(
-                              "inline-flex h-7 items-center gap-1 rounded-sm border px-2.5 text-xs font-extrabold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
-                              isSelected
-                                ? "border-primary/40 bg-accent text-accent-text"
-                                : "border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground"
-                            )}
-                          >
-                            <span>#{index + 1}</span>
-                            <span className="tabular-nums">
-                              {topic.masteryScore}%
-                            </span>
-                          </button>
-                        )
-                      })}
-                    </div>
+                    <TooltipProvider delayDuration={150}>
+                      <div
+                        className="flex flex-wrap items-center gap-1.5"
+                        role="group"
+                        aria-label="Weak topics to inspect"
+                      >
+                        {weakTopics.map((topic, index) => {
+                          const isSelected =
+                            topic.topicId === activeWeakTopic.topicId
+                          return (
+                            <Tooltip key={topic.topicId}>
+                              <TooltipTrigger asChild>
+                                <button
+                                  type="button"
+                                  aria-pressed={isSelected}
+                                  onClick={() =>
+                                    setSelectedWeakTopicId(topic.topicId)
+                                  }
+                                  className={cn(
+                                    "inline-flex h-7 items-center gap-1 rounded-sm border px-2.5 text-xs font-extrabold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                                    isSelected
+                                      ? "border-primary/40 bg-accent text-accent-text"
+                                      : "border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                  )}
+                                >
+                                  <span>#{index + 1}</span>
+                                  <span className="tabular-nums">
+                                    {topic.masteryScore}%
+                                  </span>
+                                </button>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p className="text-xs font-bold">
+                                  {topic.topicName} ({topic.masteryScore}%)
+                                </p>
+                              </TooltipContent>
+                            </Tooltip>
+                          )
+                        })}
+                      </div>
+                    </TooltipProvider>
                   )}
 
                   <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/30 px-3.5 py-2.5">
@@ -1136,69 +1410,85 @@ export function DashboardHubClient() {
             <CardAction className="shrink-0 self-center">
               <Badge
                 variant="outline"
-                className="rounded-sm border-border bg-muted/35 px-2.5 py-0.5 text-xs font-extrabold text-muted-foreground tabular-nums"
+                className={cn(
+                  "rounded-sm px-2.5 py-0.5 text-xs font-extrabold tabular-nums",
+                  completedCycleCount === 3
+                    ? "border-success/30 bg-success-subtle text-success"
+                    : "border-border bg-muted/35 text-muted-foreground"
+                )}
               >
-                Practice · Review
+                {completedCycleCount === 3
+                  ? "All done!"
+                  : `${completedCycleCount}/3 today`}
               </Badge>
             </CardAction>
           </CardHeader>
 
           <CardContent className="flex flex-1 flex-col justify-between gap-3.5 px-4 sm:px-5">
-            <div className="flex items-center justify-between gap-2">
-              {learningCycleSteps.map(
-                (
-                  { step, label, href, icon: Icon, iconTone, done, badge },
-                  index
-                ) => (
-                  <Fragment key={label}>
-                    <Link
-                      href={href}
-                      className="relative flex min-h-24 min-w-0 flex-1 flex-col items-center justify-center gap-2 rounded-md border border-border bg-muted/25 px-2 py-3 text-center transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    >
-                      {done ? (
-                        <span
-                          aria-label="Completed today"
-                          className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-sm bg-success-subtle text-success"
-                        >
-                          <Check
-                            className="size-3.5"
-                            strokeWidth={2.8}
-                            aria-hidden="true"
-                          />
-                        </span>
-                      ) : badge ? (
-                        <span className="absolute top-1.5 right-1.5 rounded-sm bg-surface-elevated px-1.5 py-0.5 text-xs leading-none font-extrabold text-foreground tabular-nums shadow-2xs">
-                          {badge}
-                        </span>
-                      ) : null}
-                      <span
-                        className={cn(
-                          "flex size-9 items-center justify-center rounded-md",
-                          iconTone
-                        )}
-                      >
-                        <Icon
-                          className="size-4.5"
+            <TooltipProvider delayDuration={180}>
+              <div className="flex items-center justify-between gap-2">
+                {learningCycleSteps.map(
+                  (
+                    { step, label, hint, href, icon: Icon, iconTone, done, badge },
+                    index
+                  ) => (
+                    <Fragment key={label}>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Link
+                            href={href}
+                            className="relative flex min-h-24 min-w-0 flex-1 flex-col items-center justify-center gap-2 rounded-md border border-border bg-muted/25 px-2 py-3 text-center transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            {done ? (
+                              <span
+                                aria-label="Completed today"
+                                className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-sm bg-success-subtle text-success"
+                              >
+                                <Check
+                                  className="size-3.5"
+                                  strokeWidth={2.8}
+                                  aria-hidden="true"
+                                />
+                              </span>
+                            ) : badge ? (
+                              <span className="absolute top-1.5 right-1.5 rounded-sm bg-surface-elevated px-1.5 py-0.5 text-xs leading-none font-extrabold text-foreground tabular-nums shadow-2xs">
+                                {badge}
+                              </span>
+                            ) : null}
+                            <span
+                              className={cn(
+                                "flex size-9 items-center justify-center rounded-md",
+                                iconTone
+                              )}
+                            >
+                              <Icon
+                                className="size-4.5"
+                                strokeWidth={2.2}
+                                aria-hidden="true"
+                              />
+                            </span>
+                            <span className="text-sm leading-tight font-extrabold text-foreground">
+                              <span className="sr-only">Step {step}: </span>
+                              {label}
+                            </span>
+                          </Link>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p className="text-xs font-bold">{hint}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                      {index < learningCycleSteps.length - 1 && (
+                        <ArrowRight
+                          className="size-3.5 shrink-0 text-muted-foreground"
                           strokeWidth={2.2}
                           aria-hidden="true"
                         />
-                      </span>
-                      <span className="text-sm leading-tight font-extrabold text-foreground">
-                        <span className="sr-only">Step {step}: </span>
-                        {label}
-                      </span>
-                    </Link>
-                    {index < learningCycleSteps.length - 1 && (
-                      <ArrowRight
-                        className="size-3.5 shrink-0 text-muted-foreground"
-                        strokeWidth={2.2}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </Fragment>
-                )
-              )}
-            </div>
+                      )}
+                    </Fragment>
+                  )
+                )}
+              </div>
+            </TooltipProvider>
 
             {/* Instant Timed Sprint Launcher */}
             <div className="mt-auto flex h-11 items-center justify-between gap-2 rounded-md border border-border bg-muted/30 px-2.5">
@@ -1689,6 +1979,184 @@ export function DashboardHubClient() {
           </Tabs>
         </Card>
       </section>
+      {/* Quick Custom Test Builder Modal */}
+      <Dialog open={quickTestOpen} onOpenChange={setQuickTestOpen}>
+        <DialogContent className="max-w-md rounded-lg border border-border bg-surface-elevated p-5">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight text-foreground">
+              Start a Quick Practice Test
+            </DialogTitle>
+            <DialogDescription className="text-sm font-medium text-muted-foreground">
+              Pick what you want to practice and how many questions — jump right
+              in.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-4 py-1">
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+                Practice Focus
+              </span>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => setQuickTestMode("MIXED")}
+                  className={cn(
+                    "flex flex-col items-start gap-0.5 rounded-md border px-3 py-2.5 text-left transition-colors",
+                    quickTestMode === "MIXED"
+                      ? "border-primary/45 bg-accent/60 text-foreground"
+                      : "border-border bg-muted/25 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                  )}
+                >
+                  <span className="text-sm font-extrabold">Smart Mix</span>
+                  <span className="text-xs font-medium opacity-80">
+                    All topics
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!activeWeakTopic}
+                  onClick={() => setQuickTestMode("WEAKEST")}
+                  className={cn(
+                    "flex flex-col items-start gap-0.5 rounded-md border px-3 py-2.5 text-left transition-colors disabled:opacity-45",
+                    quickTestMode === "WEAKEST"
+                      ? "border-primary/45 bg-accent/60 text-foreground"
+                      : "border-border bg-muted/25 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                  )}
+                >
+                  <span className="text-sm font-extrabold">Weak Area</span>
+                  <span className="truncate text-xs font-medium opacity-80">
+                    {activeWeakTopic
+                      ? `${activeWeakTopic.masteryScore}% acc`
+                      : "None yet"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={availableTopics.length === 0}
+                  onClick={() => setQuickTestMode("TOPIC")}
+                  className={cn(
+                    "flex flex-col items-start gap-0.5 rounded-md border px-3 py-2.5 text-left transition-colors disabled:opacity-45",
+                    quickTestMode === "TOPIC"
+                      ? "border-primary/45 bg-accent/60 text-foreground"
+                      : "border-border bg-muted/25 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                  )}
+                >
+                  <span className="text-sm font-extrabold">By Topic</span>
+                  <span className="text-xs font-medium opacity-80">
+                    Pick chapter
+                  </span>
+                </button>
+              </div>
+
+              {quickTestMode === "WEAKEST" && activeWeakTopic && (
+                <p className="rounded-md border border-border bg-muted/30 px-3 py-2 text-sm font-bold text-foreground">
+                  Target: {activeWeakTopic.topicName} (
+                  {activeWeakTopic.masteryScore}%)
+                </p>
+              )}
+
+              {quickTestMode === "TOPIC" && availableTopics.length > 0 && (
+                <Select
+                  value={quickTestTopicId || availableTopics[0]?.id}
+                  onValueChange={setQuickTestTopicId}
+                >
+                  <SelectTrigger
+                    aria-label="Choose practice topic"
+                    className="h-11 w-full rounded-md border-border bg-background px-3 text-sm font-bold text-foreground"
+                  >
+                    <SelectValue placeholder="Choose a chapter..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {availableTopics.map((topic) => (
+                        <SelectItem key={topic.id} value={topic.id}>
+                          {topic.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+                Number of Questions
+              </span>
+              <ToggleGroup
+                type="single"
+                value={String(quickTestCount)}
+                onValueChange={(value) => {
+                  if (value) setQuickTestCount(Number(value))
+                }}
+                aria-label="Quick test question count"
+                className="grid grid-cols-4 gap-2"
+              >
+                {QUICK_TEST_COUNTS.map((count) => (
+                  <ToggleGroupItem
+                    key={count}
+                    value={String(count)}
+                    size="sm"
+                    className="h-10 rounded-md border border-border bg-muted/30 text-sm font-extrabold text-muted-foreground tabular-nums hover:text-foreground data-[state=on]:border-primary/45 data-[state=on]:bg-accent data-[state=on]:text-accent-text"
+                  >
+                    {count} Qs
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setQuickTestOpen(false)}
+              className="h-10 rounded-md px-4 text-sm font-bold"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={launchingKey !== null}
+              onClick={() => {
+                const chosenTopic =
+                  quickTestMode === "WEAKEST" && activeWeakTopic
+                    ? {
+                        id: activeWeakTopic.topicId,
+                        name: activeWeakTopic.topicName,
+                      }
+                    : quickTestMode === "TOPIC"
+                      ? availableTopics.find(
+                          (t) => t.id === (quickTestTopicId || availableTopics[0]?.id)
+                        )
+                      : undefined
+                setQuickTestOpen(false)
+                void handleLaunchPractice("modal_quick_test", {
+                  topicId: chosenTopic?.id,
+                  maxQuestions: quickTestCount,
+                  title: chosenTopic
+                    ? `${chosenTopic.name} (${quickTestCount} Qs)`
+                    : `Quick Practice (${quickTestCount} Qs)`,
+                })
+              }}
+              className="h-10 rounded-md px-5 text-sm font-extrabold"
+            >
+              {launchingKey === "modal_quick_test" ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <Zap data-icon="inline-start" aria-hidden="true" />
+              )}
+              Start Test Now
+              <ArrowRight data-icon="inline-end" aria-hidden="true" />
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
