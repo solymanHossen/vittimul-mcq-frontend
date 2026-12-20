@@ -339,6 +339,167 @@ describe("Platform Interactive UI Views", () => {
     ).toBeInTheDocument()
   })
 
+  it("DashboardHubClient status bar popovers support Streak inspection, Live Exams quick-join, and Custom Daily Goal launch", async () => {
+    const user = userEvent.setup()
+    window.localStorage.clear()
+    const launchedPayloads: Array<Record<string, unknown>> = []
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith("/api/v1/exams") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body ?? "{}")) as Record<
+          string,
+          unknown
+        >
+        launchedPayloads.push(body)
+        return jsonRes(
+          {
+            exam: {
+              id: "exam_goal_15",
+              title: String(body.title ?? "Goal Practice"),
+            },
+          },
+          201
+        )
+      }
+      if (url.includes("/api/v1/exams?tab=LIVE")) {
+        return jsonRes({
+          exams: [
+            {
+              id: "exam_live_1",
+              title: "47th BCS Weekly Live Test",
+              type: "LIVE_MODEL_TEST",
+              targetTrack: "BCS",
+              categoryCode: "BCS",
+              durationMin: 30,
+              questionCount: 50,
+              questionIds: [],
+            },
+          ],
+          counts: { live: 1, upcoming: 2, all: 3 },
+        })
+      }
+      if (url.includes("/api/v1/exams?tab=UPCOMING")) {
+        return jsonRes({
+          exams: [
+            {
+              id: "exam_up_1",
+              title: "BUET Admission Model Test",
+              type: "LIVE_MODEL_TEST",
+              targetTrack: "GENERAL",
+              categoryCode: "ENG",
+              durationMin: 45,
+              questionCount: 60,
+              questionIds: [],
+            },
+          ],
+          counts: { live: 1, upcoming: 2, all: 3 },
+        })
+      }
+      if (url.endsWith("/api/v1/attempts")) {
+        return jsonRes({
+          attempts: [
+            {
+              id: "att_live",
+              examId: "exam_live_1",
+              examTitle: "47th BCS Weekly Live Test",
+              status: "IN_PROGRESS",
+              finalScoreCenti: 0,
+              totalCorrect: 0,
+              totalWrong: 0,
+              totalSkipped: 0,
+            },
+          ],
+        })
+      }
+      if (url.endsWith("/api/v1/curriculum")) {
+        return jsonRes({ topicMastery: [] })
+      }
+      if (url.endsWith("/api/v1/reviews")) {
+        return jsonRes({ dueCount: 0, cards: [] })
+      }
+      if (url.includes("/api/v1/workspace/summary")) {
+        return jsonRes({
+          xp: 142,
+          streakDays: 5,
+          accuracy: 60,
+          rank: 3,
+          liveExamCount: 1,
+          dailyOutput: [
+            {
+              dayLabel: "19",
+              dateIso: "2026-12-19",
+              questionsSolved: 15,
+              accuracy: 60,
+              minutesStudied: 12,
+            },
+            {
+              dayLabel: "20",
+              dateIso: "2026-12-20",
+              questionsSolved: 4,
+              accuracy: 60,
+              minutesStudied: 3,
+            },
+          ],
+          topLeaderboard: [],
+        })
+      }
+      return jsonRes({})
+    })
+
+    renderWithQuery(<DashboardHubClient />)
+
+    // 1. Open Streak popover and inspect 7-day consistency
+    const streakBtn = await screen.findByRole("button", {
+      name: /study streak: 5 days/i,
+    })
+    await user.click(streakBtn)
+    expect(await screen.findByText("Study Streak")).toBeInTheDocument()
+    expect(screen.getByText("Active today")).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: /view consistency analytics/i })
+    ).toHaveAttribute("href", "/analytics")
+
+    // 2. Open Live Exams popover, verify Resume state & switch to Upcoming tab
+    await user.click(
+      screen.getByRole("button", { name: /live exams: 1 active/i })
+    )
+    expect(await screen.findByText("Resume")).toBeInTheDocument()
+    expect(
+      screen.getAllByText("47th BCS Weekly Live Test")
+    ).toHaveLength(2)
+    await user.click(screen.getByRole("tab", { name: /upcoming/i }))
+    expect(
+      await screen.findByText("BUET Admission Model Test")
+    ).toBeInTheDocument()
+
+    // 3. Open Daily Goal popover, set custom target 40, and launch Practice Next 15 Qs
+    await user.click(
+      screen.getByRole("button", { name: /adjust daily question goal/i })
+    )
+    const customInput = await screen.findByLabelText(/custom target/i)
+    await user.clear(customInput)
+    await user.type(customInput, "40")
+    await user.click(screen.getByRole("button", { name: /^save$/i }))
+    expect(await screen.findByText("Goal 4/40")).toBeInTheDocument()
+    expect(screen.getByText("Goal 40Q")).toBeInTheDocument()
+
+    // Reopen Goal popover and launch Practice Next 15 Qs
+    await user.click(
+      screen.getByRole("button", { name: /adjust daily question goal/i })
+    )
+    await user.click(
+      await screen.findByRole("button", { name: /practice next 15 qs/i })
+    )
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith("/exams/exam_goal_15")
+    })
+    expect(launchedPayloads[0]).toMatchObject({
+      mode: "CUSTOM_PRACTICE",
+      maxQuestions: 15,
+    })
+  })
+
   it("ExamRoomClient supports option selection, confidence toggle, submission, and graded result filtering", async () => {
     const user = userEvent.setup()
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {

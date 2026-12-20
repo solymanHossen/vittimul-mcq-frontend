@@ -9,6 +9,11 @@ import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn, getInitials } from "@/lib/utils"
 import { CategoryBrandIcon } from "@/lib/category-icons"
+import {
+  DashboardStatusBar,
+  MAX_DAILY_GOAL,
+  MIN_DAILY_GOAL,
+} from "@/components/platform/dashboard-status-bar"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import type {
@@ -34,14 +39,6 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty"
-import {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -61,16 +58,13 @@ import {
   BookOpen,
   CalendarCheck,
   Check,
-  CheckCircle2,
   ChevronRight,
   Clock,
-  Flame,
   GraduationCap,
   History,
   Layers,
   ListChecks,
   Pencil,
-  Radio,
   RefreshCw,
   Swords,
   Target,
@@ -116,7 +110,6 @@ const EMPTY_SUMMARY: WorkspaceSummaryData = {}
 
 const DAILY_GOAL_STORAGE_KEY = "vittimul_daily_question_goal"
 const DAILY_GOAL_EVENT = "vittimul-daily-goal-change"
-const DAILY_GOAL_PRESETS = [15, 25, 50, 100] as const
 const SPRINT_PRESETS = [5, 10, 25] as const
 const DEFAULT_DAILY_GOAL = 25
 
@@ -124,10 +117,10 @@ function readStoredDailyGoal(): number {
   if (typeof window === "undefined") return DEFAULT_DAILY_GOAL
   try {
     const raw = Number(window.localStorage.getItem(DAILY_GOAL_STORAGE_KEY))
-    return DAILY_GOAL_PRESETS.includes(
-      raw as (typeof DAILY_GOAL_PRESETS)[number]
-    )
-      ? raw
+    return Number.isFinite(raw) &&
+      raw >= MIN_DAILY_GOAL &&
+      raw <= MAX_DAILY_GOAL
+      ? Math.round(raw)
       : DEFAULT_DAILY_GOAL
   } catch {
     return DEFAULT_DAILY_GOAL
@@ -215,7 +208,6 @@ export function DashboardHubClient() {
     () => DEFAULT_DAILY_GOAL
   )
 
-  const [goalPopoverOpen, setGoalPopoverOpen] = useState(false)
   const [outputDays, setOutputDays] = useState<"7" | "14" | "30">("7")
   const [chartMetric, setChartMetric] = useState<"questions" | "minutes">(
     "questions"
@@ -311,6 +303,16 @@ export function DashboardHubClient() {
       null,
     [attempts]
   )
+
+  const inProgressExamIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const attempt of attempts) {
+      if (attempt.status === "IN_PROGRESS" && attempt.examId) {
+        ids.add(attempt.examId)
+      }
+    }
+    return ids
+  }, [attempts])
 
   const latestCompletedAttempt = useMemo(
     () =>
@@ -440,8 +442,7 @@ export function DashboardHubClient() {
 
   const latestPoint = dailyOutput[dailyOutput.length - 1]
   const todaySolved = latestPoint?.questionsSolved ?? 0
-  const goalPct = Math.min(100, Math.round((todaySolved / dailyGoal) * 100))
-  const goalReached = todaySolved >= dailyGoal
+  const todayMinutes = latestPoint?.minutesStudied ?? 0
 
   const activePoint =
     dailyOutput.find((point) => point.dateIso === selectedDateIso) ??
@@ -638,132 +639,20 @@ export function DashboardHubClient() {
           </div>
         </div>
 
-        {/* Live Student Status Strip: Streak + Live Exams + Interactive Daily Goal */}
-        <div className="flex flex-wrap items-center gap-2">
-          {streakDays > 0 && (
-            <Badge
-              variant="outline"
-              className="h-8 gap-1.5 border-warning/30 bg-warning-subtle px-2.5 text-xs font-extrabold text-warning tabular-nums"
-            >
-              <Flame className="size-3.5" aria-hidden="true" />
-              {streakDays}d streak
-            </Badge>
-          )}
-
-          {liveExamCount > 0 && (
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="h-8 border-destructive/30 bg-destructive-subtle/70 px-2.5 text-xs font-extrabold text-destructive-text hover:bg-destructive-subtle hover:text-destructive-text"
-            >
-              <Link href="/exams">
-                <Radio data-icon="inline-start" aria-hidden="true" />
-                {liveExamCount} Live
-              </Link>
-            </Button>
-          )}
-
-          <Popover open={goalPopoverOpen} onOpenChange={setGoalPopoverOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label="Adjust daily question goal"
-                className={cn(
-                  "h-8 gap-2 border-border bg-surface-elevated px-2.5 text-xs font-extrabold text-foreground shadow-2xs hover:border-primary/40 hover:bg-muted/40",
-                  goalReached && "border-success/35 bg-success-subtle/60"
-                )}
-              >
-                {goalReached ? (
-                  <CheckCircle2
-                    data-icon="inline-start"
-                    className="text-success"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Target
-                    data-icon="inline-start"
-                    className="text-accent-text"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="tabular-nums">
-                  Goal {todaySolved}/{dailyGoal}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="hidden h-1.5 w-10 overflow-hidden rounded-sm bg-muted sm:inline-block"
-                >
-                  <span
-                    className={cn(
-                      "block h-full rounded-sm transition-[width] duration-200 ease-out",
-                      goalReached ? "bg-success" : "bg-primary"
-                    )}
-                    style={{ width: `${goalPct}%` }}
-                  />
-                </span>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-64 p-3">
-              <PopoverHeader className="gap-1">
-                <PopoverTitle className="text-sm font-extrabold text-foreground">
-                  Daily Question Goal
-                </PopoverTitle>
-                <PopoverDescription className="text-xs font-semibold">
-                  Choose how many MCQs you want to solve every day.
-                </PopoverDescription>
-              </PopoverHeader>
-
-              <ToggleGroup
-                type="single"
-                value={String(dailyGoal)}
-                onValueChange={(value) => {
-                  if (!value) return
-                  const next = Number(value)
-                  persistDailyGoal(next)
-                  toast.success(`Daily goal set to ${next} questions`)
-                  setGoalPopoverOpen(false)
-                }}
-                aria-label="Daily question target"
-                className="grid w-full grid-cols-4 gap-1.5"
-              >
-                {DAILY_GOAL_PRESETS.map((preset) => (
-                  <ToggleGroupItem
-                    key={preset}
-                    value={String(preset)}
-                    variant="outline"
-                    size="sm"
-                    className="h-8 rounded-md px-0 text-xs font-extrabold tabular-nums data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-                  >
-                    {preset}Q
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-
-              <div className="flex flex-col gap-1 pt-0.5">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-muted-foreground">Today&apos;s progress</span>
-                  <span
-                    className={cn(
-                      "font-extrabold tabular-nums",
-                      goalReached ? "text-success" : "text-foreground"
-                    )}
-                  >
-                    {goalPct}%
-                  </span>
-                </div>
-                <Progress
-                  value={goalPct}
-                  label="Daily goal progress"
-                  className="h-1.5"
-                  indicatorClassName={goalReached ? "bg-success" : "bg-primary"}
-                />
-              </div>
-            </PopoverContent>
-          </Popover>
-        </div>
+        {/* Interactive Student Status Cockpit: Streak | Live Exams | Daily Goal */}
+        <DashboardStatusBar
+          streakDays={streakDays}
+          liveExamCount={liveExamCount}
+          todaySolved={todaySolved}
+          todayMinutes={todayMinutes}
+          dailyGoal={dailyGoal}
+          dailyOutput={dailyOutput}
+          selectedTrack={selectedTrack}
+          inProgressExamIds={inProgressExamIds}
+          launchingKey={launchingKey}
+          onUpdateGoal={persistDailyGoal}
+          onLaunchPractice={handleLaunchPractice}
+        />
       </header>
 
       {/* Row 1: Compact Today's Priority Action Strip */}
@@ -885,7 +774,7 @@ export function DashboardHubClient() {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1.5">
-                  <h2 className="truncate text-xs font-bold text-muted-foreground">
+                  <h2 className="truncate text-xs font-extrabold text-muted-foreground">
                     {label}
                   </h2>
                   {meta && (
