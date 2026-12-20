@@ -255,27 +255,30 @@ export function QuickPracticeClient({
   if (loading) {
     return (
       <div
-        className="flex min-w-0 flex-col gap-5"
+        className="flex min-w-0 flex-col gap-3.5"
         role="status"
         aria-label="Loading quick practice"
         aria-busy="true"
       >
         <span className="sr-only">Loading quick practice subjects…</span>
-        <div className="flex items-center gap-3.5">
-          <Skeleton className="rounded-lg size-12 sm:size-13" />
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-10 rounded-lg sm:size-11" />
           <div className="flex flex-col gap-1.5">
-            <Skeleton className="rounded-sm h-7 w-48" />
-            <Skeleton className="rounded-sm h-4 w-72" />
+            <Skeleton className="h-6 w-48 rounded-sm" />
+            <Skeleton className="h-4 w-64 rounded-sm" />
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Skeleton className="rounded-md h-10 w-64" />
-          <Skeleton className="rounded-md h-10 w-80" />
-          <Skeleton className="rounded-md h-10 w-36" />
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <Skeleton className="h-10 w-60 rounded-md" />
+          <Skeleton className="h-10 w-72 rounded-md" />
+          <Skeleton className="h-10 w-32 rounded-md" />
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="rounded-lg bg-surface-elevated shadow-xs h-36 w-full" />
+            <Skeleton
+              key={i}
+              className="h-32 w-full rounded-lg bg-surface-elevated shadow-2xs"
+            />
           ))}
         </div>
       </div>
@@ -288,18 +291,18 @@ export function QuickPracticeClient({
   )
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-3.5">
       {curriculumQuery.isError && (
         <Alert variant="destructive">
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-            <span className="font-semibold">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2.5">
+            <span className="font-bold">
               Unable to load practice subjects right now.
             </span>
             <Button
               type="button"
               variant="outline"
               size="xs"
-              className="font-bold"
+              className="rounded-md font-extrabold"
               onClick={() => void curriculumQuery.refetch()}
             >
               Retry
@@ -309,14 +312,15 @@ export function QuickPracticeClient({
       )}
 
       {selectedSubject ? (
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-3.5">
           {/* Chapter Drill-down Header */}
-          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+            <div className="flex min-w-0 items-center gap-2.5">
               <Button
                 type="button"
                 variant="outline"
-                size="icon"
+                size="icon-sm"
+                className="shrink-0 rounded-md"
                 aria-label="Back to subjects"
                 onClick={() => {
                   setSelectedSubjectId(null)
@@ -325,18 +329,18 @@ export function QuickPracticeClient({
               >
                 <ArrowLeft aria-hidden="true" />
               </Button>
-              <div className="flex min-w-0 items-center gap-2.5">
-                <h1 className="truncate font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="truncate font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
                   {selectedSubject.name}
                 </h1>
-                <Badge variant="accent" className="font-extrabold tabular-nums">
+                <Badge className="rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text tabular-nums">
                   {filteredChapters.length}
                 </Badge>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <InputGroup className="rounded-md h-10 w-full border-border bg-surface-elevated sm:w-64">
+            <div className="flex flex-wrap items-center gap-2">
+              <InputGroup className="h-10 w-full rounded-md border-border bg-surface-elevated shadow-2xs sm:w-64">
                 <InputGroupAddon align="inline-start" className="pl-3">
                   <Search className="text-muted-foreground" aria-hidden="true" />
                 </InputGroupAddon>
@@ -345,7 +349,7 @@ export function QuickPracticeClient({
                   onChange={(e) => setChapterSearch(e.target.value)}
                   placeholder="Search chapters..."
                   aria-label="Search chapters"
-                  className="h-full text-sm font-medium"
+                  className="h-full text-sm font-semibold"
                 />
                 {chapterSearch && (
                   <InputGroupAddon align="inline-end" className="pr-1">
@@ -366,7 +370,7 @@ export function QuickPracticeClient({
                 type="button"
                 variant="outline-primary"
                 size="sm"
-                className="font-bold text-accent-text hover:text-accent-text"
+                className="h-10 rounded-md font-extrabold text-accent-text hover:text-accent-text"
                 onClick={() =>
                   openModal({
                     title: `${selectedSubject.name} — All Chapters`,
@@ -381,22 +385,28 @@ export function QuickPracticeClient({
           </div>
 
           {filteredChapters.length === 0 ? (
-            <div className="rounded-lg bg-surface-elevated shadow-xs border border-dashed border-border py-8">
+            <div className="rounded-lg border border-dashed border-border bg-surface-elevated py-5 shadow-2xs">
               <Empty>
                 <EmptyHeader>
-                  <EmptyMedia variant="icon">
+                  <EmptyMedia
+                    variant="icon"
+                    className="size-10 rounded-lg bg-accent text-accent-text"
+                  >
                     <Layers aria-hidden="true" />
                   </EmptyMedia>
-                  <EmptyTitle className="font-extrabold">
+                  <EmptyTitle className="font-display font-extrabold">
                     No matching chapters
                   </EmptyTitle>
-                  <EmptyDescription>Try another keyword.</EmptyDescription>
+                  <EmptyDescription className="font-semibold">
+                    Try another keyword.
+                  </EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="rounded-md font-bold"
                     onClick={() => setChapterSearch("")}
                   >
                     Clear Search
@@ -405,7 +415,7 @@ export function QuickPracticeClient({
               </Empty>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 2xl:grid-cols-3">
               {filteredChapters.map((topic, idx) => {
                 const mastery = masteryByTopic.get(topic.id) ?? 0
                 const quickTopicKey = `topic_${topic.id}`
@@ -413,26 +423,30 @@ export function QuickPracticeClient({
                 return (
                   <div
                     key={topic.id}
-                    className="rounded-lg bg-surface-elevated shadow-xs flex flex-col justify-between gap-4 border border-border p-5"
+                    className="flex flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-3.5 shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 sm:p-4"
                   >
-                    <div className="flex flex-col gap-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="rounded-md flex size-9 shrink-0 items-center justify-center bg-accent text-sm font-extrabold text-accent-text tabular-nums">
+                    <div className="flex flex-col gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-xs font-extrabold text-accent-text tabular-nums">
                           {String(topic.order || idx + 1).padStart(2, "0")}
                         </span>
                         <Badge
                           variant={mastery > 0 ? "accent" : "outline"}
-                          className="font-extrabold tabular-nums"
+                          className={cn(
+                            "rounded-sm font-extrabold tabular-nums",
+                            mastery > 0 &&
+                              "border-primary/20 text-accent-text"
+                          )}
                         >
                           {mastery}%
                         </Badge>
                       </div>
-                      <div className="flex flex-col gap-1">
-                        <h2 className="leading-relaxed wrap-anywhere text-pretty text-lg leading-snug font-extrabold tracking-tight text-foreground">
+                      <div className="flex flex-col gap-0.5">
+                        <h2 className="font-display text-base leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg">
                           {topic.name}
                         </h2>
                         {topic.description && (
-                          <p className="leading-relaxed wrap-anywhere text-pretty line-clamp-2 text-sm font-medium text-muted-foreground">
+                          <p className="line-clamp-2 text-xs leading-relaxed font-semibold text-pretty wrap-anywhere text-muted-foreground sm:text-sm">
                             {topic.description}
                           </p>
                         )}
@@ -444,12 +458,12 @@ export function QuickPracticeClient({
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-2 gap-2">
                       <Button
                         type="button"
                         size="sm"
                         disabled={quickLaunchingId !== null}
-                        className="font-bold"
+                        className="h-9 rounded-md font-extrabold"
                         onClick={() =>
                           void handleInstantLaunch(quickTopicKey, {
                             subjectId: selectedSubject.id,
@@ -464,13 +478,15 @@ export function QuickPracticeClient({
                         ) : (
                           <Zap data-icon="inline-start" aria-hidden="true" />
                         )}
-                        {isLaunching ? "Starting..." : `Start (${activeSprint} Qs)`}
+                        {isLaunching
+                          ? "Starting..."
+                          : `Start (${activeSprint} Qs)`}
                       </Button>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="font-bold"
+                        className="h-9 rounded-md font-bold"
                         onClick={() =>
                           openModal({
                             title: topic.name,
@@ -491,15 +507,15 @@ export function QuickPracticeClient({
       ) : (
         <>
           {/* Page Header */}
-          <header className="flex min-w-0 items-center gap-3.5">
-            <span className="rounded-lg flex size-12 shrink-0 items-center justify-center bg-accent text-accent-text sm:size-13">
-              <Zap className="size-6" strokeWidth={2.1} aria-hidden="true" />
+          <header className="flex min-w-0 items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text shadow-2xs sm:size-11">
+              <Zap className="size-5" strokeWidth={2.2} aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <h1 className="truncate font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
+              <h1 className="truncate font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
                 Quick Practice
               </h1>
-              <p className="mt-0.5 truncate text-sm font-semibold text-muted-foreground sm:text-base">
+              <p className="mt-0.5 truncate text-xs font-bold text-muted-foreground sm:text-sm">
                 Practice topic-wise MCQs and build your accuracy.
               </p>
             </div>
@@ -508,7 +524,7 @@ export function QuickPracticeClient({
           {/* Single-Row Control Bar: Sprint Presets | Search | Create Test */}
           <section
             aria-label="Practice controls"
-            className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+            className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between"
           >
             <ToggleGroup
               type="single"
@@ -523,7 +539,7 @@ export function QuickPracticeClient({
                 })
               }}
               aria-label="Quick sprint question count"
-              className="rounded-lg bg-surface-elevated shadow-xs inline-flex w-fit items-center gap-1 border border-border p-1"
+              className="inline-flex w-fit items-center gap-1 rounded-md border border-border bg-surface-elevated p-1 shadow-2xs"
             >
               {SPRINT_COUNTS.map((count) => {
                 const key = `preset_${count}`
@@ -533,7 +549,7 @@ export function QuickPracticeClient({
                     key={count}
                     value={String(count)}
                     disabled={quickLaunchingId !== null}
-                    className="rounded-md h-9 gap-1.5 px-3.5 text-sm font-extrabold text-foreground transition-colors hover:bg-muted data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                    className="h-8 gap-1.5 rounded-sm px-3 text-xs font-extrabold text-foreground transition-colors hover:bg-muted/60 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground sm:text-sm"
                   >
                     {isLaunching ? (
                       <Spinner />
@@ -546,9 +562,9 @@ export function QuickPracticeClient({
               })}
             </ToggleGroup>
 
-            <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center lg:justify-end">
-              <InputGroup className="rounded-md h-11 w-full border-border bg-surface-elevated sm:max-w-md lg:w-96">
-                <InputGroupAddon align="inline-start" className="pl-3.5">
+            <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center lg:justify-end">
+              <InputGroup className="h-10 w-full rounded-md border-border bg-surface-elevated shadow-2xs sm:max-w-md lg:w-96">
+                <InputGroupAddon align="inline-start" className="pl-3">
                   <Search className="text-muted-foreground" aria-hidden="true" />
                 </InputGroupAddon>
                 <InputGroupInput
@@ -556,7 +572,7 @@ export function QuickPracticeClient({
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search subjects or chapters..."
                   aria-label="Search subjects or chapters"
-                  className="h-full text-sm font-medium"
+                  className="h-full text-sm font-semibold"
                 />
                 {search && (
                   <InputGroupAddon align="inline-end" className="pr-1">
@@ -575,8 +591,8 @@ export function QuickPracticeClient({
 
               <Button
                 type="button"
-                size="default"
-                className="w-full shrink-0 text-sm font-extrabold sm:w-auto sm:text-base"
+                size="sm"
+                className="h-10 w-full shrink-0 rounded-md px-4 text-sm font-extrabold sm:w-auto"
                 onClick={() =>
                   openModal({
                     title: "Customized Mock Test",
@@ -592,16 +608,19 @@ export function QuickPracticeClient({
 
           {/* 4-Column Subject Grid */}
           {subjects.length === 0 ? (
-            <div className="rounded-lg bg-surface-elevated shadow-xs border border-dashed border-border py-10">
+            <div className="rounded-lg border border-dashed border-border bg-surface-elevated py-5 shadow-2xs">
               <Empty>
                 <EmptyHeader>
-                  <EmptyMedia variant="icon">
+                  <EmptyMedia
+                    variant="icon"
+                    className="size-10 rounded-lg bg-accent text-accent-text"
+                  >
                     <Search aria-hidden="true" />
                   </EmptyMedia>
-                  <EmptyTitle className="font-extrabold">
+                  <EmptyTitle className="font-display font-extrabold">
                     No matching subjects found
                   </EmptyTitle>
-                  <EmptyDescription>
+                  <EmptyDescription className="font-semibold">
                     Try another keyword or clear your search.
                   </EmptyDescription>
                 </EmptyHeader>
@@ -610,6 +629,7 @@ export function QuickPracticeClient({
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="rounded-md font-bold"
                     onClick={() => setSearch("")}
                   >
                     Reset Search
@@ -620,7 +640,7 @@ export function QuickPracticeClient({
           ) : (
             <div
               className={cn(
-                "grid grid-cols-1 gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
+                "grid grid-cols-1 gap-3 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
                 fetching && "opacity-60"
               )}
             >
@@ -638,41 +658,44 @@ export function QuickPracticeClient({
                     key={subject.id}
                     type="button"
                     onClick={() => setSelectedSubjectId(subject.id)}
-                    className="rounded-lg bg-surface-elevated shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 hover:shadow-sm group flex min-w-0 flex-col justify-between gap-4 border border-border p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+                    className="group flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-3.5 text-left shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-4"
                   >
-                    <div className="flex items-start gap-3">
+                    <div className="flex items-start gap-2.5">
                       <span
                         className={cn(
-                          "rounded-md flex size-11 shrink-0 items-center justify-center",
+                          "flex size-9 shrink-0 items-center justify-center rounded-md",
                           iconToneClass
                         )}
                       >
                         <Icon
-                          className="size-5.5"
-                          strokeWidth={2}
+                          className="size-4.5"
+                          strokeWidth={2.2}
                           aria-hidden="true"
                         />
                       </span>
-                      <h2 className="leading-relaxed wrap-anywhere text-pretty line-clamp-2 min-w-0 flex-1 text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
+                      <h2 className="line-clamp-2 min-w-0 flex-1 font-display text-base leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground">
                         {subject.name}
                       </h2>
                     </div>
 
-                    <div className="flex flex-col gap-2.5">
-                      <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
-                        <Layers className="size-4 shrink-0" aria-hidden="true" />
+                    <div className="flex flex-col gap-2">
+                      <p className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground sm:text-sm">
+                        <Layers
+                          className="size-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
                         <span>{chapterLabel}</span>
                       </p>
 
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2.5">
                         <Progress
                           value={subject.avgMastery}
                           label={`${subject.name} mastery`}
-                          className="h-2 flex-1"
+                          className="h-1.5 flex-1"
                         />
                         <span
                           className={cn(
-                            "shrink-0 text-sm font-extrabold tabular-nums",
+                            "shrink-0 text-xs font-extrabold tabular-nums sm:text-sm",
                             subject.avgMastery > 0
                               ? "text-accent-text"
                               : "text-muted-foreground"
@@ -707,24 +730,28 @@ export function QuickPracticeClient({
           if (!open) setModalTarget(null)
         }}
       >
-        <DialogContent className="max-h-svh overflow-y-auto border-border bg-surface-elevated p-6 sm:max-w-md">
+        <DialogContent className="max-h-svh overflow-y-auto rounded-lg border border-border bg-surface-elevated p-4 sm:max-w-md sm:p-5">
           <DialogHeader className="pb-1">
             <div className="flex items-center gap-3">
-              <span className="rounded-md flex size-10 shrink-0 items-center justify-center bg-accent text-accent-text">
-                <Target className="size-5" strokeWidth={2} aria-hidden="true" />
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text">
+                <Target
+                  className="size-5"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
               </span>
               <div className="flex min-w-0 flex-col gap-0.5 text-left">
                 <DialogTitle className="font-display text-lg font-extrabold tracking-tight">
                   Create Test
                 </DialogTitle>
-                <DialogDescription className="truncate text-sm font-medium text-muted-foreground">
+                <DialogDescription className="truncate text-xs font-semibold text-muted-foreground sm:text-sm">
                   {modalTarget?.title}
                 </DialogDescription>
               </div>
             </div>
           </DialogHeader>
 
-          <FieldGroup className="gap-4 py-1">
+          <FieldGroup className="gap-3.5 py-1">
             {modalTarget?.showSelectors && data && (
               <>
                 <Field>
@@ -743,7 +770,7 @@ export function QuickPracticeClient({
                   >
                     <SelectTrigger
                       id="practice-subject"
-                      className="h-10 w-full border-border bg-background px-3.5 text-sm font-semibold"
+                      className="h-10 w-full rounded-md border-border bg-background px-3 text-sm font-bold"
                     >
                       <SelectValue placeholder="All Subjects" />
                     </SelectTrigger>
@@ -760,7 +787,7 @@ export function QuickPracticeClient({
                   </Select>
                 </Field>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <Field>
                     <FieldLabel
                       htmlFor="practice-chapter"
@@ -774,7 +801,7 @@ export function QuickPracticeClient({
                     >
                       <SelectTrigger
                         id="practice-chapter"
-                        className="h-10 w-full border-border bg-background px-3.5 text-sm font-semibold"
+                        className="h-10 w-full rounded-md border-border bg-background px-3 text-sm font-bold"
                       >
                         <SelectValue placeholder="All Chapters" />
                       </SelectTrigger>
@@ -804,7 +831,7 @@ export function QuickPracticeClient({
                     >
                       <SelectTrigger
                         id="practice-difficulty"
-                        className="h-10 w-full border-border bg-background px-3.5 text-sm font-semibold"
+                        className="h-10 w-full rounded-md border-border bg-background px-3 text-sm font-bold"
                       >
                         <SelectValue placeholder="Mixed" />
                       </SelectTrigger>
@@ -823,7 +850,7 @@ export function QuickPracticeClient({
               </>
             )}
 
-            <Field className="gap-2.5">
+            <Field className="gap-2">
               <div className="flex items-center justify-between">
                 <FieldLabel
                   htmlFor="question-count"
@@ -831,7 +858,7 @@ export function QuickPracticeClient({
                 >
                   Questions
                 </FieldLabel>
-                <Badge variant="accent" className="font-bold tabular-nums">
+                <Badge className="rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text tabular-nums">
                   <Clock className="size-3.5" aria-hidden="true" />~
                   {estimatedMinutes} min
                 </Badge>
@@ -845,20 +872,20 @@ export function QuickPracticeClient({
                 }}
                 spacing={2}
                 aria-label="Question count presets"
-                className="grid w-full grid-cols-5 gap-2"
+                className="grid w-full grid-cols-5 gap-1.5"
               >
                 {QUESTION_PRESETS.map((preset) => (
                   <ToggleGroupItem
                     key={preset}
                     value={String(preset)}
-                    className="rounded-md h-10 min-w-0 border border-border bg-background text-sm font-bold text-foreground tabular-nums transition-colors hover:bg-muted data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                    className="h-9 min-w-0 rounded-md border border-border bg-background text-sm font-extrabold text-foreground tabular-nums transition-colors hover:bg-muted/60 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
                   >
                     {preset}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <Input
                   id="question-count"
                   type="number"
@@ -866,9 +893,9 @@ export function QuickPracticeClient({
                   max={100}
                   value={questionCount}
                   onChange={(e) => setQuestionCount(Number(e.target.value))}
-                  className="rounded-md h-10 border-border bg-background px-3.5 text-base font-bold tabular-nums"
+                  className="h-10 rounded-md border-border bg-background px-3 text-base font-extrabold tabular-nums"
                 />
-                <span className="shrink-0 text-xs font-semibold text-muted-foreground">
+                <span className="shrink-0 text-xs font-bold text-muted-foreground">
                   −0.50 negative
                 </span>
               </div>
@@ -876,16 +903,18 @@ export function QuickPracticeClient({
 
             {errorMsg && (
               <Alert variant="destructive" role="alert">
-                <AlertDescription>{errorMsg}</AlertDescription>
+                <AlertDescription className="font-bold">
+                  {errorMsg}
+                </AlertDescription>
               </Alert>
             )}
           </FieldGroup>
 
-          <DialogFooter className="pt-2">
+          <DialogFooter className="pt-1">
             <Button
               type="button"
-              size="default"
-              className="w-full text-sm font-extrabold sm:text-base"
+              size="sm"
+              className="h-10 w-full rounded-md text-sm font-extrabold"
               disabled={creating}
               onClick={() => void handleStartPractice()}
             >

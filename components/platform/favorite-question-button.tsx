@@ -30,17 +30,17 @@ export function FavoriteQuestionButton({
         onToggle()
       }}
       className={cn(
-        "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-medium transition-[background-color,border-color,color,box-shadow] duration-150 ease-out disabled:pointer-events-none disabled:opacity-50",
-        showLabel ? "h-8 px-3" : "size-8",
+        "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border text-xs font-bold transition-[background-color,border-color,color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50",
+        showLabel ? "h-8 px-2.5" : "size-8",
         saved
-          ? "bg-warning-subtle text-warning shadow-2xs hover:bg-warning-subtle/90"
-          : "bg-secondary/65 text-muted-foreground hover:bg-secondary hover:text-foreground",
+          ? "border-warning/35 bg-warning-subtle text-warning hover:border-warning/55"
+          : "border-border bg-surface-elevated text-muted-foreground hover:border-primary/40 hover:bg-muted/50 hover:text-foreground",
         className
       )}
     >
       <Star
-        className={cn("size-3.5 transition-transform", saved && "scale-110 fill-current")}
-        strokeWidth={2}
+        className={cn("size-3.5", saved && "fill-current")}
+        strokeWidth={2.2}
         aria-hidden="true"
       />
       {showLabel && <span>{saved ? "Saved" : "Save"}</span>}

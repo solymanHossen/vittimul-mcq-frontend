@@ -12,15 +12,37 @@ import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import { formatCentiMarks } from "@/lib/engine/scoring"
-import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
 import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import type { Exam } from "@/types/domain"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ArrowRight, Calendar, Clock, Radio, Search, X } from "lucide-react"
+import {
+  ArrowRight,
+  BellRing,
+  Calendar,
+  Clock,
+  FileText,
+  Radio,
+  Search,
+  Target,
+  X,
+} from "lucide-react"
 
 interface ExamsCatalogClientProps {
   exams: Exam[]
@@ -97,74 +119,148 @@ export function ExamsCatalogClient({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-          Live Exams
-        </h1>
+    <div className="flex min-w-0 flex-col gap-3.5">
+      {/* Compact Header + Search */}
+      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text shadow-2xs sm:size-11">
+            <Radio className="size-5" strokeWidth={2.2} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
+                Live Exams
+              </h1>
+              {counts.live > 0 && (
+                <Badge className="rounded-sm border border-destructive/25 bg-destructive-subtle px-2 py-0.5 text-xs font-extrabold text-destructive-text tabular-nums">
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 rounded-full bg-destructive"
+                  />
+                  {counts.live} Live
+                </Badge>
+              )}
+              {activeCategory && (
+                <Badge
+                  variant="outline"
+                  className="rounded-sm border-category-badge-bg/25 bg-category-badge-subtle px-2 py-0.5 text-xs font-extrabold text-category-badge-subtle-fg"
+                >
+                  {activeCategory.code}
+                </Badge>
+              )}
+            </div>
+            <p className="mt-0.5 truncate text-xs font-bold text-muted-foreground sm:text-sm">
+              Timed model tests, live merit rankings, and scheduled sessions.
+            </p>
+          </div>
+        </div>
 
-        <div className="relative w-full sm:w-80">
-          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+        <InputGroup className="h-10 w-full rounded-md border-border bg-surface-elevated shadow-2xs sm:w-80">
+          <InputGroupAddon align="inline-start" className="pl-3">
+            <Search className="text-muted-foreground" aria-hidden="true" />
+          </InputGroupAddon>
+          <InputGroupInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search exams..."
             aria-label="Search live exams"
-            className="h-11 rounded-full border-0 bg-card pr-10 pl-11 shadow-sm transition-shadow focus-visible:shadow-md"
+            className="h-full text-sm font-semibold"
           />
           {search && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setSearch("")}
-              className="absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
-            >
-              <X className="size-3.5" />
-            </button>
+            <InputGroupAddon align="inline-end" className="pr-1">
+              <InputGroupButton
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                aria-label="Clear search"
+                onClick={() => setSearch("")}
+              >
+                <X aria-hidden="true" />
+              </InputGroupButton>
+            </InputGroupAddon>
           )}
-        </div>
+        </InputGroup>
+      </header>
+
+      {examsQuery.isError && (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2.5">
+            <span className="font-bold">
+              Could not refresh live exams right now.
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="rounded-md font-extrabold"
+              onClick={() => void examsQuery.refetch()}
+            >
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Status Filter Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as ExamTab)}>
+          <TabsList className="h-auto max-w-full flex-wrap justify-start gap-1 rounded-md border border-border bg-muted/50 p-1">
+            <TabsTrigger
+              value="LIVE"
+              className="gap-1.5 rounded-sm px-3 py-1.5 text-xs font-extrabold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs sm:text-sm"
+            >
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-destructive"
+              />
+              Live
+              <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-extrabold text-foreground tabular-nums">
+                {counts.live}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="UPCOMING"
+              className="gap-1.5 rounded-sm px-3 py-1.5 text-xs font-extrabold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs sm:text-sm"
+            >
+              Upcoming
+              <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-extrabold text-foreground tabular-nums">
+                {counts.upcoming}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="ALL"
+              className="gap-1.5 rounded-sm px-3 py-1.5 text-xs font-extrabold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs sm:text-sm"
+            >
+              All
+              <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-extrabold text-foreground tabular-nums">
+                {counts.all}
+              </span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {activeCategory && (
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            className="h-8 rounded-md font-bold"
+            onClick={() => setSelectedCode("ALL")}
+          >
+            Showing {activeCategory.name}
+            <X data-icon="inline-end" aria-hidden="true" />
+          </Button>
+        )}
       </div>
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as ExamTab)}>
-        <TabsList className="h-auto max-w-full flex-wrap justify-start gap-1 rounded-full border-0 bg-card p-1.5 shadow-sm">
-          <TabsTrigger
-            value="LIVE"
-            className="gap-2 rounded-full px-4 py-2 text-sm font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
-          >
-            <span className="size-1.5 rounded-full bg-current" />
-            Live
-            <span className="rounded-full bg-current/15 px-2 py-0.5 text-xs font-semibold tabular-nums">
-              {counts.live}
-            </span>
-          </TabsTrigger>
-          <TabsTrigger
-            value="UPCOMING"
-            className="gap-2 rounded-full px-4 py-2 text-sm font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
-          >
-            Upcoming
-            <span className="rounded-full bg-current/15 px-2 py-0.5 text-xs font-semibold tabular-nums">
-              {counts.upcoming}
-            </span>
-          </TabsTrigger>
-          <TabsTrigger
-            value="ALL"
-            className="gap-2 rounded-full px-4 py-2 text-sm font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
-          >
-            All
-            <span className="rounded-full bg-current/15 px-2 py-0.5 text-xs font-semibold tabular-nums">
-              {counts.all}
-            </span>
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-
+      {/* Exam Cards Grid */}
       {exams.length === 0 ? (
         <EmptyState
           icon={
             tab === "UPCOMING" ? (
-              <Calendar className="size-5" />
+              <Calendar aria-hidden="true" />
             ) : (
-              <Radio className="size-5" />
+              <Radio aria-hidden="true" />
             )
           }
           title={
@@ -180,12 +276,23 @@ export function ExamsCatalogClient({
           action={
             activeCategory ? (
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
-                className="rounded-full"
+                className="rounded-md font-bold"
                 onClick={() => setSelectedCode("ALL")}
               >
                 Show All Categories
+              </Button>
+            ) : search ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="rounded-md font-bold"
+                onClick={() => setSearch("")}
+              >
+                Clear Search
               </Button>
             ) : undefined
           }
@@ -193,7 +300,7 @@ export function ExamsCatalogClient({
       ) : (
         <div
           className={cn(
-            "grid grid-cols-1 gap-5 transition-opacity xl:grid-cols-2 2xl:grid-cols-3",
+            "grid grid-cols-1 gap-3 transition-opacity xl:grid-cols-2 2xl:grid-cols-3",
             loading && "opacity-60"
           )}
         >
@@ -203,45 +310,40 @@ export function ExamsCatalogClient({
             const isLive = exam.type === "LIVE_MODEL_TEST" && !isUpcoming
             const reminded = remindedIds.includes(exam.id)
             const examCat = getCategoryForExam(exam)
-            const examCatColor = normalizeHexColor(
-              examCat?.brandColor,
-              DEFAULT_BRAND_COLOR
-            )
             const categoryLabel =
               examCat?.name ?? exam.categoryName ?? exam.targetTrack
+            const questionTotal =
+              exam.questionCount ?? exam.questionIds.length
+
             return (
-              <div
+              <Card
                 key={exam.id}
-                className="group flex min-w-0 flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:to-primary/[0.1] hover:shadow-lg"
+                className="flex min-w-0 flex-col justify-between gap-2.5 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40"
               >
-                <div className="flex flex-col gap-3.5">
+                <CardHeader className="flex flex-col gap-2 px-3.5 sm:px-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold sm:text-[13px]"
-                        style={{
-                          backgroundColor: `${examCatColor}16`,
-                          color: examCatColor,
-                        }}
-                      >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge className="gap-1.5 rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text">
                         <CategoryBrandIcon
                           iconKey={examCat?.brandIcon}
                           className="size-3.5"
                         />
                         {categoryLabel}
-                      </span>
-                      <span
+                      </Badge>
+                      <Badge
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
+                          "gap-1.5 rounded-sm border px-2 py-0.5 text-xs font-extrabold",
                           isLive
-                            ? "bg-primary/12 text-primary"
-                            : "bg-secondary/80 text-muted-foreground"
+                            ? "border-destructive/25 bg-destructive-subtle text-destructive-text"
+                            : isUpcoming
+                              ? "border-warning/25 bg-warning-subtle text-warning"
+                              : "border-border bg-muted/50 text-muted-foreground"
                         )}
                       >
                         {isLive && (
                           <span
                             aria-hidden="true"
-                            className="size-1.5 rounded-full bg-primary"
+                            className="size-1.5 rounded-full bg-destructive"
                           />
                         )}
                         {isUpcoming
@@ -249,62 +351,107 @@ export function ExamsCatalogClient({
                           : isLive
                             ? "Live"
                             : "Practice"}
-                      </span>
+                      </Badge>
                     </div>
 
-                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground tabular-nums">
-                      <Clock className="size-4" aria-hidden="true" />
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-extrabold text-muted-foreground tabular-nums">
+                      <Clock className="size-3.5" aria-hidden="true" />
                       {exam.durationMin} min
                     </span>
                   </div>
 
-                  <h2 className="text-xl leading-snug font-semibold tracking-tight text-foreground">
-                    {exam.title}
-                  </h2>
+                  <CardTitle className="font-display text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
+                    <h2 className="line-clamp-2 text-pretty wrap-anywhere">
+                      {exam.title}
+                    </h2>
+                  </CardTitle>
+                </CardHeader>
 
-                  <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-muted-foreground tabular-nums">
-                    <span className="rounded-full bg-secondary/75 px-3 py-1">
-                      {exam.questionIds.length} Questions
-                    </span>
-                    <span className="rounded-full bg-secondary/75 px-3 py-1">
-                      +{formatCentiMarks(exam.marksPerCorrectCenti)} / -
-                      {formatCentiMarks(exam.negativeMarkCenti)}
-                    </span>
+                <CardContent className="flex flex-1 flex-col justify-between gap-3 px-3.5 sm:px-4">
+                  <div className="flex flex-col gap-2">
+                    <div className="grid grid-cols-2 gap-2 rounded-md border border-border bg-muted/35 px-3 py-2 text-xs tabular-nums">
+                      <div className="flex items-center gap-1.5 font-bold text-muted-foreground">
+                        <FileText
+                          className="size-3.5 shrink-0 text-accent-text"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <strong className="font-extrabold text-foreground">
+                            {questionTotal}
+                          </strong>{" "}
+                          Questions
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 font-bold text-muted-foreground">
+                        <Target
+                          className="size-3.5 shrink-0 text-accent-text"
+                          aria-hidden="true"
+                        />
+                        <span className="font-extrabold text-foreground">
+                          +{formatCentiMarks(exam.marksPerCorrectCenti)} / −
+                          {formatCentiMarks(exam.negativeMarkCenti)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {isUpcoming && exam.startsAtMs && (
+                      <p className="inline-flex items-center gap-1.5 rounded-md border border-warning/25 bg-warning-subtle/60 px-2.5 py-1.5 text-xs font-bold text-warning tabular-nums">
+                        <Calendar
+                          className="size-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {new Date(exam.startsAtMs).toLocaleString()}
+                        </span>
+                      </p>
+                    )}
                   </div>
 
-                  {isUpcoming && exam.startsAtMs && (
-                    <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                      <Calendar className="size-4 text-primary" />
-                      {new Date(exam.startsAtMs).toLocaleString()}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  {isUpcoming ? (
-                    <Button
-                      type="button"
-                      variant={reminded ? "secondary" : "outline"}
-                      className="h-11 w-full rounded-full text-[15px] font-medium"
-                      onClick={() => toggleReminder(exam.id)}
-                      aria-pressed={reminded}
-                    >
-                      <Calendar data-icon="inline-start" />
-                      {reminded ? "Reminder Set" : "Remind Me"}
-                    </Button>
-                  ) : (
-                    <Button
-                      asChild
-                      className="h-11 w-full rounded-full text-[15px] font-medium shadow-xs transition-colors duration-150 ease-out"
-                    >
-                      <Link href={`/exams/${exam.id}`}>
-                        Start Exam
-                        <ArrowRight data-icon="inline-end" />
-                      </Link>
-                    </Button>
-                  )}
-                </div>
-              </div>
+                  <div className="mt-auto pt-0.5">
+                    {isUpcoming ? (
+                      <Button
+                        type="button"
+                        variant={reminded ? "outline-primary" : "outline"}
+                        size="sm"
+                        className={cn(
+                          "h-9 w-full rounded-md text-sm font-extrabold",
+                          reminded &&
+                            "border-primary/40 bg-accent text-accent-text hover:text-accent-text"
+                        )}
+                        onClick={() => toggleReminder(exam.id)}
+                        aria-pressed={reminded}
+                      >
+                        {reminded ? (
+                          <BellRing
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Calendar
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {reminded ? "Reminder Set" : "Remind Me"}
+                      </Button>
+                    ) : (
+                      <Button
+                        asChild
+                        size="sm"
+                        className="h-9 w-full rounded-md text-sm font-extrabold"
+                      >
+                        <Link href={`/exams/${exam.id}`}>
+                          Start Exam
+                          <ArrowRight
+                            data-icon="inline-end"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
             )
           })}
         </div>

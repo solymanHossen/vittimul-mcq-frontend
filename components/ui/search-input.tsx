@@ -24,7 +24,7 @@ export function SearchInput({
   return (
     <InputGroup
       className={cn(
-        "h-11 rounded-xl border-border/80 bg-secondary/35 shadow-none has-[[data-slot=input-group-control]:focus-visible]:bg-card",
+        "h-10 rounded-md border-border bg-surface-elevated shadow-2xs has-[[data-slot=input-group-control]:focus-visible]:border-primary",
         containerClassName
       )}
     >
@@ -32,7 +32,7 @@ export function SearchInput({
         <Search aria-hidden="true" />
       </InputGroupAddon>
       <InputGroupInput
-        className={cn("h-full text-sm", className)}
+        className={cn("h-full text-sm font-semibold", className)}
         {...props}
       />
     </InputGroup>

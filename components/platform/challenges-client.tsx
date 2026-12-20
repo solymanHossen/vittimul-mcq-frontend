@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
+import { cn } from "@/lib/utils"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import type {
@@ -17,16 +18,21 @@ import type {
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/ui/page-header"
+import { StatCard } from "@/components/ui/stat-card"
+import { EmptyState } from "@/components/ui/empty-state"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Progress } from "@/components/ui/progress"
+import { Separator } from "@/components/ui/separator"
 import { Slider } from "@/components/ui/slider"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -41,12 +47,26 @@ import {
 } from "@/components/ui/select"
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { ThumbsUp, Copy, Check, Swords, Trophy } from "lucide-react"
+import {
+  ArrowRight,
+  BookMarked,
+  Check,
+  Copy,
+  Flame,
+  Hash,
+  Plus,
+  Swords,
+  ThumbsUp,
+  Trophy,
+  Users,
+  Zap,
+} from "lucide-react"
 
 interface MnemonicItem {
   id: string
@@ -98,6 +118,7 @@ export function ChallengesClient({
   const [selectedExamIdState, setSelectedExamId] = useState("")
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
+  const [joining, setJoining] = useState(false)
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
 
@@ -171,6 +192,15 @@ export function ChallengesClient({
   const loading =
     (challengesQuery.isPending && !challengesQuery.data) ||
     (examsQuery.isPending && !examsQuery.data)
+
+  const battleSummary = useMemo(() => {
+    const wins = matches.filter((m) => m.outcome === "WIN").length
+    const xp = matches.reduce((sum, m) => sum + (m.xpEarned ?? 0), 0)
+    const openRooms = challenges.filter((c) => c.status === "OPEN").length
+    const winRate =
+      matches.length > 0 ? Math.round((wins / matches.length) * 100) : 0
+    return { wins, xp, openRooms, winRate }
+  }, [matches, challenges])
 
   const reload = async () => {
     await Promise.all([
@@ -310,7 +340,8 @@ export function ChallengesClient({
   }
 
   const joinChallenge = async () => {
-    if (!inviteCode.trim()) return
+    if (!inviteCode.trim() || joining) return
+    setJoining(true)
     setError("")
     setMessage("")
     try {
@@ -322,6 +353,8 @@ export function ChallengesClient({
       await reload()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not join room.")
+    } finally {
+      setJoining(false)
     }
   }
 
@@ -342,40 +375,144 @@ export function ChallengesClient({
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-6" aria-label="Loading challenges">
-        <Skeleton className="h-56 w-full rounded-3xl" />
-        <Skeleton className="h-44 w-full rounded-3xl" />
+      <div
+        className="flex flex-col gap-3"
+        role="status"
+        aria-label="Loading challenges"
+        aria-busy="true"
+      >
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-11 rounded-lg" />
+          <div className="flex flex-col gap-1.5">
+            <Skeleton className="h-6 w-44 rounded-sm" />
+            <Skeleton className="h-4 w-64 rounded-sm" />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-18 rounded-lg" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
+          <Skeleton className="h-56 rounded-lg xl:col-span-8" />
+          <Skeleton className="h-56 rounded-lg xl:col-span-4" />
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
-      <PageHeader title="Battle Arena" />
+    <div className="flex min-w-0 flex-col gap-3">
+      <PageHeader
+        title="Battle Arena"
+        subtitle="১ বনাম ১ লাইভ কুইজ, ফ্রেন্ড চ্যালেঞ্জ রুম ও কমিউনিটি শর্টকাট নোট"
+        icon={<Swords strokeWidth={2.2} />}
+        badge={
+          <Badge
+            variant="outline"
+            className="rounded-sm border-primary/25 bg-accent text-xs font-extrabold text-accent-text"
+          >
+            LIVE 1v1
+          </Badge>
+        }
+        actions={
+          <Button
+            type="button"
+            size="sm"
+            className="h-9 rounded-md px-3.5 text-sm font-extrabold"
+            onClick={() => setSetupOpen(true)}
+          >
+            <Swords data-icon="inline-start" aria-hidden="true" />
+            Quick Battle
+          </Button>
+        }
+      />
+
       {error && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
+        <Alert variant="destructive" role="alert" className="rounded-lg">
+          <AlertDescription className="font-bold">{error}</AlertDescription>
         </Alert>
       )}
       {message && (
-        <Alert className="bg-secondary text-foreground">
-          <AlertDescription className="font-medium">{message}</AlertDescription>
+        <Alert className="rounded-lg border-success/30 bg-success-subtle text-foreground">
+          <AlertDescription className="font-bold text-success">
+            {message}
+          </AlertDescription>
         </Alert>
       )}
 
+      {/* Compact Battle KPI Row */}
+      <section
+        aria-label="Battle statistics"
+        className="grid grid-cols-2 gap-2.5 xl:grid-cols-4"
+      >
+        <StatCard
+          label="Matches Played"
+          value={matches.length}
+          icon={<Swords />}
+          tone="primary"
+        />
+        <StatCard
+          label="Battles Won"
+          value={battleSummary.wins}
+          hint={
+            matches.length > 0 ? `${battleSummary.winRate}% win rate` : "Play 1v1"
+          }
+          icon={<Trophy />}
+          tone="warning"
+        />
+        <StatCard
+          label="Battle XP"
+          value={battleSummary.xp.toLocaleString()}
+          unit="XP"
+          icon={<Zap />}
+          tone="success"
+        />
+        <StatCard
+          label="Open Rooms"
+          value={battleSummary.openRooms}
+          icon={<Users />}
+          tone="default"
+        />
+      </section>
+
       {/* 1v1 Live Battle Arena Stage + Recent Matches */}
-      <section className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
-        <Card className="min-w-0 border-border/50 xl:col-span-8">
-          <CardHeader>
-            <CardTitle>1v1 Battle</CardTitle>
+      <section className="grid grid-cols-1 items-start gap-3 xl:grid-cols-12">
+        <Card className="min-w-0 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs xl:col-span-8">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                <Swords className="size-4" strokeWidth={2.2} aria-hidden="true" />
+              </span>
+              <CardTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
+                1v1 Battle
+              </CardTitle>
+            </div>
+            {activeBattle && !activeBattle.finished && (
+              <CardAction className="self-center">
+                <Badge
+                  variant="outline"
+                  className="rounded-sm border-primary/25 bg-accent font-mono text-xs font-extrabold text-accent-text tabular-nums"
+                >
+                  Q{activeBattle.currentIndex + 1}/
+                  {activeBattle.questions.length}
+                </Badge>
+              </CardAction>
+            )}
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-3.5 sm:px-4">
             {activeBattle ? (
               activeBattle.finished ? (
-                <div className="flex flex-col items-center gap-5 py-4 text-center">
+                <div className="flex flex-col items-center gap-3.5 rounded-md border border-border bg-muted/30 px-4 py-5 text-center">
                   <Badge
-                    variant="default"
-                    className="rounded-full px-4 py-1 text-xs"
+                    variant={
+                      activeBattle.userScore > activeBattle.opponentScore
+                        ? "success"
+                        : activeBattle.userScore < activeBattle.opponentScore
+                          ? "destructive"
+                          : "warning"
+                    }
+                    className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold"
                   >
                     {activeBattle.userScore > activeBattle.opponentScore
                       ? "VICTORY"
@@ -383,29 +520,32 @@ export function ChallengesClient({
                         ? "DEFEAT"
                         : "DRAW"}
                   </Badge>
-                  <h2 className="text-3xl font-medium tracking-tight">
+                  <h2 className="font-display text-3xl font-extrabold tracking-tight text-foreground tabular-nums">
                     {activeBattle.userScore} — {activeBattle.opponentScore}
                   </h2>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-sm font-bold text-muted-foreground">
                     {currentUserName} vs {activeBattle.opponent.name} ·{" "}
                     {activeBattle.subjectName}
                     {activeBattle.recordedMatch
                       ? ` · +${activeBattle.recordedMatch.xpEarned} XP earned`
                       : ""}
                   </p>
-                  <div className="flex flex-wrap justify-center gap-3">
+                  <div className="flex flex-wrap justify-center gap-2 pt-1">
                     <Button
-                      className="rounded-full"
+                      size="sm"
+                      className="rounded-md font-extrabold"
                       onClick={() => {
                         setActiveBattle(null)
                         setSetupOpen(true)
                       }}
                     >
+                      <Swords data-icon="inline-start" aria-hidden="true" />
                       Play Again
                     </Button>
                     <Button
                       variant="outline"
-                      className="rounded-full"
+                      size="sm"
+                      className="rounded-md font-bold"
                       onClick={() => setActiveBattle(null)}
                     >
                       Back to Arena
@@ -422,83 +562,95 @@ export function ChallengesClient({
                       100
                   )
                   return (
-                    <div className="flex flex-col gap-5">
-                      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-secondary/50 px-4 py-4 text-sm">
-                        <div>
-                          <p className="font-medium text-foreground">
+                    <div className="flex flex-col gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/40 px-3.5 py-2.5 text-sm">
+                        <div className="min-w-0">
+                          <p className="truncate font-extrabold text-foreground">
                             {currentUserName}
                           </p>
-                          <p className="font-mono text-xs text-muted-foreground">
+                          <p className="font-mono text-xs font-bold text-accent-text tabular-nums">
                             Score: {activeBattle.userScore}
                           </p>
                         </div>
                         <Badge
                           variant="outline"
-                          className="rounded-full font-mono"
+                          className="rounded-sm border-border bg-surface-elevated font-mono text-xs font-extrabold tabular-nums"
                         >
-                          Q{activeBattle.currentIndex + 1}/
-                          {activeBattle.questions.length}
+                          {activeBattle.subjectName}
                         </Badge>
-                        <div className="text-right">
-                          <p className="font-medium text-foreground">
+                        <div className="min-w-0 text-right">
+                          <p className="truncate font-extrabold text-foreground">
                             {activeBattle.opponent.name}
                           </p>
-                          <p className="font-mono text-xs text-muted-foreground">
+                          <p className="font-mono text-xs font-bold text-muted-foreground tabular-nums">
                             Score: {activeBattle.opponentScore}
                           </p>
                         </div>
                       </div>
 
-                      <Progress value={progressPct} label="Battle progress" />
+                      <Progress
+                        value={progressPct}
+                        label="Battle progress"
+                        className="h-1.5 rounded-sm"
+                      />
 
-                      <p className="text-lg leading-relaxed wrap-anywhere text-pretty font-medium text-foreground">
+                      <p className="text-base leading-relaxed font-bold wrap-anywhere text-pretty text-foreground sm:text-lg">
                         {q.statement}
                       </p>
 
-                      <div className="grid grid-cols-1 gap-3 2xl:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {q.options.map((opt) => {
                           const isSelected =
                             activeBattle.selectedKey === opt.optionKey
                           const revealed = Boolean(activeBattle.selectedKey)
+                          const isCorrectRevealed = revealed && opt.isCorrect
+                          const isWrongSelected =
+                            revealed && isSelected && !opt.isCorrect
+
                           return (
                             <Button
                               key={opt.optionKey}
                               type="button"
-                              variant={
-                                revealed && opt.isCorrect
-                                  ? "default"
-                                  : isSelected
-                                    ? "destructive"
-                                    : "outline"
-                              }
+                              variant="outline"
                               disabled={revealed}
                               onClick={() =>
                                 void answerBattleQuestion(opt.optionKey)
                               }
-                              className="h-auto min-h-14 justify-start gap-3 rounded-2xl px-5 py-4 text-left whitespace-normal"
+                              className={cn(
+                                "h-auto min-h-12 justify-start gap-2.5 rounded-md border px-3.5 py-2.5 text-left font-bold whitespace-normal transition-[background-color,border-color] duration-150 ease-out",
+                                isCorrectRevealed
+                                  ? "border-success/50 bg-success-subtle text-success opacity-100"
+                                  : isWrongSelected
+                                    ? "border-destructive/50 bg-destructive-subtle text-destructive-text opacity-100"
+                                    : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
+                              )}
                             >
-                              <span className="font-mono text-xs font-medium">
-                                {opt.optionKey}.
+                              <span className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-muted font-mono text-xs font-extrabold text-foreground">
+                                {opt.optionKey}
                               </span>
-                              <span>{opt.label}</span>
+                              <span className="leading-snug">{opt.label}</span>
                             </Button>
                           )
                         })}
                       </div>
 
                       {activeBattle.selectedKey && (
-                        <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-border bg-secondary/40 p-4 sm:flex-row sm:items-center">
+                        <div className="flex flex-col items-start justify-between gap-2.5 rounded-md border border-border bg-muted/35 p-3 sm:flex-row sm:items-center">
                           <SafeRichText
                             as="p"
-                            className="text-sm leading-relaxed wrap-anywhere text-pretty text-muted-foreground"
+                            className="text-sm leading-relaxed font-medium wrap-anywhere text-pretty text-muted-foreground"
                             content={q.explanation}
                           />
                           <Button
                             size="sm"
-                            className="shrink-0 rounded-full"
+                            className="shrink-0 rounded-md font-extrabold"
                             onClick={nextBattleQuestion}
                           >
                             Next Question
+                            <ArrowRight
+                              data-icon="inline-end"
+                              aria-hidden="true"
+                            />
                           </Button>
                         </div>
                       )}
@@ -507,13 +659,27 @@ export function ChallengesClient({
                 })()
               )
             ) : (
-              <div className="flex min-h-32 items-center">
+              <div className="flex flex-col justify-between gap-3 rounded-md border border-border border-l-4 border-l-primary bg-muted/30 p-3.5 sm:flex-row sm:items-center">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                    <Flame className="size-4.5" strokeWidth={2.2} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-foreground sm:text-base">
+                      Ready for a Head-to-Head Sprint?
+                    </p>
+                    <p className="mt-0.5 text-xs font-semibold text-muted-foreground sm:text-sm">
+                      বিষয় ও প্রশ্নের সংখ্যা বেছে নিয়ে তাৎক্ষণিক ১ বনাম ১ কুইজ শুরু করো এবং XP অর্জন করো।
+                    </p>
+                  </div>
+                </div>
                 <Button
                   type="button"
-                  size="lg"
+                  size="sm"
+                  className="h-10 shrink-0 rounded-md px-4 text-sm font-extrabold"
                   onClick={() => setSetupOpen(true)}
                 >
-                  <Swords data-icon="inline-start" />
+                  <Swords data-icon="inline-start" aria-hidden="true" />
                   Start Matchmaking
                 </Button>
               </div>
@@ -521,42 +687,63 @@ export function ChallengesClient({
           </CardContent>
         </Card>
 
-        <Card className="min-w-0 border-border/50 xl:col-span-4">
-          <CardHeader>
-            <CardTitle className="text-base font-medium">
-              Recent Matches
-            </CardTitle>
+        <Card className="min-w-0 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs xl:col-span-4">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 px-3.5 sm:px-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
+                <Trophy className="size-4" strokeWidth={2.2} aria-hidden="true" />
+              </span>
+              <CardTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
+                Recent Matches
+              </CardTitle>
+            </div>
+            {matches.length > 0 && (
+              <CardAction className="self-center">
+                <Badge
+                  variant="outline"
+                  className="rounded-sm text-xs font-extrabold tabular-nums"
+                >
+                  {matches.length}
+                </Badge>
+              </CardAction>
+            )}
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
+          <CardContent className="flex flex-col gap-2 px-3.5 sm:px-4">
             {matches.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-8 text-center">
-                <Trophy className="mb-2 size-6 text-muted-foreground" />
-                <p className="text-sm font-medium text-foreground">
-                  No recent matches
-                </p>
-              </div>
+              <EmptyState
+                icon={<Trophy />}
+                title="No recent matches"
+                description="Start a 1v1 battle to record your score and earn XP."
+                className="py-5"
+              />
             ) : (
               matches.slice(0, 5).map((m) => (
                 <div
                   key={m.id}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-secondary/40 px-3.5 py-3"
+                  className="flex items-center justify-between gap-2.5 rounded-md border border-border bg-muted/35 px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
+                    <p className="truncate text-sm font-extrabold text-foreground">
                       vs {m.opponentName}
                     </p>
-                    <p className="truncate text-xs text-muted-foreground">
+                    <p className="truncate text-xs font-bold text-muted-foreground tabular-nums">
                       {m.subjectName} · {m.userScore}-{m.opponentScore}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <Badge
-                      variant={m.outcome === "WIN" ? "default" : "outline"}
-                      className="rounded-full text-xs"
+                      variant={
+                        m.outcome === "WIN"
+                          ? "success"
+                          : m.outcome === "LOSS"
+                            ? "destructive"
+                            : "warning"
+                      }
+                      className="rounded-sm text-xs font-extrabold"
                     >
                       {m.outcome}
                     </Badge>
-                    <span className="font-mono text-xs text-muted-foreground">
+                    <span className="font-mono text-xs font-extrabold text-muted-foreground tabular-nums">
                       +{m.xpEarned}
                     </span>
                   </div>
@@ -568,37 +755,71 @@ export function ChallengesClient({
       </section>
 
       {/* Friend Challenge Rooms */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <Card className="border-border/50">
-          <CardHeader>
-            <CardTitle>Join by Invite Code</CardTitle>
+      <section
+        aria-label="Friend challenge rooms"
+        className="grid grid-cols-1 gap-3 xl:grid-cols-2"
+      >
+        <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+          <CardHeader className="flex flex-row items-center gap-2 px-3.5 sm:px-4">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+              <Hash className="size-4" strokeWidth={2.2} aria-hidden="true" />
+            </span>
+            <div>
+              <CardTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
+                Join by Invite Code
+              </CardTitle>
+              <CardDescription className="text-xs font-semibold">
+                বন্ধুর পাঠানো ইনভাইট কোড দিয়ে সরাসরি রুমে যোগ দাও
+              </CardDescription>
+            </div>
           </CardHeader>
-          <CardContent className="flex min-w-0 flex-col gap-3 2xl:flex-row">
-            <Input
-              placeholder="e.g. BCS47LIVE"
-              aria-label="Challenge invite code"
-              className="rounded-full"
-              value={inviteCode}
-              onChange={(e) => setInviteCode(e.target.value)}
-            />
-            <Button
-              onClick={() => void joinChallenge()}
-              className="w-full rounded-full sm:w-auto"
+          <CardContent className="px-3.5 sm:px-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void joinChallenge()
+              }}
+              className="flex min-w-0 flex-col gap-2.5 sm:flex-row"
             >
-              Join Room
-            </Button>
+              <Input
+                placeholder="e.g. BCS47LIVE"
+                aria-label="Challenge invite code"
+                className="h-10 flex-1 rounded-md border-border bg-surface-elevated font-mono text-sm font-bold"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+              />
+              <Button
+                type="submit"
+                size="sm"
+                disabled={joining}
+                className="h-10 w-full rounded-md px-4 text-sm font-extrabold sm:w-auto"
+              >
+                {joining && <Spinner data-icon="inline-start" />}
+                Join Room
+              </Button>
+            </form>
           </CardContent>
         </Card>
 
-        <Card className="border-border/50">
-          <CardHeader>
-            <CardTitle>Create Challenge Room</CardTitle>
+        <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+          <CardHeader className="flex flex-row items-center gap-2 px-3.5 sm:px-4">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-success-subtle text-success">
+              <Plus className="size-4" strokeWidth={2.2} aria-hidden="true" />
+            </span>
+            <div>
+              <CardTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
+                Create Challenge Room
+              </CardTitle>
+              <CardDescription className="text-xs font-semibold">
+                একটি মডেল টেস্ট নির্বাচন করে বন্ধুদের চ্যালেঞ্জ করো
+              </CardDescription>
+            </div>
           </CardHeader>
-          <CardContent className="flex min-w-0 flex-col gap-3 2xl:flex-row">
+          <CardContent className="flex min-w-0 flex-col gap-2.5 px-3.5 sm:flex-row sm:px-4">
             <Select value={selectedExamId} onValueChange={setSelectedExamId}>
               <SelectTrigger
                 aria-label="Select exam for challenge"
-                className="h-11 w-full flex-1 rounded-full"
+                className="h-10 w-full flex-1 rounded-md text-sm font-bold"
               >
                 <SelectValue placeholder="Choose an exam" />
               </SelectTrigger>
@@ -613,63 +834,73 @@ export function ChallengesClient({
               </SelectContent>
             </Select>
             <Button
+              type="button"
+              size="sm"
               onClick={() => void createChallenge()}
               disabled={creating || !selectedExamId}
-              className="w-full rounded-full sm:w-auto"
+              className="h-10 w-full rounded-md px-4 text-sm font-extrabold sm:w-auto"
             >
+              {creating && <Spinner data-icon="inline-start" />}
               {creating ? "Creating..." : "Create"}
             </Button>
           </CardContent>
         </Card>
-      </div>
+      </section>
 
       {challenges.length > 0 && (
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <section
+          aria-label="Active challenge rooms"
+          className="grid grid-cols-1 gap-3 xl:grid-cols-2"
+        >
           {challenges.map((c) => (
-            <Card key={c.id} className="border-border/50">
-              <CardHeader>
+            <Card
+              key={c.id}
+              className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs"
+            >
+              <CardHeader className="gap-2 px-3.5 sm:px-4">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="default" className="rounded-full font-mono">
+                  <div className="flex items-center gap-1.5">
+                    <Badge
+                      variant="default"
+                      className="rounded-sm font-mono text-xs font-extrabold"
+                    >
                       {c.inviteCode}
                     </Badge>
                     <Button
                       type="button"
-                      variant="ghost"
-                      size="icon"
+                      variant="outline"
+                      size="icon-xs"
                       onClick={() => void copyCode(c.inviteCode)}
                       aria-label={`Copy invite code ${c.inviteCode}`}
-                      className="size-8 rounded-full"
+                      className="rounded-md"
                     >
-                      {copiedCode === c.inviteCode ? (
-                        <Check className="size-4" />
-                      ) : (
-                        <Copy className="size-4" />
-                      )}
+                      {copiedCode === c.inviteCode ? <Check /> : <Copy />}
                     </Button>
                   </div>
                   <Badge
-                    variant={c.status === "OPEN" ? "secondary" : "outline"}
-                    className="rounded-full"
+                    variant={c.status === "OPEN" ? "success" : "outline"}
+                    className="rounded-sm text-xs font-extrabold"
                   >
                     {c.status}
                   </Badge>
                 </div>
-                <CardTitle className="pt-2">{c.examTitle}</CardTitle>
-                <CardDescription>
+                <CardTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
+                  {c.examTitle}
+                </CardTitle>
+                <CardDescription className="text-xs font-bold">
                   Host: {c.hostName} · {c.entries.length} submitted
                 </CardDescription>
               </CardHeader>
-              <CardContent className="flex flex-col gap-3">
+              <CardContent className="flex flex-col gap-2 px-3.5 sm:px-4">
                 {c.entries.slice(0, 3).map((e, idx) => (
                   <div
                     key={e.userId}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/60 px-4 py-3 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/35 px-3 py-2 text-sm"
                   >
-                    <span className="font-medium">
+                    <span className="font-extrabold text-foreground">
                       #{idx + 1} {e.displayName}
                     </span>
-                    <span className="font-mono font-medium text-foreground">
+                    <span className="font-mono font-extrabold text-accent-text tabular-nums">
                       {formatCentiMarks(e.finalScoreCenti)} pts
                     </span>
                   </div>
@@ -677,48 +908,76 @@ export function ChallengesClient({
                 {c.status === "OPEN" && (
                   <Button
                     asChild
-                    size="lg"
-                    className="mt-1 w-full rounded-full"
+                    size="sm"
+                    className="mt-1 h-9 w-full rounded-md text-sm font-extrabold"
                   >
                     <Link href={`/exams/${c.examId}?challengeId=${c.id}`}>
                       Compete Now
+                      <ArrowRight data-icon="inline-end" aria-hidden="true" />
                     </Link>
                   </Button>
                 )}
               </CardContent>
             </Card>
           ))}
-        </div>
+        </section>
       )}
 
       {/* Community Mnemonics Vault */}
       {mnemonics.length > 0 && (
-        <Card className="border-border/50">
-          <CardHeader>
-            <CardTitle>Community Mnemonics</CardTitle>
+        <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 px-3.5 sm:px-4">
+            <div className="flex items-center gap-2">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                <BookMarked
+                  className="size-4"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+              </span>
+              <CardTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
+                Community Mnemonics
+              </CardTitle>
+            </div>
+            <CardAction className="self-center">
+              <Badge
+                variant="outline"
+                className="rounded-sm text-xs font-extrabold tabular-nums"
+              >
+                {mnemonics.length} tips
+              </Badge>
+            </CardAction>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="flex flex-col gap-2.5 px-3.5 sm:px-4">
             {mnemonics.map((m) => (
               <div
                 key={m.id}
-                className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-border/60 p-5"
+                className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-border bg-muted/30 p-3 transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/45"
               >
-                <div className="flex flex-col gap-2">
-                  <p className="text-base leading-relaxed text-foreground">
+                <div className="min-w-0 flex-1 flex-col gap-1.5">
+                  <p className="text-sm leading-relaxed font-bold text-foreground sm:text-base">
                     {m.content}
                   </p>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <div className="mt-1.5 flex items-center gap-2 text-xs font-bold text-muted-foreground">
                     <span>By {m.authorName}</span>
-                    <Badge variant="outline">{m.status}</Badge>
+                    <Separator orientation="vertical" className="h-3" />
+                    <Badge
+                      variant="outline"
+                      className="rounded-sm text-xs font-extrabold"
+                    >
+                      {m.status}
+                    </Badge>
                   </div>
                 </div>
                 <Button
+                  type="button"
+                  size="sm"
                   variant={m.upvotedByMe ? "default" : "outline"}
                   aria-label={`Upvote mnemonic by ${m.authorName}`}
                   onClick={() => void toggleVote(m.id)}
-                  className="shrink-0 rounded-full"
+                  className="h-8 shrink-0 rounded-md px-3 text-xs font-extrabold tabular-nums"
                 >
-                  <ThumbsUp data-icon="inline-start" />
+                  <ThumbsUp data-icon="inline-start" aria-hidden="true" />
                   {m.upvotesCount}
                 </Button>
               </div>
@@ -727,17 +986,27 @@ export function ChallengesClient({
         </Card>
       )}
 
-      {/* Battle setup */}
+      {/* Battle setup Dialog */}
       <Dialog open={setupOpen} onOpenChange={setSetupOpen}>
-        <DialogContent className="rounded-3xl sm:max-w-md">
+        <DialogContent className="rounded-lg sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>1v1 Battle Matchmaking</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                <Swords className="size-4" strokeWidth={2.2} aria-hidden="true" />
+              </span>
+              1v1 Battle Matchmaking
+            </DialogTitle>
+            <DialogDescription className="text-xs font-semibold">
+              বিষয়, অধ্যায় ও প্রশ্নের সংখ্যা নির্বাচন করে ম্যাচ শুরু করো।
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-sm">Subject Selection</Label>
+          <FieldGroup className="gap-3.5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field>
+                <FieldLabel className="text-xs font-extrabold">
+                  Subject Selection
+                </FieldLabel>
                 <Select
                   value={battleSubjectId}
                   onValueChange={(v) => {
@@ -745,7 +1014,7 @@ export function ChallengesClient({
                     setBattleTopicId("ALL")
                   }}
                 >
-                  <SelectTrigger className="h-10 w-full rounded-full text-xs">
+                  <SelectTrigger className="h-9 w-full rounded-md text-xs font-bold">
                     <SelectValue placeholder="All Subjects" />
                   </SelectTrigger>
                   <SelectContent>
@@ -759,12 +1028,14 @@ export function ChallengesClient({
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-              </div>
+              </Field>
 
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-sm">Subject Part</Label>
+              <Field>
+                <FieldLabel className="text-xs font-extrabold">
+                  Subject Part
+                </FieldLabel>
                 <Select value={battlePart} onValueChange={setBattlePart}>
-                  <SelectTrigger className="h-10 w-full rounded-full text-xs">
+                  <SelectTrigger className="h-9 w-full rounded-md text-xs font-bold">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -775,13 +1046,15 @@ export function ChallengesClient({
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-              </div>
+              </Field>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-sm">Chapter / Topic</Label>
+            <Field>
+              <FieldLabel className="text-xs font-extrabold">
+                Chapter / Topic
+              </FieldLabel>
               <Select value={battleTopicId} onValueChange={setBattleTopicId}>
-                <SelectTrigger className="h-10 w-full rounded-full text-xs">
+                <SelectTrigger className="h-9 w-full rounded-md text-xs font-bold">
                   <SelectValue placeholder="All Chapters" />
                 </SelectTrigger>
                 <SelectContent>
@@ -795,14 +1068,19 @@ export function ChallengesClient({
                   </SelectGroup>
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
 
-            <div className="flex flex-col gap-2.5 pt-1">
-              <div className="flex items-center justify-between text-xs">
-                <Label className="text-sm">Number of Questions</Label>
-                <span className="font-mono text-base font-medium text-foreground">
-                  {battleQuestionCount}
-                </span>
+            <Field>
+              <div className="flex items-center justify-between">
+                <FieldLabel className="text-xs font-extrabold">
+                  Number of Questions
+                </FieldLabel>
+                <Badge
+                  variant="outline"
+                  className="rounded-sm border-primary/25 bg-accent font-mono text-xs font-extrabold text-accent-text tabular-nums"
+                >
+                  {battleQuestionCount} Qs
+                </Badge>
               </div>
               <Slider
                 min={5}
@@ -811,21 +1089,26 @@ export function ChallengesClient({
                 value={[battleQuestionCount]}
                 onValueChange={(vals) => setBattleQuestionCount(vals[0] ?? 15)}
               />
-              <div className="flex justify-between text-xs text-muted-foreground">
+              <div className="flex justify-between text-xs font-bold text-muted-foreground tabular-nums">
                 <span>5</span>
                 <span>100</span>
               </div>
-            </div>
-          </div>
+            </Field>
+          </FieldGroup>
 
-          <DialogFooter className="pt-2">
+          <DialogFooter className="pt-3">
             <Button
               type="button"
-              size="lg"
-              className="h-11 w-full rounded-full font-medium"
+              size="sm"
+              className="h-10 w-full rounded-md text-sm font-extrabold"
               disabled={matching}
               onClick={() => void startMatchmaking()}
             >
+              {matching ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <Swords data-icon="inline-start" aria-hidden="true" />
+              )}
               {matching ? "Finding Opponent..." : "Start Matchmaking"}
             </Button>
           </DialogFooter>

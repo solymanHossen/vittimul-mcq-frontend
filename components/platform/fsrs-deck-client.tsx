@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { CategoryBrandIcon } from "@/lib/category-icons"
+import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { useWorkspaceStore } from "@/stores/use-workspace-store"
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
@@ -664,91 +665,115 @@ export function FsrsDeckClient({
   return (
     <div
       className={cn(
-        " flex w-full min-w-0 flex-col gap-5",
+        "flex w-full min-w-0 flex-col gap-3.5",
         view === "review" && "mx-auto max-w-3xl"
       )}
     >
-      {/* Unified Header */}
-      <header className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
-                Spaced Review
-              </h1>
-
-              {activeCategory && (
-                <Badge className="border border-category-badge-bg/25 bg-category-badge-subtle text-category-badge-subtle-fg gap-1.5 text-xs font-extrabold">
-                  <CategoryBrandIcon
-                    iconKey={activeCategory.brandIcon}
-                    className="size-3.5"
-                  />
-                  {activeCategory.name}
-                </Badge>
+      {/* Unified Compact Swiss Header */}
+      <header className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              className={cn(
+                "flex size-11 shrink-0 items-center justify-center rounded-lg shadow-2xs",
+                activeCategory
+                  ? "bg-category-badge-bg text-category-badge-fg"
+                  : "bg-accent text-accent-text"
               )}
+            >
+              {activeCategory ? (
+                <CategoryBrandIcon
+                  iconKey={activeCategory.brandIcon}
+                  className="size-5.5"
+                />
+              ) : (
+                <Layers className="size-5.5" aria-hidden="true" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                  Spaced Review
+                </h1>
 
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label="How Spaced Review works"
-                    className="text-muted-foreground hover:text-foreground"
+                {activeCategory && (
+                  <Badge className="border border-category-badge-bg/25 bg-category-badge-subtle text-xs font-extrabold text-category-badge-subtle-fg">
+                    {activeCategory.name}
+                  </Badge>
+                )}
+
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label="How Spaced Review works"
+                      className="rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                    >
+                      <HelpCircle aria-hidden="true" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="start"
+                    className="w-80 rounded-lg border border-border bg-popover p-3.5 shadow-md"
                   >
-                    <HelpCircle aria-hidden="true" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="start"
-                  className="w-80 border-border bg-popover p-4 shadow-md"
-                >
-                  <div className="flex flex-col gap-3 text-sm">
-                    <p className="font-extrabold text-foreground">
-                      Anki Memory System (FSRS)
-                    </p>
-                    <p className="leading-relaxed text-muted-foreground">
-                      Create your own subject decks, write manual flashcards, or
-                      import MCQs from any category, chapter, or Favorites.
-                      Cards return right before you forget them.
-                    </p>
-                    <div className="rounded-md flex flex-col gap-1.5 border border-border bg-muted/40 p-3 text-xs">
-                      <div className="flex justify-between">
-                        <span className="font-bold text-accent-text">New</span>
-                        <span className="text-muted-foreground">
-                          Not studied yet
-                        </span>
+                    <div className="flex flex-col gap-2.5 text-sm">
+                      <p className="font-display font-extrabold text-foreground">
+                        Anki Memory System (FSRS)
+                      </p>
+                      <p className="text-xs leading-relaxed font-medium text-muted-foreground">
+                        Create your own subject decks, write manual flashcards,
+                        or import MCQs from any category, chapter, or Favorites.
+                        Cards return right before you forget them.
+                      </p>
+                      <div className="flex flex-col gap-1.5 rounded-md border border-border bg-muted/40 p-2.5 text-xs">
+                        <div className="flex justify-between gap-2">
+                          <span className="font-extrabold text-accent-text">
+                            New
+                          </span>
+                          <span className="font-medium text-muted-foreground">
+                            Not studied yet
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span className="font-extrabold text-destructive-text">
+                            Learn
+                          </span>
+                          <span className="font-medium text-muted-foreground">
+                            Missed / repeats inside session
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span className="font-extrabold text-success">
+                            Due
+                          </span>
+                          <span className="font-medium text-muted-foreground">
+                            Ready for memory review today
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="font-bold text-destructive-text">
-                          Learn
-                        </span>
-                        <span className="text-muted-foreground">
-                          Missed / repeats inside session
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="font-bold text-success">Due</span>
-                        <span className="text-muted-foreground">
-                          Ready for memory review today
-                        </span>
-                      </div>
+                      <p className="text-xs font-medium text-muted-foreground">
+                        Shortcuts: <strong>Space</strong> reveal ·{" "}
+                        <strong>1–4</strong> rate · <strong>F</strong> favorite
+                      </p>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      Shortcuts: <strong>Space</strong> reveal ·{" "}
-                      <strong>1–4</strong> rate · <strong>F</strong> favorite
-                    </p>
-                  </div>
-                </PopoverContent>
-              </Popover>
+                  </PopoverContent>
+                </Popover>
+              </div>
+              <p className="mt-0.5 text-sm font-medium text-muted-foreground">
+                Revise questions right before you forget them.
+              </p>
             </div>
-            <p className="text-sm font-semibold text-muted-foreground sm:text-base">
-              Revise questions right before you forget them.
-            </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <Button asChild variant="outline" size="sm" className="font-bold">
+          <div className="flex items-center gap-2">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md border-border px-3 font-bold text-foreground hover:border-primary/40 hover:bg-muted/50"
+            >
               <Link href="/favorites">
                 <Star
                   data-icon="inline-start"
@@ -765,7 +790,7 @@ export function FsrsDeckClient({
                 setEditingDeck(null)
                 setDeckDialogOpen(true)
               }}
-              className="font-extrabold"
+              className="h-9 rounded-md px-3.5 font-extrabold"
             >
               <Plus data-icon="inline-start" aria-hidden="true" />
               New Deck
@@ -774,7 +799,7 @@ export function FsrsDeckClient({
         </div>
 
         {/* View Switcher Tabs: My Decks vs Quick Review */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border pb-2.5">
           <Tabs
             value={view}
             onValueChange={(next) => setView(next as "decks" | "review")}
@@ -782,14 +807,14 @@ export function FsrsDeckClient({
             <TabsList className="rounded-md bg-muted/60 p-1">
               <TabsTrigger
                 value="decks"
-                className="rounded-sm gap-1.5 px-3.5 text-sm font-bold"
+                className="gap-1.5 rounded-sm px-3 text-xs font-extrabold sm:text-sm"
               >
-                <Layers className="size-4" aria-hidden="true" />
+                <Layers aria-hidden="true" />
                 My Decks
                 {decks.length > 0 && (
                   <Badge
                     variant="accent"
-                    className="px-1.5 py-0 text-xs font-extrabold tabular-nums"
+                    className="px-1.5 py-0 text-xs font-extrabold text-accent-text tabular-nums"
                   >
                     {decks.length}
                   </Badge>
@@ -797,9 +822,9 @@ export function FsrsDeckClient({
               </TabsTrigger>
               <TabsTrigger
                 value="review"
-                className="rounded-sm gap-1.5 px-3.5 text-sm font-bold"
+                className="gap-1.5 rounded-sm px-3 text-xs font-extrabold sm:text-sm"
               >
-                <Play className="size-4" aria-hidden="true" />
+                <Play aria-hidden="true" />
                 Quick Review
               </TabsTrigger>
             </TabsList>
@@ -808,7 +833,7 @@ export function FsrsDeckClient({
           {view === "review" && current && (
             <Badge
               variant="outline"
-              className="gap-2 px-3 py-1 text-xs font-bold text-foreground tabular-nums"
+              className="gap-2 px-2.5 py-1 text-xs font-extrabold text-foreground tabular-nums"
             >
               <span>
                 {session.completed + 1} / {totalInSession}
@@ -822,11 +847,11 @@ export function FsrsDeckClient({
 
       {/* VIEW 1: ANKI MY DECKS HOME */}
       {view === "decks" ? (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3">
           {/* Calm 3-Step Micro-Guide (dismissible) */}
           {hasHydrated && !hideReviewGuide && (
-            <div className="rounded-lg bg-surface-elevated shadow-xs flex flex-col justify-between gap-3 border border-border bg-muted/35 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
-              <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+            <div className="flex flex-col justify-between gap-2.5 rounded-lg border border-border bg-muted/35 px-3.5 py-2.5 shadow-2xs sm:flex-row sm:items-center sm:px-4">
+              <div className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
                 {[
                   {
                     step: "1",
@@ -844,12 +869,12 @@ export function FsrsDeckClient({
                     hint: "We'll show it again at the right time.",
                   },
                 ].map((item) => (
-                  <div key={item.step} className="flex items-start gap-2.5">
-                    <span className="rounded-sm flex size-6 shrink-0 items-center justify-center bg-accent text-xs font-extrabold text-accent-text tabular-nums">
+                  <div key={item.step} className="flex items-start gap-2">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-accent text-xs font-extrabold text-accent-text tabular-nums">
                       {item.step}
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-extrabold text-foreground">
+                      <p className="text-xs font-extrabold text-foreground sm:text-sm">
                         {item.title}
                       </p>
                       <p className="text-xs font-medium text-muted-foreground">
@@ -865,7 +890,7 @@ export function FsrsDeckClient({
                 size="icon-xs"
                 aria-label="Dismiss guide"
                 onClick={dismissReviewGuide}
-                className="shrink-0 self-end text-muted-foreground hover:text-foreground sm:self-center"
+                className="shrink-0 self-end rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:self-center"
               >
                 <X aria-hidden="true" />
               </Button>
@@ -873,24 +898,38 @@ export function FsrsDeckClient({
           )}
 
           {/* Hero Daily Action Banner */}
-          <section className="rounded-lg bg-surface-elevated shadow-xs flex flex-col justify-between gap-4 border border-border px-5 py-4 sm:flex-row sm:items-center sm:px-6 sm:py-5">
-            <div className="flex min-w-0 items-center gap-4">
-              <span className="rounded-md flex size-11 shrink-0 items-center justify-center bg-accent text-accent-text">
-                <Layers className="size-5.5" strokeWidth={2} aria-hidden="true" />
+          <section
+            className={cn(
+              "flex flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated px-3.5 py-3 shadow-2xs sm:px-4 lg:flex-row lg:items-center",
+              counts.due > 0
+                ? "border-l-4 border-l-warning bg-linear-to-r from-warning-subtle/45 via-surface-elevated to-surface-elevated"
+                : "border-l-4 border-l-success bg-linear-to-r from-success-subtle/45 via-surface-elevated to-surface-elevated"
+            )}
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                className={cn(
+                  "flex size-10 shrink-0 items-center justify-center rounded-lg",
+                  counts.due > 0
+                    ? "bg-warning-subtle text-warning"
+                    : "bg-success-subtle text-success"
+                )}
+              >
+                <Layers className="size-5" strokeWidth={2.2} aria-hidden="true" />
               </span>
               <Separator
                 orientation="vertical"
-                className="hidden h-10 sm:block"
+                className="hidden h-8 sm:block"
               />
               <div className="min-w-0 flex-1">
-                <h2 className="font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
+                <h2 className="font-display text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
                   {counts.due > 0
                     ? `${counts.due} card${counts.due === 1 ? "" : "s"} waiting for review today`
                     : counts.mistakes > 0
                       ? `All caught up — ${counts.mistakes} mistake${counts.mistakes === 1 ? "" : "s"} to practice`
                       : "All caught up for today"}
                 </h2>
-                <p className="mt-0.5 text-sm font-semibold text-muted-foreground">
+                <p className="mt-0.5 text-sm font-medium text-muted-foreground">
                   {counts.due > 0
                     ? "Start your daily queue — missed questions repeat until you remember them."
                     : "Review new questions or open one of your own Anki decks below."}
@@ -900,12 +939,12 @@ export function FsrsDeckClient({
 
             <Button
               type="button"
-              size="default"
+              size="sm"
               onClick={() => {
                 setMode(counts.due > 0 ? "DUE" : "TODAY")
                 setView("review")
               }}
-              className="w-full shrink-0 text-sm font-extrabold sm:w-auto sm:text-base"
+              className="h-9 w-full shrink-0 rounded-md px-3.5 text-sm font-extrabold lg:w-auto"
             >
               {counts.due > 0 ? "Start Today's Review" : "Practice New Cards"}
               <ArrowRight data-icon="inline-end" aria-hidden="true" />
@@ -915,7 +954,7 @@ export function FsrsDeckClient({
           {/* 4 Color-Coded Smart Review KPI Cards */}
           <section
             aria-label="Smart review sets"
-            className="grid grid-cols-2 gap-3.5 lg:grid-cols-4"
+            className="grid grid-cols-2 gap-2.5 lg:grid-cols-4"
           >
             {(
               [
@@ -966,36 +1005,36 @@ export function FsrsDeckClient({
                     setMode(tile.mode)
                     setView("review")
                   }}
-                  className="rounded-lg bg-surface-elevated shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 hover:shadow-sm flex min-w-0 items-center justify-between gap-3 border border-border px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5 sm:py-4"
+                  className="flex min-w-0 items-center justify-between gap-2.5 rounded-lg border border-border bg-surface-elevated px-3.5 py-2.5 text-left shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <span
                       className={cn(
-                        "rounded-md flex size-10 shrink-0 items-center justify-center",
+                        "flex size-9 shrink-0 items-center justify-center rounded-md",
                         tile.iconClass
                       )}
                     >
                       <Icon
                         className={cn(
-                          "size-5",
+                          "size-4.5",
                           tile.mode === "FAVORITES" && "fill-current"
                         )}
-                        strokeWidth={2}
+                        strokeWidth={2.2}
                         aria-hidden="true"
                       />
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-extrabold text-foreground sm:text-base">
+                      <p className="truncate text-sm font-extrabold text-foreground">
                         {tile.title}
                       </p>
-                      <p className="truncate text-xs font-semibold text-muted-foreground">
+                      <p className="truncate text-xs font-medium text-muted-foreground">
                         {tile.hint}
                       </p>
                     </div>
                   </div>
                   <span
                     className={cn(
-                      "shrink-0 text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl",
+                      "shrink-0 text-xl font-extrabold tracking-tight tabular-nums sm:text-2xl",
                       tile.countClass
                     )}
                   >
@@ -1007,18 +1046,17 @@ export function FsrsDeckClient({
           </section>
 
           {/* Personal Anki Decks (Clean Full-Width Horizontal Rows) */}
-          <section className="flex flex-col gap-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <section className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5">
-                <Layers
-                  className="size-5 shrink-0 text-accent-text"
-                  aria-hidden="true"
-                />
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                  <Layers className="size-4" aria-hidden="true" />
+                </span>
                 <div>
-                  <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                  <h2 className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
                     Your Anki Decks
                   </h2>
-                  <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
+                  <p className="text-xs font-medium text-muted-foreground">
                     Group your own flashcards and saved MCQs by subject or
                     chapter.
                   </p>
@@ -1038,13 +1076,16 @@ export function FsrsDeckClient({
             </div>
 
             {decksQuery.isPending && !decksQuery.data ? (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2.5">
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <Skeleton key={i} className="rounded-lg bg-surface-elevated shadow-xs h-20 w-full" />
+                  <Skeleton
+                    key={i}
+                    className="h-18 w-full rounded-lg bg-surface-elevated shadow-2xs"
+                  />
                 ))}
               </div>
             ) : decks.length === 0 ? (
-              <div className="rounded-lg bg-surface-elevated shadow-xs border border-dashed border-border py-10">
+              <div className="rounded-lg border border-dashed border-border bg-surface-elevated px-4 py-5 shadow-2xs">
                 <Empty>
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
@@ -1058,15 +1099,15 @@ export function FsrsDeckClient({
                       quick name below or create your own.
                     </EmptyDescription>
                   </EmptyHeader>
-                  <EmptyContent className="flex-col gap-4">
-                    <div className="flex flex-wrap items-center justify-center gap-2">
+                  <EmptyContent className="flex-col gap-3">
+                    <div className="flex flex-wrap items-center justify-center gap-1.5">
                       {STARTER_DECK_NAMES.map((presetName) => (
                         <Button
                           key={presetName}
                           type="button"
                           variant="outline"
                           size="xs"
-                          className="font-bold"
+                          className="rounded-md font-bold"
                           onClick={() => {
                             setEditingDeck(null)
                             setStarterDeckName(presetName)
@@ -1081,7 +1122,7 @@ export function FsrsDeckClient({
                     <Button
                       type="button"
                       size="sm"
-                      className="font-extrabold"
+                      className="h-9 rounded-md font-extrabold"
                       onClick={() => {
                         setEditingDeck(null)
                         setStarterDeckName("")
@@ -1095,7 +1136,7 @@ export function FsrsDeckClient({
                 </Empty>
               </div>
             ) : (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2.5">
                 {decks.map((deck) => {
                   const ready =
                     deck.newCount + deck.learningCount + deck.dueCount
@@ -1104,6 +1145,10 @@ export function FsrsDeckClient({
                     deck.totalCards > 0
                       ? Math.round((mastered / deck.totalCards) * 100)
                       : 0
+                  const dotColor = normalizeHexColor(
+                    deck.accentColor,
+                    DEFAULT_BRAND_COLOR
+                  )
 
                   return (
                     <div
@@ -1117,19 +1162,24 @@ export function FsrsDeckClient({
                           openDeck(deck.id, false, false)
                         }
                       }}
-                      className="rounded-lg bg-surface-elevated shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 hover:shadow-sm flex flex-col gap-4 border border-border px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5 lg:flex-row lg:items-center lg:gap-6"
+                      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated px-3.5 py-3 text-left shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-4 lg:flex-row lg:items-center lg:gap-4"
                     >
                       {/* Left: Icon + Name */}
-                      <div className="flex min-w-0 items-center gap-3.5 lg:w-64 lg:shrink-0">
-                        <span className="rounded-md flex size-11 shrink-0 items-center justify-center bg-accent text-accent-text">
+                      <div className="flex min-w-0 items-center gap-3 lg:w-64 lg:shrink-0">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text">
                           <CategoryBrandIcon
                             iconKey={deck.iconKey}
                             className="size-5"
                           />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <h3 className="truncate text-base font-extrabold text-foreground">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className="size-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: dotColor }}
+                              aria-hidden="true"
+                            />
+                            <h3 className="truncate font-display text-sm font-extrabold text-foreground sm:text-base">
                               {deck.name}
                             </h3>
                             {deck.categoryName && (
@@ -1150,9 +1200,9 @@ export function FsrsDeckClient({
                       </div>
 
                       {/* Middle-left: New / Learn / Due counts */}
-                      <div className="grid grid-cols-3 gap-4 text-center tabular-nums lg:w-52 lg:shrink-0">
+                      <div className="grid grid-cols-3 gap-3 text-center tabular-nums lg:w-44 lg:shrink-0">
                         <div title="Cards you have not studied yet">
-                          <span className="block text-base font-extrabold text-accent-text">
+                          <span className="block text-base leading-tight font-extrabold text-accent-text">
                             {deck.newCount}
                           </span>
                           <span className="text-xs font-bold text-muted-foreground">
@@ -1160,7 +1210,7 @@ export function FsrsDeckClient({
                           </span>
                         </div>
                         <div title="Cards you missed and need to retry">
-                          <span className="block text-base font-extrabold text-destructive-text">
+                          <span className="block text-base leading-tight font-extrabold text-destructive-text">
                             {deck.learningCount}
                           </span>
                           <span className="text-xs font-bold text-muted-foreground">
@@ -1168,7 +1218,7 @@ export function FsrsDeckClient({
                           </span>
                         </div>
                         <div title="Cards ready for review today">
-                          <span className="block text-base font-extrabold text-success">
+                          <span className="block text-base leading-tight font-extrabold text-success">
                             {deck.dueCount}
                           </span>
                           <span className="text-xs font-bold text-muted-foreground">
@@ -1179,11 +1229,11 @@ export function FsrsDeckClient({
 
                       <Separator
                         orientation="vertical"
-                        className="hidden h-9 lg:block"
+                        className="hidden h-8 lg:block"
                       />
 
                       {/* Middle-right: Progress bar */}
-                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <div className="flex items-center justify-between gap-2 text-xs font-bold text-muted-foreground tabular-nums">
                           <span>
                             {mastered} of {deck.totalCards} learned
@@ -1195,24 +1245,24 @@ export function FsrsDeckClient({
                         <Progress
                           value={masteryPct}
                           label={`${deck.name} progress`}
-                          className="h-2"
+                          className="h-1.5"
                         />
                       </div>
 
                       {/* Right: Study CTA + Options Menu */}
                       <div
-                        className="flex shrink-0 items-center justify-end gap-2"
+                        className="flex shrink-0 items-center justify-end gap-1.5"
                         onClick={(e) => e.stopPropagation()}
                       >
                         {deck.totalCards > 0 ? (
                           <Button
                             type="button"
-                            size="sm"
+                            size="xs"
                             variant="outline-primary"
                             onClick={() =>
                               openDeck(deck.id, true, ready === 0)
                             }
-                            className="font-extrabold text-accent-text hover:text-accent-text"
+                            className="h-8 rounded-md px-3 font-extrabold text-accent-text hover:text-accent-text"
                           >
                             <Play data-icon="inline-start" aria-hidden="true" />
                             {ready > 0 ? `Study (${ready})` : "Study"}
@@ -1220,10 +1270,10 @@ export function FsrsDeckClient({
                         ) : (
                           <Button
                             type="button"
-                            size="sm"
+                            size="xs"
                             variant="outline"
                             onClick={() => openDeck(deck.id, false, false)}
-                            className="font-bold"
+                            className="h-8 rounded-md px-3 font-bold"
                           >
                             <Plus data-icon="inline-start" aria-hidden="true" />
                             Add Cards
@@ -1235,17 +1285,21 @@ export function FsrsDeckClient({
                             <Button
                               type="button"
                               variant="ghost"
-                              size="icon-sm"
+                              size="icon-xs"
                               aria-label={`${deck.name} options`}
-                              className="text-muted-foreground hover:text-foreground"
+                              className="rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                             >
                               <MoreHorizontal aria-hidden="true" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-44">
+                          <DropdownMenuContent
+                            align="end"
+                            className="w-44 rounded-lg border border-border bg-popover p-1 shadow-md"
+                          >
                             <DropdownMenuGroup>
                               <DropdownMenuItem
                                 onClick={() => openDeck(deck.id, false, false)}
+                                className="rounded-md font-semibold"
                               >
                                 <Layers aria-hidden="true" />
                                 Manage Cards
@@ -1255,6 +1309,7 @@ export function FsrsDeckClient({
                                   setEditingDeck(deck)
                                   setDeckDialogOpen(true)
                                 }}
+                                className="rounded-md font-semibold"
                               >
                                 <Pencil aria-hidden="true" />
                                 Edit Deck
@@ -1272,7 +1327,8 @@ export function FsrsDeckClient({
                                     deleteDeckMutation.mutate(deck.id)
                                   }
                                 }}
-                                className="text-destructive focus:text-destructive"
+                                variant="destructive"
+                                className="rounded-md font-semibold"
                               >
                                 <Trash2 aria-hidden="true" />
                                 Delete
@@ -1290,8 +1346,8 @@ export function FsrsDeckClient({
         </div>
       ) : (
         /* VIEW 2: QUICK PLATFORM REVIEW (Anki Modes + Subject Filter) */
-        <div className="flex flex-col gap-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <Tabs
               value={mode}
               onValueChange={(next) => {
@@ -1301,7 +1357,7 @@ export function FsrsDeckClient({
             >
               <TabsList
                 aria-label="Review deck mode"
-                className="rounded-md flex h-auto flex-wrap bg-muted/60 p-1"
+                className="flex h-auto flex-wrap rounded-md bg-muted/60 p-1"
               >
                 {MODE_TABS.map((tab) => {
                   const active = mode === tab.value
@@ -1310,11 +1366,11 @@ export function FsrsDeckClient({
                     <TabsTrigger
                       key={tab.value}
                       value={tab.value}
-                      className="rounded-sm gap-1.5 px-3 py-1.5 text-xs font-bold sm:text-sm"
+                      className="gap-1.5 rounded-sm px-2.5 py-1 text-xs font-extrabold sm:text-sm"
                     >
                       {tab.value === "FAVORITES" && (
                         <Star
-                          className={cn("size-3.5", active && "fill-current")}
+                          className={cn(active && "fill-current")}
                           aria-hidden="true"
                         />
                       )}
@@ -1337,11 +1393,11 @@ export function FsrsDeckClient({
               <Select value={subjectId} onValueChange={setSubjectId}>
                 <SelectTrigger
                   aria-label="Filter by subject"
-                  className="h-10 w-full border-border bg-surface-elevated px-3.5 text-sm font-semibold sm:w-52"
+                  className="h-9 w-full rounded-md border-border bg-surface-elevated px-3 text-xs font-bold sm:w-52 sm:text-sm"
                 >
                   <SelectValue placeholder="All Subjects" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="rounded-lg border border-border bg-popover shadow-md">
                   <SelectGroup>
                     <SelectItem value="ALL">All Subjects</SelectItem>
                     {subjects.map((s) => (
@@ -1377,66 +1433,70 @@ export function FsrsDeckClient({
 
           {loadingReviews ? (
             <div
-              className="rounded-lg bg-surface-elevated shadow-xs flex flex-col gap-4 border border-border p-6"
+              className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-4 shadow-2xs"
+              role="status"
               aria-label="Loading review deck"
+              aria-busy="true"
             >
-              <Skeleton className="rounded-md h-8 w-11/12" />
-              <div className="flex flex-col gap-2.5">
-                <Skeleton className="rounded-md h-14 w-full" />
-                <Skeleton className="rounded-md h-14 w-full" />
-                <Skeleton className="rounded-md h-14 w-full" />
-                <Skeleton className="rounded-md h-14 w-full" />
+              <Skeleton className="h-7 w-11/12 rounded-md" />
+              <div className="flex flex-col gap-2">
+                <Skeleton className="h-12 w-full rounded-md" />
+                <Skeleton className="h-12 w-full rounded-md" />
+                <Skeleton className="h-12 w-full rounded-md" />
+                <Skeleton className="h-12 w-full rounded-md" />
               </div>
-              <Skeleton className="rounded-md h-11 w-full" />
+              <Skeleton className="h-10 w-full rounded-md" />
             </div>
           ) : reviewsQuery.isError && !reviewsQuery.data ? (
-            <section className="rounded-lg bg-surface-elevated shadow-xs flex flex-col items-center gap-4 border border-border p-10 text-center">
-              <span className="rounded-md flex size-14 items-center justify-center bg-warning-subtle text-warning">
-                <Lock className="size-6" aria-hidden="true" />
+            <section className="flex flex-col items-center gap-3.5 rounded-lg border border-border bg-surface-elevated px-4 py-5 text-center shadow-2xs sm:px-5">
+              <span className="flex size-11 items-center justify-center rounded-lg bg-warning-subtle text-warning">
+                <Lock className="size-5.5" aria-hidden="true" />
               </span>
-              <h2 className="font-display text-xl font-extrabold">
-                {reviewsQuery.error instanceof ApiError &&
-                reviewsQuery.error.code === "LIVE_EXAM_IN_PROGRESS"
-                  ? "Review Paused During Exam"
-                  : "Could Not Load Cards"}
-              </h2>
-              <p className="max-w-md text-sm font-medium text-muted-foreground">
-                {reviewsQuery.error instanceof ApiError
-                  ? reviewsQuery.error.message
-                  : "Please try again."}
-              </p>
-              <Button asChild size="sm" className="font-bold">
+              <div className="flex max-w-md flex-col gap-1">
+                <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                  {reviewsQuery.error instanceof ApiError &&
+                  reviewsQuery.error.code === "LIVE_EXAM_IN_PROGRESS"
+                    ? "Review Paused During Exam"
+                    : "Could Not Load Cards"}
+                </h2>
+                <p className="text-sm font-medium text-muted-foreground">
+                  {reviewsQuery.error instanceof ApiError
+                    ? reviewsQuery.error.message
+                    : "Please try again."}
+                </p>
+              </div>
+              <Button asChild size="sm" className="h-9 rounded-md font-bold">
                 <Link href="/exams">Go to Live Exams</Link>
               </Button>
             </section>
           ) : !current ? (
             <section
               className={cn(
-                "rounded-lg bg-surface-elevated shadow-xs flex flex-col items-center gap-5 border border-border p-8 text-center sm:p-10",
+                "flex flex-col items-center gap-4 rounded-lg border border-border bg-surface-elevated px-4 py-5 text-center shadow-2xs sm:px-5",
                 switching && "opacity-60"
               )}
             >
               <span
                 className={cn(
-                  "rounded-lg flex size-14 items-center justify-center",
+                  "flex size-11 items-center justify-center rounded-lg",
                   mode === "FAVORITES"
                     ? "bg-warning-subtle text-warning"
                     : "bg-success-subtle text-success"
                 )}
               >
                 {mode === "FAVORITES" ? (
-                  <Star className="size-7" aria-hidden="true" />
+                  <Star className="size-6" aria-hidden="true" />
                 ) : (
-                  <CheckCircle2 className="size-7" aria-hidden="true" />
+                  <CheckCircle2 className="size-6" aria-hidden="true" />
                 )}
               </span>
-              <div className="flex max-w-md flex-col gap-1.5">
-                <h2 className="font-display text-2xl font-extrabold tracking-tight text-foreground">
+              <div className="flex max-w-md flex-col gap-1">
+                <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
                   {session.reviewed > 0
                     ? "All Due Cards Reviewed!"
                     : activeTabMeta.emptyTitle}
                 </h2>
-                <p className="text-sm font-medium text-muted-foreground sm:text-base">
+                <p className="text-sm font-medium text-muted-foreground">
                   {activeCategory && session.reviewed === 0
                     ? `No ${activeTabMeta.label.toLowerCase()} cards in ${activeCategory.name} right now.`
                     : activeTabMeta.emptyHint}
@@ -1444,9 +1504,9 @@ export function FsrsDeckClient({
               </div>
 
               {session.reviewed > 0 && (
-                <div className="grid w-full max-w-md grid-cols-3 gap-3">
+                <div className="grid w-full max-w-md grid-cols-3 gap-2.5">
                   <div className="rounded-md border border-border bg-muted/40 p-3">
-                    <p className="text-2xl font-extrabold tabular-nums">
+                    <p className="text-xl font-extrabold tabular-nums sm:text-2xl">
                       {session.completed}
                     </p>
                     <p className="text-xs font-bold text-muted-foreground">
@@ -1454,13 +1514,13 @@ export function FsrsDeckClient({
                     </p>
                   </div>
                   <div className="rounded-md border border-success/25 bg-success-subtle p-3 text-success">
-                    <p className="text-2xl font-extrabold tabular-nums">
+                    <p className="text-xl font-extrabold tabular-nums sm:text-2xl">
                       {session.remembered}
                     </p>
                     <p className="text-xs font-bold">Recalled</p>
                   </div>
                   <div className="rounded-md border border-destructive/25 bg-destructive-subtle p-3 text-destructive-text">
-                    <p className="text-2xl font-extrabold tabular-nums">
+                    <p className="text-xl font-extrabold tabular-nums sm:text-2xl">
                       {session.again}
                     </p>
                     <p className="text-xs font-bold">Repeated</p>
@@ -1468,14 +1528,14 @@ export function FsrsDeckClient({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 {activeCategory && session.reviewed === 0 && (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     onClick={() => setSelectedCode("ALL")}
-                    className="font-bold"
+                    className="h-9 rounded-md font-bold"
                   >
                     Show All Categories
                   </Button>
@@ -1485,7 +1545,7 @@ export function FsrsDeckClient({
                     type="button"
                     size="sm"
                     onClick={() => setMode("NEW")}
-                    className="font-bold"
+                    className="h-9 rounded-md font-extrabold"
                   >
                     Study New Cards
                     <ArrowRight data-icon="inline-end" aria-hidden="true" />
@@ -1497,7 +1557,7 @@ export function FsrsDeckClient({
                   variant={
                     mode !== "NEW" && counts.new > 0 ? "outline" : "default"
                   }
-                  className="font-bold"
+                  className="h-9 rounded-md font-bold"
                 >
                   <Link href="/dashboard">Back to Dashboard</Link>
                 </Button>
@@ -1507,7 +1567,7 @@ export function FsrsDeckClient({
                     variant="ghost"
                     size="sm"
                     onClick={() => void reviewsQuery.refetch()}
-                    className="font-bold text-muted-foreground"
+                    className="h-9 rounded-md font-bold text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                   >
                     <RotateCcw data-icon="inline-start" aria-hidden="true" />
                     Load More
@@ -1535,12 +1595,12 @@ export function FsrsDeckClient({
                 <article
                   key={`${current.question.id}-${session.reviewed}`}
                   className={cn(
-                    "rounded-lg bg-surface-elevated shadow-xs flex flex-col gap-5 border border-border p-5 sm:p-7",
+                    "flex flex-col gap-3.5 rounded-lg border border-border bg-surface-elevated p-4 shadow-2xs sm:p-5",
                     switching && "opacity-60"
                   )}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <Badge
                         variant="accent"
                         className="font-extrabold text-accent-text tabular-nums"
@@ -1574,11 +1634,11 @@ export function FsrsDeckClient({
                     </div>
                   </div>
 
-                  <h2 className="leading-relaxed wrap-anywhere text-pretty text-xl leading-relaxed font-extrabold tracking-tight text-foreground sm:text-2xl">
+                  <h2 className="font-display text-lg leading-relaxed font-extrabold tracking-tight text-foreground wrap-anywhere text-pretty sm:text-xl">
                     {current.question.statement}
                   </h2>
 
-                  <div className="grid grid-cols-1 gap-2.5">
+                  <div className="grid grid-cols-1 gap-2">
                     {current.question.options.map((opt) => {
                       const isSelected = session.selectedKey === opt.optionKey
                       const isCorrectOption = opt.isCorrect
@@ -1596,7 +1656,7 @@ export function FsrsDeckClient({
                           aria-pressed={isSelected}
                           onClick={() => handleSelectOption(opt.optionKey)}
                           className={cn(
-                            "rounded-md group flex min-h-13 w-full items-center gap-3 border px-4 py-3 text-left text-sm transition-colors duration-150 ease-out sm:text-base",
+                            "group flex min-h-12 w-full items-center gap-3 rounded-md border px-3.5 py-2.5 text-left text-sm transition-[background-color,border-color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-base",
                             !session.revealed &&
                               "cursor-pointer border-border bg-surface-elevated font-semibold text-foreground hover:border-primary/45 hover:bg-muted/50",
                             showCorrect &&
@@ -1609,7 +1669,7 @@ export function FsrsDeckClient({
                         >
                           <span
                             className={cn(
-                              "rounded-sm flex size-8 shrink-0 items-center justify-center text-sm font-extrabold transition-colors",
+                              "flex size-8 shrink-0 items-center justify-center rounded-md text-sm font-extrabold transition-colors",
                               !session.revealed &&
                                 "bg-muted text-foreground group-hover:bg-primary group-hover:text-primary-foreground",
                               showCorrect && "bg-success text-success-subtle",
@@ -1620,7 +1680,7 @@ export function FsrsDeckClient({
                           >
                             {opt.optionKey}
                           </span>
-                          <span className="leading-relaxed wrap-anywhere text-pretty flex-1 leading-snug">
+                          <span className="flex-1 leading-snug wrap-anywhere text-pretty">
                             {opt.label}
                           </span>
                           {showCorrect && (
@@ -1651,7 +1711,7 @@ export function FsrsDeckClient({
                         size="default"
                         onClick={handleReveal}
                         aria-label="Reveal Answer & Explanation"
-                        className="w-full text-sm font-extrabold sm:text-base"
+                        className="h-10 w-full rounded-md text-sm font-extrabold"
                       >
                         <Eye data-icon="inline-start" aria-hidden="true" />
                         <span>Reveal Answer</span>
@@ -1661,8 +1721,8 @@ export function FsrsDeckClient({
                       </Button>
                     </div>
                   ) : (
-                    <div className="flex flex-col gap-4">
-                      <div className="rounded-md flex flex-col gap-2 border border-border bg-muted/40 p-4 sm:p-5">
+                    <div className="flex flex-col gap-3.5">
+                      <div className="flex flex-col gap-2 rounded-md border border-border bg-muted/40 p-3.5 sm:p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-sm font-extrabold text-foreground sm:text-base">
                             <CheckCircle2
@@ -1689,7 +1749,7 @@ export function FsrsDeckClient({
                         {hasExplanation && (
                           <SafeRichText
                             as="p"
-                            className="leading-relaxed wrap-anywhere text-pretty text-sm font-medium text-muted-foreground sm:text-base"
+                            className="text-sm leading-relaxed font-medium text-muted-foreground wrap-anywhere text-pretty"
                             content={current.question.explanation}
                           />
                         )}
@@ -1703,7 +1763,7 @@ export function FsrsDeckClient({
                         </Alert>
                       )}
 
-                      <div className="flex flex-col gap-2.5">
+                      <div className="flex flex-col gap-2">
                         <p className="text-center text-xs font-semibold text-muted-foreground">
                           {session.selectedKey !== null && !isPickedCorrect
                             ? "Missed it — tap Again so it comes back soon in this session."
@@ -1730,7 +1790,7 @@ export function FsrsDeckClient({
                                 aria-label={`[${btn.rating}] ${btn.label} (${interval})`}
                                 onClick={() => rateCard(btn.rating)}
                                 className={cn(
-                                  "rounded-md flex cursor-pointer flex-col items-center justify-center gap-1 px-3 py-3 text-sm font-extrabold transition-colors duration-150 ease-out disabled:opacity-60",
+                                  "flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md px-3 py-2.5 text-sm font-extrabold transition-[background-color,border-color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
                                   btn.className,
                                   isSuggested &&
                                     "ring-2 ring-ring ring-offset-2 ring-offset-background"
@@ -1738,7 +1798,7 @@ export function FsrsDeckClient({
                               >
                                 <span className="inline-flex items-center gap-1.5">
                                   <span>{btn.label}</span>
-                                  <span className="rounded-sm hidden size-5 items-center justify-center bg-current/12 text-xs font-bold tabular-nums sm:inline-flex">
+                                  <span className="hidden size-5 items-center justify-center rounded-sm bg-current/12 text-xs font-bold tabular-nums sm:inline-flex">
                                     {btn.rating}
                                   </span>
                                 </span>

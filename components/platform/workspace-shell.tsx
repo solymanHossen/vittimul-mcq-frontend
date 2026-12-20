@@ -179,14 +179,14 @@ function WorkspaceSidebar({
       variant="sidebar"
       className="border-r border-border/60"
     >
-      <SidebarHeader className="h-[76px] justify-center border-b border-border/50 px-3 group-data-[collapsible=icon]:px-2">
+      <SidebarHeader className="h-16 justify-center border-b border-border px-3 group-data-[collapsible=icon]:px-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               asChild
               size="lg"
               tooltip={isAdminPage ? "Vittimul Admin" : "Vittimul MCQ"}
-              className="h-[72px] rounded-xl px-2 group-data-[collapsible=icon]:h-11 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-sidebar-hover"
+              className="h-14 rounded-md px-2 group-data-[collapsible=icon]:h-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-sidebar-hover"
             >
               <Link
                 href={isAdminPage ? "/admin" : "/dashboard"}
@@ -201,7 +201,7 @@ function WorkspaceSidebar({
                   <BrandLogoMark className="size-8" />
                 </span>
                 {isAdminPage && (
-                  <Badge className="rounded-full px-2 py-0 text-[10px] group-data-[collapsible=icon]:hidden">
+                  <Badge className="rounded-sm px-1.5 py-0 text-xs font-extrabold group-data-[collapsible=icon]:hidden">
                     Admin
                   </Badge>
                 )}
@@ -211,17 +211,17 @@ function WorkspaceSidebar({
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent className="gap-1 px-2 py-3 group-data-[collapsible=icon]:px-1.5">
+      <SidebarContent className="gap-0.5 px-2 py-2.5 group-data-[collapsible=icon]:px-1.5">
         {navGroups.map((group) => (
           <SidebarGroup
             key={group.label}
-            className="border-b border-sidebar-border px-1 py-2.5 last:border-b-0"
+            className="border-b border-sidebar-border px-1 py-2 last:border-b-0"
           >
-            <SidebarGroupLabel className="px-3 text-xs font-semibold tracking-wide text-muted-foreground/85 uppercase">
+            <SidebarGroupLabel className="px-2.5 text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
               {group.label}
             </SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu className="gap-1.5">
+              <SidebarMenu className="gap-1">
                 {group.items.map((item) => {
                   const Icon = item.icon
                   const active =
@@ -237,7 +237,7 @@ function WorkspaceSidebar({
                         asChild
                         isActive={active}
                         tooltip={item.label}
-                        className="h-11 gap-3 rounded-xl px-3 text-base font-semibold text-muted-foreground transition-colors hover:bg-sidebar-hover hover:text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-bold data-[active=true]:text-sidebar-accent-foreground data-[active=true]:hover:bg-sidebar-accent data-[active=true]:hover:text-sidebar-accent-foreground [&>svg]:size-5"
+                        className="h-10 gap-2.5 rounded-md px-2.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-sidebar-hover hover:text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-extrabold data-[active=true]:text-sidebar-accent-foreground data-[active=true]:hover:bg-sidebar-accent data-[active=true]:hover:text-sidebar-accent-foreground [&>svg]:size-4.5"
                       >
                         <Link
                           href={item.href}
@@ -257,11 +257,12 @@ function WorkspaceSidebar({
         ))}
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-border/50 p-3 group-data-[collapsible=icon]:p-2">
+      <SidebarFooter className="border-t border-border p-2.5 group-data-[collapsible=icon]:p-2">
         <Button
           asChild
           variant="outline"
-          className="h-12 w-full rounded-full border-border bg-card text-base font-bold shadow-sm group-data-[collapsible=icon]:hidden"
+          size="sm"
+          className="h-10 w-full rounded-md border-border bg-surface-elevated text-sm font-extrabold shadow-2xs hover:border-primary/40 hover:bg-muted/50 group-data-[collapsible=icon]:hidden"
         >
           <Link
             href={isAdminPage ? "/admin?tab=reports" : "/practice"}
@@ -280,7 +281,7 @@ function WorkspaceSidebar({
                   ? "Review moderation reports"
                   : `${streakDays} day streak · Start a review`
               }
-              className="justify-center rounded-xl bg-sidebar-hover text-primary hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              className="justify-center rounded-md bg-sidebar-hover text-primary hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
               <Link
                 href={isAdminPage ? "/admin?tab=reports" : "/practice"}
@@ -552,10 +553,8 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
       <SidebarProvider
         style={
           {
-            "--sidebar-width": "16.5rem",
+            "--sidebar-width": "15.5rem",
             "--sidebar-width-icon": "3.75rem",
-            "--radius": isAdminPage ? "1.3rem" : "0.65rem",
-            "--workspace-card-padding": isAdminPage ? "1.75rem" : "1.25rem",
           } as React.CSSProperties
         }
       >
@@ -568,41 +567,41 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
         />
 
         <SidebarInset className="min-w-0 bg-background">
-          <header className="sticky top-0 z-30 flex h-[76px] shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 transition-colors sm:px-6">
+          <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface-elevated px-4 transition-colors sm:px-5">
             <div className="flex min-w-0 items-center gap-2">
               <SidebarTrigger
-                className="-ml-1 size-9 rounded-xl text-muted-foreground hover:bg-sidebar-hover hover:text-foreground"
+                className="-ml-1 size-9 rounded-md text-muted-foreground hover:bg-sidebar-hover hover:text-foreground"
                 aria-label="Toggle sidebar"
               />
               <Separator
                 orientation="vertical"
                 className="mx-1 hidden h-5 sm:block"
               />
-              <p className="hidden truncate text-base font-semibold tracking-normal text-foreground lg:block lg:text-xl">
+              <p className="hidden truncate font-display text-base font-extrabold tracking-tight text-foreground lg:block lg:text-lg">
                 {pageTitle}
               </p>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-2.5">
+            <div className="flex items-center gap-2">
               {isStaff && (
                 <Button
                   asChild
-                  variant={isAdminPage ? "outline" : "secondary"}
+                  variant={isAdminPage ? "outline" : "default"}
                   size="sm"
-                  className="hidden h-9 gap-1.5 rounded-full px-3.5 text-xs font-medium sm:inline-flex"
+                  className="hidden h-9 rounded-md px-3 text-xs font-extrabold sm:inline-flex"
                 >
                   <Link href={isAdminPage ? "/dashboard" : "/admin"}>
                     {isAdminPage ? (
                       <>
                         <GraduationCap
-                          className="size-3.5"
+                          data-icon="inline-start"
                           aria-hidden="true"
                         />
                         Student View
                       </>
                     ) : (
                       <>
-                        <Shield className="size-3.5" aria-hidden="true" />
+                        <Shield data-icon="inline-start" aria-hidden="true" />
                         Admin Studio
                       </>
                     )}
@@ -617,12 +616,13 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     <Button
                       type="button"
                       variant="outline"
+                      size="sm"
                       aria-label="Select exam category"
-                      className="h-11 gap-2.5 rounded-full border-border/80 bg-card pr-3.5 pl-2 text-sm font-bold text-foreground shadow-xs transition-colors hover:bg-sidebar-hover"
+                      className="h-9 gap-2 rounded-md border-border bg-surface-elevated pr-3 pl-2 text-xs font-extrabold text-foreground shadow-2xs transition-colors hover:border-primary/40 hover:bg-sidebar-hover sm:text-sm"
                     >
                       <span
                         aria-hidden="true"
-                        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-category-badge-bg text-category-badge-fg"
+                        className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-category-badge-bg text-category-badge-fg"
                       >
                         {activeCategory ? (
                           <CategoryBrandIcon
@@ -630,60 +630,64 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                             className="size-3.5"
                           />
                         ) : (
-                          <Layers className="size-3.5" strokeWidth={1.9} />
+                          <Layers className="size-3.5" strokeWidth={2} />
                         )}
                       </span>
-                      <span className="hidden max-w-24 truncate text-sm font-medium min-[420px]:inline-block sm:max-w-32 xl:max-w-48">
+                      <span className="hidden max-w-24 truncate font-extrabold min-[420px]:inline-block sm:max-w-36 xl:max-w-48">
                         {activeCategory
                           ? activeCategory.name
                           : "All Categories"}
                       </span>
-                      <ChevronDown className="size-4 text-muted-foreground" />
+                      <ChevronDown
+                        data-icon="inline-end"
+                        className="text-muted-foreground"
+                        aria-hidden="true"
+                      />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="end"
-                    sideOffset={8}
-                    className="w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-border/80 bg-popover p-2 shadow-xl"
+                    sideOffset={6}
+                    className="w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-1.5 shadow-lg"
                   >
-                    <DropdownMenuLabel className="px-3 py-2 text-xs font-medium text-muted-foreground">
+                    <DropdownMenuLabel className="px-2.5 py-1.5 text-xs font-extrabold text-muted-foreground">
                       Select Category
                     </DropdownMenuLabel>
                     <DropdownMenuGroup className="flex flex-col gap-0.5">
                       <DropdownMenuItem
                         onClick={() => handleTrackChange("ALL")}
                         className={cn(
-                          "flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors",
+                          "flex cursor-pointer items-center justify-between gap-2.5 rounded-md px-2.5 py-2 transition-colors",
                           !activeCategory
-                            ? "bg-muted font-semibold text-foreground"
-                            : "font-medium text-foreground"
+                            ? "bg-muted font-extrabold text-foreground"
+                            : "font-bold text-foreground"
                         )}
                       >
-                        <span className="flex min-w-0 items-center gap-3">
+                        <span className="flex min-w-0 items-center gap-2.5">
                           <span
                             aria-hidden="true"
-                            className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground"
+                            className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-foreground"
                           >
-                            <Layers className="size-4" strokeWidth={1.85} />
+                            <Layers className="size-4" strokeWidth={2} />
                           </span>
-                          <span className="truncate text-[15px] leading-snug">
+                          <span className="truncate text-sm leading-snug">
                             All Categories
                           </span>
                         </span>
                         {!activeCategory && (
                           <Check
                             className="size-4 shrink-0 text-primary"
-                            strokeWidth={2.25}
+                            strokeWidth={2.4}
                           />
                         )}
                       </DropdownMenuItem>
                     </DropdownMenuGroup>
-                    <DropdownMenuSeparator className="my-1.5" />
+                    <DropdownMenuSeparator className="my-1" />
                     <DropdownMenuGroup className="flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto">
                       {categories.length === 0 ? (
                         <DropdownMenuItem
                           disabled
-                          className="px-3 py-2.5 text-sm"
+                          className="px-2.5 py-2 text-sm font-semibold"
                         >
                           Loading categories...
                         </DropdownMenuItem>
@@ -698,22 +702,22 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                             <DropdownMenuItem
                               key={cat.id}
                               onClick={() => handleTrackChange(cat.code)}
-                              className="flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-colors"
+                              className="flex cursor-pointer items-center justify-between gap-2.5 rounded-md px-2.5 py-2 transition-colors"
                               style={
                                 isSelected
                                   ? { backgroundColor: `${swatch}14` }
                                   : undefined
                               }
                             >
-                              <span className="flex min-w-0 items-center gap-3">
+                              <span className="flex min-w-0 items-center gap-2.5">
                                 <span
                                   aria-hidden="true"
-                                  className="flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors"
+                                  className="flex size-8 shrink-0 items-center justify-center rounded-md transition-colors"
                                   style={
                                     isSelected
                                       ? {
                                           backgroundColor: swatch,
-                                          color: "#ffffff",
+                                          color: "var(--primary-foreground)",
                                         }
                                       : {
                                           backgroundColor: `${swatch}16`,
@@ -724,22 +728,22 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                                   <CategoryBrandIcon
                                     iconKey={cat.brandIcon}
                                     className="size-4"
-                                    strokeWidth={1.9}
+                                    strokeWidth={2}
                                   />
                                 </span>
                                 <span className="flex min-w-0 flex-col">
                                   <span
                                     className={cn(
-                                      "truncate text-[15px] leading-snug text-foreground",
+                                      "truncate text-sm leading-snug text-foreground",
                                       isSelected
-                                        ? "font-semibold"
-                                        : "font-medium"
+                                        ? "font-extrabold"
+                                        : "font-bold"
                                     )}
                                   >
                                     {cat.name}
                                   </span>
                                   {cat.description && (
-                                    <span className="truncate text-xs text-muted-foreground">
+                                    <span className="truncate text-xs font-semibold text-muted-foreground">
                                       {cat.description}
                                     </span>
                                   )}
@@ -748,7 +752,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                               {isSelected && (
                                 <Check
                                   className="size-4 shrink-0"
-                                  strokeWidth={2.25}
+                                  strokeWidth={2.4}
                                   style={{ color: swatch }}
                                 />
                               )}
@@ -765,15 +769,12 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               {!isAdminPage && activePlan && (
                 <Button
                   asChild
-                  variant={activePlan.tier === "FREE" ? "outline" : "secondary"}
+                  variant={activePlan.tier === "FREE" ? "outline" : "default"}
                   size="sm"
-                  className="hidden h-11 rounded-full px-3 text-sm font-bold lg:inline-flex"
+                  className="hidden h-9 rounded-md px-3 text-xs font-extrabold lg:inline-flex"
                 >
                   <Link href="/plans" title="Manage subscription plan">
-                    <Crown
-                      className="size-3.5 text-primary"
-                      aria-hidden="true"
-                    />
+                    <Crown data-icon="inline-start" aria-hidden="true" />
                     <span>
                       {activePlan.tier === "FREE" ? "Upgrade" : activePlan.tier}
                     </span>
@@ -787,12 +788,16 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 variant="outline"
                 size="sm"
                 className={cn(
-                  "hidden h-11 rounded-full bg-card px-3 text-sm font-bold xl:inline-flex",
+                  "hidden h-9 rounded-md border-border bg-surface-elevated px-3 text-xs font-extrabold tabular-nums xl:inline-flex",
                   isAdminPage && "xl:hidden"
                 )}
               >
                 <Link href="/leaderboard" title="Total XP Points">
-                  <Flame className="size-3.5" />
+                  <Flame
+                    data-icon="inline-start"
+                    className="text-warning"
+                    aria-hidden="true"
+                  />
                   <span>{xp} XP</span>
                 </Link>
               </Button>
@@ -802,12 +807,12 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 <PopoverTrigger asChild>
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="icon"
+                    variant="outline"
+                    size="icon-sm"
                     aria-label="Notifications"
-                    className="relative rounded-full"
+                    className="relative size-9 rounded-md border-border bg-surface-elevated hover:border-primary/40 hover:bg-muted/50"
                   >
-                    <Bell className="size-4" />
+                    <Bell aria-hidden="true" />
                     {unreadCount > 0 && (
                       <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
                     )}
@@ -815,19 +820,19 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 </PopoverTrigger>
                 <PopoverContent
                   align="end"
-                  className="w-[min(22rem,calc(100vw-2rem))] rounded-3xl p-4"
+                  className="w-84 max-w-[calc(100vw-2rem)] rounded-lg border border-border p-3"
                 >
                   <div className="mb-2 flex items-center justify-between px-1">
-                    <span className="text-xs font-semibold text-foreground">
+                    <span className="font-display text-sm font-extrabold text-foreground">
                       Notifications
                     </span>
                     {unreadCount > 0 && (
                       <Button
                         type="button"
                         variant="link"
-                        size="sm"
+                        size="xs"
                         onClick={() => void handleMarkAllRead()}
-                        className="h-auto p-0 text-[11px]"
+                        className="h-auto p-0 text-xs font-extrabold"
                       >
                         Mark all read
                       </Button>
@@ -837,7 +842,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   <ScrollArea className="max-h-72">
                     <div className="flex flex-col gap-1.5">
                       {notifications.length === 0 ? (
-                        <p className="py-6 text-center text-xs text-muted-foreground">
+                        <p className="py-5 text-center text-xs font-bold text-muted-foreground">
                           You are all caught up.
                         </p>
                       ) : (
@@ -847,26 +852,26 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                             href={n.href}
                             onClick={() => setNotifOpen(false)}
                             className={cn(
-                              "flex flex-col gap-1 rounded-xl border p-2.5 transition-colors hover:bg-muted",
+                              "flex flex-col gap-1 rounded-md border p-2.5 transition-colors hover:bg-muted/60",
                               n.read
                                 ? "border-transparent"
-                                : "border-border bg-muted/60"
+                                : "border-border bg-muted/45"
                             )}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <p className="text-xs font-semibold text-foreground">
+                              <p className="text-xs font-extrabold text-foreground">
                                 {n.title}
                               </p>
                               {!n.read && (
                                 <Badge
-                                  variant="secondary"
-                                  className="px-1.5 py-0 text-[10px]"
+                                  variant="accent"
+                                  className="px-1.5 py-0 text-xs font-extrabold"
                                 >
                                   New
                                 </Badge>
                               )}
                             </div>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs font-semibold text-muted-foreground">
                               {n.body}
                             </p>
                           </Link>
@@ -878,18 +883,21 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               </Popover>
 
               {/* Theme Toggle */}
-              <ThemeToggle iconClassName="size-4" />
+              <ThemeToggle
+                className="size-9 rounded-md border border-border bg-surface-elevated hover:border-primary/40 hover:bg-muted/50"
+                iconClassName="size-4"
+              />
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
-                    size="icon"
-                    className="rounded-full"
+                    size="icon-sm"
+                    className="size-9 rounded-md"
                     aria-label="Open account menu"
                   >
-                    <Avatar className="size-9">
-                      <AvatarFallback className="bg-accent text-sm font-medium text-accent-foreground">
+                    <Avatar className="size-9 rounded-md after:rounded-md">
+                      <AvatarFallback className="rounded-md bg-accent text-xs font-extrabold text-accent-text">
                         {initials}
                       </AvatarFallback>
                     </Avatar>
@@ -897,16 +905,16 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="end"
-                  className="w-72 rounded-3xl p-3"
+                  className="w-68 rounded-lg border border-border p-2 shadow-lg"
                 >
-                  <DropdownMenuLabel className="flex flex-col gap-1 px-3 py-3">
-                    <span className="text-base font-medium">
+                  <DropdownMenuLabel className="flex flex-col gap-0.5 px-2.5 py-2">
+                    <span className="font-display text-sm font-extrabold text-foreground">
                       {user.name || "Your account"}
                     </span>
-                    <span className="truncate text-sm font-normal text-muted-foreground">
+                    <span className="truncate text-xs font-semibold text-muted-foreground">
                       {user.email}
                     </span>
-                    <span className="mt-1 text-xs font-normal text-primary">
+                    <span className="mt-0.5 text-xs font-extrabold text-accent-text">
                       {isStaff ? "Administrator" : "Student workspace"}
                     </span>
                   </DropdownMenuLabel>
@@ -914,26 +922,26 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   <DropdownMenuGroup>
                     {isStaff && (
                       <DropdownMenuItem asChild>
-                        <Link href="/admin">
+                        <Link href="/admin" className="font-bold">
                           <Shield />
                           Admin Studio
                         </Link>
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem asChild>
-                      <Link href="/dashboard">
+                      <Link href="/dashboard" className="font-bold">
                         <GraduationCap />
                         My learning
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/analytics">
+                      <Link href="/analytics" className="font-bold">
                         <BarChart3 />
                         My progress
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/profile">
+                      <Link href="/profile" className="font-bold">
                         <Users />
                         Profile &amp; Settings
                       </Link>
@@ -942,14 +950,14 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   <DropdownMenuSeparator />
                   <SignOutButton
                     variant="ghost"
-                    className="w-full justify-start"
+                    className="w-full justify-start font-bold"
                   />
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
           </header>
 
-          <div className="workspace-content flex w-full min-w-0 flex-1 flex-col gap-5 px-4 py-4 sm:px-6">
+          <div className="workspace-content flex w-full min-w-0 flex-1 flex-col gap-3.5 px-4 py-3.5 sm:px-5">
             {children}
           </div>
         </SidebarInset>

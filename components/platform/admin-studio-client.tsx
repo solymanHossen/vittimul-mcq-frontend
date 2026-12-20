@@ -46,6 +46,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
+import { PageHeader } from "@/components/ui/page-header"
 import { Separator } from "@/components/ui/separator"
 import { StatCard } from "@/components/ui/stat-card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -166,36 +167,77 @@ const STUDIO_SECTIONS = [
     value: "OVERVIEW",
     slug: "overview",
     label: "Overview",
+    subtitle: "Live platform telemetry, pending reviews, and operational alerts",
     icon: LayoutDashboard,
   },
-  { value: "QUESTIONS", slug: "questions", label: "Questions", icon: Layers },
-  { value: "CATEGORIES", slug: "categories", label: "Categories", icon: Tags },
+  {
+    value: "QUESTIONS",
+    slug: "questions",
+    label: "Questions",
+    subtitle: "Author, review, and publish reusable MCQ items across all tracks",
+    icon: Layers,
+  },
+  {
+    value: "CATEGORIES",
+    slug: "categories",
+    label: "Categories",
+    subtitle: "Configure exam tracks, brand colors, icons, and display order",
+    icon: Tags,
+  },
   {
     value: "CURRICULUM",
     slug: "curriculum",
     label: "Curriculum",
+    subtitle: "Organize academic subjects, topics, and chapter taxonomies",
     icon: BookOpen,
   },
   {
     value: "QUESTION_BANK",
     slug: "question-bank",
     label: "Question bank",
+    subtitle: "Manage nested past-paper folders and reusable practice test sets",
     icon: Database,
   },
-  { value: "EXAMS", slug: "exams", label: "Exams", icon: Timer },
-  { value: "ARCHIVE", slug: "archive", label: "Archive", icon: Archive },
-  { value: "USERS", slug: "users", label: "Users", icon: Users },
+  {
+    value: "EXAMS",
+    slug: "exams",
+    label: "Exams",
+    subtitle: "Launch live model tests, scheduled assessments, and practice exams",
+    icon: Timer,
+  },
+  {
+    value: "ARCHIVE",
+    slug: "archive",
+    label: "Archive",
+    subtitle: "Archive concluded exams, restore with slug safety, and audit events",
+    icon: Archive,
+  },
+  {
+    value: "USERS",
+    slug: "users",
+    label: "Users",
+    subtitle: "Directory search, RBAC role assignments, and account status controls",
+    icon: Users,
+  },
   {
     value: "BILLING",
     slug: "billing",
     label: "Plans & Billing",
+    subtitle: "Subscription tiers, MFS payment verification, promo codes, and grants",
     icon: CreditCard,
   },
-  { value: "REPORTS", slug: "reports", label: "Reports", icon: ClipboardCheck },
+  {
+    value: "REPORTS",
+    slug: "reports",
+    label: "Reports",
+    subtitle: "Triage and resolve student-flagged question issues",
+    icon: ClipboardCheck,
+  },
   {
     value: "AUDIT",
     slug: "audit",
     label: "Security Audit Trail",
+    subtitle: "Inspect authentication, access control, and administrative audit logs",
     icon: Shield,
   },
 ] as const
@@ -210,12 +252,12 @@ function getStudioTab(value: string | null | undefined): StudioTab {
 }
 
 const MODAL_INPUT_CLASS =
-  "h-12 rounded-2xl border-border/80 bg-secondary/35 px-4 text-[15px] shadow-none focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:shadow-none"
+  "h-10 rounded-md border-border bg-surface-elevated px-3 text-sm font-semibold"
 const MODAL_SELECT_CLASS =
-  "h-12 w-full rounded-2xl border-border/80 bg-secondary/35 px-4 text-sm data-[size=default]:h-12"
+  "w-full rounded-md border-border bg-surface-elevated text-sm font-semibold"
 const MODAL_TEXTAREA_CLASS =
-  "rounded-2xl border-border/80 bg-secondary/35 px-4 py-3 text-[15px] focus-visible:bg-card"
-const MODAL_BTN_CLASS = "h-11 rounded-full px-6"
+  "rounded-md border-border bg-surface-elevated px-3 py-2 text-sm font-semibold"
+const MODAL_BTN_CLASS = "h-9 rounded-md px-4 text-sm font-bold"
 
 function QuestionPickerField({
   label,
@@ -248,13 +290,13 @@ function QuestionPickerField({
   }
 
   return (
-    <Field className="gap-2.5">
+    <Field className="gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <FieldLabel className="text-sm font-medium">{label}</FieldLabel>
+        <FieldLabel className="text-sm font-bold">{label}</FieldLabel>
         <div className="flex items-center gap-2">
           <Badge
-            variant="secondary"
-            className="rounded-full px-3 py-0.5 text-xs"
+            variant="outline"
+            className="rounded-sm border-border bg-muted/50 px-2 py-0.5 text-xs font-extrabold text-foreground tabular-nums"
           >
             {selectedIds.length > 0
               ? `${selectedIds.length} selected`
@@ -264,9 +306,9 @@ function QuestionPickerField({
             <Button
               type="button"
               variant="link"
-              size="sm"
+              size="xs"
               onClick={() => onChange([])}
-              className="h-auto p-0 text-xs font-medium text-muted-foreground hover:text-foreground"
+              className="h-auto p-0 text-xs font-bold text-muted-foreground hover:text-foreground"
             >
               Clear
             </Button>
@@ -280,10 +322,10 @@ function QuestionPickerField({
         placeholder="Search published questions..."
       />
 
-      <ScrollArea className="h-44 rounded-2xl border border-border/80 bg-secondary/25 p-2">
+      <ScrollArea className="h-44 rounded-md border border-border bg-muted/30 p-2">
         <div className="flex flex-col gap-1.5 pr-2">
           {filtered.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
+            <p className="py-5 text-center text-xs font-bold text-muted-foreground">
               No matching published questions
             </p>
           ) : (
@@ -295,10 +337,10 @@ function QuestionPickerField({
                   key={q.id}
                   htmlFor={checkboxId}
                   className={cn(
-                    "flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 text-sm leading-snug font-normal transition-colors",
+                    "flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2 text-sm leading-snug font-semibold transition-[background-color,border-color] duration-150 ease-out",
                     checked
-                      ? "border-primary/40 bg-primary/5 text-foreground"
-                      : "border-transparent hover:bg-card"
+                      ? "border-primary/40 bg-accent/55 text-foreground"
+                      : "border-transparent hover:border-border hover:bg-surface-elevated"
                   )}
                 >
                   <Checkbox
@@ -957,19 +999,43 @@ export function AdminStudioClient({
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-6" aria-label="Loading Admin">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        className="flex min-w-0 flex-col gap-3"
+        role="status"
+        aria-label="Loading Admin"
+        aria-busy="true"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-10 rounded-lg sm:size-11" />
+            <div className="flex flex-col gap-1.5">
+              <Skeleton className="h-6 w-44 rounded-sm" />
+              <Skeleton className="h-4 w-64 rounded-sm" />
+            </div>
+          </div>
+          <Skeleton className="h-9 w-36 rounded-md" />
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 rounded-2xl" />
+            <Skeleton
+              key={i}
+              className="h-18 rounded-lg bg-surface-elevated shadow-2xs"
+            />
           ))}
         </div>
-        <Skeleton className="h-12 w-full rounded-2xl" />
-        <Skeleton className="h-80 w-full rounded-2xl" />
+        <Skeleton className="h-72 w-full rounded-lg bg-surface-elevated shadow-2xs" />
       </div>
     )
   }
 
+  const activeSection =
+    STUDIO_SECTIONS.find((section) => section.value === activeTab) ??
+    STUDIO_SECTIONS[0]
+  const ActiveSectionIcon = activeSection.icon
   const pendingReports = reports.filter((r) => r.status === "PENDING").length
+  const inReviewQuestions = questions.filter(
+    (q) => q.status === "IN_REVIEW"
+  ).length
   const draftQuestions = questions.filter(
     (q) => q.status === "DRAFT" || q.status === "IN_REVIEW"
   ).length
@@ -981,130 +1047,167 @@ export function AdminStudioClient({
     .slice(0, 4)
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
-      <h1 className="sr-only">Admin Studio</h1>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {activeTab === "OVERVIEW" && (
-          <div className="flex flex-wrap gap-2.5">
+    <div className="flex min-w-0 flex-col gap-3">
+      <PageHeader
+        title="Admin Studio"
+        subtitle={activeSection.subtitle}
+        icon={<ActiveSectionIcon strokeWidth={2.2} aria-hidden="true" />}
+        badge={
+          <Badge className="rounded-sm border border-primary/25 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text">
+            {activeSection.label}
+          </Badge>
+        }
+        actions={
+          <>
+            {activeTab === "OVERVIEW" && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 rounded-md border-border bg-surface-elevated px-3 text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40"
+                  onClick={() => {
+                    if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
+                    setQuestionDialogOpen(true)
+                  }}
+                >
+                  <Plus data-icon="inline-start" aria-hidden="true" />
+                  New question
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-9 rounded-md px-3 text-xs font-extrabold"
+                  onClick={() => {
+                    if (!examCategoryId && categories[0])
+                      setExamCategoryId(categories[0].id)
+                    setExamDialogOpen(true)
+                  }}
+                >
+                  <Timer data-icon="inline-start" aria-hidden="true" />
+                  Create exam
+                </Button>
+              </>
+            )}
             <Button
               variant="outline"
-              onClick={() => {
-                if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
-                setQuestionDialogOpen(true)
-              }}
+              size="sm"
+              className="h-9 rounded-md border-border bg-surface-elevated px-3 text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40"
+              onClick={() => void refreshData()}
+              disabled={refreshing || busy}
             >
-              <Plus data-icon="inline-start" />
-              New question
+              <RefreshCw
+                data-icon="inline-start"
+                aria-hidden="true"
+                className={cn(refreshing && "animate-spin")}
+              />
+              {refreshing ? "Refreshing…" : "Refresh"}
             </Button>
             <Button
-              onClick={() => {
-                if (!examCategoryId && categories[0])
-                  setExamCategoryId(categories[0].id)
-                setExamDialogOpen(true)
-              }}
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md border-border bg-surface-elevated px-3 text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40"
             >
-              <Timer data-icon="inline-start" />
-              Create exam
+              <Link href="/dashboard">
+                Student view
+                <ExternalLink data-icon="inline-end" aria-hidden="true" />
+              </Link>
             </Button>
-          </div>
-        )}
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void refreshData()}
-            disabled={refreshing || busy}
-          >
-            <RefreshCw
-              data-icon="inline-start"
-              className={cn(refreshing && "animate-spin")}
-            />
-            {refreshing ? "Refreshing…" : "Refresh"}
-          </Button>
-          <Button asChild variant="secondary" size="sm">
-            <Link href="/dashboard">
-              Student view
-              <ExternalLink data-icon="inline-end" />
-            </Link>
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
+
       {loadWarning && (
-        <Alert>
-          <AlertDescription>{loadWarning}</AlertDescription>
+        <Alert className="rounded-lg border-warning/35 bg-warning-subtle/60">
+          <AlertDescription className="font-bold text-foreground">
+            {loadWarning}
+          </AlertDescription>
         </Alert>
       )}
       {error && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
+        <Alert variant="destructive" role="alert" className="rounded-lg">
+          <AlertDescription className="font-bold">{error}</AlertDescription>
         </Alert>
       )}
       {info && (
-        <Alert role="status">
-          <AlertDescription className="font-medium">{info}</AlertDescription>
+        <Alert
+          role="status"
+          className="rounded-lg border-success/30 bg-success-subtle"
+        >
+          <AlertDescription className="font-bold text-success">
+            {info}
+          </AlertDescription>
         </Alert>
       )}
 
       {/* Real-Time Overview KPI Strip */}
       {activeTab === "OVERVIEW" && overview && (
-        <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+        <section
+          aria-label="Platform metrics"
+          className="grid grid-cols-2 gap-2.5 xl:grid-cols-4"
+        >
           <StatCard
             label="Learners"
-            icon={<Users className="size-5" />}
-            value={overview.totalUsers}
+            icon={<Users strokeWidth={2.2} />}
+            tone="primary"
+            value={overview.totalUsers.toLocaleString()}
             hint={`${overview.activeCategories} categories`}
-            className="border border-border/50"
           />
           <StatCard
             label="Published questions"
-            icon={<Layers className="size-5" />}
-            value={overview.publishedQuestions}
+            icon={<Layers strokeWidth={2.2} />}
+            tone="success"
+            value={overview.publishedQuestions.toLocaleString()}
             hint={`${overview.draftQuestions} drafts · ${overview.totalSubjects} subjects`}
-            className="border border-border/50"
           />
           <StatCard
             label="Practice test sets"
-            icon={<Database className="size-5" />}
-            value={overview.totalTestSets}
+            icon={<Database strokeWidth={2.2} />}
+            tone="default"
+            value={overview.totalTestSets.toLocaleString()}
             hint={`${overview.totalFolders} folders`}
-            className="border border-border/50"
           />
           <StatCard
             label="Active exams"
-            icon={<Timer className="size-5" />}
-            value={overview.liveExams}
+            icon={<Timer strokeWidth={2.2} />}
+            tone={overview.pendingReports > 0 ? "warning" : "primary"}
+            value={overview.liveExams.toLocaleString()}
             hint={`${overview.totalAttempts} attempts · ${overview.pendingReports} reports`}
-            className="border border-border/50"
           />
-        </div>
+        </section>
       )}
 
       {/* Official shadcn Tabs Command Center */}
       <Tabs
         value={activeTab}
         onValueChange={(v) => selectTab(v as StudioTab)}
-        className="flex flex-col gap-6"
+        className="flex min-w-0 flex-col gap-3"
       >
-        <div className="max-w-full overflow-x-auto pb-1 lg:hidden">
+        <div className="max-w-full overflow-x-auto pb-0.5 lg:hidden">
           <TabsList
             aria-label="Admin sections"
-            className="h-auto min-w-max justify-start gap-1 rounded-3xl bg-card p-2 group-data-horizontal/tabs:h-auto"
+            className="h-auto min-w-max justify-start gap-1 rounded-md border border-border bg-muted/50 p-1 group-data-horizontal/tabs:h-auto"
           >
             {STUDIO_SECTIONS.map(({ value, label, icon: Icon }) => (
               <TabsTrigger
                 key={value}
                 value={value}
-                className="min-h-11 flex-none gap-2 rounded-full px-4 py-2.5 text-sm"
+                className="min-h-8 flex-none gap-1.5 rounded-sm px-2.5 py-1.5 text-xs font-extrabold"
               >
                 <Icon aria-hidden="true" />
                 {label}
                 {value === "QUESTIONS" && draftQuestions > 0 && (
-                  <Badge variant="warning" className="px-2 py-0">
+                  <Badge
+                    variant="warning"
+                    className="rounded-sm px-1.5 py-0 text-xs font-extrabold tabular-nums"
+                  >
                     {draftQuestions}
                   </Badge>
                 )}
                 {value === "REPORTS" && pendingReports > 0 && (
-                  <Badge variant="warning" className="px-2 py-0">
+                  <Badge
+                    variant="warning"
+                    className="rounded-sm px-1.5 py-0 text-xs font-extrabold tabular-nums"
+                  >
                     {pendingReports}
                   </Badge>
                 )}
@@ -1113,66 +1216,131 @@ export function AdminStudioClient({
           </TabsList>
         </div>
 
-        <TabsContent value="OVERVIEW" className="flex flex-col gap-6">
-          <Card className="rounded-3xl border-border/70">
-            <CardHeader className="px-7">
-              <CardTitle className="text-lg font-semibold tracking-tight">
+        <TabsContent value="OVERVIEW" className="flex flex-col gap-3">
+          <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+            <CardHeader className="flex flex-row items-center gap-2 px-3.5 sm:px-4">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
+                <Shield
+                  className="size-4"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+              </span>
+              <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
                 Needs attention
               </CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-3 px-7 xl:grid-cols-3">
-              <Button
-                variant="outline"
-                className="h-auto min-h-24 items-center justify-start gap-3 rounded-2xl p-5 text-left whitespace-normal"
+            <CardContent className="grid gap-2.5 px-3.5 sm:px-4 md:grid-cols-3">
+              <button
+                type="button"
+                className="flex min-w-0 items-center justify-between gap-3 rounded-md border border-border bg-muted/25 p-3 text-left transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 onClick={() => {
                   setQuestionStatusFilter("IN_REVIEW")
                   selectTab("QUESTIONS")
                 }}
               >
-                <Layers data-icon="inline-start" />
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="text-lg">
-                    {questions.filter((q) => q.status === "IN_REVIEW").length}{" "}
-                    awaiting review
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
+                    <Layers
+                      className="size-4.5"
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    />
                   </span>
-                </span>
-              </Button>
-              <Button
-                variant="outline"
-                className="h-auto min-h-24 items-center justify-start gap-3 rounded-2xl p-5 text-left whitespace-normal"
+                  <div className="min-w-0">
+                    <p className="text-xl leading-none font-extrabold text-foreground tabular-nums">
+                      {inReviewQuestions}
+                    </p>
+                    <p className="mt-1 truncate text-xs font-bold text-muted-foreground">
+                      awaiting review
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </button>
+
+              <button
+                type="button"
+                className="flex min-w-0 items-center justify-between gap-3 rounded-md border border-border bg-muted/25 p-3 text-left transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 onClick={() => {
                   setReportStatusFilter("PENDING")
                   selectTab("REPORTS")
                 }}
               >
-                <ClipboardCheck data-icon="inline-start" />
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="text-lg">{pendingReports} open reports</span>
-                </span>
-              </Button>
-              <Button
-                variant="outline"
-                className="h-auto min-h-24 items-center justify-start gap-3 rounded-2xl p-5 text-left whitespace-normal"
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                    <ClipboardCheck
+                      className="size-4.5"
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xl leading-none font-extrabold text-foreground tabular-nums">
+                      {pendingReports}
+                    </p>
+                    <p className="mt-1 truncate text-xs font-bold text-muted-foreground">
+                      open reports
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </button>
+
+              <button
+                type="button"
+                className="flex min-w-0 items-center justify-between gap-3 rounded-md border border-border bg-muted/25 p-3 text-left transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 onClick={() => {
                   setSeverityFilter("CRITICAL")
                   selectTab("AUDIT")
                 }}
               >
-                <Shield data-icon="inline-start" />
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="text-lg">
-                    {criticalEvents} critical events
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-destructive-subtle text-destructive-text">
+                    <Shield
+                      className="size-4.5"
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    />
                   </span>
-                </span>
-              </Button>
+                  <div className="min-w-0">
+                    <p className="text-xl leading-none font-extrabold text-foreground tabular-nums">
+                      {criticalEvents}
+                    </p>
+                    <p className="mt-1 truncate text-xs font-bold text-muted-foreground">
+                      critical events
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </button>
             </CardContent>
           </Card>
-          <div className="grid items-start gap-6 xl:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Content</CardTitle>
+
+          <div className="grid items-start gap-3 xl:grid-cols-2">
+            <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+              <CardHeader className="flex flex-row items-center gap-2 px-3.5 sm:px-4">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                  <BookOpen
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                  Content
+                </CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col gap-4">
+              <CardContent className="flex flex-col gap-2 px-3.5 sm:px-4">
                 {[
                   {
                     title: "Categories",
@@ -1199,79 +1367,105 @@ export function AdminStudioClient({
                     tab: "EXAMS" as const,
                   },
                 ].map((item) => (
-                  <Button
+                  <button
                     key={item.title}
                     type="button"
-                    variant="ghost"
                     onClick={() => selectTab(item.tab)}
-                    className="h-auto w-full justify-start gap-4 rounded-2xl bg-background p-4 text-left whitespace-normal hover:bg-accent"
+                    className="flex w-full items-center justify-between gap-3 rounded-md border border-border bg-surface-elevated px-3 py-2.5 text-left transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
-                    <span
-                      className={cn(
-                        "flex size-10 shrink-0 items-center justify-center rounded-full",
-                        item.ready
-                          ? "bg-secondary text-primary"
-                          : "bg-muted text-muted-foreground"
-                      )}
-                    >
-                      <CheckCircle2 className="size-5" aria-hidden="true" />
-                    </span>
-                    <span className="flex flex-1 flex-col gap-1">
-                      <span className="font-medium">{item.title}</span>
-                      <span className="text-xs font-normal text-muted-foreground">
-                        {item.hint}
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={cn(
+                          "flex size-8 shrink-0 items-center justify-center rounded-md",
+                          item.ready
+                            ? "bg-success-subtle text-success"
+                            : "bg-muted text-muted-foreground"
+                        )}
+                      >
+                        <CheckCircle2
+                          className="size-4"
+                          strokeWidth={2.2}
+                          aria-hidden="true"
+                        />
                       </span>
-                    </span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="text-sm font-extrabold text-foreground">
+                          {item.title}
+                        </span>
+                        <span className="text-xs font-bold text-muted-foreground tabular-nums">
+                          {item.hint}
+                        </span>
+                      </span>
+                    </div>
                     <ArrowRight
-                      className="size-4 shrink-0"
+                      className="size-4 shrink-0 text-muted-foreground"
                       aria-hidden="true"
                     />
-                  </Button>
+                  </button>
                 ))}
               </CardContent>
             </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Recent users</CardTitle>
+
+            <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+              <CardHeader className="flex flex-row items-center gap-2 px-3.5 sm:px-4">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                  <Users
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                  Recent users
+                </CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col gap-4">
+              <CardContent className="flex flex-col gap-2.5 px-3.5 sm:px-4">
                 {recentUsers.length === 0 ? (
                   <EmptyState
-                    icon={<Users className="size-5" />}
+                    icon={<Users aria-hidden="true" />}
                     title="No learners yet"
                     description="Learners appear after registration."
                   />
                 ) : (
-                  recentUsers.map((user) => (
-                    <div key={user.id} className="flex items-center gap-3">
-                      <span
-                        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent font-medium text-accent-foreground"
-                        aria-hidden="true"
+                  <div className="flex flex-col gap-2">
+                    {recentUsers.map((user) => (
+                      <div
+                        key={user.id}
+                        className="flex items-center gap-2.5 rounded-md border border-border bg-muted/25 px-3 py-2"
                       >
-                        {(user.name || user.email).charAt(0).toUpperCase()}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium">
-                          {user.name || "New learner"}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {user.email}
-                        </p>
+                        <span
+                          className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-xs font-extrabold text-accent-text"
+                          aria-hidden="true"
+                        >
+                          {(user.name || user.email).charAt(0).toUpperCase()}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold text-foreground">
+                            {user.name || "New learner"}
+                          </p>
+                          <p className="truncate text-xs font-semibold text-muted-foreground">
+                            {user.email}
+                          </p>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className="rounded-sm border-border bg-surface-elevated px-2 py-0.5 text-xs font-extrabold text-foreground"
+                        >
+                          {user.role.toLowerCase().replaceAll("_", " ")}
+                        </Badge>
                       </div>
-                      <Badge variant="secondary">
-                        {user.role.toLowerCase().replaceAll("_", " ")}
-                      </Badge>
-                    </div>
-                  ))
+                    ))}
+                  </div>
                 )}
                 <Separator />
                 <Button
-                  variant="ghost"
-                  className="justify-between"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 w-full justify-between rounded-md border-border bg-surface-elevated px-3 text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40"
                   onClick={() => selectTab("USERS")}
                 >
                   Open user directory
-                  <ArrowRight data-icon="inline-end" />
+                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
                 </Button>
               </CardContent>
             </Card>
@@ -1282,42 +1476,66 @@ export function AdminStudioClient({
         {/* TAB 1: QUESTIONS POOL & AUTHORING                                   */}
         {/* =================================================================== */}
         <TabsContent value="QUESTIONS">
-          <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
-              <div>
-                <CardTitle>Questions &amp; review</CardTitle>
+          <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+            <CardHeader className="flex flex-col justify-between gap-3 px-3.5 sm:px-4 xl:flex-row xl:items-center">
+              <div className="flex items-center gap-2">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                  <Layers
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                  Questions &amp; review
+                </CardTitle>
+                <Badge
+                  variant="outline"
+                  className="rounded-sm px-2 py-0.5 text-xs font-extrabold tabular-nums"
+                >
+                  {filteredQuestions.length}
+                </Badge>
               </div>
               <Button
                 type="button"
-                className="rounded-full"
+                size="sm"
+                className="h-9 rounded-md px-3 text-xs font-extrabold"
                 onClick={() => {
                   if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
                   setQuestionDialogOpen(true)
                 }}
               >
-                <Plus className="size-4" />
+                <Plus data-icon="inline-start" aria-hidden="true" />
                 New Question
               </Button>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
+            <CardContent className="flex flex-col gap-3 px-3.5 sm:px-4">
+              <div className="flex flex-col justify-between gap-2.5 xl:flex-row xl:items-center">
                 <SearchInput
                   value={questionSearch}
                   onChange={(e) => setQuestionSearch(e.target.value)}
                   aria-label="Search questions"
                   placeholder="Search questions..."
-                  containerClassName="w-full rounded-full sm:w-80"
+                  containerClassName="w-full sm:w-80"
                 />
-                <div className="flex flex-wrap gap-1.5">
+                <div
+                  className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/40 p-1"
+                  role="group"
+                  aria-label="Filter questions by status"
+                >
                   {["ALL", "PUBLISHED", "IN_REVIEW", "DRAFT"].map((st) => (
                     <Button
                       key={st}
                       type="button"
-                      size="sm"
+                      size="xs"
                       variant={
-                        questionStatusFilter === st ? "default" : "outline"
+                        questionStatusFilter === st ? "default" : "ghost"
                       }
-                      className="h-10 rounded-full px-4 text-sm"
+                      className={cn(
+                        "h-7 rounded-sm px-2.5 text-xs font-extrabold",
+                        questionStatusFilter !== st &&
+                          "text-muted-foreground hover:bg-surface-elevated hover:text-foreground"
+                      )}
                       aria-pressed={questionStatusFilter === st}
                       onClick={() => setQuestionStatusFilter(st)}
                     >
@@ -1329,7 +1547,7 @@ export function AdminStudioClient({
 
               {filteredQuestions.length === 0 && (
                 <EmptyState
-                  icon={<Layers className="size-5" />}
+                  icon={<Layers aria-hidden="true" />}
                   title={
                     questions.length
                       ? "No matching questions"
@@ -1343,6 +1561,8 @@ export function AdminStudioClient({
                   action={
                     <Button
                       variant="outline"
+                      size="sm"
+                      className="h-9 rounded-md px-3.5 text-xs font-extrabold"
                       onClick={() => {
                         if (questions.length) {
                           setQuestionSearch("")
@@ -1358,79 +1578,79 @@ export function AdminStudioClient({
                   }
                 />
               )}
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2.5">
                 {filteredQuestions.map((q) => (
                   <div
                     key={q.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/50 p-4"
+                    className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-border bg-surface-elevated p-3.5 transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40"
                   >
-                    <div className="flex max-w-3xl flex-col gap-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex min-w-0 max-w-3xl flex-1 flex-col gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Badge
                           variant={
                             q.status === "PUBLISHED" ? "success" : "warning"
                           }
-                          className="rounded-full text-xs"
+                          className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
                         >
                           {q.status}
                         </Badge>
                         <Badge
                           variant="outline"
-                          className="rounded-full text-xs"
+                          className="rounded-sm px-2 py-0.5 text-xs font-extrabold tabular-nums"
                         >
                           Diff {q.difficulty}/5
                         </Badge>
                         <span
-                          className="text-sm text-muted-foreground tabular-nums"
+                          className="text-xs font-bold text-muted-foreground tabular-nums"
                           title={q.id}
                         >
                           v{q.latestVersion}
                         </span>
                       </div>
-                      <p className="text-base leading-relaxed wrap-anywhere text-pretty font-medium text-foreground">
+                      <p className="text-sm leading-relaxed font-bold wrap-anywhere text-pretty text-foreground sm:text-base">
                         {q.statement}
                       </p>
-                      <details className="mt-2 text-sm">
-                        <summary className="w-fit cursor-pointer rounded-full py-1 font-medium text-primary">
+                      <details className="mt-1 text-sm">
+                        <summary className="w-fit cursor-pointer rounded-sm py-0.5 text-xs font-extrabold text-accent-text hover:underline">
                           Review answer &amp; explanation
                         </summary>
-                        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                        <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
                           {q.options.map((option) => (
                             <div
                               key={option.optionKey}
                               className={cn(
-                                "flex items-start gap-2 rounded-xl p-3",
+                                "flex items-start gap-2 rounded-md border p-2.5 text-xs sm:text-sm",
                                 option.isCorrect
-                                  ? "bg-success-subtle text-success"
-                                  : "bg-muted text-foreground"
+                                  ? "border-success/30 bg-success-subtle text-success"
+                                  : "border-border bg-muted/35 text-foreground"
                               )}
                             >
-                              <span className="font-medium">
+                              <span className="font-extrabold">
                                 {option.optionKey}.
                               </span>
-                              <span className="flex-1 leading-relaxed wrap-anywhere text-pretty">
+                              <span className="flex-1 leading-relaxed font-semibold wrap-anywhere text-pretty">
                                 {option.label}
                               </span>
                               {option.isCorrect && (
                                 <CheckCircle2
-                                  className="mt-1 size-4 shrink-0"
+                                  className="mt-0.5 size-4 shrink-0"
                                   aria-label="Correct answer"
                                 />
                               )}
                             </div>
                           ))}
                         </div>
-                        <p className="mt-3 leading-relaxed wrap-anywhere text-pretty text-muted-foreground">
+                        <p className="mt-2.5 text-xs leading-relaxed font-medium wrap-anywhere text-pretty text-muted-foreground sm:text-sm">
                           {q.explanation ||
                             "Add an explanation before publishing this question."}
                         </p>
                       </details>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       {q.status !== "PUBLISHED" && (
                         <Button
-                          size="sm"
-                          className="rounded-full"
+                          size="xs"
+                          className="h-8 rounded-md px-3 text-xs font-extrabold"
                           disabled={busy}
                           onClick={() => void publishQuestion(q.id)}
                         >
@@ -1438,14 +1658,14 @@ export function AdminStudioClient({
                         </Button>
                       )}
                       <Button
-                        size="icon"
-                        variant="ghost"
-                        className="size-10 rounded-full text-muted-foreground hover:text-destructive"
+                        size="icon-xs"
+                        variant="outline"
+                        className="size-8 rounded-md border-border bg-surface-elevated text-muted-foreground hover:border-destructive/40 hover:bg-destructive-subtle hover:text-destructive-text"
                         aria-label={`Archive ${q.id}`}
                         disabled={busy}
                         onClick={() => void archiveQuestion(q.id)}
                       >
-                        <Trash2 className="size-4" />
+                        <Trash2 aria-hidden="true" />
                       </Button>
                     </div>
                   </div>
@@ -1459,22 +1679,38 @@ export function AdminStudioClient({
         {/* TAB 2: 100% DYNAMIC EXAM CATEGORIES                                 */}
         {/* =================================================================== */}
         <TabsContent value="CATEGORIES">
-          <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
-              <div>
-                <CardTitle>Exam categories</CardTitle>
+          <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+            <CardHeader className="flex flex-col justify-between gap-3 px-3.5 sm:px-4 xl:flex-row xl:items-center">
+              <div className="flex items-center gap-2">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                  <Tags
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                  Exam categories
+                </CardTitle>
+                <Badge
+                  variant="outline"
+                  className="rounded-sm px-2 py-0.5 text-xs font-extrabold tabular-nums"
+                >
+                  {categories.length}
+                </Badge>
               </div>
               <Button
                 type="button"
-                className="rounded-full"
+                size="sm"
+                className="h-9 rounded-md px-3 text-xs font-extrabold"
                 onClick={openCreateCategory}
               >
-                <Plus className="size-4" />
+                <Plus data-icon="inline-start" aria-hidden="true" />
                 Add Category
               </Button>
             </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto rounded-2xl border border-border/50">
+            <CardContent className="px-3.5 sm:px-4">
+              <div className="overflow-x-auto rounded-md border border-border">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -1492,6 +1728,7 @@ export function AdminStudioClient({
                       <TableRow>
                         <TableCell colSpan={7}>
                           <EmptyState
+                            icon={<Tags aria-hidden="true" />}
                             title="No categories yet"
                             description="Create an exam category to organize student tracks."
                           />
@@ -1503,17 +1740,21 @@ export function AdminStudioClient({
                         cat.brandColor,
                         DEFAULT_BRAND_COLOR
                       )
+                      const catTokens = buildBrandColorTokens(catColor, "light")
                       return (
                         <TableRow key={cat.id}>
-                          <TableCell className="text-sm text-muted-foreground tabular-nums">
+                          <TableCell className="text-xs font-extrabold text-muted-foreground tabular-nums">
                             #{cat.order}
                           </TableCell>
                           <TableCell>
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2.5">
                               <span
                                 aria-hidden="true"
-                                className="flex size-9 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
-                                style={{ backgroundColor: catColor }}
+                                className="flex size-9 shrink-0 items-center justify-center rounded-md shadow-2xs"
+                                style={{
+                                  backgroundColor: catColor,
+                                  color: catTokens.primaryForeground,
+                                }}
                               >
                                 <CategoryBrandIcon
                                   iconKey={cat.brandIcon}
@@ -1521,20 +1762,20 @@ export function AdminStudioClient({
                                 />
                               </span>
                               <div>
-                                <p className="text-base font-medium text-foreground">
+                                <p className="text-sm font-extrabold text-foreground">
                                   {cat.name}
                                 </p>
-                                <p className="text-sm text-muted-foreground">
+                                <p className="text-xs font-semibold text-muted-foreground">
                                   {cat.description || cat.slug}
                                 </p>
                               </div>
                             </div>
                           </TableCell>
                           <TableCell>
-                            <span className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-secondary/40 px-2.5 py-1 font-mono text-xs text-foreground">
+                            <span className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-muted/40 px-2 py-0.5 font-mono text-xs font-bold text-foreground">
                               <span
                                 aria-hidden="true"
-                                className="size-3.5 rounded-full shadow-xs"
+                                className="size-3.5 rounded-sm border border-border/50"
                                 style={{ backgroundColor: catColor }}
                               />
                               {catColor.toUpperCase()}
@@ -1543,55 +1784,59 @@ export function AdminStudioClient({
                           <TableCell>
                             <Badge
                               variant="outline"
-                              className="rounded-full font-mono text-xs"
+                              className="rounded-sm font-mono text-xs font-extrabold"
                             >
                               {cat.code}
                             </Badge>
                           </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {cat.folderCount ?? 0} folders · {cat.examCount ?? 0}{" "}
-                          exams
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={cat.isActive ? "success" : "secondary"}
-                            className="rounded-full text-xs"
-                          >
-                            {cat.isActive ? "Active" : "Paused"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-10 rounded-full px-4 text-sm"
-                              onClick={() => openEditCategory(cat)}
+                          <TableCell className="text-xs font-bold text-muted-foreground tabular-nums">
+                            {cat.folderCount ?? 0} folders ·{" "}
+                            {cat.examCount ?? 0} exams
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={cat.isActive ? "success" : "outline"}
+                              className={cn(
+                                "rounded-sm text-xs font-extrabold",
+                                !cat.isActive &&
+                                  "border-border bg-muted/50 text-muted-foreground"
+                              )}
                             >
-                              Edit
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-10 rounded-full px-4 text-sm"
-                              disabled={busy}
-                              onClick={() => void toggleCategoryActive(cat)}
-                            >
-                              {cat.isActive ? "Pause" : "Activate"}
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="size-10 rounded-full text-muted-foreground hover:text-destructive"
-                              aria-label={`Delete ${cat.name}`}
-                              disabled={busy}
-                              onClick={() => void deleteCategory(cat)}
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
+                              {cat.isActive ? "Active" : "Paused"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                className="h-8 rounded-md border-border bg-surface-elevated px-2.5 text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40"
+                                onClick={() => openEditCategory(cat)}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                size="xs"
+                                variant="ghost"
+                                className="h-8 rounded-md px-2.5 text-xs font-extrabold"
+                                disabled={busy}
+                                onClick={() => void toggleCategoryActive(cat)}
+                              >
+                                {cat.isActive ? "Pause" : "Activate"}
+                              </Button>
+                              <Button
+                                size="icon-xs"
+                                variant="ghost"
+                                className="size-8 rounded-md text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                                aria-label={`Delete ${cat.name}`}
+                                disabled={busy}
+                                onClick={() => void deleteCategory(cat)}
+                              >
+                                <Trash2 aria-hidden="true" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
                       )
                     })}
                   </TableBody>
@@ -1605,67 +1850,90 @@ export function AdminStudioClient({
         {/* TAB 3: CURRICULUM (SUBJECTS & TOPICS)                               */}
         {/* =================================================================== */}
         <TabsContent value="CURRICULUM">
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-            <Card>
-              <CardHeader className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <CardTitle className="text-lg">
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+            <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 px-3.5 sm:px-4">
+                <div className="flex items-center gap-2">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                    <BookOpen
+                      className="size-4"
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
                     Subjects ({subjects.length})
                   </CardTitle>
                 </div>
                 <Button
-                  size="sm"
-                  className="rounded-full"
+                  size="xs"
+                  className="h-8 rounded-md px-3 text-xs font-extrabold"
                   onClick={() => setSubjectDialogOpen(true)}
                 >
-                  <Plus className="size-4" />
+                  <Plus data-icon="inline-start" aria-hidden="true" />
                   Add Subject
                 </Button>
               </CardHeader>
-              <CardContent className="flex flex-col gap-2.5">
-                {subjects.map((sub) => (
-                  <div
-                    key={sub.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-border/50 px-4 py-3"
-                  >
-                    <div>
-                      <p className="text-base font-medium text-foreground">
-                        {sub.name}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {sub.topicCount ?? 0} chapters · {sub.slug}
-                      </p>
-                    </div>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="size-10 rounded-full text-muted-foreground hover:text-destructive"
-                      disabled={busy}
-                      onClick={() =>
-                        void runAction(async () => {
-                          await api.delete(
-                            `/admin/curriculum?entity=SUBJECT&id=${encodeURIComponent(sub.id)}`
-                          )
-                        }, "Subject removed.")
-                      }
+              <CardContent className="flex flex-col gap-2 px-3.5 sm:px-4">
+                {subjects.length === 0 ? (
+                  <EmptyState
+                    icon={<BookOpen aria-hidden="true" />}
+                    title="No subjects yet"
+                    description="Create a subject before adding chapters and MCQs."
+                  />
+                ) : (
+                  subjects.map((sub) => (
+                    <div
+                      key={sub.id}
+                      className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-elevated px-3 py-2.5 transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40"
                     >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
-                ))}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-extrabold text-foreground">
+                          {sub.name}
+                        </p>
+                        <p className="text-xs font-semibold text-muted-foreground tabular-nums">
+                          {sub.topicCount ?? 0} chapters · {sub.slug}
+                        </p>
+                      </div>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={`Delete subject ${sub.name}`}
+                        className="size-8 shrink-0 rounded-md text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                        disabled={busy}
+                        onClick={() =>
+                          void runAction(async () => {
+                            await api.delete(
+                              `/admin/curriculum?entity=SUBJECT&id=${encodeURIComponent(sub.id)}`
+                            )
+                          }, "Subject removed.")
+                        }
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
+                    </div>
+                  ))
+                )}
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <CardTitle className="text-lg">
+            <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 px-3.5 sm:px-4">
+                <div className="flex items-center gap-2">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                    <Layers
+                      className="size-4"
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
                     Topics / Chapters ({topics.length})
                   </CardTitle>
                 </div>
                 <Button
-                  size="sm"
-                  className="rounded-full"
+                  size="xs"
+                  className="h-8 rounded-md px-3 text-xs font-extrabold"
                   onClick={() => {
                     if (!topicSubjectId && subjects[0]) {
                       setTopicSubjectId(subjects[0].id)
@@ -1673,54 +1941,63 @@ export function AdminStudioClient({
                     setTopicDialogOpen(true)
                   }}
                 >
-                  <Plus className="size-4" />
+                  <Plus data-icon="inline-start" aria-hidden="true" />
                   Add Topic
                 </Button>
               </CardHeader>
-              <CardContent>
-                <ScrollArea className="h-[420px] pr-3">
-                  <div className="flex flex-col gap-2.5">
-                    {topics.map((top) => (
-                      <div
-                        key={top.id}
-                        className="flex items-center justify-between gap-3 rounded-2xl border border-border/50 px-4 py-3"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-base font-medium text-foreground">
-                              {top.name}
-                            </p>
-                            <Badge
-                              variant="outline"
-                              className="rounded-full text-xs"
-                            >
-                              {top.subjectName}
-                            </Badge>
-                          </div>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {top.questionCount ?? 0} questions ·{" "}
-                            {top.description || top.slug}
-                          </p>
-                        </div>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="shrink-0"
-                          disabled={busy}
-                          onClick={() =>
-                            void runAction(async () => {
-                              await api.delete(
-                                `/admin/curriculum?entity=TOPIC&id=${encodeURIComponent(top.id)}`
-                              )
-                            }, "Topic removed.")
-                          }
+              <CardContent className="px-3.5 sm:px-4">
+                {topics.length === 0 ? (
+                  <EmptyState
+                    icon={<Layers aria-hidden="true" />}
+                    title="No topics yet"
+                    description="Add chapters under your subjects to map questions."
+                  />
+                ) : (
+                  <ScrollArea className="h-96 pr-3">
+                    <div className="flex flex-col gap-2">
+                      {topics.map((top) => (
+                        <div
+                          key={top.id}
+                          className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-elevated px-3 py-2.5 transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40"
                         >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                </ScrollArea>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="text-sm font-extrabold text-foreground">
+                                {top.name}
+                              </p>
+                              <Badge
+                                variant="outline"
+                                className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
+                              >
+                                {top.subjectName}
+                              </Badge>
+                            </div>
+                            <p className="mt-0.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                              {top.questionCount ?? 0} questions ·{" "}
+                              {top.description || top.slug}
+                            </p>
+                          </div>
+                          <Button
+                            size="icon-xs"
+                            variant="ghost"
+                            aria-label={`Delete topic ${top.name}`}
+                            className="size-8 shrink-0 rounded-md text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                            disabled={busy}
+                            onClick={() =>
+                              void runAction(async () => {
+                                await api.delete(
+                                  `/admin/curriculum?entity=TOPIC&id=${encodeURIComponent(top.id)}`
+                                )
+                              }, "Topic removed.")
+                            }
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -1730,16 +2007,26 @@ export function AdminStudioClient({
         {/* TAB 4: HIERARCHICAL QUESTION BANK & REUSABLE TEST SETS              */}
         {/* =================================================================== */}
         <TabsContent value="QUESTION_BANK">
-          <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
-              <div>
-                <CardTitle>Question bank &amp; test sets</CardTitle>
+          <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+            <CardHeader className="flex flex-col justify-between gap-3 px-3.5 sm:px-4 xl:flex-row xl:items-center">
+              <div className="flex items-center gap-2">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                  <Database
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                  Question bank &amp; test sets
+                </CardTitle>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
-                  className="rounded-full"
+                  size="sm"
+                  className="h-9 rounded-md border-border bg-surface-elevated px-3 text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40"
                   onClick={() => {
                     if (!folderCategoryId && categories[0]) {
                       setFolderCategoryId(categories[0].id)
@@ -1747,12 +2034,13 @@ export function AdminStudioClient({
                     setFolderDialogOpen(true)
                   }}
                 >
-                  <FolderPlus className="size-4" />
+                  <FolderPlus data-icon="inline-start" aria-hidden="true" />
                   New Folder
                 </Button>
                 <Button
                   type="button"
-                  className="rounded-full"
+                  size="sm"
+                  className="h-9 rounded-md px-3 text-xs font-extrabold"
                   onClick={() => {
                     if (!paperFolderId && qbFolders[0]) {
                       setPaperFolderId(qbFolders[0].id)
@@ -1760,13 +2048,13 @@ export function AdminStudioClient({
                     setPaperDialogOpen(true)
                   }}
                 >
-                  <FilePlus2 className="size-4" />
+                  <FilePlus2 data-icon="inline-start" aria-hidden="true" />
                   New Test Set
                 </Button>
               </div>
             </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto rounded-2xl border border-border/50">
+            <CardContent className="px-3.5 sm:px-4">
+              <div className="overflow-x-auto rounded-md border border-border">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -1782,6 +2070,7 @@ export function AdminStudioClient({
                       <TableRow>
                         <TableCell colSpan={5}>
                           <EmptyState
+                            icon={<Database aria-hidden="true" />}
                             title="No folders yet"
                             description="Create a folder, then add past papers or reusable test sets."
                           />
@@ -1796,27 +2085,27 @@ export function AdminStudioClient({
                               paddingLeft: `${(folder.depth ?? 0) * 18}px`,
                             }}
                           >
-                            <p className="text-base font-medium text-foreground">
+                            <p className="text-sm font-extrabold text-foreground">
                               {(folder.depth ?? 0) > 0 ? "↳ " : ""}
                               {folder.name}
                             </p>
-                            <p className="text-sm text-muted-foreground tabular-nums">
+                            <p className="text-xs font-semibold text-muted-foreground tabular-nums">
                               {folder.path}
                             </p>
                           </div>
                         </TableCell>
                         <TableCell>
                           <Badge
-                            variant="secondary"
-                            className="rounded-full text-xs"
+                            variant="outline"
+                            className="rounded-sm border-border bg-muted/40 text-xs font-extrabold text-foreground"
                           >
                             {folder.categoryName ?? folder.category}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-sm tabular-nums">
+                        <TableCell className="font-mono text-xs font-extrabold text-foreground tabular-nums">
                           {folder.shortCode}
                         </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
+                        <TableCell className="text-xs font-bold text-muted-foreground tabular-nums">
                           {folder.childFolderCount ?? 0} folders ·{" "}
                           {folder.paperCount} sets
                         </TableCell>
@@ -1824,19 +2113,23 @@ export function AdminStudioClient({
                           <div className="inline-flex items-center gap-1.5">
                             <Button
                               asChild
-                              size="sm"
+                              size="xs"
                               variant="outline"
-                              className="h-10 rounded-full px-4 text-sm"
+                              className="h-8 rounded-md border-border bg-surface-elevated px-2.5 text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40"
                             >
                               <Link href={`/question-bank/${folder.id}`}>
                                 Open
-                                <ExternalLink className="size-3" />
+                                <ExternalLink
+                                  data-icon="inline-end"
+                                  aria-hidden="true"
+                                />
                               </Link>
                             </Button>
                             <Button
-                              size="icon"
+                              size="icon-xs"
                               variant="ghost"
-                              className="size-10 rounded-full text-muted-foreground hover:text-destructive"
+                              aria-label={`Archive folder ${folder.name}`}
+                              className="size-8 rounded-md text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
                               disabled={busy}
                               onClick={() =>
                                 void runAction(async () => {
@@ -1846,7 +2139,7 @@ export function AdminStudioClient({
                                 }, "Folder archived.")
                               }
                             >
-                              <Trash2 className="size-4" />
+                              <Trash2 aria-hidden="true" />
                             </Button>
                           </div>
                         </TableCell>
@@ -1863,17 +2156,31 @@ export function AdminStudioClient({
         {/* TAB 5: LIVE & SCHEDULED EXAMS BUILDER                               */}
         {/* =================================================================== */}
         <TabsContent value="EXAMS">
-          <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
-              <div>
-                <CardTitle>Live &amp; scheduled exams</CardTitle>
+          <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+            <CardHeader className="flex flex-col justify-between gap-3 px-3.5 sm:px-4 xl:flex-row xl:items-center">
+              <div className="flex items-center gap-2">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                  <Timer
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                  Live &amp; scheduled exams
+                </CardTitle>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   size="sm"
-                  variant={showArchiveExams ? "secondary" : "outline"}
-                  className="rounded-full text-xs"
+                  variant={showArchiveExams ? "outline-primary" : "outline"}
+                  className={cn(
+                    "h-9 rounded-md px-3 text-xs font-extrabold",
+                    showArchiveExams
+                      ? "bg-accent text-accent-text hover:text-accent-text"
+                      : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
+                  )}
                   aria-pressed={showArchiveExams}
                   onClick={() => setShowArchiveExams((v) => !v)}
                 >
@@ -1883,7 +2190,8 @@ export function AdminStudioClient({
                 </Button>
                 <Button
                   type="button"
-                  className="rounded-full"
+                  size="sm"
+                  className="h-9 rounded-md px-3 text-xs font-extrabold"
                   onClick={() => {
                     if (!examCategoryId && categories[0]) {
                       setExamCategoryId(categories[0].id)
@@ -1891,26 +2199,29 @@ export function AdminStudioClient({
                     setExamDialogOpen(true)
                   }}
                 >
-                  <Plus className="size-4" />
+                  <Plus data-icon="inline-start" aria-hidden="true" />
                   Create Live Exam
                 </Button>
               </div>
             </CardHeader>
-            <CardContent className="flex flex-col gap-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <Input
+            <CardContent className="flex flex-col gap-3 px-3.5 sm:px-4">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <SearchInput
                   aria-label="Search exams"
                   value={examSearch}
                   onChange={(event) => setExamSearch(event.target.value)}
-                  placeholder="Search exams or categories"
-                  className="max-w-md"
+                  placeholder="Search exams or categories..."
+                  containerClassName="w-full sm:max-w-md"
                 />
-                <span className="text-sm text-muted-foreground">
+                <Badge
+                  variant="outline"
+                  className="rounded-sm px-2.5 py-1 text-xs font-extrabold tabular-nums"
+                >
                   {filteredExams.length}{" "}
                   {filteredExams.length === 1 ? "exam" : "exams"}
-                </span>
+                </Badge>
               </div>
-              <div className="overflow-x-auto rounded-2xl border border-border/50">
+              <div className="overflow-x-auto rounded-md border border-border">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -1927,6 +2238,7 @@ export function AdminStudioClient({
                       <TableRow>
                         <TableCell colSpan={6}>
                           <EmptyState
+                            icon={<Timer aria-hidden="true" />}
                             title="No matching exams"
                             description="Create an exam or adjust your search and archive filter."
                           />
@@ -1936,10 +2248,10 @@ export function AdminStudioClient({
                     {filteredExams.map((ex) => (
                       <TableRow key={ex.id}>
                         <TableCell>
-                          <p className="text-base font-medium text-foreground">
+                          <p className="text-sm font-extrabold text-foreground">
                             {ex.title}
                           </p>
-                          <p className="text-sm text-muted-foreground">
+                          <p className="text-xs font-semibold text-muted-foreground tabular-nums">
                             {ex.type}
                             {ex.startsAtMs
                               ? ` · Starts ${new Date(ex.startsAtMs).toLocaleString()}`
@@ -1949,25 +2261,27 @@ export function AdminStudioClient({
                         <TableCell>
                           <Badge
                             variant="outline"
-                            className="rounded-full text-xs"
+                            className="rounded-sm text-xs font-extrabold"
                           >
                             {ex.categoryName ?? ex.targetTrack}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
+                        <TableCell className="text-xs font-bold text-muted-foreground tabular-nums">
                           {ex.questionIds.length} Qs · {ex.durationMin} min
                         </TableCell>
-                        <TableCell className="text-sm tabular-nums">
-                          {ex.attemptCount}
+                        <TableCell className="text-xs font-extrabold text-foreground tabular-nums">
+                          {ex.attemptCount.toLocaleString()}
                         </TableCell>
                         <TableCell>
                           <Badge
                             variant={
-                              ex.status === "PUBLISHED"
-                                ? "success"
-                                : "secondary"
+                              ex.status === "PUBLISHED" ? "success" : "outline"
                             }
-                            className="rounded-full text-xs"
+                            className={cn(
+                              "rounded-sm text-xs font-extrabold",
+                              ex.status !== "PUBLISHED" &&
+                                "border-border bg-muted/50 text-foreground"
+                            )}
                           >
                             {ex.status}
                           </Badge>
@@ -1976,16 +2290,16 @@ export function AdminStudioClient({
                           <div className="inline-flex items-center gap-1.5">
                             <Button
                               asChild
-                              size="sm"
+                              size="xs"
                               variant="outline"
-                              className="h-10 rounded-full px-4 text-sm"
+                              className="h-8 rounded-md border-border bg-surface-elevated px-2.5 text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40"
                             >
                               <Link href={`/exams/${ex.id}`}>Open</Link>
                             </Button>
                             <Button
-                              size="sm"
+                              size="xs"
                               variant="ghost"
-                              className="h-10 rounded-full px-4 text-sm"
+                              className="h-8 rounded-md px-2.5 text-xs font-extrabold"
                               disabled={busy}
                               onClick={() => void toggleExamStatus(ex)}
                             >
@@ -2015,21 +2329,30 @@ export function AdminStudioClient({
         {/* TAB 6: USERS & ROLE MANAGEMENT                                      */}
         {/* =================================================================== */}
         <TabsContent value="USERS">
-          <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
-              <div>
-                <CardTitle>People &amp; permissions</CardTitle>
+          <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+            <CardHeader className="flex flex-col justify-between gap-3 px-3.5 sm:px-4 xl:flex-row xl:items-center">
+              <div className="flex items-center gap-2">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                  <Users
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                  People &amp; permissions
+                </CardTitle>
               </div>
               <SearchInput
                 value={userSearch}
                 onChange={(e) => setUserSearch(e.target.value)}
                 aria-label="Search users"
                 placeholder="Search users..."
-                containerClassName="w-full rounded-full sm:w-72"
+                containerClassName="w-full sm:w-72"
               />
             </CardHeader>
-            <CardContent className="flex flex-col gap-5">
-              <div className="flex flex-wrap items-end gap-4">
+            <CardContent className="flex flex-col gap-3 px-3.5 sm:px-4">
+              <div className="flex flex-wrap items-end gap-3">
                 <Field className="w-full sm:w-48">
                   <FieldLabel htmlFor="admin-user-role-filter">Role</FieldLabel>
                   <Select
@@ -2038,7 +2361,8 @@ export function AdminStudioClient({
                   >
                     <SelectTrigger
                       id="admin-user-role-filter"
-                      className="w-full"
+                      size="sm"
+                      className="w-full rounded-md border-border bg-surface-elevated font-semibold"
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -2073,7 +2397,8 @@ export function AdminStudioClient({
                   >
                     <SelectTrigger
                       id="admin-user-status-filter"
-                      className="w-full"
+                      size="sm"
+                      className="w-full rounded-md border-border bg-surface-elevated font-semibold"
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -2086,11 +2411,11 @@ export function AdminStudioClient({
                     </SelectContent>
                   </Select>
                 </Field>
-                <span className="pb-3 text-sm text-muted-foreground">
+                <span className="pb-2 text-xs font-extrabold text-muted-foreground tabular-nums">
                   {filteredUsers.length} of {users.length} people
                 </span>
               </div>
-              <div className="overflow-x-auto rounded-2xl border border-border/50">
+              <div className="overflow-x-auto rounded-md border border-border">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -2106,6 +2431,7 @@ export function AdminStudioClient({
                       <TableRow>
                         <TableCell colSpan={5}>
                           <EmptyState
+                            icon={<Users aria-hidden="true" />}
                             title="No matching people"
                             description="Try another name, email, role, or account status."
                           />
@@ -2115,17 +2441,22 @@ export function AdminStudioClient({
                     {filteredUsers.map((u) => (
                       <TableRow key={u.id}>
                         <TableCell>
-                          <p className="text-base font-medium text-foreground">
+                          <p className="text-sm font-extrabold text-foreground">
                             {u.name || "Unnamed"}
                           </p>
-                          <p className="text-sm text-muted-foreground">
+                          <p className="text-xs font-semibold text-muted-foreground">
                             {u.email}
                             {u.phone ? ` · ${u.phone}` : ""}
                           </p>
                         </TableCell>
                         <TableCell>
                           {u.role === "SUPER_ADMIN" ? (
-                            <Badge variant="secondary">Super admin</Badge>
+                            <Badge
+                              variant="outline"
+                              className="rounded-sm border-primary/30 bg-accent text-xs font-extrabold text-accent-text"
+                            >
+                              Super admin
+                            </Badge>
                           ) : (
                             <Select
                               disabled={busy || u.id === currentUserId}
@@ -2135,8 +2466,9 @@ export function AdminStudioClient({
                               }
                             >
                               <SelectTrigger
+                                size="sm"
                                 aria-label={`Role for ${u.name || u.email}`}
-                                className="h-10 w-40 rounded-full text-sm"
+                                className="w-36 rounded-md border-border bg-surface-elevated text-xs font-bold"
                               >
                                 <SelectValue />
                               </SelectTrigger>
@@ -2158,23 +2490,23 @@ export function AdminStudioClient({
                             </Select>
                           )}
                         </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
+                        <TableCell className="text-xs font-bold text-muted-foreground tabular-nums">
                           {u.contributorPoints} XP · {u.attemptCount} exams ·{" "}
                           {u.streakDays}d streak
                         </TableCell>
                         <TableCell>
                           <Badge
                             variant={u.isActive ? "success" : "warning"}
-                            className="rounded-full text-xs"
+                            className="rounded-sm text-xs font-extrabold"
                           >
                             {u.isActive ? "Active" : "Suspended"}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
                           <Button
-                            size="sm"
+                            size="xs"
                             variant="outline"
-                            className="h-10 rounded-full px-4 text-sm"
+                            className="h-8 rounded-md border-border bg-surface-elevated px-2.5 text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40"
                             disabled={
                               busy ||
                               u.id === currentUserId ||
@@ -2207,20 +2539,39 @@ export function AdminStudioClient({
         {/* TAB 7: STUDENT QUESTION REPORTS                                     */}
         {/* =================================================================== */}
         <TabsContent value="REPORTS">
-          <Card>
-            <CardHeader>
-              <CardTitle>Student Reports</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <Field className="max-w-xs">
-                <FieldLabel htmlFor="admin-report-status">
+          <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+            <CardHeader className="flex flex-col justify-between gap-3 px-3.5 sm:flex-row sm:items-center sm:px-4">
+              <div className="flex items-center gap-2">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                  <ClipboardCheck
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                  Student Reports
+                </CardTitle>
+                <Badge
+                  variant="outline"
+                  className="rounded-sm px-2 py-0.5 text-xs font-extrabold tabular-nums"
+                >
+                  {filteredReports.length}
+                </Badge>
+              </div>
+              <Field className="w-full sm:w-48">
+                <FieldLabel htmlFor="admin-report-status" className="sr-only">
                   Report status
                 </FieldLabel>
                 <Select
                   value={reportStatusFilter}
                   onValueChange={setReportStatusFilter}
                 >
-                  <SelectTrigger id="admin-report-status" className="w-full">
+                  <SelectTrigger
+                    id="admin-report-status"
+                    size="sm"
+                    className="w-full rounded-md border-border bg-surface-elevated font-semibold"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -2238,9 +2589,11 @@ export function AdminStudioClient({
                   </SelectContent>
                 </Select>
               </Field>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2.5 px-3.5 sm:px-4">
               {filteredReports.length === 0 ? (
                 <EmptyState
-                  icon={<ClipboardCheck className="size-5" />}
+                  icon={<ClipboardCheck aria-hidden="true" />}
                   title={
                     reports.length
                       ? "No reports in this view"
@@ -2252,42 +2605,51 @@ export function AdminStudioClient({
                 filteredReports.map((r) => (
                   <div
                     key={r.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/50 p-5"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface-elevated p-3.5 transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40"
                   >
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Badge
                           variant={
-                            r.status === "PENDING" ? "warning" : "secondary"
+                            r.status === "PENDING"
+                              ? "warning"
+                              : r.status === "RESOLVED"
+                                ? "success"
+                                : "outline"
                           }
-                          className="rounded-full text-xs"
+                          className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
                         >
                           {r.status}
                         </Badge>
-                        <span className="text-base font-medium text-foreground">
+                        <span className="text-sm font-extrabold text-foreground">
                           {r.reason}
                         </span>
                       </div>
-                      <p className="text-sm">{r.details}</p>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-sm font-semibold text-foreground">
+                        {r.details}
+                      </p>
+                      <p className="text-xs font-bold text-muted-foreground">
                         Question: {r.questionId} · By {r.reportedByName}
                       </p>
                     </div>
                     {r.status === "PENDING" && (
-                      <div className="flex gap-2">
+                      <div className="flex gap-1.5">
                         <Button
-                          size="sm"
-                          className="rounded-full"
+                          size="xs"
+                          className="h-8 rounded-md px-3 text-xs font-extrabold"
                           disabled={busy}
                           onClick={() => void resolveReport(r.id, "RESOLVED")}
                         >
-                          <CheckCircle2 className="size-3.5" />
+                          <CheckCircle2
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
                           Resolve
                         </Button>
                         <Button
-                          size="sm"
+                          size="xs"
                           variant="outline"
-                          className="rounded-full"
+                          className="h-8 rounded-md border-border bg-surface-elevated px-3 text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40"
                           disabled={busy}
                           onClick={() => void resolveReport(r.id, "REJECTED")}
                         >
@@ -2306,37 +2668,48 @@ export function AdminStudioClient({
         {/* TAB 8: SECURITY AUDIT TRAIL                                         */}
         {/* =================================================================== */}
         <TabsContent value="AUDIT">
-          <Card>
-            <CardHeader className="gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <CardTitle>Security Audit Trail</CardTitle>
-                </div>
-                <div
-                  className="flex flex-wrap gap-2"
-                  role="group"
-                  aria-label="Filter audit severity"
-                >
-                  {(["ALL", "INFO", "WARN", "CRITICAL"] as const).map((sev) => (
-                    <Button
-                      key={sev}
-                      type="button"
-                      size="sm"
-                      variant={severityFilter === sev ? "default" : "secondary"}
-                      className="h-10 rounded-full px-4 text-sm"
-                      aria-pressed={severityFilter === sev}
-                      onClick={() => setSeverityFilter(sev)}
-                    >
-                      {sev}
-                    </Button>
-                  ))}
-                </div>
+          <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+            <CardHeader className="flex flex-col justify-between gap-3 px-3.5 sm:flex-row sm:items-center sm:px-4">
+              <div className="flex items-center gap-2">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                  <Shield
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                  Security Audit Trail
+                </CardTitle>
+              </div>
+              <div
+                className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/40 p-1"
+                role="group"
+                aria-label="Filter audit severity"
+              >
+                {(["ALL", "INFO", "WARN", "CRITICAL"] as const).map((sev) => (
+                  <Button
+                    key={sev}
+                    type="button"
+                    size="xs"
+                    variant={severityFilter === sev ? "default" : "ghost"}
+                    className={cn(
+                      "h-7 rounded-sm px-2.5 text-xs font-extrabold",
+                      severityFilter !== sev &&
+                        "text-muted-foreground hover:bg-surface-elevated hover:text-foreground"
+                    )}
+                    aria-pressed={severityFilter === sev}
+                    onClick={() => setSeverityFilter(sev)}
+                  >
+                    {sev}
+                  </Button>
+                ))}
               </div>
             </CardHeader>
-            <CardContent className="flex flex-col gap-2.5">
+            <CardContent className="flex flex-col gap-2 px-3.5 sm:px-4">
               {filteredAuditLogs.length === 0 && (
                 <EmptyState
-                  icon={<Shield className="size-5" />}
+                  icon={<Shield aria-hidden="true" />}
                   title="No matching security events"
                   description="Choose another severity to review recent platform activity."
                 />
@@ -2344,29 +2717,35 @@ export function AdminStudioClient({
               {filteredAuditLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="flex flex-col justify-between gap-2 rounded-2xl border border-border/50 px-4 py-3 text-sm sm:flex-row sm:items-center"
+                  className="flex flex-col justify-between gap-2 rounded-md border border-border bg-surface-elevated px-3.5 py-2.5 text-xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 sm:flex-row sm:items-center sm:text-sm"
                 >
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge
                       variant={
                         log.severity === "CRITICAL"
                           ? "destructive"
                           : log.severity === "WARN"
                             ? "warning"
-                            : "secondary"
+                            : "outline"
                       }
-                      className="rounded-full text-xs"
+                      className={cn(
+                        "rounded-sm px-2 py-0.5 text-xs font-extrabold",
+                        log.severity === "INFO" &&
+                          "border-border bg-muted/50 text-foreground"
+                      )}
                     >
                       {log.severity}
                     </Badge>
-                    <span className="font-mono font-medium">{log.action}</span>
+                    <span className="font-mono font-bold text-foreground">
+                      {log.action}
+                    </span>
                     {log.actorEmail && (
-                      <span className="text-muted-foreground">
+                      <span className="font-semibold text-muted-foreground">
                         ({log.actorEmail})
                       </span>
                     )}
                   </div>
-                  <span className="text-sm text-muted-foreground tabular-nums">
+                  <span className="text-xs font-bold text-muted-foreground tabular-nums">
                     {log.ip} · {new Date(log.timestamp).toLocaleString()}
                   </span>
                 </div>
@@ -2384,13 +2763,13 @@ export function AdminStudioClient({
 
       {/* 1. Category Create / Edit Dialog */}
       <Dialog open={catDialogOpen} onOpenChange={setCatDialogOpen}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-11/12 overflow-y-auto rounded-lg sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
               {editingCat ? "Edit Category" : "Create Category"}
             </DialogTitle>
           </DialogHeader>
-          <FieldGroup className="gap-5">
+          <FieldGroup className="gap-3.5">
             <Field>
               <FieldLabel htmlFor="cat-name">Category Name</FieldLabel>
               <Input
@@ -2401,7 +2780,7 @@ export function AdminStudioClient({
                 className={MODAL_INPUT_CLASS}
               />
             </Field>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="cat-code">Short Code</FieldLabel>
                 <Input
@@ -2427,11 +2806,15 @@ export function AdminStudioClient({
               <FieldLabel htmlFor="cat-brand-color">
                 Category Brand Color
               </FieldLabel>
-              <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-secondary/25 p-3.5">
+              <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/35 p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   {BRAND_COLOR_PRESETS.map((preset) => {
                     const selected =
                       normalizeHexColor(catBrandColor) === preset.hex
+                    const swatchTokens = buildBrandColorTokens(
+                      preset.hex,
+                      "light"
+                    )
                     return (
                       <button
                         key={preset.hex}
@@ -2440,15 +2823,18 @@ export function AdminStudioClient({
                         aria-label={`Select ${preset.name}`}
                         onClick={() => setCatBrandColor(preset.hex)}
                         className={cn(
-                          "flex size-7 items-center justify-center rounded-full border-2 transition-[border-color,box-shadow] duration-150 ease-out hover:ring-2 hover:ring-ring/50",
+                          "flex size-7 items-center justify-center rounded-md border transition-[border-color,box-shadow] duration-150 ease-out hover:ring-2 hover:ring-ring/50",
                           selected
-                            ? "scale-110 border-foreground shadow-sm"
+                            ? "border-foreground ring-2 ring-foreground ring-offset-2 ring-offset-surface-elevated"
                             : "border-transparent"
                         )}
-                        style={{ backgroundColor: preset.hex }}
+                        style={{
+                          backgroundColor: preset.hex,
+                          color: swatchTokens.primaryForeground,
+                        }}
                       >
                         {selected && (
-                          <Check className="size-3.5 text-white drop-shadow-xs" />
+                          <Check className="size-3.5" aria-hidden="true" />
                         )}
                       </button>
                     )
@@ -2461,23 +2847,23 @@ export function AdminStudioClient({
                     aria-label="Pick custom brand color"
                     value={normalizeHexColor(catBrandColor)}
                     onChange={(e) => setCatBrandColor(e.target.value)}
-                    className="h-10 w-12 shrink-0 cursor-pointer rounded-xl border border-border bg-card p-1"
+                    className="h-10 w-12 shrink-0 cursor-pointer rounded-md border border-border bg-surface-elevated p-1"
                   />
                   <Input
                     id="cat-brand-color"
                     value={catBrandColor}
                     onChange={(e) => setCatBrandColor(e.target.value)}
-                    placeholder="#4736e6"
-                    className="h-10 rounded-xl font-mono text-sm"
+                    placeholder={DEFAULT_BRAND_COLOR}
+                    className="h-10 rounded-md font-mono text-sm font-semibold"
                   />
                 </div>
                 {(() => {
                   const preview = buildBrandColorTokens(catBrandColor, "light")
                   return (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-card px-3.5 py-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-elevated px-3 py-2">
                       <div className="flex items-center gap-2">
                         <span
-                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                          className="inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-xs font-extrabold"
                           style={{
                             backgroundColor: preview.accent,
                             color: preview.accentForeground,
@@ -2489,12 +2875,12 @@ export function AdminStudioClient({
                           />
                           {catName.trim() || "Category Preview"}
                         </span>
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-xs font-semibold text-muted-foreground">
                           Live theme preview
                         </span>
                       </div>
                       <span
-                        className="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-xs"
+                        className="inline-flex items-center rounded-md px-2.5 py-1 text-xs font-extrabold shadow-2xs"
                         style={{
                           backgroundColor: preview.primary,
                           color: preview.primaryForeground,
@@ -2509,10 +2895,18 @@ export function AdminStudioClient({
             </Field>
             <Field>
               <FieldLabel>Category Brand Icon</FieldLabel>
-              <div className="grid grid-cols-5 gap-2 rounded-2xl border border-border/70 bg-secondary/25 p-3">
+              <div className="grid grid-cols-5 gap-2 rounded-md border border-border bg-muted/35 p-2.5">
                 {CATEGORY_ICON_OPTIONS.map((opt) => {
                   const IconComp = opt.icon
                   const selected = normalizeBrandIcon(catBrandIcon) === opt.key
+                  const normalizedColor = normalizeHexColor(
+                    catBrandColor,
+                    DEFAULT_BRAND_COLOR
+                  )
+                  const selectedTokens = buildBrandColorTokens(
+                    normalizedColor,
+                    "light"
+                  )
                   return (
                     <button
                       key={opt.key}
@@ -2521,23 +2915,25 @@ export function AdminStudioClient({
                       aria-label={opt.label}
                       onClick={() => setCatBrandIcon(opt.key)}
                       className={cn(
-                        "flex h-10 items-center justify-center rounded-xl border transition-all",
+                        "flex h-9 items-center justify-center rounded-md border transition-[background-color,border-color,color] duration-150 ease-out",
                         selected
-                          ? "border-transparent text-white shadow-xs"
-                          : "border-border/60 bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                          ? "border-transparent shadow-2xs"
+                          : "border-border bg-surface-elevated text-muted-foreground hover:border-primary/40 hover:bg-muted/40 hover:text-foreground"
                       )}
                       style={
                         selected
                           ? {
-                              backgroundColor: normalizeHexColor(
-                                catBrandColor,
-                                DEFAULT_BRAND_COLOR
-                              ),
+                              backgroundColor: normalizedColor,
+                              color: selectedTokens.primaryForeground,
                             }
                           : undefined
                       }
                     >
-                      <IconComp className="size-4" strokeWidth={1.85} />
+                      <IconComp
+                        className="size-4"
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
                     </button>
                   )
                 })}
@@ -2558,12 +2954,14 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
+              size="sm"
               className={MODAL_BTN_CLASS}
               onClick={() => setCatDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              size="sm"
               className={MODAL_BTN_CLASS}
               disabled={busy || !catName.trim()}
               onClick={() => void saveCategory()}
@@ -2576,11 +2974,11 @@ export function AdminStudioClient({
 
       {/* 2. Create Subject Dialog */}
       <Dialog open={subjectDialogOpen} onOpenChange={setSubjectDialogOpen}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-11/12 overflow-y-auto rounded-lg sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Add New Subject</DialogTitle>
           </DialogHeader>
-          <Field className="gap-2.5">
+          <Field className="gap-2">
             <FieldLabel htmlFor="sub-name">Subject Name</FieldLabel>
             <Input
               id="sub-name"
@@ -2593,12 +2991,14 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
+              size="sm"
               className={MODAL_BTN_CLASS}
               onClick={() => setSubjectDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              size="sm"
               className={MODAL_BTN_CLASS}
               disabled={busy || !subjectName.trim()}
               onClick={() => void createSubject()}
@@ -2611,16 +3011,17 @@ export function AdminStudioClient({
 
       {/* 3. Create Topic Dialog */}
       <Dialog open={topicDialogOpen} onOpenChange={setTopicDialogOpen}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-11/12 overflow-y-auto rounded-lg sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Add Topic / Chapter</DialogTitle>
           </DialogHeader>
-          <FieldGroup className="gap-5">
+          <FieldGroup className="gap-3.5">
             <Field>
               <FieldLabel htmlFor="admin-control-0">Parent Subject</FieldLabel>
               <Select value={topicSubjectId} onValueChange={setTopicSubjectId}>
                 <SelectTrigger
                   id="admin-control-0"
+                  size="sm"
                   className={MODAL_SELECT_CLASS}
                 >
                   <SelectValue placeholder="Choose subject" />
@@ -2660,12 +3061,14 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
+              size="sm"
               className={MODAL_BTN_CLASS}
               onClick={() => setTopicDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              size="sm"
               className={MODAL_BTN_CLASS}
               disabled={busy || !topicSubjectId || !topicName.trim()}
               onClick={() => void createTopic()}
@@ -2678,7 +3081,7 @@ export function AdminStudioClient({
 
       {/* 4. Create Question Dialog */}
       <Dialog open={questionDialogOpen} onOpenChange={setQuestionDialogOpen}>
-        <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-3xl">
+        <DialogContent className="flex max-h-11/12 flex-col overflow-hidden rounded-lg sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Author Reusable MCQ Question</DialogTitle>
             <DialogDescription>
@@ -2687,8 +3090,8 @@ export function AdminStudioClient({
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            <FieldGroup className="gap-5">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FieldGroup className="gap-3.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="admin-control-1">
                     Topic / Chapter
@@ -2696,6 +3099,7 @@ export function AdminStudioClient({
                   <Select value={qTopicId} onValueChange={setQTopicId}>
                     <SelectTrigger
                       id="admin-control-1"
+                      size="sm"
                       className={MODAL_SELECT_CLASS}
                     >
                       <SelectValue placeholder="Select topic" />
@@ -2718,6 +3122,7 @@ export function AdminStudioClient({
                   <Select value={qDifficulty} onValueChange={setQDifficulty}>
                     <SelectTrigger
                       id="admin-control-2"
+                      size="sm"
                       className={MODAL_SELECT_CLASS}
                     >
                       <SelectValue />
@@ -2747,7 +3152,7 @@ export function AdminStudioClient({
                 />
               </Field>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="q-a">Option A</FieldLabel>
                   <Input
@@ -2786,7 +3191,7 @@ export function AdminStudioClient({
                 </Field>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="admin-control-3">
                     Correct Option
@@ -2797,6 +3202,7 @@ export function AdminStudioClient({
                   >
                     <SelectTrigger
                       id="admin-control-3"
+                      size="sm"
                       className={MODAL_SELECT_CLASS}
                     >
                       <SelectValue />
@@ -2839,7 +3245,7 @@ export function AdminStudioClient({
 
               <Label
                 htmlFor="q-publish-now"
-                className="flex cursor-pointer items-center gap-2.5 text-sm font-normal text-foreground"
+                className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-foreground"
               >
                 <Checkbox
                   id="q-publish-now"
@@ -2853,12 +3259,14 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
+              size="sm"
               className={MODAL_BTN_CLASS}
               onClick={() => setQuestionDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              size="sm"
               className={MODAL_BTN_CLASS}
               disabled={
                 busy ||
@@ -2877,11 +3285,11 @@ export function AdminStudioClient({
 
       {/* 5. Create Nested Question Bank Folder Dialog */}
       <Dialog open={folderDialogOpen} onOpenChange={setFolderDialogOpen}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-11/12 overflow-y-auto rounded-lg sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Create Question Bank Folder</DialogTitle>
           </DialogHeader>
-          <FieldGroup className="gap-5">
+          <FieldGroup className="gap-3.5">
             <Field>
               <FieldLabel htmlFor="admin-control-4">Category</FieldLabel>
               <Select
@@ -2890,6 +3298,7 @@ export function AdminStudioClient({
               >
                 <SelectTrigger
                   id="admin-control-4"
+                  size="sm"
                   className={MODAL_SELECT_CLASS}
                 >
                   <SelectValue placeholder="Choose category" />
@@ -2912,6 +3321,7 @@ export function AdminStudioClient({
               <Select value={folderParentId} onValueChange={setFolderParentId}>
                 <SelectTrigger
                   id="admin-control-5"
+                  size="sm"
                   className={MODAL_SELECT_CLASS}
                 >
                   <SelectValue />
@@ -2929,7 +3339,7 @@ export function AdminStudioClient({
                 </SelectContent>
               </Select>
             </Field>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Field className="sm:col-span-2">
                 <FieldLabel htmlFor="f-name">Folder Name</FieldLabel>
                 <Input
@@ -2965,12 +3375,14 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
+              size="sm"
               className={MODAL_BTN_CLASS}
               onClick={() => setFolderDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              size="sm"
               className={MODAL_BTN_CLASS}
               disabled={
                 busy ||
@@ -2988,17 +3400,18 @@ export function AdminStudioClient({
 
       {/* 6. Create Reusable Question Bank Test Set Dialog */}
       <Dialog open={paperDialogOpen} onOpenChange={setPaperDialogOpen}>
-        <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl">
+        <DialogContent className="flex max-h-11/12 flex-col overflow-hidden rounded-lg sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Create Reusable Practice Test Set</DialogTitle>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            <FieldGroup className="gap-5">
+            <FieldGroup className="gap-3.5">
               <Field>
                 <FieldLabel htmlFor="admin-control-6">Target Folder</FieldLabel>
                 <Select value={paperFolderId} onValueChange={setPaperFolderId}>
                   <SelectTrigger
                     id="admin-control-6"
+                    size="sm"
                     className={MODAL_SELECT_CLASS}
                   >
                     <SelectValue placeholder="Choose folder" />
@@ -3025,7 +3438,7 @@ export function AdminStudioClient({
                   className={MODAL_INPUT_CLASS}
                 />
               </Field>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <Field>
                   <FieldLabel htmlFor="p-unit">Unit</FieldLabel>
                   <Input
@@ -3076,12 +3489,14 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
+              size="sm"
               className={MODAL_BTN_CLASS}
               onClick={() => setPaperDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              size="sm"
               className={MODAL_BTN_CLASS}
               disabled={busy || !paperFolderId || !paperTitle.trim()}
               onClick={() => void createQbPaper()}
@@ -3094,7 +3509,7 @@ export function AdminStudioClient({
 
       {/* 7. Create Live / Upcoming Exam Dialog */}
       <Dialog open={examDialogOpen} onOpenChange={setExamDialogOpen}>
-        <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl">
+        <DialogContent className="flex max-h-11/12 flex-col overflow-hidden rounded-lg sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Create Live or Scheduled Exam</DialogTitle>
             <DialogDescription>
@@ -3103,7 +3518,7 @@ export function AdminStudioClient({
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            <FieldGroup className="gap-5">
+            <FieldGroup className="gap-3.5">
               <Field>
                 <FieldLabel htmlFor="ex-title">Exam Title</FieldLabel>
                 <Input
@@ -3114,7 +3529,7 @@ export function AdminStudioClient({
                   className={MODAL_INPUT_CLASS}
                 />
               </Field>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="admin-control-7">Category</FieldLabel>
                   <Select
@@ -3123,6 +3538,7 @@ export function AdminStudioClient({
                   >
                     <SelectTrigger
                       id="admin-control-7"
+                      size="sm"
                       className={MODAL_SELECT_CLASS}
                     >
                       <SelectValue placeholder="Choose category" />
@@ -3148,6 +3564,7 @@ export function AdminStudioClient({
                   >
                     <SelectTrigger
                       id="admin-control-8"
+                      size="sm"
                       className={MODAL_SELECT_CLASS}
                     >
                       <SelectValue />
@@ -3163,7 +3580,7 @@ export function AdminStudioClient({
                   </Select>
                 </Field>
               </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                 <Field className="sm:col-span-3">
                   <FieldLabel htmlFor="ex-dur">Duration (min)</FieldLabel>
                   <Input
@@ -3208,12 +3625,14 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
+              size="sm"
               className={MODAL_BTN_CLASS}
               onClick={() => setExamDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              size="sm"
               className={MODAL_BTN_CLASS}
               disabled={busy || !examTitle.trim() || !examCategoryId}
               onClick={() => void createLiveExam()}

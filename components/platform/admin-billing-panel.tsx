@@ -34,8 +34,15 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import { Skeleton } from "@/components/ui/skeleton"
+import { StatCard } from "@/components/ui/stat-card"
 import { Switch } from "@/components/ui/switch"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -120,11 +127,11 @@ interface AdminPaymentsResponse {
 }
 
 const MODAL_INPUT_CLASS =
-  "h-12 rounded-2xl border-border/70 bg-secondary/35 px-4 text-[15px] shadow-none focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:shadow-none"
+  "h-10 rounded-md border-border bg-surface-elevated px-3 text-sm font-semibold"
 const MODAL_SELECT_CLASS =
-  "h-12 w-full rounded-2xl border-border/70 bg-secondary/35 px-4 text-sm data-[size=default]:h-12"
+  "w-full rounded-md border-border bg-surface-elevated text-sm font-semibold"
 const MODAL_TEXTAREA_CLASS =
-  "rounded-2xl border-border/70 bg-secondary/35 px-4 py-3 text-[15px] shadow-none focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15"
+  "rounded-md border-border bg-surface-elevated px-3 py-2 text-sm font-semibold"
 
 function formatDateShort(ms: number | null): string {
   if (!ms) return "—"
@@ -519,8 +526,8 @@ export function AdminBillingPanel() {
 
   if (plansError instanceof ApiError && plansError.statusCode === 403) {
     return (
-      <Alert className="rounded-3xl border-0 bg-card shadow-sm">
-        <CreditCard />
+      <Alert className="rounded-lg border border-border bg-surface-elevated shadow-2xs">
+        <CreditCard aria-hidden="true" />
         <AlertTitle>Administrator Access Required</AlertTitle>
         <AlertDescription>
           Subscription plans, promo codes, and MFS payment approvals are
@@ -530,121 +537,85 @@ export function AdminBillingPanel() {
     )
   }
 
-  const kpiCards = [
-    {
-      label: "Paid Subscribers",
-      value: (overview?.activePaidSubscribers ?? 0).toLocaleString(),
-      icon: Users,
-      tone: "primary" as const,
-    },
-    {
-      label: "Verified Revenue",
-      value: formatBdtFromPaisa(overview?.totalRevenuePaisa ?? 0),
-      icon: TrendingUp,
-      tone: "success" as const,
-    },
-    {
-      label: "Pending MFS",
-      value: (overview?.pendingReviewOrders ?? 0).toLocaleString(),
-      icon: Clock,
-      tone:
-        (overview?.pendingReviewOrders ?? 0) > 0
-          ? ("warning" as const)
-          : ("primary" as const),
-    },
-    {
-      label: "Active Coupons",
-      value: (overview?.activeCouponsCount ?? 0).toLocaleString(),
-      icon: Tag,
-      tone: "primary" as const,
-    },
-  ]
-
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      {/* Row 1: Dashboard-Style 4 KPI Cards */}
+    <div className="flex min-w-0 flex-col gap-3">
+      {/* Row 1: Compact Bold KPI Strip */}
       {plansLoading ? (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-32 rounded-2xl" />
+            <Skeleton
+              key={i}
+              className="h-18 rounded-lg bg-surface-elevated shadow-2xs"
+            />
           ))}
         </div>
       ) : (
         <section
           aria-label="Billing metrics"
-          className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+          className="grid grid-cols-2 gap-2.5 xl:grid-cols-4"
         >
-          {kpiCards.map(({ label, value, icon: Icon, tone }) => (
-            <div
-              key={label}
-              className={cn(
-                "group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-lg sm:p-5",
-                tone === "warning"
-                  ? "bg-linear-to-br from-card via-card to-warning/[0.08] hover:to-warning/[0.15]"
-                  : tone === "success"
-                    ? "bg-linear-to-br from-card via-card to-success/[0.06] hover:to-success/[0.12]"
-                    : "bg-linear-to-br from-card via-card to-primary/[0.045] hover:to-primary/[0.1]"
-              )}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-sm font-medium text-muted-foreground">
-                  {label}
-                </span>
-                <span
-                  className={cn(
-                    "flex size-8 shrink-0 items-center justify-center rounded-xl transition-[background-color,border-color,color,box-shadow] duration-150 ease-out",
-                    tone === "warning"
-                      ? "bg-warning-subtle text-warning"
-                      : tone === "success"
-                        ? "bg-success-subtle text-success"
-                        : "bg-secondary/80 text-muted-foreground group-hover:bg-primary/14 group-hover:text-primary"
-                  )}
-                >
-                  <Icon
-                    className="size-4"
-                    strokeWidth={1.85}
-                    aria-hidden="true"
-                  />
-                </span>
-              </div>
-              <p className="text-3xl font-semibold tracking-tight text-foreground tabular-nums sm:text-4xl">
-                {value}
-              </p>
-            </div>
-          ))}
+          <StatCard
+            label="Paid Subscribers"
+            value={(overview?.activePaidSubscribers ?? 0).toLocaleString()}
+            tone="primary"
+            icon={<Users strokeWidth={2.2} />}
+          />
+          <StatCard
+            label="Verified Revenue"
+            value={formatBdtFromPaisa(overview?.totalRevenuePaisa ?? 0)}
+            tone="success"
+            icon={<TrendingUp strokeWidth={2.2} />}
+          />
+          <StatCard
+            label="Pending MFS"
+            value={(overview?.pendingReviewOrders ?? 0).toLocaleString()}
+            tone={
+              (overview?.pendingReviewOrders ?? 0) > 0 ? "warning" : "primary"
+            }
+            icon={<Clock strokeWidth={2.2} />}
+          />
+          <StatCard
+            label="Active Coupons"
+            value={(overview?.activeCouponsCount ?? 0).toLocaleString()}
+            tone="default"
+            icon={<Tag strokeWidth={2.2} />}
+          />
         </section>
       )}
 
-      {/* Row 2: Floating Pill Sub-Tabs */}
-      <Tabs defaultValue="orders" className="flex flex-col gap-5">
-        <div className="max-w-full overflow-x-auto pb-1">
-          <TabsList className="h-auto w-fit gap-1 rounded-full bg-card p-1.5 shadow-sm group-data-horizontal/tabs:h-auto">
+      {/* Row 2: Compact Swiss Sub-Tabs */}
+      <Tabs defaultValue="orders" className="flex min-w-0 flex-col gap-3">
+        <div className="max-w-full overflow-x-auto pb-0.5">
+          <TabsList className="h-auto w-fit gap-1 rounded-md border border-border bg-muted/45 p-1 group-data-horizontal/tabs:h-auto">
             <TabsTrigger
               value="orders"
-              className="h-9 flex-none gap-2 rounded-full px-4 text-sm"
+              className="h-8 flex-none gap-1.5 rounded-sm px-3 text-xs font-extrabold sm:text-sm"
             >
               Orders
               {(overview?.pendingReviewOrders ?? 0) > 0 && (
-                <Badge variant="warning" className="px-2 py-0 text-[11px]">
+                <Badge
+                  variant="warning"
+                  className="rounded-sm px-1.5 py-0 text-xs font-extrabold tabular-nums"
+                >
                   {overview?.pendingReviewOrders}
                 </Badge>
               )}
             </TabsTrigger>
             <TabsTrigger
               value="plans"
-              className="h-9 flex-none rounded-full px-4 text-sm"
+              className="h-8 flex-none rounded-sm px-3 text-xs font-extrabold sm:text-sm"
             >
               Plans ({plans.length})
             </TabsTrigger>
             <TabsTrigger
               value="coupons"
-              className="h-9 flex-none rounded-full px-4 text-sm"
+              className="h-8 flex-none rounded-sm px-3 text-xs font-extrabold sm:text-sm"
             >
               Coupons ({coupons.length})
             </TabsTrigger>
             <TabsTrigger
               value="grant"
-              className="h-9 flex-none rounded-full px-4 text-sm"
+              className="h-8 flex-none rounded-sm px-3 text-xs font-extrabold sm:text-sm"
             >
               Direct Grant
             </TabsTrigger>
@@ -652,9 +623,9 @@ export function AdminBillingPanel() {
         </div>
 
         {/* 1. PAYMENT ORDERS */}
-        <TabsContent value="orders" className="flex flex-col gap-5">
-          <div className="flex flex-col items-start justify-between gap-3.5 sm:flex-row sm:items-center">
-            <div className="max-w-full overflow-x-auto rounded-full bg-card p-1.5 shadow-sm">
+        <TabsContent value="orders" className="flex flex-col gap-3">
+          <div className="flex flex-col items-start justify-between gap-2.5 sm:flex-row sm:items-center">
+            <div className="max-w-full overflow-x-auto rounded-md border border-border bg-muted/40 p-1">
               <ToggleGroup
                 type="single"
                 value={statusFilter}
@@ -673,7 +644,7 @@ export function AdminBillingPanel() {
                   <ToggleGroupItem
                     key={item.value}
                     value={item.value}
-                    className="h-8 rounded-full border-0 px-3.5 text-xs font-medium data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                    className="h-7 rounded-sm border-0 px-2.5 text-xs font-extrabold text-muted-foreground hover:bg-surface-elevated hover:text-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
                   >
                     {item.label}
                   </ToggleGroupItem>
@@ -681,37 +652,41 @@ export function AdminBillingPanel() {
               </ToggleGroup>
             </div>
 
-            <div className="relative w-full sm:w-80">
-              <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
+            <InputGroup className="h-10 w-full rounded-md border-border bg-surface-elevated shadow-2xs sm:w-80">
+              <InputGroupAddon align="inline-start" className="pl-3">
+                <Search aria-hidden="true" />
+              </InputGroupAddon>
+              <InputGroupInput
                 value={paymentSearch}
                 onChange={(e) => setPaymentSearch(e.target.value)}
                 placeholder="Search invoice, TrxID, email..."
                 aria-label="Search payment orders"
-                className="h-11 rounded-full border-0 bg-card pr-10 pl-11 shadow-sm transition-shadow focus-visible:shadow-md"
+                className="h-full text-sm font-semibold"
               />
               {paymentSearch && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setPaymentSearch("")}
-                  className="absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
-                >
-                  <X className="size-3.5" />
-                </button>
+                <InputGroupAddon align="inline-end" className="pr-1.5">
+                  <InputGroupButton
+                    size="icon-xs"
+                    aria-label="Clear search"
+                    onClick={() => setPaymentSearch("")}
+                    className="rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                  >
+                    <X aria-hidden="true" />
+                  </InputGroupButton>
+                </InputGroupAddon>
               )}
-            </div>
+            </InputGroup>
           </div>
 
-          <Card className="border-0 shadow-sm">
-            <CardContent className="flex flex-col gap-4">
+          <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+            <CardContent className="flex flex-col gap-3 px-3.5 sm:px-4">
               {paymentsLoading ? (
-                <Skeleton className="h-56 w-full rounded-2xl" />
+                <Skeleton className="h-52 w-full rounded-md" />
               ) : orders.length === 0 ? (
-                <Empty>
+                <Empty className="py-5">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
-                      <CreditCard />
+                      <CreditCard aria-hidden="true" />
                     </EmptyMedia>
                     <EmptyTitle>No payment orders</EmptyTitle>
                     <EmptyDescription>
@@ -721,10 +696,10 @@ export function AdminBillingPanel() {
                 </Empty>
               ) : (
                 <>
-                  <div className="overflow-x-auto rounded-2xl border border-border/50">
+                  <div className="overflow-x-auto rounded-md border border-border">
                     <Table>
                       <TableHeader>
-                        <TableRow className="bg-secondary/35 hover:bg-secondary/35">
+                        <TableRow>
                           <TableHead>Invoice</TableHead>
                           <TableHead>Student</TableHead>
                           <TableHead>Plan</TableHead>
@@ -745,30 +720,30 @@ export function AdminBillingPanel() {
                             <TableRow key={order.id}>
                               <TableCell>
                                 <div className="flex flex-col">
-                                  <span className="font-mono text-xs font-medium">
+                                  <span className="font-mono text-xs font-extrabold text-foreground">
                                     {order.invoiceNumber}
                                   </span>
-                                  <span className="text-xs text-muted-foreground tabular-nums">
+                                  <span className="text-xs font-semibold text-muted-foreground tabular-nums">
                                     {formatDateShort(order.createdAtMs)}
                                   </span>
                                 </div>
                               </TableCell>
                               <TableCell>
                                 <div className="flex flex-col">
-                                  <span className="text-sm font-medium">
+                                  <span className="text-sm font-bold text-foreground">
                                     {order.userName || "Student"}
                                   </span>
-                                  <span className="text-xs text-muted-foreground">
+                                  <span className="text-xs font-semibold text-muted-foreground">
                                     {order.userEmail}
                                   </span>
                                 </div>
                               </TableCell>
                               <TableCell>
                                 <div className="flex flex-col">
-                                  <span className="text-sm font-medium">
+                                  <span className="text-sm font-bold text-foreground">
                                     {order.planName}
                                   </span>
-                                  <span className="text-xs text-muted-foreground">
+                                  <span className="text-xs font-semibold text-muted-foreground">
                                     {BILLING_CYCLE_META[order.billingCycle].label}
                                     {order.couponCode
                                       ? ` · ${order.couponCode}`
@@ -778,26 +753,30 @@ export function AdminBillingPanel() {
                               </TableCell>
                               <TableCell>
                                 <div className="flex flex-col">
-                                  <span className="text-xs font-medium">
+                                  <span className="text-xs font-bold text-foreground">
                                     {PAYMENT_METHOD_LABELS[order.paymentMethod]}
                                   </span>
                                   {order.transactionId && (
-                                    <span className="font-mono text-xs text-foreground">
+                                    <span className="font-mono text-xs font-bold text-foreground">
                                       {order.transactionId}
                                     </span>
                                   )}
                                   {order.senderNumber && (
-                                    <span className="font-mono text-xs text-muted-foreground">
+                                    <span className="font-mono text-xs font-semibold text-muted-foreground">
                                       {order.senderNumber}
                                     </span>
                                   )}
                                 </div>
                               </TableCell>
-                              <TableCell className="font-semibold tabular-nums">
+                              <TableCell className="text-sm font-extrabold text-foreground tabular-nums">
                                 {formatBdtFromPaisa(order.finalAmountPaisa)}
                               </TableCell>
                               <TableCell>
-                                <Badge variant={meta.variant} dot>
+                                <Badge
+                                  variant={meta.variant}
+                                  dot
+                                  className="rounded-sm text-xs font-extrabold"
+                                >
                                   {meta.label}
                                 </Badge>
                               </TableCell>
@@ -806,17 +785,20 @@ export function AdminBillingPanel() {
                                   {canReview && (
                                     <>
                                       <Button
-                                        size="sm"
-                                        className="h-8 rounded-full px-3.5 text-xs"
+                                        size="xs"
+                                        className="h-8 rounded-md px-2.5 text-xs font-extrabold"
                                         onClick={() => setApproveTarget(order)}
                                       >
-                                        <CheckCircle2 data-icon="inline-start" />
+                                        <CheckCircle2
+                                          data-icon="inline-start"
+                                          aria-hidden="true"
+                                        />
                                         Approve
                                       </Button>
                                       <Button
-                                        size="sm"
+                                        size="xs"
                                         variant="outline"
-                                        className="h-8 rounded-full px-3.5 text-xs"
+                                        className="h-8 rounded-md border-border bg-surface-elevated px-2.5 text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40"
                                         onClick={() => {
                                           setRejectReason("")
                                           setRejectTarget({
@@ -825,16 +807,19 @@ export function AdminBillingPanel() {
                                           })
                                         }}
                                       >
-                                        <XCircle data-icon="inline-start" />
+                                        <XCircle
+                                          data-icon="inline-start"
+                                          aria-hidden="true"
+                                        />
                                         Reject
                                       </Button>
                                     </>
                                   )}
                                   {order.status === "PAID" && (
                                     <Button
-                                      size="sm"
+                                      size="xs"
                                       variant="ghost"
-                                      className="h-8 rounded-full px-3 text-xs text-muted-foreground hover:text-destructive"
+                                      className="h-8 rounded-md px-2.5 text-xs font-extrabold text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
                                       onClick={() => {
                                         setRejectReason("")
                                         setRejectTarget({
@@ -843,7 +828,10 @@ export function AdminBillingPanel() {
                                         })
                                       }}
                                     >
-                                      <RotateCcw data-icon="inline-start" />
+                                      <RotateCcw
+                                        data-icon="inline-start"
+                                        aria-hidden="true"
+                                      />
                                       Refund
                                     </Button>
                                   )}
@@ -869,34 +857,42 @@ export function AdminBillingPanel() {
         </TabsContent>
 
         {/* 2. PLANS & QUOTAS */}
-        <TabsContent value="plans" className="flex flex-col gap-5">
+        <TabsContent value="plans" className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold tracking-tight text-foreground">
+            <h2 className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
               Subscription Tiers
             </h2>
-            <Button className="h-10 rounded-full px-5" onClick={openNewPlan}>
-              <Plus data-icon="inline-start" />
+            <Button
+              size="sm"
+              className="h-9 rounded-md px-3.5 text-xs font-extrabold sm:text-sm"
+              onClick={openNewPlan}
+            >
+              <Plus data-icon="inline-start" aria-hidden="true" />
               New Plan
             </Button>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-3">
+          <div className="grid gap-3 lg:grid-cols-3">
             {plans.map((plan) => (
               <Card
                 key={plan.id}
                 className={cn(
-                  "flex flex-col justify-between border-0 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-lg",
+                  "flex flex-col justify-between rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40",
                   plan.isPopular &&
-                    "bg-linear-to-br from-card via-card to-primary/[0.07]"
+                    "border-primary/40 bg-linear-to-br from-surface-elevated via-surface-elevated to-accent/35"
                 )}
               >
-                <CardHeader className="flex flex-col gap-2.5">
+                <CardHeader className="flex flex-col gap-2 px-3.5 sm:px-4">
                   <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="flex items-center gap-2 text-lg font-semibold">
-                      <span className="flex size-8 items-center justify-center rounded-xl bg-primary/12 text-primary">
-                        <Crown className="size-4" aria-hidden="true" />
+                    <CardTitle className="flex items-center gap-2 font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                        <Crown
+                          className="size-4"
+                          strokeWidth={2.2}
+                          aria-hidden="true"
+                        />
                       </span>
-                      {plan.name}
+                      <span className="truncate">{plan.name}</span>
                     </CardTitle>
                     <Switch
                       checked={plan.isActive}
@@ -910,60 +906,82 @@ export function AdminBillingPanel() {
                     />
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant="secondary">{plan.code}</Badge>
-                    <Badge variant="outline">{plan.tier}</Badge>
-                    <Badge variant="success">
+                    <Badge
+                      variant="outline"
+                      className="rounded-sm border-border bg-muted/45 font-mono text-xs font-extrabold text-foreground"
+                    >
+                      {plan.code}
+                    </Badge>
+                    <Badge
+                      variant="outline"
+                      className="rounded-sm text-xs font-extrabold"
+                    >
+                      {plan.tier}
+                    </Badge>
+                    <Badge
+                      variant="success"
+                      className="rounded-sm text-xs font-extrabold tabular-nums"
+                    >
                       {plan.activeSubscriberCount ?? 0} active
                     </Badge>
                   </div>
                 </CardHeader>
 
-                <CardContent className="flex flex-col gap-4">
-                  <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-secondary/45 p-3.5 text-xs">
+                <CardContent className="flex flex-col gap-3 px-3.5 sm:px-4">
+                  <div className="grid grid-cols-2 gap-2 rounded-md border border-border bg-muted/35 p-3 text-xs">
                     <div>
-                      <span className="text-muted-foreground">Monthly</span>
-                      <p className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                      <span className="font-bold text-muted-foreground">
+                        Monthly
+                      </span>
+                      <p className="mt-0.5 text-sm font-extrabold text-foreground tabular-nums">
                         {formatBdtFromPaisa(plan.monthlyPricePaisa)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Quarterly</span>
-                      <p className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                      <span className="font-bold text-muted-foreground">
+                        Quarterly
+                      </span>
+                      <p className="mt-0.5 text-sm font-extrabold text-foreground tabular-nums">
                         {formatBdtFromPaisa(plan.quarterlyPricePaisa)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Yearly</span>
-                      <p className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                      <span className="font-bold text-muted-foreground">
+                        Yearly
+                      </span>
+                      <p className="mt-0.5 text-sm font-extrabold text-foreground tabular-nums">
                         {formatBdtFromPaisa(plan.yearlyPricePaisa)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Lifetime</span>
-                      <p className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                      <span className="font-bold text-muted-foreground">
+                        Lifetime
+                      </span>
+                      <p className="mt-0.5 text-sm font-extrabold text-foreground tabular-nums">
                         {formatBdtFromPaisa(plan.lifetimePricePaisa)}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap gap-1.5">
-                    <span className="rounded-full bg-secondary/70 px-2.5 py-1 text-xs font-medium">
+                    <span className="rounded-sm border border-border bg-muted/40 px-2 py-0.5 text-xs font-bold text-foreground">
                       {formatLimitLabel(plan.dailyExamLimit, "Exams")}
                     </span>
-                    <span className="rounded-full bg-secondary/70 px-2.5 py-1 text-xs font-medium">
+                    <span className="rounded-sm border border-border bg-muted/40 px-2 py-0.5 text-xs font-bold text-foreground">
                       {formatLimitLabel(plan.dailyAiTutorLimit, "AI")}
                     </span>
-                    <span className="rounded-full bg-secondary/70 px-2.5 py-1 text-xs font-medium">
+                    <span className="rounded-sm border border-border bg-muted/40 px-2 py-0.5 text-xs font-bold text-foreground">
                       {formatLimitLabel(plan.maxFriendChallengesPerDay, "Rooms")}
                     </span>
                   </div>
 
                   <Button
                     variant="outline"
-                    className="h-10 w-full rounded-full"
+                    size="sm"
+                    className="h-9 w-full rounded-md border-border bg-surface-elevated text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40 sm:text-sm"
                     onClick={() => openEditPlan(plan)}
                   >
-                    <Pencil data-icon="inline-start" />
+                    <Pencil data-icon="inline-start" aria-hidden="true" />
                     Edit Plan
                   </Button>
                 </CardContent>
@@ -974,100 +992,133 @@ export function AdminBillingPanel() {
 
         {/* 3. PROMO COUPONS */}
         <TabsContent value="coupons">
-          <Card className="border-0 shadow-sm">
-            <CardHeader>
-              <CardTitle>Promo Coupons</CardTitle>
-              <CardAction>
+          <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+            <CardHeader className="flex flex-row items-center justify-between gap-3 px-3.5 sm:px-4">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                  <Tag
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                  Promo Coupons
+                </CardTitle>
+              </div>
+              <CardAction className="self-center">
                 <Button
-                  className="h-10 rounded-full px-5"
+                  size="sm"
+                  className="h-9 rounded-md px-3.5 text-xs font-extrabold sm:text-sm"
                   onClick={() => setCouponOpen(true)}
                 >
-                  <Plus data-icon="inline-start" />
+                  <Plus data-icon="inline-start" aria-hidden="true" />
                   New Coupon
                 </Button>
               </CardAction>
             </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto rounded-2xl border border-border/50">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-secondary/35 hover:bg-secondary/35">
-                      <TableHead>Code</TableHead>
-                      <TableHead>Title</TableHead>
-                      <TableHead>Discount</TableHead>
-                      <TableHead>Redemptions</TableHead>
-                      <TableHead>Expires</TableHead>
-                      <TableHead className="text-right">Active</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {coupons.map((c) => (
-                      <TableRow key={c.id}>
-                        <TableCell className="font-mono font-semibold">
-                          {c.code}
-                        </TableCell>
-                        <TableCell>{c.title}</TableCell>
-                        <TableCell className="font-medium tabular-nums">
-                          {c.discountType === "PERCENT"
-                            ? `${c.discountValue}%`
-                            : formatBdtFromPaisa(c.discountValue)}
-                          {c.minOrderPaisa > 0 && (
-                            <span className="block text-xs font-normal text-muted-foreground">
-                              Min {formatBdtFromPaisa(c.minOrderPaisa)}
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-sm tabular-nums">
-                          {c.redeemedCount} /{" "}
-                          {c.maxRedemptions === null ? "∞" : c.maxRedemptions}
-                          <span className="block text-xs text-muted-foreground">
-                            Max {c.maxPerUser}/user
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground tabular-nums">
-                          {formatDateShort(c.expiresAtMs)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Switch
-                            checked={c.isActive}
-                            onCheckedChange={(checked) =>
-                              toggleCouponMutation.mutate({
-                                couponId: c.id,
-                                isActive: checked,
-                              })
-                            }
-                            aria-label={`Toggle coupon ${c.code}`}
-                          />
-                        </TableCell>
+            <CardContent className="px-3.5 sm:px-4">
+              {coupons.length === 0 ? (
+                <Empty className="py-5">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <Tag aria-hidden="true" />
+                    </EmptyMedia>
+                    <EmptyTitle>No promo coupons yet</EmptyTitle>
+                    <EmptyDescription>
+                      Create a promo coupon to offer seasonal or scholarship
+                      discounts.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : (
+                <div className="overflow-x-auto rounded-md border border-border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Code</TableHead>
+                        <TableHead>Title</TableHead>
+                        <TableHead>Discount</TableHead>
+                        <TableHead>Redemptions</TableHead>
+                        <TableHead>Expires</TableHead>
+                        <TableHead className="text-right">Active</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+                    </TableHeader>
+                    <TableBody>
+                      {coupons.map((c) => (
+                        <TableRow key={c.id}>
+                          <TableCell className="font-mono text-xs font-extrabold text-foreground sm:text-sm">
+                            {c.code}
+                          </TableCell>
+                          <TableCell className="font-bold text-foreground">
+                            {c.title}
+                          </TableCell>
+                          <TableCell className="font-extrabold text-foreground tabular-nums">
+                            {c.discountType === "PERCENT"
+                              ? `${c.discountValue}%`
+                              : formatBdtFromPaisa(c.discountValue)}
+                            {c.minOrderPaisa > 0 && (
+                              <span className="block text-xs font-semibold text-muted-foreground">
+                                Min {formatBdtFromPaisa(c.minOrderPaisa)}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-xs font-bold text-foreground tabular-nums sm:text-sm">
+                            {c.redeemedCount} /{" "}
+                            {c.maxRedemptions === null ? "∞" : c.maxRedemptions}
+                            <span className="block text-xs font-semibold text-muted-foreground">
+                              Max {c.maxPerUser}/user
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-xs font-bold text-muted-foreground tabular-nums">
+                            {formatDateShort(c.expiresAtMs)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Switch
+                              checked={c.isActive}
+                              onCheckedChange={(checked) =>
+                                toggleCouponMutation.mutate({
+                                  couponId: c.id,
+                                  isActive: checked,
+                                })
+                              }
+                              aria-label={`Toggle coupon ${c.code}`}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
 
         {/* 4. DIRECT GRANT */}
         <TabsContent value="grant">
-          <Card className="max-w-xl border-0 shadow-sm">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2.5">
-                <span className="flex size-9 items-center justify-center rounded-2xl bg-primary/12 text-primary">
-                  <Gift className="size-4" aria-hidden="true" />
+          <Card className="max-w-xl rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+            <CardHeader className="px-3.5 sm:px-4">
+              <CardTitle className="flex items-center gap-2 font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                  <Gift
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
                 </span>
                 Grant Subscription
               </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="px-3.5 sm:px-4">
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
                   grantMutation.mutate()
                 }}
-                className="flex flex-col gap-5"
+                className="flex flex-col gap-3.5"
               >
-                <FieldGroup>
+                <FieldGroup className="gap-3.5">
                   <Field>
                     <FieldLabel htmlFor="grant-email">Student Email</FieldLabel>
                     <Input
@@ -1086,7 +1137,7 @@ export function AdminBillingPanel() {
                     />
                   </Field>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <Field>
                       <FieldLabel htmlFor="grant-plan">Plan</FieldLabel>
                       <Select
@@ -1097,6 +1148,7 @@ export function AdminBillingPanel() {
                       >
                         <SelectTrigger
                           id="grant-plan"
+                          size="sm"
                           className={MODAL_SELECT_CLASS}
                         >
                           <SelectValue placeholder="Select plan" />
@@ -1126,6 +1178,7 @@ export function AdminBillingPanel() {
                       >
                         <SelectTrigger
                           id="grant-cycle"
+                          size="sm"
                           className={MODAL_SELECT_CLASS}
                         >
                           <SelectValue />
@@ -1168,7 +1221,8 @@ export function AdminBillingPanel() {
 
                 <Button
                   type="submit"
-                  className="h-11 rounded-full px-6"
+                  size="sm"
+                  className="h-10 rounded-md px-4 text-sm font-extrabold"
                   disabled={
                     grantMutation.isPending ||
                     !grantForm.userEmail.trim() ||
@@ -1193,7 +1247,7 @@ export function AdminBillingPanel() {
           if (!open) setApproveTarget(null)
         }}
       >
-        <AlertDialogContent className="rounded-3xl">
+        <AlertDialogContent className="rounded-lg">
           <AlertDialogHeader>
             <AlertDialogTitle>Approve MFS Payment?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -1213,11 +1267,11 @@ export function AdminBillingPanel() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="rounded-full">
+            <AlertDialogCancel className="rounded-md font-bold">
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
-              className="rounded-full"
+              className="rounded-md font-bold"
               onClick={() => {
                 if (!approveTarget) return
                 reviewMutation.mutate({
@@ -1228,7 +1282,7 @@ export function AdminBillingPanel() {
               disabled={reviewMutation.isPending}
             >
               {reviewMutation.isPending && <Spinner data-icon="inline-start" />}
-              Approve & Activate
+              Approve &amp; Activate
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1241,7 +1295,7 @@ export function AdminBillingPanel() {
           if (!open) setRejectTarget(null)
         }}
       >
-        <DialogContent className="rounded-3xl sm:max-w-md">
+        <DialogContent className="rounded-lg sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
               {rejectTarget?.mode === "REFUND"
@@ -1271,14 +1325,16 @@ export function AdminBillingPanel() {
           <DialogFooter className="gap-2">
             <Button
               variant="outline"
-              className="h-11 rounded-full px-6"
+              size="sm"
+              className="h-9 rounded-md px-4 font-bold"
               onClick={() => setRejectTarget(null)}
             >
               Cancel
             </Button>
             <Button
               variant="destructive"
-              className="h-11 rounded-full px-6"
+              size="sm"
+              className="h-9 rounded-md px-4 font-bold"
               disabled={
                 reviewMutation.isPending || rejectReason.trim().length < 4
               }
@@ -1300,7 +1356,7 @@ export function AdminBillingPanel() {
 
       {/* Create / Edit Plan Dialog */}
       <Dialog open={createPlanOpen} onOpenChange={setCreatePlanOpen}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto rounded-3xl sm:max-w-2xl">
+        <DialogContent className="max-h-11/12 overflow-y-auto rounded-lg sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
               {editingPlan ? `Edit ${editingPlan.name}` : "Create Plan"}
@@ -1315,11 +1371,11 @@ export function AdminBillingPanel() {
               e.preventDefault()
               savePlanMutation.mutate()
             }}
-            className="flex flex-col gap-5"
+            className="flex flex-col gap-4"
           >
-            <FieldGroup>
+            <FieldGroup className="gap-3.5">
               {!editingPlan && (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor="plan-code">Code</FieldLabel>
                     <Input
@@ -1355,7 +1411,7 @@ export function AdminBillingPanel() {
                 </div>
               )}
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="plan-name">Name</FieldLabel>
                   <Input
@@ -1378,6 +1434,7 @@ export function AdminBillingPanel() {
                   >
                     <SelectTrigger
                       id="plan-tier"
+                      size="sm"
                       className={MODAL_SELECT_CLASS}
                     >
                       <SelectValue />
@@ -1393,7 +1450,7 @@ export function AdminBillingPanel() {
                 </Field>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="plan-tagline">Tagline</FieldLabel>
                   <Input
@@ -1541,7 +1598,7 @@ export function AdminBillingPanel() {
                 </Field>
               </div>
 
-              <div className="grid gap-3 rounded-2xl bg-secondary/35 p-4 sm:grid-cols-2">
+              <div className="grid gap-2.5 rounded-md border border-border bg-muted/35 p-3.5 sm:grid-cols-2">
                 {[
                   {
                     key: "canAccessPremiumQuestionBank" as const,
@@ -1560,7 +1617,7 @@ export function AdminBillingPanel() {
                 ].map((flag) => (
                   <label
                     key={flag.key}
-                    className="flex items-center justify-between gap-2 text-sm"
+                    className="flex items-center justify-between gap-2 text-sm font-semibold text-foreground"
                   >
                     <span>{flag.label}</span>
                     <Switch
@@ -1596,14 +1653,16 @@ export function AdminBillingPanel() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 rounded-full px-6"
+                size="sm"
+                className="h-9 rounded-md px-4 font-bold"
                 onClick={() => setCreatePlanOpen(false)}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="h-11 rounded-full px-6"
+                size="sm"
+                className="h-9 rounded-md px-4 font-bold"
                 disabled={savePlanMutation.isPending}
               >
                 {savePlanMutation.isPending && (
@@ -1618,7 +1677,7 @@ export function AdminBillingPanel() {
 
       {/* Create Coupon Dialog */}
       <Dialog open={couponOpen} onOpenChange={setCouponOpen}>
-        <DialogContent className="rounded-3xl sm:max-w-lg">
+        <DialogContent className="rounded-lg sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>New Promo Coupon</DialogTitle>
             <DialogDescription>
@@ -1631,10 +1690,10 @@ export function AdminBillingPanel() {
               e.preventDefault()
               createCouponMutation.mutate()
             }}
-            className="flex flex-col gap-5"
+            className="flex flex-col gap-4"
           >
-            <FieldGroup>
-              <div className="grid gap-4 sm:grid-cols-2">
+            <FieldGroup className="gap-3.5">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="c-code">Code</FieldLabel>
                   <Input
@@ -1662,7 +1721,11 @@ export function AdminBillingPanel() {
                       }))
                     }
                   >
-                    <SelectTrigger id="c-type" className={MODAL_SELECT_CLASS}>
+                    <SelectTrigger
+                      id="c-type"
+                      size="sm"
+                      className={MODAL_SELECT_CLASS}
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1691,7 +1754,7 @@ export function AdminBillingPanel() {
                 />
               </Field>
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <Field>
                   <FieldLabel htmlFor="c-val">
                     {couponForm.discountType === "PERCENT"
@@ -1751,7 +1814,7 @@ export function AdminBillingPanel() {
                 </Field>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <Field>
                   <FieldLabel htmlFor="c-max">Total Uses</FieldLabel>
                   <Input
@@ -1807,14 +1870,16 @@ export function AdminBillingPanel() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 rounded-full px-6"
+                size="sm"
+                className="h-9 rounded-md px-4 font-bold"
                 onClick={() => setCouponOpen(false)}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="h-11 rounded-full px-6"
+                size="sm"
+                className="h-9 rounded-md px-4 font-bold"
                 disabled={createCouponMutation.isPending}
               >
                 {createCouponMutation.isPending && (

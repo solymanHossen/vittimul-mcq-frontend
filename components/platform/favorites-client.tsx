@@ -15,8 +15,14 @@ import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { FavoriteQuestionItem } from "@/types/study-deck"
 import {
@@ -117,37 +123,60 @@ export function FavoritesClient() {
     query.error.code === "LIVE_EXAM_IN_PROGRESS"
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-6">
-      {/* Clean Header */}
-      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            Favorites
-          </h1>
-          {!loading && !query.isError && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-warning-subtle px-3 py-1 text-xs font-semibold text-warning tabular-nums">
-              <Star className="size-3 fill-current" aria-hidden="true" />
-              {totalCount}
-            </span>
-          )}
+    <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-3.5">
+      {/* Compact Header */}
+      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-warning-subtle text-warning shadow-2xs sm:size-11">
+            <Star
+              className="size-5 fill-current"
+              strokeWidth={2.2}
+              aria-hidden="true"
+            />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
+                Favorites
+              </h1>
+              {!loading && !query.isError && (
+                <Badge className="gap-1 rounded-sm border border-warning/30 bg-warning-subtle px-2 py-0.5 text-xs font-extrabold text-warning tabular-nums">
+                  <Star className="size-3 fill-current" aria-hidden="true" />
+                  {totalCount}
+                </Badge>
+              )}
+              {activeCategory && (
+                <Badge
+                  variant="outline"
+                  className="rounded-sm border-category-badge-bg/25 bg-category-badge-subtle px-2 py-0.5 text-xs font-extrabold text-category-badge-subtle-fg"
+                >
+                  {activeCategory.code}
+                </Badge>
+              )}
+            </div>
+            <p className="mt-0.5 truncate text-xs font-bold text-muted-foreground sm:text-sm">
+              Your starred high-yield questions ready for rapid revision.
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {items.length > 0 && (
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
+              size="sm"
               onClick={handleToggleRevealAll}
-              className="h-10 rounded-full px-4 text-sm font-medium"
+              className="h-9 rounded-md px-3 text-xs font-extrabold sm:text-sm"
             >
               {revealAll ? (
                 <>
-                  <EyeOff className="size-4" aria-hidden="true" />
+                  <EyeOff data-icon="inline-start" aria-hidden="true" />
                   Hide Answers
                 </>
               ) : (
                 <>
-                  <Eye className="size-4" aria-hidden="true" />
+                  <Eye data-icon="inline-start" aria-hidden="true" />
                   Show Answers
                 </>
               )}
@@ -155,91 +184,159 @@ export function FavoritesClient() {
           )}
           <Button
             asChild
-            className="h-10 rounded-full px-5 text-sm font-medium shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-md"
+            size="sm"
+            className="h-9 rounded-md px-3.5 text-xs font-extrabold sm:text-sm"
           >
             <Link href="/practice?mode=FAVORITES">
               Study in Anki
-              <ArrowRight className="size-4" aria-hidden="true" />
+              <ArrowRight data-icon="inline-end" aria-hidden="true" />
             </Link>
           </Button>
         </div>
       </header>
 
-      {/* Search Bar */}
-      <div className="relative w-full sm:max-w-md">
-        <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search saved questions or topics..."
-          aria-label="Search favorite questions"
-          className="h-11 rounded-full border-0 bg-card pr-10 pl-11 shadow-sm transition-shadow focus-visible:shadow-md"
-        />
-        {search && (
-          <button
+      {/* Search & Filter Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <InputGroup className="h-10 w-full rounded-md border-border bg-surface-elevated shadow-2xs sm:max-w-md">
+          <InputGroupAddon align="inline-start" className="pl-3">
+            <Search className="text-muted-foreground" aria-hidden="true" />
+          </InputGroupAddon>
+          <InputGroupInput
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search saved questions or topics..."
+            aria-label="Search favorite questions"
+            className="h-full text-sm font-semibold"
+          />
+          {search && (
+            <InputGroupAddon align="inline-end" className="pr-1">
+              <InputGroupButton
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                aria-label="Clear search"
+                onClick={() => setSearch("")}
+              >
+                <X aria-hidden="true" />
+              </InputGroupButton>
+            </InputGroupAddon>
+          )}
+        </InputGroup>
+
+        {activeCategory && (
+          <Button
             type="button"
-            aria-label="Clear search"
-            onClick={() => setSearch("")}
-            className="absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+            variant="outline"
+            size="xs"
+            className="h-8 rounded-md font-bold"
+            onClick={() => setSelectedCode("ALL")}
           >
-            <X className="size-3.5" />
-          </button>
+            Showing {activeCategory.name}
+            <X data-icon="inline-end" aria-hidden="true" />
+          </Button>
         )}
       </div>
 
       {/* States */}
       {loading ? (
-        <div className="flex flex-col gap-4" aria-label="Loading favorites">
+        <div
+          className="flex flex-col gap-3"
+          role="status"
+          aria-label="Loading favorites"
+          aria-busy="true"
+        >
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-44 w-full rounded-3xl" />
+            <Skeleton
+              key={i}
+              className="h-40 w-full rounded-lg bg-surface-elevated shadow-2xs"
+            />
           ))}
         </div>
       ) : query.isError ? (
-        <section className="flex flex-col items-center gap-4 rounded-3xl bg-card p-10 text-center shadow-sm">
-          <span className="flex size-14 items-center justify-center rounded-full bg-warning-subtle text-warning">
-            <Lock className="size-6" aria-hidden="true" />
+        <section className="flex flex-col items-center gap-3 rounded-lg border border-border bg-surface-elevated p-5 text-center shadow-2xs">
+          <span className="flex size-11 items-center justify-center rounded-lg bg-warning-subtle text-warning">
+            <Lock className="size-5" aria-hidden="true" />
           </span>
-          <h2 className="text-xl font-semibold text-foreground">
-            {isLocked ? "Favorites Paused During Exam" : "Could Not Load List"}
-          </h2>
-          <p className="max-w-md text-sm text-muted-foreground">
-            {query.error instanceof ApiError
-              ? query.error.message
-              : "Please refresh and try again."}
-          </p>
+          <div className="flex max-w-md flex-col gap-1">
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
+              {isLocked
+                ? "Favorites Paused During Exam"
+                : "Could Not Load List"}
+            </h2>
+            <p className="text-sm font-medium text-muted-foreground">
+              {query.error instanceof ApiError
+                ? query.error.message
+                : "Please refresh and try again."}
+            </p>
+          </div>
+          {isLocked ? (
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md font-bold"
+            >
+              <Link href="/exams">
+                Go to Live Exams
+                <ArrowRight data-icon="inline-end" aria-hidden="true" />
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md font-bold"
+              onClick={() => void query.refetch()}
+            >
+              Try Again
+            </Button>
+          )}
         </section>
       ) : items.length === 0 ? (
-        <section className="flex flex-col items-center gap-5 rounded-3xl bg-linear-to-br from-card via-card to-warning/[0.06] p-10 text-center shadow-sm sm:p-12">
-          <span className="flex size-16 items-center justify-center rounded-full bg-warning-subtle text-warning">
-            <Star className="size-7" aria-hidden="true" />
+        <section className="flex flex-col items-center gap-3.5 rounded-lg border border-dashed border-border bg-surface-elevated p-5 text-center shadow-2xs">
+          <span className="flex size-11 items-center justify-center rounded-lg bg-warning-subtle text-warning">
+            <Star className="size-5" aria-hidden="true" />
           </span>
-          <div className="flex max-w-md flex-col gap-1.5">
-            <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          <div className="flex max-w-md flex-col gap-1">
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
               {debouncedSearch
                 ? "No Matching Saved Questions"
                 : "No Favorite Questions Yet"}
             </h2>
-            <p className="text-[15px] leading-relaxed text-muted-foreground">
+            <p className="text-sm leading-relaxed font-medium text-muted-foreground">
               {activeCategory
                 ? `No saved questions in ${activeCategory.name} right now.`
                 : "Tap the star icon on any question while taking an exam, practicing, or reading the Question Bank to keep it here."}
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {debouncedSearch && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSearch("")}
+                className="h-9 rounded-md font-bold"
+              >
+                Clear Search
+              </Button>
+            )}
             {activeCategory && (
               <Button
                 type="button"
-                variant="secondary"
+                variant="outline"
+                size="sm"
                 onClick={() => setSelectedCode("ALL")}
-                className="h-10 rounded-full px-5"
+                className="h-9 rounded-md font-bold"
               >
                 Show All Categories
               </Button>
             )}
-            <Button asChild className="h-10 rounded-full px-5">
+            <Button asChild size="sm" className="h-9 rounded-md font-extrabold">
               <Link href="/question-bank">
                 Browse Question Bank
-                <ArrowRight className="size-4" aria-hidden="true" />
+                <ArrowRight data-icon="inline-end" aria-hidden="true" />
               </Link>
             </Button>
           </div>
@@ -248,7 +345,7 @@ export function FavoritesClient() {
         <>
           <div
             className={cn(
-              "flex flex-col gap-4 transition-opacity duration-200",
+              "flex flex-col gap-3 transition-opacity duration-150",
               fetching && query.isPlaceholderData && "opacity-60"
             )}
           >
@@ -263,27 +360,33 @@ export function FavoritesClient() {
               return (
                 <article
                   key={item.questionId}
-                  className="flex flex-col gap-4 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.03] p-5 shadow-sm transition-shadow hover:shadow-md sm:p-7"
+                  className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-3.5 shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 sm:p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-primary/12 px-2.5 text-xs font-semibold text-primary tabular-nums">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-sm border border-primary/20 bg-accent px-2 text-xs font-extrabold text-accent-text tabular-nums">
                         {String(serial).padStart(2, "0")}
                       </span>
                       {item.subjectName && (
-                        <span className="rounded-full bg-secondary/75 px-3 py-0.5 text-xs font-medium text-muted-foreground">
+                        <Badge
+                          variant="outline"
+                          className="rounded-sm border-border bg-muted/45 px-2 py-0.5 text-xs font-bold text-foreground"
+                        >
                           {item.subjectName}
-                        </span>
+                        </Badge>
                       )}
                       {item.topicName && (
-                        <span className="max-w-[200px] truncate rounded-full bg-secondary/55 px-3 py-0.5 text-xs font-medium text-muted-foreground">
+                        <Badge
+                          variant="outline"
+                          className="max-w-48 truncate rounded-sm border-border bg-background px-2 py-0.5 text-xs font-bold text-muted-foreground"
+                        >
                           {item.topicName}
-                        </span>
+                        </Badge>
                       )}
                       {item.isDue && (
-                        <span className="rounded-full bg-primary/12 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                        <Badge className="rounded-sm border border-warning/30 bg-warning-subtle px-2 py-0.5 text-xs font-extrabold text-warning">
                           Due
-                        </span>
+                        </Badge>
                       )}
                     </div>
 
@@ -295,19 +398,22 @@ export function FavoritesClient() {
                       />
                       <Button
                         type="button"
-                        variant="ghost"
-                        size="sm"
+                        variant="outline"
+                        size="xs"
                         onClick={() => toggleReveal(item.questionId)}
-                        className="h-8 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        className="h-8 rounded-md px-2.5 text-xs font-bold text-foreground"
                       >
                         {revealed ? (
                           <>
-                            <EyeOff className="size-3.5" aria-hidden="true" />
+                            <EyeOff
+                              data-icon="inline-start"
+                              aria-hidden="true"
+                            />
                             Hide
                           </>
                         ) : (
                           <>
-                            <Eye className="size-3.5" aria-hidden="true" />
+                            <Eye data-icon="inline-start" aria-hidden="true" />
                             Answer
                           </>
                         )}
@@ -319,39 +425,39 @@ export function FavoritesClient() {
                     </div>
                   </div>
 
-                  <h2 className="leading-relaxed wrap-anywhere text-pretty text-lg leading-relaxed font-medium text-foreground sm:text-[20px]">
+                  <h2 className="text-base leading-relaxed font-extrabold text-pretty wrap-anywhere text-foreground sm:text-lg">
                     {item.statement}
                   </h2>
 
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {item.options.map((opt) => {
                       const isCorrectShown = revealed && opt.isCorrect
                       return (
                         <div
                           key={opt.optionKey}
                           className={cn(
-                            "flex items-center gap-3 rounded-2xl px-4 py-3 text-[15px] transition-colors sm:text-base",
+                            "flex items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm transition-colors sm:text-base",
                             isCorrectShown
-                              ? "bg-success-subtle font-medium text-success shadow-2xs"
-                              : "bg-secondary/50 text-foreground"
+                              ? "border-success/45 bg-success-subtle font-bold text-success"
+                              : "border-border bg-muted/35 font-medium text-foreground"
                           )}
                         >
                           <span
                             className={cn(
-                              "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+                              "flex size-7 shrink-0 items-center justify-center rounded-sm text-xs font-extrabold",
                               isCorrectShown
                                 ? "bg-success text-success-subtle"
-                                : "bg-card text-foreground shadow-2xs"
+                                : "border border-border bg-surface-elevated text-foreground"
                             )}
                           >
                             {opt.optionKey}
                           </span>
-                          <span className="leading-relaxed wrap-anywhere text-pretty flex-1 leading-snug">
+                          <span className="flex-1 leading-snug text-pretty wrap-anywhere">
                             {opt.label}
                           </span>
                           {isCorrectShown && (
                             <CheckCircle2
-                              className="size-4.5 shrink-0 text-success"
+                              className="size-4 shrink-0 text-success"
                               aria-hidden="true"
                             />
                           )}
@@ -361,8 +467,11 @@ export function FavoritesClient() {
                   </div>
 
                   {revealed && item.explanation.trim().length > 0 && (
-                    <div className="leading-relaxed wrap-anywhere text-pretty rounded-2xl bg-secondary/55 p-4 text-[15px] leading-relaxed text-muted-foreground sm:p-5">
-                      <SafeRichText as="p" content={item.explanation} />
+                    <div className="rounded-md border border-primary/20 bg-accent/45 p-3.5 text-sm leading-relaxed text-pretty wrap-anywhere text-foreground">
+                      <span className="font-extrabold text-accent-text">
+                        Explanation:{" "}
+                      </span>
+                      <SafeRichText as="span" content={item.explanation} />
                     </div>
                   )}
                 </article>

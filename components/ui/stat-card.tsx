@@ -1,5 +1,4 @@
 import * as React from "react"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 
 interface StatCardProps {
@@ -12,6 +11,29 @@ interface StatCardProps {
   className?: string
 }
 
+const TONE_STYLES = {
+  default: {
+    icon: "bg-muted text-foreground",
+    value: "text-foreground",
+  },
+  primary: {
+    icon: "bg-accent text-accent-text",
+    value: "text-accent-text",
+  },
+  success: {
+    icon: "bg-success-subtle text-success",
+    value: "text-success",
+  },
+  warning: {
+    icon: "bg-warning-subtle text-warning",
+    value: "text-warning",
+  },
+  destructive: {
+    icon: "bg-destructive-subtle text-destructive-text",
+    value: "text-destructive-text",
+  },
+} as const
+
 export function StatCard({
   label,
   value,
@@ -21,54 +43,52 @@ export function StatCard({
   tone = "default",
   className,
 }: StatCardProps) {
+  const styles = TONE_STYLES[tone]
+
   return (
-    <Card
+    <div
+      data-slot="stat-card"
       className={cn(
-        "min-w-0 gap-4 border-border/50 py-6 shadow-none sm:py-8",
+        "flex min-w-0 items-center gap-3 rounded-lg border border-border bg-surface-elevated px-3.5 py-2.5 shadow-2xs",
         className
       )}
     >
-      <CardHeader className="px-5 sm:px-7">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-medium text-muted-foreground sm:text-base">
-            {label}
-          </p>
-          {icon && (
-            <span
-              className="shrink-0 text-muted-foreground [&_svg]:size-4"
-              aria-hidden="true"
-            >
-              {icon}
-            </span>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 px-5 sm:px-7">
-        <p
+      {icon && (
+        <span
+          aria-hidden="true"
           className={cn(
-            "text-4xl font-medium tracking-tight wrap-anywhere tabular-nums sm:text-5xl",
-            {
-              default: "text-foreground",
-              primary: "text-primary",
-              success: "text-success",
-              warning: "text-warning",
-              destructive: "text-destructive",
-            }[tone]
+            "flex size-9 shrink-0 items-center justify-center rounded-md [&_svg]:size-4.5",
+            styles.icon
           )}
         >
-          {value}
+          {icon}
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-xs font-extrabold text-muted-foreground">
+          {label}
+        </p>
+        <div className="mt-1 flex flex-wrap items-baseline gap-1">
+          <p
+            className={cn(
+              "text-xl leading-none font-extrabold tracking-tight wrap-anywhere tabular-nums sm:text-2xl",
+              styles.value
+            )}
+          >
+            {value}
+          </p>
           {unit && (
-            <span className="ml-2 inline-block text-base font-normal tracking-normal text-muted-foreground sm:text-lg">
+            <span className="text-xs font-extrabold text-muted-foreground">
               {unit}
             </span>
           )}
-        </p>
+        </div>
         {hint && (
-          <p className="text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-1 truncate text-xs font-bold text-muted-foreground">
             {hint}
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }

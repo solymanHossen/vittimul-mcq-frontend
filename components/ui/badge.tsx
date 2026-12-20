@@ -3,18 +3,19 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-0.5 text-xs font-medium tracking-tight transition-colors",
+  "inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 text-xs font-bold tracking-tight transition-colors",
   {
     variants: {
       variant: {
         default: "border-transparent bg-primary text-primary-foreground",
         dark: "border-transparent bg-primary text-primary-foreground",
-        secondary: "border-transparent bg-secondary text-secondary-foreground",
-        accent: "border-transparent bg-accent text-accent-foreground",
+        secondary: "border-border bg-muted text-foreground",
+        accent: "border-primary/20 bg-accent text-accent-text",
         success: "border-success/30 bg-success-subtle text-success",
         warning: "border-warning/30 bg-warning-subtle text-warning",
-        destructive: "border-transparent bg-destructive/10 text-destructive",
-        outline: "border-border bg-background text-muted-foreground",
+        destructive:
+          "border-destructive/25 bg-destructive-subtle text-destructive-text",
+        outline: "border-border bg-surface-elevated text-muted-foreground",
         live: "border-transparent bg-primary text-primary-foreground",
       },
     },
@@ -48,7 +49,7 @@ export function Badge({
         <span
           aria-hidden
           className={cn(
-            "h-1.5 w-1.5 rounded-full",
+            "size-1.5 rounded-full",
             variant === "destructive"
               ? "bg-destructive"
               : variant === "default" ||

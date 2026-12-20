@@ -20,6 +20,7 @@ import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import type { ContentStatus, ExamArchiveEventDto, ExamType } from "@/types/domain"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,9 +44,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { EmptyState } from "@/components/ui/empty-state"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { SearchInput } from "@/components/ui/search-input"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { StatCard } from "@/components/ui/stat-card"
@@ -58,6 +68,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
 
 interface AdminArchiveItem {
   id: string
@@ -352,44 +363,59 @@ export function AdminArchivePanel() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <div className="flex min-w-0 flex-col gap-3">
+      {/* Compact Bold KPI Strip */}
+      <section
+        aria-label="Archive lifecycle metrics"
+        className="grid grid-cols-2 gap-2.5 xl:grid-cols-4"
+      >
         <StatCard
           label="Active Exams"
-          value={summary.totalActive}
-          icon={<PlayCircle className="size-5 text-primary" />}
+          value={summary.totalActive.toLocaleString()}
+          tone="primary"
+          icon={<PlayCircle strokeWidth={2.2} />}
         />
         <StatCard
           label="Archived Exams"
-          value={summary.totalArchived}
-          icon={<Archive className="size-5 text-primary" />}
+          value={summary.totalArchived.toLocaleString()}
+          tone="default"
+          icon={<Archive strokeWidth={2.2} />}
         />
         <StatCard
           label="Concluded Live Ready"
-          value={summary.concludedReadyCount}
+          value={summary.concludedReadyCount.toLocaleString()}
           hint="Past endsAt window"
-          icon={<Clock className="size-5 text-warning" />}
+          tone={summary.concludedReadyCount > 0 ? "warning" : "default"}
+          icon={<Clock strokeWidth={2.2} />}
         />
         <StatCard
           label="Learner Bookmarks"
-          value={summary.totalBookmarks}
-          icon={<Bookmark className="size-5 text-success" />}
+          value={summary.totalBookmarks.toLocaleString()}
+          tone="success"
+          icon={<Bookmark strokeWidth={2.2} />}
         />
-      </div>
+      </section>
 
       {/* Management Table Card */}
-      <Card>
-        <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
-          <div className="flex flex-col gap-1">
-            <CardTitle className="flex items-center gap-2">
-              <Archive className="size-5 text-primary" />
-              Exam Archive Lifecycle
-            </CardTitle>
-            <p className="text-sm text-muted-foreground">
-              Archive concluded exams into practice mode, restore with automatic
-              slug-conflict resolution, and audit every transition.
-            </p>
+      <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+        <CardHeader className="flex flex-col justify-between gap-3 px-3.5 sm:px-4 xl:flex-row xl:items-center">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+              <Archive
+                className="size-4"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+            </span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                Exam Archive Lifecycle
+              </CardTitle>
+              <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
+                Archive concluded exams into practice mode, restore with
+                automatic slug-conflict resolution, and audit every transition.
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -399,18 +425,18 @@ export function AdminArchivePanel() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="gap-1.5 rounded-full"
+                  className="h-9 rounded-md border-border bg-surface-elevated px-3 text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40"
                   disabled={autoRunning}
                 >
                   {autoRunning ? (
                     <Spinner data-icon="inline-start" />
                   ) : (
-                    <Sparkles className="size-4" data-icon="inline-start" />
+                    <Sparkles data-icon="inline-start" aria-hidden="true" />
                   )}
                   Auto-Archive Concluded ({summary.concludedReadyCount})
                 </Button>
               </AlertDialogTrigger>
-              <AlertDialogContent>
+              <AlertDialogContent className="rounded-lg">
                 <AlertDialogHeader>
                   <AlertDialogTitle>
                     Auto-archive concluded live exams?
@@ -423,8 +449,11 @@ export function AdminArchivePanel() {
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogCancel className="rounded-md font-bold">
+                    Cancel
+                  </AlertDialogCancel>
                   <AlertDialogAction
+                    className="rounded-md font-bold"
                     onClick={() => void handleRunAutoArchive()}
                   >
                     Run Auto-Archive
@@ -435,20 +464,25 @@ export function AdminArchivePanel() {
 
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="icon-sm"
               aria-label="Refresh archive list"
+              className="size-9 rounded-md border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
               onClick={() => void archiveQuery.refetch()}
             >
-              <RefreshCw className="size-4" />
+              <RefreshCw aria-hidden="true" />
             </Button>
           </div>
         </CardHeader>
 
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className="flex flex-col gap-3 px-3.5 sm:px-4">
           {/* Filters & Search */}
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
+            <div
+              className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/40 p-1"
+              role="group"
+              aria-label="Filter exams by lifecycle status"
+            >
               {(
                 [
                   { value: "ALL", label: "All" },
@@ -463,9 +497,14 @@ export function AdminArchivePanel() {
                 <Button
                   key={tab.value}
                   type="button"
-                  size="sm"
-                  variant={statusFilter === tab.value ? "default" : "outline"}
-                  className="rounded-full"
+                  size="xs"
+                  variant={statusFilter === tab.value ? "default" : "ghost"}
+                  aria-pressed={statusFilter === tab.value}
+                  className={cn(
+                    "h-7 rounded-sm px-2.5 text-xs font-extrabold",
+                    statusFilter !== tab.value &&
+                      "text-muted-foreground hover:bg-surface-elevated hover:text-foreground"
+                  )}
                   onClick={() => {
                     setStatusFilter(tab.value)
                     setSelectedIds(new Set())
@@ -486,39 +525,42 @@ export function AdminArchivePanel() {
 
           {/* Bulk Selection Toolbar */}
           {selectedIds.size > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-accent/60 px-4 py-2.5">
-              <span className="text-sm font-bold text-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-primary/30 bg-accent/55 px-3.5 py-2">
+              <span className="text-xs font-extrabold text-accent-text tabular-nums sm:text-sm">
                 {selectedIds.size} exam(s) selected
               </span>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {selectedArchivableCount > 0 && (
                   <Button
                     type="button"
-                    size="sm"
+                    size="xs"
+                    className="h-8 rounded-md px-3 text-xs font-extrabold"
                     onClick={() => setBulkMode("ARCHIVE")}
                   >
-                    <Archive className="size-3.5" data-icon="inline-start" />
+                    <Archive data-icon="inline-start" aria-hidden="true" />
                     Archive Selected ({selectedArchivableCount})
                   </Button>
                 )}
                 {selectedRestorableCount > 0 && (
                   <Button
                     type="button"
-                    size="sm"
+                    size="xs"
                     variant="outline"
+                    className="h-8 rounded-md border-border bg-surface-elevated px-3 text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40"
                     onClick={() => setBulkMode("RESTORE")}
                   >
                     <ArchiveRestore
-                      className="size-3.5"
                       data-icon="inline-start"
+                      aria-hidden="true"
                     />
                     Restore Selected ({selectedRestorableCount})
                   </Button>
                 )}
                 <Button
                   type="button"
-                  size="sm"
+                  size="xs"
                   variant="ghost"
+                  className="h-8 rounded-md px-2.5 text-xs font-extrabold"
                   onClick={() => setSelectedIds(new Set())}
                 >
                   Clear
@@ -529,17 +571,19 @@ export function AdminArchivePanel() {
 
           {/* Table */}
           {archiveQuery.isLoading ? (
-            <div className="flex flex-col gap-2.5">
-              <Skeleton className="h-12 w-full rounded-xl" />
-              <Skeleton className="h-12 w-full rounded-xl" />
-              <Skeleton className="h-12 w-full rounded-xl" />
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-11 w-full rounded-md" />
+              <Skeleton className="h-11 w-full rounded-md" />
+              <Skeleton className="h-11 w-full rounded-md" />
             </div>
           ) : items.length === 0 ? (
-            <div className="py-10 text-center text-sm text-muted-foreground">
-              No exams match the current lifecycle filter.
-            </div>
+            <EmptyState
+              icon={<Archive aria-hidden="true" />}
+              title="No matching exams"
+              description="No exams match the current lifecycle filter or search query."
+            />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-border/60">
+            <div className="overflow-x-auto rounded-md border border-border">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -571,15 +615,15 @@ export function AdminArchivePanel() {
                       </TableCell>
                       <TableCell className="max-w-xs">
                         <div className="flex flex-col gap-0.5">
-                          <span className="truncate font-bold text-foreground">
+                          <span className="truncate text-sm font-extrabold text-foreground">
                             {item.title}
                           </span>
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-xs font-semibold text-muted-foreground tabular-nums">
                             {item.categoryName} · {item.questionCount} MCQs ·{" "}
                             {item.durationMin}m
                           </span>
                           {item.archiveReason && item.status === "ARCHIVED" && (
-                            <span className="line-clamp-1 text-xs text-muted-foreground">
+                            <span className="line-clamp-1 text-xs font-semibold text-muted-foreground">
                               Reason: {item.archiveReason}
                             </span>
                           )}
@@ -589,39 +633,47 @@ export function AdminArchivePanel() {
                         <div className="flex flex-col gap-1">
                           <Badge
                             variant={
-                              item.status === "ARCHIVED"
-                                ? "secondary"
-                                : "default"
+                              item.status === "PUBLISHED"
+                                ? "success"
+                                : item.status === "ARCHIVED"
+                                  ? "outline"
+                                  : "warning"
                             }
-                            className="w-fit rounded-full text-[11px]"
+                            className={cn(
+                              "w-fit rounded-sm px-2 py-0.5 text-xs font-extrabold",
+                              item.status === "ARCHIVED" &&
+                                "border-border bg-muted/50 text-foreground"
+                            )}
                           >
                             {item.status}
                           </Badge>
                           {item.isConcludedLive && (
                             <Badge
-                              variant="outline"
-                              className="w-fit rounded-full border-warning text-[10px] text-warning"
+                              variant="warning"
+                              className="w-fit rounded-sm px-2 py-0.5 text-xs font-extrabold"
                             >
                               Concluded Live
                             </Badge>
                           )}
                           {item.activeInProgressCount > 0 && (
-                            <span className="text-[11px] font-semibold text-primary">
+                            <span className="text-xs font-extrabold text-accent-text tabular-nums">
                               {item.activeInProgressCount} in progress
                             </span>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
+                      <TableCell className="text-xs font-bold text-muted-foreground tabular-nums">
                         {item.archiveSession || item.archiveYear
                           ? [item.archiveSession, item.archiveYear]
                               .filter(Boolean)
                               .join(" · ")
                           : "—"}
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
+                      <TableCell className="text-xs font-bold text-muted-foreground tabular-nums">
                         <div className="flex flex-col gap-0.5">
-                          <span>{item.totalAttempts} attempts</span>
+                          <span className="font-extrabold text-foreground">
+                            {item.totalAttempts.toLocaleString()} attempts
+                          </span>
                           <span>
                             Avg {(item.avgScoreCenti / 100).toFixed(1)} · Top{" "}
                             {(item.topScoreCenti / 100).toFixed(1)}
@@ -632,29 +684,31 @@ export function AdminArchivePanel() {
                         <div className="flex items-center justify-end gap-1.5">
                           <Button
                             type="button"
-                            variant="ghost"
-                            size="icon-sm"
+                            variant="outline"
+                            size="icon-xs"
+                            className="rounded-md border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
                             aria-label={`View lifecycle history for ${item.title}`}
                             onClick={() => setHistoryTarget(item)}
                           >
-                            <History className="size-4" />
+                            <History aria-hidden="true" />
                           </Button>
                           <Button
                             asChild
-                            variant="ghost"
-                            size="icon-sm"
+                            variant="outline"
+                            size="icon-xs"
+                            className="rounded-md border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
                             aria-label={`Open ${item.title}`}
                           >
                             <Link href={`/exams/${item.id}`}>
-                              <ExternalLink className="size-4" />
+                              <ExternalLink aria-hidden="true" />
                             </Link>
                           </Button>
                           {item.status === "ARCHIVED" ? (
                             <Button
                               type="button"
-                              size="sm"
+                              size="xs"
                               variant="outline"
-                              className="rounded-full"
+                              className="rounded-md border-border bg-surface-elevated px-2.5 text-xs font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/40"
                               onClick={() => {
                                 setRestoreTarget(item)
                                 setRestoreStatus("PUBLISHED")
@@ -662,17 +716,17 @@ export function AdminArchivePanel() {
                               }}
                             >
                               <ArchiveRestore
-                                className="size-3.5"
                                 data-icon="inline-start"
+                                aria-hidden="true"
                               />
                               Restore
                             </Button>
                           ) : (
                             <Button
                               type="button"
-                              size="sm"
-                              variant="secondary"
-                              className="rounded-full"
+                              size="xs"
+                              variant="outline-primary"
+                              className="rounded-md px-2.5 text-xs font-extrabold text-accent-text hover:text-accent-text"
                               onClick={() => {
                                 setArchiveTarget(item)
                                 setArchiveReason("")
@@ -686,8 +740,8 @@ export function AdminArchivePanel() {
                               }}
                             >
                               <Archive
-                                className="size-3.5"
                                 data-icon="inline-start"
+                                aria-hidden="true"
                               />
                               Archive
                             </Button>
@@ -710,7 +764,7 @@ export function AdminArchivePanel() {
           if (!open) setArchiveTarget(null)
         }}
       >
-        <DialogContent>
+        <DialogContent className="rounded-lg">
           <DialogHeader>
             <DialogTitle>Archive Exam</DialogTitle>
             <DialogDescription>
@@ -719,7 +773,7 @@ export function AdminArchivePanel() {
               historical leaderboards and scores.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="gap-4 py-2">
+          <FieldGroup className="gap-3.5 py-1">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="archive-year-input">
@@ -759,23 +813,29 @@ export function AdminArchivePanel() {
               />
             </Field>
             {archiveTarget && archiveTarget.activeInProgressCount > 0 && (
-              <p className="rounded-xl bg-accent/60 p-3 text-xs font-medium text-foreground">
-                Note: {archiveTarget.activeInProgressCount} learner(s) are
-                currently taking this exam. Archiving now will NOT interrupt
-                their active submission.
-              </p>
+              <Alert className="rounded-md border-warning/35 bg-warning-subtle/60">
+                <AlertDescription className="text-xs font-bold text-foreground">
+                  Note: {archiveTarget.activeInProgressCount} learner(s) are
+                  currently taking this exam. Archiving now will NOT interrupt
+                  their active submission.
+                </AlertDescription>
+              </Alert>
             )}
           </FieldGroup>
           <DialogFooter>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md px-4 font-bold"
               onClick={() => setArchiveTarget(null)}
             >
               Cancel
             </Button>
             <Button
               type="button"
+              size="sm"
+              className="h-9 rounded-md px-4 font-bold"
               disabled={archiveBusy}
               onClick={() => void handleConfirmArchive()}
             >
@@ -793,7 +853,7 @@ export function AdminArchivePanel() {
           if (!open) setRestoreTarget(null)
         }}
       >
-        <DialogContent>
+        <DialogContent className="rounded-lg">
           <DialogHeader>
             <DialogTitle>Restore Archived Exam</DialogTitle>
             <DialogDescription>
@@ -801,22 +861,34 @@ export function AdminArchivePanel() {
               catalog status. Any slug conflict is resolved automatically.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="gap-4 py-2">
+          <FieldGroup className="gap-3.5 py-1">
             <Field>
               <FieldLabel htmlFor="restore-status-select">
                 Target Status
               </FieldLabel>
-              <select
-                id="restore-status-select"
+              <Select
                 value={restoreStatus}
-                onChange={(e) =>
-                  setRestoreStatus(e.target.value as "PUBLISHED" | "DRAFT")
+                onValueChange={(value) =>
+                  setRestoreStatus(value as "PUBLISHED" | "DRAFT")
                 }
-                className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"
               >
-                <option value="PUBLISHED">Published (Visible to Learners)</option>
-                <option value="DRAFT">Draft (Hidden from Learners)</option>
-              </select>
+                <SelectTrigger
+                  id="restore-status-select"
+                  className="w-full rounded-md border-border bg-surface-elevated text-sm font-semibold"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="PUBLISHED">
+                      Published (Visible to Learners)
+                    </SelectItem>
+                    <SelectItem value="DRAFT">
+                      Draft (Hidden from Learners)
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             </Field>
             <Field>
               <FieldLabel htmlFor="restore-reason-input">
@@ -833,13 +905,17 @@ export function AdminArchivePanel() {
           <DialogFooter>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md px-4 font-bold"
               onClick={() => setRestoreTarget(null)}
             >
               Cancel
             </Button>
             <Button
               type="button"
+              size="sm"
+              className="h-9 rounded-md px-4 font-bold"
               disabled={restoreBusy}
               onClick={() => void handleConfirmRestore()}
             >
@@ -857,7 +933,7 @@ export function AdminArchivePanel() {
           if (!open) setBulkMode(null)
         }}
       >
-        <DialogContent>
+        <DialogContent className="rounded-lg">
           <DialogHeader>
             <DialogTitle>
               {bulkMode === "ARCHIVE"
@@ -869,7 +945,7 @@ export function AdminArchivePanel() {
               and security audit trail.
             </DialogDescription>
           </DialogHeader>
-          <Field className="py-2">
+          <Field className="py-1">
             <FieldLabel htmlFor="bulk-reason-input">
               Audit Reason (Optional)
             </FieldLabel>
@@ -884,13 +960,17 @@ export function AdminArchivePanel() {
           <DialogFooter>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md px-4 font-bold"
               onClick={() => setBulkMode(null)}
             >
               Cancel
             </Button>
             <Button
               type="button"
+              size="sm"
+              className="h-9 rounded-md px-4 font-bold"
               disabled={bulkBusy}
               onClick={() => void handleBulkConfirm()}
             >
@@ -908,44 +988,53 @@ export function AdminArchivePanel() {
           if (!open) setHistoryTarget(null)
         }}
       >
-        <DialogContent className="max-w-xl">
+        <DialogContent className="rounded-lg sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Lifecycle History</DialogTitle>
             <DialogDescription>{historyTarget?.title}</DialogDescription>
           </DialogHeader>
-          <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto py-2">
+          <div className="flex max-h-96 flex-col gap-2.5 overflow-y-auto py-1">
             {historyQuery.isLoading ? (
-              <Skeleton className="h-20 w-full rounded-xl" />
+              <Skeleton className="h-20 w-full rounded-md" />
             ) : (historyQuery.data ?? []).length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                No archive or restore transitions recorded yet.
-              </p>
+              <EmptyState
+                icon={<History aria-hidden="true" />}
+                title="No transitions yet"
+                description="No archive or restore transitions recorded yet."
+                className="py-5"
+              />
             ) : (
               (historyQuery.data ?? []).map((ev) => (
                 <div
                   key={ev.id}
-                  className="flex flex-col gap-1 rounded-xl border border-border/60 bg-muted/30 p-3.5 text-xs"
+                  className="flex flex-col gap-1 rounded-md border border-border bg-muted/35 p-3 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <Badge
                       variant={
-                        ev.action === "RESTORED" ? "default" : "secondary"
+                        ev.action === "RESTORED" ? "success" : "outline"
                       }
-                      className="gap-1 rounded-full text-[11px]"
+                      className={cn(
+                        "gap-1 rounded-sm px-2 py-0.5 text-xs font-extrabold",
+                        ev.action !== "RESTORED" &&
+                          "border-border bg-surface-elevated text-foreground"
+                      )}
                     >
-                      <CheckCircle2 className="size-3" />
+                      <CheckCircle2 className="size-3" aria-hidden="true" />
                       {ev.action}
                     </Badge>
-                    <span className="text-muted-foreground">
+                    <span className="font-bold text-muted-foreground tabular-nums">
                       {new Date(ev.createdAtMs).toLocaleString()}
                     </span>
                   </div>
-                  <p className="font-semibold text-foreground">
+                  <p className="font-extrabold text-foreground">
                     {ev.fromStatus} → {ev.toStatus}
                     {ev.actorName ? ` · by ${ev.actorName}` : ""}
                   </p>
                   {ev.reason && (
-                    <p className="text-muted-foreground">{ev.reason}</p>
+                    <p className="font-medium text-muted-foreground">
+                      {ev.reason}
+                    </p>
                   )}
                 </div>
               ))

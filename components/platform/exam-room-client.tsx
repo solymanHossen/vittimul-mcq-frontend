@@ -387,18 +387,18 @@ export function ExamRoomClient({
   if (loading) {
     return (
       <div
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-3.5"
         role="status"
         aria-label="Loading exam"
         aria-busy="true"
       >
-        <Skeleton className="rounded-lg bg-surface-elevated shadow-xs h-16 w-full" />
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="flex flex-col gap-4 lg:col-span-8 xl:col-span-9">
-            <Skeleton className="rounded-lg bg-surface-elevated shadow-xs h-56" />
-            <Skeleton className="rounded-lg bg-surface-elevated shadow-xs h-56" />
+        <Skeleton className="h-14 w-full rounded-lg bg-surface-elevated shadow-2xs" />
+        <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+          <div className="flex flex-col gap-3 lg:col-span-8 xl:col-span-9">
+            <Skeleton className="h-52 rounded-lg bg-surface-elevated shadow-2xs" />
+            <Skeleton className="h-52 rounded-lg bg-surface-elevated shadow-2xs" />
           </div>
-          <Skeleton className="rounded-lg bg-surface-elevated shadow-xs h-80 lg:col-span-4 xl:col-span-3" />
+          <Skeleton className="h-72 rounded-lg bg-surface-elevated shadow-2xs lg:col-span-4 xl:col-span-3" />
         </div>
       </div>
     )
@@ -406,11 +406,16 @@ export function ExamRoomClient({
 
   if (error && !attemptId) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription className="font-bold">{error}</AlertDescription>
         </Alert>
-        <Button asChild variant="outline" size="sm" className="w-fit font-bold">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="w-fit rounded-md font-bold"
+        >
           <Link href="/exams">
             <ArrowLeft data-icon="inline-start" aria-hidden="true" />
             Back to Exams
@@ -443,18 +448,22 @@ export function ExamRoomClient({
     })
 
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-3.5">
         <PageHeader title={attempt.examTitle}>
-          <Badge variant="outline" className="font-bold tabular-nums">
+          <Badge
+            variant="outline"
+            className="w-fit rounded-sm font-extrabold tabular-nums"
+          >
             Tab switches: {attempt.tabSwitchCount}
           </Badge>
         </PageHeader>
 
-        <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
           <StatCard
             label="Final Score"
             value={formatCentiMarks(attempt.finalScoreCenti)}
             unit="pts"
+            tone="primary"
             hint={`${attempt.totalCorrect} right · ${attempt.totalWrong} wrong · ${attempt.totalSkipped} skip`}
           />
           <StatCard
@@ -466,22 +475,24 @@ export function ExamRoomClient({
             label="Changed Answer Loss"
             value={`-${formatCentiMarks(attempt.secondThoughtLossCenti)}`}
             unit="pts"
+            tone={attempt.secondThoughtLossCenti > 0 ? "warning" : "default"}
           />
           <StatCard
             label="Accuracy"
             value={`${accuracyPct}%`}
+            tone={accuracyPct >= 70 ? "success" : "warning"}
             hint={`Time: ${attempt.durationSec}s`}
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <ToggleGroup
             type="single"
             value={resultFilter}
             onValueChange={(value) => {
               if (value) setResultFilter(value as ResultFilter)
             }}
-            className="flex-wrap gap-1.5"
+            className="flex-wrap gap-1 rounded-md border border-border bg-muted/50 p-1"
             aria-label="Filter graded questions"
           >
             {(
@@ -495,7 +506,7 @@ export function ExamRoomClient({
               <ToggleGroupItem
                 key={tab.key}
                 value={tab.key}
-                className="rounded-md border border-border bg-surface-elevated px-3.5 text-sm font-bold data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                className="h-8 rounded-sm px-3 text-xs font-extrabold text-muted-foreground hover:text-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground sm:text-sm"
               >
                 {tab.label}
               </ToggleGroupItem>
@@ -503,13 +514,23 @@ export function ExamRoomClient({
           </ToggleGroup>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline" size="sm" className="font-bold">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md font-bold"
+            >
               <Link href="/question-bank">
                 <Database data-icon="inline-start" aria-hidden="true" />
                 Question Bank
               </Link>
             </Button>
-            <Button asChild variant="outline" size="sm" className="font-bold">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md font-bold"
+            >
               <Link href="/exams">
                 <ArrowLeft data-icon="inline-start" aria-hidden="true" />
                 Back to Exams
@@ -518,7 +539,7 @@ export function ExamRoomClient({
           </div>
         </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           {filteredGraded.map((gq) => {
             const exp = explanations[gq.questionId]
             const statement = gq.statement || exp?.statement || ""
@@ -527,19 +548,22 @@ export function ExamRoomClient({
             return (
               <Card
                 key={gq.questionId}
-                className="rounded-lg bg-surface-elevated shadow-xs border border-border py-4"
+                className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs"
               >
-                <CardHeader className="pb-2">
+                <CardHeader className="px-3.5 pb-1.5 sm:px-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="accent" className="font-extrabold">
+                    <div className="flex items-center gap-1.5">
+                      <Badge className="rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text tabular-nums">
                         Q{gq.position}
                       </Badge>
-                      <Badge variant="outline" className="font-bold">
+                      <Badge
+                        variant="outline"
+                        className="rounded-sm text-xs font-bold"
+                      >
                         {gq.confidence}
                       </Badge>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <span className="inline-flex items-center gap-1.5 text-sm font-extrabold tabular-nums">
                         {gq.isCorrect === true && (
                           <CheckCircle2
@@ -568,11 +592,11 @@ export function ExamRoomClient({
                       />
                     </div>
                   </div>
-                  <CardTitle className="leading-relaxed wrap-anywhere text-pretty pt-2 text-lg font-extrabold tracking-normal">
+                  <CardTitle className="pt-1.5 text-base leading-relaxed font-extrabold tracking-normal text-pretty wrap-anywhere sm:text-lg">
                     {statement}
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="flex flex-col gap-3 text-sm">
+                <CardContent className="flex flex-col gap-2.5 px-3.5 text-sm sm:px-4">
                   {options.length > 0 && (
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {options.map((opt) => {
@@ -584,7 +608,7 @@ export function ExamRoomClient({
                           <div
                             key={opt.optionKey}
                             className={cn(
-                              "rounded-md flex items-center justify-between gap-2 border px-3.5 py-2.5 text-sm",
+                              "flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm",
                               isRight
                                 ? "border-success/50 bg-success-subtle font-bold text-success"
                                 : isSelected && !isRight
@@ -596,15 +620,17 @@ export function ExamRoomClient({
                               <span className="font-mono text-xs font-extrabold">
                                 {opt.optionKey}.
                               </span>
-                              <span className="leading-relaxed wrap-anywhere text-pretty">{opt.label}</span>
+                              <span className="leading-snug text-pretty wrap-anywhere">
+                                {opt.label}
+                              </span>
                             </span>
                             {isRight && (
-                              <span className="text-xs font-extrabold">
+                              <span className="shrink-0 text-xs font-extrabold">
                                 Correct
                               </span>
                             )}
                             {isSelected && !isRight && (
-                              <span className="text-xs font-extrabold">
+                              <span className="shrink-0 text-xs font-extrabold">
                                 Your pick
                               </span>
                             )}
@@ -613,18 +639,18 @@ export function ExamRoomClient({
                       })}
                     </div>
                   )}
-                  <p className="font-semibold text-muted-foreground">
+                  <p className="text-xs font-bold text-muted-foreground sm:text-sm">
                     Your choice:{" "}
-                    <span className="font-bold text-foreground">
+                    <span className="font-extrabold text-foreground">
                       {gq.selectedOptionKey ?? "Skipped"}
                     </span>{" "}
                     · Correct:{" "}
-                    <span className="font-bold text-foreground">
+                    <span className="font-extrabold text-foreground">
                       {gq.correctOptionKey}
                     </span>
                   </p>
                   {explanation && (
-                    <div className="rounded-md leading-relaxed wrap-anywhere text-pretty border border-border bg-muted/40 p-4 text-foreground">
+                    <div className="rounded-md border border-primary/20 bg-accent/45 p-3.5 leading-relaxed text-pretty wrap-anywhere text-foreground">
                       <SafeRichText as="div" content={explanation} />
                     </div>
                   )}
@@ -653,25 +679,25 @@ export function ExamRoomClient({
     <div
       data-fullscreen={isFullscreen ? "true" : "false"}
       className={cn(
-        " flex min-w-0 flex-col gap-5 pb-24",
+        "flex min-w-0 flex-col gap-3.5 pb-24",
         isFullscreen &&
-          "fixed inset-0 z-50 overflow-y-auto bg-background px-4 pt-5 pb-28 sm:px-6"
+          "fixed inset-0 z-50 overflow-y-auto bg-background px-3.5 pt-4 pb-28 sm:px-5"
       )}
     >
       {/* Top Exam Header Bar */}
-      <header className="rounded-lg bg-surface-elevated shadow-xs flex flex-wrap items-center justify-between gap-3 border border-border px-4 py-3 sm:px-5">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5 sm:gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-elevated px-3.5 py-2.5 shadow-2xs sm:px-4">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-2.5">
           <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-extrabold text-foreground">
             <FileText
               className="size-4 text-accent-text"
-              strokeWidth={2.1}
+              strokeWidth={2.2}
               aria-hidden="true"
             />
             Exam Room
           </span>
 
           {examCategory && (
-            <Badge className="border border-category-badge-bg/25 bg-category-badge-subtle text-category-badge-subtle-fg shrink-0 gap-1.5 text-xs font-extrabold">
+            <Badge className="shrink-0 gap-1.5 rounded-sm border border-category-badge-bg/25 bg-category-badge-subtle text-xs font-extrabold text-category-badge-subtle-fg">
               <CategoryBrandIcon
                 iconKey={examCategory.brandIcon}
                 className="size-3.5"
@@ -685,7 +711,7 @@ export function ExamRoomClient({
             className="hidden h-5 sm:block"
           />
 
-          <h1 className="leading-relaxed wrap-anywhere text-pretty min-w-0 flex-1 truncate font-display text-base leading-snug font-extrabold text-foreground sm:text-lg">
+          <h1 className="min-w-0 flex-1 truncate font-display text-base leading-snug font-extrabold text-foreground sm:text-lg">
             {examTitle}
           </h1>
         </div>
@@ -694,7 +720,7 @@ export function ExamRoomClient({
           <Badge
             variant="outline"
             className={cn(
-              "inline-flex items-center gap-1.5 font-extrabold tabular-nums lg:hidden",
+              "inline-flex items-center gap-1.5 rounded-sm font-extrabold tabular-nums lg:hidden",
               isLowTime
                 ? "border-destructive/40 bg-destructive-subtle text-destructive-text"
                 : "text-foreground"
@@ -708,6 +734,7 @@ export function ExamRoomClient({
             type="button"
             size="icon-sm"
             variant="outline"
+            className="rounded-md"
             title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
             aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
             aria-pressed={isFullscreen}
@@ -724,14 +751,14 @@ export function ExamRoomClient({
 
       {error && (
         <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription className="font-bold">{error}</AlertDescription>
         </Alert>
       )}
 
       {/* 2-Column Exam Workspace: Full Vertical Question Feed + Sticky Navigator Sidebar */}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-12">
         {/* Left: All Questions Vertical List */}
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-8 xl:col-span-9">
+        <div className="flex min-w-0 flex-col gap-3 lg:col-span-8 xl:col-span-9">
           {questions.map((q, idx) => {
             const isAnswered = q.selectedOptionKey !== null
             const isActive = idx === activeIdx
@@ -743,17 +770,17 @@ export function ExamRoomClient({
                 id={`exam-question-${idx}`}
                 onClick={() => setActiveIdx(idx)}
                 className={cn(
-                  "rounded-lg bg-surface-elevated shadow-xs scroll-mt-24 border p-4 transition-colors duration-150 sm:p-6",
+                  "scroll-mt-24 rounded-lg border bg-surface-elevated p-3.5 shadow-2xs transition-[background-color,border-color] duration-150 ease-out sm:p-4",
                   isActive ? "border-primary/50" : "border-border"
                 )}
               >
                 {/* Question Card Top Meta Row */}
-                <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Badge
                       variant={isAnswered ? "default" : "accent"}
                       className={cn(
-                        "font-extrabold tabular-nums",
+                        "rounded-sm font-extrabold tabular-nums",
                         !isAnswered && "text-accent-text"
                       )}
                     >
@@ -762,14 +789,14 @@ export function ExamRoomClient({
                     {q.examSourceNames[0] && (
                       <Badge
                         variant="outline"
-                        className="font-bold text-foreground"
+                        className="rounded-sm font-bold text-foreground"
                       >
                         {q.examSourceNames[0]}
                       </Badge>
                     )}
                     <Badge
                       variant="outline"
-                      className="font-bold text-muted-foreground tabular-nums"
+                      className="rounded-sm font-bold text-muted-foreground tabular-nums"
                     >
                       {markingRuleLabel}
                     </Badge>
@@ -781,7 +808,7 @@ export function ExamRoomClient({
                         type="button"
                         variant="ghost"
                         size="xs"
-                        className="font-bold text-muted-foreground hover:text-foreground"
+                        className="rounded-md font-bold text-muted-foreground hover:text-foreground"
                         onClick={(e) => {
                           e.stopPropagation()
                           clearSelectionForQuestion(idx)
@@ -796,7 +823,7 @@ export function ExamRoomClient({
                       variant={isReviewed ? "warning" : "outline"}
                       size="xs"
                       aria-pressed={isReviewed}
-                      className="font-bold"
+                      className="rounded-md font-bold"
                       onClick={(e) => {
                         e.stopPropagation()
                         setActiveIdx(idx)
@@ -819,12 +846,12 @@ export function ExamRoomClient({
                 </div>
 
                 {/* Question Statement */}
-                <h2 className="leading-relaxed wrap-anywhere text-pretty mb-4 text-lg leading-relaxed font-extrabold text-foreground sm:text-xl">
+                <h2 className="mb-3 text-base leading-relaxed font-extrabold text-pretty wrap-anywhere text-foreground sm:text-lg">
                   {q.statement}
                 </h2>
 
                 {/* 2-Column Options Grid */}
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
                   {q.optionOrder.map((opt) => {
                     const selected = q.selectedOptionKey === opt.optionKey
                     return (
@@ -837,7 +864,7 @@ export function ExamRoomClient({
                         }}
                         aria-pressed={selected}
                         className={cn(
-                          "rounded-md flex min-h-13 w-full items-center gap-3 border px-3.5 py-3 text-left text-sm transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-base",
+                          "flex min-h-12 w-full items-center gap-2.5 rounded-md border px-3 py-2.5 text-left text-sm transition-[background-color,border-color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-base",
                           selected
                             ? "border-primary bg-accent/55 font-bold text-foreground"
                             : "border-border bg-surface-elevated font-semibold text-foreground hover:border-primary/45 hover:bg-muted/45"
@@ -845,7 +872,7 @@ export function ExamRoomClient({
                       >
                         <span
                           className={cn(
-                            "rounded-sm flex size-8 shrink-0 items-center justify-center text-sm font-extrabold transition-colors",
+                            "flex size-7 shrink-0 items-center justify-center rounded-sm text-xs font-extrabold transition-colors",
                             selected
                               ? "bg-primary text-primary-foreground"
                               : "bg-muted text-foreground"
@@ -853,12 +880,12 @@ export function ExamRoomClient({
                         >
                           {opt.optionKey}
                         </span>
-                        <span className="leading-relaxed wrap-anywhere text-pretty flex-1 leading-snug">
+                        <span className="flex-1 leading-snug text-pretty wrap-anywhere">
                           {opt.label}
                         </span>
                         {selected && (
                           <CheckCircle2
-                            className="size-5 shrink-0 text-primary"
+                            className="size-4.5 shrink-0 text-primary"
                             aria-hidden="true"
                           />
                         )}
@@ -874,13 +901,13 @@ export function ExamRoomClient({
         {/* Right: Sticky Timer, Progress, Question Navigator & Live Legend */}
         <aside
           aria-label="Exam status and question navigator"
-          className="rounded-lg bg-surface-elevated shadow-xs flex flex-col gap-4 border border-border p-4 sm:p-5 lg:sticky lg:top-20 lg:col-span-4 xl:col-span-3"
+          className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-3.5 shadow-2xs sm:p-4 lg:sticky lg:top-20 lg:col-span-4 xl:col-span-3"
         >
           {/* Countdown Timer Panel */}
           <div
             aria-label="Remaining time"
             className={cn(
-              "rounded-md flex items-center gap-3.5 border px-4 py-3.5",
+              "flex items-center gap-3 rounded-md border px-3.5 py-2.5",
               isLowTime
                 ? "border-destructive/35 bg-destructive-subtle text-destructive-text"
                 : "border-primary/20 bg-accent/60 text-foreground"
@@ -888,13 +915,13 @@ export function ExamRoomClient({
           >
             <span
               className={cn(
-                "rounded-md flex size-10 shrink-0 items-center justify-center",
+                "flex size-9 shrink-0 items-center justify-center rounded-md",
                 isLowTime
                   ? "bg-destructive text-destructive-foreground"
                   : "bg-background text-accent-text"
               )}
             >
-              <Timer className="size-5" strokeWidth={2.1} aria-hidden="true" />
+              <Timer className="size-4.5" strokeWidth={2.2} aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <p className="text-xs font-bold text-muted-foreground">
@@ -902,7 +929,7 @@ export function ExamRoomClient({
               </p>
               <p
                 className={cn(
-                  "font-display text-2xl leading-tight font-extrabold tracking-tight tabular-nums sm:text-3xl",
+                  "font-display text-2xl leading-tight font-extrabold tracking-tight tabular-nums",
                   isLowTime ? "text-destructive-text" : "text-foreground"
                 )}
               >
@@ -1038,7 +1065,7 @@ export function ExamRoomClient({
       </div>
 
       {/* Sticky Bottom Action Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface-elevated/95 px-4 py-3 backdrop-blur-md sm:px-6">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface-elevated/95 px-3.5 py-2.5 backdrop-blur-md sm:px-5">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2.5">
           <Button
             type="button"
@@ -1046,7 +1073,7 @@ export function ExamRoomClient({
             size="sm"
             disabled={activeIdx <= 0}
             onClick={() => jumpToQuestion(Math.max(0, activeIdx - 1))}
-            className="font-bold"
+            className="h-9 rounded-md font-bold"
           >
             <ArrowLeft data-icon="inline-start" aria-hidden="true" />
             <span className="hidden sm:inline">পূর্ববর্তী প্রশ্ন</span>
@@ -1066,7 +1093,7 @@ export function ExamRoomClient({
                 size="sm"
                 aria-pressed={activeIsReviewed}
                 onClick={() => toggleReviewMark(activeQuestion.questionId)}
-                className="hidden font-bold md:inline-flex"
+                className="hidden h-9 rounded-md font-bold md:inline-flex"
               >
                 <Bookmark
                   data-icon="inline-start"
@@ -1085,7 +1112,7 @@ export function ExamRoomClient({
               onClick={() =>
                 jumpToQuestion(Math.min(questions.length - 1, activeIdx + 1))
               }
-              className="font-bold text-accent-text hover:text-accent-text"
+              className="h-9 rounded-md font-bold text-accent-text hover:text-accent-text"
             >
               <span className="hidden sm:inline">পরবর্তী প্রশ্ন</span>
               <span className="sm:hidden">পরবর্তী</span>
@@ -1102,7 +1129,7 @@ export function ExamRoomClient({
               size="sm"
               onClick={handleRequestSubmit}
               disabled={submitting}
-              className="font-extrabold"
+              className="h-9 rounded-md font-extrabold"
             >
               {submitting ? (
                 <Spinner data-icon="inline-start" />
@@ -1117,7 +1144,7 @@ export function ExamRoomClient({
 
       {/* Unanswered Questions Confirmation Dialog */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent className="border-border bg-surface-elevated sm:max-w-md">
+        <DialogContent className="rounded-lg border border-border bg-surface-elevated p-4 sm:max-w-md sm:p-5">
           <DialogHeader>
             <DialogTitle className="font-display font-extrabold">
               Submit exam with unanswered questions?
@@ -1129,20 +1156,20 @@ export function ExamRoomClient({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid grid-cols-3 gap-2.5 py-2 text-center">
-            <div className="rounded-md border border-success/25 bg-success-subtle p-3">
+          <div className="grid grid-cols-3 gap-2 py-1.5 text-center">
+            <div className="rounded-md border border-success/25 bg-success-subtle p-2.5">
               <p className="text-lg font-extrabold text-success tabular-nums">
                 {answeredCount}
               </p>
               <p className="text-xs font-bold text-success">Answered</p>
             </div>
-            <div className="rounded-md border border-warning/25 bg-warning-subtle p-3">
+            <div className="rounded-md border border-warning/25 bg-warning-subtle p-2.5">
               <p className="text-lg font-extrabold text-warning tabular-nums">
                 {unansweredCount}
               </p>
               <p className="text-xs font-bold text-warning">Unanswered</p>
             </div>
-            <div className="rounded-md border border-border bg-muted/40 p-3">
+            <div className="rounded-md border border-border bg-muted/40 p-2.5">
               <p className="text-lg font-extrabold text-foreground tabular-nums">
                 {guessedCount}
               </p>
@@ -1155,7 +1182,7 @@ export function ExamRoomClient({
               type="button"
               variant="outline"
               size="sm"
-              className="font-bold"
+              className="h-9 rounded-md font-bold"
               onClick={jumpToFirstUnanswered}
             >
               Review Unanswered
@@ -1163,7 +1190,7 @@ export function ExamRoomClient({
             <Button
               type="button"
               size="sm"
-              className="font-extrabold"
+              className="h-9 rounded-md font-extrabold"
               disabled={submitting}
               onClick={() => void performSubmit("SUBMITTED")}
             >

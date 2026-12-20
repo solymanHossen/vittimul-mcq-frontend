@@ -7,7 +7,6 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
-import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
 import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
@@ -18,8 +17,18 @@ import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { EmptyState } from "@/components/ui/empty-state"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
 import type {
   QuestionBankBreadcrumb,
   QuestionBankFolder,
@@ -27,13 +36,12 @@ import type {
   QuestionBankPaper,
   QuestionOption,
 } from "@/types/domain"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
-import { EmptyState } from "@/components/ui/empty-state"
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  CheckCircle2,
+  ChevronRight,
   Clock,
   Database,
   Eye,
@@ -262,11 +270,25 @@ export function QuestionBankClient({
 
   if (loading) {
     return (
-      <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
-        <Skeleton className="h-10 w-72 rounded-full" />
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 9 }).map((_, i) => (
-            <Skeleton key={i} className="h-44 w-full rounded-2xl" />
+      <div
+        className="flex min-w-0 flex-col gap-3.5"
+        role="status"
+        aria-label="Loading question bank"
+        aria-busy="true"
+      >
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-10 rounded-lg sm:size-11" />
+          <div className="flex flex-col gap-1.5">
+            <Skeleton className="h-6 w-48 rounded-sm" />
+            <Skeleton className="h-4 w-64 rounded-sm" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton
+              key={i}
+              className="h-36 w-full rounded-lg bg-surface-elevated shadow-2xs"
+            />
           ))}
         </div>
       </div>
@@ -275,13 +297,18 @@ export function QuestionBankClient({
 
   if (loadError && !folderView && folders.length === 0) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         <Alert variant="destructive" role="alert">
-          <AlertDescription>{loadError}</AlertDescription>
+          <AlertDescription className="font-bold">{loadError}</AlertDescription>
         </Alert>
-        <Button asChild variant="outline" className="rounded-full">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="w-fit rounded-md font-bold"
+        >
           <Link href="/question-bank">
-            <ArrowLeft className="size-4" />
+            <ArrowLeft data-icon="inline-start" aria-hidden="true" />
             Back to Question Bank
           </Link>
         </Button>
@@ -291,42 +318,53 @@ export function QuestionBankClient({
 
   /* Study Mode: Centered Clean Paper Reader */
   if (activePaper) {
+    const isLaunchingActive = launchingPaperId === activePaper.id
     return (
-      <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6 pb-10">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
+      <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3.5 pb-8">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-surface-elevated px-3.5 py-2.5 shadow-2xs sm:px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Button
               type="button"
-              variant="ghost"
-              size="icon"
-              className="size-10 shrink-0 rounded-full bg-card shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-card hover:shadow-md"
+              variant="outline"
+              size="icon-sm"
+              className="shrink-0 rounded-md"
               aria-label="Back to folder"
               onClick={closePaperStudy}
             >
-              <ArrowLeft className="size-4.5" strokeWidth={1.9} />
+              <ArrowLeft aria-hidden="true" />
             </Button>
-            <span className="truncate text-sm font-medium text-muted-foreground">
-              {activePaper.unitCode} · {activePaper.year} ·{" "}
-              {activePaper.durationMin} min · {paperQuestions.length} Qs
-            </span>
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs font-bold text-muted-foreground tabular-nums">
+              {activePaper.unitCode && (
+                <Badge
+                  variant="outline"
+                  className="rounded-sm border-border bg-muted/45 px-2 py-0.5 text-xs font-extrabold text-foreground"
+                >
+                  {activePaper.unitCode}
+                </Badge>
+              )}
+              <span>
+                {activePaper.year} · {activePaper.durationMin} min ·{" "}
+                {paperQuestions.length} Qs
+              </span>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className="h-10 rounded-full bg-card px-4 text-sm font-medium shadow-sm hover:bg-secondary"
+              className="h-9 rounded-md px-3 text-xs font-extrabold sm:text-sm"
               onClick={handleToggleRevealAll}
             >
               {revealAll ? (
                 <>
-                  <EyeOff className="size-4" />
+                  <EyeOff data-icon="inline-start" aria-hidden="true" />
                   Hide Answers
                 </>
               ) : (
                 <>
-                  <Eye className="size-4" />
+                  <Eye data-icon="inline-start" aria-hidden="true" />
                   Show All
                 </>
               )}
@@ -334,46 +372,62 @@ export function QuestionBankClient({
             <Button
               type="button"
               size="sm"
-              className="h-10 rounded-full px-5 text-sm font-medium shadow-sm"
-              disabled={launchingPaperId === activePaper.id}
+              className="h-9 rounded-md px-3.5 text-xs font-extrabold sm:text-sm"
+              disabled={isLaunchingActive}
               onClick={() => void handleStartPaperExam(activePaper)}
             >
-              <Play className="size-3.5 fill-current" />
-              {launchingPaperId === activePaper.id
-                ? "Starting..."
-                : "Start Exam"}
+              {isLaunchingActive ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <Play data-icon="inline-start" aria-hidden="true" />
+              )}
+              {isLaunchingActive ? "Starting..." : "Start Exam"}
             </Button>
           </div>
         </div>
 
-        <h1 className="px-1 text-2xl leading-snug font-semibold tracking-tight text-foreground sm:text-3xl">
+        <h1 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
           {activePaper.title}
         </h1>
 
+        {loadError && (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription className="font-bold">
+              {loadError}
+            </AlertDescription>
+          </Alert>
+        )}
+
         {loadingPaper ? (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3" role="status">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-44 w-full rounded-3xl" />
+              <Skeleton
+                key={i}
+                className="h-40 w-full rounded-lg bg-surface-elevated shadow-2xs"
+              />
             ))}
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3">
             {paperQuestions.map((q, index) => {
               const revealed = revealedIds.includes(q.id)
               return (
                 <article
                   key={q.id}
-                  className="flex flex-col gap-4 rounded-3xl bg-card p-5 shadow-sm sm:p-7"
+                  className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-3.5 shadow-2xs sm:p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-primary/12 px-2.5 text-xs font-semibold text-primary tabular-nums">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-sm border border-primary/20 bg-accent px-2 text-xs font-extrabold text-accent-text tabular-nums">
                         {String(index + 1).padStart(2, "0")}
                       </span>
                       {q.topicName && (
-                        <span className="rounded-full bg-secondary/75 px-3 py-0.5 text-xs font-medium text-muted-foreground">
+                        <Badge
+                          variant="outline"
+                          className="rounded-sm border-border bg-muted/45 px-2 py-0.5 text-xs font-bold text-muted-foreground"
+                        >
                           {q.topicName}
-                        </span>
+                        </Badge>
                       )}
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -384,19 +438,22 @@ export function QuestionBankClient({
                       />
                       <Button
                         type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        variant="outline"
+                        size="xs"
+                        className="h-8 rounded-md px-2.5 text-xs font-bold text-foreground"
                         onClick={() => toggleReveal(q.id)}
                       >
                         {revealed ? (
                           <>
-                            <EyeOff className="size-3.5" />
+                            <EyeOff
+                              data-icon="inline-start"
+                              aria-hidden="true"
+                            />
                             Hide
                           </>
                         ) : (
                           <>
-                            <Eye className="size-3.5" />
+                            <Eye data-icon="inline-start" aria-hidden="true" />
                             Answer
                           </>
                         )}
@@ -404,39 +461,50 @@ export function QuestionBankClient({
                     </div>
                   </div>
 
-                  <p className="leading-relaxed wrap-anywhere text-pretty text-lg leading-relaxed font-medium text-foreground sm:text-[20px]">
+                  <p className="text-base leading-relaxed font-extrabold text-pretty wrap-anywhere text-foreground sm:text-lg">
                     {q.statement}
                   </p>
 
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
-                    {q.options.map((opt) => (
-                      <div
-                        key={opt.optionKey}
-                        className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-[15px] sm:text-base ${
-                          revealed && opt.isCorrect
-                            ? "bg-success-subtle font-semibold text-success ring-2 ring-success/40"
-                            : "bg-secondary/55 text-foreground"
-                        }`}
-                      >
-                        <span
-                          className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                            revealed && opt.isCorrect
-                              ? "bg-success text-white"
-                              : "bg-card text-foreground shadow-xs"
-                          }`}
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {q.options.map((opt) => {
+                      const isCorrectShown = revealed && opt.isCorrect
+                      return (
+                        <div
+                          key={opt.optionKey}
+                          className={cn(
+                            "flex items-center gap-2.5 rounded-md border px-3 py-2.5 text-sm sm:text-base",
+                            isCorrectShown
+                              ? "border-success/45 bg-success-subtle font-bold text-success"
+                              : "border-border bg-muted/35 font-medium text-foreground"
+                          )}
                         >
-                          {opt.optionKey}
-                        </span>
-                        <span className="leading-relaxed wrap-anywhere text-pretty leading-snug">
-                          {opt.label}
-                        </span>
-                      </div>
-                    ))}
+                          <span
+                            className={cn(
+                              "flex size-7 shrink-0 items-center justify-center rounded-sm text-xs font-extrabold",
+                              isCorrectShown
+                                ? "bg-success text-success-subtle"
+                                : "border border-border bg-surface-elevated text-foreground"
+                            )}
+                          >
+                            {opt.optionKey}
+                          </span>
+                          <span className="flex-1 leading-snug text-pretty wrap-anywhere">
+                            {opt.label}
+                          </span>
+                          {isCorrectShown && (
+                            <CheckCircle2
+                              className="size-4 shrink-0 text-success"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </div>
+                      )
+                    })}
                   </div>
 
                   {revealed && q.explanation && (
-                    <div className="leading-relaxed wrap-anywhere text-pretty rounded-2xl bg-secondary/50 p-4 text-[15px] text-foreground/85">
-                      <span className="font-semibold text-foreground">
+                    <div className="rounded-md border border-primary/20 bg-accent/45 p-3.5 text-sm leading-relaxed text-pretty wrap-anywhere text-foreground">
+                      <span className="font-extrabold text-accent-text">
                         Explanation:{" "}
                       </span>
                       <SafeRichText as="span" content={q.explanation} />
@@ -462,89 +530,157 @@ export function QuestionBankClient({
       : "/question-bank"
 
     return (
-      <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-3.5">
         {loadError && (
           <Alert variant="destructive" role="alert">
-            <AlertDescription>{loadError}</AlertDescription>
+            <AlertDescription className="font-bold">
+              {loadError}
+            </AlertDescription>
           </Alert>
         )}
 
-        {/* Clean Folder Header + Floating Search */}
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="flex min-w-0 items-center gap-3.5">
+        {/* Breadcrumb trail when nested */}
+        {folderView.breadcrumbs.length > 0 && (
+          <nav
+            aria-label="Question bank breadcrumb"
+            className="flex flex-wrap items-center gap-1 text-xs font-bold text-muted-foreground"
+          >
+            <Link
+              href="/question-bank"
+              className="rounded-sm px-1.5 py-0.5 transition-colors hover:bg-muted/60 hover:text-foreground"
+            >
+              Question Bank
+            </Link>
+            {folderView.breadcrumbs.map((crumb, index) => {
+              const isLast = index === folderView.breadcrumbs.length - 1
+              return (
+                <Fragment key={crumb.id}>
+                  <ChevronRight
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  {isLast ? (
+                    <span className="truncate px-1 py-0.5 font-extrabold text-foreground">
+                      {crumb.name}
+                    </span>
+                  ) : (
+                    <Link
+                      href={`/question-bank/${crumb.id}`}
+                      className="truncate rounded-sm px-1.5 py-0.5 transition-colors hover:bg-muted/60 hover:text-foreground"
+                    >
+                      {crumb.name}
+                    </Link>
+                  )}
+                </Fragment>
+              )
+            })}
+          </nav>
+        )}
+
+        {/* Compact Folder Header + Filter Input */}
+        <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Button
               asChild
-              variant="ghost"
-              size="icon"
-              className="size-10 shrink-0 rounded-full bg-card shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-card hover:shadow-md"
+              variant="outline"
+              size="icon-sm"
+              className="shrink-0 rounded-md"
               aria-label="Go back"
             >
               <Link href={backHref}>
-                <ArrowLeft className="size-4.5" strokeWidth={1.9} />
+                <ArrowLeft aria-hidden="true" />
               </Link>
             </Button>
-            <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              {folderView.folder.name}
-            </h1>
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text shadow-2xs">
+              <FolderOpen
+                className="size-5"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+            </span>
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
+                {folderView.folder.name}
+              </h1>
+              <p className="mt-0.5 text-xs font-bold text-muted-foreground tabular-nums">
+                {folderView.childFolders.length > 0 &&
+                  `${folderView.childFolders.length} folders · `}
+                {folderView.papers.length}{" "}
+                {folderView.papers.length === 1 ? "test set" : "test sets"}
+              </p>
+            </div>
           </div>
 
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
+          <InputGroup className="h-10 w-full rounded-md border-border bg-surface-elevated shadow-2xs sm:w-72">
+            <InputGroupAddon align="inline-start" className="pl-3">
+              <Search className="text-muted-foreground" aria-hidden="true" />
+            </InputGroupAddon>
+            <InputGroupInput
               value={itemFilter}
               onChange={(e) => setItemFilter(e.target.value)}
               placeholder="Filter sets or folders..."
               aria-label="Filter items"
-              className="h-11 rounded-full border-0 bg-card pr-10 pl-11 shadow-sm transition-shadow focus-visible:shadow-md"
+              className="h-full text-sm font-semibold"
             />
             {itemFilter && (
-              <button
-                type="button"
-                aria-label="Clear filter"
-                onClick={() => setItemFilter("")}
-                className="absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
-              >
-                <X className="size-3.5" />
-              </button>
+              <InputGroupAddon align="inline-end" className="pr-1">
+                <InputGroupButton
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label="Clear filter"
+                  onClick={() => setItemFilter("")}
+                >
+                  <X aria-hidden="true" />
+                </InputGroupButton>
+              </InputGroupAddon>
             )}
-          </div>
-        </div>
+          </InputGroup>
+        </header>
 
         {/* Nested Sub-Folders Section */}
         {filteredChildFolders.length > 0 && (
-          <section className="flex flex-col gap-4">
-            <h2 className="text-lg font-semibold tracking-tight text-foreground">
+          <section className="flex flex-col gap-2.5">
+            <h2 className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
               Folders
             </h2>
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {filteredChildFolders.map((child) => (
                 <Link
                   key={child.id}
                   href={`/question-bank/${child.id}`}
-                  className="group flex min-w-0 flex-col justify-between gap-5 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:to-primary/[0.1] hover:shadow-lg"
+                  className="group flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-3.5 shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-4"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary transition-[background-color,border-color,color,box-shadow] duration-150 ease-out group-hover:bg-primary group-hover:text-primary-foreground">
-                      <FolderOpen className="size-5.5" strokeWidth={1.85} />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                      <FolderOpen
+                        className="size-4.5"
+                        strokeWidth={2.2}
+                        aria-hidden="true"
+                      />
                     </span>
-                    <span className="rounded-full bg-secondary/80 px-3 py-1 font-mono text-xs font-semibold text-muted-foreground">
+                    <Badge
+                      variant="outline"
+                      className="rounded-sm border-border bg-muted/45 px-2 py-0.5 font-mono text-xs font-extrabold text-muted-foreground"
+                    >
                       {child.shortCode}
-                    </span>
+                    </Badge>
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <h3 className="text-xl leading-snug font-semibold tracking-tight text-foreground">
+                    <h3 className="font-display text-base leading-snug font-extrabold tracking-tight text-foreground">
                       {child.name}
                     </h3>
-                    <div className="flex items-center justify-between pt-1 text-sm text-muted-foreground">
+                    <div className="flex items-center justify-between text-xs font-bold text-muted-foreground tabular-nums">
                       <span>
                         {child.paperCount}{" "}
                         {child.paperCount === 1 ? "set" : "sets"}
                       </span>
                       <ArrowRight
-                        className="size-4.5 text-muted-foreground/70 transition-colors duration-150 ease-out group-hover:text-primary"
-                        strokeWidth={1.9}
+                        className="size-4 text-muted-foreground transition-colors duration-150 group-hover:text-accent-text"
+                        strokeWidth={2.2}
+                        aria-hidden="true"
                       />
                     </div>
                   </div>
@@ -556,78 +692,114 @@ export function QuestionBankClient({
 
         {/* Practice Exam / Test Sets Grid */}
         {filteredPapers.length > 0 && (
-          <section className="flex flex-col gap-4">
-            <h2 className="text-lg font-semibold tracking-tight text-foreground">
+          <section className="flex flex-col gap-2.5">
+            <h2 className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
               Test Sets
             </h2>
 
-            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 2xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 2xl:grid-cols-3">
               {filteredPapers.map((paper) => {
                 const isLaunching = launchingPaperId === paper.id
                 return (
                   <div
                     key={paper.id}
-                    className="group flex min-w-0 flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:to-primary/[0.1] hover:shadow-lg"
+                    className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-3.5 shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 sm:p-4"
                   >
-                    <div className="flex flex-col gap-3.5">
+                    <div className="flex flex-col gap-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/12 text-primary transition-colors duration-150 ease-out">
-                          <FileText className="size-5" strokeWidth={1.85} />
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                          <FileText
+                            className="size-4.5"
+                            strokeWidth={2.2}
+                            aria-hidden="true"
+                          />
                         </span>
-                        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground tabular-nums">
-                          <Clock className="size-4" />
+                        <span className="inline-flex items-center gap-1 text-xs font-extrabold text-muted-foreground tabular-nums">
+                          <Clock className="size-3.5" aria-hidden="true" />
                           {paper.durationMin} min
                         </span>
                       </div>
 
-                      <div>
-                        <h3 className="text-xl leading-snug font-semibold tracking-tight text-foreground">
+                      <div className="flex flex-col gap-0.5">
+                        <h3 className="font-display text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
                           {paper.title}
                         </h3>
                         {paper.subtitle && (
-                          <p className="mt-1 line-clamp-1 text-[15px] text-muted-foreground">
+                          <p className="line-clamp-1 text-xs font-semibold text-muted-foreground">
                             {paper.subtitle}
                           </p>
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-muted-foreground tabular-nums">
-                        <span className="rounded-full bg-secondary/75 px-3 py-1">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
+                        <Badge
+                          variant="outline"
+                          className="rounded-sm border-border bg-muted/45 px-2 py-0.5 text-xs font-extrabold text-foreground"
+                        >
                           {paper.questionCount} Questions
-                        </span>
+                        </Badge>
+                        {paper.year && (
+                          <Badge
+                            variant="outline"
+                            className="rounded-sm border-border bg-background px-2 py-0.5 text-xs font-bold text-muted-foreground"
+                          >
+                            {paper.year}
+                          </Badge>
+                        )}
+                        {paper.unitCode && (
+                          <Badge className="rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text">
+                            {paper.unitCode}
+                          </Badge>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="mt-auto flex items-center gap-2 pt-0.5">
                       {paper.examId ? (
                         <Button
                           asChild
-                          className="h-11 flex-1 rounded-full text-[15px] font-medium shadow-xs"
+                          size="sm"
+                          className="h-9 flex-1 rounded-md text-xs font-extrabold sm:text-sm"
                         >
                           <Link href={`/exams/${paper.examId}`}>
-                            <Play className="size-3.5 fill-current" />
+                            <Play
+                              data-icon="inline-start"
+                              aria-hidden="true"
+                            />
                             Start Exam
                           </Link>
                         </Button>
                       ) : (
                         <Button
                           type="button"
-                          className="h-11 flex-1 rounded-full text-[15px] font-medium shadow-xs"
+                          size="sm"
+                          className="h-9 flex-1 rounded-md text-xs font-extrabold sm:text-sm"
                           disabled={isLaunching}
                           onClick={() => void handleStartPaperExam(paper)}
                         >
-                          <Play className="size-3.5 fill-current" />
+                          {isLaunching ? (
+                            <Spinner data-icon="inline-start" />
+                          ) : (
+                            <Play
+                              data-icon="inline-start"
+                              aria-hidden="true"
+                            />
+                          )}
                           {isLaunching ? "Preparing..." : "Start Exam"}
                         </Button>
                       )}
                       <Button
                         type="button"
-                        variant="secondary"
-                        className="h-11 rounded-full px-5 text-[15px] font-medium"
+                        variant="outline"
+                        size="sm"
+                        className="h-9 rounded-md px-3.5 text-xs font-bold sm:text-sm"
                         title="Read questions in study mode"
                         onClick={() => void openPaperStudy(paper)}
                       >
-                        <BookOpen className="size-4" />
+                        <BookOpen
+                          data-icon="inline-start"
+                          aria-hidden="true"
+                        />
                         Study
                       </Button>
                     </div>
@@ -640,7 +812,7 @@ export function QuestionBankClient({
 
         {filteredChildFolders.length === 0 && filteredPapers.length === 0 && (
           <EmptyState
-            icon={<FileText className="size-6" />}
+            icon={<FileText aria-hidden="true" />}
             title="No matching items found"
             description="Try another keyword or return to the parent folder."
             action={
@@ -648,13 +820,19 @@ export function QuestionBankClient({
                 <Button
                   type="button"
                   variant="outline"
-                  className="rounded-full"
+                  size="sm"
+                  className="rounded-md font-bold"
                   onClick={() => setItemFilter("")}
                 >
                   Clear Filter
                 </Button>
               ) : (
-                <Button asChild variant="outline" className="rounded-full">
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="rounded-md font-bold"
+                >
                   <Link href={backHref}>Back</Link>
                 </Button>
               )
@@ -667,48 +845,68 @@ export function QuestionBankClient({
 
   /* Root Vault Grid (/question-bank) */
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            Question Bank
-          </h1>
-          <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-card px-2.5 text-xs font-semibold text-muted-foreground shadow-xs tabular-nums">
-            {pagination?.total ?? filteredRootFolders.length}
+    <div className="flex min-w-0 flex-col gap-3.5">
+      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text shadow-2xs sm:size-11">
+            <Database
+              className="size-5"
+              strokeWidth={2.2}
+              aria-hidden="true"
+            />
           </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
+                Question Bank
+              </h1>
+              <Badge className="rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text tabular-nums">
+                {pagination?.total ?? filteredRootFolders.length}
+              </Badge>
+            </div>
+            <p className="mt-0.5 truncate text-xs font-bold text-muted-foreground sm:text-sm">
+              Structured past-year exam sets, study mode solutions, and instant
+              mock launch.
+            </p>
+          </div>
         </div>
 
-        <div className="relative w-full sm:w-80">
-          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+        <InputGroup className="h-10 w-full rounded-md border-border bg-surface-elevated shadow-2xs sm:w-80">
+          <InputGroupAddon align="inline-start" className="pl-3">
+            <Search className="text-muted-foreground" aria-hidden="true" />
+          </InputGroupAddon>
+          <InputGroupInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search question banks..."
             aria-label="Search question banks"
-            className="h-11 rounded-full border-0 bg-card pr-10 pl-11 shadow-sm transition-shadow focus-visible:shadow-md"
+            className="h-full text-sm font-semibold"
           />
           {search && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setSearch("")}
-              className="absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
-            >
-              <X className="size-3.5" />
-            </button>
+            <InputGroupAddon align="inline-end" className="pr-1">
+              <InputGroupButton
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                aria-label="Clear search"
+                onClick={() => setSearch("")}
+              >
+                <X aria-hidden="true" />
+              </InputGroupButton>
+            </InputGroupAddon>
           )}
-        </div>
-      </div>
+        </InputGroup>
+      </header>
 
       {loadError && (
         <Alert variant="destructive" role="alert">
-          <AlertDescription>{loadError}</AlertDescription>
+          <AlertDescription className="font-bold">{loadError}</AlertDescription>
         </Alert>
       )}
 
       {categories.length > 0 && (
         <div
-          className="flex flex-wrap items-center gap-2"
+          className="flex flex-wrap items-center gap-1.5"
           role="group"
           aria-label="Filter question banks by category"
         >
@@ -717,10 +915,10 @@ export function QuestionBankClient({
             aria-pressed={selectedCategory === "ALL"}
             onClick={() => setSelectedCategory("ALL")}
             className={cn(
-              "h-10 rounded-full px-5 text-sm font-medium shadow-xs transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-sm",
+              "inline-flex h-9 items-center rounded-md border px-3 text-xs font-extrabold transition-[background-color,border-color,color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm",
               selectedCategory === "ALL"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "bg-card text-foreground"
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
             )}
           >
             All
@@ -728,10 +926,6 @@ export function QuestionBankClient({
           {categories.map((cat) => {
             const isSelected =
               selectedCategory === cat.id || selectedCategory === cat.code
-            const swatch = normalizeHexColor(
-              cat.brandColor,
-              DEFAULT_BRAND_COLOR
-            )
             return (
               <button
                 key={cat.id}
@@ -739,21 +933,20 @@ export function QuestionBankClient({
                 aria-pressed={isSelected}
                 onClick={() => setSelectedCategory(cat.code)}
                 className={cn(
-                  "inline-flex h-10 items-center gap-2 rounded-full pr-4.5 pl-2.5 text-sm font-medium shadow-xs transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:shadow-sm",
+                  "inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-extrabold transition-[background-color,border-color,color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm",
                   isSelected
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "bg-card text-foreground"
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
                 )}
               >
                 <span
                   aria-hidden="true"
-                  className="flex size-5.5 shrink-0 items-center justify-center rounded-full"
-                  style={{
-                    backgroundColor: isSelected
-                      ? "rgba(255,255,255,0.22)"
-                      : `${swatch}18`,
-                    color: isSelected ? "#ffffff" : swatch,
-                  }}
+                  className={cn(
+                    "flex size-5 shrink-0 items-center justify-center rounded-sm",
+                    isSelected
+                      ? "bg-primary-foreground/15 text-primary-foreground"
+                      : "bg-accent text-accent-text"
+                  )}
                 >
                   <CategoryBrandIcon
                     iconKey={cat.brandIcon}
@@ -769,14 +962,15 @@ export function QuestionBankClient({
 
       {filteredRootFolders.length === 0 ? (
         <EmptyState
-          icon={<Database className="size-6" />}
+          icon={<Database aria-hidden="true" />}
           title="No question banks found"
           description="Try another keyword or category."
           action={
             <Button
               type="button"
               variant="outline"
-              className="rounded-full"
+              size="sm"
+              className="rounded-md font-bold"
               onClick={() => {
                 setSearch("")
                 setSelectedCategory("ALL")
@@ -789,7 +983,7 @@ export function QuestionBankClient({
       ) : (
         <div
           className={cn(
-            "grid grid-cols-1 gap-5 transition-opacity sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4",
+            "grid grid-cols-1 gap-3 transition-opacity sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4",
             fetching && "opacity-60"
           )}
         >
@@ -797,56 +991,47 @@ export function QuestionBankClient({
             const folderCat = categories.find(
               (c) => c.id === folder.categoryId || c.code === folder.category
             )
-            const swatch = normalizeHexColor(
-              folderCat?.brandColor,
-              DEFAULT_BRAND_COLOR
-            )
             return (
               <Link
                 key={folder.id}
                 href={`/question-bank/${folder.id}`}
-                className="group flex min-w-0 flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-card via-card to-primary/[0.045] p-6 text-left shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:to-primary/[0.1] hover:shadow-lg"
+                className="group flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-3.5 text-left shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-4"
               >
-                <div className="flex flex-col gap-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <span
-                      className="flex size-11 shrink-0 items-center justify-center rounded-2xl transition-colors duration-150 ease-out"
-                      style={{
-                        backgroundColor: `${swatch}18`,
-                        color: swatch,
-                      }}
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                      <Folder
+                        className="size-4.5"
+                        strokeWidth={2.2}
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className="rounded-sm border-border bg-muted/45 px-2 py-0.5 font-mono text-xs font-extrabold text-muted-foreground"
                     >
-                      <Folder className="size-5.5" strokeWidth={1.85} />
-                    </span>
-                    <span className="rounded-full bg-secondary/80 px-3 py-1 font-mono text-xs font-semibold text-muted-foreground">
                       {folder.shortCode}
-                    </span>
+                    </Badge>
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <h2 className="text-xl leading-snug font-semibold tracking-tight text-foreground">
+                    <h2 className="font-display text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
                       {folder.name}
                     </h2>
                     {folder.categoryName && (
-                      <span
-                        className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                        style={{
-                          backgroundColor: `${swatch}14`,
-                          color: swatch,
-                        }}
-                      >
+                      <Badge className="w-fit gap-1.5 rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text">
                         <CategoryBrandIcon
                           iconKey={folderCat?.brandIcon}
                           className="size-3"
                         />
                         {folder.categoryName}
-                      </span>
+                      </Badge>
                     )}
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-sm font-medium text-muted-foreground">
-                  <span className="tabular-nums">
+                <div className="flex items-center justify-between text-xs font-bold text-muted-foreground tabular-nums">
+                  <span>
                     {(folder.childFolderCount ?? 0) > 0
                       ? `${folder.childFolderCount} folders · `
                       : ""}
@@ -854,8 +1039,8 @@ export function QuestionBankClient({
                     {folder.paperCount === 1 ? "set" : "sets"}
                   </span>
                   <ArrowRight
-                    className="size-4.5 text-muted-foreground/70 transition-colors duration-150 ease-out group-hover:text-primary"
-                    strokeWidth={1.9}
+                    className="size-4 text-muted-foreground transition-colors duration-150 group-hover:text-accent-text"
+                    strokeWidth={2.2}
                     aria-hidden="true"
                   />
                 </div>
