@@ -195,19 +195,15 @@ export function StudyMaterialsClient() {
         aria-busy="true"
       >
         <span className="sr-only">Loading study materials…</span>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <Skeleton className="rounded-lg size-12 sm:size-13" />
-            <div className="flex flex-col gap-1.5">
-              <Skeleton className="rounded-sm h-7 w-48" />
-              <Skeleton className="rounded-sm h-4 w-72" />
-            </div>
-          </div>
-          <Skeleton className="rounded-md h-11 w-80" />
+        <div className="flex justify-end">
+          <Skeleton className="h-11 w-full rounded-md sm:w-80 lg:w-96" />
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="rounded-lg bg-surface-elevated shadow-xs h-36 w-full" />
+            <Skeleton
+              key={i}
+              className="h-48 w-full rounded-lg bg-surface-elevated shadow-2xs"
+            />
           ))}
         </div>
       </div>
@@ -294,10 +290,10 @@ export function StudyMaterialsClient() {
                 <div className="flex flex-col gap-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="rounded-md flex size-10 shrink-0 items-center justify-center bg-accent text-sm font-extrabold text-accent-text tabular-nums">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-sm font-extrabold text-accent-text tabular-nums">
                         {String(topic.order || idx + 1).padStart(2, "0")}
                       </span>
-                      <h2 className="leading-relaxed wrap-anywhere text-pretty text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
+                      <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight wrap-anywhere text-pretty text-foreground sm:text-2xl">
                         {topic.name}
                       </h2>
                     </div>
@@ -572,31 +568,10 @@ export function StudyMaterialsClient() {
         </Alert>
       )}
 
-      {/* Page Header + Search */}
-      <header className="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-center">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <span className="rounded-lg flex size-12 shrink-0 items-center justify-center bg-accent text-accent-text sm:size-13">
-            <BookOpen className="size-6" strokeWidth={2.1} aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5">
-              <h1 className="truncate font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-3xl">
-                Study Materials
-              </h1>
-              <Badge
-                variant="accent"
-                className="font-extrabold text-accent-text tabular-nums"
-              >
-                {data.pagination?.total ?? subjects.length}
-              </Badge>
-            </div>
-            <p className="mt-0.5 truncate text-sm font-semibold text-muted-foreground sm:text-base">
-              Browse subjects, watch videos and practice MCQs.
-            </p>
-          </div>
-        </div>
-
-        <InputGroup className="rounded-md h-11 w-full border-border bg-surface-elevated sm:w-80 lg:w-96">
+      {/* Clean Top Search Bar (page title lives in workspace header) */}
+      <div className="flex items-center justify-end">
+        <h1 className="sr-only">Study Materials</h1>
+        <InputGroup className="h-11 w-full rounded-md border-border bg-surface-elevated shadow-2xs sm:w-80 lg:w-96">
           <InputGroupAddon align="inline-start" className="pl-3.5">
             <Search className="text-muted-foreground" aria-hidden="true" />
           </InputGroupAddon>
@@ -605,7 +580,7 @@ export function StudyMaterialsClient() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search subjects or chapters..."
             aria-label="Search study materials"
-            className="h-full text-sm font-medium"
+            className="h-full text-sm font-semibold sm:text-base"
           />
           {search && (
             <InputGroupAddon align="inline-end" className="pr-1">
@@ -621,11 +596,11 @@ export function StudyMaterialsClient() {
             </InputGroupAddon>
           )}
         </InputGroup>
-      </header>
+      </div>
 
       {/* 4-Column Subject Grid */}
       {subjects.length === 0 ? (
-        <div className="rounded-lg bg-surface-elevated shadow-xs border border-dashed border-border py-10">
+        <div className="rounded-lg border border-dashed border-border bg-surface-elevated py-10 shadow-2xs">
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -664,40 +639,41 @@ export function StudyMaterialsClient() {
                 key={subject.id}
                 type="button"
                 onClick={() => setSelectedSubjectId(subject.id)}
-                className="rounded-lg bg-surface-elevated shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 hover:shadow-sm group flex min-w-0 flex-col justify-between gap-4 border border-border p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+                className="group flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/35 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
               >
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex min-w-0 items-start gap-3">
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-start justify-between gap-3">
                     <span
                       className={cn(
-                        "rounded-md flex size-11 shrink-0 items-center justify-center",
+                        "flex size-12 shrink-0 items-center justify-center rounded-md",
                         iconToneClass
                       )}
                     >
                       <Icon
-                        className="size-5.5"
+                        className="size-6"
                         strokeWidth={2}
                         aria-hidden="true"
                       />
                     </span>
-                    <h2 className="leading-relaxed wrap-anywhere text-pretty line-clamp-2 min-w-0 flex-1 text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
-                      {subject.name}
-                    </h2>
+
+                    {subject.videoCount > 0 && (
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 gap-1.5 rounded-sm border-border bg-muted/40 px-2.5 py-1 text-xs font-extrabold text-foreground tabular-nums"
+                      >
+                        <Play className="size-3" aria-hidden="true" />
+                        Video {subject.videoCount}
+                      </Badge>
+                    )}
                   </div>
 
-                  {subject.videoCount > 0 && (
-                    <Badge
-                      variant="outline"
-                      className="shrink-0 gap-1 px-2 py-0.5 text-xs font-bold text-foreground tabular-nums"
-                    >
-                      <Play className="size-3" aria-hidden="true" />
-                      Video {subject.videoCount}
-                    </Badge>
-                  )}
+                  <h2 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight wrap-anywhere text-pretty text-foreground sm:text-2xl">
+                    {subject.name}
+                  </h2>
                 </div>
 
-                <div className="flex flex-col gap-2.5">
-                  <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
+                <div className="flex flex-col gap-3">
+                  <p className="inline-flex items-center gap-2 text-sm font-bold text-muted-foreground sm:text-base">
                     <Layers className="size-4 shrink-0" aria-hidden="true" />
                     <span>
                       {subject.topics.length}{" "}
@@ -713,7 +689,7 @@ export function StudyMaterialsClient() {
                     />
                     <span
                       className={cn(
-                        "shrink-0 text-sm font-extrabold tabular-nums",
+                        "shrink-0 text-base font-extrabold tabular-nums",
                         subject.avgMastery > 0
                           ? "text-accent-text"
                           : "text-muted-foreground"
@@ -722,7 +698,7 @@ export function StudyMaterialsClient() {
                       {subject.avgMastery}%
                     </span>
                     <ChevronRight
-                      className="size-4 shrink-0 text-muted-foreground transition-colors duration-150 group-hover:text-foreground"
+                      className="size-4.5 shrink-0 text-muted-foreground transition-colors duration-150 group-hover:text-foreground"
                       aria-hidden="true"
                     />
                   </div>

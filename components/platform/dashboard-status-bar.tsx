@@ -214,7 +214,7 @@ export function DashboardStatusBar({
             size="sm"
             aria-label={`Study streak: ${streakDays} days`}
             className={cn(
-              "h-9 rounded-md px-3 text-xs font-bold tabular-nums shadow-2xs sm:text-sm",
+              "h-10 rounded-md px-3.5 text-sm font-extrabold tabular-nums shadow-2xs",
               streakDays > 0
                 ? "border-warning/35 bg-warning-subtle/80 text-warning hover:border-warning/55 hover:bg-warning-subtle hover:text-warning"
                 : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
@@ -415,7 +415,7 @@ export function DashboardStatusBar({
             size="sm"
             aria-label={`Live exams: ${displayedLiveCount} active`}
             className={cn(
-              "h-9 rounded-md px-3 text-xs font-bold tabular-nums shadow-2xs sm:text-sm",
+              "h-10 rounded-md px-3.5 text-sm font-extrabold tabular-nums shadow-2xs",
               displayedLiveCount > 0
                 ? "border-destructive/35 bg-destructive-subtle/80 text-destructive-text hover:border-destructive/55 hover:bg-destructive-subtle hover:text-destructive-text"
                 : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
@@ -619,7 +619,7 @@ export function DashboardStatusBar({
             size="sm"
             aria-label="Adjust daily question goal"
             className={cn(
-              "h-9 gap-2 rounded-md border-border bg-surface-elevated px-3 text-xs font-bold text-foreground shadow-2xs hover:border-primary/45 hover:bg-muted/40 sm:text-sm",
+              "h-10 gap-2 rounded-md border-border bg-surface-elevated px-3.5 text-sm font-extrabold text-foreground shadow-2xs hover:border-primary/45 hover:bg-muted/40",
               goalReached &&
                 "border-success/40 bg-success-subtle/75 text-success hover:border-success/60 hover:bg-success-subtle hover:text-success"
             )}
