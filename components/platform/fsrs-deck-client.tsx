@@ -664,7 +664,7 @@ export function FsrsDeckClient({
   return (
     <div
       className={cn(
-        "workspace-page flex w-full min-w-0 flex-col gap-5",
+        " flex w-full min-w-0 flex-col gap-5",
         view === "review" && "mx-auto max-w-3xl"
       )}
     >
@@ -678,7 +678,7 @@ export function FsrsDeckClient({
               </h1>
 
               {activeCategory && (
-                <Badge className="category-badge-soft gap-1.5 text-xs font-extrabold">
+                <Badge className="border border-category-badge-bg/25 bg-category-badge-subtle text-category-badge-subtle-fg gap-1.5 text-xs font-extrabold">
                   <CategoryBrandIcon
                     iconKey={activeCategory.brandIcon}
                     className="size-3.5"
@@ -712,7 +712,7 @@ export function FsrsDeckClient({
                       import MCQs from any category, chapter, or Favorites.
                       Cards return right before you forget them.
                     </p>
-                    <div className="dashboard-tile flex flex-col gap-1.5 border border-border bg-muted/40 p-3 text-xs">
+                    <div className="rounded-md flex flex-col gap-1.5 border border-border bg-muted/40 p-3 text-xs">
                       <div className="flex justify-between">
                         <span className="font-bold text-accent-text">New</span>
                         <span className="text-muted-foreground">
@@ -779,10 +779,10 @@ export function FsrsDeckClient({
             value={view}
             onValueChange={(next) => setView(next as "decks" | "review")}
           >
-            <TabsList className="dashboard-tile bg-muted/60 p-1">
+            <TabsList className="rounded-md bg-muted/60 p-1">
               <TabsTrigger
                 value="decks"
-                className="dashboard-tag gap-1.5 px-3.5 text-sm font-bold"
+                className="rounded-sm gap-1.5 px-3.5 text-sm font-bold"
               >
                 <Layers className="size-4" aria-hidden="true" />
                 My Decks
@@ -797,7 +797,7 @@ export function FsrsDeckClient({
               </TabsTrigger>
               <TabsTrigger
                 value="review"
-                className="dashboard-tag gap-1.5 px-3.5 text-sm font-bold"
+                className="rounded-sm gap-1.5 px-3.5 text-sm font-bold"
               >
                 <Play className="size-4" aria-hidden="true" />
                 Quick Review
@@ -825,7 +825,7 @@ export function FsrsDeckClient({
         <div className="flex flex-col gap-5">
           {/* Calm 3-Step Micro-Guide (dismissible) */}
           {hasHydrated && !hideReviewGuide && (
-            <div className="dashboard-surface flex flex-col justify-between gap-3 border border-border bg-muted/35 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
+            <div className="rounded-lg bg-surface-elevated shadow-xs flex flex-col justify-between gap-3 border border-border bg-muted/35 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
               <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
                 {[
                   {
@@ -845,7 +845,7 @@ export function FsrsDeckClient({
                   },
                 ].map((item) => (
                   <div key={item.step} className="flex items-start gap-2.5">
-                    <span className="dashboard-tag flex size-6 shrink-0 items-center justify-center bg-accent text-xs font-extrabold text-accent-text tabular-nums">
+                    <span className="rounded-sm flex size-6 shrink-0 items-center justify-center bg-accent text-xs font-extrabold text-accent-text tabular-nums">
                       {item.step}
                     </span>
                     <div className="min-w-0">
@@ -873,9 +873,9 @@ export function FsrsDeckClient({
           )}
 
           {/* Hero Daily Action Banner */}
-          <section className="dashboard-surface flex flex-col justify-between gap-4 border border-border px-5 py-4 sm:flex-row sm:items-center sm:px-6 sm:py-5">
+          <section className="rounded-lg bg-surface-elevated shadow-xs flex flex-col justify-between gap-4 border border-border px-5 py-4 sm:flex-row sm:items-center sm:px-6 sm:py-5">
             <div className="flex min-w-0 items-center gap-4">
-              <span className="dashboard-tile flex size-11 shrink-0 items-center justify-center bg-accent text-accent-text">
+              <span className="rounded-md flex size-11 shrink-0 items-center justify-center bg-accent text-accent-text">
                 <Layers className="size-5.5" strokeWidth={2} aria-hidden="true" />
               </span>
               <Separator
@@ -966,12 +966,12 @@ export function FsrsDeckClient({
                     setMode(tile.mode)
                     setView("review")
                   }}
-                  className="dashboard-surface-interactive flex min-w-0 items-center justify-between gap-3 border border-border px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5 sm:py-4"
+                  className="rounded-lg bg-surface-elevated shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 hover:shadow-sm flex min-w-0 items-center justify-between gap-3 border border-border px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5 sm:py-4"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <span
                       className={cn(
-                        "dashboard-tile flex size-10 shrink-0 items-center justify-center",
+                        "rounded-md flex size-10 shrink-0 items-center justify-center",
                         tile.iconClass
                       )}
                     >
@@ -1040,11 +1040,11 @@ export function FsrsDeckClient({
             {decksQuery.isPending && !decksQuery.data ? (
               <div className="flex flex-col gap-3">
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <Skeleton key={i} className="dashboard-surface h-20 w-full" />
+                  <Skeleton key={i} className="rounded-lg bg-surface-elevated shadow-xs h-20 w-full" />
                 ))}
               </div>
             ) : decks.length === 0 ? (
-              <div className="dashboard-surface border border-dashed border-border py-10">
+              <div className="rounded-lg bg-surface-elevated shadow-xs border border-dashed border-border py-10">
                 <Empty>
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
@@ -1117,11 +1117,11 @@ export function FsrsDeckClient({
                           openDeck(deck.id, false, false)
                         }
                       }}
-                      className="dashboard-surface-interactive flex flex-col gap-4 border border-border px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5 lg:flex-row lg:items-center lg:gap-6"
+                      className="rounded-lg bg-surface-elevated shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 hover:shadow-sm flex flex-col gap-4 border border-border px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-5 lg:flex-row lg:items-center lg:gap-6"
                     >
                       {/* Left: Icon + Name */}
                       <div className="flex min-w-0 items-center gap-3.5 lg:w-64 lg:shrink-0">
-                        <span className="dashboard-tile flex size-11 shrink-0 items-center justify-center bg-accent text-accent-text">
+                        <span className="rounded-md flex size-11 shrink-0 items-center justify-center bg-accent text-accent-text">
                           <CategoryBrandIcon
                             iconKey={deck.iconKey}
                             className="size-5"
@@ -1301,7 +1301,7 @@ export function FsrsDeckClient({
             >
               <TabsList
                 aria-label="Review deck mode"
-                className="dashboard-tile flex h-auto flex-wrap bg-muted/60 p-1"
+                className="rounded-md flex h-auto flex-wrap bg-muted/60 p-1"
               >
                 {MODE_TABS.map((tab) => {
                   const active = mode === tab.value
@@ -1310,7 +1310,7 @@ export function FsrsDeckClient({
                     <TabsTrigger
                       key={tab.value}
                       value={tab.value}
-                      className="dashboard-tag gap-1.5 px-3 py-1.5 text-xs font-bold sm:text-sm"
+                      className="rounded-sm gap-1.5 px-3 py-1.5 text-xs font-bold sm:text-sm"
                     >
                       {tab.value === "FAVORITES" && (
                         <Star
@@ -1377,21 +1377,21 @@ export function FsrsDeckClient({
 
           {loadingReviews ? (
             <div
-              className="dashboard-surface flex flex-col gap-4 border border-border p-6"
+              className="rounded-lg bg-surface-elevated shadow-xs flex flex-col gap-4 border border-border p-6"
               aria-label="Loading review deck"
             >
-              <Skeleton className="dashboard-tile h-8 w-11/12" />
+              <Skeleton className="rounded-md h-8 w-11/12" />
               <div className="flex flex-col gap-2.5">
-                <Skeleton className="dashboard-tile h-14 w-full" />
-                <Skeleton className="dashboard-tile h-14 w-full" />
-                <Skeleton className="dashboard-tile h-14 w-full" />
-                <Skeleton className="dashboard-tile h-14 w-full" />
+                <Skeleton className="rounded-md h-14 w-full" />
+                <Skeleton className="rounded-md h-14 w-full" />
+                <Skeleton className="rounded-md h-14 w-full" />
+                <Skeleton className="rounded-md h-14 w-full" />
               </div>
-              <Skeleton className="dashboard-tile h-11 w-full" />
+              <Skeleton className="rounded-md h-11 w-full" />
             </div>
           ) : reviewsQuery.isError && !reviewsQuery.data ? (
-            <section className="dashboard-surface flex flex-col items-center gap-4 border border-border p-10 text-center">
-              <span className="dashboard-tile flex size-14 items-center justify-center bg-warning-subtle text-warning">
+            <section className="rounded-lg bg-surface-elevated shadow-xs flex flex-col items-center gap-4 border border-border p-10 text-center">
+              <span className="rounded-md flex size-14 items-center justify-center bg-warning-subtle text-warning">
                 <Lock className="size-6" aria-hidden="true" />
               </span>
               <h2 className="font-display text-xl font-extrabold">
@@ -1412,13 +1412,13 @@ export function FsrsDeckClient({
           ) : !current ? (
             <section
               className={cn(
-                "dashboard-surface flex flex-col items-center gap-5 border border-border p-8 text-center sm:p-10",
+                "rounded-lg bg-surface-elevated shadow-xs flex flex-col items-center gap-5 border border-border p-8 text-center sm:p-10",
                 switching && "opacity-60"
               )}
             >
               <span
                 className={cn(
-                  "dashboard-hero-icon flex size-14 items-center justify-center",
+                  "rounded-lg flex size-14 items-center justify-center",
                   mode === "FAVORITES"
                     ? "bg-warning-subtle text-warning"
                     : "bg-success-subtle text-success"
@@ -1445,7 +1445,7 @@ export function FsrsDeckClient({
 
               {session.reviewed > 0 && (
                 <div className="grid w-full max-w-md grid-cols-3 gap-3">
-                  <div className="dashboard-tile border border-border bg-muted/40 p-3">
+                  <div className="rounded-md border border-border bg-muted/40 p-3">
                     <p className="text-2xl font-extrabold tabular-nums">
                       {session.completed}
                     </p>
@@ -1453,13 +1453,13 @@ export function FsrsDeckClient({
                       Mastered
                     </p>
                   </div>
-                  <div className="dashboard-tile border border-success/25 bg-success-subtle p-3 text-success">
+                  <div className="rounded-md border border-success/25 bg-success-subtle p-3 text-success">
                     <p className="text-2xl font-extrabold tabular-nums">
                       {session.remembered}
                     </p>
                     <p className="text-xs font-bold">Recalled</p>
                   </div>
-                  <div className="dashboard-tile border border-destructive/25 bg-destructive-subtle p-3 text-destructive-text">
+                  <div className="rounded-md border border-destructive/25 bg-destructive-subtle p-3 text-destructive-text">
                     <p className="text-2xl font-extrabold tabular-nums">
                       {session.again}
                     </p>
@@ -1535,7 +1535,7 @@ export function FsrsDeckClient({
                 <article
                   key={`${current.question.id}-${session.reviewed}`}
                   className={cn(
-                    "dashboard-surface flex flex-col gap-5 border border-border p-5 sm:p-7",
+                    "rounded-lg bg-surface-elevated shadow-xs flex flex-col gap-5 border border-border p-5 sm:p-7",
                     switching && "opacity-60"
                   )}
                 >
@@ -1574,7 +1574,7 @@ export function FsrsDeckClient({
                     </div>
                   </div>
 
-                  <h2 className="study-copy text-xl leading-relaxed font-extrabold tracking-tight text-foreground sm:text-2xl">
+                  <h2 className="leading-relaxed wrap-anywhere text-pretty text-xl leading-relaxed font-extrabold tracking-tight text-foreground sm:text-2xl">
                     {current.question.statement}
                   </h2>
 
@@ -1596,7 +1596,7 @@ export function FsrsDeckClient({
                           aria-pressed={isSelected}
                           onClick={() => handleSelectOption(opt.optionKey)}
                           className={cn(
-                            "dashboard-tile group flex min-h-13 w-full items-center gap-3 border px-4 py-3 text-left text-sm transition-colors duration-150 ease-out sm:text-base",
+                            "rounded-md group flex min-h-13 w-full items-center gap-3 border px-4 py-3 text-left text-sm transition-colors duration-150 ease-out sm:text-base",
                             !session.revealed &&
                               "cursor-pointer border-border bg-surface-elevated font-semibold text-foreground hover:border-primary/45 hover:bg-muted/50",
                             showCorrect &&
@@ -1609,7 +1609,7 @@ export function FsrsDeckClient({
                         >
                           <span
                             className={cn(
-                              "dashboard-tag flex size-8 shrink-0 items-center justify-center text-sm font-extrabold transition-colors",
+                              "rounded-sm flex size-8 shrink-0 items-center justify-center text-sm font-extrabold transition-colors",
                               !session.revealed &&
                                 "bg-muted text-foreground group-hover:bg-primary group-hover:text-primary-foreground",
                               showCorrect && "bg-success text-success-subtle",
@@ -1620,7 +1620,7 @@ export function FsrsDeckClient({
                           >
                             {opt.optionKey}
                           </span>
-                          <span className="study-copy flex-1 leading-snug">
+                          <span className="leading-relaxed wrap-anywhere text-pretty flex-1 leading-snug">
                             {opt.label}
                           </span>
                           {showCorrect && (
@@ -1662,14 +1662,14 @@ export function FsrsDeckClient({
                     </div>
                   ) : (
                     <div className="flex flex-col gap-4">
-                      <div className="dashboard-tile flex flex-col gap-2 border border-border bg-muted/40 p-4 sm:p-5">
+                      <div className="rounded-md flex flex-col gap-2 border border-border bg-muted/40 p-4 sm:p-5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-sm font-extrabold text-foreground sm:text-base">
                             <CheckCircle2
                               className="size-4.5 shrink-0 text-success"
                               aria-hidden="true"
                             />
-                            <span className="study-copy">
+                            <span className="leading-relaxed wrap-anywhere text-pretty">
                               {correct?.optionKey} — {correct?.label}
                             </span>
                           </div>
@@ -1689,7 +1689,7 @@ export function FsrsDeckClient({
                         {hasExplanation && (
                           <SafeRichText
                             as="p"
-                            className="study-copy text-sm font-medium text-muted-foreground sm:text-base"
+                            className="leading-relaxed wrap-anywhere text-pretty text-sm font-medium text-muted-foreground sm:text-base"
                             content={current.question.explanation}
                           />
                         )}
@@ -1730,7 +1730,7 @@ export function FsrsDeckClient({
                                 aria-label={`[${btn.rating}] ${btn.label} (${interval})`}
                                 onClick={() => rateCard(btn.rating)}
                                 className={cn(
-                                  "dashboard-tile flex cursor-pointer flex-col items-center justify-center gap-1 px-3 py-3 text-sm font-extrabold transition-colors duration-150 ease-out disabled:opacity-60",
+                                  "rounded-md flex cursor-pointer flex-col items-center justify-center gap-1 px-3 py-3 text-sm font-extrabold transition-colors duration-150 ease-out disabled:opacity-60",
                                   btn.className,
                                   isSuggested &&
                                     "ring-2 ring-ring ring-offset-2 ring-offset-background"
@@ -1738,7 +1738,7 @@ export function FsrsDeckClient({
                               >
                                 <span className="inline-flex items-center gap-1.5">
                                   <span>{btn.label}</span>
-                                  <span className="dashboard-tag hidden size-5 items-center justify-center bg-current/12 text-xs font-bold tabular-nums sm:inline-flex">
+                                  <span className="rounded-sm hidden size-5 items-center justify-center bg-current/12 text-xs font-bold tabular-nums sm:inline-flex">
                                     {btn.rating}
                                   </span>
                                 </span>

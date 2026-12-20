@@ -389,7 +389,7 @@ export function ManualCardDialog({
               value={front}
               onChange={(e) => setFront(e.target.value)}
               placeholder="e.g. বাংলাদেশের সংবিধানের ৭ নং অনুচ্ছেদ কী নিয়ে?"
-              className="study-copy resize-none rounded-2xl border-0 bg-secondary/65 p-3.5 text-[15px]"
+              className="leading-relaxed wrap-anywhere text-pretty resize-none rounded-2xl border-0 bg-secondary/65 p-3.5 text-[15px]"
             />
           </div>
 
@@ -401,7 +401,7 @@ export function ManualCardDialog({
               value={back}
               onChange={(e) => setBack(e.target.value)}
               placeholder="e.g. সংবিধানের প্রাধান্য (Supremacy of the Constitution)"
-              className="study-copy resize-none rounded-2xl border-0 bg-secondary/65 p-3.5 text-[15px]"
+              className="leading-relaxed wrap-anywhere text-pretty resize-none rounded-2xl border-0 bg-secondary/65 p-3.5 text-[15px]"
             />
           </div>
 
@@ -413,7 +413,7 @@ export function ManualCardDialog({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Short mnemonic or extra note..."
-              className="study-copy resize-none rounded-2xl border-0 bg-secondary/65 p-3.5 text-sm"
+              className="leading-relaxed wrap-anywhere text-pretty resize-none rounded-2xl border-0 bg-secondary/65 p-3.5 text-sm"
             />
           </div>
 

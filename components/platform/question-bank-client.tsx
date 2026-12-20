@@ -404,7 +404,7 @@ export function QuestionBankClient({
                     </div>
                   </div>
 
-                  <p className="study-copy text-lg leading-relaxed font-medium text-foreground sm:text-[20px]">
+                  <p className="leading-relaxed wrap-anywhere text-pretty text-lg leading-relaxed font-medium text-foreground sm:text-[20px]">
                     {q.statement}
                   </p>
 
@@ -427,7 +427,7 @@ export function QuestionBankClient({
                         >
                           {opt.optionKey}
                         </span>
-                        <span className="study-copy leading-snug">
+                        <span className="leading-relaxed wrap-anywhere text-pretty leading-snug">
                           {opt.label}
                         </span>
                       </div>
@@ -435,7 +435,7 @@ export function QuestionBankClient({
                   </div>
 
                   {revealed && q.explanation && (
-                    <div className="study-copy rounded-2xl bg-secondary/50 p-4 text-[15px] text-foreground/85">
+                    <div className="leading-relaxed wrap-anywhere text-pretty rounded-2xl bg-secondary/50 p-4 text-[15px] text-foreground/85">
                       <span className="font-semibold text-foreground">
                         Explanation:{" "}
                       </span>

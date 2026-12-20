@@ -16,7 +16,7 @@ export function LandingMcqSection() {
             <CircleDot className="size-3.5 shrink-0" aria-hidden="true" />
             <span>পড়া থেকে প্রয়োগে</span>
           </div>
-          <h2 id="demo-title" className="mt-3 landing-section-title">
+          <h2 id="demo-title" className="mt-3 font-display text-3xl leading-tight font-extrabold tracking-tight text-balance text-foreground sm:text-4xl lg:text-5xl">
             শুধু পড়া নয়, বুঝে অনুশীলন।
           </h2>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed text-foreground/65 sm:text-lg">

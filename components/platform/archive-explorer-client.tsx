@@ -1060,7 +1060,7 @@ export function ArchiveExplorerClient({
                         key={q.questionId}
                         className="flex flex-col gap-2.5 rounded-xl border border-border/60 bg-card p-4"
                       >
-                        <div className="text-sm font-bold text-foreground study-copy">
+                        <div className="text-sm font-bold text-foreground leading-relaxed wrap-anywhere text-pretty">
                           <span className="mr-1.5 text-primary">
                             Q{q.position}.
                           </span>

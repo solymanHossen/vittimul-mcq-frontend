@@ -567,12 +567,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           streakDays={streakDays}
         />
 
-        <SidebarInset
-          className={cn(
-            "min-w-0 bg-background",
-            !isAdminPage && "workspace-design"
-          )}
-        >
+        <SidebarInset className="min-w-0 bg-background">
           <header className="sticky top-0 z-30 flex h-[76px] shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 transition-colors sm:px-6">
             <div className="flex min-w-0 items-center gap-2">
               <SidebarTrigger
@@ -627,7 +622,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     >
                       <span
                         aria-hidden="true"
-                        className="category-badge-solid flex size-6 shrink-0 items-center justify-center rounded-full"
+                        className="bg-category-badge-bg text-category-badge-fg flex size-6 shrink-0 items-center justify-center rounded-full"
                       >
                         {activeCategory ? (
                           <CategoryBrandIcon

@@ -319,7 +319,7 @@ export function FavoritesClient() {
                     </div>
                   </div>
 
-                  <h2 className="study-copy text-lg leading-relaxed font-medium text-foreground sm:text-[20px]">
+                  <h2 className="leading-relaxed wrap-anywhere text-pretty text-lg leading-relaxed font-medium text-foreground sm:text-[20px]">
                     {item.statement}
                   </h2>
 
@@ -346,7 +346,7 @@ export function FavoritesClient() {
                           >
                             {opt.optionKey}
                           </span>
-                          <span className="study-copy flex-1 leading-snug">
+                          <span className="leading-relaxed wrap-anywhere text-pretty flex-1 leading-snug">
                             {opt.label}
                           </span>
                           {isCorrectShown && (
@@ -361,7 +361,7 @@ export function FavoritesClient() {
                   </div>
 
                   {revealed && item.explanation.trim().length > 0 && (
-                    <div className="study-copy rounded-2xl bg-secondary/55 p-4 text-[15px] leading-relaxed text-muted-foreground sm:p-5">
+                    <div className="leading-relaxed wrap-anywhere text-pretty rounded-2xl bg-secondary/55 p-4 text-[15px] leading-relaxed text-muted-foreground sm:p-5">
                       <SafeRichText as="p" content={item.explanation} />
                     </div>
                   )}

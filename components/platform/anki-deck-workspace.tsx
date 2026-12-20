@@ -462,10 +462,10 @@ export function AnkiDeckWorkspace({
                       </span>
                     )}
                   </div>
-                  <p className="study-copy text-[15px] leading-relaxed font-medium text-foreground sm:text-base">
+                  <p className="leading-relaxed wrap-anywhere text-pretty text-[15px] leading-relaxed font-medium text-foreground sm:text-base">
                     {card.front}
                   </p>
-                  <p className="study-copy line-clamp-2 text-sm text-muted-foreground">
+                  <p className="leading-relaxed wrap-anywhere text-pretty line-clamp-2 text-sm text-muted-foreground">
                     {card.back}
                   </p>
                 </div>

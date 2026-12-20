@@ -237,7 +237,7 @@ export function AiTutorClient() {
                     onClick={() => void sendMessage(item.prompt)}
                     className="h-auto min-h-14 justify-start rounded-2xl px-5 py-4 text-left whitespace-normal"
                   >
-                    <span className="study-copy">{item.title}</span>
+                    <span className="leading-relaxed wrap-anywhere text-pretty">{item.title}</span>
                   </Button>
                 ))}
               </div>
@@ -264,7 +264,7 @@ export function AiTutorClient() {
                           {msg.relatedTopic}
                         </Badge>
                       )}
-                      <p className="study-copy break-words whitespace-pre-line">
+                      <p className="leading-relaxed wrap-anywhere text-pretty break-words whitespace-pre-line">
                         {msg.content}
                       </p>
                     </div>

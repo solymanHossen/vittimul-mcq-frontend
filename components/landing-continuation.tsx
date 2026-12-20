@@ -133,7 +133,7 @@ const RING_OFFSET = RING_CIRCUMFERENCE * (1 - RING_PROGRESS)
 
 export function LandingProgress() {
   return (
-    <div className="rounded-3xl landing-card p-5 sm:p-6">
+    <div className="rounded-3xl border border-border bg-surface-elevated shadow-sm p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-2xl leading-snug font-extrabold text-foreground sm:text-3xl">
           আপনার অগ্রগতি
@@ -241,7 +241,7 @@ export function LandingProgress() {
 
 export function LandingResources() {
   return (
-    <div className="rounded-3xl landing-card p-5 sm:p-6">
+    <div className="rounded-3xl border border-border bg-surface-elevated shadow-sm p-5 sm:p-6">
       <h2
         id="resources-title"
         className="text-2xl leading-snug font-extrabold text-foreground sm:text-3xl"
@@ -255,7 +255,7 @@ export function LandingResources() {
       <div className="mt-5 grid grid-cols-2 gap-3">
         {STUDY_RESOURCES.map(({ label, href, external, renderIcon }) => {
           const cardClasses =
-            "landing-card-interactive group flex min-h-22 flex-col items-start justify-center gap-2 rounded-2xl border border-foreground/10 bg-background px-5 py-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring hover:bg-background/85"
+            "transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md group flex min-h-22 flex-col items-start justify-center gap-2 rounded-2xl border border-foreground/10 bg-background px-5 py-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring hover:bg-background/85"
           const content = (
             <>
               <span className="flex w-full items-center justify-between gap-2">

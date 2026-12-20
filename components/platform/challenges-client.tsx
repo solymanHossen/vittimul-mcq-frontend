@@ -451,7 +451,7 @@ export function ChallengesClient({
 
                       <Progress value={progressPct} label="Battle progress" />
 
-                      <p className="text-lg study-copy font-medium text-foreground">
+                      <p className="text-lg leading-relaxed wrap-anywhere text-pretty font-medium text-foreground">
                         {q.statement}
                       </p>
 
@@ -490,7 +490,7 @@ export function ChallengesClient({
                         <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-border bg-secondary/40 p-4 sm:flex-row sm:items-center">
                           <SafeRichText
                             as="p"
-                            className="text-sm study-copy text-muted-foreground"
+                            className="text-sm leading-relaxed wrap-anywhere text-pretty text-muted-foreground"
                             content={q.explanation}
                           />
                           <Button

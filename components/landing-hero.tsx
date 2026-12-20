@@ -21,7 +21,7 @@ const LEARNING_STEPS = [
 export function LandingHero() {
   return (
     <section lang="bn" aria-labelledby="hero-title" className="bg-background">
-      <div className="landing-container py-8 sm:py-12 lg:py-14">
+      <div className="mx-auto w-full max-w-(--site-container-max) px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-14">
         <div className="grid items-center gap-9 sm:gap-12 lg:grid-cols-[0.94fr_1.06fr] lg:gap-10 xl:gap-14">
           <div className="min-w-0 lg:py-5">
             <h1
@@ -90,7 +90,7 @@ export function LandingHero() {
                   <Link
                     key={href}
                     href={href}
-                    className="group flex min-w-0 landing-card-interactive items-center gap-4 rounded-2xl landing-card p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-24 sm:gap-3 xl:min-h-28 xl:gap-4 xl:p-5"
+                    className="group flex min-w-0 transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md items-center gap-4 rounded-2xl border border-border bg-surface-elevated shadow-sm p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-24 sm:gap-3 xl:min-h-28 xl:gap-4 xl:p-5"
                   >
                     <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-background text-primary">
                       <Icon

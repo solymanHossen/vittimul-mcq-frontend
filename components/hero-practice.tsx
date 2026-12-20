@@ -64,7 +64,7 @@ export function HeroPractice() {
               </span>
               <span
                 lang="bn"
-                className="block text-[22px] study-copy font-medium sm:text-2xl"
+                className="block text-[22px] leading-relaxed wrap-anywhere text-pretty font-medium sm:text-2xl"
               >
                 একটি সংখ্যার ২০% যদি ৪০ হয়, তাহলে সংখ্যাটি কত?
               </span>

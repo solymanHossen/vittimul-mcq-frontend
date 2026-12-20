@@ -89,14 +89,14 @@ export default function HomePage() {
   return (
     <div
       lang="bn"
-      className="landing-page flex min-h-screen flex-col bg-background text-foreground"
+      className="flex min-h-screen flex-col bg-background text-foreground"
     >
       <Navbar locale="bn" />
       <main id="main-content" tabIndex={-1} className="flex-1">
         <LandingHero />
 
         <section aria-labelledby="start-title" className="bg-background pb-5">
-          <div className="landing-container">
+          <div className="mx-auto w-full max-w-(--site-container-max) px-4 sm:px-6 lg:px-8">
             <div className="rounded-3xl bg-landing-surface p-5 sm:p-7">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
                 <h2
@@ -150,9 +150,9 @@ export default function HomePage() {
         <section
           id="categories"
           aria-labelledby="subjects-title"
-          className="bg-background py-12 sm:py-16 lg:py-20"
+          className="scroll-mt-22 bg-background py-12 sm:py-16 lg:py-20"
         >
-          <div className="landing-container">
+          <div className="mx-auto w-full max-w-(--site-container-max) px-4 sm:px-6 lg:px-8">
             <LandingSubjectDirectory />
           </div>
         </section>
@@ -161,9 +161,9 @@ export default function HomePage() {
         <section
           id="features"
           aria-labelledby="bank-title"
-          className="bg-landing-surface py-12 sm:py-16 lg:py-20"
+          className="scroll-mt-22 bg-landing-surface py-12 sm:py-16 lg:py-20"
         >
-          <div className="landing-container">
+          <div className="mx-auto w-full max-w-(--site-container-max) px-4 sm:px-6 lg:px-8">
             <LandingQuestionBank />
           </div>
         </section>
@@ -172,9 +172,9 @@ export default function HomePage() {
         <section
           id="live-demo"
           aria-labelledby="demo-title"
-          className="bg-background py-12 sm:py-16 lg:py-20"
+          className="scroll-mt-22 bg-background py-12 sm:py-16 lg:py-20"
         >
-          <div className="landing-container">
+          <div className="mx-auto w-full max-w-(--site-container-max) px-4 sm:px-6 lg:px-8">
             <LandingMcqSection />
           </div>
         </section>
@@ -183,9 +183,9 @@ export default function HomePage() {
         <section
           id="upcoming-exams"
           aria-labelledby="exams-title"
-          className="bg-landing-surface py-12 sm:py-16 lg:py-20"
+          className="scroll-mt-22 bg-landing-surface py-12 sm:py-16 lg:py-20"
         >
-          <div className="landing-container grid items-start gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(20rem,0.8fr)] lg:gap-14">
+          <div className="mx-auto w-full max-w-(--site-container-max) px-4 sm:px-6 lg:px-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(20rem,0.8fr)] lg:gap-14">
             <div className="min-w-0">
               <div className="mb-8 flex flex-col justify-between gap-5 sm:mb-10 sm:flex-row sm:items-end">
                 <div>
@@ -196,7 +196,7 @@ export default function HomePage() {
                     />
                     <span>প্রকাশিত পরীক্ষার সূচি</span>
                   </div>
-                  <h2 id="exams-title" className="mt-3 landing-section-title">
+                  <h2 id="exams-title" className="mt-3 font-display text-3xl leading-tight font-extrabold tracking-tight text-balance text-foreground sm:text-4xl lg:text-5xl">
                     লাইভ পরীক্ষা
                   </h2>
                   <p className="mt-4 max-w-xl text-lg leading-relaxed text-foreground/65 sm:text-xl">
@@ -227,15 +227,15 @@ export default function HomePage() {
         <section
           id="how-it-works"
           aria-labelledby="faq-title"
-          className="bg-background py-12 sm:py-16 lg:py-20"
+          className="scroll-mt-22 bg-background py-12 sm:py-16 lg:py-20"
         >
-          <div className="landing-container">
+          <div className="mx-auto w-full max-w-(--site-container-max) px-4 sm:px-6 lg:px-8">
             <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
               <div className="flex min-w-0 flex-col gap-5">
                 <LandingResources />
                 <Link
                   href="/community"
-                  className="group flex landing-card-interactive items-center gap-3 rounded-2xl landing-card px-5 py-4 hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                  className="group flex transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md items-center gap-3 rounded-2xl border border-border bg-surface-elevated shadow-sm px-5 py-4 hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
                     <MessageSquare className="size-4.5" aria-hidden="true" />
@@ -264,7 +264,7 @@ export default function HomePage() {
                     />
                     <span>সাধারণ জিজ্ঞাসা</span>
                   </div>
-                  <h2 id="faq-title" className="mt-3 landing-section-title">
+                  <h2 id="faq-title" className="mt-3 font-display text-3xl leading-tight font-extrabold tracking-tight text-balance text-foreground sm:text-4xl lg:text-5xl">
                     শুরুটা সহজ হোক
                   </h2>
                   <p className="mt-4 text-lg leading-relaxed text-foreground/65 sm:text-xl">
@@ -282,7 +282,7 @@ export default function HomePage() {
           aria-labelledby="cta-title"
           className="bg-background py-14 sm:py-20"
         >
-          <div className="landing-container">
+          <div className="mx-auto w-full max-w-(--site-container-max) px-4 sm:px-6 lg:px-8">
             <div className="relative isolate flex flex-col items-center overflow-hidden rounded-3xl bg-landing-surface px-6 py-14 text-center sm:px-12 sm:py-20">
               <Image
                 src={ctaBackground}
@@ -302,7 +302,7 @@ export default function HomePage() {
               </span>
               <h2
                 id="cta-title"
-                className="mt-5 max-w-3xl landing-section-title"
+                className="mt-5 max-w-3xl font-display text-3xl leading-tight font-extrabold tracking-tight text-balance text-foreground sm:text-4xl lg:text-5xl"
               >
                 আপনার পরের অধ্যায় শুরু হোক আজই।
               </h2>

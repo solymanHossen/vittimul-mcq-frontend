@@ -255,27 +255,27 @@ export function QuickPracticeClient({
   if (loading) {
     return (
       <div
-        className="workspace-page flex min-w-0 flex-col gap-5"
+        className="flex min-w-0 flex-col gap-5"
         role="status"
         aria-label="Loading quick practice"
         aria-busy="true"
       >
         <span className="sr-only">Loading quick practice subjects…</span>
         <div className="flex items-center gap-3.5">
-          <Skeleton className="dashboard-hero-icon size-12 sm:size-13" />
+          <Skeleton className="rounded-lg size-12 sm:size-13" />
           <div className="flex flex-col gap-1.5">
-            <Skeleton className="dashboard-tag h-7 w-48" />
-            <Skeleton className="dashboard-tag h-4 w-72" />
+            <Skeleton className="rounded-sm h-7 w-48" />
+            <Skeleton className="rounded-sm h-4 w-72" />
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Skeleton className="dashboard-tile h-10 w-64" />
-          <Skeleton className="dashboard-tile h-10 w-80" />
-          <Skeleton className="dashboard-tile h-10 w-36" />
+          <Skeleton className="rounded-md h-10 w-64" />
+          <Skeleton className="rounded-md h-10 w-80" />
+          <Skeleton className="rounded-md h-10 w-36" />
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="dashboard-surface h-36 w-full" />
+            <Skeleton key={i} className="rounded-lg bg-surface-elevated shadow-xs h-36 w-full" />
           ))}
         </div>
       </div>
@@ -288,7 +288,7 @@ export function QuickPracticeClient({
   )
 
   return (
-    <div className="workspace-page flex min-w-0 flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-5">
       {curriculumQuery.isError && (
         <Alert variant="destructive">
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
@@ -336,7 +336,7 @@ export function QuickPracticeClient({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <InputGroup className="dashboard-tile h-10 w-full border-border bg-surface-elevated sm:w-64">
+              <InputGroup className="rounded-md h-10 w-full border-border bg-surface-elevated sm:w-64">
                 <InputGroupAddon align="inline-start" className="pl-3">
                   <Search className="text-muted-foreground" aria-hidden="true" />
                 </InputGroupAddon>
@@ -381,7 +381,7 @@ export function QuickPracticeClient({
           </div>
 
           {filteredChapters.length === 0 ? (
-            <div className="dashboard-surface border border-dashed border-border py-8">
+            <div className="rounded-lg bg-surface-elevated shadow-xs border border-dashed border-border py-8">
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -413,11 +413,11 @@ export function QuickPracticeClient({
                 return (
                   <div
                     key={topic.id}
-                    className="dashboard-surface flex flex-col justify-between gap-4 border border-border p-5"
+                    className="rounded-lg bg-surface-elevated shadow-xs flex flex-col justify-between gap-4 border border-border p-5"
                   >
                     <div className="flex flex-col gap-3">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="dashboard-tile flex size-9 shrink-0 items-center justify-center bg-accent text-sm font-extrabold text-accent-text tabular-nums">
+                        <span className="rounded-md flex size-9 shrink-0 items-center justify-center bg-accent text-sm font-extrabold text-accent-text tabular-nums">
                           {String(topic.order || idx + 1).padStart(2, "0")}
                         </span>
                         <Badge
@@ -428,11 +428,11 @@ export function QuickPracticeClient({
                         </Badge>
                       </div>
                       <div className="flex flex-col gap-1">
-                        <h2 className="study-copy text-lg leading-snug font-extrabold tracking-tight text-foreground">
+                        <h2 className="leading-relaxed wrap-anywhere text-pretty text-lg leading-snug font-extrabold tracking-tight text-foreground">
                           {topic.name}
                         </h2>
                         {topic.description && (
-                          <p className="study-copy line-clamp-2 text-sm font-medium text-muted-foreground">
+                          <p className="leading-relaxed wrap-anywhere text-pretty line-clamp-2 text-sm font-medium text-muted-foreground">
                             {topic.description}
                           </p>
                         )}
@@ -492,7 +492,7 @@ export function QuickPracticeClient({
         <>
           {/* Page Header */}
           <header className="flex min-w-0 items-center gap-3.5">
-            <span className="dashboard-hero-icon flex size-12 shrink-0 items-center justify-center bg-accent text-accent-text sm:size-13">
+            <span className="rounded-lg flex size-12 shrink-0 items-center justify-center bg-accent text-accent-text sm:size-13">
               <Zap className="size-6" strokeWidth={2.1} aria-hidden="true" />
             </span>
             <div className="min-w-0">
@@ -523,7 +523,7 @@ export function QuickPracticeClient({
                 })
               }}
               aria-label="Quick sprint question count"
-              className="dashboard-surface inline-flex w-fit items-center gap-1 border border-border p-1"
+              className="rounded-lg bg-surface-elevated shadow-xs inline-flex w-fit items-center gap-1 border border-border p-1"
             >
               {SPRINT_COUNTS.map((count) => {
                 const key = `preset_${count}`
@@ -533,7 +533,7 @@ export function QuickPracticeClient({
                     key={count}
                     value={String(count)}
                     disabled={quickLaunchingId !== null}
-                    className="dashboard-tile h-9 gap-1.5 px-3.5 text-sm font-extrabold text-foreground transition-colors hover:bg-muted data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                    className="rounded-md h-9 gap-1.5 px-3.5 text-sm font-extrabold text-foreground transition-colors hover:bg-muted data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
                   >
                     {isLaunching ? (
                       <Spinner />
@@ -547,7 +547,7 @@ export function QuickPracticeClient({
             </ToggleGroup>
 
             <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center lg:justify-end">
-              <InputGroup className="dashboard-tile h-11 w-full border-border bg-surface-elevated sm:max-w-md lg:w-96">
+              <InputGroup className="rounded-md h-11 w-full border-border bg-surface-elevated sm:max-w-md lg:w-96">
                 <InputGroupAddon align="inline-start" className="pl-3.5">
                   <Search className="text-muted-foreground" aria-hidden="true" />
                 </InputGroupAddon>
@@ -592,7 +592,7 @@ export function QuickPracticeClient({
 
           {/* 4-Column Subject Grid */}
           {subjects.length === 0 ? (
-            <div className="dashboard-surface border border-dashed border-border py-10">
+            <div className="rounded-lg bg-surface-elevated shadow-xs border border-dashed border-border py-10">
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -638,12 +638,12 @@ export function QuickPracticeClient({
                     key={subject.id}
                     type="button"
                     onClick={() => setSelectedSubjectId(subject.id)}
-                    className="dashboard-surface-interactive group flex min-w-0 flex-col justify-between gap-4 border border-border p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+                    className="rounded-lg bg-surface-elevated shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 hover:shadow-sm group flex min-w-0 flex-col justify-between gap-4 border border-border p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
                   >
                     <div className="flex items-start gap-3">
                       <span
                         className={cn(
-                          "dashboard-tile flex size-11 shrink-0 items-center justify-center",
+                          "rounded-md flex size-11 shrink-0 items-center justify-center",
                           iconToneClass
                         )}
                       >
@@ -653,7 +653,7 @@ export function QuickPracticeClient({
                           aria-hidden="true"
                         />
                       </span>
-                      <h2 className="study-copy line-clamp-2 min-w-0 flex-1 text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
+                      <h2 className="leading-relaxed wrap-anywhere text-pretty line-clamp-2 min-w-0 flex-1 text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
                         {subject.name}
                       </h2>
                     </div>
@@ -707,10 +707,10 @@ export function QuickPracticeClient({
           if (!open) setModalTarget(null)
         }}
       >
-        <DialogContent className="workspace-page max-h-svh overflow-y-auto border-border bg-surface-elevated p-6 sm:max-w-md">
+        <DialogContent className="max-h-svh overflow-y-auto border-border bg-surface-elevated p-6 sm:max-w-md">
           <DialogHeader className="pb-1">
             <div className="flex items-center gap-3">
-              <span className="dashboard-tile flex size-10 shrink-0 items-center justify-center bg-accent text-accent-text">
+              <span className="rounded-md flex size-10 shrink-0 items-center justify-center bg-accent text-accent-text">
                 <Target className="size-5" strokeWidth={2} aria-hidden="true" />
               </span>
               <div className="flex min-w-0 flex-col gap-0.5 text-left">
@@ -851,7 +851,7 @@ export function QuickPracticeClient({
                   <ToggleGroupItem
                     key={preset}
                     value={String(preset)}
-                    className="dashboard-tile h-10 min-w-0 border border-border bg-background text-sm font-bold text-foreground tabular-nums transition-colors hover:bg-muted data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                    className="rounded-md h-10 min-w-0 border border-border bg-background text-sm font-bold text-foreground tabular-nums transition-colors hover:bg-muted data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
                   >
                     {preset}
                   </ToggleGroupItem>
@@ -866,7 +866,7 @@ export function QuickPracticeClient({
                   max={100}
                   value={questionCount}
                   onChange={(e) => setQuestionCount(Number(e.target.value))}
-                  className="dashboard-tile h-10 border-border bg-background px-3.5 text-base font-bold tabular-nums"
+                  className="rounded-md h-10 border-border bg-background px-3.5 text-base font-bold tabular-nums"
                 />
                 <span className="shrink-0 text-xs font-semibold text-muted-foreground">
                   −0.50 negative

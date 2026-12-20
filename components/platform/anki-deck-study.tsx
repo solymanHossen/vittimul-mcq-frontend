@@ -476,7 +476,7 @@ export function AnkiDeckStudy({
             </div>
           </div>
 
-          <h2 className="study-copy text-xl leading-relaxed font-medium tracking-tight text-foreground sm:text-[24px]">
+          <h2 className="leading-relaxed wrap-anywhere text-pretty text-xl leading-relaxed font-medium tracking-tight text-foreground sm:text-[24px]">
             {current.front}
           </h2>
 
@@ -519,7 +519,7 @@ export function AnkiDeckStudy({
                     >
                       {opt.optionKey}
                     </span>
-                    <span className="study-copy flex-1">{opt.label}</span>
+                    <span className="leading-relaxed wrap-anywhere text-pretty flex-1">{opt.label}</span>
                     {showCorrect && <CheckCircle2 className="size-5 shrink-0" />}
                     {showWrong && <XCircle className="size-5 shrink-0" />}
                   </button>
@@ -574,7 +574,7 @@ export function AnkiDeckStudy({
                 <div className="flex flex-col gap-5 animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
                   <div className="flex flex-col gap-2.5 rounded-2xl bg-secondary/55 p-5 sm:p-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="study-copy text-lg leading-relaxed font-semibold text-foreground">
+                      <p className="leading-relaxed wrap-anywhere text-pretty text-lg leading-relaxed font-semibold text-foreground">
                         {current.back}
                       </p>
                       {(pickedRight || pickedWrong) && (
@@ -593,7 +593,7 @@ export function AnkiDeckStudy({
                     {current.note.trim().length > 0 && (
                       <SafeRichText
                         as="p"
-                        className="study-copy text-[15px] leading-relaxed text-muted-foreground"
+                        className="leading-relaxed wrap-anywhere text-pretty text-[15px] leading-relaxed text-muted-foreground"
                         content={current.note}
                       />
                     )}

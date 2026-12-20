@@ -184,7 +184,7 @@ export function LandingSubjectDirectory() {
             <SparkleStarIcon className="size-3.5 shrink-0" />
             <span>বিষয়ভিত্তিক অনুশীলন</span>
           </div>
-          <h2 id="subjects-title" className="mt-3 landing-section-title">
+          <h2 id="subjects-title" className="mt-3 font-display text-3xl leading-tight font-extrabold tracking-tight text-balance text-foreground sm:text-4xl lg:text-5xl">
             কী শিখতে চান আজ?
           </h2>
         </div>
@@ -255,7 +255,7 @@ export function LandingSubjectDirectory() {
           <Link
             key={query}
             href={`/quick-practice?q=${encodeURIComponent(query)}`}
-            className="group flex min-w-0 landing-card-interactive flex-col items-start justify-start gap-2.5 rounded-[1.1rem] landing-card p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-4"
+            className="group flex min-w-0 transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md flex-col items-start justify-start gap-2.5 rounded-[1.1rem] border border-border bg-surface-elevated shadow-sm p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-4"
           >
             <span className="flex w-full items-center justify-between gap-3">
               <span

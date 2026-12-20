@@ -107,7 +107,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
         Skip to main content
       </a>
 
-      <div className="landing-container flex h-full items-center justify-between gap-3">
+      <div className="mx-auto w-full max-w-(--site-container-max) px-4 sm:px-6 lg:px-8 flex h-full items-center justify-between gap-3">
         <Link
           href="/"
           aria-label={isBn ? "ভিত্তিমূল MCQ হোম" : "Vittimul MCQ Home"}

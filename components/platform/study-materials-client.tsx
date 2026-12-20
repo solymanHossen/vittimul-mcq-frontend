@@ -157,7 +157,7 @@ export function StudyMaterialsClient() {
   if (loading) {
     return (
       <div
-        className="workspace-page flex flex-col gap-5"
+        className="flex flex-col gap-5"
         role="status"
         aria-label="Loading study materials"
         aria-busy="true"
@@ -165,17 +165,17 @@ export function StudyMaterialsClient() {
         <span className="sr-only">Loading study materials…</span>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <Skeleton className="dashboard-hero-icon size-12 sm:size-13" />
+            <Skeleton className="rounded-lg size-12 sm:size-13" />
             <div className="flex flex-col gap-1.5">
-              <Skeleton className="dashboard-tag h-7 w-48" />
-              <Skeleton className="dashboard-tag h-4 w-72" />
+              <Skeleton className="rounded-sm h-7 w-48" />
+              <Skeleton className="rounded-sm h-4 w-72" />
             </div>
           </div>
-          <Skeleton className="dashboard-tile h-11 w-80" />
+          <Skeleton className="rounded-md h-11 w-80" />
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="dashboard-surface h-36 w-full" />
+            <Skeleton key={i} className="rounded-lg bg-surface-elevated shadow-xs h-36 w-full" />
           ))}
         </div>
       </div>
@@ -184,7 +184,7 @@ export function StudyMaterialsClient() {
 
   if (!data) {
     return (
-      <div className="workspace-page dashboard-surface border border-border py-10">
+      <div className="rounded-lg bg-surface-elevated shadow-xs border border-border py-10">
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -219,7 +219,7 @@ export function StudyMaterialsClient() {
     )
 
     return (
-      <div className="workspace-page flex min-w-0 flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-5">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
             <Button
@@ -257,15 +257,15 @@ export function StudyMaterialsClient() {
             return (
               <Card
                 key={topic.id}
-                className="dashboard-surface flex min-w-0 flex-col justify-between gap-4 border border-border p-5"
+                className="rounded-lg bg-surface-elevated shadow-xs flex min-w-0 flex-col justify-between gap-4 border border-border p-5"
               >
                 <div className="flex flex-col gap-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="dashboard-tile flex size-10 shrink-0 items-center justify-center bg-accent text-sm font-extrabold text-accent-text tabular-nums">
+                      <span className="rounded-md flex size-10 shrink-0 items-center justify-center bg-accent text-sm font-extrabold text-accent-text tabular-nums">
                         {String(topic.order || idx + 1).padStart(2, "0")}
                       </span>
-                      <h2 className="study-copy text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
+                      <h2 className="leading-relaxed wrap-anywhere text-pretty text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
                         {topic.name}
                       </h2>
                     </div>
@@ -278,7 +278,7 @@ export function StudyMaterialsClient() {
                   </div>
 
                   {topic.description && (
-                    <p className="study-copy text-sm font-medium text-muted-foreground sm:text-base">
+                    <p className="leading-relaxed wrap-anywhere text-pretty text-sm font-medium text-muted-foreground sm:text-base">
                       {topic.description}
                     </p>
                   )}
@@ -308,7 +308,7 @@ export function StudyMaterialsClient() {
                   )}
 
                   {topicVideos.length > 0 && (
-                    <div className="dashboard-tile flex flex-col gap-2 border border-border bg-muted/40 p-3.5">
+                    <div className="rounded-md flex flex-col gap-2 border border-border bg-muted/40 p-3.5">
                       {topicVideos.map((vid) => (
                         <div
                           key={vid.id}
@@ -352,9 +352,9 @@ export function StudyMaterialsClient() {
         </div>
 
         {data.confusionGroups.length > 0 && (
-          <Card className="dashboard-surface border border-border py-4">
+          <Card className="rounded-lg bg-surface-elevated shadow-xs border border-border py-4">
             <CardHeader className="flex flex-row items-center gap-2.5 px-5">
-              <span className="dashboard-tile flex size-8 shrink-0 items-center justify-center bg-accent text-accent-text">
+              <span className="rounded-md flex size-8 shrink-0 items-center justify-center bg-accent text-accent-text">
                 <BookOpen
                   className="size-4.5"
                   strokeWidth={2.1}
@@ -369,12 +369,12 @@ export function StudyMaterialsClient() {
               {data.confusionGroups.map((cg) => (
                 <div
                   key={cg.id}
-                  className="dashboard-tile border border-border bg-muted/40 p-4"
+                  className="rounded-md border border-border bg-muted/40 p-4"
                 >
                   <p className="text-base leading-snug font-extrabold text-foreground">
                     {cg.title}
                   </p>
-                  <p className="study-copy mt-1.5 text-sm font-medium text-muted-foreground">
+                  <p className="leading-relaxed wrap-anywhere text-pretty mt-1.5 text-sm font-medium text-muted-foreground">
                     {cg.comparisonNote}
                   </p>
                 </div>
@@ -387,7 +387,7 @@ export function StudyMaterialsClient() {
   }
 
   return (
-    <div className="workspace-page flex min-w-0 flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-5">
       {curriculumQuery.isError && (
         <Alert variant="destructive">
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
@@ -410,7 +410,7 @@ export function StudyMaterialsClient() {
       {/* Page Header + Search */}
       <header className="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-center">
         <div className="flex min-w-0 items-center gap-3.5">
-          <span className="dashboard-hero-icon flex size-12 shrink-0 items-center justify-center bg-accent text-accent-text sm:size-13">
+          <span className="rounded-lg flex size-12 shrink-0 items-center justify-center bg-accent text-accent-text sm:size-13">
             <BookOpen className="size-6" strokeWidth={2.1} aria-hidden="true" />
           </span>
           <div className="min-w-0">
@@ -431,7 +431,7 @@ export function StudyMaterialsClient() {
           </div>
         </div>
 
-        <InputGroup className="dashboard-tile h-11 w-full border-border bg-surface-elevated sm:w-80 lg:w-96">
+        <InputGroup className="rounded-md h-11 w-full border-border bg-surface-elevated sm:w-80 lg:w-96">
           <InputGroupAddon align="inline-start" className="pl-3.5">
             <Search className="text-muted-foreground" aria-hidden="true" />
           </InputGroupAddon>
@@ -460,7 +460,7 @@ export function StudyMaterialsClient() {
 
       {/* 4-Column Subject Grid */}
       {subjects.length === 0 ? (
-        <div className="dashboard-surface border border-dashed border-border py-10">
+        <div className="rounded-lg bg-surface-elevated shadow-xs border border-dashed border-border py-10">
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -499,13 +499,13 @@ export function StudyMaterialsClient() {
                 key={subject.id}
                 type="button"
                 onClick={() => setSelectedSubjectId(subject.id)}
-                className="dashboard-surface-interactive group flex min-w-0 flex-col justify-between gap-4 border border-border p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+                className="rounded-lg bg-surface-elevated shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 hover:shadow-sm group flex min-w-0 flex-col justify-between gap-4 border border-border p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
               >
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex min-w-0 items-start gap-3">
                     <span
                       className={cn(
-                        "dashboard-tile flex size-11 shrink-0 items-center justify-center",
+                        "rounded-md flex size-11 shrink-0 items-center justify-center",
                         iconToneClass
                       )}
                     >
@@ -515,7 +515,7 @@ export function StudyMaterialsClient() {
                         aria-hidden="true"
                       />
                     </span>
-                    <h2 className="study-copy line-clamp-2 min-w-0 flex-1 text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
+                    <h2 className="leading-relaxed wrap-anywhere text-pretty line-clamp-2 min-w-0 flex-1 text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
                       {subject.name}
                     </h2>
                   </div>

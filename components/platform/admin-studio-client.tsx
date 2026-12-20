@@ -1387,7 +1387,7 @@ export function AdminStudioClient({
                           v{q.latestVersion}
                         </span>
                       </div>
-                      <p className="text-base study-copy font-medium text-foreground">
+                      <p className="text-base leading-relaxed wrap-anywhere text-pretty font-medium text-foreground">
                         {q.statement}
                       </p>
                       <details className="mt-2 text-sm">
@@ -1408,7 +1408,7 @@ export function AdminStudioClient({
                               <span className="font-medium">
                                 {option.optionKey}.
                               </span>
-                              <span className="flex-1 study-copy">
+                              <span className="flex-1 leading-relaxed wrap-anywhere text-pretty">
                                 {option.label}
                               </span>
                               {option.isCorrect && (
@@ -1420,7 +1420,7 @@ export function AdminStudioClient({
                             </div>
                           ))}
                         </div>
-                        <p className="mt-3 study-copy text-muted-foreground">
+                        <p className="mt-3 leading-relaxed wrap-anywhere text-pretty text-muted-foreground">
                           {q.explanation ||
                             "Add an explanation before publishing this question."}
                         </p>

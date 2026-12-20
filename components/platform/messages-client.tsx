@@ -295,7 +295,7 @@ export function MessagesClient({
                               {msg.senderName}
                             </p>
                           )}
-                          <p className="study-copy break-words whitespace-pre-wrap">
+                          <p className="leading-relaxed wrap-anywhere text-pretty break-words whitespace-pre-wrap">
                             {msg.content}
                           </p>
                         </div>

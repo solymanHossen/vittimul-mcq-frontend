@@ -359,7 +359,7 @@ export function CommunityClient({
                       )}
                     </div>
 
-                    <p className="text-base study-copy break-words whitespace-pre-line text-foreground">
+                    <p className="text-base leading-relaxed wrap-anywhere text-pretty break-words whitespace-pre-line text-foreground">
                       {post.content}
                     </p>
 
@@ -431,7 +431,7 @@ export function CommunityClient({
                         {post.comments.map((c) => (
                           <div
                             key={c.id}
-                            className="rounded-2xl bg-muted px-4 py-3 text-sm study-copy"
+                            className="rounded-2xl bg-muted px-4 py-3 text-sm leading-relaxed wrap-anywhere text-pretty"
                           >
                             <span className="font-medium text-foreground">
                               {c.authorName}:{" "}

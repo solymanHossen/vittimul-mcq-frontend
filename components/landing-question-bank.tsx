@@ -205,7 +205,10 @@ export function LandingQuestionBank() {
             <EyebrowDocIcon className="size-4 shrink-0" />
             <span>প্রস্তুতির লক্ষ্য</span>
           </div>
-          <h2 id="bank-title" className="mt-3 landing-section-title">
+          <h2
+            id="bank-title"
+            className="mt-3 font-display text-3xl leading-tight font-extrabold tracking-tight text-balance text-foreground sm:text-4xl lg:text-5xl"
+          >
             লক্ষ্য আপনার। প্রস্তুতি এখানেই।
           </h2>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-foreground/65 sm:text-lg">
@@ -253,12 +256,16 @@ export function LandingQuestionBank() {
                 key={query}
                 style={style}
                 href={`/question-bank?q=${encodeURIComponent(query)}`}
-                className={cn(
-                  category && "landing-category-card",
-                  "group flex min-w-0 landing-card-interactive items-center gap-3 rounded-[1.1rem] landing-card p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-4"
-                )}
+                className="group flex min-w-0 items-center gap-3 rounded-xl border border-border bg-surface-elevated p-4 shadow-sm transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-4"
               >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-accent group-hover:text-foreground">
+                <span
+                  className={cn(
+                    "flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors duration-150",
+                    category
+                      ? "bg-(--category-light-accent) text-(--category-light-label) dark:bg-(--category-dark-accent) dark:text-(--category-dark-label)"
+                      : "bg-accent text-accent-text"
+                  )}
+                >
                   {renderIcon()}
                 </span>
                 <span className="min-w-0 flex-1">
