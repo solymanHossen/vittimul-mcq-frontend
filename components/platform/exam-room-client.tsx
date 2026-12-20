@@ -38,15 +38,32 @@ import {
 } from "@/components/ui/dialog"
 import { PageHeader } from "@/components/ui/page-header"
 import {
+  FilterField,
+  FilterPopover,
+  FilterSearchInput,
+  FilterSegmentGroup,
+  FilterToolbar,
+  type ActiveFilterChip,
+  type FilterSegmentOption,
+} from "@/components/ui/filter-toolbar"
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { Progress } from "@/components/ui/progress"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { StatCard } from "@/components/ui/stat-card"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Switch } from "@/components/ui/switch"
 import {
   ArrowLeft,
   ArrowRight,
@@ -55,7 +72,7 @@ import {
   Clock,
   Database,
   FileText,
-  HelpCircle,
+  FilterX,
   Lock,
   Maximize2,
   Minimize2,
@@ -69,7 +86,6 @@ import {
   Unlock,
   Users,
   X,
-  XCircle,
 } from "lucide-react"
 
 interface StartAttemptResponse {
@@ -196,6 +212,13 @@ export function ExamRoomClient({
     initialResult
   )
   const [resultFilter, setResultFilter] = useState<ResultFilter>("ALL")
+  const [resultSearch, setResultSearch] = useState("")
+  const [resultConfidence, setResultConfidence] = useState<
+    "ALL" | "SURE" | "GUESSED"
+  >("ALL")
+  const [resultSavedOnly, setResultSavedOnly] = useState(false)
+  const [showExplanations, setShowExplanations] = useState(true)
+  const [resultPopoverOpen, setResultPopoverOpen] = useState(false)
   const [liveFilter, setLiveFilter] = useState<LiveQuestionFilter>("ALL")
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false)
   const autoSubmittedRef = useRef(false)
@@ -1069,55 +1092,233 @@ export function ExamRoomClient({
         ? Math.round((attempt.totalCorrect / totalAnswered) * 100)
         : 0
 
+    const formatElapsed = (sec: number) => {
+      const safe = Math.max(0, Math.round(sec))
+      if (safe < 60) return `${safe}s`
+      const m = Math.floor(safe / 60)
+      const s = safe % 60
+      return s > 0 ? `${m}m ${s}s` : `${m}m`
+    }
+
+    const searchNeedle = resultSearch.trim().toLowerCase()
     const filteredGraded = gradedList.filter((gq) => {
-      if (resultFilter === "CORRECT") return gq.isCorrect === true
-      if (resultFilter === "WRONG") return gq.isCorrect === false
-      if (resultFilter === "SKIPPED") return gq.isCorrect === null
+      if (resultFilter === "CORRECT" && gq.isCorrect !== true) return false
+      if (resultFilter === "WRONG" && gq.isCorrect !== false) return false
+      if (resultFilter === "SKIPPED" && gq.isCorrect !== null) return false
+      if (resultConfidence !== "ALL" && gq.confidence !== resultConfidence) {
+        return false
+      }
+      if (resultSavedOnly && !isBookmarked(gq.questionId)) return false
+      if (searchNeedle) {
+        const exp = explanations[gq.questionId]
+        const statement = (gq.statement || exp?.statement || "").toLowerCase()
+        const explanation = (
+          gq.explanation ||
+          exp?.explanation ||
+          ""
+        ).toLowerCase()
+        const opts = (gq.options ?? exp?.options ?? [])
+          .map((o) => o.label.toLowerCase())
+          .join(" ")
+        if (
+          !statement.includes(searchNeedle) &&
+          !explanation.includes(searchNeedle) &&
+          !opts.includes(searchNeedle)
+        ) {
+          return false
+        }
+      }
       return true
     })
 
-    return (
-      <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-3.5">
-        <PageHeader title={attempt.examTitle}>
-          <Badge
-            variant="outline"
-            className="w-fit rounded-sm font-extrabold tabular-nums"
-          >
-            Tab switches: {attempt.tabSwitchCount}
-          </Badge>
-        </PageHeader>
+    const resultSegments: FilterSegmentOption[] = [
+      { value: "ALL", label: "All", count: gradedList.length },
+      { value: "CORRECT", label: "Correct", count: attempt.totalCorrect },
+      { value: "WRONG", label: "Wrong", count: attempt.totalWrong },
+      { value: "SKIPPED", label: "Skipped", count: attempt.totalSkipped },
+    ]
 
-        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-          <StatCard
-            label="Final Score"
-            value={formatCentiMarks(attempt.finalScoreCenti)}
-            unit="pts"
-            tone="primary"
-            hint={`${attempt.totalCorrect} right · ${attempt.totalWrong} wrong · ${attempt.totalSkipped} skip`}
+    const resultPopoverCount = [
+      resultConfidence !== "ALL",
+      resultSavedOnly,
+      !showExplanations,
+    ].filter(Boolean).length
+
+    const resultChips: ActiveFilterChip[] = []
+    if (resultConfidence !== "ALL") {
+      resultChips.push({
+        key: "confidence",
+        label: `Confidence: ${resultConfidence === "SURE" ? "Sure" : "Guessed"}`,
+        onClear: () => setResultConfidence("ALL"),
+      })
+    }
+    if (resultSavedOnly) {
+      resultChips.push({
+        key: "saved",
+        label: "Saved only",
+        onClear: () => setResultSavedOnly(false),
+      })
+    }
+    if (!showExplanations) {
+      resultChips.push({
+        key: "explanations",
+        label: "Explanations hidden",
+        onClear: () => setShowExplanations(true),
+      })
+    }
+    if (searchNeedle) {
+      resultChips.push({
+        key: "search",
+        label: `Search: "${resultSearch.trim()}"`,
+        onClear: () => setResultSearch(""),
+      })
+    }
+
+    const resetResultFilters = () => {
+      setResultFilter("ALL")
+      setResultSearch("")
+      setResultConfidence("ALL")
+      setResultSavedOnly(false)
+      setShowExplanations(true)
+    }
+
+    return (
+      <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 pb-10">
+        {/* Clean Unified Result Summary Card */}
+        <section
+          aria-label="Exam score summary"
+          className="overflow-hidden rounded-lg border border-border/65 bg-surface-elevated shadow-2xs"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/50 px-5 py-4">
+            <div className="min-w-0 flex-1">
+              <h1 className="font-display text-lg leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-xl">
+                {attempt.examTitle}
+              </h1>
+              <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
+                <span>{attempt.totalCorrect} right</span>
+                <span aria-hidden="true">·</span>
+                <span>{attempt.totalWrong} wrong</span>
+                <span aria-hidden="true">·</span>
+                <span>{attempt.totalSkipped} skipped</span>
+                <span aria-hidden="true">·</span>
+                <span>{formatElapsed(attempt.durationSec)}</span>
+                {attempt.tabSwitchCount > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-warning">
+                      {attempt.tabSwitchCount} tab{" "}
+                      {attempt.tabSwitchCount === 1 ? "switch" : "switches"}
+                    </span>
+                  </>
+                )}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {videoGate?.videoLesson && (
+                <Button
+                  type="button"
+                  variant="outline-primary"
+                  size="sm"
+                  onClick={() => setRewatchDialogOpen(true)}
+                  className="h-9 rounded-md font-bold"
+                >
+                  <PlayCircle data-icon="inline-start" aria-hidden="true" />
+                  Re-watch
+                </Button>
+              )}
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-9 rounded-md font-bold"
+              >
+                <Link href="/exams">
+                  <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+                  Back to Exams
+                </Link>
+              </Button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 divide-y divide-border/50 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            <div className="px-5 py-3.5">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Final Score
+              </p>
+              <p className="mt-1 font-display text-xl font-extrabold text-accent-text tabular-nums sm:text-2xl">
+                {formatCentiMarks(attempt.finalScoreCenti)} pts
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+                {gradedList.length}{" "}
+                {gradedList.length === 1 ? "question" : "questions"}
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Accuracy
+              </p>
+              <p
+                className={cn(
+                  "mt-1 font-display text-xl font-extrabold tabular-nums sm:text-2xl",
+                  accuracyPct >= 70 ? "text-success" : "text-warning"
+                )}
+              >
+                {accuracyPct}%
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+                {attempt.totalCorrect}/{totalAnswered} answered
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Without Guesses
+              </p>
+              <p className="mt-1 font-display text-xl font-extrabold text-foreground tabular-nums sm:text-2xl">
+                {formatCentiMarks(attempt.whatIfNoGuessScoreCenti)} pts
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                Sure answers only
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Changed Loss
+              </p>
+              <p
+                className={cn(
+                  "mt-1 font-display text-xl font-extrabold tabular-nums sm:text-2xl",
+                  attempt.secondThoughtLossCenti > 0
+                    ? "text-warning"
+                    : "text-foreground"
+                )}
+              >
+                {attempt.secondThoughtLossCenti > 0
+                  ? `-${formatCentiMarks(attempt.secondThoughtLossCenti)} pts`
+                  : "0.00 pts"}
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                {attempt.secondThoughtLossCenti > 0
+                  ? "Switched off right"
+                  : "No answer loss"}
+              </p>
+            </div>
+          </div>
+
+          <Progress
+            value={accuracyPct}
+            label="Exam accuracy"
+            className="h-1 rounded-none"
           />
-          <StatCard
-            label="Without Guesses"
-            value={formatCentiMarks(attempt.whatIfNoGuessScoreCenti)}
-            unit="pts"
-          />
-          <StatCard
-            label="Changed Answer Loss"
-            value={`-${formatCentiMarks(attempt.secondThoughtLossCenti)}`}
-            unit="pts"
-            tone={attempt.secondThoughtLossCenti > 0 ? "warning" : "default"}
-          />
-          <StatCard
-            label="Accuracy"
-            value={`${accuracyPct}%`}
-            tone={accuracyPct >= 70 ? "success" : "warning"}
-            hint={`Time: ${attempt.durationSec}s`}
-          />
-        </div>
+        </section>
 
         {/* Official Live Exam Merit List (shown once live exam concludes / publishes) */}
         {meritList && meritList.totalParticipants > 0 && (
-          <Card className="overflow-hidden rounded-lg border border-border/60 bg-surface-elevated py-0 shadow-2xs">
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border/50 px-4 py-3.5 sm:px-5">
+          <Card className="overflow-hidden rounded-lg border border-border/65 bg-surface-elevated py-0 shadow-2xs">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border/50 px-5 py-3.5">
               <div className="flex items-center gap-2.5">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
                   <Trophy
@@ -1144,8 +1345,7 @@ export function ExamRoomClient({
               {meritList.userRank !== null && (
                 <div className="flex items-center gap-2 tabular-nums">
                   <Badge className="rounded-sm border border-primary/25 bg-accent px-2.5 py-0.5 text-xs font-bold text-accent-text">
-                    Merit Rank #{meritList.userRank} /{" "}
-                    {meritList.totalParticipants}
+                    Rank #{meritList.userRank} / {meritList.totalParticipants}
                   </Badge>
                   {meritList.percentile !== null && (
                     <Badge
@@ -1165,7 +1365,7 @@ export function ExamRoomClient({
                   <li
                     key={entry.userId}
                     className={cn(
-                      "flex items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5",
+                      "flex items-center justify-between gap-3 px-5 py-2.5 text-sm",
                       entry.isCurrentUser && "bg-accent/45"
                     )}
                   >
@@ -1203,71 +1403,102 @@ export function ExamRoomClient({
           </Card>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <ToggleGroup
-            type="single"
+        {/* Unified Filter Toolbar */}
+        <FilterToolbar
+          aria-label="Filter graded questions"
+          chips={resultChips}
+          onResetAll={resetResultFilters}
+        >
+          <FilterSegmentGroup
             value={resultFilter}
-            onValueChange={(value) => {
-              if (value) setResultFilter(value as ResultFilter)
-            }}
-            className="flex-wrap gap-1 rounded-md border border-border bg-muted/50 p-1"
-            aria-label="Filter graded questions"
-          >
-            {(
-              [
-                { key: "ALL", label: `All (${gradedList.length})` },
-                { key: "CORRECT", label: `Correct (${attempt.totalCorrect})` },
-                { key: "WRONG", label: `Wrong (${attempt.totalWrong})` },
-                { key: "SKIPPED", label: `Skipped (${attempt.totalSkipped})` },
-              ] as const
-            ).map((tab) => (
-              <ToggleGroupItem
-                key={tab.key}
-                value={tab.key}
-                className="h-8 rounded-sm px-3 text-xs font-extrabold text-muted-foreground hover:text-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground sm:text-sm"
-              >
-                {tab.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+            onValueChange={(value) => setResultFilter(value as ResultFilter)}
+            options={resultSegments}
+            ariaLabel="Filter graded questions by outcome"
+          />
 
-          <div className="flex flex-wrap items-center gap-2">
-            {videoGate?.videoLesson && (
+          <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-end">
+            <FilterSearchInput
+              value={resultSearch}
+              onChange={setResultSearch}
+              placeholder="Search questions or explanations..."
+              ariaLabel="Search graded questions"
+            />
+
+            <FilterPopover
+              open={resultPopoverOpen}
+              onOpenChange={setResultPopoverOpen}
+              activeCount={resultPopoverCount}
+              title="Review Filters"
+              onClear={() => {
+                setResultConfidence("ALL")
+                setResultSavedOnly(false)
+                setShowExplanations(true)
+              }}
+            >
+              <FilterField label="Confidence">
+                <Select
+                  value={resultConfidence}
+                  onValueChange={(val) =>
+                    setResultConfidence(val as "ALL" | "SURE" | "GUESSED")
+                  }
+                >
+                  <SelectTrigger
+                    aria-label="Filter by confidence"
+                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                  >
+                    <SelectValue placeholder="All" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All Confidence</SelectItem>
+                      <SelectItem value="SURE">Sure Only</SelectItem>
+                      <SelectItem value="GUESSED">Guessed Only</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+
+              <FilterField label="Bookmarked">
+                <label className="flex h-10 cursor-pointer items-center justify-between gap-3 rounded-md border border-border bg-muted/35 px-3 text-sm font-bold text-foreground">
+                  <span>Saved questions only</span>
+                  <Switch
+                    checked={resultSavedOnly}
+                    onCheckedChange={setResultSavedOnly}
+                    aria-label="Saved questions only"
+                  />
+                </label>
+              </FilterField>
+
+              <FilterField label="Display">
+                <label className="flex h-10 cursor-pointer items-center justify-between gap-3 rounded-md border border-border bg-muted/35 px-3 text-sm font-bold text-foreground">
+                  <span>Show explanations</span>
+                  <Switch
+                    checked={showExplanations}
+                    onCheckedChange={setShowExplanations}
+                    aria-label="Show explanations"
+                  />
+                </label>
+              </FilterField>
+
+              <Separator />
+
               <Button
-                type="button"
-                variant="outline-primary"
+                asChild
+                variant="outline"
                 size="sm"
-                onClick={() => setRewatchDialogOpen(true)}
-                className="h-9 rounded-md font-extrabold"
+                className="h-9 w-full justify-between rounded-md px-3 text-xs font-bold"
               >
-                <PlayCircle data-icon="inline-start" aria-hidden="true" />
-                Re-watch Lesson
+                <Link href="/question-bank">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Database className="size-3.5" aria-hidden="true" />
+                    Question Bank
+                  </span>
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
               </Button>
-            )}
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="h-9 rounded-md font-bold"
-            >
-              <Link href="/question-bank">
-                <Database data-icon="inline-start" aria-hidden="true" />
-                Question Bank
-              </Link>
-            </Button>
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="h-9 rounded-md font-bold"
-            >
-              <Link href="/exams">
-                <ArrowLeft data-icon="inline-start" aria-hidden="true" />
-                Back to Exams
-              </Link>
-            </Button>
+            </FilterPopover>
           </div>
-        </div>
+        </FilterToolbar>
 
         {videoGate?.videoLesson && (
           <Dialog open={rewatchDialogOpen} onOpenChange={setRewatchDialogOpen}>
@@ -1290,51 +1521,83 @@ export function ExamRoomClient({
           </Dialog>
         )}
 
-        <div className="flex flex-col gap-3">
-          {filteredGraded.map((gq) => {
-            const exp = explanations[gq.questionId]
-            const statement = gq.statement || exp?.statement || ""
-            const explanation = gq.explanation || exp?.explanation || ""
-            const options = gq.options ?? exp?.options ?? []
-            return (
-              <Card
-                key={gq.questionId}
-                className="rounded-lg border border-border/55 bg-surface-elevated py-3 shadow-2xs"
+        {/* Single Seamless Editorial Answer Review Paper */}
+        <section
+          aria-label="Answer review"
+          className="divide-y divide-border/55 overflow-hidden rounded-lg border border-border/65 bg-surface-elevated shadow-2xs"
+        >
+          {filteredGraded.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+              <p className="font-display text-base font-bold text-foreground">
+                No questions match this filter
+              </p>
+              <p className="text-sm font-medium text-muted-foreground">
+                Switch tabs or clear your search to view all reviewed questions.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 rounded-md font-bold"
+                onClick={resetResultFilters}
               >
-                <CardHeader className="px-3.5 pb-1.5 sm:px-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <Badge className="rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text tabular-nums">
-                        Q{gq.position}
-                      </Badge>
-                      <Badge
-                        variant="outline"
-                        className="rounded-sm text-xs font-bold"
+                <FilterX data-icon="inline-start" aria-hidden="true" />
+                Reset Filters
+              </Button>
+            </div>
+          ) : (
+            filteredGraded.map((gq) => {
+              const exp = explanations[gq.questionId]
+              const statement = gq.statement || exp?.statement || ""
+              const explanation = gq.explanation || exp?.explanation || ""
+              const options = gq.options ?? exp?.options ?? []
+
+              return (
+                <article
+                  key={gq.questionId}
+                  className="px-5 py-5 sm:px-6"
+                >
+                  {/* Clean Question Header */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                      <span
+                        className={cn(
+                          "mt-0.5 shrink-0 font-display text-sm font-extrabold tabular-nums sm:text-base",
+                          gq.isCorrect === true
+                            ? "text-success"
+                            : gq.isCorrect === false
+                              ? "text-destructive-text"
+                              : "text-muted-foreground"
+                        )}
                       >
-                        {gq.confidence}
-                      </Badge>
+                        {String(gq.position).padStart(2, "0")}.
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <h2 className="text-sm leading-relaxed font-bold text-pretty wrap-anywhere text-foreground sm:text-base">
+                          {statement}
+                        </h2>
+                        {gq.confidence === "GUESSED" && (
+                          <span className="mt-1 inline-block text-xs font-semibold text-warning">
+                            Marked as guessed
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-extrabold tabular-nums">
-                        {gq.isCorrect === true && (
-                          <CheckCircle2
-                            className="size-4 text-success"
-                            aria-hidden="true"
-                          />
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      <span
+                        className={cn(
+                          "mr-1 rounded-sm px-2 py-0.5 text-xs font-extrabold tabular-nums",
+                          gq.isCorrect === true
+                            ? "bg-success-subtle text-success"
+                            : gq.isCorrect === false
+                              ? "bg-destructive-subtle text-destructive-text"
+                              : "bg-muted/60 text-muted-foreground"
                         )}
-                        {gq.isCorrect === false && (
-                          <XCircle
-                            className="size-4 text-destructive-text"
-                            aria-hidden="true"
-                          />
-                        )}
-                        {gq.isCorrect === null && (
-                          <HelpCircle
-                            className="size-4 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        )}
-                        {formatCentiMarks(gq.awardedMarksCenti)} pts
+                      >
+                        {gq.isCorrect === null
+                          ? "Skipped"
+                          : `${formatCentiMarks(gq.awardedMarksCenti)} pts`}
                       </span>
                       <AddToDeckButton questionId={gq.questionId} />
                       <FavoriteQuestionButton
@@ -1343,73 +1606,91 @@ export function ExamRoomClient({
                       />
                     </div>
                   </div>
-                  <CardTitle className="pt-1.5 text-sm leading-relaxed font-bold tracking-normal text-pretty wrap-anywhere sm:text-base">
-                    {statement}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-2.5 px-3.5 text-sm sm:px-4">
+
+                  {/* Calm Borderless Single-Column Option List */}
                   {options.length > 0 && (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <ul className="mt-3.5 flex flex-col gap-1.5 sm:pl-7">
                       {options.map((opt) => {
                         const isSelected =
                           gq.selectedOptionKey === opt.optionKey
                         const isRight =
                           opt.isCorrect || opt.optionKey === gq.correctOptionKey
+                        const isWrongPick = isSelected && !isRight
+
                         return (
-                          <div
+                          <li
                             key={opt.optionKey}
                             className={cn(
-                              "flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm",
+                              "flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm",
                               isRight
-                                ? "border-success/40 bg-success-subtle/85 font-bold text-success"
-                                : isSelected && !isRight
-                                  ? "border-destructive/40 bg-destructive-subtle/85 font-bold text-destructive-text"
-                                  : "border-border/40 bg-muted/35 text-foreground"
+                                ? "bg-success-subtle/75 font-semibold text-foreground"
+                                : isWrongPick
+                                  ? "bg-destructive-subtle/75 font-semibold text-foreground"
+                                  : "text-muted-foreground"
                             )}
                           >
-                            <span className="flex items-center gap-2">
-                              <span className="font-mono text-xs font-extrabold">
-                                {opt.optionKey}.
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              <span
+                                className={cn(
+                                  "flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                                  isRight
+                                    ? "bg-success text-primary-foreground"
+                                    : isWrongPick
+                                      ? "bg-destructive text-destructive-foreground"
+                                      : "border border-border/75 text-muted-foreground"
+                                )}
+                              >
+                                {isRight ? (
+                                  <Check
+                                    className="size-3"
+                                    strokeWidth={2.75}
+                                    aria-hidden="true"
+                                  />
+                                ) : isWrongPick ? (
+                                  <X
+                                    className="size-3"
+                                    strokeWidth={2.75}
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  opt.optionKey
+                                )}
                               </span>
                               <span className="leading-snug text-pretty wrap-anywhere">
                                 {opt.label}
                               </span>
                             </span>
+
                             {isRight && (
-                              <span className="shrink-0 text-xs font-extrabold">
-                                Correct
+                              <span className="shrink-0 text-xs font-bold text-success">
+                                {isSelected ? "Your answer ✓" : "Correct"}
                               </span>
                             )}
-                            {isSelected && !isRight && (
-                              <span className="shrink-0 text-xs font-extrabold">
-                                Your pick
+                            {isWrongPick && (
+                              <span className="shrink-0 text-xs font-bold text-destructive-text">
+                                Your answer
                               </span>
                             )}
-                          </div>
+                          </li>
                         )
                       })}
-                    </div>
+                    </ul>
                   )}
-                  <p className="text-xs font-bold text-muted-foreground sm:text-sm">
-                    Your choice:{" "}
-                    <span className="font-extrabold text-foreground">
-                      {gq.selectedOptionKey ?? "Skipped"}
-                    </span>{" "}
-                    · Correct:{" "}
-                    <span className="font-extrabold text-foreground">
-                      {gq.correctOptionKey}
-                    </span>
-                  </p>
-                  {explanation && (
-                    <div className="rounded-md border border-primary/15 bg-accent/35 p-3.5 leading-relaxed text-pretty wrap-anywhere text-foreground">
+
+                  {/* Quiet Editorial Explanation Note */}
+                  {showExplanations && explanation && (
+                    <div className="mt-3.5 rounded-md border-l-2 border-primary/45 bg-muted/40 px-3.5 py-2.5 text-sm leading-relaxed text-pretty wrap-anywhere text-foreground sm:ml-7">
+                      <p className="mb-1 text-xs font-bold text-accent-text">
+                        Explanation
+                      </p>
                       <SafeRichText as="div" content={explanation} />
                     </div>
                   )}
-                </CardContent>
-              </Card>
-            )
-          })}
-        </div>
+                </article>
+              )
+            })
+          )}
+        </section>
       </div>
     )
   }
