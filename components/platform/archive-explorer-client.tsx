@@ -11,7 +11,6 @@ import {
   BookOpen,
   Bookmark,
   BookmarkCheck,
-  Calendar,
   CheckCircle2,
   Clock,
   FileText,
@@ -21,7 +20,6 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Trophy,
   Users,
   X,
@@ -40,13 +38,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -60,6 +51,11 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import {
   Select,
@@ -69,10 +65,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { StatCard } from "@/components/ui/stat-card"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 
@@ -169,7 +163,7 @@ export function ArchiveExplorerClient({
   const [sort, setSort] = useState<ArchiveSortOption>(
     (searchParams.get("sort") as ArchiveSortOption) || "newest"
   )
-  const [showFiltersMobile, setShowFiltersMobile] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
 
   // Accumulated cursor-paginated extra pages scoped by active filter signature
   const [pagedExtra, setPagedExtra] = useState<{
@@ -494,60 +488,91 @@ export function ArchiveExplorerClient({
     })
   }
 
+  const activeFacetCount = [
+    category !== "ALL",
+    Boolean(subjectId),
+    Boolean(year),
+    Boolean(examType),
+    Boolean(difficulty),
+  ].filter(Boolean).length
+
+  const statusTabValue = bookmarkedOnly ? "SAVED" : attemptStatus
+
   return (
-    <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-3.5">
-      {/* Compact Header */}
-      <header className="flex min-w-0 items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text shadow-2xs sm:size-11">
-          <Archive className="size-5" strokeWidth={2.2} aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
-              Exam Archive
-            </h1>
-            <Badge className="rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text">
-              Practice Vault
-            </Badge>
-          </div>
-          <p className="mt-0.5 text-xs font-bold text-muted-foreground sm:text-sm">
-            Practice past model tests, review immutable answer explanations, and
-            track your personal best without affecting live rankings.
-          </p>
-        </div>
-      </header>
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      <h1 className="sr-only">Exam Archive</h1>
 
-      {/* Compact Top Metrics */}
+      {/* Minimal Unified Filter & Search Toolbar */}
       <section
-        aria-label="Archive summary metrics"
-        className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+        aria-label="Filter archived exams"
+        className="flex flex-col gap-3"
       >
-        <StatCard
-          label="Archived Exams"
-          value={facets.totalArchived}
-          tone="primary"
-          icon={<Archive aria-hidden="true" />}
-        />
-        <StatCard
-          label="Attempted by You"
-          value={facets.attemptedByUser}
-          tone="success"
-          icon={<CheckCircle2 aria-hidden="true" />}
-        />
-        <StatCard
-          label="Saved Bookmarks"
-          value={facets.bookmarkedByUser}
-          tone="warning"
-          icon={<BookmarkCheck aria-hidden="true" />}
-        />
-      </section>
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          {/* Quick Status Segment */}
+          <ToggleGroup
+            type="single"
+            value={statusTabValue}
+            onValueChange={(value) => {
+              if (!value) return
+              if (value === "SAVED") {
+                setBookmarkedOnly(true)
+                setAttemptStatus("ALL")
+              } else {
+                setBookmarkedOnly(false)
+                setAttemptStatus(value as ArchiveAttemptFilter)
+              }
+            }}
+            aria-label="Filter by archive status"
+            className="inline-flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/50 p-1"
+          >
+            <ToggleGroupItem
+              value="ALL"
+              size="sm"
+              className="h-9 gap-1.5 rounded-md px-3.5 text-sm font-extrabold text-muted-foreground hover:text-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
+            >
+              <span>All</span>
+              <span className="text-xs font-bold opacity-75 tabular-nums">
+                {facets.totalArchived}
+              </span>
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="UNATTEMPTED"
+              size="sm"
+              className="h-9 rounded-md px-3.5 text-sm font-extrabold text-muted-foreground hover:text-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
+            >
+              Unattempted
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="ATTEMPTED"
+              size="sm"
+              className="h-9 gap-1.5 rounded-md px-3.5 text-sm font-extrabold text-muted-foreground hover:text-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
+            >
+              <span>Attempted</span>
+              {facets.attemptedByUser > 0 && (
+                <span className="text-xs font-bold opacity-75 tabular-nums">
+                  {facets.attemptedByUser}
+                </span>
+              )}
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="SAVED"
+              size="sm"
+              className="h-9 gap-1.5 rounded-md px-3.5 text-sm font-extrabold text-muted-foreground hover:text-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
+            >
+              <Bookmark className="size-3.5" aria-hidden="true" />
+              <span>Saved</span>
+              {facets.bookmarkedByUser > 0 && (
+                <span className="text-xs font-bold opacity-75 tabular-nums">
+                  {facets.bookmarkedByUser}
+                </span>
+              )}
+            </ToggleGroupItem>
+          </ToggleGroup>
 
-      {/* Search, Quick Status Controls & Facet Filters */}
-      <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
-        <CardContent className="flex flex-col gap-3 px-3.5 sm:px-4">
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-            <InputGroup className="h-10 flex-1 rounded-md border-border bg-background shadow-2xs">
-              <InputGroupAddon align="inline-start" className="pl-3">
+          {/* Search + Filters Popover + Sort */}
+          <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
+            <InputGroup className="h-11 flex-1 rounded-md border-border bg-surface-elevated shadow-2xs">
+              <InputGroupAddon align="inline-start" className="pl-3.5">
                 <Search className="text-muted-foreground" aria-hidden="true" />
               </InputGroupAddon>
               <InputGroupInput
@@ -555,7 +580,7 @@ export function ArchiveExplorerClient({
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search archived exams in English or বাংলা..."
                 aria-label="Search archived exams"
-                className="h-full text-sm font-semibold"
+                className="h-full text-sm font-semibold sm:text-base"
               />
               {searchInput && (
                 <InputGroupAddon align="inline-end" className="pr-1">
@@ -573,13 +598,204 @@ export function ArchiveExplorerClient({
             </InputGroup>
 
             <div className="flex items-center gap-2">
+              <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant={activeFacetCount > 0 ? "outline-primary" : "outline"}
+                    size="sm"
+                    className="h-11 gap-2 rounded-md border-border bg-surface-elevated px-3.5 text-sm font-extrabold shadow-2xs"
+                  >
+                    <SlidersHorizontal
+                      data-icon="inline-start"
+                      aria-hidden="true"
+                    />
+                    <span>Filters</span>
+                    {activeFacetCount > 0 && (
+                      <Badge className="rounded-sm bg-primary px-1.5 py-0 text-xs font-extrabold text-primary-foreground tabular-nums">
+                        {activeFacetCount}
+                      </Badge>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  className="w-84 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-4 shadow-lg sm:w-96"
+                >
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="font-display text-base font-extrabold text-foreground">
+                      Filter Archive
+                    </span>
+                    {activeFacetCount > 0 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        className="h-7 rounded-md px-2 text-xs font-extrabold text-accent-text"
+                        onClick={() => {
+                          setCategory("ALL")
+                          setSubjectId("")
+                          setYear("")
+                          setExamType("")
+                          setDifficulty("")
+                        }}
+                      >
+                        Clear all
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-3">
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+                        Category
+                      </span>
+                      <Select value={category} onValueChange={setCategory}>
+                        <SelectTrigger
+                          aria-label="Filter by category"
+                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Categories" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Categories</SelectItem>
+                            {facets.categories.map((c) => (
+                              <SelectItem key={c.code} value={c.code}>
+                                {c.name} ({c.count})
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+                        Subject
+                      </span>
+                      <Select
+                        value={subjectId || "ALL"}
+                        onValueChange={(v) =>
+                          setSubjectId(v === "ALL" ? "" : v)
+                        }
+                      >
+                        <SelectTrigger
+                          aria-label="Filter by subject"
+                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Subjects" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Subjects</SelectItem>
+                            {facets.subjects.map((s) => (
+                              <SelectItem key={s.id} value={s.id}>
+                                {s.name} ({s.count})
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="flex flex-col gap-1.5">
+                        <span className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+                          Year
+                        </span>
+                        <Select
+                          value={year || "ALL"}
+                          onValueChange={(v) => setYear(v === "ALL" ? "" : v)}
+                        >
+                          <SelectTrigger
+                            aria-label="Filter by year"
+                            className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                          >
+                            <SelectValue placeholder="All Years" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="ALL">All Years</SelectItem>
+                              {facets.years.map((y) => (
+                                <SelectItem key={y.year} value={String(y.year)}>
+                                  {y.year} ({y.count})
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="flex flex-col gap-1.5">
+                        <span className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+                          Difficulty
+                        </span>
+                        <Select
+                          value={difficulty || "ALL"}
+                          onValueChange={(v) =>
+                            setDifficulty(v === "ALL" ? "" : v)
+                          }
+                        >
+                          <SelectTrigger
+                            aria-label="Filter by difficulty"
+                            className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                          >
+                            <SelectValue placeholder="All Levels" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="ALL">All Levels</SelectItem>
+                              <SelectItem value="1">Easy</SelectItem>
+                              <SelectItem value="2">Medium</SelectItem>
+                              <SelectItem value="3">Hard</SelectItem>
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+                        Exam Type
+                      </span>
+                      <Select
+                        value={examType || "ALL"}
+                        onValueChange={(v) => setExamType(v === "ALL" ? "" : v)}
+                      >
+                        <SelectTrigger
+                          aria-label="Filter by exam type"
+                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Exam Types" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Exam Types</SelectItem>
+                            <SelectItem value="LIVE_MODEL_TEST">
+                              Live Model Test
+                            </SelectItem>
+                            <SelectItem value="PRACTICE">
+                              Practice Test
+                            </SelectItem>
+                            <SelectItem value="MICRO_DRILL">
+                              Micro Drill
+                            </SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
+
               <Select
                 value={sort}
                 onValueChange={(value) => setSort(value as ArchiveSortOption)}
               >
                 <SelectTrigger
                   aria-label="Sort archived exams"
-                  className="h-10 w-full rounded-md border-border bg-background px-3 text-sm font-bold text-foreground sm:w-44"
+                  className="h-11 w-44 rounded-md border-border bg-surface-elevated px-3.5 text-sm font-extrabold text-foreground shadow-2xs"
                 >
                   <SelectValue placeholder="Sort by" />
                 </SelectTrigger>
@@ -593,224 +809,47 @@ export function ArchiveExplorerClient({
                   </SelectGroup>
                 </SelectContent>
               </Select>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-10 rounded-md px-3 font-bold sm:hidden"
-                aria-expanded={showFiltersMobile}
-                onClick={() => setShowFiltersMobile((v) => !v)}
-              >
-                <SlidersHorizontal
-                  data-icon="inline-start"
-                  aria-hidden="true"
-                />
-                Filters
-              </Button>
             </div>
           </div>
+        </div>
 
-          {/* Quick Status & Saved Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <ToggleGroup
-                type="single"
-                value={bookmarkedOnly ? "" : attemptStatus}
-                onValueChange={(value) => {
-                  if (!value) return
-                  setAttemptStatus(value as ArchiveAttemptFilter)
-                  setBookmarkedOnly(false)
-                }}
-                aria-label="Filter by attempt status"
-                className="inline-flex flex-wrap items-center gap-1 rounded-md border border-border bg-muted/50 p-1"
+        {/* Removable Active Filter Chips */}
+        {activeChips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {activeChips.map((chip) => (
+              <Badge
+                key={chip.key}
+                className="gap-1.5 rounded-sm border border-primary/20 bg-accent py-1 pr-1.5 pl-2.5 text-xs font-extrabold text-accent-text sm:text-sm"
               >
-                {(
-                  [
-                    { value: "ALL", label: "All Exams" },
-                    { value: "UNATTEMPTED", label: "Unattempted" },
-                    { value: "ATTEMPTED", label: "Attempted" },
-                  ] as const
-                ).map((pill) => (
-                  <ToggleGroupItem
-                    key={pill.value}
-                    value={pill.value}
-                    size="sm"
-                    className="h-8 rounded-sm px-2.5 text-xs font-extrabold text-muted-foreground hover:text-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
-                  >
-                    {pill.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-
-              <Button
-                type="button"
-                size="sm"
-                variant={bookmarkedOnly ? "default" : "outline"}
-                aria-pressed={bookmarkedOnly}
-                className="h-10 rounded-md px-3 text-xs font-extrabold sm:text-sm"
-                onClick={() => setBookmarkedOnly((prev) => !prev)}
-              >
-                <Bookmark data-icon="inline-start" aria-hidden="true" />
-                Saved ({facets.bookmarkedByUser})
-              </Button>
-            </div>
-          </div>
-
-          {/* Multi-Facet Dropdowns */}
-          <div
-            className={cn(
-              "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5",
-              showFiltersMobile ? "grid" : "hidden sm:grid"
-            )}
-          >
-            <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger
-                aria-label="Filter by category"
-                className="h-9 w-full rounded-md border-border bg-background px-3 text-xs font-bold text-foreground sm:text-sm"
-              >
-                <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="ALL">All Categories</SelectItem>
-                  {facets.categories.map((c) => (
-                    <SelectItem key={c.code} value={c.code}>
-                      {c.name} ({c.count})
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-
-            <Select
-              value={subjectId || "ALL"}
-              onValueChange={(v) => setSubjectId(v === "ALL" ? "" : v)}
-            >
-              <SelectTrigger
-                aria-label="Filter by subject"
-                className="h-9 w-full rounded-md border-border bg-background px-3 text-xs font-bold text-foreground sm:text-sm"
-              >
-                <SelectValue placeholder="All Subjects" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="ALL">All Subjects</SelectItem>
-                  {facets.subjects.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name} ({s.count})
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-
-            <Select
-              value={year || "ALL"}
-              onValueChange={(v) => setYear(v === "ALL" ? "" : v)}
-            >
-              <SelectTrigger
-                aria-label="Filter by year"
-                className="h-9 w-full rounded-md border-border bg-background px-3 text-xs font-bold text-foreground sm:text-sm"
-              >
-                <SelectValue placeholder="All Years" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="ALL">All Years</SelectItem>
-                  {facets.years.map((y) => (
-                    <SelectItem key={y.year} value={String(y.year)}>
-                      {y.year} ({y.count})
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-
-            <Select
-              value={examType || "ALL"}
-              onValueChange={(v) => setExamType(v === "ALL" ? "" : v)}
-            >
-              <SelectTrigger
-                aria-label="Filter by exam type"
-                className="h-9 w-full rounded-md border-border bg-background px-3 text-xs font-bold text-foreground sm:text-sm"
-              >
-                <SelectValue placeholder="All Exam Types" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="ALL">All Exam Types</SelectItem>
-                  <SelectItem value="LIVE_MODEL_TEST">
-                    Live Model Test
-                  </SelectItem>
-                  <SelectItem value="PRACTICE">Practice Test</SelectItem>
-                  <SelectItem value="MICRO_DRILL">Micro Drill</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-
-            <Select
-              value={difficulty || "ALL"}
-              onValueChange={(v) => setDifficulty(v === "ALL" ? "" : v)}
-            >
-              <SelectTrigger
-                aria-label="Filter by difficulty"
-                className="h-9 w-full rounded-md border-border bg-background px-3 text-xs font-bold text-foreground sm:text-sm"
-              >
-                <SelectValue placeholder="All Difficulties" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="ALL">All Difficulties</SelectItem>
-                  <SelectItem value="1">Easy</SelectItem>
-                  <SelectItem value="2">Medium</SelectItem>
-                  <SelectItem value="3">Hard</SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Removable Active Filter Chips */}
-          {activeChips.length > 0 && (
-            <>
-              <Separator />
-              <div className="flex flex-wrap items-center gap-1.5">
-                {activeChips.map((chip) => (
-                  <Badge
-                    key={chip.key}
-                    className="gap-1 rounded-sm border border-primary/20 bg-accent py-0.5 pr-1 pl-2 text-xs font-bold text-accent-text"
-                  >
-                    <span>{chip.label}</span>
-                    <button
-                      type="button"
-                      onClick={chip.onClear}
-                      aria-label={`Remove ${chip.label}`}
-                      className="rounded-sm p-0.5 transition-colors hover:bg-background/70"
-                    >
-                      <X className="size-3" aria-hidden="true" />
-                    </button>
-                  </Badge>
-                ))}
-                <Button
+                <span>{chip.label}</span>
+                <button
                   type="button"
-                  variant="ghost"
-                  size="xs"
-                  className="h-7 rounded-md px-2 text-xs font-extrabold text-accent-text"
-                  onClick={resetAllFilters}
+                  onClick={chip.onClear}
+                  aria-label={`Remove ${chip.label}`}
+                  className="rounded-sm p-0.5 transition-colors hover:bg-background/70"
                 >
-                  <FilterX data-icon="inline-start" aria-hidden="true" />
-                  Reset all
-                </Button>
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              </Badge>
+            ))}
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="h-8 rounded-md px-2.5 text-xs font-extrabold text-accent-text sm:text-sm"
+              onClick={resetAllFilters}
+            >
+              <FilterX data-icon="inline-start" aria-hidden="true" />
+              Reset all
+            </Button>
+          </div>
+        )}
+      </section>
 
       {/* Archive Results Grid */}
       {archiveQuery.isLoading ? (
         <div
-          className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
+          className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
           role="status"
           aria-label="Loading archived exams"
           aria-busy="true"
@@ -818,14 +857,14 @@ export function ArchiveExplorerClient({
           {Array.from({ length: 6 }).map((_, idx) => (
             <Skeleton
               key={idx}
-              className="h-56 w-full rounded-lg bg-surface-elevated shadow-2xs"
+              className="h-64 w-full rounded-lg bg-surface-elevated shadow-2xs"
             />
           ))}
         </div>
       ) : archiveQuery.isError ? (
         <Alert variant="destructive" role="alert">
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2.5">
-            <span className="font-bold">
+            <span className="text-sm font-bold">
               Could not load archived exams right now.
             </span>
             <Button
@@ -860,44 +899,41 @@ export function ArchiveExplorerClient({
         />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {displayedItems.map((item) => {
               const hasInProgress = Boolean(item.userState.inProgressAttemptId)
+              const contextParts = [
+                item.archiveSession,
+                item.subjectName,
+              ].filter(Boolean)
+              const subtitleText =
+                contextParts.length > 0
+                  ? contextParts.join(" · ")
+                  : (EXAM_TYPE_LABELS[item.type] ?? item.type)
+
               return (
-                <Card
+                <article
                   key={item.id}
-                  className="flex flex-col justify-between gap-2.5 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40"
+                  className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6"
                 >
-                  <CardHeader className="flex flex-col gap-2 px-3.5 sm:px-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge className="rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text">
+                  {/* Top Meta + Title */}
+                  <div className="flex flex-col gap-3">
+                    <div className="flex w-full items-center justify-between gap-3">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <Badge className="rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text sm:text-sm">
                           {item.categoryName}
                         </Badge>
                         {item.archiveYear && (
-                          <Badge
-                            variant="outline"
-                            className="gap-1 rounded-sm border-border bg-background px-2 py-0.5 text-xs font-extrabold text-foreground tabular-nums"
-                          >
-                            <Calendar className="size-3" aria-hidden="true" />
+                          <span className="text-sm font-extrabold text-muted-foreground tabular-nums">
                             {item.archiveYear}
-                          </Badge>
-                        )}
-                        {item.userState.isBookmarked && (
-                          <Badge className="rounded-sm border border-warning/30 bg-warning-subtle px-2 py-0.5 text-xs font-extrabold text-warning">
-                            Bookmarked
-                          </Badge>
+                          </span>
                         )}
                       </div>
 
                       <Button
                         type="button"
-                        variant={
-                          item.userState.isBookmarked
-                            ? "outline-primary"
-                            : "outline"
-                        }
-                        size="icon-xs"
+                        variant="outline"
+                        size="icon-sm"
                         aria-label={
                           item.userState.isBookmarked
                             ? `Remove ${item.title} from bookmarks`
@@ -907,7 +943,7 @@ export function ArchiveExplorerClient({
                         disabled={bookmarkBusyId === item.id}
                         onClick={() => void handleToggleBookmark(item)}
                         className={cn(
-                          "shrink-0 rounded-md",
+                          "size-9 shrink-0 rounded-md",
                           item.userState.isBookmarked
                             ? "border-warning/35 bg-warning-subtle text-warning hover:border-warning/55 hover:bg-warning-subtle hover:text-warning"
                             : "border-border bg-surface-elevated text-muted-foreground hover:border-primary/40 hover:bg-muted/50 hover:text-foreground"
@@ -921,118 +957,96 @@ export function ArchiveExplorerClient({
                       </Button>
                     </div>
 
-                    <div className="flex flex-col gap-0.5">
-                      <CardTitle className="line-clamp-2 font-display text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
+                    <div className="flex flex-col gap-1.5">
+                      <h2 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight wrap-anywhere text-pretty text-foreground sm:text-2xl">
                         {item.title}
-                      </CardTitle>
-                      <CardDescription className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-bold text-muted-foreground">
-                        <span>
-                          {EXAM_TYPE_LABELS[item.type] ?? item.type}
-                        </span>
-                        {item.archiveSession && (
-                          <span>· {item.archiveSession}</span>
-                        )}
-                        {item.subjectName && <span>· {item.subjectName}</span>}
-                      </CardDescription>
+                      </h2>
+                      <p className="truncate text-sm font-semibold text-muted-foreground sm:text-base">
+                        {subtitleText}
+                      </p>
                     </div>
-                  </CardHeader>
 
-                  <CardContent className="flex flex-1 flex-col justify-between gap-2.5 px-3.5 sm:px-4">
-                    <div className="flex flex-col gap-2">
-                      {/* Status & Personal Progress Badges */}
-                      {(item.userState.attempted ||
-                        item.userState.bestScoreCenti !== null ||
-                        item.hasSolutions) && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {item.userState.attempted && (
-                            <Badge className="gap-1 rounded-sm border border-success/30 bg-success-subtle px-2 py-0.5 text-xs font-extrabold text-success tabular-nums">
-                              <CheckCircle2
-                                className="size-3"
-                                aria-hidden="true"
-                              />
-                              Attempted ({item.userState.attemptCount}x)
-                            </Badge>
-                          )}
-                          {item.userState.bestScoreCenti !== null && (
-                            <Badge className="gap-1 rounded-sm border border-primary/25 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text tabular-nums">
-                              <Award className="size-3" aria-hidden="true" />
-                              Best: {formatCenti(item.userState.bestScoreCenti)}
-                            </Badge>
-                          )}
-                          {item.hasSolutions && (
-                            <Badge
-                              variant="outline"
-                              className="gap-1 rounded-sm border-border bg-muted/40 px-2 py-0.5 text-xs font-bold text-foreground"
-                            >
-                              <BookOpen
-                                className="size-3"
-                                aria-hidden="true"
-                              />
-                              Solutions
-                            </Badge>
-                          )}
-                        </div>
-                      )}
+                    {/* Personal Progress Pill (only shown when attempted) */}
+                    {(item.userState.attempted ||
+                      item.userState.bestScoreCenti !== null) && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {item.userState.attempted && (
+                          <Badge className="gap-1.5 rounded-sm border border-success/30 bg-success-subtle px-2.5 py-0.5 text-xs font-extrabold text-success tabular-nums sm:text-sm">
+                            <CheckCircle2
+                              className="size-3.5"
+                              aria-hidden="true"
+                            />
+                            Attempted ({item.userState.attemptCount}x)
+                          </Badge>
+                        )}
+                        {item.userState.bestScoreCenti !== null && (
+                          <Badge className="gap-1.5 rounded-sm border border-primary/25 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text tabular-nums sm:text-sm">
+                            <Award className="size-3.5" aria-hidden="true" />
+                            Best {formatCenti(item.userState.bestScoreCenti)}
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+                  </div>
 
-                      {/* Scannable Metadata Grid */}
-                      <div className="grid grid-cols-2 gap-2 rounded-md border border-border bg-muted/35 px-3 py-2 text-xs tabular-nums">
-                        <div className="flex items-center gap-1.5 font-bold text-muted-foreground">
-                          <FileText
-                            className="size-3.5 shrink-0 text-accent-text"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <strong className="font-extrabold text-foreground">
-                              {item.questionCount}
-                            </strong>{" "}
-                            MCQs
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 font-bold text-muted-foreground">
-                          <Clock
-                            className="size-3.5 shrink-0 text-accent-text"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <strong className="font-extrabold text-foreground">
-                              {item.durationMin}
-                            </strong>{" "}
-                            min
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 font-bold text-muted-foreground">
-                          <Users
-                            className="size-3.5 shrink-0 text-accent-text"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <strong className="font-extrabold text-foreground">
-                              {item.totalAttempts}
-                            </strong>{" "}
-                            attempts
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 font-bold text-muted-foreground">
-                          <Trophy
-                            className="size-3.5 shrink-0 text-warning"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            Top:{" "}
-                            <strong className="font-extrabold text-foreground">
-                              {formatCenti(item.topScoreCenti)}
-                            </strong>
-                          </span>
-                        </div>
+                  {/* Clean Borderless Metadata + Actions */}
+                  <div className="mt-auto flex flex-col gap-4">
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/75 pt-4 text-sm tabular-nums sm:text-base">
+                      <div className="flex items-center gap-2 font-semibold text-muted-foreground">
+                        <FileText
+                          className="size-4 shrink-0 text-accent-text"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <strong className="font-extrabold text-foreground">
+                            {item.questionCount}
+                          </strong>{" "}
+                          MCQs
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 font-semibold text-muted-foreground">
+                        <Clock
+                          className="size-4 shrink-0 text-accent-text"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <strong className="font-extrabold text-foreground">
+                            {item.durationMin}
+                          </strong>{" "}
+                          min
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 font-semibold text-muted-foreground">
+                        <Users
+                          className="size-4 shrink-0 text-accent-text"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <strong className="font-extrabold text-foreground">
+                            {item.totalAttempts.toLocaleString()}
+                          </strong>{" "}
+                          attempts
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 font-semibold text-muted-foreground">
+                        <Trophy
+                          className="size-4 shrink-0 text-warning"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          Top{" "}
+                          <strong className="font-extrabold text-foreground">
+                            {formatCenti(item.topScoreCenti)}
+                          </strong>
+                        </span>
                       </div>
                     </div>
 
-                    {/* Action Row */}
-                    <div className="mt-auto flex items-center gap-2 pt-0.5">
+                    <div className="flex items-center gap-2.5">
                       <Button
                         asChild
                         size="sm"
-                        className="h-9 flex-1 rounded-md text-xs font-extrabold sm:text-sm"
+                        className="h-11 flex-1 rounded-md text-sm font-extrabold sm:text-base"
                       >
                         <Link href={`/exams/${item.id}`}>
                           {hasInProgress ? (
@@ -1067,7 +1081,7 @@ export function ArchiveExplorerClient({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-9 rounded-md px-3 text-xs font-bold sm:text-sm"
+                        className="h-11 rounded-md px-4 text-sm font-extrabold sm:text-base"
                         onClick={() => setPreviewExamId(item.id)}
                       >
                         <BookOpen
@@ -1077,8 +1091,8 @@ export function ArchiveExplorerClient({
                         Solutions
                       </Button>
                     </div>
-                  </CardContent>
-                </Card>
+                  </div>
+                </article>
               )
             })}
           </div>
@@ -1090,7 +1104,7 @@ export function ArchiveExplorerClient({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-10 min-w-52 rounded-md font-extrabold"
+                className="h-11 min-w-56 rounded-md text-sm font-extrabold sm:text-base"
                 disabled={loadingMore}
                 onClick={() => void handleLoadMore()}
               >
@@ -1110,25 +1124,25 @@ export function ArchiveExplorerClient({
         }}
       >
         <DialogContent className="flex max-h-svh max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-surface-elevated p-0">
-          <DialogHeader className="border-b border-border px-4 py-3.5">
-            <DialogTitle className="pr-8 font-display text-lg font-extrabold tracking-tight text-foreground">
+          <DialogHeader className="border-b border-border px-5 py-4">
+            <DialogTitle className="pr-8 font-display text-xl font-extrabold tracking-tight text-foreground">
               {detailQuery.data?.exam.title ?? "Archived Exam Solutions"}
             </DialogTitle>
-            <DialogDescription className="text-xs font-semibold text-muted-foreground sm:text-sm">
+            <DialogDescription className="text-sm font-semibold text-muted-foreground">
               Immutable question snapshot &amp; explanations — practice attempts
               stay separate from live exam rankings.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto px-4 py-3.5">
+          <div className="flex-1 overflow-y-auto px-5 py-4">
             {detailQuery.isLoading ? (
-              <div className="flex flex-col gap-2.5" role="status">
+              <div className="flex flex-col gap-3" role="status">
                 <Skeleton className="h-24 w-full rounded-md" />
                 <Skeleton className="h-24 w-full rounded-md" />
               </div>
             ) : detailQuery.isError || !detailQuery.data ? (
               <Alert variant="destructive" role="alert">
-                <AlertDescription className="font-bold">
+                <AlertDescription className="text-sm font-bold">
                   Unable to load archived exam details.
                 </AlertDescription>
               </Alert>
@@ -1137,14 +1151,14 @@ export function ArchiveExplorerClient({
                 {/* User Past Attempts Summary */}
                 {detailQuery.data.userAttempts.length > 0 && (
                   <div className="flex flex-col gap-2">
-                    <h3 className="font-display text-sm font-extrabold text-foreground">
+                    <h3 className="font-display text-base font-extrabold text-foreground">
                       Your Attempts
                     </h3>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       {detailQuery.data.userAttempts.slice(0, 4).map((att) => (
                         <div
                           key={att.id}
-                          className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/35 px-3 py-2 text-xs"
+                          className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/35 px-3.5 py-2.5 text-sm"
                         >
                           <div className="flex flex-col">
                             <span className="font-extrabold text-foreground">
@@ -1156,7 +1170,7 @@ export function ArchiveExplorerClient({
                               {att.totalSkipped} skipped
                             </span>
                           </div>
-                          <Badge className="rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text tabular-nums">
+                          <Badge className="rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-sm font-extrabold text-accent-text tabular-nums">
                             {formatCenti(att.finalScoreCenti)} pts
                           </Badge>
                         </div>
@@ -1169,31 +1183,28 @@ export function ArchiveExplorerClient({
                 {detailQuery.data.solutionsLocked ? (
                   <Alert className="border-warning/35 bg-warning-subtle/60 text-foreground">
                     <Lock className="size-4 text-warning" aria-hidden="true" />
-                    <AlertDescription className="font-bold text-foreground">
+                    <AlertDescription className="text-sm font-bold text-foreground">
                       {detailQuery.data.solutionsLockReason}
                     </AlertDescription>
                   </Alert>
                 ) : detailQuery.data.questions.length === 0 ? (
-                  <p className="text-sm font-semibold text-muted-foreground">
+                  <p className="text-base font-semibold text-muted-foreground">
                     No question snapshots available for this archived exam yet.
                   </p>
                 ) : (
-                  <div className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-display text-sm font-extrabold text-foreground">
+                      <h3 className="font-display text-base font-extrabold text-foreground">
                         Answer Key &amp; Explanations (
                         {detailQuery.data.questions.length})
                       </h3>
                       <Button
                         asChild
-                        size="xs"
-                        className="h-8 rounded-md px-3 font-extrabold"
+                        size="sm"
+                        className="h-9 rounded-md px-3.5 text-sm font-extrabold"
                       >
                         <Link href={`/exams/${detailQuery.data.exam.id}`}>
-                          <Sparkles
-                            data-icon="inline-start"
-                            aria-hidden="true"
-                          />
+                          <Play data-icon="inline-start" aria-hidden="true" />
                           Practice Now
                         </Link>
                       </Button>
@@ -1201,26 +1212,26 @@ export function ArchiveExplorerClient({
                     {detailQuery.data.questions.map((q) => (
                       <div
                         key={q.questionId}
-                        className="flex flex-col gap-2.5 rounded-lg border border-border bg-surface-elevated p-3.5 shadow-2xs"
+                        className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-4 shadow-2xs"
                       >
-                        <div className="text-sm leading-relaxed font-extrabold text-pretty wrap-anywhere text-foreground">
+                        <div className="text-base leading-relaxed font-extrabold text-pretty wrap-anywhere text-foreground">
                           <span className="mr-1.5 text-accent-text tabular-nums">
                             Q{q.position}.
                           </span>
                           <SafeRichText content={q.statement} as="span" />
                         </div>
-                        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           {q.options.map((opt) => (
                             <div
                               key={opt.optionKey}
                               className={cn(
-                                "flex items-center gap-2 rounded-md border px-3 py-2 text-xs sm:text-sm",
+                                "flex items-center gap-2 rounded-md border px-3.5 py-2.5 text-sm sm:text-base",
                                 opt.isCorrect
-                                  ? "border-success/45 bg-success-subtle font-bold text-success"
-                                  : "border-border bg-muted/35 font-medium text-foreground"
+                                  ? "border-success/45 bg-success-subtle font-extrabold text-success"
+                                  : "border-border bg-muted/35 font-semibold text-foreground"
                               )}
                             >
-                              <span className="font-mono text-xs font-extrabold">
+                              <span className="font-mono text-sm font-extrabold">
                                 {opt.optionKey}.
                               </span>
                               <span className="leading-snug text-pretty wrap-anywhere">
@@ -1230,7 +1241,7 @@ export function ArchiveExplorerClient({
                           ))}
                         </div>
                         {q.explanation && (
-                          <div className="rounded-md border border-primary/20 bg-accent/45 px-3 py-2.5 text-xs leading-relaxed text-pretty wrap-anywhere text-foreground sm:text-sm">
+                          <div className="rounded-md border border-primary/20 bg-accent/45 px-3.5 py-3 text-sm leading-relaxed text-pretty wrap-anywhere text-foreground sm:text-base">
                             <span className="font-extrabold text-accent-text">
                               Explanation:{" "}
                             </span>
