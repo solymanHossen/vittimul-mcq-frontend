@@ -184,6 +184,161 @@ describe("Platform Interactive UI Views", () => {
     ).toHaveAttribute("href", "/practice")
   })
 
+  it("DashboardHubClient supports interactive weak-topic switching, instant sprint launch, chart day inspection, and recent activity tab", async () => {
+    const user = userEvent.setup()
+    const launchedPayloads: Array<Record<string, unknown>> = []
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.endsWith("/api/v1/exams") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body ?? "{}")) as Record<
+          string,
+          unknown
+        >
+        launchedPayloads.push(body)
+        return jsonRes(
+          {
+            exam: {
+              id: body.topicId ? "exam_topic_10" : "exam_sprint_25",
+              title: String(body.title ?? "Sprint"),
+            },
+          },
+          201
+        )
+      }
+      if (url.endsWith("/api/v1/attempts")) {
+        return jsonRes({ attempts: [] })
+      }
+      if (url.endsWith("/api/v1/curriculum")) {
+        return jsonRes({
+          topicMastery: [
+            {
+              topicId: "top_1",
+              topicName: "Constitution of Bangladesh",
+              subjectName: "Bangladesh Affairs",
+              totalAnswered: 10,
+              totalCorrect: 3,
+              masteryScore: 30,
+            },
+            {
+              topicId: "top_2",
+              topicName: "English Prepositions",
+              subjectName: "English",
+              totalAnswered: 10,
+              totalCorrect: 5,
+              masteryScore: 50,
+            },
+          ],
+        })
+      }
+      if (url.endsWith("/api/v1/reviews")) {
+        return jsonRes({ dueCount: 2, cards: [] })
+      }
+      if (url.includes("/api/v1/workspace/summary")) {
+        return jsonRes({
+          xp: 240,
+          streakDays: 4,
+          accuracy: 68,
+          rank: 5,
+          liveExamCount: 2,
+          dailyOutput: [
+            {
+              dayLabel: "13",
+              dateIso: "2026-12-13",
+              questionsSolved: 18,
+              accuracy: 65,
+              minutesStudied: 22,
+            },
+            {
+              dayLabel: "14",
+              dateIso: "2026-12-14",
+              questionsSolved: 30,
+              accuracy: 75,
+              minutesStudied: 40,
+            },
+          ],
+          topLeaderboard: [
+            {
+              userId: "u_1",
+              name: "Top Scholar",
+              points: 500,
+              accuracy: 91,
+              streakDays: 8,
+            },
+          ],
+          currentUserEntry: {
+            userId: "u_me",
+            name: "Learner",
+            points: 240,
+            accuracy: 68,
+            streakDays: 4,
+          },
+          recentActivities: [
+            {
+              id: "act_1",
+              type: "BATTLE",
+              title: "1v1 vs Nabil (English)",
+              detail: "WIN • 8-6 (+25 XP)",
+              timestampMs: Date.now(),
+              href: "/challenges",
+            },
+          ],
+        })
+      }
+      return jsonRes({})
+    })
+
+    renderWithQuery(<DashboardHubClient />)
+
+    expect(
+      await screen.findByText("Constitution of Bangladesh")
+    ).toBeInTheDocument()
+
+    // Switch to 2nd weak topic and launch targeted 10Q practice
+    await user.click(screen.getByRole("button", { name: /#2 50%/i }))
+    expect(screen.getByText("English Prepositions")).toBeInTheDocument()
+    await user.click(
+      screen.getByRole("button", {
+        name: /practice 10 questions on english prepositions/i,
+      })
+    )
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith("/exams/exam_topic_10")
+    })
+    expect(launchedPayloads[0]).toMatchObject({
+      mode: "CUSTOM_PRACTICE",
+      topicId: "top_2",
+      maxQuestions: 10,
+    })
+
+    // Select 25Q instant sprint and launch
+    await user.click(screen.getByRole("radio", { name: "25Q" }))
+    await user.click(screen.getByRole("button", { name: /^sprint$/i }))
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith("/exams/exam_sprint_25")
+    })
+    expect(launchedPayloads[1]).toMatchObject({
+      mode: "CUSTOM_PRACTICE",
+      maxQuestions: 25,
+    })
+
+    // Inspect earlier day bar in Daily Output & switch to Minutes metric
+    await user.click(
+      screen.getByRole("button", {
+        name: /2026-12-13: 18 questions, 22 minutes/i,
+      })
+    )
+    expect(screen.getByText("2026-12-13")).toBeInTheDocument()
+    await user.click(screen.getByRole("radio", { name: "Min" }))
+    expect(screen.getByText(/62 min total/i)).toBeInTheDocument()
+
+    // Switch Leaderboard card to Recent tab
+    await user.click(screen.getByRole("tab", { name: "Recent" }))
+    expect(
+      await screen.findByText("1v1 vs Nabil (English)")
+    ).toBeInTheDocument()
+  })
+
   it("ExamRoomClient supports option selection, confidence toggle, submission, and graded result filtering", async () => {
     const user = userEvent.setup()
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
