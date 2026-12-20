@@ -214,7 +214,7 @@ export function DashboardStatusBar({
             size="sm"
             aria-label={`Study streak: ${streakDays} days`}
             className={cn(
-              "h-9 rounded-md px-3 text-xs font-extrabold tabular-nums shadow-2xs sm:text-sm",
+              "h-9 rounded-md px-3 text-xs font-bold tabular-nums shadow-2xs sm:text-sm",
               streakDays > 0
                 ? "border-warning/35 bg-warning-subtle/80 text-warning hover:border-warning/55 hover:bg-warning-subtle hover:text-warning"
                 : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
@@ -239,17 +239,17 @@ export function DashboardStatusBar({
         <PopoverContent align="end" className="w-80 gap-3 p-3.5">
           <div className="flex items-start justify-between gap-2">
             <PopoverHeader className="gap-0.5">
-              <PopoverTitle className="font-display text-sm font-extrabold text-foreground">
+              <PopoverTitle className="font-display text-sm font-bold text-foreground">
                 Study Streak
               </PopoverTitle>
-              <PopoverDescription className="text-xs font-bold">
+              <PopoverDescription className="text-xs font-medium">
                 Consistency builds exam-day recall.
               </PopoverDescription>
             </PopoverHeader>
             <Badge
               variant="outline"
               className={cn(
-                "shrink-0 px-2 py-0.5 text-xs font-extrabold",
+                "shrink-0 px-2 py-0.5 text-xs font-bold",
                 streakSafeToday
                   ? "border-success/30 bg-success-subtle text-success"
                   : streakAtRisk
@@ -267,14 +267,14 @@ export function DashboardStatusBar({
 
           <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/35 px-3 py-2.5">
             <div className="flex items-baseline gap-1.5">
-              <span className="font-display text-2xl leading-none font-extrabold text-warning tabular-nums">
+              <span className="font-display text-2xl leading-none font-bold text-warning tabular-nums">
                 {streakDays}
               </span>
-              <span className="text-xs font-extrabold text-foreground">
+              <span className="text-xs font-bold text-foreground">
                 {streakDays === 1 ? "day" : "days"}
               </span>
             </div>
-            <p className="text-right text-xs leading-snug font-bold text-muted-foreground">
+            <p className="text-right text-xs leading-snug font-medium text-muted-foreground">
               {streakSafeToday
                 ? `${todaySolved} Qs solved today — safe!`
                 : "Solve 1 question today to extend."}
@@ -283,7 +283,7 @@ export function DashboardStatusBar({
 
           {/* 7-Day Activity Strip */}
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between text-xs font-extrabold text-muted-foreground">
+            <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
               <span>Last {lastSevenDays.length} days</span>
               <span className="tabular-nums">
                 {activeDaysInWindow}/{lastSevenDays.length} active
@@ -303,7 +303,7 @@ export function DashboardStatusBar({
                         : "border-border bg-surface-elevated"
                     )}
                   >
-                    <span className="text-xs leading-none font-extrabold text-muted-foreground tabular-nums">
+                    <span className="text-xs leading-none font-bold text-muted-foreground tabular-nums">
                       {day.dayLabel}
                     </span>
                     <span
@@ -327,7 +327,7 @@ export function DashboardStatusBar({
                         />
                       )}
                     </span>
-                    <span className="text-xs leading-none font-extrabold text-foreground tabular-nums">
+                    <span className="text-xs leading-none font-bold text-foreground tabular-nums">
                       {day.questionsSolved}
                     </span>
                   </div>
@@ -338,20 +338,20 @@ export function DashboardStatusBar({
 
           <div className="grid grid-cols-3 gap-1.5 text-center">
             <div className="rounded-md border border-border bg-surface-elevated px-2 py-1.5">
-              <p className="text-xs font-bold text-muted-foreground">Best</p>
-              <p className="text-sm font-extrabold text-foreground tabular-nums">
+              <p className="text-xs font-medium text-muted-foreground">Best</p>
+              <p className="text-sm font-bold text-foreground tabular-nums">
                 {bestDaySolved}Q
               </p>
             </div>
             <div className="rounded-md border border-border bg-surface-elevated px-2 py-1.5">
-              <p className="text-xs font-bold text-muted-foreground">Today</p>
-              <p className="text-sm font-extrabold text-foreground tabular-nums">
+              <p className="text-xs font-medium text-muted-foreground">Today</p>
+              <p className="text-sm font-bold text-foreground tabular-nums">
                 {todaySolved}Q
               </p>
             </div>
             <div className="rounded-md border border-border bg-surface-elevated px-2 py-1.5">
-              <p className="text-xs font-bold text-muted-foreground">Time</p>
-              <p className="text-sm font-extrabold text-foreground tabular-nums">
+              <p className="text-xs font-medium text-muted-foreground">Time</p>
+              <p className="text-sm font-bold text-foreground tabular-nums">
                 {windowMinutes}m
               </p>
             </div>
@@ -362,7 +362,7 @@ export function DashboardStatusBar({
               asChild
               variant="outline"
               size="sm"
-              className="h-9 w-full text-xs font-extrabold sm:text-sm"
+              className="h-9 w-full text-xs font-bold sm:text-sm"
             >
               <Link href="/analytics" onClick={() => setStreakOpen(false)}>
                 <BarChart2 data-icon="inline-start" aria-hidden="true" />
@@ -382,7 +382,7 @@ export function DashboardStatusBar({
                   title: "5-Question Streak Sprint",
                 })
               }}
-              className="h-9 w-full text-xs font-extrabold sm:text-sm"
+              className="h-9 w-full text-xs font-bold sm:text-sm"
             >
               {launchingKey === "streak_sprint" ? (
                 <Spinner data-icon="inline-start" />
@@ -415,7 +415,7 @@ export function DashboardStatusBar({
             size="sm"
             aria-label={`Live exams: ${displayedLiveCount} active`}
             className={cn(
-              "h-9 rounded-md px-3 text-xs font-extrabold tabular-nums shadow-2xs sm:text-sm",
+              "h-9 rounded-md px-3 text-xs font-bold tabular-nums shadow-2xs sm:text-sm",
               displayedLiveCount > 0
                 ? "border-destructive/35 bg-destructive-subtle/80 text-destructive-text hover:border-destructive/55 hover:bg-destructive-subtle hover:text-destructive-text"
                 : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
@@ -443,10 +443,10 @@ export function DashboardStatusBar({
           >
             <div className="flex items-start justify-between gap-2">
               <PopoverHeader className="gap-0.5">
-                <PopoverTitle className="font-display text-sm font-extrabold text-foreground">
+                <PopoverTitle className="font-display text-sm font-bold text-foreground">
                   Live Model Tests
                 </PopoverTitle>
-                <PopoverDescription className="text-xs font-bold">
+                <PopoverDescription className="text-xs font-medium">
                   {effectiveTrack !== "ALL"
                     ? `Filtered for ${effectiveTrack}`
                     : "All exam categories"}
@@ -456,7 +456,7 @@ export function DashboardStatusBar({
               <TabsList className="min-h-7 shrink-0 rounded-md border border-border bg-muted/45 p-0.5">
                 <TabsTrigger
                   value="LIVE"
-                  className="min-h-6 rounded-sm px-2 py-0.5 text-xs font-extrabold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs"
+                  className="min-h-6 rounded-sm px-2 py-0.5 text-xs font-bold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs"
                 >
                   Live
                   {typeof liveTabCounts?.live === "number" && (
@@ -465,7 +465,7 @@ export function DashboardStatusBar({
                 </TabsTrigger>
                 <TabsTrigger
                   value="UPCOMING"
-                  className="min-h-6 rounded-sm px-2 py-0.5 text-xs font-extrabold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs"
+                  className="min-h-6 rounded-sm px-2 py-0.5 text-xs font-bold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs"
                 >
                   Upcoming
                   {typeof liveTabCounts?.upcoming === "number" && (
@@ -479,13 +479,13 @@ export function DashboardStatusBar({
 
             {liveExamsQuery.isError ? (
               <Alert variant="destructive">
-                <AlertDescription className="flex items-center justify-between gap-2 text-xs font-bold">
+                <AlertDescription className="flex items-center justify-between gap-2 text-xs font-medium">
                   <span>Could not load exams right now.</span>
                   <Button
                     type="button"
                     variant="outline"
                     size="xs"
-                    className="font-extrabold"
+                    className="font-bold"
                     onClick={() => void liveExamsQuery.refetch()}
                   >
                     Retry
@@ -504,10 +504,10 @@ export function DashboardStatusBar({
                 {liveExams.length === 0 ? (
                   <Empty className="border-0 py-3">
                     <EmptyHeader>
-                      <EmptyTitle className="text-sm font-extrabold">
+                      <EmptyTitle className="text-sm font-bold">
                         No {liveTab === "LIVE" ? "live" : "upcoming"} exams
                       </EmptyTitle>
-                      <EmptyDescription className="text-xs font-bold">
+                      <EmptyDescription className="text-xs font-medium">
                         {effectiveTrack !== "ALL"
                           ? `No ${liveTab.toLowerCase()} tests in ${effectiveTrack} right now.`
                           : "Check back soon or browse archived model tests."}
@@ -518,7 +518,7 @@ export function DashboardStatusBar({
                         type="button"
                         variant="outline"
                         size="xs"
-                        className="font-extrabold"
+                        className="font-bold"
                         onClick={() => setShowAllCategories(true)}
                       >
                         Show All Categories
@@ -539,10 +539,10 @@ export function DashboardStatusBar({
                             className="group flex items-center justify-between gap-2.5 rounded-md border border-border bg-muted/30 px-3 py-2 transition-colors duration-150 hover:border-primary/45 hover:bg-muted/60"
                           >
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-xs font-extrabold text-foreground sm:text-sm">
+                              <p className="truncate text-xs font-bold text-foreground sm:text-sm">
                                 {exam.title}
                               </p>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-bold text-muted-foreground tabular-nums">
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground tabular-nums">
                                 <span>{questionTotal} Qs</span>
                                 <span className="inline-flex items-center gap-1">
                                   <Clock
@@ -554,7 +554,7 @@ export function DashboardStatusBar({
                                 {exam.categoryCode && (
                                   <Badge
                                     variant="outline"
-                                    className="h-4.5 px-1.5 py-0 text-xs font-extrabold"
+                                    className="h-4.5 px-1.5 py-0 text-xs font-bold"
                                   >
                                     {exam.categoryCode}
                                   </Badge>
@@ -563,7 +563,7 @@ export function DashboardStatusBar({
                             </div>
                             <Badge
                               className={cn(
-                                "shrink-0 px-2 py-0.5 text-xs font-extrabold",
+                                "shrink-0 px-2 py-0.5 text-xs font-bold",
                                 isInProgress
                                   ? "border border-primary/25 bg-accent text-accent-text"
                                   : liveTab === "LIVE"
@@ -592,7 +592,7 @@ export function DashboardStatusBar({
           <Button
             asChild
             size="sm"
-            className="h-9 w-full text-xs font-extrabold sm:text-sm"
+            className="h-9 w-full text-xs font-bold sm:text-sm"
           >
             <Link href="/exams" onClick={() => setLiveOpen(false)}>
               Explore All Live Exams
@@ -619,7 +619,7 @@ export function DashboardStatusBar({
             size="sm"
             aria-label="Adjust daily question goal"
             className={cn(
-              "h-9 gap-2 rounded-md border-border bg-surface-elevated px-3 text-xs font-extrabold text-foreground shadow-2xs hover:border-primary/45 hover:bg-muted/40 sm:text-sm",
+              "h-9 gap-2 rounded-md border-border bg-surface-elevated px-3 text-xs font-bold text-foreground shadow-2xs hover:border-primary/45 hover:bg-muted/40 sm:text-sm",
               goalReached &&
                 "border-success/40 bg-success-subtle/75 text-success hover:border-success/60 hover:bg-success-subtle hover:text-success"
             )}
@@ -663,17 +663,17 @@ export function DashboardStatusBar({
         <PopoverContent align="end" className="w-80 gap-3 p-3.5">
           <div className="flex items-start justify-between gap-2">
             <PopoverHeader className="gap-0.5">
-              <PopoverTitle className="font-display text-sm font-extrabold text-foreground">
+              <PopoverTitle className="font-display text-sm font-bold text-foreground">
                 Daily Question Goal
               </PopoverTitle>
-              <PopoverDescription className="text-xs font-bold">
+              <PopoverDescription className="text-xs font-medium">
                 Set your target and finish today&apos;s quota.
               </PopoverDescription>
             </PopoverHeader>
             <Badge
               variant="outline"
               className={cn(
-                "shrink-0 px-2 py-0.5 text-xs font-extrabold tabular-nums",
+                "shrink-0 px-2 py-0.5 text-xs font-bold tabular-nums",
                 goalReached
                   ? "border-success/30 bg-success-subtle text-success"
                   : "border-primary/25 bg-accent text-accent-text"
@@ -687,16 +687,16 @@ export function DashboardStatusBar({
           <div className="flex flex-col gap-2 rounded-md border border-border bg-muted/35 p-2.5">
             <div className="flex items-baseline justify-between gap-2 tabular-nums">
               <div className="flex items-baseline gap-1">
-                <span className="font-display text-xl leading-none font-extrabold text-foreground">
+                <span className="font-display text-xl leading-none font-bold text-foreground">
                   {todaySolved}
                 </span>
-                <span className="text-xs font-extrabold text-muted-foreground">
+                <span className="text-xs font-bold text-muted-foreground">
                   / {dailyGoal} Qs
                 </span>
               </div>
               <span
                 className={cn(
-                  "text-xs font-extrabold",
+                  "text-xs font-bold",
                   goalReached ? "text-success" : "text-muted-foreground"
                 )}
               >
@@ -711,14 +711,14 @@ export function DashboardStatusBar({
               className="h-2"
               indicatorClassName={goalReached ? "bg-success" : "bg-primary"}
             />
-            <p className="text-xs font-bold text-muted-foreground tabular-nums">
+            <p className="text-xs font-medium text-muted-foreground tabular-nums">
               {todayMinutes} min studied today
             </p>
           </div>
 
           {/* Quick Presets */}
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-extrabold text-muted-foreground">
+            <span className="text-xs font-bold text-muted-foreground">
               Quick targets
             </span>
             <ToggleGroup
@@ -737,7 +737,7 @@ export function DashboardStatusBar({
                   value={String(preset)}
                   variant="outline"
                   size="sm"
-                  className="h-8 rounded-md px-0 text-xs font-extrabold tabular-nums data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                  className="h-8 rounded-md px-0 text-xs font-bold tabular-nums data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
                 >
                   {preset}Q
                 </ToggleGroupItem>
@@ -751,7 +751,7 @@ export function DashboardStatusBar({
               <Field className="gap-1.5">
                 <FieldLabel
                   htmlFor="custom-daily-goal"
-                  className="text-xs font-extrabold text-muted-foreground"
+                  className="text-xs font-bold text-muted-foreground"
                 >
                   Custom target ({MIN_DAILY_GOAL}–{MAX_DAILY_GOAL} Qs)
                 </FieldLabel>
@@ -777,7 +777,7 @@ export function DashboardStatusBar({
                       onChange={(event) =>
                         setCustomGoalDraft(event.target.value)
                       }
-                      className="text-center text-sm font-extrabold tabular-nums"
+                      className="text-center text-sm font-bold tabular-nums"
                     />
                     <InputGroupAddon align="inline-end">
                       <InputGroupButton
@@ -794,7 +794,7 @@ export function DashboardStatusBar({
                     type="submit"
                     variant="outline"
                     size="sm"
-                    className="h-9 shrink-0 px-3 text-xs font-extrabold"
+                    className="h-9 shrink-0 px-3 text-xs font-bold"
                   >
                     Save
                   </Button>
@@ -819,7 +819,7 @@ export function DashboardStatusBar({
                   : `Daily Goal Practice (${nextGoalBatch} Qs)`,
               })
             }}
-            className="h-9 w-full text-xs font-extrabold sm:text-sm"
+            className="h-9 w-full text-xs font-bold sm:text-sm"
           >
             {launchingKey === "goal_sprint" ? (
               <Spinner data-icon="inline-start" />

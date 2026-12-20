@@ -24,9 +24,7 @@ function renderWithQuery(ui: ReactElement) {
       mutations: { retry: false },
     },
   })
-  return render(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>
-  )
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
 }
 
 function jsonRes(data: unknown, status = 200) {
@@ -116,7 +114,7 @@ describe("Platform Interactive UI Views", () => {
     renderWithQuery(<DashboardHubClient />)
 
     expect(
-      await screen.findByRole("heading", { name: "BCS Preparation" })
+      await screen.findByRole("heading", { name: "Your learning dashboard" })
     ).toBeInTheDocument()
     expect(
       screen.getByRole("heading", { name: "Today's Priority" })
@@ -133,9 +131,7 @@ describe("Platform Interactive UI Views", () => {
     expect(
       screen.getByRole("heading", { name: "Improve Accuracy" })
     ).toBeInTheDocument()
-    expect(
-      screen.getByText("Constitution of Bangladesh")
-    ).toBeInTheDocument()
+    expect(screen.getByText("Constitution of Bangladesh")).toBeInTheDocument()
     expect(screen.getByText("40%")).toBeInTheDocument()
     expect(
       screen.getByRole("heading", { name: "Learning Cycle" })
@@ -154,6 +150,28 @@ describe("Platform Interactive UI Views", () => {
     expect(
       screen.queryByRole("button", { name: /fix-it drill/i })
     ).not.toBeInTheDocument()
+  })
+
+  it("reports review-load failures without claiming reviews are cleared", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith("/api/v1/reviews")) return jsonRes({}, 503)
+      if (url.endsWith("/api/v1/attempts")) return jsonRes({ attempts: [] })
+      if (url.endsWith("/api/v1/curriculum"))
+        return jsonRes({ topicMastery: [] })
+      return jsonRes({})
+    })
+    renderWithQuery(<DashboardHubClient />)
+    expect(
+      await screen.findByText("Review status unavailable.")
+    ).toBeInTheDocument()
+    expect(screen.getByRole("alert")).toBeInTheDocument()
+    expect(
+      screen.queryByText("You’re caught up on reviews.")
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: /open spaced review/i })
+    ).toHaveAttribute("href", "/practice")
   })
 
   it("shows a spaced-review action when there are no due reviews", async () => {
@@ -176,9 +194,7 @@ describe("Platform Interactive UI Views", () => {
 
     renderWithQuery(<DashboardHubClient />)
 
-    expect(
-      await screen.findByText(/caught up on reviews/i)
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/caught up on reviews/i)).toBeInTheDocument()
     expect(
       screen.getByRole("link", { name: /open spaced review/i })
     ).toHaveAttribute("href", "/practice")
@@ -465,9 +481,7 @@ describe("Platform Interactive UI Views", () => {
       screen.getByRole("button", { name: /live exams: 1 active/i })
     )
     expect(await screen.findByText("Resume")).toBeInTheDocument()
-    expect(
-      screen.getAllByText("47th BCS Weekly Live Test")
-    ).toHaveLength(2)
+    expect(screen.getAllByText("47th BCS Weekly Live Test")).toHaveLength(2)
     await user.click(screen.getByRole("tab", { name: /upcoming/i }))
     expect(
       await screen.findByText("BUET Admission Model Test")
@@ -681,7 +695,9 @@ describe("Platform Interactive UI Views", () => {
       )
     })
 
-    const { container } = renderWithQuery(<ExamRoomClient examId="exam_dental" />)
+    const { container } = renderWithQuery(
+      <ExamRoomClient examId="exam_dental" />
+    )
 
     expect(
       await screen.findByText("First question visible immediately?")
@@ -689,7 +705,9 @@ describe("Platform Interactive UI Views", () => {
     expect(
       screen.getByText("Second question also visible with zero pagination?")
     ).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: /^next$/i })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: /^next$/i })
+    ).not.toBeInTheDocument()
 
     // Toggle fullscreen mode on and off
     await user.click(screen.getByRole("button", { name: /^fullscreen$/i }))
@@ -722,8 +740,18 @@ describe("Platform Interactive UI Views", () => {
               difficulty: 2,
               examSourceNames: ["46th BCS ICT"],
               options: [
-                { optionKey: "A", label: "Durability", isCorrect: true, order: 1 },
-                { optionKey: "B", label: "Density", isCorrect: false, order: 2 },
+                {
+                  optionKey: "A",
+                  label: "Durability",
+                  isCorrect: true,
+                  order: 1,
+                },
+                {
+                  optionKey: "B",
+                  label: "Density",
+                  isCorrect: false,
+                  order: 2,
+                },
               ],
             },
             intervalPreviews: {
@@ -828,7 +856,10 @@ describe("Platform Interactive UI Views", () => {
 
     const { unmount } = renderWithQuery(<ChallengesClient />)
     await screen.findByLabelText(/challenge invite code/i)
-    await user.type(screen.getByLabelText(/challenge invite code/i), "BCS47LIVE")
+    await user.type(
+      screen.getByLabelText(/challenge invite code/i),
+      "BCS47LIVE"
+    )
     await user.click(screen.getByRole("button", { name: /join room/i }))
     expect(
       await screen.findByText(/joined challenge: 47th bcs live/i)
@@ -839,9 +870,7 @@ describe("Platform Interactive UI Views", () => {
     expect(await screen.findByText("Draft question?")).toBeInTheDocument()
 
     // Switch to Security Audit Trail tab and filter by CRITICAL
-    await user.click(
-      screen.getByRole("tab", { name: /security audit trail/i })
-    )
+    await user.click(screen.getByRole("tab", { name: /security audit trail/i }))
     expect(screen.getByText("AUTH_LOGIN_SUCCESS")).toBeInTheDocument()
     expect(screen.getByText("AUTH_FORBIDDEN_ACCESS")).toBeInTheDocument()
 

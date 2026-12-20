@@ -278,8 +278,14 @@ export function DashboardHubClient() {
 
   const loading =
     (attemptsQuery.isPending && !attemptsQuery.data) ||
-    (reviewsQuery.isPending && !reviewsQuery.data)
-  const hasLoadError = attemptsQuery.isError || summaryQuery.isError
+    (reviewsQuery.isPending && !reviewsQuery.data) ||
+    (curriculumQuery.isPending && !curriculumQuery.data) ||
+    (summaryQuery.isPending && !summaryQuery.data)
+  const hasLoadError =
+    attemptsQuery.isError ||
+    summaryQuery.isError ||
+    reviewsQuery.isError ||
+    curriculumQuery.isError
 
   const metrics = useMemo(() => {
     const totalAttempts = attempts.length
@@ -470,26 +476,32 @@ export function DashboardHubClient() {
   )
   const goalLineBottomPct =
     chartMetric === "questions"
-      ? Math.min(95, Math.max(12, Math.round((dailyGoal / maxChartScale) * 100)))
+      ? Math.min(
+          95,
+          Math.max(12, Math.round((dailyGoal / maxChartScale) * 100))
+        )
       : null
 
   const topThree = summary.topLeaderboard ?? []
   const displayXp = summary.xp ?? 0
-  const streakDays = summary.streakDays ?? summary.currentUserEntry?.streakDays ?? 0
+  const streakDays =
+    summary.streakDays ?? summary.currentUserEntry?.streakDays ?? 0
   const liveExamCount = summary.liveExamCount ?? 0
   const displayAccuracy =
     metrics.totalAttempts > 0 ? metrics.accuracy : (summary.accuracy ?? 0)
-  const accuracyTone = getAccuracyTone(displayAccuracy)
+  const accuracyTone =
+    metrics.answered > 0 || displayAccuracy > 0
+      ? getAccuracyTone(displayAccuracy)
+      : {
+          label: "Start learning",
+          iconClass: "bg-accent text-accent-text",
+          badgeClass: "border border-border bg-muted text-muted-foreground",
+          valueClass: "text-muted-foreground",
+          barClass: "bg-primary",
+        }
   const hasDueReviews = dueCount > 0
 
   const practicedToday = todaySolved > 0
-  const mistakesCleared = metrics.answered > 0 && metrics.wrong === 0
-  const reviewsCleared = !hasDueReviews && metrics.answered > 0
-  const completedCycleCount = [
-    practicedToday,
-    mistakesCleared,
-    reviewsCleared,
-  ].filter(Boolean).length
 
   const learningCycleSteps = [
     {
@@ -507,7 +519,7 @@ export function DashboardHubClient() {
       href: "/practice?mode=MISTAKES",
       icon: ListChecks,
       iconTone: "bg-warning-subtle text-warning",
-      done: mistakesCleared,
+      done: false,
       badge: metrics.wrong > 0 ? `${metrics.wrong}` : undefined,
     },
     {
@@ -516,7 +528,7 @@ export function DashboardHubClient() {
       href: "/practice",
       icon: RefreshCw,
       iconTone: "bg-success-subtle text-success",
-      done: reviewsCleared,
+      done: false,
       badge: hasDueReviews ? `${dueCount}` : undefined,
     },
   ]
@@ -571,11 +583,11 @@ export function DashboardHubClient() {
     ? /\bpreparation\b/i.test(activeCategory.name)
       ? activeCategory.name
       : `${activeCategory.name} Preparation`
-    : "BCS Preparation"
+    : "Your learning dashboard"
   const dashboardSubtitle =
-    activeCategory?.code.toUpperCase() === "BCS" || !activeCategory
+    activeCategory?.code.toUpperCase() === "BCS"
       ? "বাংলাদেশ সিভিল সার্ভিস পরীক্ষার প্রস্তুতি"
-      : activeCategory.description || "আপনার পরীক্ষাভিত্তিক প্রস্তুতি"
+      : activeCategory?.description || "আজকের পড়া, অনুশীলন ও অগ্রগতি—সব এক জায়গায়"
 
   const leaderGap =
     topThree[0] &&
@@ -589,18 +601,19 @@ export function DashboardHubClient() {
       {hasLoadError && (
         <Alert variant="destructive">
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-            <span className="font-bold">
+            <span className="font-medium">
               Some dashboard metrics could not be loaded. Please try again.
             </span>
             <Button
               type="button"
               variant="outline"
               size="xs"
-              className="font-extrabold"
+              className="font-bold"
               onClick={() => {
                 void attemptsQuery.refetch()
                 void reviewsQuery.refetch()
                 void summaryQuery.refetch()
+                void curriculumQuery.refetch()
               }}
             >
               Retry
@@ -610,7 +623,7 @@ export function DashboardHubClient() {
       )}
 
       {/* Compact Student Cockpit Header */}
-      <header className="flex min-w-0 flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-category-badge-bg text-category-badge-fg shadow-2xs">
             {activeCategory ? (
@@ -624,16 +637,16 @@ export function DashboardHubClient() {
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
+              <h1 className="font-display text-2xl leading-snug font-bold tracking-normal text-foreground sm:text-3xl">
                 {dashboardTitle}
               </h1>
               {activeCategory && (
-                <Badge className="border border-category-badge-bg/25 bg-category-badge-subtle text-xs font-extrabold text-category-badge-subtle-fg">
+                <Badge className="border border-category-badge-bg/25 bg-category-badge-subtle text-xs font-bold text-category-badge-subtle-fg">
                   {activeCategory.code}
                 </Badge>
               )}
             </div>
-            <p className="mt-0.5 truncate text-xs font-bold text-muted-foreground sm:text-sm">
+            <p className="mt-1 text-sm leading-relaxed font-medium text-muted-foreground">
               {dashboardSubtitle}
             </p>
           </div>
@@ -680,7 +693,7 @@ export function DashboardHubClient() {
               aria-hidden="true"
             />
           </span>
-          <h2 className="font-display text-base leading-tight font-extrabold tracking-tight text-foreground sm:text-lg">
+          <h2 className="font-display text-lg leading-snug font-bold tracking-normal text-foreground sm:text-xl">
             Today&apos;s Priority
           </h2>
         </div>
@@ -691,10 +704,12 @@ export function DashboardHubClient() {
         />
 
         <div className="min-w-0 flex-1">
-          <p className="text-sm leading-snug font-extrabold text-foreground sm:text-base">
-            {hasDueReviews ? (
+          <p className="text-sm leading-snug font-bold text-foreground sm:text-base">
+            {reviewsQuery.isError ? (
+              "Review status unavailable."
+            ) : hasDueReviews ? (
               <>
-                <span className="text-lg font-extrabold text-warning tabular-nums sm:text-xl">
+                <span className="text-lg font-bold text-warning tabular-nums sm:text-xl">
                   {dueCount.toLocaleString()}
                 </span>{" "}
                 questions due for review.
@@ -703,7 +718,7 @@ export function DashboardHubClient() {
               "You’re caught up on reviews."
             )}
           </p>
-          <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
+          <p className="text-sm leading-relaxed font-medium text-muted-foreground">
             {hasDueReviews
               ? "Review now to strengthen long-term memory."
               : "Keep your streak sharp with a quick practice sprint."}
@@ -714,7 +729,7 @@ export function DashboardHubClient() {
           <Button
             asChild
             size="sm"
-            className="h-9 w-full px-3.5 text-sm font-extrabold sm:w-auto"
+            className="h-10 w-full px-3.5 text-base font-bold sm:w-auto"
           >
             <Link href="/practice">
               <Layers data-icon="inline-start" aria-hidden="true" />
@@ -729,7 +744,7 @@ export function DashboardHubClient() {
             asChild
             variant="outline"
             size="sm"
-            className="h-9 w-full border-border px-3 text-sm font-extrabold text-foreground hover:border-primary/40 hover:bg-muted/50 sm:w-auto"
+            className="h-10 w-full border-border px-3 text-base font-bold text-foreground hover:border-primary/40 hover:bg-muted/50 sm:w-auto"
           >
             <Link href="/quick-practice">
               Quick Practice
@@ -774,13 +789,13 @@ export function DashboardHubClient() {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1.5">
-                  <h2 className="truncate text-xs font-extrabold text-muted-foreground">
+                  <h2 className="truncate text-sm font-semibold text-muted-foreground">
                     {label}
                   </h2>
                   {meta && (
                     <span
                       className={cn(
-                        "inline-flex shrink-0 rounded-sm px-1.5 py-0.5 text-xs leading-none font-extrabold tabular-nums",
+                        "hidden shrink-0 rounded-sm px-1.5 py-0.5 text-xs leading-none font-bold tabular-nums sm:inline-flex",
                         metaClass
                       )}
                     >
@@ -790,11 +805,11 @@ export function DashboardHubClient() {
                 </div>
                 <div className="mt-1 flex items-baseline justify-between gap-1">
                   <div className="flex items-baseline gap-1">
-                    <p className="text-xl leading-none font-extrabold tracking-tight text-foreground tabular-nums sm:text-2xl">
+                    <p className="text-2xl leading-none font-bold tracking-normal text-foreground tabular-nums sm:text-3xl">
                       {value}
                     </p>
                     {unit && (
-                      <span className="text-xs font-extrabold text-muted-foreground">
+                      <span className="text-xs font-bold text-muted-foreground">
                         {unit}
                       </span>
                     )}
@@ -817,7 +832,7 @@ export function DashboardHubClient() {
       >
         {/* Card 1: Continue Learning */}
         <Card className="flex flex-col justify-between gap-2.5 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
-          <CardHeader className="flex flex-row items-center justify-between gap-2 px-3.5 sm:px-4">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 px-3.5 sm:px-4">
             <div className="flex min-w-0 items-center gap-2">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
                 <BookOpen
@@ -826,13 +841,13 @@ export function DashboardHubClient() {
                   aria-hidden="true"
                 />
               </span>
-              <CardTitle className="truncate font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+              <CardTitle className="truncate font-display text-lg font-bold tracking-normal text-foreground sm:text-xl">
                 <h2>Continue Learning</h2>
               </CardTitle>
             </div>
             {unfinishedAttempt ? (
               <CardAction className="shrink-0 self-center">
-                <Badge className="border border-primary/25 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text">
+                <Badge className="border border-primary/25 bg-accent px-2 py-0.5 text-xs font-bold text-accent-text">
                   In progress
                 </Badge>
               </CardAction>
@@ -840,7 +855,7 @@ export function DashboardHubClient() {
               <CardAction className="shrink-0 self-center">
                 <Badge
                   variant="outline"
-                  className="px-2 py-0.5 text-xs font-extrabold tabular-nums"
+                  className="px-2 py-0.5 text-xs font-bold tabular-nums"
                 >
                   {metrics.totalAttempts} done
                 </Badge>
@@ -851,7 +866,7 @@ export function DashboardHubClient() {
           <CardContent className="flex flex-1 flex-col justify-between gap-2.5 px-3.5 sm:px-4">
             {unfinishedAttempt ? (
               <div className="flex flex-1 flex-col justify-center gap-1 rounded-md border border-primary/20 bg-accent/40 px-3 py-2.5 text-left">
-                <div className="flex items-center justify-between gap-2 text-xs font-bold text-accent-text">
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-accent-text">
                   <span className="inline-flex items-center gap-1">
                     <Clock className="size-3.5" aria-hidden="true" />
                     Active session
@@ -859,17 +874,17 @@ export function DashboardHubClient() {
                   {unfinishedAttempt.totalCorrect +
                     unfinishedAttempt.totalWrong >
                     0 && (
-                    <span className="font-extrabold tabular-nums">
+                    <span className="font-bold tabular-nums">
                       {unfinishedAttempt.totalCorrect +
                         unfinishedAttempt.totalWrong}{" "}
                       answered
                     </span>
                   )}
                 </div>
-                <p className="line-clamp-2 text-sm leading-snug font-extrabold text-foreground sm:text-base">
+                <p className="line-clamp-2 text-sm leading-snug font-bold text-foreground sm:text-base">
                   {unfinishedAttempt.examTitle}
                 </p>
-                <p className="text-xs font-semibold text-muted-foreground">
+                <p className="text-sm leading-relaxed font-medium text-muted-foreground">
                   Pick up right where you paused.
                 </p>
               </div>
@@ -878,17 +893,17 @@ export function DashboardHubClient() {
                 href={`/exams/${latestCompletedAttempt.examId}`}
                 className="flex flex-1 flex-col justify-center gap-1 rounded-md border border-border bg-muted/35 px-3 py-2.5 text-left transition-colors duration-150 hover:border-primary/40 hover:bg-muted/60"
               >
-                <div className="flex items-center justify-between gap-2 text-xs font-bold text-muted-foreground">
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
                   <span>Last completed</span>
-                  <span className="font-extrabold text-foreground tabular-nums">
+                  <span className="font-bold text-foreground tabular-nums">
                     {formatCentiMarks(latestCompletedAttempt.finalScoreCenti)}{" "}
                     pts
                   </span>
                 </div>
-                <p className="line-clamp-1 text-sm leading-snug font-extrabold text-foreground">
+                <p className="line-clamp-1 text-sm leading-snug font-bold text-foreground">
                   {latestCompletedAttempt.examTitle}
                 </p>
-                <p className="text-xs font-semibold text-muted-foreground">
+                <p className="text-xs font-bold text-muted-foreground">
                   {latestCompletedAttempt.totalCorrect} right ·{" "}
                   {latestCompletedAttempt.totalWrong} wrong · Retake or review
                 </p>
@@ -903,10 +918,10 @@ export function DashboardHubClient() {
                   />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-extrabold text-foreground">
+                  <p className="text-sm font-bold text-foreground">
                     No unfinished lessons
                   </p>
-                  <p className="text-xs font-semibold text-muted-foreground">
+                  <p className="text-xs font-bold text-muted-foreground">
                     Start a topic from Study Materials.
                   </p>
                 </div>
@@ -917,7 +932,7 @@ export function DashboardHubClient() {
               asChild
               variant="outline-primary"
               size="sm"
-              className="mt-auto h-9 w-full text-sm font-extrabold text-accent-text hover:text-accent-text"
+              className="mt-auto h-10 w-full text-base font-bold text-accent-text hover:text-accent-text"
             >
               <Link
                 href={
@@ -937,7 +952,7 @@ export function DashboardHubClient() {
 
         {/* Card 2: Improve Accuracy (Interactive Weak-Topic Selector + 1-Click Practice) */}
         <Card className="flex flex-col justify-between gap-2.5 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
-          <CardHeader className="flex flex-row items-center justify-between gap-2 px-3.5 sm:px-4">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 px-3.5 sm:px-4">
             <div className="flex min-w-0 items-center gap-2">
               <span
                 className={cn(
@@ -951,14 +966,14 @@ export function DashboardHubClient() {
                   aria-hidden="true"
                 />
               </span>
-              <CardTitle className="truncate font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+              <CardTitle className="truncate font-display text-lg font-bold tracking-normal text-foreground sm:text-xl">
                 <h2>Improve Accuracy</h2>
               </CardTitle>
             </div>
             <CardAction className="shrink-0 self-center">
               <Badge
                 className={cn(
-                  "px-2 py-0.5 text-xs font-extrabold",
+                  "px-2 py-0.5 text-xs font-bold",
                   accuracyTone.badgeClass
                 )}
               >
@@ -974,17 +989,17 @@ export function DashboardHubClient() {
                   <div className="flex items-baseline gap-1.5">
                     <span
                       className={cn(
-                        "text-2xl leading-none font-extrabold tabular-nums",
+                        "text-2xl leading-none font-bold tabular-nums",
                         accuracyTone.valueClass
                       )}
                     >
                       {displayAccuracy}%
                     </span>
-                    <span className="text-xs font-bold text-muted-foreground">
+                    <span className="text-xs font-medium text-muted-foreground">
                       accuracy
                     </span>
                   </div>
-                  <span className="text-xs font-bold text-muted-foreground tabular-nums">
+                  <span className="text-xs font-medium text-muted-foreground tabular-nums">
                     Target 70%
                   </span>
                 </div>
@@ -1012,9 +1027,11 @@ export function DashboardHubClient() {
                             key={topic.topicId}
                             type="button"
                             aria-pressed={isSelected}
-                            onClick={() => setSelectedWeakTopicId(topic.topicId)}
+                            onClick={() =>
+                              setSelectedWeakTopicId(topic.topicId)
+                            }
                             className={cn(
-                              "inline-flex h-6 items-center gap-1 rounded-sm border px-2 text-xs font-extrabold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                              "inline-flex h-6 items-center gap-1 rounded-sm border px-2 text-xs font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
                               isSelected
                                 ? "border-primary/40 bg-accent text-accent-text"
                                 : "border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -1032,21 +1049,21 @@ export function DashboardHubClient() {
 
                   <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-2.5 py-2">
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                         <span>Weakest topic</span>
                         <span className="tabular-nums">
                           · {activeWeakTopic.totalCorrect}/
                           {activeWeakTopic.totalAnswered}
                         </span>
                       </div>
-                      <p className="truncate text-sm leading-snug font-extrabold text-foreground">
+                      <p className="truncate text-sm leading-snug font-bold text-foreground">
                         {activeWeakTopic.topicName}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       <span
                         className={cn(
-                          "rounded-sm px-1.5 py-0.5 text-xs font-extrabold tabular-nums",
+                          "rounded-sm px-1.5 py-0.5 text-xs font-bold tabular-nums",
                           getAccuracyTone(activeWeakTopic.masteryScore)
                             .badgeClass
                         )}
@@ -1069,7 +1086,7 @@ export function DashboardHubClient() {
                             }
                           )
                         }
-                        className="h-7 px-2 text-xs font-extrabold"
+                        className="h-7 px-2 text-xs font-bold"
                       >
                         {launchingKey === `weak_${activeWeakTopic.topicId}` ? (
                           <Spinner data-icon="inline-start" />
@@ -1082,7 +1099,7 @@ export function DashboardHubClient() {
                   </div>
                 </div>
               ) : (
-                <p className="text-xs font-semibold text-muted-foreground">
+                <p className="text-xs font-bold text-muted-foreground">
                   Practice more to unlock weak-topic insights.
                 </p>
               )}
@@ -1091,7 +1108,7 @@ export function DashboardHubClient() {
             <Button
               asChild
               size="sm"
-              className="mt-auto h-9 w-full text-sm font-extrabold"
+              className="mt-auto h-10 w-full text-base font-bold"
             >
               <Link href="/quick-practice">
                 Start Practice
@@ -1103,7 +1120,7 @@ export function DashboardHubClient() {
 
         {/* Card 3: Learning Cycle + One-Click Instant Sprint */}
         <Card className="flex flex-col justify-between gap-2.5 rounded-lg border border-border bg-muted/35 py-3 shadow-2xs">
-          <CardHeader className="flex flex-row items-center justify-between gap-2 px-3.5 sm:px-4">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 px-3.5 sm:px-4">
             <div className="flex min-w-0 items-center gap-2">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-success-subtle text-success">
                 <RefreshCw
@@ -1112,7 +1129,7 @@ export function DashboardHubClient() {
                   aria-hidden="true"
                 />
               </span>
-              <CardTitle className="truncate font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+              <CardTitle className="truncate font-display text-lg font-bold tracking-normal text-foreground sm:text-xl">
                 <h2>Learning Cycle</h2>
               </CardTitle>
             </div>
@@ -1120,12 +1137,11 @@ export function DashboardHubClient() {
               <Badge
                 variant="outline"
                 className={cn(
-                  "px-2 py-0.5 text-xs font-extrabold tabular-nums",
-                  completedCycleCount === 3 &&
-                    "border-success/30 bg-success-subtle text-success"
+                  "px-2 py-0.5 text-xs font-bold tabular-nums",
+                  "border-border bg-muted/30 text-muted-foreground"
                 )}
               >
-                {completedCycleCount}/3 today
+                Practice · Review
               </Badge>
             </CardAction>
           </CardHeader>
@@ -1133,7 +1149,10 @@ export function DashboardHubClient() {
           <CardContent className="flex flex-1 flex-col justify-between gap-2.5 px-3.5 sm:px-4">
             <div className="flex items-center justify-between gap-1.5">
               {learningCycleSteps.map(
-                ({ step, label, href, icon: Icon, iconTone, done, badge }, index) => (
+                (
+                  { step, label, href, icon: Icon, iconTone, done, badge },
+                  index
+                ) => (
                   <Fragment key={label}>
                     <Link
                       href={href}
@@ -1144,10 +1163,14 @@ export function DashboardHubClient() {
                           aria-label="Completed today"
                           className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-sm bg-success-subtle text-success"
                         >
-                          <Check className="size-3" strokeWidth={2.8} aria-hidden="true" />
+                          <Check
+                            className="size-3"
+                            strokeWidth={2.8}
+                            aria-hidden="true"
+                          />
                         </span>
                       ) : badge ? (
-                        <span className="absolute top-1 right-1 rounded-sm bg-muted px-1 py-0.5 text-xs leading-none font-extrabold text-foreground tabular-nums">
+                        <span className="absolute top-1 right-1 rounded-sm bg-muted px-1 py-0.5 text-xs leading-none font-bold text-foreground tabular-nums">
                           {badge}
                         </span>
                       ) : null}
@@ -1163,7 +1186,7 @@ export function DashboardHubClient() {
                           aria-hidden="true"
                         />
                       </span>
-                      <span className="text-xs leading-tight font-extrabold text-foreground">
+                      <span className="text-xs leading-tight font-bold text-foreground">
                         <span className="sr-only">Step {step}: </span>
                         {label}
                       </span>
@@ -1196,7 +1219,7 @@ export function DashboardHubClient() {
                     key={count}
                     value={String(count)}
                     size="sm"
-                    className="h-7 rounded-sm px-2 text-xs font-extrabold tabular-nums text-muted-foreground hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-text"
+                    className="h-7 rounded-sm px-2 text-xs font-bold text-muted-foreground tabular-nums hover:text-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-text"
                   >
                     {count}Q
                   </ToggleGroupItem>
@@ -1213,7 +1236,7 @@ export function DashboardHubClient() {
                     title: `Instant ${sprintCount}-Question Sprint`,
                   })
                 }
-                className="h-7 px-2.5 text-xs font-extrabold"
+                className="h-7 px-2.5 text-xs font-bold"
               >
                 {launchingKey === "instant_sprint" ? (
                   <Spinner data-icon="inline-start" />
@@ -1243,7 +1266,7 @@ export function DashboardHubClient() {
                   aria-hidden="true"
                 />
               </span>
-              <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+              <CardTitle className="font-display text-lg font-bold tracking-normal text-foreground sm:text-xl">
                 <h2>Daily Output</h2>
               </CardTitle>
             </div>
@@ -1261,14 +1284,14 @@ export function DashboardHubClient() {
                 <ToggleGroupItem
                   value="questions"
                   size="sm"
-                  className="h-6 rounded-sm px-2 text-xs font-extrabold text-muted-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
+                  className="h-6 rounded-sm px-2 text-xs font-bold text-muted-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
                 >
                   Qs
                 </ToggleGroupItem>
                 <ToggleGroupItem
                   value="minutes"
                   size="sm"
-                  className="h-6 rounded-sm px-2 text-xs font-extrabold text-muted-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
+                  className="h-6 rounded-sm px-2 text-xs font-bold text-muted-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
                 >
                   Min
                 </ToggleGroupItem>
@@ -1290,7 +1313,7 @@ export function DashboardHubClient() {
                     key={days}
                     value={days}
                     size="sm"
-                    className="h-6 rounded-sm px-2 text-xs font-extrabold tabular-nums text-muted-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                    className="h-6 rounded-sm px-2 text-xs font-bold text-muted-foreground tabular-nums data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
                   >
                     {days}D
                   </ToggleGroupItem>
@@ -1303,12 +1326,15 @@ export function DashboardHubClient() {
             {/* Live Selected-Day Inspector Bar */}
             {activePoint && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/35 px-3 py-1.5 text-xs">
-                <div className="flex flex-wrap items-center gap-2 font-extrabold text-foreground tabular-nums">
+                <div className="flex flex-wrap items-center gap-2 font-bold text-foreground tabular-nums">
                   <span>
                     {activePoint.dateIso}
                     {activePointIsToday ? " · Today" : ""}
                   </span>
-                  <Separator orientation="vertical" className="h-3.5 bg-border" />
+                  <Separator
+                    orientation="vertical"
+                    className="h-3.5 bg-border"
+                  />
                   <span className="text-accent-text">
                     {activePoint.questionsSolved} Qs
                   </span>
@@ -1316,7 +1342,7 @@ export function DashboardHubClient() {
                     {activePoint.minutesStudied} min
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5 font-bold text-muted-foreground tabular-nums">
+                <div className="flex flex-wrap items-center gap-2.5 font-medium text-muted-foreground tabular-nums">
                   {chartMetric === "questions" && (
                     <span className="inline-flex items-center gap-1.5 text-success">
                       <span
@@ -1342,7 +1368,7 @@ export function DashboardHubClient() {
             >
               {/* Y-Axis Scale */}
               <div
-                className="col-span-1 flex flex-col justify-between pb-5 text-right text-xs font-extrabold text-muted-foreground tabular-nums"
+                className="col-span-1 flex flex-col justify-between pb-5 text-right text-xs font-bold text-muted-foreground tabular-nums"
                 aria-hidden="true"
               >
                 <span>{maxChartScale}</span>
@@ -1364,7 +1390,7 @@ export function DashboardHubClient() {
                 {goalLineBottomPct !== null && (
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-5 top-5"
+                    className="pointer-events-none absolute inset-x-0 top-5 bottom-5"
                   >
                     <div
                       className="absolute inset-x-0 border-t border-dashed border-success/75"
@@ -1381,7 +1407,8 @@ export function DashboardHubClient() {
                         : point.minutesStudied
                     const isToday = index === dailyOutput.length - 1
                     const isSelected = activePoint?.dateIso === point.dateIso
-                    const isPeak = peakMetricValue > 0 && value === peakMetricValue
+                    const isPeak =
+                      peakMetricValue > 0 && value === peakMetricValue
                     const barPct =
                       value > 0
                         ? Math.max(8, Math.round((value / maxChartScale) * 100))
@@ -1398,7 +1425,7 @@ export function DashboardHubClient() {
                             aria-label={`${point.dateIso}: ${point.questionsSolved} questions, ${point.minutesStudied} minutes`}
                             onClick={() => setSelectedDateIso(point.dateIso)}
                             className={cn(
-                              "relative flex h-full min-w-0 flex-1 flex-col items-center gap-1 rounded-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring",
+                              "relative flex h-full min-w-0 flex-1 flex-col items-center gap-1 rounded-sm transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
                               isSelected && "bg-accent/35"
                             )}
                           >
@@ -1424,7 +1451,7 @@ export function DashboardHubClient() {
                                 {showValueLabel && (
                                   <span
                                     className={cn(
-                                      "absolute -top-4.5 left-1/2 -translate-x-1/2 text-xs font-extrabold tabular-nums",
+                                      "absolute -top-4.5 left-1/2 -translate-x-1/2 text-xs font-bold tabular-nums",
                                       value === 0
                                         ? "text-muted-foreground"
                                         : isSelected
@@ -1439,9 +1466,9 @@ export function DashboardHubClient() {
                             </div>
                             <span
                               className={cn(
-                                "flex h-4 items-center text-xs font-bold tabular-nums",
+                                "flex h-4 items-center text-xs font-medium tabular-nums",
                                 isSelected || isToday
-                                  ? "font-extrabold text-accent-text"
+                                  ? "font-bold text-accent-text"
                                   : "text-muted-foreground"
                               )}
                             >
@@ -1450,8 +1477,8 @@ export function DashboardHubClient() {
                           </button>
                         </TooltipTrigger>
                         <TooltipContent>
-                          <p className="font-extrabold">{point.dateIso}</p>
-                          <p className="text-xs font-semibold opacity-90">
+                          <p className="font-bold">{point.dateIso}</p>
+                          <p className="text-xs font-bold opacity-90">
                             {point.questionsSolved} Qs · {point.minutesStudied}{" "}
                             min studied
                           </p>
@@ -1477,7 +1504,7 @@ export function DashboardHubClient() {
                     aria-hidden="true"
                   />
                 </span>
-                <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                <CardTitle className="font-display text-lg font-bold tracking-normal text-foreground sm:text-xl">
                   <h2>Leaderboard</h2>
                 </CardTitle>
               </div>
@@ -1486,13 +1513,13 @@ export function DashboardHubClient() {
                 <TabsList className="min-h-7 rounded-md border border-border bg-muted/45 p-0.5">
                   <TabsTrigger
                     value="ranks"
-                    className="min-h-6 rounded-sm px-2 py-0.5 text-xs font-extrabold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs"
+                    className="min-h-6 rounded-sm px-2 py-0.5 text-xs font-bold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs"
                   >
                     Top 3
                   </TabsTrigger>
                   <TabsTrigger
                     value="recent"
-                    className="min-h-6 rounded-sm px-2 py-0.5 text-xs font-extrabold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs"
+                    className="min-h-6 rounded-sm px-2 py-0.5 text-xs font-bold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs"
                   >
                     Recent
                   </TabsTrigger>
@@ -1502,7 +1529,7 @@ export function DashboardHubClient() {
                   asChild
                   variant="outline"
                   size="xs"
-                  className="h-7 px-2 text-xs font-extrabold text-foreground"
+                  className="h-7 px-2 text-xs font-bold text-foreground"
                 >
                   <Link href="/leaderboard">
                     Full
@@ -1520,10 +1547,10 @@ export function DashboardHubClient() {
                 {topThree.length === 0 ? (
                   <Empty className="border-0 py-3">
                     <EmptyHeader>
-                      <EmptyTitle className="text-sm font-extrabold">
+                      <EmptyTitle className="text-sm font-bold">
                         No rankings yet
                       </EmptyTitle>
-                      <EmptyDescription className="text-xs font-semibold">
+                      <EmptyDescription className="text-xs font-bold">
                         Complete a practice test or live exam to appear here.
                       </EmptyDescription>
                     </EmptyHeader>
@@ -1537,7 +1564,7 @@ export function DashboardHubClient() {
                           <li className="flex items-center gap-2.5 py-2">
                             <span
                               className={cn(
-                                "w-5 shrink-0 text-xs font-extrabold tabular-nums sm:text-sm",
+                                "w-5 shrink-0 text-xs font-bold tabular-nums sm:text-sm",
                                 visual.numberClass
                               )}
                             >
@@ -1546,7 +1573,7 @@ export function DashboardHubClient() {
                             <Avatar className="size-8 shrink-0 rounded-md after:rounded-md">
                               <AvatarFallback
                                 className={cn(
-                                  "rounded-md text-xs font-extrabold",
+                                  "rounded-md text-xs font-bold",
                                   visual.avatarClass
                                 )}
                               >
@@ -1554,19 +1581,19 @@ export function DashboardHubClient() {
                               </AvatarFallback>
                             </Avatar>
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-extrabold text-foreground">
+                              <p className="truncate text-sm font-bold text-foreground">
                                 {entry.name}
                               </p>
-                              <p className="text-xs font-bold text-muted-foreground tabular-nums">
+                              <p className="text-xs font-medium text-muted-foreground tabular-nums">
                                 {entry.accuracy}% acc
                                 {entry.streakDays > 0
                                   ? ` · ${entry.streakDays}d`
                                   : ""}
                               </p>
                             </div>
-                            <span className="shrink-0 text-sm font-extrabold text-foreground tabular-nums">
+                            <span className="shrink-0 text-sm font-bold text-foreground tabular-nums">
                               {entry.points.toLocaleString()}
-                              <span className="ml-0.5 text-xs font-bold text-muted-foreground">
+                              <span className="ml-0.5 text-xs font-medium text-muted-foreground">
                                 pts
                               </span>
                             </span>
@@ -1583,20 +1610,20 @@ export function DashboardHubClient() {
                 {summary.currentUserEntry && (
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/20 bg-accent/65 px-3 py-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-extrabold text-foreground">
+                      <span className="text-sm font-bold text-foreground">
                         Your position
                       </span>
-                      <span className="text-base font-extrabold text-accent-text tabular-nums">
+                      <span className="text-base font-bold text-accent-text tabular-nums">
                         #{summary.rank ?? "—"}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 tabular-nums">
                       {leaderGap > 0 && (
-                        <span className="hidden text-xs font-bold text-muted-foreground sm:inline">
+                        <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
                           {leaderGap.toLocaleString()} to top
                         </span>
                       )}
-                      <span className="text-base font-extrabold text-accent-text">
+                      <span className="text-base font-bold text-accent-text">
                         {summary.currentUserEntry.points.toLocaleString()} pts
                       </span>
                     </div>
@@ -1611,10 +1638,10 @@ export function DashboardHubClient() {
                 {recentFeed.length === 0 ? (
                   <Empty className="border-0 py-3">
                     <EmptyHeader>
-                      <EmptyTitle className="text-sm font-extrabold">
+                      <EmptyTitle className="text-sm font-bold">
                         No recent activity
                       </EmptyTitle>
-                      <EmptyDescription className="text-xs font-semibold">
+                      <EmptyDescription className="text-xs font-bold">
                         Your latest exams and 1v1 battles will appear here.
                       </EmptyDescription>
                     </EmptyHeader>
@@ -1638,14 +1665,17 @@ export function DashboardHubClient() {
                             {item.type === "BATTLE" ? (
                               <Swords className="size-3.5" aria-hidden="true" />
                             ) : (
-                              <History className="size-3.5" aria-hidden="true" />
+                              <History
+                                className="size-3.5"
+                                aria-hidden="true"
+                              />
                             )}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-extrabold text-foreground sm:text-sm">
+                            <p className="truncate text-xs font-bold text-foreground sm:text-sm">
                               {item.title}
                             </p>
-                            <p className="truncate text-xs font-semibold text-muted-foreground">
+                            <p className="truncate text-sm font-semibold text-muted-foreground">
                               {item.detail}
                             </p>
                           </div>

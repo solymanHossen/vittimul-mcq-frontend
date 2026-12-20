@@ -578,7 +578,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 orientation="vertical"
                 className="mx-1 hidden h-5 sm:block"
               />
-              <p className="truncate text-base font-bold tracking-tight text-foreground sm:text-xl">
+              <p className="hidden truncate text-base font-semibold tracking-normal text-foreground lg:block lg:text-xl">
                 {pageTitle}
               </p>
             </div>
@@ -622,7 +622,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     >
                       <span
                         aria-hidden="true"
-                        className="bg-category-badge-bg text-category-badge-fg flex size-6 shrink-0 items-center justify-center rounded-full"
+                        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-category-badge-bg text-category-badge-fg"
                       >
                         {activeCategory ? (
                           <CategoryBrandIcon
@@ -633,7 +633,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                           <Layers className="size-3.5" strokeWidth={1.9} />
                         )}
                       </span>
-                      <span className="max-w-[130px] truncate text-base font-bold sm:max-w-[190px]">
+                      <span className="hidden max-w-24 truncate text-sm font-medium min-[420px]:inline-block sm:max-w-32 xl:max-w-48">
                         {activeCategory
                           ? activeCategory.name
                           : "All Categories"}
@@ -644,7 +644,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   <DropdownMenuContent
                     align="end"
                     sideOffset={8}
-                    className="w-80 rounded-2xl border border-border/80 bg-popover p-2 shadow-xl"
+                    className="w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-border/80 bg-popover p-2 shadow-xl"
                   >
                     <DropdownMenuLabel className="px-3 py-2 text-xs font-medium text-muted-foreground">
                       Select Category
