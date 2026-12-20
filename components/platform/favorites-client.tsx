@@ -43,7 +43,15 @@ interface FavoritesPayload {
 
 const EMPTY_ITEMS: FavoriteQuestionItem[] = []
 
-export function FavoritesClient() {
+export interface FavoritesClientProps {
+  embedded?: boolean
+  onStartReview?: () => void
+}
+
+export function FavoritesClient({
+  embedded = false,
+  onStartReview,
+}: FavoritesClientProps = {}) {
   const { selectedCode, activeCategory, setSelectedCode } =
     useWorkspaceCategory()
   const { toggleBookmark } = useQuestionBookmarks({ enabled: false })
@@ -123,117 +131,175 @@ export function FavoritesClient() {
     query.error.code === "LIVE_EXAM_IN_PROGRESS"
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-3.5">
-      {/* Compact Header */}
-      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-warning-subtle text-warning shadow-2xs sm:size-11">
-            <Star
-              className="size-5 fill-current"
-              strokeWidth={2.2}
-              aria-hidden="true"
-            />
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
-                Favorites
-              </h1>
-              {!loading && !query.isError && (
-                <Badge className="gap-1 rounded-sm border border-warning/30 bg-warning-subtle px-2 py-0.5 text-xs font-extrabold text-warning tabular-nums">
-                  <Star className="size-3 fill-current" aria-hidden="true" />
-                  {totalCount}
-                </Badge>
-              )}
-              {activeCategory && (
-                <Badge
-                  variant="outline"
-                  className="rounded-sm border-category-badge-bg/25 bg-category-badge-subtle px-2 py-0.5 text-xs font-extrabold text-category-badge-subtle-fg"
-                >
-                  {activeCategory.code}
-                </Badge>
-              )}
+    <div
+      className={cn(
+        "flex w-full min-w-0 flex-col gap-3",
+        !embedded && "mx-auto max-w-4xl gap-3.5"
+      )}
+    >
+      {/* Compact Header (Standalone only) */}
+      {!embedded && (
+        <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-warning-subtle text-warning shadow-2xs sm:size-11">
+              <Star
+                className="size-5 fill-current"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
+                  Favorites
+                </h1>
+                {!loading && !query.isError && (
+                  <Badge className="gap-1 rounded-sm border border-warning/30 bg-warning-subtle px-2 py-0.5 text-xs font-extrabold text-warning tabular-nums">
+                    <Star className="size-3 fill-current" aria-hidden="true" />
+                    {totalCount}
+                  </Badge>
+                )}
+                {activeCategory && (
+                  <Badge
+                    variant="outline"
+                    className="rounded-sm border-category-badge-bg/25 bg-category-badge-subtle px-2 py-0.5 text-xs font-extrabold text-category-badge-subtle-fg"
+                  >
+                    {activeCategory.code}
+                  </Badge>
+                )}
+              </div>
+              <p className="mt-0.5 truncate text-xs font-bold text-muted-foreground sm:text-sm">
+                Your starred high-yield questions ready for rapid revision.
+              </p>
             </div>
-            <p className="mt-0.5 truncate text-xs font-bold text-muted-foreground sm:text-sm">
-              Your starred high-yield questions ready for rapid revision.
-            </p>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {items.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {items.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleToggleRevealAll}
+                className="h-9 rounded-md px-3 text-xs font-extrabold sm:text-sm"
+              >
+                {revealAll ? (
+                  <>
+                    <EyeOff data-icon="inline-start" aria-hidden="true" />
+                    Hide Answers
+                  </>
+                ) : (
+                  <>
+                    <Eye data-icon="inline-start" aria-hidden="true" />
+                    Show Answers
+                  </>
+                )}
+              </Button>
+            )}
             <Button
-              type="button"
-              variant="outline"
+              asChild
               size="sm"
-              onClick={handleToggleRevealAll}
-              className="h-9 rounded-md px-3 text-xs font-extrabold sm:text-sm"
+              className="h-9 rounded-md px-3.5 text-xs font-extrabold sm:text-sm"
             >
-              {revealAll ? (
-                <>
-                  <EyeOff data-icon="inline-start" aria-hidden="true" />
-                  Hide Answers
-                </>
-              ) : (
-                <>
-                  <Eye data-icon="inline-start" aria-hidden="true" />
-                  Show Answers
-                </>
-              )}
+              <Link href="/practice?mode=FAVORITES">
+                Study in Anki
+                <ArrowRight data-icon="inline-end" aria-hidden="true" />
+              </Link>
             </Button>
-          )}
-          <Button
-            asChild
-            size="sm"
-            className="h-9 rounded-md px-3.5 text-xs font-extrabold sm:text-sm"
-          >
-            <Link href="/practice?mode=FAVORITES">
-              Study in Anki
-              <ArrowRight data-icon="inline-end" aria-hidden="true" />
-            </Link>
-          </Button>
-        </div>
-      </header>
+          </div>
+        </header>
+      )}
 
       {/* Search & Filter Row */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <InputGroup className="h-10 w-full rounded-md border-border bg-surface-elevated shadow-2xs sm:max-w-md">
-          <InputGroupAddon align="inline-start" className="pl-3">
-            <Search className="text-muted-foreground" aria-hidden="true" />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search saved questions or topics..."
-            aria-label="Search favorite questions"
-            className="h-full text-sm font-semibold"
-          />
-          {search && (
-            <InputGroupAddon align="inline-end" className="pr-1">
-              <InputGroupButton
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                aria-label="Clear search"
-                onClick={() => setSearch("")}
-              >
-                <X aria-hidden="true" />
-              </InputGroupButton>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <InputGroup className="h-10 w-full rounded-md border-border bg-surface-elevated shadow-2xs sm:max-w-md">
+            <InputGroupAddon align="inline-start" className="pl-3">
+              <Search className="text-muted-foreground" aria-hidden="true" />
             </InputGroupAddon>
-          )}
-        </InputGroup>
+            <InputGroupInput
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search saved questions or topics..."
+              aria-label="Search favorite questions"
+              className="h-full text-sm font-semibold"
+            />
+            {search && (
+              <InputGroupAddon align="inline-end" className="pr-1">
+                <InputGroupButton
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label="Clear search"
+                  onClick={() => setSearch("")}
+                >
+                  <X aria-hidden="true" />
+                </InputGroupButton>
+              </InputGroupAddon>
+            )}
+          </InputGroup>
 
-        {activeCategory && (
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            className="h-8 rounded-md font-bold"
-            onClick={() => setSelectedCode("ALL")}
-          >
-            Showing {activeCategory.name}
-            <X data-icon="inline-end" aria-hidden="true" />
-          </Button>
+          {activeCategory && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="h-8 rounded-md font-bold"
+              onClick={() => setSelectedCode("ALL")}
+            >
+              Showing {activeCategory.name}
+              <X data-icon="inline-end" aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+
+        {embedded && (
+          <div className="flex flex-wrap items-center gap-2">
+            {items.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleToggleRevealAll}
+                className="h-9 rounded-md px-3 text-xs font-extrabold"
+              >
+                {revealAll ? (
+                  <>
+                    <EyeOff data-icon="inline-start" aria-hidden="true" />
+                    Hide Answers
+                  </>
+                ) : (
+                  <>
+                    <Eye data-icon="inline-start" aria-hidden="true" />
+                    Show Answers
+                  </>
+                )}
+              </Button>
+            )}
+            {onStartReview ? (
+              <Button
+                type="button"
+                size="sm"
+                disabled={items.length === 0}
+                onClick={onStartReview}
+                className="h-9 rounded-md px-3.5 text-xs font-extrabold"
+              >
+                Review Saved ({totalCount})
+                <ArrowRight data-icon="inline-end" aria-hidden="true" />
+              </Button>
+            ) : (
+              <Button
+                asChild
+                size="sm"
+                className="h-9 rounded-md px-3.5 text-xs font-extrabold"
+              >
+                <Link href="/practice?mode=FAVORITES">
+                  Study in Anki
+                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
+          </div>
         )}
       </div>
 

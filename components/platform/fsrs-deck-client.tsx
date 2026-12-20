@@ -21,6 +21,7 @@ import { FavoriteQuestionButton } from "@/components/platform/favorite-question-
 import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
 import { DeckFormDialog } from "@/components/platform/anki-deck-dialogs"
 import { AnkiDeckWorkspace } from "@/components/platform/anki-deck-workspace"
+import { FavoritesClient } from "@/components/platform/favorites-client"
 import type {
   FsrsRating,
   OptionKey,
@@ -303,7 +304,7 @@ export function FsrsDeckClient({
 }: {
   initialDeckId?: string
   initialMode?: ReviewDeckMode
-  initialView?: "decks" | "review"
+  initialView?: "decks" | "review" | "saved"
 } = {}) {
   const queryClient = useQueryClient()
   const { selectedCode, activeCategory, setSelectedCode } =
@@ -313,7 +314,7 @@ export function FsrsDeckClient({
   const hideReviewGuide = useWorkspaceStore((s) => s.hideReviewGuide)
   const dismissReviewGuide = useWorkspaceStore((s) => s.dismissReviewGuide)
 
-  const [view, setView] = useState<"decks" | "review">(
+  const [view, setView] = useState<"decks" | "review" | "saved">(
     initialMode ? "review" : initialView
   )
   const [activeDeckId, setActiveDeckId] = useState<string | null>(
@@ -769,21 +770,6 @@ export function FsrsDeckClient({
 
           <div className="flex items-center gap-2">
             <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="h-9 rounded-md border-border px-3 font-bold text-foreground hover:border-primary/40 hover:bg-muted/50"
-            >
-              <Link href="/favorites">
-                <Star
-                  data-icon="inline-start"
-                  className="fill-current text-warning"
-                  aria-hidden="true"
-                />
-                Favorites
-              </Link>
-            </Button>
-            <Button
               type="button"
               size="sm"
               onClick={() => {
@@ -798,11 +784,13 @@ export function FsrsDeckClient({
           </div>
         </div>
 
-        {/* View Switcher Tabs: My Decks vs Quick Review */}
+        {/* View Switcher Tabs: My Decks | Quick Review | Saved */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border pb-2.5">
           <Tabs
             value={view}
-            onValueChange={(next) => setView(next as "decks" | "review")}
+            onValueChange={(next) =>
+              setView(next as "decks" | "review" | "saved")
+            }
           >
             <TabsList className="rounded-md bg-muted/60 p-1">
               <TabsTrigger
@@ -826,6 +814,21 @@ export function FsrsDeckClient({
               >
                 <Play aria-hidden="true" />
                 Quick Review
+              </TabsTrigger>
+              <TabsTrigger
+                value="saved"
+                className="gap-1.5 rounded-sm px-3 text-xs font-extrabold sm:text-sm"
+              >
+                <Star className="fill-current text-warning" aria-hidden="true" />
+                Saved
+                {counts.favorites > 0 && (
+                  <Badge
+                    variant="warning"
+                    className="px-1.5 py-0 text-xs font-extrabold tabular-nums"
+                  >
+                    {counts.favorites}
+                  </Badge>
+                )}
               </TabsTrigger>
             </TabsList>
           </Tabs>
@@ -1344,6 +1347,16 @@ export function FsrsDeckClient({
             )}
           </section>
         </div>
+      ) : view === "saved" ? (
+        /* VIEW 3: SAVED / FAVORITE QUESTIONS REFERENCE LIST */
+        <FavoritesClient
+          embedded
+          onStartReview={() => {
+            setSubmitError("")
+            setMode("FAVORITES")
+            setView("review")
+          }}
+        />
       ) : (
         /* VIEW 2: QUICK PLATFORM REVIEW (Anki Modes + Subject Filter) */
         <div className="flex flex-col gap-3">
@@ -1414,12 +1427,13 @@ export function FsrsDeckClient({
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
             <span>{MODE_DESCRIPTIONS[mode]}</span>
             {mode === "FAVORITES" && (
-              <Link
-                href="/favorites"
-                className="font-bold text-accent-text hover:underline"
+              <button
+                type="button"
+                onClick={() => setView("saved")}
+                className="cursor-pointer font-extrabold text-accent-text hover:underline"
               >
-                Open full list →
-              </Link>
+                Open Saved list →
+              </button>
             )}
           </div>
 

@@ -1,5 +1,5 @@
-import { FavoritesClient } from "@/components/platform/favorites-client"
+import { redirect } from "next/navigation"
 
 export default function FavoritesPage() {
-  return <FavoritesClient />
+  redirect("/practice?view=saved")
 }

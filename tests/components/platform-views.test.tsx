@@ -783,6 +783,91 @@ describe("Platform Interactive UI Views", () => {
     ).toBeInTheDocument()
   })
 
+  it("FsrsDeckClient integrates the Saved tab inline and switches cleanly into Favorites FSRS review", async () => {
+    const user = userEvent.setup()
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes("/api/v1/decks")) {
+        return jsonRes({ decks: [] })
+      }
+      if (url.includes("/api/v1/curriculum")) {
+        return jsonRes({ subjects: [], topics: [] })
+      }
+      if (url.includes("/api/v1/favorites")) {
+        return jsonRes({
+          items: [
+            {
+              questionId: "q_saved_1",
+              statement: "Which article guarantees equality before law?",
+              explanation: "Article 27 guarantees equality before law.",
+              difficulty: 2,
+              subjectName: "Bangladesh Affairs",
+              topicName: "Constitution",
+              isDue: true,
+              deckIds: [],
+              options: [
+                { optionKey: "A", label: "Article 27", isCorrect: true, order: 1 },
+                { optionKey: "B", label: "Article 32", isCorrect: false, order: 2 },
+              ],
+            },
+          ],
+          pagination: {
+            page: 1,
+            pageSize: 12,
+            total: 1,
+            totalPages: 1,
+          },
+        })
+      }
+      if (url.includes("/api/v1/reviews") && url.includes("mode=FAVORITES")) {
+        return jsonRes({
+          dueCount: 1,
+          counts: { today: 1, due: 1, mistakes: 0, favorites: 1, new: 0 },
+          cards: [
+            {
+              question: {
+                id: "q_saved_1",
+                statement: "Which article guarantees equality before law?",
+                explanation: "Article 27 guarantees equality before law.",
+                difficulty: 2,
+                examSourceNames: ["45th BCS"],
+                options: [
+                  { optionKey: "A", label: "Article 27", isCorrect: true, order: 1 },
+                  { optionKey: "B", label: "Article 32", isCorrect: false, order: 2 },
+                ],
+              },
+              progress: { isBookmarked: true },
+              intervalPreviews: { 1: "10 min", 2: "1 day", 3: "3 days", 4: "5 days" },
+            },
+          ],
+        })
+      }
+      return jsonRes({
+        dueCount: 1,
+        counts: { today: 1, due: 1, mistakes: 0, favorites: 1, new: 0 },
+        cards: [],
+      })
+    })
+
+    renderWithQuery(<FsrsDeckClient initialView="decks" />)
+
+    // Switch to Saved tab inside Spaced Review
+    const savedTab = await screen.findByRole("tab", { name: /saved/i })
+    await user.click(savedTab)
+
+    expect(
+      await screen.findByText("Which article guarantees equality before law?")
+    ).toBeInTheDocument()
+
+    // Launch FSRS Favorites review directly from Saved tab
+    await user.click(
+      screen.getByRole("button", { name: /review saved \(1\)/i })
+    )
+    expect(
+      await screen.findByRole("button", { name: /reveal answer & explanation/i })
+    ).toBeInTheDocument()
+  })
+
   it("ChallengesClient joins room by invite code and AdminStudioClient switches tabs & filters audit severity", async () => {
     const user = userEvent.setup()
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
