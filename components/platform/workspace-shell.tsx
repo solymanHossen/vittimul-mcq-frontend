@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -126,45 +126,26 @@ const PAGE_TITLES: Record<string, string> = {
   "/plans": "Plans & Billing",
   "/profile": "Profile",
   "/settings": "Settings",
-  "/admin": "Admin Studio",
-}
-
-const ADMIN_SECTION_TITLES: Record<string, string> = {
-  overview: "Admin Overview",
-  questions: "Questions",
-  exams: "Exams",
-  archive: "Archive Lifecycle",
-  "question-bank": "Question Bank",
-  categories: "Categories",
-  curriculum: "Curriculum",
-  users: "People",
-  billing: "Plans & Billing",
-  reports: "Moderation",
-  audit: "Activity Log",
-}
-
-function subscribeAdminLocation(callback: () => void) {
-  window.addEventListener("popstate", callback)
-  window.addEventListener("vittimul:admin-tab-change", callback)
-  return () => {
-    window.removeEventListener("popstate", callback)
-    window.removeEventListener("vittimul:admin-tab-change", callback)
-  }
-}
-
-function getAdminTab() {
-  return new URLSearchParams(window.location.search).get("tab") || "overview"
+  "/admin": "Admin Overview",
+  "/admin/questions": "Questions",
+  "/admin/exams": "Exams",
+  "/admin/archive": "Archive Lifecycle",
+  "/admin/question-bank": "Question Bank",
+  "/admin/categories": "Categories",
+  "/admin/curriculum": "Curriculum",
+  "/admin/users": "People",
+  "/admin/billing": "Plans & Billing",
+  "/admin/reports": "Moderation",
+  "/admin/audit": "Activity Log",
 }
 
 function WorkspaceSidebar({
   isAdminPage,
-  adminTab,
   pathname,
   navGroups,
   streakDays,
 }: {
   isAdminPage: boolean
-  adminTab: string
   pathname: string
   navGroups: NavGroup[]
   streakDays: number
@@ -224,11 +205,10 @@ function WorkspaceSidebar({
                 {group.items.map((item) => {
                   const Icon = item.icon
                   const active =
-                    isAdminPage && item.href.startsWith("/admin?")
-                      ? adminTab === item.href.split("tab=")[1]
+                    item.href === "/dashboard" || item.href === "/admin"
+                      ? pathname === item.href
                       : pathname === item.href ||
-                        (item.href !== "/dashboard" &&
-                          pathname.startsWith(`${item.href}/`))
+                        pathname.startsWith(`${item.href}/`)
 
                   return (
                     <SidebarMenuItem key={item.href}>
@@ -264,7 +244,7 @@ function WorkspaceSidebar({
           className="h-10 w-full rounded-md border-border bg-surface-elevated text-sm font-extrabold shadow-2xs hover:border-primary/40 hover:bg-muted/50 group-data-[collapsible=icon]:hidden"
         >
           <Link
-            href={isAdminPage ? "/admin?tab=reports" : "/practice"}
+            href={isAdminPage ? "/admin/reports" : "/practice"}
             onClick={closeMobile}
           >
             {isAdminPage ? "Review reports" : "Start a review"}
@@ -283,7 +263,7 @@ function WorkspaceSidebar({
               className="justify-center rounded-md bg-sidebar-hover text-primary hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
               <Link
-                href={isAdminPage ? "/admin?tab=reports" : "/practice"}
+                href={isAdminPage ? "/admin/reports" : "/practice"}
                 onClick={closeMobile}
               >
                 <Layers aria-hidden="true" />
@@ -301,13 +281,8 @@ function WorkspaceSidebar({
 
 export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   const pathname = usePathname()
-  const isAdminPage = pathname === "/admin"
+  const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/")
   const queryClient = useQueryClient()
-  const adminTab = useSyncExternalStore(
-    subscribeAdminLocation,
-    getAdminTab,
-    () => "overview"
-  )
   const [notifOpen, setNotifOpen] = useState(false)
 
   const hasHydrated = useWorkspaceStore((s) => s.hasHydrated)
@@ -450,53 +425,53 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           label: "Administration",
           items: [
             {
-              href: "/admin?tab=overview",
+              href: "/admin",
               label: "Overview",
               icon: LayoutDashboard,
             },
             {
-              href: "/admin?tab=questions",
+              href: "/admin/questions",
               label: "Questions",
               icon: FileQuestion,
             },
-            { href: "/admin?tab=exams", label: "Exams", icon: Timer },
+            { href: "/admin/exams", label: "Exams", icon: Timer },
             {
-              href: "/admin?tab=archive",
+              href: "/admin/archive",
               label: "Archive Lifecycle",
               icon: Archive,
             },
             {
-              href: "/admin?tab=question-bank",
+              href: "/admin/question-bank",
               label: "Question Bank",
               icon: Database,
             },
             {
-              href: "/admin?tab=categories",
+              href: "/admin/categories",
               label: "Categories",
               icon: FolderTree,
             },
             {
-              href: "/admin?tab=curriculum",
+              href: "/admin/curriculum",
               label: "Curriculum",
               icon: BookOpen,
             },
-            { href: "/admin?tab=users", label: "People", icon: Users },
+            { href: "/admin/users", label: "People", icon: Users },
             ...(isAdmin
               ? [
                   {
-                    href: "/admin?tab=billing",
+                    href: "/admin/billing",
                     label: "Plans & Billing",
                     icon: CreditCard,
                   },
                 ]
               : []),
             {
-              href: "/admin?tab=reports",
+              href: "/admin/reports",
               label: "Moderation",
               icon: ClipboardCheck,
             },
             {
-              href: "/admin?tab=audit",
+              href: "/admin/audit",
               label: "Activity Log",
               icon: ScrollText,
             },
@@ -518,14 +493,15 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
 
   const initials = getInitials(user.name, user.email)
   const unreadCount = notifications.filter((n) => !n.read).length
-  const pageTitle = isAdminPage
-    ? (ADMIN_SECTION_TITLES[adminTab] ?? "Admin Studio")
-    : (PAGE_TITLES[pathname] ??
-      (pathname.startsWith("/exams/")
-        ? "Exam Room"
-        : pathname.startsWith("/question-bank/")
-          ? "Question Bank"
-          : "Workspace"))
+  const pageTitle =
+    PAGE_TITLES[pathname] ??
+    (pathname.startsWith("/exams/")
+      ? "Exam Room"
+      : pathname.startsWith("/question-bank/")
+        ? "Question Bank"
+        : pathname.startsWith("/admin/")
+          ? "Admin Studio"
+          : "Workspace")
 
   const activeCategory = React.useMemo(() => {
     if (!selectedTrack || selectedTrack.toUpperCase() === "ALL") return null
@@ -558,7 +534,6 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
       >
         <WorkspaceSidebar
           isAdminPage={isAdminPage}
-          adminTab={adminTab}
           pathname={pathname}
           navGroups={navGroups}
           streakDays={streakDays}

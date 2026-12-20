@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -176,6 +177,7 @@ const STUDIO_SECTIONS = [
   {
     value: "OVERVIEW",
     slug: "overview",
+    href: "/admin",
     label: "Overview",
     subtitle: "Live platform telemetry, pending reviews, and operational alerts",
     icon: LayoutDashboard,
@@ -183,6 +185,7 @@ const STUDIO_SECTIONS = [
   {
     value: "QUESTIONS",
     slug: "questions",
+    href: "/admin/questions",
     label: "Questions",
     subtitle: "Author, review, and publish reusable MCQ items across all tracks",
     icon: Layers,
@@ -190,6 +193,7 @@ const STUDIO_SECTIONS = [
   {
     value: "CATEGORIES",
     slug: "categories",
+    href: "/admin/categories",
     label: "Categories",
     subtitle: "Configure exam tracks, brand colors, icons, and display order",
     icon: Tags,
@@ -197,6 +201,7 @@ const STUDIO_SECTIONS = [
   {
     value: "CURRICULUM",
     slug: "curriculum",
+    href: "/admin/curriculum",
     label: "Curriculum",
     subtitle: "Organize academic subjects, topics, and chapter taxonomies",
     icon: BookOpen,
@@ -204,6 +209,7 @@ const STUDIO_SECTIONS = [
   {
     value: "QUESTION_BANK",
     slug: "question-bank",
+    href: "/admin/question-bank",
     label: "Question bank",
     subtitle: "Manage nested past-paper folders and reusable practice test sets",
     icon: Database,
@@ -211,6 +217,7 @@ const STUDIO_SECTIONS = [
   {
     value: "EXAMS",
     slug: "exams",
+    href: "/admin/exams",
     label: "Exams",
     subtitle: "Launch live model tests, scheduled assessments, and practice exams",
     icon: Timer,
@@ -218,6 +225,7 @@ const STUDIO_SECTIONS = [
   {
     value: "ARCHIVE",
     slug: "archive",
+    href: "/admin/archive",
     label: "Archive",
     subtitle: "Archive concluded exams, restore with slug safety, and audit events",
     icon: Archive,
@@ -225,6 +233,7 @@ const STUDIO_SECTIONS = [
   {
     value: "USERS",
     slug: "users",
+    href: "/admin/users",
     label: "Users",
     subtitle: "Directory search, RBAC role assignments, and account status controls",
     icon: Users,
@@ -232,6 +241,7 @@ const STUDIO_SECTIONS = [
   {
     value: "BILLING",
     slug: "billing",
+    href: "/admin/billing",
     label: "Plans & Billing",
     subtitle: "Subscription tiers, MFS payment verification, promo codes, and grants",
     icon: CreditCard,
@@ -239,6 +249,7 @@ const STUDIO_SECTIONS = [
   {
     value: "REPORTS",
     slug: "reports",
+    href: "/admin/reports",
     label: "Reports",
     subtitle: "Triage and resolve student-flagged question issues",
     icon: ClipboardCheck,
@@ -246,6 +257,7 @@ const STUDIO_SECTIONS = [
   {
     value: "AUDIT",
     slug: "audit",
+    href: "/admin/audit",
     label: "Security Audit Trail",
     subtitle: "Inspect authentication, access control, and administrative audit logs",
     icon: Shield,
@@ -372,53 +384,35 @@ function QuestionPickerField({
 
 export function AdminStudioClient({
   initialTab = "questions",
+  pageMode = false,
   currentUserId,
 }: {
   initialTab?: string
+  pageMode?: boolean
   currentUserId?: string
 }) {
+  const router = useRouter()
   const [tabSelection, setTabSelection] = useState({
     source: initialTab,
     value: getStudioTab(initialTab),
   })
-  const activeTab =
-    tabSelection.source === initialTab
+  const activeTab = pageMode
+    ? getStudioTab(initialTab)
+    : tabSelection.source === initialTab
       ? tabSelection.value
       : getStudioTab(initialTab)
+
   const selectTab = useCallback(
     (value: StudioTab) => {
+      if (pageMode) {
+        const target = STUDIO_SECTIONS.find((section) => section.value === value)
+        router.push(target?.href ?? "/admin")
+        return
+      }
       setTabSelection({ source: initialTab, value })
-      const url = new URL(window.location.href)
-      url.searchParams.set(
-        "tab",
-        STUDIO_SECTIONS.find((section) => section.value === value)?.slug ??
-          "overview"
-      )
-      if (url.href !== window.location.href)
-        window.history.pushState(null, "", url)
-      window.dispatchEvent(new Event("vittimul:admin-tab-change"))
     },
-    [initialTab]
+    [initialTab, pageMode, router]
   )
-
-  useEffect(() => {
-    const onHistoryChange = () => {
-      const value = getStudioTab(
-        new URLSearchParams(window.location.search).get("tab") ?? initialTab
-      )
-      setTabSelection((previous) =>
-        previous.source === initialTab && previous.value === value
-          ? previous
-          : { source: initialTab, value }
-      )
-    }
-    window.addEventListener("popstate", onHistoryChange)
-    return () => window.removeEventListener("popstate", onHistoryChange)
-  }, [initialTab])
-
-  useEffect(() => {
-    window.dispatchEvent(new Event("vittimul:admin-tab-change"))
-  }, [activeTab])
 
   const queryClient = useQueryClient()
   const [severityFilter, setSeverityFilter] = useState<
@@ -542,68 +536,186 @@ export function AdminStudioClient({
   const [videoDurationMin, setVideoDurationMin] = useState("10")
 
   const reload = useCallback(async () => {
-    const settled = await Promise.allSettled([
-      api.get<{ questions: Question[] }>("/admin/questions"),
-      api.get<{ reports: QuestionReport[] }>("/reports"),
-      api.get<{ items: AuditItem[] }>("/audit-logs?limit=40"),
-      api.get<{ stats: AdminOverviewStats }>("/admin/overview"),
-      api.get<{ categories: ExamCategory[] }>("/admin/categories"),
-      api.get<{
-        subjects: Array<Subject & { topicCount?: number }>
-        topics: Array<Topic & { subjectName?: string; questionCount?: number }>
-        videos?: Array<VideoLesson & { topicName?: string | null }>
-      }>("/admin/curriculum"),
-      api.get<{ folders: AdminFolderRow[] }>("/admin/question-bank"),
-      api.get<{ exams: AdminExamRow[] }>("/admin/exams"),
-      api.get<{ users: AdminUserItem[] }>("/admin/users"),
-    ])
+    const scope = pageMode ? activeTab : "ALL"
+    const needQuestions =
+      scope === "ALL" ||
+      scope === "OVERVIEW" ||
+      scope === "QUESTIONS" ||
+      scope === "QUESTION_BANK" ||
+      scope === "EXAMS"
+    const needReports =
+      scope === "ALL" || scope === "OVERVIEW" || scope === "REPORTS"
+    const needAudit =
+      scope === "ALL" || scope === "OVERVIEW" || scope === "AUDIT"
+    const needOverview = scope === "ALL" || scope === "OVERVIEW"
+    const needCategories =
+      scope === "ALL" ||
+      scope === "OVERVIEW" ||
+      scope === "CATEGORIES" ||
+      scope === "QUESTION_BANK" ||
+      scope === "EXAMS"
+    const needCurriculum =
+      scope === "ALL" ||
+      scope === "OVERVIEW" ||
+      scope === "QUESTIONS" ||
+      scope === "CURRICULUM" ||
+      scope === "EXAMS"
+    const needQuestionBank = scope === "ALL" || scope === "QUESTION_BANK"
+    const needExams =
+      scope === "ALL" || scope === "OVERVIEW" || scope === "EXAMS"
+    const needUsers = scope === "ALL" || scope === "OVERVIEW"
 
-    const [qR, rR, aR, ovR, catR, curR, qbR, exR, uR] = settled
+    const tasks: Array<Promise<void>> = []
+    let hadError = false
+
+    if (needQuestions) {
+      tasks.push(
+        api
+          .get<{ questions: Question[] }>("/admin/questions")
+          .then((res) => {
+            if (Array.isArray(res.data?.questions)) {
+              setQuestions(res.data.questions)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needReports) {
+      tasks.push(
+        api
+          .get<{ reports: QuestionReport[] }>("/reports")
+          .then((res) => {
+            if (Array.isArray(res.data?.reports)) {
+              setReports(res.data.reports)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needAudit) {
+      tasks.push(
+        api
+          .get<{ items: AuditItem[] }>("/audit-logs?limit=40")
+          .then((res) => {
+            if (Array.isArray(res.data?.items)) {
+              setAuditLogs(res.data.items)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needOverview) {
+      tasks.push(
+        api
+          .get<{ stats: AdminOverviewStats }>("/admin/overview")
+          .then((res) => {
+            if (res.data?.stats) {
+              setOverview(res.data.stats)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needCategories) {
+      tasks.push(
+        api
+          .get<{ categories: ExamCategory[] }>("/admin/categories")
+          .then((res) => {
+            if (Array.isArray(res.data?.categories)) {
+              setCategories(res.data.categories)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needCurriculum) {
+      tasks.push(
+        api
+          .get<{
+            subjects: Array<Subject & { topicCount?: number }>
+            topics: Array<Topic & { subjectName?: string; questionCount?: number }>
+            videos?: Array<VideoLesson & { topicName?: string | null }>
+          }>("/admin/curriculum")
+          .then((res) => {
+            if (res.data) {
+              if (Array.isArray(res.data.subjects)) {
+                setSubjects(res.data.subjects)
+              }
+              if (Array.isArray(res.data.videos)) {
+                setVideos(res.data.videos)
+              }
+              if (Array.isArray(res.data.topics)) {
+                setTopics(res.data.topics)
+              }
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needQuestionBank) {
+      tasks.push(
+        api
+          .get<{ folders: AdminFolderRow[] }>("/admin/question-bank")
+          .then((res) => {
+            if (Array.isArray(res.data?.folders)) {
+              setQbFolders(res.data.folders)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needExams) {
+      tasks.push(
+        api
+          .get<{ exams: AdminExamRow[] }>("/admin/exams")
+          .then((res) => {
+            if (Array.isArray(res.data?.exams)) {
+              setExams(res.data.exams)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needUsers) {
+      tasks.push(
+        api
+          .get<{ users: AdminUserItem[] }>("/admin/users")
+          .then((res) => {
+            if (Array.isArray(res.data?.users)) {
+              setUsers(res.data.users)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+
+    if (tasks.length > 0) {
+      await Promise.all(tasks)
+    }
     setLoadWarning(
-      settled.some((result) => result.status === "rejected")
+      hadError
         ? "Some admin sections could not be loaded. Refresh to try again."
         : ""
     )
-
-    if (qR.status === "fulfilled" && Array.isArray(qR.value.data?.questions)) {
-      setQuestions(qR.value.data.questions)
-    }
-    if (rR.status === "fulfilled" && Array.isArray(rR.value.data?.reports)) {
-      setReports(rR.value.data.reports)
-    }
-    if (aR.status === "fulfilled" && Array.isArray(aR.value.data?.items)) {
-      setAuditLogs(aR.value.data.items)
-    }
-    if (ovR.status === "fulfilled" && ovR.value.data?.stats) {
-      setOverview(ovR.value.data.stats)
-    }
-    if (
-      catR.status === "fulfilled" &&
-      Array.isArray(catR.value.data?.categories)
-    ) {
-      setCategories(catR.value.data.categories)
-    }
-    if (curR.status === "fulfilled" && curR.value.data) {
-      if (Array.isArray(curR.value.data.subjects)) {
-        setSubjects(curR.value.data.subjects)
-      }
-      if (Array.isArray(curR.value.data.videos)) {
-        setVideos(curR.value.data.videos)
-      }
-      if (Array.isArray(curR.value.data.topics)) {
-        setTopics(curR.value.data.topics)
-      }
-    }
-    if (qbR.status === "fulfilled" && Array.isArray(qbR.value.data?.folders)) {
-      setQbFolders(qbR.value.data.folders)
-    }
-    if (exR.status === "fulfilled" && Array.isArray(exR.value.data?.exams)) {
-      setExams(exR.value.data.exams)
-    }
-    if (uR.status === "fulfilled" && Array.isArray(uR.value.data?.users)) {
-      setUsers(uR.value.data.users)
-    }
-  }, [])
+  }, [activeTab, pageMode])
 
   useEffect(() => {
     let active = true
@@ -623,7 +735,10 @@ export function AdminStudioClient({
   const refreshData = async () => {
     setRefreshing(true)
     try {
-      await reload()
+      await Promise.all([
+        reload(),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.all }),
+      ])
     } finally {
       setRefreshing(false)
     }
@@ -1182,12 +1297,18 @@ export function AdminStudioClient({
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <PageHeader
-        title="Admin Studio"
+        title={
+          pageMode
+            ? activeTab === "OVERVIEW"
+              ? "Admin Overview"
+              : activeSection.label
+            : "Admin Studio"
+        }
         subtitle={activeSection.subtitle}
         icon={<ActiveSectionIcon strokeWidth={2.2} aria-hidden="true" />}
         badge={
           <Badge className="rounded-sm border border-primary/25 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text">
-            {activeSection.label}
+            {pageMode ? "Admin" : activeSection.label}
           </Badge>
         }
         actions={
@@ -1309,44 +1430,71 @@ export function AdminStudioClient({
         </section>
       )}
 
-      {/* Official shadcn Tabs Command Center */}
+      {/* Official shadcn Tabs Command Center (Route links on dedicated pages, local Tabs in embedded mode) */}
       <Tabs
         value={activeTab}
         onValueChange={(v) => selectTab(v as StudioTab)}
         className="flex min-w-0 flex-col gap-3"
       >
         <div className="max-w-full overflow-x-auto pb-0.5 lg:hidden">
-          <TabsList
-            aria-label="Admin sections"
-            className="h-auto min-w-max justify-start gap-1 rounded-md border border-border bg-muted/50 p-1 group-data-horizontal/tabs:h-auto"
-          >
-            {STUDIO_SECTIONS.map(({ value, label, icon: Icon }) => (
-              <TabsTrigger
-                key={value}
-                value={value}
-                className="min-h-8 flex-none gap-1.5 rounded-sm px-2.5 py-1.5 text-xs font-extrabold"
-              >
-                <Icon aria-hidden="true" />
-                {label}
-                {value === "QUESTIONS" && draftQuestions > 0 && (
-                  <Badge
-                    variant="warning"
-                    className="rounded-sm px-1.5 py-0 text-xs font-extrabold tabular-nums"
+          {pageMode ? (
+            <nav
+              aria-label="Admin sections"
+              className="flex min-w-max items-center justify-start gap-1 rounded-md border border-border bg-muted/50 p-1"
+            >
+              {STUDIO_SECTIONS.map(({ value, href, label, icon: Icon }) => {
+                const isCurrent = value === activeTab
+                return (
+                  <Link
+                    key={value}
+                    href={href}
+                    aria-current={isCurrent ? "page" : undefined}
+                    className={cn(
+                      "inline-flex min-h-8 flex-none items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-xs font-extrabold transition-[background-color,color] duration-150 ease-out",
+                      isCurrent
+                        ? "bg-surface-elevated text-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
                   >
-                    {draftQuestions}
-                  </Badge>
-                )}
-                {value === "REPORTS" && pendingReports > 0 && (
-                  <Badge
-                    variant="warning"
-                    className="rounded-sm px-1.5 py-0 text-xs font-extrabold tabular-nums"
-                  >
-                    {pendingReports}
-                  </Badge>
-                )}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+                    <Icon className="size-3.5" aria-hidden="true" />
+                    {label}
+                  </Link>
+                )
+              })}
+            </nav>
+          ) : (
+            <TabsList
+              aria-label="Admin sections"
+              className="h-auto min-w-max justify-start gap-1 rounded-md border border-border bg-muted/50 p-1 group-data-horizontal/tabs:h-auto"
+            >
+              {STUDIO_SECTIONS.map(({ value, label, icon: Icon }) => (
+                <TabsTrigger
+                  key={value}
+                  value={value}
+                  className="min-h-8 flex-none gap-1.5 rounded-sm px-2.5 py-1.5 text-xs font-extrabold"
+                >
+                  <Icon aria-hidden="true" />
+                  {label}
+                  {value === "QUESTIONS" && draftQuestions > 0 && (
+                    <Badge
+                      variant="warning"
+                      className="rounded-sm px-1.5 py-0 text-xs font-extrabold tabular-nums"
+                    >
+                      {draftQuestions}
+                    </Badge>
+                  )}
+                  {value === "REPORTS" && pendingReports > 0 && (
+                    <Badge
+                      variant="warning"
+                      className="rounded-sm px-1.5 py-0 text-xs font-extrabold tabular-nums"
+                    >
+                      {pendingReports}
+                    </Badge>
+                  )}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          )}
         </div>
 
         <TabsContent value="OVERVIEW" className="flex flex-col gap-3">
