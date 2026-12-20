@@ -34,8 +34,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { PageHeader } from "@/components/ui/page-header"
-import { Progress } from "@/components/ui/progress"
-import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { StatCard } from "@/components/ui/stat-card"
@@ -43,7 +41,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   ArrowLeft,
   ArrowRight,
-  Bookmark,
   Check,
   CheckCircle2,
   Clock,
@@ -54,7 +51,6 @@ import {
   Maximize2,
   Minimize2,
   PlayCircle,
-  RotateCcw,
   Target,
   Timer,
   Unlock,
@@ -133,17 +129,8 @@ export function ExamRoomClient({
 
   const [attemptId, setAttemptId] = useState<string | null>(null)
   const [examTitle, setExamTitle] = useState(initialVideoGate?.examTitle ?? "")
-  const [marksPerCorrectCenti, setMarksPerCorrectCenti] = useState(
-    initialVideoGate?.marksPerCorrectCenti ?? 100
-  )
-  const [negativeMarkCenti, setNegativeMarkCenti] = useState(
-    initialVideoGate?.negativeMarkCenti ?? 25
-  )
   const [questions, setQuestions] = useState<LiveAttemptQuestion[]>([])
   const [activeIdx, setActiveIdx] = useState(0)
-  const [markedForReview, setMarkedForReview] = useState<Set<string>>(
-    () => new Set()
-  )
   const [remainingSec, setRemainingSec] = useState(0)
   const [tabSwitches, setTabSwitches] = useState(0)
   const [loading, setLoading] = useState(!shouldShowPreExamVideo)
@@ -168,8 +155,6 @@ export function ExamRoomClient({
       )
       setAttemptId(data.attempt.id)
       setExamTitle(data.attempt.examTitle)
-      setMarksPerCorrectCenti(data.attempt.marksPerCorrectCenti)
-      setNegativeMarkCenti(data.attempt.negativeMarkCenti)
       setQuestions(data.attempt.questions)
       setRemainingSec(
         Math.max(
@@ -211,8 +196,6 @@ export function ExamRoomClient({
         if (!active) return
         setAttemptId(data.attempt.id)
         setExamTitle(data.attempt.examTitle)
-        setMarksPerCorrectCenti(data.attempt.marksPerCorrectCenti)
-        setNegativeMarkCenti(data.attempt.negativeMarkCenti)
         setQuestions(data.attempt.questions)
         setRemainingSec(
           Math.max(
@@ -426,27 +409,6 @@ export function ExamRoomClient({
     []
   )
 
-  const clearSelectionForQuestion = useCallback((qIndex: number) => {
-    setActiveIdx(qIndex)
-    setQuestions((prev) =>
-      prev.map((q, idx) =>
-        idx === qIndex ? { ...q, selectedOptionKey: null } : q
-      )
-    )
-  }, [])
-
-  const toggleReviewMark = useCallback((questionId: string) => {
-    setMarkedForReview((prev) => {
-      const next = new Set(prev)
-      if (next.has(questionId)) {
-        next.delete(questionId)
-      } else {
-        next.add(questionId)
-      }
-      return next
-    })
-  }, [])
-
   const jumpToQuestion = useCallback((idx: number) => {
     setActiveIdx(idx)
     const el = document.getElementById(`exam-question-${idx}`)
@@ -459,11 +421,6 @@ export function ExamRoomClient({
     () => questions.filter((q) => q.selectedOptionKey !== null).length,
     [questions]
   )
-  const guessedCount = useMemo(
-    () => questions.filter((q) => q.confidence === "GUESSED").length,
-    [questions]
-  )
-  const reviewedCount = markedForReview.size
   const unansweredCount = Math.max(0, questions.length - answeredCount)
 
   const handleRequestSubmit = () => {
@@ -485,19 +442,15 @@ export function ExamRoomClient({
   if (loading) {
     return (
       <div
-        className="flex flex-col gap-3.5"
+        className="mx-auto flex w-full max-w-3xl flex-col gap-3"
         role="status"
         aria-label="Loading exam"
         aria-busy="true"
       >
         <Skeleton className="h-14 w-full rounded-lg bg-surface-elevated shadow-2xs" />
-        <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
-          <div className="flex flex-col gap-3 lg:col-span-8 xl:col-span-9">
-            <Skeleton className="h-52 rounded-lg bg-surface-elevated shadow-2xs" />
-            <Skeleton className="h-52 rounded-lg bg-surface-elevated shadow-2xs" />
-          </div>
-          <Skeleton className="h-72 rounded-lg bg-surface-elevated shadow-2xs lg:col-span-4 xl:col-span-3" />
-        </div>
+        <Skeleton className="h-36 w-full rounded-lg bg-surface-elevated shadow-2xs" />
+        <Skeleton className="h-36 w-full rounded-lg bg-surface-elevated shadow-2xs" />
+        <Skeleton className="h-36 w-full rounded-lg bg-surface-elevated shadow-2xs" />
       </div>
     )
   }
@@ -512,7 +465,7 @@ export function ExamRoomClient({
     const remainingPct = Math.max(0, requiredPct - watchPct)
 
     return (
-      <div className="flex min-w-0 flex-col gap-3.5">
+      <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-3.5">
         <PageHeader
           title={videoGate.examTitle}
           subtitle="ভিডিও ক্লাসটি মনোযোগ দিয়ে দেখুন ও শুনুন, তারপর MCQ পরীক্ষায় অংশগ্রহণ করুন।"
@@ -778,7 +731,7 @@ export function ExamRoomClient({
 
   if (error && !attemptId) {
     return (
-      <div className="flex flex-col gap-3">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
         <Alert variant="destructive" role="alert">
           <AlertDescription className="font-bold">{error}</AlertDescription>
         </Alert>
@@ -820,7 +773,7 @@ export function ExamRoomClient({
     })
 
     return (
-      <div className="flex min-w-0 flex-col gap-3.5">
+      <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-3.5">
         <PageHeader title={attempt.examTitle}>
           <Badge
             variant="outline"
@@ -1070,471 +1023,64 @@ export function ExamRoomClient({
 
   const mins = String(Math.floor(remainingSec / 60)).padStart(2, "0")
   const secs = String(remainingSec % 60).padStart(2, "0")
-  const progressPct = Math.round(
-    (answeredCount / Math.max(1, questions.length)) * 100
-  )
   const isLowTime = remainingSec <= 60
-  const activeQuestion = questions[activeIdx] ?? null
-  const activeIsReviewed = activeQuestion
-    ? markedForReview.has(activeQuestion.questionId)
-    : false
-  const markingRuleLabel = `+${formatCentiMarks(marksPerCorrectCenti)} / -${formatCentiMarks(negativeMarkCenti)}`
 
   return (
     <div
       data-fullscreen={isFullscreen ? "true" : "false"}
       className={cn(
-        "flex min-w-0 flex-col gap-3.5 pb-24",
-        isFullscreen &&
-          "fixed inset-0 z-50 overflow-y-auto bg-background px-3.5 pt-4 pb-28 sm:px-5"
+        "min-w-0",
+        isFullscreen
+          ? "fixed inset-0 z-50 overflow-y-auto bg-background px-4 py-4"
+          : "pb-8"
       )}
     >
-      {/* Top Exam Header Bar */}
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-elevated px-3.5 py-2.5 shadow-2xs sm:px-4">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-2.5">
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-extrabold text-foreground">
-            <FileText
-              className="size-4 text-accent-text"
-              strokeWidth={2.2}
-              aria-hidden="true"
-            />
-            Exam Room
-          </span>
-
-          {examCategory && (
-            <Badge className="shrink-0 gap-1.5 rounded-sm border border-category-badge-bg/25 bg-category-badge-subtle text-xs font-extrabold text-category-badge-subtle-fg">
-              <CategoryBrandIcon
-                iconKey={examCategory.brandIcon}
-                className="size-3.5"
-              />
-              {examCategory.name}
-            </Badge>
+      <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3">
+        {/* Minimal Sticky Top Bar: Title + Timer + Submit Only */}
+        <header
+          className={cn(
+            "sticky z-20 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-elevated/95 px-4 py-2.5 shadow-xs backdrop-blur-md",
+            isFullscreen ? "top-0" : "top-16"
           )}
-
-          <Separator
-            orientation="vertical"
-            className="hidden h-5 sm:block"
-          />
-
-          <h1 className="min-w-0 flex-1 truncate font-display text-base leading-snug font-extrabold text-foreground sm:text-lg">
-            {examTitle}
-          </h1>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <Badge
-            variant="outline"
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-sm font-extrabold tabular-nums lg:hidden",
-              isLowTime
-                ? "border-destructive/40 bg-destructive-subtle text-destructive-text"
-                : "text-foreground"
-            )}
-          >
-            <Timer className="size-3.5" aria-hidden="true" />
-            {mins}:{secs}
-          </Badge>
-
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="outline"
-            className="rounded-md"
-            title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-            aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-            aria-pressed={isFullscreen}
-            onClick={() => void toggleFullscreen()}
-          >
-            {isFullscreen ? (
-              <Minimize2 aria-hidden="true" />
-            ) : (
-              <Maximize2 aria-hidden="true" />
-            )}
-          </Button>
-        </div>
-      </header>
-
-      {error && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription className="font-bold">{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {/* 2-Column Exam Workspace: Full Vertical Question Feed + Sticky Navigator Sidebar */}
-      <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-12">
-        {/* Left: All Questions Vertical List */}
-        <div className="flex min-w-0 flex-col gap-3 lg:col-span-8 xl:col-span-9">
-          {questions.map((q, idx) => {
-            const isAnswered = q.selectedOptionKey !== null
-            const isActive = idx === activeIdx
-            const isReviewed = markedForReview.has(q.questionId)
-
-            return (
-              <article
-                key={q.questionId}
-                id={`exam-question-${idx}`}
-                onClick={() => setActiveIdx(idx)}
-                className={cn(
-                  "scroll-mt-24 rounded-lg border bg-surface-elevated p-3.5 shadow-2xs transition-[background-color,border-color] duration-150 ease-out sm:p-4",
-                  isActive ? "border-primary/50" : "border-border"
-                )}
-              >
-                {/* Question Card Top Meta Row */}
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge
-                      variant={isAnswered ? "default" : "accent"}
-                      className={cn(
-                        "rounded-sm font-extrabold tabular-nums",
-                        !isAnswered && "text-accent-text"
-                      )}
-                    >
-                      {String(idx + 1).padStart(2, "0")}
-                    </Badge>
-                    {q.examSourceNames[0] && (
-                      <Badge
-                        variant="outline"
-                        className="rounded-sm font-bold text-foreground"
-                      >
-                        {q.examSourceNames[0]}
-                      </Badge>
-                    )}
-                    <Badge
-                      variant="outline"
-                      className="rounded-sm font-bold text-muted-foreground tabular-nums"
-                    >
-                      {markingRuleLabel}
-                    </Badge>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {isAnswered && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        className="rounded-md font-bold text-muted-foreground hover:text-foreground"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          clearSelectionForQuestion(idx)
-                        }}
-                      >
-                        <RotateCcw data-icon="inline-start" aria-hidden="true" />
-                        Clear
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      variant={isReviewed ? "warning" : "outline"}
-                      size="xs"
-                      aria-pressed={isReviewed}
-                      className="rounded-md font-bold"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setActiveIdx(idx)
-                        toggleReviewMark(q.questionId)
-                      }}
-                    >
-                      <Bookmark
-                        data-icon="inline-start"
-                        className={cn(isReviewed && "fill-current")}
-                        aria-hidden="true"
-                      />
-                      রিভিউ
-                    </Button>
-                    <AddToDeckButton questionId={q.questionId} />
-                    <FavoriteQuestionButton
-                      saved={isBookmarked(q.questionId)}
-                      onToggle={() => toggleBookmark(q.questionId)}
-                    />
-                  </div>
-                </div>
-
-                {/* Question Statement */}
-                <h2 className="mb-3 text-base leading-relaxed font-extrabold text-pretty wrap-anywhere text-foreground sm:text-lg">
-                  {q.statement}
-                </h2>
-
-                {/* 2-Column Options Grid */}
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
-                  {q.optionOrder.map((opt) => {
-                    const selected = q.selectedOptionKey === opt.optionKey
-                    return (
-                      <button
-                        key={opt.optionKey}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          selectOptionForQuestion(idx, opt.optionKey)
-                        }}
-                        aria-pressed={selected}
-                        className={cn(
-                          "flex min-h-12 w-full items-center gap-2.5 rounded-md border px-3 py-2.5 text-left text-sm transition-[background-color,border-color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-base",
-                          selected
-                            ? "border-primary bg-accent/55 font-bold text-foreground"
-                            : "border-border bg-surface-elevated font-semibold text-foreground hover:border-primary/45 hover:bg-muted/45"
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "flex size-7 shrink-0 items-center justify-center rounded-sm text-xs font-extrabold transition-colors",
-                            selected
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-muted text-foreground"
-                          )}
-                        >
-                          {opt.optionKey}
-                        </span>
-                        <span className="flex-1 leading-snug text-pretty wrap-anywhere">
-                          {opt.label}
-                        </span>
-                        {selected && (
-                          <CheckCircle2
-                            className="size-4.5 shrink-0 text-primary"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-              </article>
-            )
-          })}
-        </div>
-
-        {/* Right: Sticky Timer, Progress, Question Navigator & Live Legend */}
-        <aside
-          aria-label="Exam status and question navigator"
-          className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-3.5 shadow-2xs sm:p-4 lg:sticky lg:top-20 lg:col-span-4 xl:col-span-3"
         >
-          {/* Countdown Timer Panel */}
-          <div
-            aria-label="Remaining time"
-            className={cn(
-              "flex items-center gap-3 rounded-md border px-3.5 py-2.5",
-              isLowTime
-                ? "border-destructive/35 bg-destructive-subtle text-destructive-text"
-                : "border-primary/20 bg-accent/60 text-foreground"
-            )}
-          >
-            <span
+          <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
+            <h1 className="min-w-0 truncate font-display text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
+              {examTitle}
+            </h1>
+            <span className="shrink-0 text-xs font-extrabold text-muted-foreground tabular-nums sm:text-sm">
+              {answeredCount}/{questions.length}
+            </span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <div
+              aria-label="Remaining time"
               className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-md",
+                "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-extrabold tabular-nums sm:h-10 sm:text-base",
                 isLowTime
-                  ? "bg-destructive text-destructive-foreground"
-                  : "bg-background text-accent-text"
+                  ? "border-destructive/40 bg-destructive-subtle text-destructive-text"
+                  : "border-primary/25 bg-accent/60 text-foreground"
               )}
             >
-              <Timer className="size-4.5" strokeWidth={2.2} aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-muted-foreground">
-                সময় বাকি
-              </p>
-              <p
+              <Timer
                 className={cn(
-                  "font-display text-2xl leading-tight font-extrabold tracking-tight tabular-nums",
-                  isLowTime ? "text-destructive-text" : "text-foreground"
+                  "size-4 shrink-0",
+                  isLowTime ? "text-destructive-text" : "text-accent-text"
                 )}
-              >
-                {mins}:{secs}
-              </p>
-            </div>
-          </div>
-
-          {/* Progress Summary */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2 text-sm">
-              <span className="font-extrabold text-foreground">
-                প্রশ্নের অগ্রগতি
-              </span>
-              <span className="text-xs font-bold text-muted-foreground tabular-nums">
-                {answeredCount} / {questions.length} সম্পন্ন
-              </span>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <Progress
-                value={progressPct}
-                label="Exam completion progress"
-                className="h-2 flex-1"
+                strokeWidth={2.3}
+                aria-hidden="true"
               />
-              <span className="shrink-0 text-xs font-extrabold text-foreground tabular-nums">
-                {progressPct}%
+              <span>
+                {mins}:{secs}
               </span>
             </div>
-          </div>
-
-          <Separator />
-
-          {/* Question Navigator Grid */}
-          <div className="flex flex-col gap-2.5">
-            <h2 className="text-sm font-extrabold text-foreground">
-              প্রশ্ন নেভিগেটর
-            </h2>
-            <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-4">
-              {questions.map((q, idx) => {
-                const isAnswered = q.selectedOptionKey !== null
-                const isCurrent = idx === activeIdx
-                const isReviewed = markedForReview.has(q.questionId)
-
-                return (
-                  <button
-                    key={q.questionId}
-                    type="button"
-                    onClick={() => jumpToQuestion(idx)}
-                    aria-label={`Question ${idx + 1}${isAnswered ? ", answered" : ""}${isReviewed ? ", marked for review" : ""}`}
-                    aria-current={isCurrent ? "step" : undefined}
-                    className={cn(
-                      "rounded-md relative flex h-10 items-center justify-center border text-sm font-extrabold tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                      isCurrent
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : isReviewed
-                          ? "border-warning/45 bg-warning-subtle text-warning"
-                          : isAnswered
-                            ? "border-success/35 bg-success-subtle text-success"
-                            : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/50"
-                    )}
-                  >
-                    {idx + 1}
-                    {isAnswered && !isCurrent && (
-                      <Check
-                        className="absolute top-1 right-1 size-2.5"
-                        strokeWidth={3}
-                        aria-hidden="true"
-                      />
-                    )}
-                    {isReviewed && !isCurrent && (
-                      <Bookmark
-                        className="absolute top-1 right-1 size-2.5 fill-current"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Live Status Legend with Counts */}
-          <ul className="flex flex-col gap-2 text-xs font-bold text-foreground">
-            <li className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2">
-                <span className="rounded-sm flex size-4 items-center justify-center bg-success text-success-subtle">
-                  <Check className="size-3" strokeWidth={3} aria-hidden="true" />
-                </span>
-                উত্তর দেওয়া হয়েছে
-              </span>
-              <span className="font-extrabold tabular-nums">
-                {answeredCount}
-              </span>
-            </li>
-            <li className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className="rounded-sm size-4 border-2 border-primary bg-accent"
-                />
-                বর্তমান প্রশ্ন
-              </span>
-              <span className="font-extrabold tabular-nums">1</span>
-            </li>
-            <li className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2">
-                <Bookmark
-                  className="size-4 text-warning"
-                  aria-hidden="true"
-                />
-                রিভিউ করা হয়েছে
-              </span>
-              <span className="font-extrabold tabular-nums">
-                {reviewedCount}
-              </span>
-            </li>
-            <li className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className="rounded-sm size-4 border border-border bg-surface-elevated"
-                />
-                উত্তর দেওয়া হয়নি
-              </span>
-              <span className="font-extrabold tabular-nums">
-                {unansweredCount}
-              </span>
-            </li>
-          </ul>
-        </aside>
-      </div>
-
-      {/* Sticky Bottom Action Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface-elevated/95 px-3.5 py-2.5 backdrop-blur-md sm:px-5">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={activeIdx <= 0}
-            onClick={() => jumpToQuestion(Math.max(0, activeIdx - 1))}
-            className="h-9 rounded-md font-bold"
-          >
-            <ArrowLeft data-icon="inline-start" aria-hidden="true" />
-            <span className="hidden sm:inline">পূর্ববর্তী প্রশ্ন</span>
-            <span className="sm:hidden">পূর্ববর্তী</span>
-          </Button>
-
-          <span className="text-xs font-extrabold text-foreground tabular-nums sm:text-sm">
-            প্রশ্ন {Math.min(questions.length, activeIdx + 1)} /{" "}
-            {questions.length}
-          </span>
-
-          <div className="flex items-center gap-2">
-            {activeQuestion && (
-              <Button
-                type="button"
-                variant={activeIsReviewed ? "warning" : "outline"}
-                size="sm"
-                aria-pressed={activeIsReviewed}
-                onClick={() => toggleReviewMark(activeQuestion.questionId)}
-                className="hidden h-9 rounded-md font-bold md:inline-flex"
-              >
-                <Bookmark
-                  data-icon="inline-start"
-                  className={cn(activeIsReviewed && "fill-current")}
-                  aria-hidden="true"
-                />
-                রিভিউ করুন
-              </Button>
-            )}
-
-            <Button
-              type="button"
-              variant="outline-primary"
-              size="sm"
-              disabled={activeIdx >= questions.length - 1}
-              onClick={() =>
-                jumpToQuestion(Math.min(questions.length - 1, activeIdx + 1))
-              }
-              className="h-9 rounded-md font-bold text-accent-text hover:text-accent-text"
-            >
-              <span className="hidden sm:inline">পরবর্তী প্রশ্ন</span>
-              <span className="sm:hidden">পরবর্তী</span>
-              <ArrowRight data-icon="inline-end" aria-hidden="true" />
-            </Button>
-
-            <Separator
-              orientation="vertical"
-              className="hidden h-6 sm:block"
-            />
 
             <Button
               type="button"
               size="sm"
               onClick={handleRequestSubmit}
               disabled={submitting}
-              className="h-9 rounded-md font-extrabold"
+              className="h-9 rounded-md px-4 text-sm font-extrabold sm:h-10 sm:text-base"
             >
               {submitting ? (
                 <Spinner data-icon="inline-start" />
@@ -1543,42 +1089,129 @@ export function ExamRoomClient({
               )}
               {submitting ? "Submitting..." : "Submit"}
             </Button>
+
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="outline"
+              className="size-9 rounded-md sm:size-10"
+              title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+              aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+              aria-pressed={isFullscreen}
+              onClick={() => void toggleFullscreen()}
+            >
+              {isFullscreen ? (
+                <Minimize2 aria-hidden="true" />
+              ) : (
+                <Maximize2 aria-hidden="true" />
+              )}
+            </Button>
           </div>
+        </header>
+
+        {error && (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription className="text-sm font-bold">
+              {error}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {/* Clean, Compact, Bold Vertical Question Sheet */}
+        <div className="flex min-w-0 flex-col gap-2.5">
+          {questions.map((q, idx) => (
+            <article
+              key={q.questionId}
+              id={`exam-question-${idx}`}
+              onClick={() => setActiveIdx(idx)}
+              className="scroll-mt-32 rounded-lg border border-border bg-surface-elevated p-3.5 shadow-2xs sm:p-4"
+            >
+              <div className="mb-2.5 flex items-start justify-between gap-2.5">
+                <h2 className="flex min-w-0 flex-1 items-baseline gap-2 font-display text-base leading-snug font-extrabold text-pretty wrap-anywhere text-foreground sm:text-lg">
+                  <span className="shrink-0 text-sm font-extrabold text-accent-text tabular-nums sm:text-base">
+                    {String(idx + 1).padStart(2, "0")}.
+                  </span>
+                  <span>{q.statement}</span>
+                </h2>
+                <FavoriteQuestionButton
+                  saved={isBookmarked(q.questionId)}
+                  onToggle={() => toggleBookmark(q.questionId)}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {q.optionOrder.map((opt) => {
+                  const selected = q.selectedOptionKey === opt.optionKey
+                  return (
+                    <button
+                      key={opt.optionKey}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        selectOptionForQuestion(idx, opt.optionKey)
+                      }}
+                      aria-pressed={selected}
+                      className={cn(
+                        "flex min-h-10 w-full items-center gap-2.5 rounded-md border px-3 py-2 text-left text-sm transition-[background-color,border-color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-base",
+                        selected
+                          ? "border-primary bg-accent/55 font-extrabold text-foreground"
+                          : "border-border bg-surface-elevated font-bold text-foreground hover:border-primary/45 hover:bg-muted/45"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "flex size-6 shrink-0 items-center justify-center rounded-sm text-xs font-extrabold transition-colors",
+                          selected
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-foreground"
+                        )}
+                      >
+                        {opt.optionKey}
+                      </span>
+                      <span className="flex-1 leading-snug text-pretty wrap-anywhere">
+                        {opt.label}
+                      </span>
+                      {selected && (
+                        <CheckCircle2
+                          className="size-4 shrink-0 text-primary"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            </article>
+          ))}
         </div>
       </div>
 
       {/* Unanswered Questions Confirmation Dialog */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent className="rounded-lg border border-border bg-surface-elevated p-4 sm:max-w-md sm:p-5">
+        <DialogContent className="rounded-lg border border-border bg-surface-elevated p-5 sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-display font-extrabold">
+            <DialogTitle className="font-display text-lg font-extrabold">
               Submit exam with unanswered questions?
             </DialogTitle>
-            <DialogDescription>
-              You have answered {answeredCount} of {questions.length} questions
-              ({unansweredCount} still unanswered). Once submitted, your answers
-              are locked and graded immediately.
+            <DialogDescription className="text-sm font-medium">
+              You answered {answeredCount} of {questions.length} questions (
+              {unansweredCount} remaining). Submitting locks your answers for
+              immediate grading.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid grid-cols-3 gap-2 py-1.5 text-center">
-            <div className="rounded-md border border-success/25 bg-success-subtle p-2.5">
-              <p className="text-lg font-extrabold text-success tabular-nums">
+          <div className="grid grid-cols-2 gap-2.5 py-1.5 text-center">
+            <div className="rounded-md border border-success/25 bg-success-subtle p-3">
+              <p className="text-xl font-extrabold text-success tabular-nums">
                 {answeredCount}
               </p>
               <p className="text-xs font-bold text-success">Answered</p>
             </div>
-            <div className="rounded-md border border-warning/25 bg-warning-subtle p-2.5">
-              <p className="text-lg font-extrabold text-warning tabular-nums">
+            <div className="rounded-md border border-warning/25 bg-warning-subtle p-3">
+              <p className="text-xl font-extrabold text-warning tabular-nums">
                 {unansweredCount}
               </p>
               <p className="text-xs font-bold text-warning">Unanswered</p>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-2.5">
-              <p className="text-lg font-extrabold text-foreground tabular-nums">
-                {guessedCount}
-              </p>
-              <p className="text-xs font-bold text-muted-foreground">Guessed</p>
             </div>
           </div>
 
@@ -1587,7 +1220,7 @@ export function ExamRoomClient({
               type="button"
               variant="outline"
               size="sm"
-              className="h-9 rounded-md font-bold"
+              className="h-10 rounded-md px-4 text-sm font-bold"
               onClick={jumpToFirstUnanswered}
             >
               Review Unanswered
@@ -1595,7 +1228,7 @@ export function ExamRoomClient({
             <Button
               type="button"
               size="sm"
-              className="h-9 rounded-md font-extrabold"
+              className="h-10 rounded-md px-4 text-sm font-extrabold"
               disabled={submitting}
               onClick={() => void performSubmit("SUBMITTED")}
             >
