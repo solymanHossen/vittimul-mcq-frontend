@@ -480,15 +480,33 @@ export function ExamRoomClient({
   if (loading) {
     return (
       <div
-        className="mx-auto flex w-full max-w-3xl flex-col gap-3"
+        className="mx-auto flex w-full max-w-2xl flex-col gap-3"
         role="status"
         aria-label="Loading exam"
         aria-busy="true"
       >
-        <Skeleton className="h-14 w-full rounded-lg bg-surface-elevated shadow-2xs" />
-        <Skeleton className="h-36 w-full rounded-lg bg-surface-elevated shadow-2xs" />
-        <Skeleton className="h-36 w-full rounded-lg bg-surface-elevated shadow-2xs" />
-        <Skeleton className="h-36 w-full rounded-lg bg-surface-elevated shadow-2xs" />
+        <div className="overflow-hidden rounded-lg border border-border/60 bg-surface-elevated shadow-2xs">
+          <div className="flex items-center justify-between border-b border-border/50 px-5 py-3">
+            <Skeleton className="h-4 w-48 rounded-sm" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-7 w-14 rounded-md" />
+              <Skeleton className="h-8 w-20 rounded-md" />
+            </div>
+          </div>
+          <div className="divide-y divide-border/50">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="flex flex-col gap-3 px-5 py-6 sm:px-7">
+                <Skeleton className="h-5 w-4/5 rounded-sm" />
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <Skeleton className="h-10 rounded-md" />
+                  <Skeleton className="h-10 rounded-md" />
+                  <Skeleton className="h-10 rounded-md" />
+                  <Skeleton className="h-10 rounded-md" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     )
   }
@@ -1062,6 +1080,9 @@ export function ExamRoomClient({
   const mins = String(Math.floor(remainingSec / 60)).padStart(2, "0")
   const secs = String(remainingSec % 60).padStart(2, "0")
   const isLowTime = remainingSec <= 60
+  const completionPct = Math.round(
+    (answeredCount / Math.max(1, questions.length)) * 100
+  )
 
   return (
     <div
@@ -1069,240 +1090,251 @@ export function ExamRoomClient({
       className={cn(
         "min-w-0",
         isFullscreen
-          ? "fixed inset-0 z-50 overflow-y-auto bg-background px-4 py-4"
-          : "pb-8"
+          ? "fixed inset-0 z-50 overflow-y-auto bg-background px-4 py-5"
+          : "py-1 pb-10"
       )}
     >
-      <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3">
-        {/* Minimal Sticky Top Bar: Title + Timer + Submit Only */}
+      {/* Single Seamless Editorial Exam Paper */}
+      <div className="mx-auto w-full max-w-2xl min-w-0 rounded-lg border border-border/60 bg-surface-elevated shadow-2xs">
+        {/* Seamless Sticky Paper Header */}
         <header
           className={cn(
-            "sticky z-20 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border/60 bg-surface-elevated/95 px-3.5 py-2 shadow-2xs backdrop-blur-md",
+            "sticky z-20 rounded-t-lg border-b border-border/55 bg-surface-elevated/95 backdrop-blur-md",
             isFullscreen ? "top-0" : "top-16"
           )}
         >
-          <div className="flex min-w-0 flex-1 items-baseline gap-2">
-            <h1 className="min-w-0 truncate font-display text-sm leading-snug font-bold tracking-tight text-foreground sm:text-base">
-              {examTitle}
-            </h1>
-            <span className="shrink-0 text-xs font-bold text-muted-foreground tabular-nums">
-              {answeredCount}/{questions.length}
-            </span>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            {/* Simple Filter & Quick-Jump Popover */}
-            <Popover
-              open={filterPopoverOpen}
-              onOpenChange={setFilterPopoverOpen}
-            >
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={liveFilter !== "ALL" ? "outline-primary" : "outline"}
-                  aria-label="Filter exam questions"
-                  className="h-9 gap-1.5 rounded-md border-border/60 bg-surface-elevated px-2.5 text-sm font-bold shadow-2xs"
-                >
-                  <SlidersHorizontal
-                    data-icon="inline-start"
-                    aria-hidden="true"
-                  />
-                  <span className="hidden sm:inline">
-                    {liveFilter === "ALL"
-                      ? "Filter"
-                      : LIVE_FILTER_LABELS[liveFilter]}
-                  </span>
-                  {liveFilter !== "ALL" && (
-                    <Badge className="rounded-sm bg-primary px-1.5 py-0 text-xs font-bold text-primary-foreground tabular-nums">
-                      {visibleQuestions.length}
-                    </Badge>
-                  )}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                className="w-76 gap-3 rounded-lg border border-border/70 bg-popover p-3.5 shadow-lg sm:w-80"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-sm font-bold text-foreground">
-                    Filter Questions
-                  </span>
-                  {liveFilter !== "ALL" && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      className="h-7 rounded-md px-2 text-xs font-bold text-accent-text"
-                      onClick={() => setLiveFilter("ALL")}
-                    >
-                      Reset
-                    </Button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(
-                    [
-                      {
-                        value: "ALL",
-                        label: "All",
-                        count: questions.length,
-                      },
-                      {
-                        value: "UNANSWERED",
-                        label: "Unanswered",
-                        count: unansweredCount,
-                      },
-                      {
-                        value: "ANSWERED",
-                        label: "Answered",
-                        count: answeredCount,
-                      },
-                      {
-                        value: "SAVED",
-                        label: "Saved",
-                        count: savedCount,
-                      },
-                    ] as const
-                  ).map((item) => {
-                    const active = liveFilter === item.value
-                    return (
-                      <button
-                        key={item.value}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => {
-                          setLiveFilter(item.value)
-                          setFilterPopoverOpen(false)
-                        }}
-                        className={cn(
-                          "flex items-center justify-between rounded-md border px-2.5 py-2 text-xs font-bold transition-colors",
-                          active
-                            ? "border-primary/50 bg-accent/65 text-accent-text"
-                            : "border-border/50 bg-muted/35 text-foreground hover:border-primary/35 hover:bg-muted/65"
-                        )}
-                      >
-                        <span>{item.label}</span>
-                        <span className="tabular-nums opacity-80">
-                          {item.count}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-
-                {questions.length > 1 && (
-                  <>
-                    <Separator />
-                    <div className="flex flex-col gap-2">
-                      <span className="text-xs font-bold text-muted-foreground">
-                        Jump to Question
-                      </span>
-                      <div className="grid max-h-40 grid-cols-6 gap-1.5 overflow-y-auto pr-0.5">
-                        {questions.map((q, idx) => {
-                          const isAns = q.selectedOptionKey !== null
-                          const isSaved = isBookmarked(q.questionId)
-                          return (
-                            <button
-                              key={q.questionId}
-                              type="button"
-                              onClick={() => {
-                                setLiveFilter("ALL")
-                                setFilterPopoverOpen(false)
-                                setTimeout(() => jumpToQuestion(idx), 40)
-                              }}
-                              aria-label={`Jump to question ${idx + 1}`}
-                              className={cn(
-                                "flex h-8 items-center justify-center rounded-sm border text-xs font-bold tabular-nums transition-colors",
-                                isAns
-                                  ? "border-success/35 bg-success-subtle text-success"
-                                  : isSaved
-                                    ? "border-warning/35 bg-warning-subtle text-warning"
-                                    : "border-border/50 bg-muted/30 text-foreground hover:border-primary/40 hover:bg-muted/60"
-                              )}
-                            >
-                              {idx + 1}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </PopoverContent>
-            </Popover>
-
-            <div
-              aria-label="Remaining time"
-              className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-sm font-bold tabular-nums",
-                isLowTime
-                  ? "border-destructive/40 bg-destructive-subtle text-destructive-text"
-                  : "border-primary/25 bg-accent/60 text-foreground"
-              )}
-            >
-              <Timer
-                className={cn(
-                  "size-4 shrink-0",
-                  isLowTime ? "text-destructive-text" : "text-accent-text"
-                )}
-                strokeWidth={2.2}
-                aria-hidden="true"
-              />
-              <span>
-                {mins}:{secs}
+          <div className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <h1 className="min-w-0 truncate font-display text-sm font-bold tracking-tight text-foreground">
+                {examTitle}
+              </h1>
+              <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
+                {answeredCount}/{questions.length}
               </span>
             </div>
 
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleRequestSubmit}
-              disabled={submitting}
-              className="h-9 rounded-md px-3.5 text-sm font-bold"
-            >
-              {submitting ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <Check data-icon="inline-start" aria-hidden="true" />
-              )}
-              {submitting ? "Submitting..." : "Submit"}
-            </Button>
+            <div className="flex shrink-0 items-center gap-1">
+              {/* Quiet Borderless Timer */}
+              <div
+                aria-label="Remaining time"
+                className={cn(
+                  "inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-bold tabular-nums sm:text-sm",
+                  isLowTime
+                    ? "bg-destructive-subtle text-destructive-text"
+                    : "text-foreground"
+                )}
+              >
+                <Timer
+                  className={cn(
+                    "size-3.5 shrink-0",
+                    isLowTime ? "text-destructive-text" : "text-muted-foreground"
+                  )}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                <span>
+                  {mins}:{secs}
+                </span>
+              </div>
 
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="outline"
-              className="size-9 rounded-md"
-              title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-              aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-              aria-pressed={isFullscreen}
-              onClick={() => void toggleFullscreen()}
-            >
-              {isFullscreen ? (
-                <Minimize2 aria-hidden="true" />
-              ) : (
-                <Maximize2 aria-hidden="true" />
-              )}
-            </Button>
+              {/* Minimal Icon Filter Popover */}
+              <Popover
+                open={filterPopoverOpen}
+                onOpenChange={setFilterPopoverOpen}
+              >
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="ghost"
+                    title="Filter & Jump to Question"
+                    aria-label="Filter exam questions"
+                    className={cn(
+                      "relative size-8 rounded-md",
+                      liveFilter !== "ALL"
+                        ? "bg-accent text-accent-text hover:bg-accent"
+                        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                    )}
+                  >
+                    <SlidersHorizontal aria-hidden="true" />
+                    {liveFilter !== "ALL" && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary"
+                      />
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  className="w-72 gap-3 rounded-lg border border-border/70 bg-popover p-3.5 shadow-lg sm:w-80"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-sm font-bold text-foreground">
+                      Filter Questions
+                    </span>
+                    {liveFilter !== "ALL" && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        className="h-7 rounded-md px-2 text-xs font-bold text-accent-text"
+                        onClick={() => setLiveFilter("ALL")}
+                      >
+                        Reset
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        {
+                          value: "ALL",
+                          label: "All",
+                          count: questions.length,
+                        },
+                        {
+                          value: "UNANSWERED",
+                          label: "Unanswered",
+                          count: unansweredCount,
+                        },
+                        {
+                          value: "ANSWERED",
+                          label: "Answered",
+                          count: answeredCount,
+                        },
+                        {
+                          value: "SAVED",
+                          label: "Saved",
+                          count: savedCount,
+                        },
+                      ] as const
+                    ).map((item) => {
+                      const active = liveFilter === item.value
+                      return (
+                        <button
+                          key={item.value}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            setLiveFilter(item.value)
+                            setFilterPopoverOpen(false)
+                          }}
+                          className={cn(
+                            "flex items-center justify-between rounded-md border px-2.5 py-2 text-xs font-semibold transition-colors",
+                            active
+                              ? "border-primary/45 bg-accent/65 font-bold text-accent-text"
+                              : "border-transparent bg-muted/45 text-foreground hover:bg-muted/75"
+                          )}
+                        >
+                          <span>{item.label}</span>
+                          <span className="tabular-nums opacity-75">
+                            {item.count}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {questions.length > 1 && (
+                    <>
+                      <Separator />
+                      <div className="flex flex-col gap-2">
+                        <span className="text-xs font-semibold text-muted-foreground">
+                          Jump to Question
+                        </span>
+                        <div className="grid max-h-40 grid-cols-6 gap-1.5 overflow-y-auto pr-0.5">
+                          {questions.map((q, idx) => {
+                            const isAns = q.selectedOptionKey !== null
+                            const isSaved = isBookmarked(q.questionId)
+                            return (
+                              <button
+                                key={q.questionId}
+                                type="button"
+                                onClick={() => {
+                                  setLiveFilter("ALL")
+                                  setFilterPopoverOpen(false)
+                                  setTimeout(() => jumpToQuestion(idx), 40)
+                                }}
+                                aria-label={`Jump to question ${idx + 1}`}
+                                className={cn(
+                                  "flex h-8 items-center justify-center rounded-sm border text-xs font-bold tabular-nums transition-colors",
+                                  isAns
+                                    ? "border-success/35 bg-success-subtle text-success"
+                                    : isSaved
+                                      ? "border-warning/35 bg-warning-subtle text-warning"
+                                      : "border-transparent bg-muted/45 text-foreground hover:bg-muted/75"
+                                )}
+                              >
+                                {idx + 1}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </PopoverContent>
+              </Popover>
+
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                className="size-8 rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+                aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+                aria-pressed={isFullscreen}
+                onClick={() => void toggleFullscreen()}
+              >
+                {isFullscreen ? (
+                  <Minimize2 aria-hidden="true" />
+                ) : (
+                  <Maximize2 aria-hidden="true" />
+                )}
+              </Button>
+
+              <Button
+                type="button"
+                size="xs"
+                onClick={handleRequestSubmit}
+                disabled={submitting}
+                className="ml-1 h-8 rounded-md px-3.5 text-xs font-bold sm:text-sm"
+              >
+                {submitting && <Spinner data-icon="inline-start" />}
+                {submitting ? "Submitting..." : "Submit"}
+              </Button>
+            </div>
+          </div>
+
+          {/* Razor-Thin Live Completion Line */}
+          <div aria-hidden="true" className="h-0.5 w-full bg-border/35">
+            <div
+              className="h-full bg-primary transition-[width] duration-300 ease-out"
+              style={{ width: `${completionPct}%` }}
+            />
           </div>
         </header>
 
         {error && (
-          <Alert variant="destructive" role="alert">
-            <AlertDescription className="text-sm font-semibold">
-              {error}
-            </AlertDescription>
-          </Alert>
+          <div className="border-b border-border/50 px-4 py-3 sm:px-6">
+            <Alert variant="destructive" role="alert">
+              <AlertDescription className="text-sm font-semibold">
+                {error}
+              </AlertDescription>
+            </Alert>
+          </div>
         )}
 
-        {/* Active Filter Pill Indicator */}
+        {/* Subtle Active Filter Strip */}
         {liveFilter !== "ALL" && (
-          <div className="flex items-center justify-between gap-2 rounded-md border border-primary/20 bg-accent/40 px-3.5 py-2 text-xs font-bold text-foreground sm:text-sm">
+          <div className="flex items-center justify-between gap-2 border-b border-border/50 bg-accent/30 px-4 py-2 text-xs font-semibold text-foreground sm:px-6">
             <span>
               Showing{" "}
-              <strong className="tabular-nums">{visibleQuestions.length}</strong>{" "}
+              <strong className="font-bold tabular-nums">
+                {visibleQuestions.length}
+              </strong>{" "}
               {LIVE_FILTER_LABELS[liveFilter].toLowerCase()}{" "}
               {visibleQuestions.length === 1 ? "question" : "questions"}
             </span>
@@ -1319,10 +1351,10 @@ export function ExamRoomClient({
           </div>
         )}
 
-        {/* Eye-Comfort, Clean, Compact Vertical Question Sheet */}
+        {/* Seamless Paper Questions List (Hairline Dividers, Zero Box Clutter) */}
         {visibleQuestions.length === 0 ? (
-          <div className="flex flex-col items-center gap-2.5 rounded-lg border border-border/55 bg-surface-elevated p-8 text-center shadow-2xs">
-            <p className="text-sm font-bold text-foreground sm:text-base">
+          <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+            <p className="text-sm font-semibold text-muted-foreground">
               No {LIVE_FILTER_LABELS[liveFilter].toLowerCase()} questions.
             </p>
             <Button
@@ -1336,71 +1368,82 @@ export function ExamRoomClient({
             </Button>
           </div>
         ) : (
-          <div className="flex min-w-0 flex-col gap-3">
-            {visibleQuestions.map(({ question: q, originalIdx: idx }) => (
-              <article
-                key={q.questionId}
-                id={`exam-question-${idx}`}
-                onClick={() => setActiveIdx(idx)}
-                className="scroll-mt-32 rounded-lg border border-border/55 bg-surface-elevated p-4 shadow-2xs"
-              >
-                <div className="mb-3 flex items-start justify-between gap-2.5">
-                  <h2 className="flex min-w-0 flex-1 items-baseline gap-2 text-sm leading-relaxed font-bold text-pretty wrap-anywhere text-foreground sm:text-base">
-                    <span className="shrink-0 text-xs font-extrabold text-accent-text tabular-nums sm:text-sm">
-                      {String(idx + 1).padStart(2, "0")}.
-                    </span>
-                    <span>{q.statement}</span>
-                  </h2>
-                  <FavoriteQuestionButton
-                    saved={isBookmarked(q.questionId)}
-                    onToggle={() => toggleBookmark(q.questionId)}
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {q.optionOrder.map((opt) => {
-                    const selected = q.selectedOptionKey === opt.optionKey
-                    return (
-                      <button
-                        key={opt.optionKey}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          selectOptionForQuestion(idx, opt.optionKey)
-                        }}
-                        aria-pressed={selected}
+          <div className="divide-y divide-border/50">
+            {visibleQuestions.map(({ question: q, originalIdx: idx }) => {
+              const isAnswered = q.selectedOptionKey !== null
+              return (
+                <article
+                  key={q.questionId}
+                  id={`exam-question-${idx}`}
+                  onClick={() => setActiveIdx(idx)}
+                  className="scroll-mt-28 px-4 py-5 sm:px-6 sm:py-6"
+                >
+                  <div className="mb-3.5 flex items-start justify-between gap-3">
+                    <h2 className="flex min-w-0 flex-1 items-baseline gap-2 text-sm leading-relaxed font-semibold text-pretty wrap-anywhere text-foreground sm:text-base">
+                      <span
                         className={cn(
-                          "flex min-h-9.5 w-full items-center gap-2.5 rounded-md border px-3 py-2 text-left text-sm transition-[background-color,border-color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                          selected
-                            ? "border-primary/55 bg-accent/65 font-bold text-foreground"
-                            : "border-border/35 bg-muted/35 font-medium text-foreground hover:border-primary/30 hover:bg-muted/65"
+                          "shrink-0 text-xs font-bold tabular-nums sm:text-sm",
+                          isAnswered ? "text-primary" : "text-muted-foreground"
                         )}
                       >
-                        <span
+                        {String(idx + 1).padStart(2, "0")}.
+                      </span>
+                      <span>{q.statement}</span>
+                    </h2>
+                    <div className="shrink-0 opacity-55 transition-opacity hover:opacity-100 focus-within:opacity-100">
+                      <FavoriteQuestionButton
+                        saved={isBookmarked(q.questionId)}
+                        onToggle={() => toggleBookmark(q.questionId)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
+                    {q.optionOrder.map((opt) => {
+                      const selected = q.selectedOptionKey === opt.optionKey
+                      return (
+                        <button
+                          key={opt.optionKey}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            selectOptionForQuestion(idx, opt.optionKey)
+                          }}
+                          aria-pressed={selected}
                           className={cn(
-                            "flex size-6 shrink-0 items-center justify-center rounded-sm text-xs font-bold transition-colors",
+                            "group flex min-h-10 w-full items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-sm transition-[background-color,border-color,color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                             selected
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-surface-elevated text-muted-foreground shadow-2xs"
+                              ? "border-primary bg-accent/60 font-semibold text-foreground"
+                              : "border-border/55 bg-surface-elevated font-normal text-foreground hover:border-primary/35 hover:bg-muted/35"
                           )}
                         >
-                          {opt.optionKey}
-                        </span>
-                        <span className="flex-1 leading-snug text-pretty wrap-anywhere">
-                          {opt.label}
-                        </span>
-                        {selected && (
-                          <CheckCircle2
-                            className="size-4 shrink-0 text-primary"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-              </article>
-            ))}
+                          <span
+                            className={cn(
+                              "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold transition-colors",
+                              selected
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border/80 bg-transparent text-muted-foreground group-hover:border-primary/45 group-hover:text-foreground"
+                            )}
+                          >
+                            {opt.optionKey}
+                          </span>
+                          <span className="flex-1 leading-snug text-pretty wrap-anywhere">
+                            {opt.label}
+                          </span>
+                          {selected && (
+                            <Check
+                              className="size-4 shrink-0 text-primary"
+                              strokeWidth={2.5}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </article>
+              )
+            })}
           </div>
         )}
       </div>
