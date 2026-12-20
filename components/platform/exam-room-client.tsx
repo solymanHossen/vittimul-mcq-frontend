@@ -950,7 +950,7 @@ export function ExamRoomClient({
                       />
                     </div>
                   </div>
-                  <CardTitle className="pt-1.5 text-base leading-relaxed font-extrabold tracking-normal text-pretty wrap-anywhere sm:text-lg">
+                  <CardTitle className="pt-1.5 text-sm leading-relaxed font-bold tracking-normal text-pretty wrap-anywhere sm:text-base">
                     {statement}
                   </CardTitle>
                 </CardHeader>
@@ -1039,15 +1039,15 @@ export function ExamRoomClient({
         {/* Minimal Sticky Top Bar: Title + Timer + Submit Only */}
         <header
           className={cn(
-            "sticky z-20 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-elevated/95 px-4 py-2.5 shadow-xs backdrop-blur-md",
+            "sticky z-20 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-surface-elevated/95 px-3.5 py-2 shadow-2xs backdrop-blur-md",
             isFullscreen ? "top-0" : "top-16"
           )}
         >
-          <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-            <h1 className="min-w-0 truncate font-display text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg">
+          <div className="flex min-w-0 flex-1 items-baseline gap-2">
+            <h1 className="min-w-0 truncate font-display text-sm leading-snug font-bold tracking-tight text-foreground sm:text-base">
               {examTitle}
             </h1>
-            <span className="shrink-0 text-xs font-extrabold text-muted-foreground tabular-nums sm:text-sm">
+            <span className="shrink-0 text-xs font-bold text-muted-foreground tabular-nums">
               {answeredCount}/{questions.length}
             </span>
           </div>
@@ -1056,7 +1056,7 @@ export function ExamRoomClient({
             <div
               aria-label="Remaining time"
               className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-extrabold tabular-nums sm:h-10 sm:text-base",
+                "inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-sm font-bold tabular-nums",
                 isLowTime
                   ? "border-destructive/40 bg-destructive-subtle text-destructive-text"
                   : "border-primary/25 bg-accent/60 text-foreground"
@@ -1067,7 +1067,7 @@ export function ExamRoomClient({
                   "size-4 shrink-0",
                   isLowTime ? "text-destructive-text" : "text-accent-text"
                 )}
-                strokeWidth={2.3}
+                strokeWidth={2.2}
                 aria-hidden="true"
               />
               <span>
@@ -1080,7 +1080,7 @@ export function ExamRoomClient({
               size="sm"
               onClick={handleRequestSubmit}
               disabled={submitting}
-              className="h-9 rounded-md px-4 text-sm font-extrabold sm:h-10 sm:text-base"
+              className="h-9 rounded-md px-3.5 text-sm font-bold"
             >
               {submitting ? (
                 <Spinner data-icon="inline-start" />
@@ -1094,7 +1094,7 @@ export function ExamRoomClient({
               type="button"
               size="icon-sm"
               variant="outline"
-              className="size-9 rounded-md sm:size-10"
+              className="size-9 rounded-md"
               title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
               aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
               aria-pressed={isFullscreen}
@@ -1111,13 +1111,13 @@ export function ExamRoomClient({
 
         {error && (
           <Alert variant="destructive" role="alert">
-            <AlertDescription className="text-sm font-bold">
+            <AlertDescription className="text-sm font-semibold">
               {error}
             </AlertDescription>
           </Alert>
         )}
 
-        {/* Clean, Compact, Bold Vertical Question Sheet */}
+        {/* Eye-Comfort, Clean, Compact Vertical Question Sheet */}
         <div className="flex min-w-0 flex-col gap-2.5">
           {questions.map((q, idx) => (
             <article
@@ -1127,8 +1127,8 @@ export function ExamRoomClient({
               className="scroll-mt-32 rounded-lg border border-border bg-surface-elevated p-3.5 shadow-2xs sm:p-4"
             >
               <div className="mb-2.5 flex items-start justify-between gap-2.5">
-                <h2 className="flex min-w-0 flex-1 items-baseline gap-2 font-display text-base leading-snug font-extrabold text-pretty wrap-anywhere text-foreground sm:text-lg">
-                  <span className="shrink-0 text-sm font-extrabold text-accent-text tabular-nums sm:text-base">
+                <h2 className="flex min-w-0 flex-1 items-baseline gap-2 text-sm leading-relaxed font-bold text-pretty wrap-anywhere text-foreground sm:text-base">
+                  <span className="shrink-0 text-xs font-extrabold text-accent-text tabular-nums sm:text-sm">
                     {String(idx + 1).padStart(2, "0")}.
                   </span>
                   <span>{q.statement}</span>
@@ -1152,15 +1152,15 @@ export function ExamRoomClient({
                       }}
                       aria-pressed={selected}
                       className={cn(
-                        "flex min-h-10 w-full items-center gap-2.5 rounded-md border px-3 py-2 text-left text-sm transition-[background-color,border-color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-base",
+                        "flex min-h-9.5 w-full items-center gap-2.5 rounded-md border px-3 py-2 text-left text-sm transition-[background-color,border-color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                         selected
-                          ? "border-primary bg-accent/55 font-extrabold text-foreground"
-                          : "border-border bg-surface-elevated font-bold text-foreground hover:border-primary/45 hover:bg-muted/45"
+                          ? "border-primary bg-accent/60 font-bold text-foreground"
+                          : "border-border bg-background/55 font-medium text-foreground hover:border-primary/40 hover:bg-muted/50"
                       )}
                     >
                       <span
                         className={cn(
-                          "flex size-6 shrink-0 items-center justify-center rounded-sm text-xs font-extrabold transition-colors",
+                          "flex size-6 shrink-0 items-center justify-center rounded-sm text-xs font-bold transition-colors",
                           selected
                             ? "bg-primary text-primary-foreground"
                             : "bg-muted text-foreground"

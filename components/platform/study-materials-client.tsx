@@ -667,13 +667,13 @@ export function StudyMaterialsClient() {
                     )}
                   </div>
 
-                  <h2 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight wrap-anywhere text-pretty text-foreground sm:text-2xl">
+                  <h2 className="line-clamp-2 font-display text-base leading-snug font-bold tracking-tight wrap-anywhere text-pretty text-foreground sm:text-lg">
                     {subject.name}
                   </h2>
                 </div>
 
-                <div className="flex flex-col gap-3">
-                  <p className="inline-flex items-center gap-2 text-sm font-bold text-muted-foreground sm:text-base">
+                <div className="flex flex-col gap-2.5">
+                  <p className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
                     <Layers className="size-4 shrink-0" aria-hidden="true" />
                     <span>
                       {subject.topics.length}{" "}
@@ -689,7 +689,7 @@ export function StudyMaterialsClient() {
                     />
                     <span
                       className={cn(
-                        "shrink-0 text-base font-extrabold tabular-nums",
+                        "shrink-0 text-sm font-bold tabular-nums",
                         subject.avgMastery > 0
                           ? "text-accent-text"
                           : "text-muted-foreground"

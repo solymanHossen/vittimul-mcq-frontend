@@ -90,7 +90,7 @@ export function FilterSegmentGroup({
           key={option.value}
           value={option.value}
           size="sm"
-          className="h-9 gap-1.5 rounded-md px-3.5 text-sm font-extrabold text-muted-foreground hover:text-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
+          className="h-8 gap-1.5 rounded-md px-3 text-sm font-bold text-muted-foreground hover:text-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
         >
           {option.icon}
           <span>{option.label}</span>
@@ -121,11 +121,11 @@ export function FilterSearchInput({
   return (
     <InputGroup
       className={cn(
-        "h-11 flex-1 rounded-md border-border bg-surface-elevated shadow-2xs",
+        "h-10 flex-1 rounded-md border-border bg-surface-elevated shadow-2xs",
         className
       )}
     >
-      <InputGroupAddon align="inline-start" className="pl-3.5">
+      <InputGroupAddon align="inline-start" className="pl-3">
         <Search className="text-muted-foreground" aria-hidden="true" />
       </InputGroupAddon>
       <InputGroupInput
@@ -133,7 +133,7 @@ export function FilterSearchInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={ariaLabel}
-        className="h-full text-sm font-semibold sm:text-base"
+        className="h-full text-sm font-medium"
       />
       {value && (
         <InputGroupAddon align="inline-end" className="pr-1">
@@ -179,7 +179,7 @@ export function FilterPopover({
           variant={activeCount > 0 ? "outline-primary" : "outline"}
           size="sm"
           className={cn(
-            "h-11 shrink-0 gap-2 rounded-md border-border bg-surface-elevated px-3.5 text-sm font-extrabold shadow-2xs",
+            "h-10 shrink-0 gap-2 rounded-md border-border bg-surface-elevated px-3 text-sm font-bold shadow-2xs",
             className
           )}
         >

@@ -808,11 +808,11 @@ export function ArchiveExplorerClient({
                       </Button>
                     </div>
 
-                    <div className="flex flex-col gap-1.5">
-                      <h2 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight wrap-anywhere text-pretty text-foreground sm:text-2xl">
+                    <div className="flex flex-col gap-1">
+                      <h2 className="line-clamp-2 font-display text-base leading-snug font-bold tracking-tight wrap-anywhere text-pretty text-foreground sm:text-lg">
                         {item.title}
                       </h2>
-                      <p className="truncate text-sm font-semibold text-muted-foreground sm:text-base">
+                      <p className="truncate text-sm font-medium text-muted-foreground">
                         {subtitleText}
                       </p>
                     </div>
@@ -842,7 +842,7 @@ export function ArchiveExplorerClient({
 
                   {/* Clean Borderless Metadata + Actions */}
                   <div className="mt-auto flex flex-col gap-4">
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/75 pt-4 text-sm tabular-nums sm:text-base">
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/75 pt-3.5 text-sm tabular-nums">
                       <div className="flex items-center gap-2 font-semibold text-muted-foreground">
                         <FileText
                           className="size-4 shrink-0 text-accent-text"
@@ -893,11 +893,11 @@ export function ArchiveExplorerClient({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2">
                       <Button
                         asChild
                         size="sm"
-                        className="h-11 flex-1 rounded-md text-sm font-extrabold sm:text-base"
+                        className="h-10 flex-1 rounded-md text-sm font-bold"
                       >
                         <Link href={`/exams/${item.id}`}>
                           {hasInProgress ? (
@@ -932,7 +932,7 @@ export function ArchiveExplorerClient({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-11 rounded-md px-4 text-sm font-extrabold sm:text-base"
+                        className="h-10 rounded-md px-3.5 text-sm font-bold"
                         onClick={() => setPreviewExamId(item.id)}
                       >
                         <BookOpen
