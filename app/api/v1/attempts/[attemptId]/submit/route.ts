@@ -1,6 +1,11 @@
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
+import {
+  getExamParticipantCount,
+  getLiveExamMeritList,
+} from "@/lib/server/live-result-service"
+import { isLiveExamResultSealed } from "@/lib/live-exam-policy"
 import { submitAttemptSchema } from "@/lib/validators/platform"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
@@ -35,7 +40,47 @@ async function handleSubmitAttempt(request: NextRequest, context: RouteContext) 
     return apiError(result.message, result.status, result.code)
   }
 
-  const { graded, questionsById } = result
+  const { graded, questionsById, examStatus, examEndsAtMs } = result
+  const participantCount = await getExamParticipantCount(graded.examId)
+  const sealed = isLiveExamResultSealed({
+    type: graded.examType,
+    status: examStatus,
+    endsAtMs: examEndsAtMs,
+  })
+
+  // Anti-leak enforcement: while a windowed Live Model Test is still running,
+  // never return correct answers, explanations, right/wrong flags, or score.
+  if (sealed && typeof examEndsAtMs === "number") {
+    const totalAnswered = graded.totalCorrect + graded.totalWrong
+    const totalQuestions = totalAnswered + graded.totalSkipped
+    return apiSuccess(
+      {
+        resultPublished: false,
+        resultReleaseAtMs: examEndsAtMs,
+        participantCount,
+        attempt: {
+          id: graded.id,
+          userId: graded.userId,
+          examId: graded.examId,
+          examTitle: graded.examTitle,
+          examType: graded.examType,
+          status: graded.status,
+          startedAtMs: graded.startedAtMs,
+          expiresAtMs: graded.expiresAtMs,
+          submittedAtMs: graded.submittedAtMs,
+          durationSec: graded.durationSec,
+          totalAnswered,
+          totalSkipped: graded.totalSkipped,
+          totalQuestions,
+          tabSwitchCount: graded.tabSwitchCount,
+        },
+        meritList: null,
+        explanations: {},
+      },
+      "Answers submitted and sealed. Official result and merit list will publish once the live exam closes."
+    )
+  }
+
   const explanations: Record<
     string,
     {
@@ -70,8 +115,16 @@ async function handleSubmitAttempt(request: NextRequest, context: RouteContext) 
     }
   })
 
+  const meritList =
+    graded.examType === "LIVE_MODEL_TEST"
+      ? await getLiveExamMeritList(graded.examId, auth.user.id)
+      : null
+
   return apiSuccess(
     {
+      resultPublished: true,
+      resultReleaseAtMs: examEndsAtMs,
+      participantCount,
       attempt: {
         id: graded.id,
         userId: graded.userId,
@@ -96,6 +149,7 @@ async function handleSubmitAttempt(request: NextRequest, context: RouteContext) 
         gradedQuestions: graded.gradedQuestions,
         review: enrichedReview,
       },
+      meritList,
       explanations,
     },
     "Attempt graded and submitted."

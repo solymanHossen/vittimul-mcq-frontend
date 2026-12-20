@@ -16,6 +16,7 @@ const createExamSchema = z.object({
   marksPerCorrectCenti: z.number().int().min(25).max(500).default(100),
   negativeMarkCenti: z.number().int().min(0).max(200).default(25),
   startsAtIso: z.string().nullable().optional(),
+  endsAtIso: z.string().nullable().optional(),
   questionIds: z.array(z.string()).optional().default([]),
   youtubeUrl: z.string().trim().max(300).nullable().optional(),
   videoLessonId: z.string().trim().max(60).nullable().optional(),
@@ -31,6 +32,8 @@ const patchExamSchema = z.object({
     .enum(["DRAFT", "SCHEDULED", "LIVE", "PUBLISHED", "ARCHIVED"])
     .optional(),
   reason: z.string().trim().max(300).optional(),
+  endsAtIso: z.string().nullable().optional(),
+  publishResultsNow: z.boolean().optional(),
   youtubeUrl: z.string().trim().max(300).nullable().optional(),
   videoLessonId: z.string().trim().max(60).nullable().optional(),
   videoTitle: z.string().trim().max(255).nullable().optional(),
@@ -127,6 +130,34 @@ async function handlePatchAdminExam(request: NextRequest) {
       res.videoLesson
         ? "YouTube lesson linked to exam."
         : "YouTube lesson removed from exam."
+    )
+  }
+
+  const isSchedulePatch =
+    body.data.publishResultsNow === true || body.data.endsAtIso !== undefined
+  if (isSchedulePatch && !body.data.status) {
+    const res = await adminDb.exams.updateResultSchedule(body.data.id, {
+      endsAtIso: body.data.endsAtIso,
+      publishResultsNow: body.data.publishResultsNow,
+    })
+    if (!res.ok) {
+      return apiError(res.message, res.status, res.code)
+    }
+    await recordAuditEvent({
+      request,
+      action: body.data.publishResultsNow
+        ? "ADMIN_EXAM_RESULTS_PUBLISHED"
+        : "ADMIN_EXAM_SCHEDULE_UPDATED",
+      severity: "INFO",
+      actorUserId: auth.user.id,
+      actorEmail: auth.user.email,
+      metadata: { examId: body.data.id, endsAtMs: res.endsAtMs },
+    })
+    return apiSuccess(
+      { updated: true, endsAtMs: res.endsAtMs },
+      body.data.publishResultsNow
+        ? "Live exam closed — official results and merit list are now published for all students."
+        : "Exam closing / result publish time updated."
     )
   }
 

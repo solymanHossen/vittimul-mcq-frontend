@@ -27,6 +27,7 @@ import {
   DEFAULT_BRAND_ICON,
   normalizeBrandIcon,
 } from "@/lib/category-icons"
+import { isLiveExamResultSealed } from "@/lib/live-exam-policy"
 import {
   extractYouTubeVideoId,
   formatVideoDuration,
@@ -537,6 +538,7 @@ export function AdminStudioClient({
   const [examDuration, setExamDuration] = useState("30")
   const [examNegCenti, setExamNegCenti] = useState("25")
   const [examStartsAt, setExamStartsAt] = useState("")
+  const [examEndsAt, setExamEndsAt] = useState("")
   const [examSelectedQIds, setExamSelectedQIds] = useState<string[]>([])
   const [examYoutubeUrl, setExamYoutubeUrl] = useState("")
   const [examVideoLessonId, setExamVideoLessonId] = useState("NONE")
@@ -1073,6 +1075,7 @@ export function AdminStudioClient({
         marksPerCorrectCenti: 100,
         negativeMarkCenti: Number(examNegCenti) || 25,
         startsAtIso: examStartsAt ? new Date(examStartsAt).toISOString() : null,
+        endsAtIso: examEndsAt ? new Date(examEndsAt).toISOString() : null,
         questionIds: examSelectedQIds,
         ...(trimmedUrl
           ? {
@@ -1091,6 +1094,7 @@ export function AdminStudioClient({
       })
       setExamTitle("")
       setExamStartsAt("")
+      setExamEndsAt("")
       setExamSelectedQIds([])
       setExamYoutubeUrl("")
       setExamVideoLessonId("NONE")
@@ -3348,100 +3352,145 @@ export function AdminStudioClient({
                     </TableCell>
                   </TableRow>
                 )}
-                {filteredExams.map((ex) => (
-                  <TableRow key={ex.id}>
-                    <TableCell className="max-w-md px-4 py-3.5 whitespace-normal">
-                      <p className="font-display text-base leading-snug font-extrabold wrap-anywhere text-foreground sm:text-lg">
-                        {ex.title}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold text-muted-foreground tabular-nums">
-                        <span>
-                          {ex.type}
-                          {ex.startsAtMs
-                            ? ` · Starts ${new Date(ex.startsAtMs).toLocaleString()}`
-                            : ""}
-                        </span>
-                        {ex.videoLesson && (
-                          <Badge
+                {filteredExams.map((ex) => {
+                  const isResultSealed = isLiveExamResultSealed({
+                    type: ex.type,
+                    status: ex.status,
+                    endsAtMs: ex.endsAtMs ?? null,
+                  })
+                  return (
+                    <TableRow key={ex.id}>
+                      <TableCell className="max-w-md px-4 py-3.5 whitespace-normal">
+                        <p className="font-display text-base leading-snug font-extrabold wrap-anywhere text-foreground sm:text-lg">
+                          {ex.title}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold text-muted-foreground tabular-nums">
+                          <span>
+                            {ex.type}
+                            {ex.startsAtMs
+                              ? ` · Starts ${new Date(ex.startsAtMs).toLocaleString()}`
+                              : ""}
+                            {ex.endsAtMs
+                              ? ` · Results ${new Date(ex.endsAtMs).toLocaleString()}`
+                              : ""}
+                          </span>
+                          {isResultSealed && (
+                            <Badge
+                              variant="warning"
+                              className="gap-1 rounded-sm px-2 py-0.5 text-xs font-extrabold"
+                            >
+                              <Lock className="size-3" aria-hidden="true" />
+                              Answers Sealed
+                            </Badge>
+                          )}
+                          {ex.videoLesson && (
+                            <Badge
+                              variant={
+                                ex.requireVideoBeforeExam ? "warning" : "accent"
+                              }
+                              className="gap-1.5 rounded-sm px-2 py-0.5 text-xs font-extrabold sm:text-sm"
+                            >
+                              <PlayCircle
+                                className="size-3.5"
+                                aria-hidden="true"
+                              />
+                              {ex.requireVideoBeforeExam
+                                ? `Watch ${ex.minVideoWatchPercent ?? 80}% Gate`
+                                : "YouTube Lesson"}
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5">
+                        <Badge
+                          variant="outline"
+                          className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                        >
+                          {ex.categoryName ?? ex.targetTrack}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-sm font-bold text-muted-foreground tabular-nums sm:text-base">
+                        {ex.questionIds.length} Qs · {ex.durationMin} min
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-base font-extrabold text-foreground tabular-nums">
+                        {ex.attemptCount.toLocaleString()}
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5">
+                        <Badge
+                          variant={
+                            ex.status === "PUBLISHED" ? "success" : "outline"
+                          }
+                          className={cn(
+                            "rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm",
+                            ex.status !== "PUBLISHED" &&
+                              "border-border bg-muted/50 text-foreground"
+                          )}
+                        >
+                          {ex.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-right">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                          {isResultSealed && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline-primary"
+                              disabled={busy}
+                              className="h-10 rounded-md px-3 text-sm font-extrabold"
+                              onClick={() =>
+                                void runAction(async () => {
+                                  await api.patch("/admin/exams", {
+                                    id: ex.id,
+                                    publishResultsNow: true,
+                                  })
+                                }, "Official results and merit list published for all students.")
+                              }
+                            >
+                              <CheckCircle2
+                                data-icon="inline-start"
+                                aria-hidden="true"
+                              />
+                              Publish Result
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
                             variant={
-                              ex.requireVideoBeforeExam ? "warning" : "accent"
+                              ex.videoLesson ? "outline-primary" : "outline"
                             }
-                            className="gap-1.5 rounded-sm px-2 py-0.5 text-xs font-extrabold sm:text-sm"
+                            className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+                            onClick={() => openVideoGateDialog(ex)}
                           >
-                            <PlayCircle
-                              className="size-3.5"
+                            <Video
+                              data-icon="inline-start"
                               aria-hidden="true"
                             />
-                            {ex.requireVideoBeforeExam
-                              ? `Watch ${ex.minVideoWatchPercent ?? 80}% Gate`
-                              : "YouTube Lesson"}
-                          </Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="px-4 py-3.5">
-                      <Badge
-                        variant="outline"
-                        className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
-                      >
-                        {ex.categoryName ?? ex.targetTrack}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="px-4 py-3.5 text-sm font-bold text-muted-foreground tabular-nums sm:text-base">
-                      {ex.questionIds.length} Qs · {ex.durationMin} min
-                    </TableCell>
-                    <TableCell className="px-4 py-3.5 text-base font-extrabold text-foreground tabular-nums">
-                      {ex.attemptCount.toLocaleString()}
-                    </TableCell>
-                    <TableCell className="px-4 py-3.5">
-                      <Badge
-                        variant={
-                          ex.status === "PUBLISHED" ? "success" : "outline"
-                        }
-                        className={cn(
-                          "rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm",
-                          ex.status !== "PUBLISHED" &&
-                            "border-border bg-muted/50 text-foreground"
-                        )}
-                      >
-                        {ex.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="px-4 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={
-                            ex.videoLesson ? "outline-primary" : "outline"
-                          }
-                          className="h-10 rounded-md px-3.5 text-sm font-extrabold"
-                          onClick={() => openVideoGateDialog(ex)}
-                        >
-                          <Video data-icon="inline-start" aria-hidden="true" />
-                          {ex.videoLesson ? "Video Gate" : "Add Video"}
-                        </Button>
-                        <Button
-                          asChild
-                          size="sm"
-                          variant="outline"
-                          className="h-10 rounded-md px-3.5 text-sm font-extrabold"
-                        >
-                          <Link href={`/exams/${ex.id}`}>Open</Link>
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-10 rounded-md px-3 text-sm font-extrabold"
-                          disabled={busy}
-                          onClick={() => void toggleExamStatus(ex)}
-                        >
-                          {ex.status === "PUBLISHED" ? "Archive" : "Publish"}
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                            {ex.videoLesson ? "Video Gate" : "Add Video"}
+                          </Button>
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="outline"
+                            className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+                          >
+                            <Link href={`/exams/${ex.id}`}>Open</Link>
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-10 rounded-md px-3 text-sm font-extrabold"
+                            disabled={busy}
+                            onClick={() => void toggleExamStatus(ex)}
+                          >
+                            {ex.status === "PUBLISHED" ? "Archive" : "Publish"}
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
           </div>
@@ -4739,6 +4788,18 @@ export function AdminStudioClient({
                     type="datetime-local"
                     value={examStartsAt}
                     onChange={(e) => setExamStartsAt(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field className="sm:col-span-6">
+                  <FieldLabel htmlFor="ex-end">
+                    Close &amp; Publish Result Time (Anti-Leak)
+                  </FieldLabel>
+                  <Input
+                    id="ex-end"
+                    type="datetime-local"
+                    value={examEndsAt}
+                    onChange={(e) => setExamEndsAt(e.target.value)}
                     className={MODAL_INPUT_CLASS}
                   />
                 </Field>

@@ -13,12 +13,15 @@ import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
 import { YouTubeLessonPlayer } from "@/components/platform/youtube-lesson-player"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { formatCentiMarks, recordOptionSelection } from "@/lib/engine/scoring"
+import { formatResultCountdown } from "@/lib/live-exam-policy"
 import type {
   ExamAttempt,
+  ExamMeritList,
   ExamVideoGateInfo,
   GradedAttemptQuestion,
   LiveAttemptQuestion,
   OptionKey,
+  SealedAttemptReceipt,
   UserVideoProgressSummary,
 } from "@/types/domain"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -57,10 +60,14 @@ import {
   Maximize2,
   Minimize2,
   PlayCircle,
+  RefreshCw,
+  ShieldCheck,
   SlidersHorizontal,
   Target,
   Timer,
+  Trophy,
   Unlock,
+  Users,
   X,
   XCircle,
 } from "lucide-react"
@@ -90,11 +97,15 @@ interface ReviewQuestionItem extends GradedAttemptQuestion {
   options?: ReviewOptionItem[]
 }
 
-interface SubmitAttemptResponse {
+interface PublishedSubmitResponse {
+  resultPublished?: true
+  resultReleaseAtMs?: number | null
+  participantCount?: number
   attempt: ExamAttempt & {
     gradedQuestions?: GradedAttemptQuestion[]
     review?: ReviewQuestionItem[]
   }
+  meritList?: ExamMeritList | null
   explanations?: Record<
     string,
     {
@@ -105,6 +116,19 @@ interface SubmitAttemptResponse {
     }
   >
 }
+
+interface SealedSubmitResponse {
+  resultPublished: false
+  resultReleaseAtMs: number
+  participantCount: number
+  attempt: SealedAttemptReceipt
+  meritList?: null
+  explanations?: Record<string, never>
+}
+
+export type SubmitAttemptResponse =
+  | PublishedSubmitResponse
+  | SealedSubmitResponse
 
 type ResultFilter = "ALL" | "CORRECT" | "WRONG" | "SKIPPED"
 type LiveQuestionFilter = "ALL" | "UNANSWERED" | "ANSWERED" | "SAVED"
@@ -121,6 +145,7 @@ export function ExamRoomClient({
   challengeId,
   examCategory,
   initialVideoGate = null,
+  initialResult = null,
 }: {
   examId: string
   challengeId?: string
@@ -131,37 +156,77 @@ export function ExamRoomClient({
     brandIcon: string
   }
   initialVideoGate?: ExamVideoGateInfo | null
+  initialResult?: SubmitAttemptResponse | null
 }) {
   const queryClient = useQueryClient()
   const [videoGate, setVideoGate] = useState<ExamVideoGateInfo | null>(
     initialVideoGate
   )
   const shouldShowPreExamVideo = Boolean(
-    initialVideoGate?.videoLesson && !initialVideoGate.hasActiveAttempt
+    !initialResult &&
+      initialVideoGate?.videoLesson &&
+      !initialVideoGate.hasActiveAttempt
   )
-  const [examLaunched, setExamLaunched] = useState(!shouldShowPreExamVideo)
+  const [examLaunched, setExamLaunched] = useState(
+    !shouldShowPreExamVideo && !initialResult
+  )
   const [startingFromGate, setStartingFromGate] = useState(false)
   const [rewatchDialogOpen, setRewatchDialogOpen] = useState(false)
+  const [checkingResult, setCheckingResult] = useState(false)
+  const [releaseNowMs, setReleaseNowMs] = useState(() => Date.now())
 
-  const [attemptId, setAttemptId] = useState<string | null>(null)
-  const [examTitle, setExamTitle] = useState(initialVideoGate?.examTitle ?? "")
+  const [attemptId, setAttemptId] = useState<string | null>(
+    initialResult?.attempt.id ?? null
+  )
+  const [examTitle, setExamTitle] = useState(
+    initialResult?.attempt.examTitle ?? initialVideoGate?.examTitle ?? ""
+  )
   const [questions, setQuestions] = useState<LiveAttemptQuestion[]>([])
   const [activeIdx, setActiveIdx] = useState(0)
   const [remainingSec, setRemainingSec] = useState(0)
   const [tabSwitches, setTabSwitches] = useState(0)
-  const [loading, setLoading] = useState(!shouldShowPreExamVideo)
+  const [loading, setLoading] = useState(
+    !shouldShowPreExamVideo && !initialResult
+  )
   const [submitting, setSubmitting] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [error, setError] = useState("")
-  const [result, setResult] = useState<SubmitAttemptResponse | null>(null)
+  const [result, setResult] = useState<SubmitAttemptResponse | null>(
+    initialResult
+  )
   const [resultFilter, setResultFilter] = useState<ResultFilter>("ALL")
   const [liveFilter, setLiveFilter] = useState<LiveQuestionFilter>("ALL")
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false)
   const autoSubmittedRef = useRef(false)
+  const autoUnlockedRef = useRef(false)
   const { isBookmarked, toggleBookmark } = useQuestionBookmarks({
-    enabled: !loading && (questions.length > 0 || result !== null),
+    enabled:
+      !loading &&
+      (questions.length > 0 ||
+        (result !== null && result.resultPublished !== false)),
   })
+
+  const fetchExamResult = useCallback(async () => {
+    setCheckingResult(true)
+    setError("")
+    try {
+      const { data } = await api.get<SubmitAttemptResponse>(
+        `/exams/${examId}/result`
+      )
+      setResult(data)
+      setAttemptId(data.attempt.id)
+      setExamTitle(data.attempt.examTitle)
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Unable to check exam result right now."
+      )
+    } finally {
+      setCheckingResult(false)
+    }
+  }, [examId])
 
   const handleStartExamClick = useCallback(async () => {
     setStartingFromGate(true)
@@ -182,7 +247,15 @@ export function ExamRoomClient({
       )
       setExamLaunched(true)
     } catch (err) {
-      if (err instanceof ApiError && err.code === "VIDEO_PREREQUISITE_REQUIRED") {
+      if (
+        err instanceof ApiError &&
+        err.code === "LIVE_EXAM_ALREADY_SUBMITTED"
+      ) {
+        await fetchExamResult()
+      } else if (
+        err instanceof ApiError &&
+        err.code === "VIDEO_PREREQUISITE_REQUIRED"
+      ) {
         try {
           const gateRes = await api.get<{ gate: ExamVideoGateInfo }>(
             `/exams/${examId}/video-gate${challengeId ? `?challengeId=${encodeURIComponent(challengeId)}` : ""}`
@@ -200,10 +273,10 @@ export function ExamRoomClient({
     } finally {
       setStartingFromGate(false)
     }
-  }, [examId, challengeId])
+  }, [examId, challengeId, fetchExamResult])
 
   useEffect(() => {
-    if (!examLaunched || attemptId) return
+    if (!examLaunched || attemptId || result) return
     let active = true
     async function startInitial() {
       try {
@@ -224,6 +297,22 @@ export function ExamRoomClient({
       } catch (err) {
         if (!active) return
         if (
+          err instanceof ApiError &&
+          err.code === "LIVE_EXAM_ALREADY_SUBMITTED"
+        ) {
+          try {
+            const res = await api.get<SubmitAttemptResponse>(
+              `/exams/${examId}/result`
+            )
+            if (active) {
+              setResult(res.data)
+              setAttemptId(res.data.attempt.id)
+              setExamTitle(res.data.attempt.examTitle)
+            }
+          } catch {
+            if (active) setError(err.message)
+          }
+        } else if (
           err instanceof ApiError &&
           err.code === "VIDEO_PREREQUISITE_REQUIRED"
         ) {
@@ -249,7 +338,29 @@ export function ExamRoomClient({
     return () => {
       active = false
     }
-  }, [examLaunched, attemptId, examId, challengeId])
+  }, [examLaunched, attemptId, result, examId, challengeId])
+
+  // Live countdown ticker & automatic result unlock when Live Exam closes
+  const sealedReleaseAtMs =
+    result && result.resultPublished === false ? result.resultReleaseAtMs : null
+
+  useEffect(() => {
+    if (!sealedReleaseAtMs) {
+      autoUnlockedRef.current = false
+      return
+    }
+    const tick = () => {
+      const now = Date.now()
+      setReleaseNowMs(now)
+      if (now >= sealedReleaseAtMs && !autoUnlockedRef.current) {
+        autoUnlockedRef.current = true
+        void fetchExamResult()
+      }
+    }
+    tick()
+    const interval = setInterval(tick, 1000)
+    return () => clearInterval(interval)
+  }, [sealedReleaseAtMs, fetchExamResult])
 
   const handleVideoProgressUpdate = useCallback(
     (nextProgress: UserVideoProgressSummary) => {
@@ -806,9 +917,146 @@ export function ExamRoomClient({
     )
   }
 
+  /* Sealed Live Exam Waiting Room (Anti-Leak Result Pending View) */
+  if (result && result.resultPublished === false) {
+    const receipt = result.attempt
+    const remainingMs = Math.max(0, result.resultReleaseAtMs - releaseNowMs)
+    const releaseCountdown = formatResultCountdown(remainingMs)
+    const durationMin = Math.floor(receipt.durationSec / 60)
+    const durationRemSec = receipt.durationSec % 60
+    const durationLabel =
+      durationMin > 0 ? `${durationMin}m ${durationRemSec}s` : `${durationRemSec}s`
+
+    return (
+      <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-4 py-2">
+        <div className="overflow-hidden rounded-lg border border-border/60 bg-surface-elevated shadow-2xs">
+          {/* Header Banner */}
+          <div className="flex flex-col items-center gap-3 border-b border-border/50 px-5 py-7 text-center sm:px-8">
+            <span className="flex size-12 items-center justify-center rounded-full bg-success-subtle text-success">
+              <ShieldCheck
+                className="size-6"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+            </span>
+            <div className="flex flex-col gap-1.5">
+              <Badge className="mx-auto w-fit rounded-sm border border-success/30 bg-success-subtle px-2.5 py-0.5 text-xs font-bold text-success">
+                Live Exam Submitted · Answers Sealed
+              </Badge>
+              <h1 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                {receipt.examTitle}
+              </h1>
+              <p className="mx-auto max-w-lg text-sm leading-relaxed text-muted-foreground">
+                আপনার উত্তরপত্র সফলভাবে জমা হয়েছে। সবার লাইভ পরীক্ষা শেষ না হওয়া
+                পর্যন্ত সঠিক উত্তর, ব্যাখ্যা ও মেরিট লিস্ট গোপন রাখা হয়েছে যাতে
+                কোনো প্রশ্ন বা উত্তর ফাঁস না হয়।
+              </p>
+            </div>
+          </div>
+
+          {/* Live Result Release Countdown */}
+          <div className="flex flex-col items-center gap-2 border-b border-border/50 bg-accent/30 px-5 py-5 text-center sm:px-8">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-accent-text uppercase">
+              <Lock className="size-3.5" aria-hidden="true" />
+              Official Result &amp; Merit List Unlocks In
+            </span>
+            <p
+              aria-label="Time until result publication"
+              className="font-display text-3xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl"
+            >
+              {releaseCountdown}
+            </p>
+            <p className="text-xs font-semibold text-muted-foreground tabular-nums">
+              Publishes at{" "}
+              {new Date(result.resultReleaseAtMs).toLocaleString()} · Unlocks
+              automatically
+            </p>
+          </div>
+
+          {/* Non-Leaking Submission Receipt */}
+          <div className="grid grid-cols-2 divide-x divide-y divide-border/50 text-center sm:grid-cols-4 sm:divide-y-0">
+            <div className="px-4 py-4">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Answered
+              </p>
+              <p className="mt-1 text-lg font-extrabold text-foreground tabular-nums">
+                {receipt.totalAnswered} / {receipt.totalQuestions}
+              </p>
+            </div>
+            <div className="px-4 py-4">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Skipped
+              </p>
+              <p className="mt-1 text-lg font-extrabold text-foreground tabular-nums">
+                {receipt.totalSkipped}
+              </p>
+            </div>
+            <div className="px-4 py-4">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Time Taken
+              </p>
+              <p className="mt-1 text-lg font-extrabold text-foreground tabular-nums">
+                {durationLabel}
+              </p>
+            </div>
+            <div className="px-4 py-4">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Participants
+              </p>
+              <p className="mt-1 inline-flex items-center justify-center gap-1 text-lg font-extrabold text-foreground tabular-nums">
+                <Users className="size-4 text-accent-text" aria-hidden="true" />
+                {result.participantCount}
+              </p>
+            </div>
+          </div>
+
+          {error && (
+            <div className="border-t border-border/50 px-5 py-3">
+              <Alert variant="destructive" role="alert">
+                <AlertDescription className="text-sm font-semibold">
+                  {error}
+                </AlertDescription>
+              </Alert>
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border/50 px-5 py-4 sm:px-6">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md text-sm font-bold"
+            >
+              <Link href="/exams">
+                <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+                Back to Live Exams
+              </Link>
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              disabled={checkingResult}
+              onClick={() => void fetchExamResult()}
+              className="h-9 rounded-md text-sm font-bold"
+            >
+              <RefreshCw
+                data-icon="inline-start"
+                className={cn(checkingResult && "animate-spin")}
+                aria-hidden="true"
+              />
+              {checkingResult ? "Checking..." : "Check Result Status"}
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   /* Graded Result Summary View */
   if (result) {
-    const { attempt, explanations = {} } = result
+    const { attempt, explanations = {}, meritList = null } = result
     const gradedList: ReviewQuestionItem[] =
       Array.isArray(attempt.review) && attempt.review.length > 0
         ? attempt.review
@@ -865,6 +1113,95 @@ export function ExamRoomClient({
             hint={`Time: ${attempt.durationSec}s`}
           />
         </div>
+
+        {/* Official Live Exam Merit List (shown once live exam concludes / publishes) */}
+        {meritList && meritList.totalParticipants > 0 && (
+          <Card className="overflow-hidden rounded-lg border border-border/60 bg-surface-elevated py-0 shadow-2xs">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border/50 px-4 py-3.5 sm:px-5">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
+                  <Trophy
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <div>
+                  <CardTitle className="font-display text-base font-bold text-foreground">
+                    Official Live Merit List
+                  </CardTitle>
+                  <p className="text-xs font-medium text-muted-foreground tabular-nums">
+                    {meritList.totalParticipants} ranked{" "}
+                    {meritList.totalParticipants === 1
+                      ? "candidate"
+                      : "candidates"}{" "}
+                    · Top {formatCentiMarks(meritList.topScoreCenti)} pts · Avg{" "}
+                    {formatCentiMarks(meritList.avgScoreCenti)} pts
+                  </p>
+                </div>
+              </div>
+
+              {meritList.userRank !== null && (
+                <div className="flex items-center gap-2 tabular-nums">
+                  <Badge className="rounded-sm border border-primary/25 bg-accent px-2.5 py-0.5 text-xs font-bold text-accent-text">
+                    Merit Rank #{meritList.userRank} /{" "}
+                    {meritList.totalParticipants}
+                  </Badge>
+                  {meritList.percentile !== null && (
+                    <Badge
+                      variant="outline"
+                      className="rounded-sm px-2 py-0.5 text-xs font-bold"
+                    >
+                      {meritList.percentile}th percentile
+                    </Badge>
+                  )}
+                </div>
+              )}
+            </CardHeader>
+
+            <CardContent className="p-0">
+              <ol className="divide-y divide-border/50">
+                {meritList.topScorers.map((entry) => (
+                  <li
+                    key={entry.userId}
+                    className={cn(
+                      "flex items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5",
+                      entry.isCurrentUser && "bg-accent/45"
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={cn(
+                          "w-6 shrink-0 text-xs font-extrabold tabular-nums",
+                          entry.rank === 1
+                            ? "text-warning"
+                            : entry.rank <= 3
+                              ? "text-accent-text"
+                              : "text-muted-foreground"
+                        )}
+                      >
+                        #{entry.rank}
+                      </span>
+                      <span className="truncate font-bold text-foreground">
+                        {entry.name}
+                        {entry.isCurrentUser ? " (You)" : ""}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
+                      <span className="hidden sm:inline">
+                        {entry.totalCorrect}✓ · {entry.totalWrong}✗ ·{" "}
+                        {entry.durationSec}s
+                      </span>
+                      <span className="font-extrabold text-foreground">
+                        {formatCentiMarks(entry.finalScoreCenti)} pts
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </CardContent>
+          </Card>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <ToggleGroup

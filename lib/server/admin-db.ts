@@ -1650,6 +1650,7 @@ export const adminDb = {
         marksPerCorrectCenti: number
         negativeMarkCenti: number
         startsAtIso?: string | null
+        endsAtIso?: string | null
         questionIds: string[]
         youtubeUrl?: string | null
         videoLessonId?: string | null
@@ -1665,6 +1666,21 @@ export const adminDb = {
       const startsAt = input.startsAtIso ? new Date(input.startsAtIso) : null
       const validStartsAt =
         startsAt && !Number.isNaN(startsAt.getTime()) ? startsAt : null
+      const endsAt = input.endsAtIso ? new Date(input.endsAtIso) : null
+      const validEndsAt =
+        endsAt && !Number.isNaN(endsAt.getTime()) ? endsAt : null
+      if (
+        validStartsAt &&
+        validEndsAt &&
+        validEndsAt.getTime() <= validStartsAt.getTime()
+      ) {
+        return {
+          ok: false,
+          status: 400,
+          code: "INVALID_SCHEDULE",
+          message: "Result publish / closing time must be after the start time.",
+        }
+      }
 
       const resolvedVideo = await resolveOrUpsertVideoLesson({
         youtubeUrlOrId: input.youtubeUrl,
@@ -1712,6 +1728,7 @@ export const adminDb = {
           shuffleQuestions: true,
           shuffleOptions: true,
           startsAtMs: validStartsAt ? validStartsAt.getTime() : null,
+          endsAtMs: validEndsAt ? validEndsAt.getTime() : null,
           videoLessonId: attachedVideo?.id ?? null,
           videoLesson: attachedVideo,
           requireVideoBeforeExam,
@@ -1779,6 +1796,7 @@ export const adminDb = {
           marksPerCorrectCenti: input.marksPerCorrectCenti,
           negativeMarkCenti: input.negativeMarkCenti,
           startsAt: validStartsAt,
+          endsAt: validEndsAt,
           shuffleQuestions: true,
           shuffleOptions: true,
           videoLessonId: attachedVideo?.id ?? null,
@@ -1804,6 +1822,7 @@ export const adminDb = {
           marksPerCorrectCenti: created.marksPerCorrectCenti,
           negativeMarkCenti: created.negativeMarkCenti,
           startsAt: created.startsAt,
+          endsAt: created.endsAt,
           shuffleQuestions: true,
           shuffleOptions: true,
         },
@@ -1864,6 +1883,7 @@ export const adminDb = {
           shuffleQuestions: created.shuffleQuestions,
           shuffleOptions: created.shuffleOptions,
           startsAtMs: created.startsAt ? created.startsAt.getTime() : null,
+          endsAtMs: created.endsAt ? created.endsAt.getTime() : null,
           videoLessonId: created.videoLessonId ?? null,
           videoLesson: attachedVideo,
           requireVideoBeforeExam: created.requireVideoBeforeExam,
@@ -1889,6 +1909,63 @@ export const adminDb = {
       await prisma.exam.update({ where: { id }, data: { status } })
       void invalidateCacheByPrefix("exams:")
       return true
+    },
+
+    async updateResultSchedule(
+      examId: string,
+      input: { endsAtIso?: string | null; publishResultsNow?: boolean }
+    ): Promise<
+      | { ok: true; endsAtMs: number | null }
+      | { ok: false; status: number; code: string; message: string }
+    > {
+      const targetDate = input.publishResultsNow
+        ? new Date()
+        : input.endsAtIso
+          ? new Date(input.endsAtIso)
+          : null
+
+      if (targetDate && Number.isNaN(targetDate.getTime())) {
+        return {
+          ok: false,
+          status: 400,
+          code: "INVALID_DATE",
+          message: "Invalid closing / result publish time.",
+        }
+      }
+
+      if (isMemoryTestMode()) {
+        const exam = getPlatformState().exams.find((e) => e.id === examId)
+        if (!exam) {
+          return {
+            ok: false,
+            status: 404,
+            code: "EXAM_NOT_FOUND",
+            message: "Exam not found.",
+          }
+        }
+        exam.endsAtMs = targetDate ? targetDate.getTime() : null
+        return { ok: true, endsAtMs: exam.endsAtMs }
+      }
+
+      const existing = await prisma.exam.findFirst({
+        where: { id: examId, deletedAt: null },
+        select: { id: true },
+      })
+      if (!existing) {
+        return {
+          ok: false,
+          status: 404,
+          code: "EXAM_NOT_FOUND",
+          message: "Exam not found.",
+        }
+      }
+
+      await prisma.exam.update({
+        where: { id: examId },
+        data: { endsAt: targetDate },
+      })
+      void invalidateCacheByPrefix("exams:")
+      return { ok: true, endsAtMs: targetDate ? targetDate.getTime() : null }
     },
 
     async updateVideoGate(

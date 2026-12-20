@@ -2,13 +2,18 @@ import { auth } from "@/auth"
 import { ExamRoomClient } from "@/components/platform/exam-room-client"
 import { prisma } from "@/lib/server/prisma"
 import { getExamVideoGateForUser } from "@/lib/server/video-gate-service"
+import {
+  getExamResultForUser,
+  type ExamResultServiceOutput,
+} from "@/lib/server/live-result-service"
+import { isLiveExamResultSealed } from "@/lib/live-exam-policy"
 import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
 import { normalizeBrandIcon } from "@/lib/category-icons"
 import type { ExamVideoGateInfo } from "@/types/domain"
 
 interface ExamRoomPageProps {
   params: Promise<{ examId: string }>
-  searchParams: Promise<{ challengeId?: string }>
+  searchParams: Promise<{ challengeId?: string; view?: string }>
 }
 
 export default async function ExamRoomPage({
@@ -16,12 +21,14 @@ export default async function ExamRoomPage({
   searchParams,
 }: ExamRoomPageProps) {
   const { examId } = await params
-  const { challengeId } = await searchParams
+  const { challengeId, view } = await searchParams
 
   let examCategory:
     | { name: string; code: string; brandColor: string; brandIcon: string }
     | undefined
   let initialVideoGate: ExamVideoGateInfo | null = null
+  let initialResult: Extract<ExamResultServiceOutput, { ok: true }> | null =
+    null
 
   try {
     const [session, exam] = await Promise.all([
@@ -29,6 +36,9 @@ export default async function ExamRoomPage({
       prisma.exam.findUnique({
         where: { id: examId },
         select: {
+          type: true,
+          status: true,
+          endsAt: true,
           targetTrack: true,
           categoryRef: {
             select: {
@@ -43,11 +53,30 @@ export default async function ExamRoomPage({
     ])
 
     if (session?.user) {
-      initialVideoGate = await getExamVideoGateForUser(
-        session.user.id,
-        examId,
-        challengeId ?? null
-      )
+      const endsAtMs = exam?.endsAt ? exam.endsAt.getTime() : null
+      const liveSealed = exam
+        ? isLiveExamResultSealed({
+            type: exam.type,
+            status: exam.status,
+            endsAtMs,
+          })
+        : false
+
+      // Load existing result directly if requested (?view=result) OR if user already submitted while Live Exam is sealed
+      if (view === "result" || (!challengeId && liveSealed)) {
+        const existingRes = await getExamResultForUser(session.user.id, examId)
+        if (existingRes.ok) {
+          initialResult = existingRes
+        }
+      }
+
+      if (!initialResult) {
+        initialVideoGate = await getExamVideoGateForUser(
+          session.user.id,
+          examId,
+          challengeId ?? null
+        )
+      }
     }
 
     if (exam?.categoryRef) {
@@ -92,6 +121,7 @@ export default async function ExamRoomPage({
       challengeId={challengeId}
       examCategory={examCategory}
       initialVideoGate={initialVideoGate}
+      initialResult={initialResult}
     />
   )
 }

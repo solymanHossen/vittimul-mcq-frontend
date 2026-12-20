@@ -12,6 +12,7 @@ import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import { formatCentiMarks } from "@/lib/engine/scoring"
+import { isLiveExamResultSealed } from "@/lib/live-exam-policy"
 import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import type { Exam } from "@/types/domain"
@@ -43,6 +44,7 @@ import {
   Clock,
   FileText,
   FilterX,
+  Lock,
   PlayCircle,
   Radio,
   Target,
@@ -298,6 +300,14 @@ export function ExamsCatalogClient({
             const isUpcoming =
               typeof exam.startsAtMs === "number" && exam.startsAtMs > nowMs
             const isLive = exam.type === "LIVE_MODEL_TEST" && !isUpcoming
+            const isResultSealed = isLiveExamResultSealed(
+              {
+                type: exam.type,
+                status: exam.status,
+                endsAtMs: exam.endsAtMs ?? null,
+              },
+              nowMs
+            )
             const reminded = remindedIds.includes(exam.id)
             const examCat = getCategoryForExam(exam)
             const categoryLabel =
@@ -367,17 +377,29 @@ export function ExamsCatalogClient({
 
                   {/* Title & Schedule Subtitle */}
                   <div className="flex flex-col gap-1.5">
-                    <h2 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
+                    <h2 className="line-clamp-2 font-display text-base leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg">
                       {exam.title}
                     </h2>
                     {isUpcoming && exam.startsAtMs && (
-                      <p className="inline-flex items-center gap-2 text-sm font-semibold text-warning tabular-nums sm:text-base">
+                      <p className="inline-flex items-center gap-1.5 text-sm font-medium text-warning tabular-nums">
                         <Calendar
                           className="size-4 shrink-0"
                           aria-hidden="true"
                         />
                         <span>
                           {new Date(exam.startsAtMs).toLocaleString()}
+                        </span>
+                      </p>
+                    )}
+                    {isLive && isResultSealed && exam.endsAtMs && (
+                      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                        <Lock
+                          className="size-3.5 shrink-0 text-accent-text"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          Result &amp; answers publish{" "}
+                          {new Date(exam.endsAtMs).toLocaleString()}
                         </span>
                       </p>
                     )}

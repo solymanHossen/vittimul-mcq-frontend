@@ -204,6 +204,45 @@ export interface Exam {
   questionIds: string[]
 }
 
+export interface ExamMeritEntry {
+  rank: number
+  userId: string
+  name: string
+  finalScoreCenti: number
+  totalCorrect: number
+  totalWrong: number
+  totalSkipped: number
+  durationSec: number
+  submittedAtMs: number | null
+  isCurrentUser: boolean
+}
+
+export interface ExamMeritList {
+  totalParticipants: number
+  userRank: number | null
+  percentile: number | null
+  avgScoreCenti: number
+  topScoreCenti: number
+  topScorers: ExamMeritEntry[]
+}
+
+export interface SealedAttemptReceipt {
+  id: string
+  userId: string
+  examId: string
+  examTitle: string
+  examType: ExamType
+  status: AttemptStatus
+  startedAtMs: number
+  expiresAtMs: number
+  submittedAtMs: number | null
+  durationSec: number
+  totalAnswered: number
+  totalSkipped: number
+  totalQuestions: number
+  tabSwitchCount: number
+}
+
 export interface ArchivedExamUserState {
   attempted: boolean
   attemptCount: number

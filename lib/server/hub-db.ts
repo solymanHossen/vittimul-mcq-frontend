@@ -23,6 +23,7 @@ import {
   selectFixItQuestionIds,
 } from "@/lib/engine/fsrs"
 import { buildLiveAttemptQuestions, gradeExamAttempt } from "@/lib/engine/scoring"
+import { isLiveExamResultSealed } from "@/lib/live-exam-policy"
 import type {
   AiTutorSession,
   BattleMatch,
@@ -1340,53 +1341,90 @@ export const hubDb = {
 
   attempts: {
     async listByUser(userId: string) {
+      const nowMs = Date.now()
       if (isMemoryTestMode()) {
         const state = getPlatformState()
+        const examById = new Map(state.exams.map((e) => [e.id, e]))
         return state.attempts
           .filter((a) => a.userId === userId)
-          .map((a) => ({
-            id: a.id,
-            examId: a.examId,
-            examTitle: a.examTitle,
-            examType: a.examType,
-            status: a.status,
-            startedAtMs: a.startedAtMs,
-            submittedAtMs: a.submittedAtMs,
-            durationSec: a.durationSec,
-            totalCorrect: a.totalCorrect,
-            totalWrong: a.totalWrong,
-            totalSkipped: a.totalSkipped,
-            finalScoreCenti: a.finalScoreCenti,
-            whatIfNoGuessScoreCenti: a.whatIfNoGuessScoreCenti,
-            secondThoughtLossCenti: a.secondThoughtLossCenti,
-            tabSwitchCount: a.tabSwitchCount,
-          }))
+          .map((a) => {
+            const exam = examById.get(a.examId)
+            const endsAtMs = exam?.endsAtMs ?? null
+            const sealed =
+              a.status !== "IN_PROGRESS" &&
+              isLiveExamResultSealed(
+                {
+                  type: exam?.type ?? a.examType,
+                  status: exam?.status ?? "PUBLISHED",
+                  endsAtMs,
+                },
+                nowMs
+              )
+            return {
+              id: a.id,
+              examId: a.examId,
+              examTitle: a.examTitle,
+              examType: a.examType,
+              status: a.status,
+              startedAtMs: a.startedAtMs,
+              submittedAtMs: a.submittedAtMs,
+              durationSec: a.durationSec,
+              totalCorrect: sealed ? 0 : a.totalCorrect,
+              totalWrong: sealed ? 0 : a.totalWrong,
+              totalSkipped: a.totalSkipped,
+              finalScoreCenti: sealed ? 0 : a.finalScoreCenti,
+              whatIfNoGuessScoreCenti: sealed ? 0 : a.whatIfNoGuessScoreCenti,
+              secondThoughtLossCenti: sealed ? 0 : a.secondThoughtLossCenti,
+              tabSwitchCount: a.tabSwitchCount,
+              resultPublished: !sealed,
+              resultReleaseAtMs: endsAtMs,
+            }
+          })
       }
 
       const rows = await prisma.examAttempt.findMany({
         where: { userId },
-        include: { exam: { select: { title: true, type: true } } },
+        include: {
+          exam: {
+            select: { title: true, type: true, status: true, endsAt: true },
+          },
+        },
         orderBy: { startedAt: "desc" },
         take: 25,
       })
 
-      return rows.map((a) => ({
-        id: a.id,
-        examId: a.examId,
-        examTitle: a.exam.title,
-        examType: a.exam.type,
-        status: a.status,
-        startedAtMs: a.startedAt.getTime(),
-        submittedAtMs: a.submittedAt ? a.submittedAt.getTime() : null,
-        durationSec: a.durationSec,
-        totalCorrect: a.totalCorrect,
-        totalWrong: a.totalWrong,
-        totalSkipped: a.totalSkipped,
-        finalScoreCenti: a.finalScoreCenti,
-        whatIfNoGuessScoreCenti: a.whatIfNoGuessScoreCenti,
-        secondThoughtLossCenti: a.secondThoughtLossCenti,
-        tabSwitchCount: a.tabSwitchCount,
-      }))
+      return rows.map((a) => {
+        const endsAtMs = a.exam.endsAt ? a.exam.endsAt.getTime() : null
+        const sealed =
+          a.status !== "IN_PROGRESS" &&
+          isLiveExamResultSealed(
+            {
+              type: a.exam.type,
+              status: a.exam.status,
+              endsAtMs,
+            },
+            nowMs
+          )
+        return {
+          id: a.id,
+          examId: a.examId,
+          examTitle: a.exam.title,
+          examType: a.exam.type,
+          status: a.status,
+          startedAtMs: a.startedAt.getTime(),
+          submittedAtMs: a.submittedAt ? a.submittedAt.getTime() : null,
+          durationSec: a.durationSec,
+          totalCorrect: sealed ? 0 : a.totalCorrect,
+          totalWrong: sealed ? 0 : a.totalWrong,
+          totalSkipped: a.totalSkipped,
+          finalScoreCenti: sealed ? 0 : a.finalScoreCenti,
+          whatIfNoGuessScoreCenti: sealed ? 0 : a.whatIfNoGuessScoreCenti,
+          secondThoughtLossCenti: sealed ? 0 : a.secondThoughtLossCenti,
+          tabSwitchCount: a.tabSwitchCount,
+          resultPublished: !sealed,
+          resultReleaseAtMs: endsAtMs,
+        }
+      })
     },
 
     async hasActiveInProgress(
@@ -1447,7 +1485,39 @@ export const hubDb = {
           }
         }
         const isArchivePractice = exam.status === "ARCHIVED"
-        const isRanked = !isArchivePractice && exam.type === "LIVE_MODEL_TEST"
+        const liveWindowConcluded =
+          typeof exam.endsAtMs === "number" && exam.endsAtMs <= Date.now()
+        const isRanked =
+          !isArchivePractice &&
+          exam.type === "LIVE_MODEL_TEST" &&
+          !liveWindowConcluded
+
+        // Anti-leak & fairness: 1 official ranked submission per user while a windowed Live Exam is running
+        if (
+          !challengeId &&
+          isLiveExamResultSealed({
+            type: exam.type,
+            status: exam.status,
+            endsAtMs: exam.endsAtMs ?? null,
+          })
+        ) {
+          const alreadySubmittedLive = state.attempts.some(
+            (a) =>
+              a.userId === userId &&
+              a.examId === exam.id &&
+              !a.challengeId &&
+              a.status !== "IN_PROGRESS"
+          )
+          if (alreadySubmittedLive) {
+            return {
+              ok: false,
+              status: 409,
+              code: "LIVE_EXAM_ALREADY_SUBMITTED",
+              message:
+                "You have already submitted this live exam. Results and answer keys will be published once the live exam closes.",
+            }
+          }
+        }
         if (challengeId) {
           const challenge = state.challenges.find((c) => c.id === challengeId)
           if (!challenge) {
@@ -1569,7 +1639,41 @@ export const hubDb = {
       }
 
       const isArchivePractice = dbExam.status === "ARCHIVED"
-      const isRanked = !isArchivePractice && dbExam.type === "LIVE_MODEL_TEST"
+      const dbEndsAtMs = dbExam.endsAt ? dbExam.endsAt.getTime() : null
+      const liveWindowConcluded =
+        typeof dbEndsAtMs === "number" && dbEndsAtMs <= Date.now()
+      const isRanked =
+        !isArchivePractice &&
+        dbExam.type === "LIVE_MODEL_TEST" &&
+        !liveWindowConcluded
+
+      if (
+        !challengeId &&
+        isLiveExamResultSealed({
+          type: dbExam.type,
+          status: dbExam.status,
+          endsAtMs: dbEndsAtMs,
+        })
+      ) {
+        const existingLiveAttempt = await prisma.examAttempt.findFirst({
+          where: {
+            userId,
+            examId: dbExam.id,
+            challengeId: null,
+            status: { not: "IN_PROGRESS" },
+          },
+          select: { id: true },
+        })
+        if (existingLiveAttempt) {
+          return {
+            ok: false,
+            status: 409,
+            code: "LIVE_EXAM_ALREADY_SUBMITTED",
+            message:
+              "You have already submitted this live exam. Results and answer keys will be published once the live exam closes.",
+          }
+        }
+      }
 
       if (challengeId) {
         const dbChallenge = await prisma.friendChallenge.findUnique({
@@ -1933,6 +2037,8 @@ export const hubDb = {
           ok: true
           graded: ExamAttempt
           questionsById: Map<string, Question>
+          examStatus: Exam["status"]
+          examEndsAtMs: number | null
         }
       | { ok: false; status: number; code: string; message: string }
     > {
@@ -2056,6 +2162,8 @@ export const hubDb = {
           ok: true,
           graded,
           questionsById: new Map(state.questions.map((q) => [q.id, q])),
+          examStatus: exam.status,
+          examEndsAtMs: exam.endsAtMs ?? null,
         }
       }
 
@@ -2478,6 +2586,18 @@ export const hubDb = {
         )
       }
 
+      const examEndsAtMs = dbAttempt.exam.endsAt
+        ? dbAttempt.exam.endsAt.getTime()
+        : null
+      const resultSealed = isLiveExamResultSealed(
+        {
+          type: dbAttempt.exam.type,
+          status: dbAttempt.exam.status,
+          endsAtMs: examEndsAtMs,
+        },
+        submittedAtMs
+      )
+
       const xpEarned = Math.max(5, Math.round(graded.finalScoreCenti / 10))
       await Promise.all([
         prisma.user.update({
@@ -2496,9 +2616,13 @@ export const hubDb = {
           data: {
             userId,
             type: "EXAM_SUBMITTED",
-            title: `Completed: ${exam.title}`,
-            body: `You scored ${(graded.finalScoreCenti / 100).toFixed(2)} pts (${graded.totalCorrect} correct, +${xpEarned} XP).`,
-            data: { href: `/exams/${exam.id}` },
+            title: resultSealed
+              ? `Submitted: ${exam.title}`
+              : `Completed: ${exam.title}`,
+            body: resultSealed
+              ? "Your answers are safely sealed. Official score, merit rank & solutions will unlock when the live exam closes."
+              : `You scored ${(graded.finalScoreCenti / 100).toFixed(2)} pts (${graded.totalCorrect} correct, +${xpEarned} XP).`,
+            data: { href: `/exams/${exam.id}?view=result` },
           },
         }),
       ])
@@ -2508,6 +2632,8 @@ export const hubDb = {
         ok: true,
         graded,
         questionsById,
+        examStatus: dbAttempt.exam.status,
+        examEndsAtMs,
       }
     },
   },
