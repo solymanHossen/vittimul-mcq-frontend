@@ -9,6 +9,7 @@ import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
 import { getSubjectVisual } from "@/lib/subject-icons"
+import { formatCentiMarks } from "@/lib/engine/scoring"
 import { formatVideoDuration, getYouTubeThumbnailUrl } from "@/lib/youtube"
 import { YouTubeLessonPlayer } from "@/components/platform/youtube-lesson-player"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -27,7 +28,9 @@ import {
 import type {
   ConfusionGroup,
   Exam,
+  StudyMaterialAttemptSummary,
   StudyMaterialExamOption,
+  StudyMaterialOverviewStats,
   StudyMaterialVideoItem,
   Subject,
   Topic,
@@ -73,9 +76,11 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronRight,
+  ClipboardCheck,
   Clock,
   FilterX,
   GitBranch,
+  History,
   Layers,
   Lock,
   Play,
@@ -85,6 +90,7 @@ import {
 
 type StudyViewMode = "VIDEOS" | "SUBJECTS"
 type WatchStatusFilter = "ALL" | "UNWATCHED" | "WATCHED"
+type AttemptStatusFilter = "ALL" | "ATTEMPTED" | "UNATTEMPTED"
 
 interface CurriculumPayload {
   subjects: Subject[]
@@ -95,6 +101,11 @@ interface CurriculumPayload {
   videoItems?: StudyMaterialVideoItem[]
   linkedExams?: StudyMaterialExamOption[]
   videoProgress?: Record<string, UserVideoProgressSummary>
+  examAttempts?: Record<string, StudyMaterialAttemptSummary>
+  topicAttempts?: Record<string, StudyMaterialAttemptSummary>
+  subjectAttempts?: Record<string, StudyMaterialAttemptSummary>
+  videoAttempts?: Record<string, StudyMaterialAttemptSummary>
+  studyStats?: StudyMaterialOverviewStats
   confusionGroups: ConfusionGroup[]
   topicMastery: TopicMastery[]
   pagination?: PaginationMeta
@@ -132,6 +143,11 @@ export function StudyMaterialsClient() {
   const rawWatch = (searchParams.get("watch") ?? "ALL").trim().toUpperCase()
   const watchFilter: WatchStatusFilter =
     rawWatch === "WATCHED" || rawWatch === "UNWATCHED" ? rawWatch : "ALL"
+  const rawAttempt = (searchParams.get("attempt") ?? "ALL").trim().toUpperCase()
+  const attemptFilter: AttemptStatusFilter =
+    rawAttempt === "ATTEMPTED" || rawAttempt === "UNATTEMPTED"
+      ? rawAttempt
+      : "ALL"
   const rawView = (searchParams.get("view") ?? "").trim().toUpperCase()
   const view: StudyViewMode = rawView === "SUBJECTS" ? "SUBJECTS" : "VIDEOS"
 
@@ -158,12 +174,14 @@ export function StudyMaterialsClient() {
       examId?: string
       subjectId?: string
       watch?: WatchStatusFilter
+      attempt?: AttemptStatusFilter
       q?: string
     }) => {
       const targetView = next.view ?? view
       const targetExam = next.examId ?? examFilter
       const targetSubject = next.subjectId ?? subjectFilter
       const targetWatch = next.watch ?? watchFilter
+      const targetAttempt = next.attempt ?? attemptFilter
       const targetQ = next.q !== undefined ? next.q : search.trim()
 
       const params = new URLSearchParams()
@@ -173,12 +191,24 @@ export function StudyMaterialsClient() {
         params.set("subjectId", targetSubject)
       }
       if (targetWatch !== "ALL") params.set("watch", targetWatch.toLowerCase())
+      if (targetAttempt !== "ALL") {
+        params.set("attempt", targetAttempt.toLowerCase())
+      }
       if (targetQ) params.set("q", targetQ)
 
       const qs = params.toString()
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
     },
-    [examFilter, pathname, router, search, subjectFilter, view, watchFilter]
+    [
+      attemptFilter,
+      examFilter,
+      pathname,
+      router,
+      search,
+      subjectFilter,
+      view,
+      watchFilter,
+    ]
   )
 
   const curriculumQuery = useQuery({
@@ -261,12 +291,41 @@ export function StudyMaterialsClient() {
   )
 
   const filteredVideoItems = useMemo(() => {
-    if (watchFilter === "ALL") return allVideoItems
     return allVideoItems.filter((item) => {
-      const watched = isVideoWatched(getVideoProgress(item.id), 80)
-      return watchFilter === "WATCHED" ? watched : !watched
+      if (watchFilter !== "ALL") {
+        const watched = isVideoWatched(getVideoProgress(item.id), 80)
+        if (watchFilter === "WATCHED" && !watched) return false
+        if (watchFilter === "UNWATCHED" && watched) return false
+      }
+      if (attemptFilter !== "ALL") {
+        const attempts = data?.videoAttempts?.[item.id]?.attemptCount ?? 0
+        if (attemptFilter === "ATTEMPTED" && attempts === 0) return false
+        if (attemptFilter === "UNATTEMPTED" && attempts > 0) return false
+      }
+      return true
     })
-  }, [allVideoItems, getVideoProgress, watchFilter])
+  }, [allVideoItems, attemptFilter, data?.videoAttempts, getVideoProgress, watchFilter])
+
+  const selectedExamAttempt = useMemo(
+    () =>
+      selectedExam ? (data?.examAttempts?.[selectedExam.id] ?? null) : null,
+    [data?.examAttempts, selectedExam]
+  )
+
+  const studyStats: StudyMaterialOverviewStats = useMemo(
+    () => ({
+      totalCompletedAttempts: data?.studyStats?.totalCompletedAttempts ?? 0,
+      uniqueExamsTaken: data?.studyStats?.uniqueExamsTaken ?? 0,
+      videosWatched: watchedInScopeCount,
+      totalVideos: allVideoItems.length,
+    }),
+    [
+      allVideoItems.length,
+      data?.studyStats?.totalCompletedAttempts,
+      data?.studyStats?.uniqueExamsTaken,
+      watchedInScopeCount,
+    ]
+  )
 
   const subjects = useMemo(() => {
     if (!data) return []
@@ -291,12 +350,15 @@ export function StudyMaterialsClient() {
       const watchedCount = subjectVideos.filter((v) =>
         isVideoWatched(getVideoProgress(v.id), 80)
       ).length
+      const attemptSummary = data.subjectAttempts?.[subject.id] ?? null
       return {
         ...subject,
         topics: subjectTopics,
         avgMastery,
         videoCount: subjectVideos.length,
         watchedCount,
+        attemptCount: attemptSummary?.attemptCount ?? 0,
+        bestScoreCenti: attemptSummary?.bestScoreCenti ?? null,
       }
     })
   }, [data, getVideoProgress])
@@ -330,6 +392,11 @@ export function StudyMaterialsClient() {
     syncUrlParams({ watch: nextWatch, view: nextView })
   }
 
+  const handleAttemptFilterChange = (nextAttempt: AttemptStatusFilter) => {
+    const nextView: StudyViewMode = nextAttempt !== "ALL" ? "VIDEOS" : view
+    syncUrlParams({ attempt: nextAttempt, view: nextView })
+  }
+
   const resetAllFilters = () => {
     setSearch("")
     setSelectedSubjectId(null)
@@ -337,6 +404,7 @@ export function StudyMaterialsClient() {
       examId: "ALL",
       subjectId: "ALL",
       watch: "ALL",
+      attempt: "ALL",
       q: "",
     })
   }
@@ -429,6 +497,7 @@ export function StudyMaterialsClient() {
     examFilter !== "ALL",
     subjectFilter !== "ALL",
     watchFilter !== "ALL",
+    attemptFilter !== "ALL",
   ].filter(Boolean).length
 
   const activeChips: ActiveFilterChip[] = []
@@ -451,8 +520,15 @@ export function StudyMaterialsClient() {
   if (watchFilter !== "ALL") {
     activeChips.push({
       key: "watch",
-      label: `Status: ${watchFilter === "WATCHED" ? "Watched" : "Unwatched"}`,
+      label: `Video: ${watchFilter === "WATCHED" ? "Watched" : "Unwatched"}`,
       onClear: () => handleWatchFilterChange("ALL"),
+    })
+  }
+  if (attemptFilter !== "ALL") {
+    activeChips.push({
+      key: "attempt",
+      label: `Exam: ${attemptFilter === "ATTEMPTED" ? "Taken" : "Not Taken"}`,
+      onClear: () => handleAttemptFilterChange("ALL"),
     })
   }
   if (debouncedSearch) {
@@ -654,6 +730,7 @@ export function StudyMaterialsClient() {
             const topicVideos = data.videos.filter(
               (v) => v.topicId === topic.id
             )
+            const topicAttempt = data.topicAttempts?.[topic.id] ?? null
             const isLaunching = launchingId === topic.id
 
             return (
@@ -671,12 +748,26 @@ export function StudyMaterialsClient() {
                         {topic.name}
                       </h2>
                     </div>
-                    <Badge
-                      variant={mastery > 0 ? "accent" : "outline"}
-                      className="shrink-0 font-extrabold tabular-nums"
-                    >
-                      {mastery}%
-                    </Badge>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {topicAttempt && topicAttempt.attemptCount > 0 && (
+                        <Badge
+                          variant="outline"
+                          className="gap-1 rounded-sm px-2 py-0.5 text-xs font-extrabold text-foreground tabular-nums"
+                        >
+                          <ClipboardCheck
+                            className="size-3 text-accent-text"
+                            aria-hidden="true"
+                          />
+                          {topicAttempt.attemptCount}×
+                        </Badge>
+                      )}
+                      <Badge
+                        variant={mastery > 0 ? "accent" : "outline"}
+                        className="shrink-0 font-extrabold tabular-nums"
+                      >
+                        {mastery}%
+                      </Badge>
+                    </div>
                   </div>
 
                   {topic.description && (
@@ -797,7 +888,11 @@ export function StudyMaterialsClient() {
                     }
                   >
                     {isLaunching && <Spinner data-icon="inline-start" />}
-                    {isLaunching ? "Preparing..." : "Practice Chapter"}
+                    {isLaunching
+                      ? "Preparing..."
+                      : topicAttempt && topicAttempt.attemptCount > 0
+                        ? "Practice Again"
+                        : "Practice Chapter"}
                     {!isLaunching && (
                       <ArrowRight data-icon="inline-end" aria-hidden="true" />
                     )}
@@ -900,7 +995,12 @@ export function StudyMaterialsClient() {
             activeCount={activeFacetCount}
             title="Filter Study Materials"
             onClear={() => {
-              syncUrlParams({ examId: "ALL", subjectId: "ALL", watch: "ALL" })
+              syncUrlParams({
+                examId: "ALL",
+                subjectId: "ALL",
+                watch: "ALL",
+                attempt: "ALL",
+              })
             }}
           >
             {linkedExamsList.length > 0 && (
@@ -977,12 +1077,35 @@ export function StudyMaterialsClient() {
                 </SelectContent>
               </Select>
             </FilterField>
+
+            <FilterField label="Exam Attempt Status">
+              <Select
+                value={attemptFilter}
+                onValueChange={(val) =>
+                  handleAttemptFilterChange(val as AttemptStatusFilter)
+                }
+              >
+                <SelectTrigger
+                  aria-label="Filter by exam attempt status"
+                  className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                >
+                  <SelectValue placeholder="All Items" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="ALL">All Items</SelectItem>
+                    <SelectItem value="ATTEMPTED">Exam Taken</SelectItem>
+                    <SelectItem value="UNATTEMPTED">Not Taken Yet</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FilterField>
           </FilterPopover>
         </div>
       </FilterToolbar>
 
-      {/* Exam Study Plan Banner (when filtered by a specific exam) */}
-      {selectedExam && (
+      {/* Compact Study Progress & Exam Attempt Summary Strip */}
+      {selectedExam ? (
         <section
           aria-label="Selected exam study plan"
           className="flex flex-col gap-3.5 rounded-lg border border-border/75 bg-surface-elevated p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:px-5"
@@ -1021,14 +1144,14 @@ export function StudyMaterialsClient() {
             <h2 className="font-display text-base leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg">
               {selectedExam.title}
             </h2>
-            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
-              <span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2
+                  className="size-3.5 text-success"
+                  aria-hidden="true"
+                />
                 <strong className="font-extrabold text-foreground">
-                  {watchedInScopeCount}
-                </strong>{" "}
-                of{" "}
-                <strong className="font-extrabold text-foreground">
-                  {allVideoItems.length}
+                  {watchedInScopeCount}/{allVideoItems.length}
                 </strong>{" "}
                 {allVideoItems.length === 1 ? "video" : "videos"} watched
               </span>
@@ -1036,9 +1159,41 @@ export function StudyMaterialsClient() {
                 <Progress
                   value={examWatchPercent}
                   label="Exam study videos watched"
-                  className="h-1.5 w-32"
+                  className="h-1.5 w-24"
                 />
               )}
+              <span className="inline-flex items-center gap-1.5">
+                <ClipboardCheck
+                  className="size-3.5 text-accent-text"
+                  aria-hidden="true"
+                />
+                {selectedExamAttempt && selectedExamAttempt.attemptCount > 0 ? (
+                  <>
+                    Taken{" "}
+                    <strong className="font-extrabold text-foreground">
+                      {selectedExamAttempt.attemptCount}
+                    </strong>{" "}
+                    {selectedExamAttempt.attemptCount === 1 ? "time" : "times"}
+                    {selectedExamAttempt.bestScoreCenti !== null ? (
+                      <>
+                        {" · "}Best{" "}
+                        <strong className="font-extrabold text-foreground">
+                          {formatCentiMarks(selectedExamAttempt.bestScoreCenti)}
+                        </strong>
+                      </>
+                    ) : selectedExamAttempt.hasSealedResult ? (
+                      <> · Result pending</>
+                    ) : null}
+                  </>
+                ) : selectedExamAttempt &&
+                  selectedExamAttempt.inProgressCount > 0 ? (
+                  <strong className="font-extrabold text-accent-text">
+                    Attempt in progress
+                  </strong>
+                ) : (
+                  <span>Not attempted yet</span>
+                )}
+              </span>
             </div>
           </div>
 
@@ -1058,11 +1213,84 @@ export function StudyMaterialsClient() {
               className="h-9 rounded-md px-4 text-sm font-extrabold"
             >
               <Link href={`/exams/${selectedExam.id}`}>
-                Start Exam
+                {selectedExamAttempt && selectedExamAttempt.attemptCount > 0
+                  ? selectedExamAttempt.hasSealedResult &&
+                    selectedExamAttempt.bestScoreCenti === null
+                    ? "View Status"
+                    : "Retake Exam"
+                  : selectedExamAttempt &&
+                      selectedExamAttempt.inProgressCount > 0
+                    ? "Resume Exam"
+                    : "Start Exam"}
                 <ArrowRight data-icon="inline-end" aria-hidden="true" />
               </Link>
             </Button>
           </div>
+        </section>
+      ) : (
+        <section
+          aria-label="Study materials progress summary"
+          className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-lg border border-border/70 bg-surface-elevated px-4 py-2.5 text-xs font-semibold text-muted-foreground tabular-nums shadow-2xs sm:text-sm"
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2
+                className="size-4 text-success"
+                aria-hidden="true"
+              />
+              <span>
+                <strong className="font-extrabold text-foreground">
+                  {studyStats.videosWatched}/{studyStats.totalVideos}
+                </strong>{" "}
+                Videos Watched
+              </span>
+            </span>
+            <span
+              aria-hidden="true"
+              className="hidden h-3.5 w-px bg-border sm:inline-block"
+            />
+            <span className="inline-flex items-center gap-1.5">
+              <ClipboardCheck
+                className="size-4 text-accent-text"
+                aria-hidden="true"
+              />
+              <span>
+                <strong className="font-extrabold text-foreground">
+                  {studyStats.uniqueExamsTaken}
+                </strong>{" "}
+                {studyStats.uniqueExamsTaken === 1 ? "Exam" : "Exams"} Taken
+              </span>
+            </span>
+            <span
+              aria-hidden="true"
+              className="hidden h-3.5 w-px bg-border sm:inline-block"
+            />
+            <span className="inline-flex items-center gap-1.5">
+              <History
+                className="size-4 text-accent-text"
+                aria-hidden="true"
+              />
+              <span>
+                <strong className="font-extrabold text-foreground">
+                  {studyStats.totalCompletedAttempts}
+                </strong>{" "}
+                Total{" "}
+                {studyStats.totalCompletedAttempts === 1
+                  ? "Attempt"
+                  : "Attempts"}
+              </span>
+            </span>
+          </div>
+
+          {view === "VIDEOS" && (
+            <span className="text-xs font-semibold text-muted-foreground">
+              Showing{" "}
+              <strong className="font-extrabold text-foreground">
+                {filteredVideoItems.length}
+              </strong>{" "}
+              {filteredVideoItems.length === 1 ? "video" : "videos"}
+            </span>
+          )}
         </section>
       )}
 
@@ -1076,18 +1304,26 @@ export function StudyMaterialsClient() {
                   <Video aria-hidden="true" />
                 </EmptyMedia>
                 <EmptyTitle className="font-extrabold">
-                  {watchFilter === "WATCHED"
-                    ? "No watched videos yet"
-                    : watchFilter === "UNWATCHED"
-                      ? "All matching videos watched"
-                      : "No video lessons found"}
+                  {attemptFilter === "ATTEMPTED"
+                    ? "No attempted exams in this list yet"
+                    : attemptFilter === "UNATTEMPTED"
+                      ? "All exams in this list attempted"
+                      : watchFilter === "WATCHED"
+                        ? "No watched videos yet"
+                        : watchFilter === "UNWATCHED"
+                          ? "All matching videos watched"
+                          : "No video lessons found"}
                 </EmptyTitle>
                 <EmptyDescription>
-                  {watchFilter === "WATCHED"
-                    ? "Watch a class to mark it as Watched here."
-                    : watchFilter === "UNWATCHED"
-                      ? "Great work — you have watched every video in this list."
-                      : "Try another exam, subject, or search keyword."}
+                  {attemptFilter === "ATTEMPTED"
+                    ? "Take a linked exam or chapter practice to see your attempt count here."
+                    : attemptFilter === "UNATTEMPTED"
+                      ? "You have already taken every linked exam in this filter."
+                      : watchFilter === "WATCHED"
+                        ? "Watch a class to mark it as Watched here."
+                        : watchFilter === "UNWATCHED"
+                          ? "Great work — you have watched every video in this list."
+                          : "Try another exam, subject, or search keyword."}
                 </EmptyDescription>
               </EmptyHeader>
               {activeChips.length > 0 && (
@@ -1108,26 +1344,6 @@ export function StudyMaterialsClient() {
           </div>
         ) : (
           <div className="flex flex-col gap-2.5">
-            <div className="flex items-center justify-between px-0.5 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
-              <span>
-                Showing{" "}
-                <strong className="font-extrabold text-foreground">
-                  {filteredVideoItems.length}
-                </strong>{" "}
-                {filteredVideoItems.length === 1 ? "video" : "videos"}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2
-                  className="size-3.5 text-success"
-                  aria-hidden="true"
-                />
-                <strong className="font-extrabold text-foreground">
-                  {watchedInScopeCount}/{allVideoItems.length}
-                </strong>{" "}
-                watched
-              </span>
-            </div>
-
             <div
               className={cn(
                 "divide-y divide-border/55 overflow-hidden rounded-lg border border-border/75 bg-surface-elevated shadow-2xs transition-opacity",
@@ -1144,6 +1360,7 @@ export function StudyMaterialsClient() {
                       ex.requireVideoBeforeExam
                   )?.minVideoWatchPercent ?? 80
                 const watched = isVideoWatched(progress, requiredPct)
+                const vidAttempt = data.videoAttempts?.[video.id] ?? null
                 const requiredExam =
                   video.linkedExams.find((ex) => ex.requireVideoBeforeExam) ??
                   null
@@ -1236,6 +1453,31 @@ export function StudyMaterialsClient() {
                             {watchedPct}% watched
                           </Badge>
                         ) : null}
+
+                        {vidAttempt && vidAttempt.attemptCount > 0 ? (
+                          <Badge
+                            variant="outline"
+                            className="shrink-0 gap-1 rounded-sm border-border bg-muted/40 px-2 py-0.5 text-xs font-extrabold text-foreground tabular-nums"
+                          >
+                            <ClipboardCheck
+                              className="size-3 text-accent-text"
+                              aria-hidden="true"
+                            />
+                            Taken {vidAttempt.attemptCount}×
+                            {vidAttempt.bestScoreCenti !== null
+                              ? ` · Best ${formatCentiMarks(vidAttempt.bestScoreCenti)}`
+                              : vidAttempt.hasSealedResult
+                                ? " · Pending"
+                                : ""}
+                          </Badge>
+                        ) : vidAttempt && vidAttempt.inProgressCount > 0 ? (
+                          <Badge
+                            variant="accent"
+                            className="shrink-0 rounded-sm px-2 py-0.5 text-xs font-extrabold"
+                          >
+                            In progress
+                          </Badge>
+                        ) : null}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-muted-foreground sm:text-sm">
@@ -1325,7 +1567,12 @@ export function StudyMaterialsClient() {
                           className="h-9 rounded-md px-3 text-sm font-bold"
                         >
                           <Link href={`/exams/${targetExamId}`}>
-                            Exam
+                            {vidAttempt && vidAttempt.attemptCount > 0
+                              ? vidAttempt.hasSealedResult &&
+                                vidAttempt.bestScoreCenti === null
+                                ? "Status"
+                                : "Retake"
+                              : "Exam"}
                             <ArrowRight
                               data-icon="inline-end"
                               aria-hidden="true"
@@ -1349,7 +1596,9 @@ export function StudyMaterialsClient() {
                           {launchingId === topic.id ? (
                             <Spinner data-icon="inline-start" />
                           ) : null}
-                          Practice
+                          {vidAttempt && vidAttempt.attemptCount > 0
+                            ? "Practice Again"
+                            : "Practice"}
                         </Button>
                       ) : null}
                     </div>
@@ -1457,13 +1706,28 @@ export function StudyMaterialsClient() {
                   </div>
 
                   <div className="flex flex-col gap-2.5">
-                    <p className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
-                      <Layers className="size-4 shrink-0" aria-hidden="true" />
-                      <span>
-                        {subject.topics.length}{" "}
-                        {subject.topics.length === 1 ? "Topic" : "Topics"}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-muted-foreground tabular-nums">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Layers
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {subject.topics.length}{" "}
+                          {subject.topics.length === 1 ? "Topic" : "Topics"}
+                        </span>
                       </span>
-                    </p>
+                      {subject.attemptCount > 0 && (
+                        <span className="inline-flex items-center gap-1 text-xs font-extrabold text-foreground">
+                          <ClipboardCheck
+                            className="size-3.5 text-accent-text"
+                            aria-hidden="true"
+                          />
+                          {subject.attemptCount}{" "}
+                          {subject.attemptCount === 1 ? "exam" : "exams"}
+                        </span>
+                      )}
+                    </div>
 
                     <div className="flex items-center gap-3">
                       <Progress

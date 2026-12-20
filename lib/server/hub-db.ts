@@ -26,13 +26,17 @@ import { buildLiveAttemptQuestions, gradeExamAttempt } from "@/lib/engine/scorin
 import { isLiveExamResultSealed } from "@/lib/live-exam-policy"
 import type {
   AiTutorSession,
+  AttemptStatus,
   BattleMatch,
   ChatThread,
   CommunityPost,
   ConfusionGroup,
+  ContentStatus,
   DailyOutputPoint,
   Exam,
   ExamAttempt,
+  ExamType,
+  ExamVisibility,
   LeaderboardEntry,
   LiveAttemptQuestion,
   OptionKey,
@@ -43,7 +47,9 @@ import type {
   QuestionBankPaper,
   QuestionOption,
   RisingStar,
+  StudyMaterialAttemptSummary,
   StudyMaterialExamOption,
+  StudyMaterialOverviewStats,
   StudyMaterialVideoItem,
   StudyReel,
   Subject,
@@ -654,6 +660,242 @@ function buildStudyMaterialsGraph(params: {
   }
 }
 
+interface StudyAttemptSource {
+  id: string
+  examId: string
+  status: AttemptStatus
+  finalScoreCenti: number
+  submittedAtMs: number | null
+  startedAtMs: number
+  examType: ExamType
+  examVisibility: ExamVisibility
+  examStatus: ContentStatus
+  examEndsAtMs: number | null
+  examSubjectId: string | null
+  examVideoLessonId: string | null
+  questionTopicIds: string[]
+  questionSubjectIds: string[]
+}
+
+function summarizeAttempts(
+  attempts: StudyAttemptSource[]
+): StudyMaterialAttemptSummary {
+  let attemptCount = 0
+  let inProgressCount = 0
+  let bestScoreCenti: number | null = null
+  let lastAttemptAtMs: number | null = null
+  let lastAttemptId: string | null = null
+  let hasSealedResult = false
+
+  for (const a of attempts) {
+    const isCompleted =
+      a.status === "SUBMITTED" || a.status === "AUTO_SUBMITTED"
+    const isInProgress = a.status === "IN_PROGRESS"
+    const ts = a.submittedAtMs ?? a.startedAtMs
+
+    if (isInProgress) {
+      inProgressCount += 1
+    } else if (isCompleted) {
+      attemptCount += 1
+      const sealed = isLiveExamResultSealed({
+        type: a.examType,
+        status: a.examStatus,
+        endsAtMs: a.examEndsAtMs,
+      })
+      if (sealed) {
+        hasSealedResult = true
+      } else if (
+        bestScoreCenti === null ||
+        a.finalScoreCenti > bestScoreCenti
+      ) {
+        bestScoreCenti = a.finalScoreCenti
+      }
+    }
+
+    if (lastAttemptAtMs === null || ts > lastAttemptAtMs) {
+      lastAttemptAtMs = ts
+      lastAttemptId = a.id
+    }
+  }
+
+  return {
+    attemptCount,
+    inProgressCount,
+    bestScoreCenti,
+    lastAttemptAtMs,
+    lastAttemptId,
+    hasSealedResult,
+  }
+}
+
+function aggregateStudyMaterialAttempts(params: {
+  attempts: StudyAttemptSource[]
+  allTopics: Topic[]
+  allVideos: VideoLesson[]
+  videoItems: StudyMaterialVideoItem[]
+  videoProgress: Record<string, UserVideoProgressSummary>
+  examIdFilter?: string
+  subjectIdFilter?: string
+}): {
+  examAttempts: Record<string, StudyMaterialAttemptSummary>
+  topicAttempts: Record<string, StudyMaterialAttemptSummary>
+  subjectAttempts: Record<string, StudyMaterialAttemptSummary>
+  videoAttempts: Record<string, StudyMaterialAttemptSummary>
+  studyStats: StudyMaterialOverviewStats
+} {
+  const {
+    attempts,
+    allTopics,
+    allVideos,
+    videoItems,
+    videoProgress,
+    examIdFilter,
+    subjectIdFilter,
+  } = params
+
+  const topicById = new Map(allTopics.map((t) => [t.id, t]))
+  const videoById = new Map(allVideos.map((v) => [v.id, v]))
+
+  const byExam = new Map<string, Map<string, StudyAttemptSource>>()
+  const byTopic = new Map<string, Map<string, StudyAttemptSource>>()
+  const bySubject = new Map<string, Map<string, StudyAttemptSource>>()
+
+  const pushUnique = (
+    bucketMap: Map<string, Map<string, StudyAttemptSource>>,
+    key: string,
+    attempt: StudyAttemptSource
+  ) => {
+    let inner = bucketMap.get(key)
+    if (!inner) {
+      inner = new Map<string, StudyAttemptSource>()
+      bucketMap.set(key, inner)
+    }
+    inner.set(attempt.id, attempt)
+  }
+
+  for (const a of attempts) {
+    pushUnique(byExam, a.examId, a)
+
+    const singleTopicId =
+      a.questionTopicIds.length === 1 ? a.questionTopicIds[0]! : null
+    if (singleTopicId) {
+      pushUnique(byTopic, singleTopicId, a)
+    }
+
+    const vid = a.examVideoLessonId
+      ? (videoById.get(a.examVideoLessonId) ?? null)
+      : null
+    if (vid?.topicId) {
+      pushUnique(byTopic, vid.topicId, a)
+    }
+
+    if (a.examSubjectId) {
+      pushUnique(bySubject, a.examSubjectId, a)
+    } else if (a.questionSubjectIds.length === 1) {
+      pushUnique(bySubject, a.questionSubjectIds[0]!, a)
+    }
+    if (vid?.topicId) {
+      const vidTopic = topicById.get(vid.topicId)
+      if (vidTopic) {
+        pushUnique(bySubject, vidTopic.subjectId, a)
+      }
+    }
+  }
+
+  const examAttempts: Record<string, StudyMaterialAttemptSummary> = {}
+  for (const [key, map] of byExam.entries()) {
+    examAttempts[key] = summarizeAttempts(Array.from(map.values()))
+  }
+
+  const topicAttempts: Record<string, StudyMaterialAttemptSummary> = {}
+  for (const [key, map] of byTopic.entries()) {
+    topicAttempts[key] = summarizeAttempts(Array.from(map.values()))
+  }
+
+  const subjectAttempts: Record<string, StudyMaterialAttemptSummary> = {}
+  for (const [key, map] of bySubject.entries()) {
+    subjectAttempts[key] = summarizeAttempts(Array.from(map.values()))
+  }
+
+  const videoAttempts: Record<string, StudyMaterialAttemptSummary> = {}
+  const scopeAttempts = new Map<string, StudyAttemptSource>()
+
+  for (const v of videoItems) {
+    const matched = new Map<string, StudyAttemptSource>()
+    const linkedExamIdSet = new Set(v.linkedExams.map((ex) => ex.id))
+    for (const a of attempts) {
+      const matchesDirectVideo = a.examVideoLessonId === v.id
+      const matchesLinkedExam = linkedExamIdSet.has(a.examId)
+      const matchesTopicPractice =
+        Boolean(v.topicId) &&
+        a.questionTopicIds.length === 1 &&
+        a.questionTopicIds[0] === v.topicId
+      if (matchesDirectVideo || matchesLinkedExam || matchesTopicPractice) {
+        matched.set(a.id, a)
+      }
+    }
+    if (matched.size > 0) {
+      videoAttempts[v.id] = summarizeAttempts(Array.from(matched.values()))
+      for (const a of matched.values()) {
+        scopeAttempts.set(a.id, a)
+      }
+    }
+  }
+
+  if (examIdFilter) {
+    const exactExamMap = byExam.get(examIdFilter)
+    if (exactExamMap) {
+      for (const a of exactExamMap.values()) scopeAttempts.set(a.id, a)
+    }
+  } else if (subjectIdFilter) {
+    const exactSubjectMap = bySubject.get(subjectIdFilter)
+    if (exactSubjectMap) {
+      for (const a of exactSubjectMap.values()) scopeAttempts.set(a.id, a)
+    }
+  } else {
+    for (const map of bySubject.values()) {
+      for (const a of map.values()) scopeAttempts.set(a.id, a)
+    }
+    for (const map of byTopic.values()) {
+      for (const a of map.values()) scopeAttempts.set(a.id, a)
+    }
+  }
+
+  const completedScope = Array.from(scopeAttempts.values()).filter(
+    (a) => a.status === "SUBMITTED" || a.status === "AUTO_SUBMITTED"
+  )
+  const uniqueExamKeys = new Set<string>()
+  for (const a of completedScope) {
+    if (a.examVisibility === "PUBLIC") {
+      uniqueExamKeys.add(`exam:${a.examId}`)
+    } else if (a.questionTopicIds.length === 1) {
+      uniqueExamKeys.add(`topic:${a.questionTopicIds[0]}`)
+    } else if (a.examVideoLessonId) {
+      uniqueExamKeys.add(`video:${a.examVideoLessonId}`)
+    } else {
+      uniqueExamKeys.add(`exam:${a.examId}`)
+    }
+  }
+
+  const videosWatched = videoItems.filter((v) => {
+    const p = videoProgress[v.id]
+    return Boolean(p && (p.completedAtMs !== null || p.watchPercent >= 80))
+  }).length
+
+  return {
+    examAttempts,
+    topicAttempts,
+    subjectAttempts,
+    videoAttempts,
+    studyStats: {
+      totalCompletedAttempts: completedScope.length,
+      uniqueExamsTaken: uniqueExamKeys.size,
+      videosWatched,
+      totalVideos: videoItems.length,
+    },
+  }
+}
+
 export const hubDb = {
   curriculum: {
     async getGraph(
@@ -674,6 +916,11 @@ export const hubDb = {
       videoItems: StudyMaterialVideoItem[]
       linkedExams: StudyMaterialExamOption[]
       videoProgress: Record<string, UserVideoProgressSummary>
+      examAttempts: Record<string, StudyMaterialAttemptSummary>
+      topicAttempts: Record<string, StudyMaterialAttemptSummary>
+      subjectAttempts: Record<string, StudyMaterialAttemptSummary>
+      videoAttempts: Record<string, StudyMaterialAttemptSummary>
+      studyStats: StudyMaterialOverviewStats
       confusionGroups: ConfusionGroup[]
       topicMastery: TopicMastery[]
       totalSubjects: number
@@ -682,6 +929,10 @@ export const hubDb = {
         const state = getPlatformState()
         const progressMap = userId ? getUserProgressMap(userId) : {}
         const subjectMap = new Map(state.subjects.map((s) => [s.id, s.name]))
+        const topicMap = new Map(state.topics.map((t) => [t.id, t]))
+        const questionMap = new Map(state.questions.map((q) => [q.id, q]))
+        const examMap = new Map(state.exams.map((e) => [e.id, e]))
+
         const activeExams: StudyMaterialExamOption[] = state.exams
           .filter(
             (e) =>
@@ -731,9 +982,54 @@ export const hubDb = {
           ? await getVideoProgressMapForUser(userId, allVideoIds)
           : {}
 
+        const attemptSources: StudyAttemptSource[] = userId
+          ? state.attempts
+              .filter((a) => a.userId === userId)
+              .map((a) => {
+                const ex = examMap.get(a.examId)
+                const topicSet = new Set<string>()
+                const subSet = new Set<string>()
+                for (const qid of ex?.questionIds ?? []) {
+                  const q = questionMap.get(qid)
+                  if (q) {
+                    topicSet.add(q.topicId)
+                    const t = topicMap.get(q.topicId)
+                    if (t) subSet.add(t.subjectId)
+                  }
+                }
+                return {
+                  id: a.id,
+                  examId: a.examId,
+                  status: a.status,
+                  finalScoreCenti: a.finalScoreCenti,
+                  submittedAtMs: a.submittedAtMs ?? null,
+                  startedAtMs: a.startedAtMs,
+                  examType: ex?.type ?? "PRACTICE",
+                  examVisibility: ex?.visibility ?? "PRIVATE",
+                  examStatus: ex?.status ?? "PUBLISHED",
+                  examEndsAtMs: ex?.endsAtMs ?? null,
+                  examSubjectId: ex?.subjectId ?? null,
+                  examVideoLessonId: ex?.videoLessonId ?? null,
+                  questionTopicIds: Array.from(topicSet),
+                  questionSubjectIds: Array.from(subSet),
+                }
+              })
+          : []
+
+        const aggregated = aggregateStudyMaterialAttempts({
+          attempts: attemptSources,
+          allTopics: state.topics,
+          allVideos: state.videos,
+          videoItems: built.videoItems,
+          videoProgress,
+          examIdFilter: options?.examId?.trim() || undefined,
+          subjectIdFilter: options?.subjectId?.trim() || undefined,
+        })
+
         return {
           ...built,
           videoProgress,
+          ...aggregated,
         }
       }
 
@@ -745,6 +1041,7 @@ export const hubDb = {
         progressRows,
         prereqRows,
         cgRows,
+        userAttemptRows,
       ] = await Promise.all([
         prisma.subject.findMany({
           where: { deletedAt: null },
@@ -800,6 +1097,42 @@ export const hubDb = {
           include: { questions: { select: { id: true } } },
           take: 24,
         }),
+        userId
+          ? prisma.examAttempt.findMany({
+              where: { userId },
+              select: {
+                id: true,
+                examId: true,
+                status: true,
+                finalScoreCenti: true,
+                submittedAt: true,
+                startedAt: true,
+                exam: {
+                  select: {
+                    type: true,
+                    visibility: true,
+                    status: true,
+                    endsAt: true,
+                    subjectId: true,
+                    videoLessonId: true,
+                    draftQuestions: {
+                      select: {
+                        question: {
+                          select: {
+                            topicId: true,
+                            topic: { select: { subjectId: true } },
+                          },
+                        },
+                      },
+                      take: 25,
+                    },
+                  },
+                },
+              },
+              orderBy: { startedAt: "desc" },
+              take: 250,
+            })
+          : Promise.resolve([]),
       ])
 
       const progressQuestionIds = Array.from(
@@ -906,9 +1239,47 @@ export const hubDb = {
         ? await getVideoProgressMapForUser(userId, allVideoIds)
         : {}
 
+      const attemptSources: StudyAttemptSource[] = userAttemptRows.map((a) => {
+        const topicSet = new Set<string>()
+        const subSet = new Set<string>()
+        for (const dq of a.exam.draftQuestions) {
+          topicSet.add(dq.question.topicId)
+          if (dq.question.topic?.subjectId) {
+            subSet.add(dq.question.topic.subjectId)
+          }
+        }
+        return {
+          id: a.id,
+          examId: a.examId,
+          status: a.status,
+          finalScoreCenti: a.finalScoreCenti,
+          submittedAtMs: a.submittedAt ? a.submittedAt.getTime() : null,
+          startedAtMs: a.startedAt.getTime(),
+          examType: a.exam.type,
+          examVisibility: a.exam.visibility,
+          examStatus: a.exam.status,
+          examEndsAtMs: a.exam.endsAt ? a.exam.endsAt.getTime() : null,
+          examSubjectId: a.exam.subjectId ?? null,
+          examVideoLessonId: a.exam.videoLessonId ?? null,
+          questionTopicIds: Array.from(topicSet),
+          questionSubjectIds: Array.from(subSet),
+        }
+      })
+
+      const aggregated = aggregateStudyMaterialAttempts({
+        attempts: attemptSources,
+        allTopics,
+        allVideos,
+        videoItems: built.videoItems,
+        videoProgress,
+        examIdFilter: options?.examId?.trim() || undefined,
+        subjectIdFilter: options?.subjectId?.trim() || undefined,
+      })
+
       return {
         ...built,
         videoProgress,
+        ...aggregated,
       }
     },
   },
@@ -1537,6 +1908,13 @@ export const hubDb = {
         const attachedVideo = input.videoLessonId
           ? (state.videos.find((v) => v.id === input.videoLessonId) ?? null)
           : null
+        const resolvedTopic = input.topicId
+          ? (state.topics.find((t) => t.id === input.topicId) ?? null)
+          : attachedVideo?.topicId
+            ? (state.topics.find((t) => t.id === attachedVideo.topicId) ?? null)
+            : null
+        const resolvedSubjectId =
+          input.subjectId ?? resolvedTopic?.subjectId ?? null
 
         const exam: Exam = {
           id: `exam_${randomUUID().slice(0, 12)}`,
@@ -1544,6 +1922,7 @@ export const hubDb = {
           slug: null,
           type: examType,
           targetTrack: "BCS",
+          subjectId: resolvedSubjectId,
           visibility: "PRIVATE",
           ownerId: userId,
           status: "PUBLISHED",
@@ -1644,18 +2023,33 @@ export const hubDb = {
         input.durationMin ?? Math.max(5, questionIds.length * 2)
       const slug = `custom-${randomUUID().slice(0, 12)}`
 
-      const validVideo = input.videoLessonId
-        ? await prisma.videoLesson.findUnique({
-            where: { id: input.videoLessonId },
-            select: {
-              id: true,
-              youtubeVideoId: true,
-              title: true,
-              durationSec: true,
-              topicId: true,
-            },
-          })
-        : null
+      const [validVideo, topicForSubject] = await Promise.all([
+        input.videoLessonId
+          ? prisma.videoLesson.findUnique({
+              where: { id: input.videoLessonId },
+              select: {
+                id: true,
+                youtubeVideoId: true,
+                title: true,
+                durationSec: true,
+                topicId: true,
+                topic: { select: { subjectId: true } },
+              },
+            })
+          : Promise.resolve(null),
+        !input.subjectId && input.topicId
+          ? prisma.topic.findUnique({
+              where: { id: input.topicId },
+              select: { subjectId: true },
+            })
+          : Promise.resolve(null),
+      ])
+
+      const resolvedSubjectId =
+        input.subjectId ??
+        topicForSubject?.subjectId ??
+        validVideo?.topic?.subjectId ??
+        null
 
       const created = await prisma.exam.create({
         data: {
@@ -1663,6 +2057,7 @@ export const hubDb = {
           slug,
           type: examType,
           targetTrack: "BCS",
+          subjectId: resolvedSubjectId,
           visibility: "PRIVATE",
           createdById: userId,
           status: "PUBLISHED",

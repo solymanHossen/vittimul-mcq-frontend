@@ -91,6 +91,22 @@ export interface StudyMaterialVideoItem extends VideoLesson {
   }>
 }
 
+export interface StudyMaterialAttemptSummary {
+  attemptCount: number
+  inProgressCount: number
+  bestScoreCenti: number | null
+  lastAttemptAtMs: number | null
+  lastAttemptId: string | null
+  hasSealedResult: boolean
+}
+
+export interface StudyMaterialOverviewStats {
+  totalCompletedAttempts: number
+  uniqueExamsTaken: number
+  videosWatched: number
+  totalVideos: number
+}
+
 export interface UserVideoProgressSummary {
   videoLessonId: string
   watchedSec: number

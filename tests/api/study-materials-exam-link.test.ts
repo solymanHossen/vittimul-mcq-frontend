@@ -9,6 +9,8 @@ import {
 import { GET as examsListGet } from "@/app/api/v1/exams/route"
 import { GET as curriculumGet } from "@/app/api/v1/curriculum/route"
 import { POST as videoProgressPost } from "@/app/api/v1/videos/[videoId]/progress/route"
+import { POST as startAttemptPost } from "@/app/api/v1/exams/[examId]/attempts/route"
+import { POST as submitAttemptPost } from "@/app/api/v1/attempts/[attemptId]/submit/route"
 import { db } from "@/lib/server/db"
 import { resetPlatformState } from "@/lib/server/platform-store"
 import { resetPlanState } from "@/lib/server/plan-service"
@@ -183,7 +185,53 @@ describe("Exam ↔ Study Material Linking, Video Filtering & Watched Progress", 
     ).find((e) => e.id === createdExam.id)
     expect(afterStudentExam?.videoWatchedPercent).toBeGreaterThanOrEqual(80)
 
-    // 7. Admin can update ONLY subjectId via PATCH without clobbering the attached YouTube video
+    // 7. Student takes and submits the linked exam — Study Materials API reports exact attempt count & overview stats
+    const startRes = await startAttemptPost(
+      req(`http://localhost:3006/api/v1/exams/${createdExam.id}/attempts`, {
+        method: "POST",
+        token: studentToken,
+      }),
+      { params: Promise.resolve({ examId: createdExam.id }) }
+    )
+    expect(startRes.status).toBe(201)
+    const attempt = (await startRes.json()).data.attempt
+    const submitRes = await submitAttemptPost(
+      req(`http://localhost:3006/api/v1/attempts/${attempt.id}/submit`, {
+        method: "POST",
+        token: studentToken,
+        body: {
+          answers: attempt.questions.map((q: { questionId: string }) => ({
+            questionId: q.questionId,
+            selectedOptionKey: "A",
+            firstSelectedOptionKey: "A",
+            confidence: "SURE",
+            timeSpentSec: 5,
+          })),
+        },
+      }),
+      { params: Promise.resolve({ attemptId: attempt.id }) }
+    )
+    expect(submitRes.status).toBe(200)
+
+    const statsCurrRes = await curriculumGet(
+      req(
+        `http://localhost:3006/api/v1/curriculum?examId=${encodeURIComponent(createdExam.id)}`,
+        { token: studentToken }
+      )
+    )
+    const statsCurr = (await statsCurrRes.json()).data
+    expect(statsCurr.examAttempts[createdExam.id]?.attemptCount).toBe(1)
+    expect(statsCurr.videoAttempts[vidId]?.attemptCount).toBeGreaterThanOrEqual(
+      1
+    )
+    expect(statsCurr.subjectAttempts.sub_bd?.attemptCount).toBeGreaterThanOrEqual(
+      1
+    )
+    expect(statsCurr.studyStats.totalCompletedAttempts).toBeGreaterThanOrEqual(1)
+    expect(statsCurr.studyStats.uniqueExamsTaken).toBeGreaterThanOrEqual(1)
+    expect(statsCurr.studyStats.videosWatched).toBeGreaterThanOrEqual(1)
+
+    // 8. Admin can update ONLY subjectId via PATCH without clobbering the attached YouTube video
     const patchRes = await adminExamsPatch(
       req("http://localhost:3006/api/v1/admin/exams", {
         method: "PATCH",
