@@ -2,12 +2,14 @@
 
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
 import { getSubjectVisual } from "@/lib/subject-icons"
+import { formatVideoDuration } from "@/lib/youtube"
+import { YouTubeLessonPlayer } from "@/components/platform/youtube-lesson-player"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
@@ -19,12 +21,21 @@ import type {
   Topic,
   TopicMastery,
   TopicPrerequisite,
+  UserVideoProgressSummary,
   VideoLesson,
 } from "@/types/domain"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   Empty,
   EmptyContent,
@@ -46,6 +57,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  CheckCircle2,
   ChevronRight,
   GitBranch,
   Layers,
@@ -60,6 +72,7 @@ interface CurriculumPayload {
   topics: Topic[]
   prerequisites: TopicPrerequisite[]
   videos: VideoLesson[]
+  videoProgress?: Record<string, UserVideoProgressSummary>
   confusionGroups: ConfusionGroup[]
   topicMastery: TopicMastery[]
   pagination?: PaginationMeta
@@ -67,6 +80,7 @@ interface CurriculumPayload {
 
 export function StudyMaterialsClient() {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useResettablePage(debouncedSearch)
@@ -74,6 +88,13 @@ export function StudyMaterialsClient() {
     null
   )
   const [launchingId, setLaunchingId] = useState<string | null>(null)
+  const [activeLessonModal, setActiveLessonModal] = useState<{
+    topic: Topic
+    video: VideoLesson
+  } | null>(null)
+  const [localVideoProgress, setLocalVideoProgress] = useState<
+    Record<string, UserVideoProgressSummary>
+  >({})
 
   const curriculumQuery = useQuery({
     queryKey: queryKeys.curriculum.list({
@@ -116,8 +137,8 @@ export function StudyMaterialsClient() {
                 masteryItems.length
             )
           : 0
-      const videoCount = data.videos.filter((v) =>
-        topicIds.has(v.topicId)
+      const videoCount = data.videos.filter(
+        (v) => v.topicId && topicIds.has(v.topicId)
       ).length
       return {
         ...subject,
@@ -133,7 +154,10 @@ export function StudyMaterialsClient() {
     [subjects, selectedSubjectId]
   )
 
-  const handlePracticeTopic = async (topic: Topic) => {
+  const handlePracticeTopic = async (
+    topic: Topic,
+    options?: { videoLessonId?: string; requireVideoBeforeExam?: boolean }
+  ) => {
     setLaunchingId(topic.id)
     try {
       const res = await api.post<{ exam: Exam }>("/exams", {
@@ -141,7 +165,15 @@ export function StudyMaterialsClient() {
         topicId: topic.id,
         maxQuestions: 10,
         title: `${topic.name} — Study Practice`,
+        ...(options?.videoLessonId
+          ? {
+              videoLessonId: options.videoLessonId,
+              requireVideoBeforeExam: options.requireVideoBeforeExam ?? false,
+              minVideoWatchPercent: 80,
+            }
+          : {}),
       })
+      setActiveLessonModal(null)
       router.push(`/exams/${res.data.exam.id}`)
     } catch (error) {
       toast.error(
@@ -308,36 +340,96 @@ export function StudyMaterialsClient() {
                   )}
 
                   {topicVideos.length > 0 && (
-                    <div className="rounded-md flex flex-col gap-2 border border-border bg-muted/40 p-3.5">
-                      {topicVideos.map((vid) => (
-                        <div
-                          key={vid.id}
-                          className="flex items-center justify-between gap-3 text-sm"
-                        >
-                          <span className="flex min-w-0 items-center gap-2 font-bold text-foreground">
-                            <PlayCircle
-                              className="size-4 shrink-0 text-accent-text"
-                              strokeWidth={2}
-                              aria-hidden="true"
-                            />
-                            <span className="truncate">{vid.title}</span>
-                          </span>
-                          <span className="shrink-0 text-xs font-bold text-muted-foreground tabular-nums">
-                            {Math.round(vid.durationSec / 60)}m
-                          </span>
-                        </div>
-                      ))}
+                    <div className="flex flex-col gap-1.5 rounded-md border border-border bg-muted/35 p-2.5">
+                      {topicVideos.map((vid) => {
+                        const progress =
+                          localVideoProgress[vid.id] ??
+                          data.videoProgress?.[vid.id] ??
+                          null
+                        const watchedPct = progress?.watchPercent ?? 0
+                        const isWatched = watchedPct >= 80
+                        return (
+                          <button
+                            key={vid.id}
+                            type="button"
+                            onClick={() =>
+                              setActiveLessonModal({ topic, video: vid })
+                            }
+                            className="flex w-full items-center justify-between gap-2.5 rounded-md border border-border bg-surface-elevated px-2.5 py-2 text-left text-sm transition-[background-color,border-color] duration-150 hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+                          >
+                            <span className="flex min-w-0 items-center gap-2 font-extrabold text-foreground">
+                              {isWatched ? (
+                                <CheckCircle2
+                                  className="size-4 shrink-0 text-success"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <PlayCircle
+                                  className="size-4 shrink-0 text-accent-text"
+                                  strokeWidth={2.2}
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span className="truncate">{vid.title}</span>
+                            </span>
+                            <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
+                              {isWatched ? (
+                                <Badge
+                                  variant="success"
+                                  className="rounded-sm px-1.5 py-0 text-xs font-extrabold"
+                                >
+                                  Watched
+                                </Badge>
+                              ) : watchedPct > 0 ? (
+                                <Badge
+                                  variant="accent"
+                                  className="rounded-sm px-1.5 py-0 text-xs font-extrabold"
+                                >
+                                  {watchedPct}%
+                                </Badge>
+                              ) : null}
+                              <span className="text-xs font-bold text-muted-foreground">
+                                {vid.durationSec > 0
+                                  ? formatVideoDuration(vid.durationSec)
+                                  : "Watch"}
+                              </span>
+                            </span>
+                          </button>
+                        )
+                      })}
                     </div>
                   )}
                 </div>
 
-                <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {topicVideos.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline-primary"
+                      size="sm"
+                      className="flex-1 rounded-md font-extrabold sm:flex-none"
+                      onClick={() =>
+                        setActiveLessonModal({ topic, video: topicVideos[0]! })
+                      }
+                    >
+                      <PlayCircle
+                        data-icon="inline-start"
+                        aria-hidden="true"
+                      />
+                      Watch Class
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     size="sm"
-                    className="w-full font-extrabold sm:w-auto"
+                    className="flex-1 rounded-md font-extrabold sm:flex-none"
                     disabled={launchingId !== null}
-                    onClick={() => void handlePracticeTopic(topic)}
+                    onClick={() =>
+                      void handlePracticeTopic(topic, {
+                        videoLessonId: topicVideos[0]?.id,
+                        requireVideoBeforeExam: false,
+                      })
+                    }
                   >
                     {isLaunching && <Spinner data-icon="inline-start" />}
                     {isLaunching ? "Preparing..." : "Practice Chapter"}
@@ -382,6 +474,79 @@ export function StudyMaterialsClient() {
             </CardContent>
           </Card>
         )}
+
+        {/* Chapter YouTube Video Classroom Modal */}
+        <Dialog
+          open={activeLessonModal !== null}
+          onOpenChange={(open) => {
+            if (!open) setActiveLessonModal(null)
+          }}
+        >
+          <DialogContent className="max-w-3xl rounded-lg p-5">
+            {activeLessonModal && (
+              <>
+                <DialogHeader>
+                  <DialogTitle>{activeLessonModal.video.title}</DialogTitle>
+                  <DialogDescription>
+                    {activeLessonModal.topic.name} — Watch this YouTube class
+                    then take the chapter MCQ exam right away.
+                  </DialogDescription>
+                </DialogHeader>
+                <YouTubeLessonPlayer
+                  video={activeLessonModal.video}
+                  initialProgress={
+                    localVideoProgress[activeLessonModal.video.id] ??
+                    data.videoProgress?.[activeLessonModal.video.id] ??
+                    null
+                  }
+                  requiredWatchPercent={80}
+                  requireWatch={false}
+                  onProgressChange={(nextProgress) => {
+                    setLocalVideoProgress((prev) => ({
+                      ...prev,
+                      [nextProgress.videoLessonId]: nextProgress,
+                    }))
+                    void queryClient.invalidateQueries({
+                      queryKey: ["curriculum"],
+                      refetchType: "inactive",
+                    })
+                  }}
+                />
+                <DialogFooter className="gap-2 sm:justify-between">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActiveLessonModal(null)}
+                    className="rounded-md font-bold"
+                  >
+                    Close
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={launchingId !== null}
+                    onClick={() =>
+                      void handlePracticeTopic(activeLessonModal.topic, {
+                        videoLessonId: activeLessonModal.video.id,
+                        requireVideoBeforeExam: false,
+                      })
+                    }
+                    className="rounded-md font-extrabold"
+                  >
+                    {launchingId === activeLessonModal.topic.id && (
+                      <Spinner data-icon="inline-start" />
+                    )}
+                    Start Chapter MCQ Exam
+                    {launchingId !== activeLessonModal.topic.id && (
+                      <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                    )}
+                  </Button>
+                </DialogFooter>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     )
   }

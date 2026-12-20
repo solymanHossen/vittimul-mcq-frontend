@@ -1,7 +1,10 @@
+import { auth } from "@/auth"
 import { ExamRoomClient } from "@/components/platform/exam-room-client"
 import { prisma } from "@/lib/server/prisma"
+import { getExamVideoGateForUser } from "@/lib/server/video-gate-service"
 import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
 import { normalizeBrandIcon } from "@/lib/category-icons"
+import type { ExamVideoGateInfo } from "@/types/domain"
 
 interface ExamRoomPageProps {
   params: Promise<{ examId: string }>
@@ -18,22 +21,34 @@ export default async function ExamRoomPage({
   let examCategory:
     | { name: string; code: string; brandColor: string; brandIcon: string }
     | undefined
+  let initialVideoGate: ExamVideoGateInfo | null = null
 
   try {
-    const exam = await prisma.exam.findUnique({
-      where: { id: examId },
-      select: {
-        targetTrack: true,
-        categoryRef: {
-          select: {
-            name: true,
-            code: true,
-            brandColor: true,
-            brandIcon: true,
+    const [session, exam] = await Promise.all([
+      auth(),
+      prisma.exam.findUnique({
+        where: { id: examId },
+        select: {
+          targetTrack: true,
+          categoryRef: {
+            select: {
+              name: true,
+              code: true,
+              brandColor: true,
+              brandIcon: true,
+            },
           },
         },
-      },
-    })
+      }),
+    ])
+
+    if (session?.user) {
+      initialVideoGate = await getExamVideoGateForUser(
+        session.user.id,
+        examId,
+        challengeId ?? null
+      )
+    }
 
     if (exam?.categoryRef) {
       examCategory = {
@@ -76,6 +91,7 @@ export default async function ExamRoomPage({
       examId={examId}
       challengeId={challengeId}
       examCategory={examCategory}
+      initialVideoGate={initialVideoGate}
     />
   )
 }

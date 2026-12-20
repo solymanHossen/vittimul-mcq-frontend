@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
 import { planService } from "@/lib/server/plan-service"
+import { getExamVideoGateForUser } from "@/lib/server/video-gate-service"
 import { startAttemptSchema } from "@/lib/validators/platform"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
@@ -51,6 +52,18 @@ async function handleStartAttempt(request: NextRequest, context: RouteContext) {
     challengeId
   )
   if (!isResuming) {
+    const gate = await getExamVideoGateForUser(
+      auth.user.id,
+      examId,
+      challengeId
+    )
+    if (gate && gate.videoLesson && gate.requireVideoBeforeExam && !gate.canStartExam) {
+      return apiError(
+        `Watch at least ${gate.minVideoWatchPercent}% of the video lesson before starting this MCQ exam.`,
+        403,
+        "VIDEO_PREREQUISITE_REQUIRED"
+      )
+    }
     const quota = await planService.assertDailyQuota(auth.user, "EXAM")
     if (!quota.allowed) {
       return apiError(quota.message, quota.status, quota.code)

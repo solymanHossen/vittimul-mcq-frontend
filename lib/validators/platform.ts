@@ -10,6 +10,16 @@ export const createCustomExamSchema = z.object({
   difficulty: z.number().int().min(1).max(5).optional(),
   title: z.string().trim().min(2).max(160).optional(),
   durationMin: z.number().int().min(2).max(180).optional(),
+  videoLessonId: z.string().regex(SAFE_ID).optional(),
+  requireVideoBeforeExam: z.boolean().optional(),
+  minVideoWatchPercent: z.number().int().min(0).max(100).optional(),
+})
+
+export const videoWatchProgressSchema = z.object({
+  watchedDeltaSec: z.number().min(0).max(60).default(0),
+  currentTimeSec: z.number().min(0).max(86400).default(0),
+  durationSec: z.number().min(0).max(86400).optional(),
+  ended: z.boolean().optional().default(false),
 })
 
 export const startAttemptSchema = z.object({

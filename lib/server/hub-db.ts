@@ -4,6 +4,7 @@ import type { Prisma } from "@/lib/generated/prisma/client"
 import { prisma } from "@/lib/server/prisma"
 import { getOrSetCache, invalidateCacheByPrefix } from "@/lib/server/cache"
 import { getPlatformState, getUserProgressMap } from "@/lib/server/platform-store"
+import { getVideoProgressMapForUser } from "@/lib/server/video-gate-service"
 import {
   buildDailyOutput,
   buildLeaderboard,
@@ -47,6 +48,7 @@ import type {
   TopicMastery,
   TopicPrerequisite,
   UserQuestionProgress,
+  UserVideoProgressSummary,
   VideoLesson,
   WorkspaceNotification,
 } from "@/types/domain"
@@ -409,6 +411,7 @@ export const hubDb = {
       topics: Topic[]
       prerequisites: TopicPrerequisite[]
       videos: VideoLesson[]
+      videoProgress: Record<string, UserVideoProgressSummary>
       confusionGroups: ConfusionGroup[]
       topicMastery: TopicMastery[]
       totalSubjects: number
@@ -450,11 +453,21 @@ export const hubDb = {
           questions: state.questions,
           progressMap,
         })
+        const filteredVideos = state.videos.filter(
+          (v) => v.topicId && topicIdSet.has(v.topicId)
+        )
+        const videoProgress = userId
+          ? await getVideoProgressMapForUser(
+              userId,
+              filteredVideos.map((v) => v.id)
+            )
+          : {}
         return {
           subjects,
           topics,
           prerequisites: state.prerequisites,
-          videos: state.videos.filter((v) => topicIdSet.has(v.topicId)),
+          videos: filteredVideos,
+          videoProgress,
           confusionGroups: state.confusionGroups,
           topicMastery,
           totalSubjects,
@@ -606,11 +619,19 @@ export const hubDb = {
         progressMap,
       })
 
+      const videoProgress = userId
+        ? await getVideoProgressMapForUser(
+            userId,
+            videos.map((v) => v.id)
+          )
+        : {}
+
       return {
         subjects,
         topics,
         prerequisites,
         videos,
+        videoProgress,
         confusionGroups,
         topicMastery,
         totalSubjects,
@@ -731,6 +752,15 @@ export const hubDb = {
           },
           include: {
             categoryRef: { select: { id: true, code: true, name: true } },
+            videoLesson: {
+              select: {
+                id: true,
+                youtubeVideoId: true,
+                title: true,
+                durationSec: true,
+                topicId: true,
+              },
+            },
             draftQuestions: {
               select: { questionId: true },
               orderBy: { order: "asc" },
@@ -760,6 +790,18 @@ export const hubDb = {
           shuffleOptions: e.shuffleOptions,
           startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
           endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
+          videoLessonId: e.videoLessonId ?? null,
+          videoLesson: e.videoLesson
+            ? {
+                id: e.videoLesson.id,
+                youtubeVideoId: e.videoLesson.youtubeVideoId,
+                title: e.videoLesson.title,
+                durationSec: e.videoLesson.durationSec,
+                topicId: e.videoLesson.topicId,
+              }
+            : null,
+          requireVideoBeforeExam: e.requireVideoBeforeExam,
+          minVideoWatchPercent: e.minVideoWatchPercent,
           questionIds: e.draftQuestions.map((dq) => dq.questionId),
         }))
       }
@@ -934,6 +976,15 @@ export const hubDb = {
           where: activeWhere,
           include: {
             categoryRef: { select: { id: true, code: true, name: true } },
+            videoLesson: {
+              select: {
+                id: true,
+                youtubeVideoId: true,
+                title: true,
+                durationSec: true,
+                topicId: true,
+              },
+            },
             draftQuestions: {
               select: { questionId: true },
               orderBy: { order: "asc" },
@@ -976,6 +1027,18 @@ export const hubDb = {
           shuffleOptions: e.shuffleOptions,
           startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
           endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
+          videoLessonId: e.videoLessonId ?? null,
+          videoLesson: e.videoLesson
+            ? {
+                id: e.videoLesson.id,
+                youtubeVideoId: e.videoLesson.youtubeVideoId,
+                title: e.videoLesson.title,
+                durationSec: e.videoLesson.durationSec,
+                topicId: e.videoLesson.topicId,
+              }
+            : null,
+          requireVideoBeforeExam: e.requireVideoBeforeExam,
+          minVideoWatchPercent: e.minVideoWatchPercent,
           questionIds: e.draftQuestions.map((dq) => dq.questionId),
         })),
         total,
@@ -999,6 +1062,9 @@ export const hubDb = {
         difficulty?: number
         title?: string
         durationMin?: number
+        videoLessonId?: string
+        requireVideoBeforeExam?: boolean
+        minVideoWatchPercent?: number
       }
     ): Promise<Exam | null> {
       if (isMemoryTestMode()) {
@@ -1053,6 +1119,10 @@ export const hubDb = {
 
         if (questionIds.length === 0) return null
 
+        const attachedVideo = input.videoLessonId
+          ? (state.videos.find((v) => v.id === input.videoLessonId) ?? null)
+          : null
+
         const exam: Exam = {
           id: `exam_${randomUUID().slice(0, 12)}`,
           title,
@@ -1068,6 +1138,12 @@ export const hubDb = {
           negativeMarkCenti: 50,
           shuffleQuestions: true,
           shuffleOptions: true,
+          videoLessonId: attachedVideo?.id ?? null,
+          videoLesson: attachedVideo,
+          requireVideoBeforeExam: Boolean(
+            attachedVideo && input.requireVideoBeforeExam
+          ),
+          minVideoWatchPercent: input.minVideoWatchPercent ?? 80,
           questionIds,
         }
         state.exams.unshift(exam)
@@ -1153,6 +1229,19 @@ export const hubDb = {
         input.durationMin ?? Math.max(5, questionIds.length * 2)
       const slug = `custom-${randomUUID().slice(0, 12)}`
 
+      const validVideo = input.videoLessonId
+        ? await prisma.videoLesson.findUnique({
+            where: { id: input.videoLessonId },
+            select: {
+              id: true,
+              youtubeVideoId: true,
+              title: true,
+              durationSec: true,
+              topicId: true,
+            },
+          })
+        : null
+
       const created = await prisma.exam.create({
         data: {
           title,
@@ -1168,6 +1257,11 @@ export const hubDb = {
           negativeMarkCenti: 50,
           shuffleQuestions: true,
           shuffleOptions: true,
+          videoLessonId: validVideo?.id ?? null,
+          requireVideoBeforeExam: Boolean(
+            validVideo && input.requireVideoBeforeExam
+          ),
+          minVideoWatchPercent: input.minVideoWatchPercent ?? 80,
           draftQuestions: {
             create: questionIds.map((qid, idx) => ({
               questionId: qid,
@@ -1235,6 +1329,10 @@ export const hubDb = {
         negativeMarkCenti: created.negativeMarkCenti,
         shuffleQuestions: created.shuffleQuestions,
         shuffleOptions: created.shuffleOptions,
+        videoLessonId: created.videoLessonId ?? null,
+        videoLesson: validVideo ?? null,
+        requireVideoBeforeExam: created.requireVideoBeforeExam,
+        minVideoWatchPercent: created.minVideoWatchPercent,
         questionIds: created.draftQuestions.map((dq) => dq.questionId),
       }
     },

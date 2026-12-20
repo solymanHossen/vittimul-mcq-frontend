@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/server/prisma"
 import { invalidateCacheByPrefix } from "@/lib/server/cache"
 import { isMemoryTestMode } from "@/lib/server/hub-db"
+import { resolveOrUpsertVideoLesson } from "@/lib/server/video-gate-service"
 import { db } from "@/lib/server/db"
 import { getHubState } from "@/lib/server/hub-store"
 import { getPlatformState } from "@/lib/server/platform-store"
@@ -27,6 +28,7 @@ import type {
   Subject,
   TargetTrack,
   Topic,
+  VideoLesson,
 } from "@/types/domain"
 import type { UserRole } from "@/lib/generated/prisma/client"
 
@@ -349,10 +351,12 @@ export const adminDb = {
     async list(): Promise<{
       subjects: Array<Subject & { topicCount: number }>
       topics: Array<Topic & { subjectName: string; questionCount: number }>
+      videos: Array<VideoLesson & { topicName: string | null }>
     }> {
       if (isMemoryTestMode()) {
         const state = getPlatformState()
         const subMap = new Map(state.subjects.map((s) => [s.id, s.name]))
+        const topMap = new Map(state.topics.map((t) => [t.id, t.name]))
         return {
           subjects: state.subjects.map((s) => ({
             ...s,
@@ -364,10 +368,14 @@ export const adminDb = {
             questionCount: state.questions.filter((q) => q.topicId === t.id)
               .length,
           })),
+          videos: state.videos.map((v) => ({
+            ...v,
+            topicName: v.topicId ? (topMap.get(v.topicId) ?? null) : null,
+          })),
         }
       }
 
-      const [subjects, topics] = await Promise.all([
+      const [subjects, topics, videos] = await Promise.all([
         prisma.subject.findMany({
           where: { deletedAt: null },
           include: {
@@ -382,6 +390,13 @@ export const adminDb = {
             _count: { select: { questions: { where: { deletedAt: null } } } },
           },
           orderBy: [{ subjectId: "asc" }, { order: "asc" }],
+        }),
+        prisma.videoLesson.findMany({
+          include: {
+            topic: { select: { name: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 200,
         }),
       ])
 
@@ -403,6 +418,14 @@ export const adminDb = {
           order: t.order,
           subjectName: t.subject.name,
           questionCount: t._count.questions,
+        })),
+        videos: videos.map((v) => ({
+          id: v.id,
+          youtubeVideoId: v.youtubeVideoId,
+          title: v.title,
+          durationSec: v.durationSec,
+          topicId: v.topicId,
+          topicName: v.topic?.name ?? null,
         })),
       }
     },
@@ -527,6 +550,57 @@ export const adminDb = {
         where: { id },
         data: { deletedAt: new Date(), activeMarker: null },
       })
+      return true
+    },
+
+    async createVideo(input: {
+      youtubeUrl: string
+      title: string
+      durationSec?: number
+      topicId?: string | null
+    }): Promise<
+      | { ok: true; video: VideoLesson }
+      | { ok: false; status: number; code: string; message: string }
+    > {
+      const resolved = await resolveOrUpsertVideoLesson({
+        youtubeUrlOrId: input.youtubeUrl,
+        title: input.title,
+        durationSec: input.durationSec,
+        topicId: input.topicId ?? null,
+      })
+      if (!resolved.ok) return resolved
+      if (!resolved.videoLesson) {
+        return {
+          ok: false,
+          status: 400,
+          code: "INVALID_YOUTUBE_URL",
+          message: "A valid YouTube video URL is required.",
+        }
+      }
+      return { ok: true, video: resolved.videoLesson }
+    },
+
+    async deleteVideo(id: string): Promise<boolean> {
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        const idx = state.videos.findIndex((v) => v.id === id)
+        if (idx === -1) return false
+        state.videos.splice(idx, 1)
+        for (const exam of state.exams) {
+          if (exam.videoLessonId === id) {
+            exam.videoLessonId = null
+            exam.videoLesson = null
+            exam.requireVideoBeforeExam = false
+          }
+        }
+        return true
+      }
+
+      const existing = await prisma.videoLesson.findUnique({ where: { id } })
+      if (!existing) return false
+
+      await prisma.videoLesson.delete({ where: { id } })
+      void invalidateCacheByPrefix("exams:")
       return true
     },
   },
@@ -1510,6 +1584,15 @@ export const adminDb = {
         where: { deletedAt: null },
         include: {
           categoryRef: { select: { id: true, code: true, name: true } },
+          videoLesson: {
+            select: {
+              id: true,
+              youtubeVideoId: true,
+              title: true,
+              durationSec: true,
+              topicId: true,
+            },
+          },
           draftQuestions: { orderBy: { order: "asc" }, select: { questionId: true } },
           _count: {
             select: { attempts: true, questionBankPapers: true },
@@ -1539,6 +1622,18 @@ export const adminDb = {
         shuffleOptions: e.shuffleOptions,
         startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
         endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
+        videoLessonId: e.videoLessonId ?? null,
+        videoLesson: e.videoLesson
+          ? {
+              id: e.videoLesson.id,
+              youtubeVideoId: e.videoLesson.youtubeVideoId,
+              title: e.videoLesson.title,
+              durationSec: e.videoLesson.durationSec,
+              topicId: e.videoLesson.topicId,
+            }
+          : null,
+        requireVideoBeforeExam: e.requireVideoBeforeExam,
+        minVideoWatchPercent: e.minVideoWatchPercent,
         questionIds: e.draftQuestions.map((dq) => dq.questionId),
         attemptCount: e._count.attempts,
         isArchivePaper: e._count.questionBankPapers > 0,
@@ -1556,6 +1651,12 @@ export const adminDb = {
         negativeMarkCenti: number
         startsAtIso?: string | null
         questionIds: string[]
+        youtubeUrl?: string | null
+        videoLessonId?: string | null
+        videoTitle?: string | null
+        videoDurationSec?: number | null
+        requireVideoBeforeExam?: boolean
+        minVideoWatchPercent?: number
       }
     ): Promise<
       | { ok: true; exam: Exam }
@@ -1564,6 +1665,24 @@ export const adminDb = {
       const startsAt = input.startsAtIso ? new Date(input.startsAtIso) : null
       const validStartsAt =
         startsAt && !Number.isNaN(startsAt.getTime()) ? startsAt : null
+
+      const resolvedVideo = await resolveOrUpsertVideoLesson({
+        youtubeUrlOrId: input.youtubeUrl,
+        videoLessonId: input.videoLessonId,
+        title: input.videoTitle?.trim() || `${input.title.trim()} — Video Lesson`,
+        durationSec: input.videoDurationSec ?? 0,
+      })
+      if (!resolvedVideo.ok) {
+        return resolvedVideo
+      }
+      const attachedVideo = resolvedVideo.videoLesson
+      const requireVideoBeforeExam = Boolean(
+        attachedVideo && (input.requireVideoBeforeExam ?? true)
+      )
+      const minVideoWatchPercent = Math.max(
+        0,
+        Math.min(100, Math.round(input.minVideoWatchPercent ?? 80))
+      )
 
       if (isMemoryTestMode()) {
         const hub = getHubState()
@@ -1593,6 +1712,10 @@ export const adminDb = {
           shuffleQuestions: true,
           shuffleOptions: true,
           startsAtMs: validStartsAt ? validStartsAt.getTime() : null,
+          videoLessonId: attachedVideo?.id ?? null,
+          videoLesson: attachedVideo,
+          requireVideoBeforeExam,
+          minVideoWatchPercent,
           questionIds: qIds,
         }
         getPlatformState().exams.unshift(exam)
@@ -1658,6 +1781,9 @@ export const adminDb = {
           startsAt: validStartsAt,
           shuffleQuestions: true,
           shuffleOptions: true,
+          videoLessonId: attachedVideo?.id ?? null,
+          requireVideoBeforeExam,
+          minVideoWatchPercent,
           createdById: actorId,
           draftQuestions: {
             create: selectedQuestions.map((q, idx) => ({
@@ -1738,6 +1864,10 @@ export const adminDb = {
           shuffleQuestions: created.shuffleQuestions,
           shuffleOptions: created.shuffleOptions,
           startsAtMs: created.startsAt ? created.startsAt.getTime() : null,
+          videoLessonId: created.videoLessonId ?? null,
+          videoLesson: attachedVideo,
+          requireVideoBeforeExam: created.requireVideoBeforeExam,
+          minVideoWatchPercent: created.minVideoWatchPercent,
           questionIds: created.draftQuestions.map((dq) => dq.questionId),
         },
       }
@@ -1759,6 +1889,132 @@ export const adminDb = {
       await prisma.exam.update({ where: { id }, data: { status } })
       void invalidateCacheByPrefix("exams:")
       return true
+    },
+
+    async updateVideoGate(
+      examId: string,
+      input: {
+        youtubeUrl?: string | null
+        videoLessonId?: string | null
+        videoTitle?: string | null
+        videoDurationSec?: number | null
+        requireVideoBeforeExam?: boolean
+        minVideoWatchPercent?: number
+        removeVideo?: boolean
+      }
+    ): Promise<
+      | {
+          ok: true
+          videoLesson: VideoLesson | null
+          requireVideoBeforeExam: boolean
+          minVideoWatchPercent: number
+        }
+      | { ok: false; status: number; code: string; message: string }
+    > {
+      let attachedVideo: VideoLesson | null = null
+      if (!input.removeVideo) {
+        const resolved = await resolveOrUpsertVideoLesson({
+          youtubeUrlOrId: input.youtubeUrl,
+          videoLessonId: input.videoLessonId,
+          title: input.videoTitle,
+          durationSec: input.videoDurationSec ?? 0,
+        })
+        if (!resolved.ok) return resolved
+        attachedVideo = resolved.videoLesson
+      }
+
+      const minVideoWatchPercent = Math.max(
+        0,
+        Math.min(100, Math.round(input.minVideoWatchPercent ?? 80))
+      )
+
+      if (isMemoryTestMode()) {
+        const exam = getPlatformState().exams.find((e) => e.id === examId)
+        if (!exam) {
+          return {
+            ok: false,
+            status: 404,
+            code: "EXAM_NOT_FOUND",
+            message: "Exam not found.",
+          }
+        }
+        exam.videoLessonId = input.removeVideo
+          ? null
+          : (attachedVideo?.id ?? exam.videoLessonId ?? null)
+        exam.videoLesson = input.removeVideo
+          ? null
+          : (attachedVideo ?? exam.videoLesson ?? null)
+        exam.requireVideoBeforeExam = input.removeVideo
+          ? false
+          : Boolean(exam.videoLessonId && (input.requireVideoBeforeExam ?? true))
+        exam.minVideoWatchPercent = minVideoWatchPercent
+        return {
+          ok: true,
+          videoLesson: exam.videoLesson ?? null,
+          requireVideoBeforeExam: exam.requireVideoBeforeExam,
+          minVideoWatchPercent: exam.minVideoWatchPercent,
+        }
+      }
+
+      const existing = await prisma.exam.findFirst({
+        where: { id: examId, deletedAt: null },
+        include: {
+          videoLesson: {
+            select: {
+              id: true,
+              youtubeVideoId: true,
+              title: true,
+              durationSec: true,
+              topicId: true,
+            },
+          },
+        },
+      })
+      if (!existing) {
+        return {
+          ok: false,
+          status: 404,
+          code: "EXAM_NOT_FOUND",
+          message: "Exam not found.",
+        }
+      }
+
+      const nextVideoId = input.removeVideo
+        ? null
+        : (attachedVideo?.id ?? existing.videoLessonId ?? null)
+      const nextRequire = input.removeVideo
+        ? false
+        : Boolean(nextVideoId && (input.requireVideoBeforeExam ?? existing.requireVideoBeforeExam))
+
+      await prisma.exam.update({
+        where: { id: examId },
+        data: {
+          videoLessonId: nextVideoId,
+          requireVideoBeforeExam: nextRequire,
+          minVideoWatchPercent,
+        },
+      })
+      void invalidateCacheByPrefix("exams:")
+
+      const finalVideo: VideoLesson | null = input.removeVideo
+        ? null
+        : (attachedVideo ??
+            (existing.videoLesson
+              ? {
+                  id: existing.videoLesson.id,
+                  youtubeVideoId: existing.videoLesson.youtubeVideoId,
+                  title: existing.videoLesson.title,
+                  durationSec: existing.videoLesson.durationSec,
+                  topicId: existing.videoLesson.topicId,
+                }
+              : null))
+
+      return {
+        ok: true,
+        videoLesson: finalVideo,
+        requireVideoBeforeExam: nextRequire,
+        minVideoWatchPercent,
+      }
     },
   },
 

@@ -17,12 +17,27 @@ const createExamSchema = z.object({
   negativeMarkCenti: z.number().int().min(0).max(200).default(25),
   startsAtIso: z.string().nullable().optional(),
   questionIds: z.array(z.string()).optional().default([]),
+  youtubeUrl: z.string().trim().max(300).nullable().optional(),
+  videoLessonId: z.string().trim().max(60).nullable().optional(),
+  videoTitle: z.string().trim().max(255).nullable().optional(),
+  videoDurationSec: z.number().int().min(0).max(86400).nullable().optional(),
+  requireVideoBeforeExam: z.boolean().optional().default(true),
+  minVideoWatchPercent: z.number().int().min(0).max(100).optional().default(80),
 })
 
 const patchExamSchema = z.object({
   id: z.string().trim().min(2).max(60),
-  status: z.enum(["DRAFT", "SCHEDULED", "LIVE", "PUBLISHED", "ARCHIVED"]),
+  status: z
+    .enum(["DRAFT", "SCHEDULED", "LIVE", "PUBLISHED", "ARCHIVED"])
+    .optional(),
   reason: z.string().trim().max(300).optional(),
+  youtubeUrl: z.string().trim().max(300).nullable().optional(),
+  videoLessonId: z.string().trim().max(60).nullable().optional(),
+  videoTitle: z.string().trim().max(255).nullable().optional(),
+  videoDurationSec: z.number().int().min(0).max(86400).nullable().optional(),
+  requireVideoBeforeExam: z.boolean().optional(),
+  minVideoWatchPercent: z.number().int().min(0).max(100).optional(),
+  removeVideo: z.boolean().optional(),
 })
 
 async function handleGetAdminExams(request: NextRequest) {
@@ -57,7 +72,12 @@ async function handleCreateAdminExam(request: NextRequest) {
     severity: "INFO",
     actorUserId: auth.user.id,
     actorEmail: auth.user.email,
-    metadata: { examId: res.exam.id, title: res.exam.title },
+    metadata: {
+      examId: res.exam.id,
+      title: res.exam.title,
+      videoLessonId: res.exam.videoLessonId ?? null,
+      requireVideoBeforeExam: Boolean(res.exam.requireVideoBeforeExam),
+    },
   })
   return apiSuccess({ exam: res.exam }, "Exam created and published.", 201)
 }
@@ -71,6 +91,48 @@ async function handlePatchAdminExam(request: NextRequest) {
 
   const body = await parseValidatedBody(request, patchExamSchema)
   if (!body.ok) return body.response
+
+  const isVideoPatch =
+    body.data.removeVideo !== undefined ||
+    body.data.youtubeUrl !== undefined ||
+    body.data.videoLessonId !== undefined ||
+    body.data.requireVideoBeforeExam !== undefined ||
+    body.data.minVideoWatchPercent !== undefined
+
+  if (isVideoPatch && !body.data.status) {
+    const res = await adminDb.exams.updateVideoGate(body.data.id, body.data)
+    if (!res.ok) {
+      return apiError(res.message, res.status, res.code)
+    }
+    await recordAuditEvent({
+      request,
+      action: "ADMIN_EXAM_VIDEO_UPDATED",
+      severity: "INFO",
+      actorUserId: auth.user.id,
+      actorEmail: auth.user.email,
+      metadata: {
+        examId: body.data.id,
+        videoLessonId: res.videoLesson?.id ?? null,
+        requireVideoBeforeExam: res.requireVideoBeforeExam,
+        minVideoWatchPercent: res.minVideoWatchPercent,
+      },
+    })
+    return apiSuccess(
+      {
+        updated: true,
+        videoLesson: res.videoLesson,
+        requireVideoBeforeExam: res.requireVideoBeforeExam,
+        minVideoWatchPercent: res.minVideoWatchPercent,
+      },
+      res.videoLesson
+        ? "YouTube lesson linked to exam."
+        : "YouTube lesson removed from exam."
+    )
+  }
+
+  if (!body.data.status) {
+    return apiError("No update fields provided.", 400, "NO_CHANGES")
+  }
 
   if (body.data.status === "ARCHIVED") {
     const res = await archiveService.archiveExam(auth.user.id, body.data.id, {
@@ -87,7 +149,10 @@ async function handlePatchAdminExam(request: NextRequest) {
       actorEmail: auth.user.email,
       metadata: { examId: body.data.id, reason: body.data.reason ?? null },
     })
-    return apiSuccess({ updated: true, archivedAtMs: res.archivedAtMs }, "Exam archived.")
+    return apiSuccess(
+      { updated: true, archivedAtMs: res.archivedAtMs },
+      "Exam archived."
+    )
   }
 
   const ok = await adminDb.exams.updateStatus(body.data.id, body.data.status)

@@ -26,6 +26,12 @@ import {
   DEFAULT_BRAND_ICON,
   normalizeBrandIcon,
 } from "@/lib/category-icons"
+import {
+  extractYouTubeVideoId,
+  formatVideoDuration,
+  getYouTubeThumbnailUrl,
+  getYouTubeWatchUrl,
+} from "@/lib/youtube"
 import type {
   Exam,
   ExamCategory,
@@ -35,6 +41,7 @@ import type {
   QuestionReport,
   Subject,
   Topic,
+  VideoLesson,
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -94,12 +101,15 @@ import {
   FilePlus2,
   FolderPlus,
   Layers,
+  Lock,
+  PlayCircle,
   Plus,
   Shield,
   Tags,
   Timer,
   Trash2,
   Users,
+  Video,
 } from "lucide-react"
 
 interface AuditItem {
@@ -438,6 +448,9 @@ export function AdminStudioClient({
   const [topics, setTopics] = useState<
     Array<Topic & { subjectName?: string; questionCount?: number }>
   >([])
+  const [videos, setVideos] = useState<
+    Array<VideoLesson & { topicName?: string | null }>
+  >([])
   const [qbFolders, setQbFolders] = useState<AdminFolderRow[]>([])
   const [exams, setExams] = useState<AdminExamRow[]>([])
   const [users, setUsers] = useState<AdminUserItem[]>([])
@@ -507,6 +520,26 @@ export function AdminStudioClient({
   const [examNegCenti, setExamNegCenti] = useState("25")
   const [examStartsAt, setExamStartsAt] = useState("")
   const [examSelectedQIds, setExamSelectedQIds] = useState<string[]>([])
+  const [examYoutubeUrl, setExamYoutubeUrl] = useState("")
+  const [examVideoLessonId, setExamVideoLessonId] = useState("NONE")
+  const [examVideoTitle, setExamVideoTitle] = useState("")
+  const [examRequireVideo, setExamRequireVideo] = useState(true)
+  const [examMinWatchPct, setExamMinWatchPct] = useState("80")
+
+  // Configure YouTube Video Gate for an existing exam
+  const [videoGateExam, setVideoGateExam] = useState<AdminExamRow | null>(null)
+  const [gateYoutubeUrl, setGateYoutubeUrl] = useState("")
+  const [gateVideoLessonId, setGateVideoLessonId] = useState("NONE")
+  const [gateVideoTitle, setGateVideoTitle] = useState("")
+  const [gateRequireVideo, setGateRequireVideo] = useState(true)
+  const [gateMinWatchPct, setGateMinWatchPct] = useState("80")
+
+  // Add YouTube Video Lesson under Curriculum
+  const [videoDialogOpen, setVideoDialogOpen] = useState(false)
+  const [videoYoutubeUrl, setVideoYoutubeUrl] = useState("")
+  const [videoTitle, setVideoTitle] = useState("")
+  const [videoTopicId, setVideoTopicId] = useState("NONE")
+  const [videoDurationMin, setVideoDurationMin] = useState("10")
 
   const reload = useCallback(async () => {
     const settled = await Promise.allSettled([
@@ -518,6 +551,7 @@ export function AdminStudioClient({
       api.get<{
         subjects: Array<Subject & { topicCount?: number }>
         topics: Array<Topic & { subjectName?: string; questionCount?: number }>
+        videos?: Array<VideoLesson & { topicName?: string | null }>
       }>("/admin/curriculum"),
       api.get<{ folders: AdminFolderRow[] }>("/admin/question-bank"),
       api.get<{ exams: AdminExamRow[] }>("/admin/exams"),
@@ -552,6 +586,9 @@ export function AdminStudioClient({
     if (curR.status === "fulfilled" && curR.value.data) {
       if (Array.isArray(curR.value.data.subjects)) {
         setSubjects(curR.value.data.subjects)
+      }
+      if (Array.isArray(curR.value.data.videos)) {
+        setVideos(curR.value.data.videos)
       }
       if (Array.isArray(curR.value.data.topics)) {
         setTopics(curR.value.data.topics)
@@ -880,9 +917,14 @@ export function AdminStudioClient({
     }, "Reusable test set created and linked to a canonical exam.")
   }
 
-  /* ---- Handlers: Live Exams ---- */
+  /* ---- Handlers: Live Exams & YouTube Video Lessons ---- */
   const createLiveExam = async () => {
     if (!examTitle.trim() || !examCategoryId) return
+    const trimmedUrl = examYoutubeUrl.trim()
+    if (trimmedUrl && !extractYouTubeVideoId(trimmedUrl)) {
+      setError("Please enter a valid YouTube video URL or 11-character video ID.")
+      return
+    }
     await runAction(async () => {
       await api.post("/admin/exams", {
         title: examTitle.trim(),
@@ -893,12 +935,103 @@ export function AdminStudioClient({
         negativeMarkCenti: Number(examNegCenti) || 25,
         startsAtIso: examStartsAt ? new Date(examStartsAt).toISOString() : null,
         questionIds: examSelectedQIds,
+        ...(trimmedUrl
+          ? {
+              youtubeUrl: trimmedUrl,
+              videoTitle: examVideoTitle.trim() || undefined,
+              requireVideoBeforeExam: examRequireVideo,
+              minVideoWatchPercent: Number(examMinWatchPct) || 80,
+            }
+          : examVideoLessonId !== "NONE"
+            ? {
+                videoLessonId: examVideoLessonId,
+                requireVideoBeforeExam: examRequireVideo,
+                minVideoWatchPercent: Number(examMinWatchPct) || 80,
+              }
+            : {}),
       })
       setExamTitle("")
       setExamStartsAt("")
       setExamSelectedQIds([])
+      setExamYoutubeUrl("")
+      setExamVideoLessonId("NONE")
+      setExamVideoTitle("")
+      setExamRequireVideo(true)
+      setExamMinWatchPct("80")
       setExamDialogOpen(false)
     }, "Exam created and published.")
+  }
+
+  const openVideoGateDialog = (exam: AdminExamRow) => {
+    setVideoGateExam(exam)
+    setGateYoutubeUrl(
+      exam.videoLesson
+        ? getYouTubeWatchUrl(exam.videoLesson.youtubeVideoId)
+        : ""
+    )
+    setGateVideoLessonId(exam.videoLessonId ?? "NONE")
+    setGateVideoTitle(exam.videoLesson?.title ?? "")
+    setGateRequireVideo(exam.videoLesson ? Boolean(exam.requireVideoBeforeExam) : true)
+    setGateMinWatchPct(String(exam.minVideoWatchPercent ?? 80))
+  }
+
+  const saveExamVideoGate = async (removeVideo = false) => {
+    if (!videoGateExam) return
+    const trimmedUrl = gateYoutubeUrl.trim()
+    if (!removeVideo && trimmedUrl && !extractYouTubeVideoId(trimmedUrl)) {
+      setError("Please enter a valid YouTube video URL or 11-character video ID.")
+      return
+    }
+    if (!removeVideo && !trimmedUrl && gateVideoLessonId === "NONE") {
+      setError("Paste a YouTube video URL or choose a lesson from Curriculum.")
+      return
+    }
+    await runAction(
+      async () => {
+        await api.patch("/admin/exams", {
+          id: videoGateExam.id,
+          ...(removeVideo
+            ? { removeVideo: true }
+            : {
+                youtubeUrl: trimmedUrl || undefined,
+                videoLessonId:
+                  !trimmedUrl && gateVideoLessonId !== "NONE"
+                    ? gateVideoLessonId
+                    : undefined,
+                videoTitle: gateVideoTitle.trim() || undefined,
+                requireVideoBeforeExam: gateRequireVideo,
+                minVideoWatchPercent: Number(gateMinWatchPct) || 80,
+              }),
+        })
+        setVideoGateExam(null)
+      },
+      removeVideo
+        ? "YouTube lesson removed from exam."
+        : "Pre-exam YouTube video gate saved."
+    )
+  }
+
+  const createCurriculumVideo = async () => {
+    const trimmedUrl = videoYoutubeUrl.trim()
+    if (!trimmedUrl || !videoTitle.trim()) return
+    if (!extractYouTubeVideoId(trimmedUrl)) {
+      setError("Please enter a valid YouTube video URL or 11-character video ID.")
+      return
+    }
+    await runAction(async () => {
+      await api.post("/admin/curriculum", {
+        entity: "VIDEO",
+        youtubeUrl: trimmedUrl,
+        title: videoTitle.trim(),
+        topicId: videoTopicId !== "NONE" ? videoTopicId : null,
+        durationSec: Math.max(0, Math.round((Number(videoDurationMin) || 0) * 60)),
+      })
+      setVideoYoutubeUrl("")
+      setVideoTitle("")
+      setVideoTopicId("NONE")
+      setVideoDurationMin("10")
+      setVideoDialogOpen(false)
+    }, "YouTube video lesson saved to curriculum.")
   }
 
   const toggleExamStatus = async (exam: AdminExamRow) => {
@@ -1470,6 +1603,113 @@ export function AdminStudioClient({
               </CardContent>
             </Card>
           </div>
+
+          {/* YouTube Video Lessons Library under Curriculum */}
+          <Card className="mt-3 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 px-3.5 sm:px-4">
+              <div className="flex items-center gap-2">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
+                  <Video
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <div>
+                  <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                    YouTube Video Lessons ({videos.length})
+                  </CardTitle>
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    Attach YouTube lessons to chapters and reuse them as pre-exam watch gates.
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="xs"
+                className="h-8 rounded-md px-3 text-xs font-extrabold"
+                onClick={() => setVideoDialogOpen(true)}
+              >
+                <Plus data-icon="inline-start" aria-hidden="true" />
+                Add YouTube Video
+              </Button>
+            </CardHeader>
+            <CardContent className="px-3.5 sm:px-4">
+              {videos.length === 0 ? (
+                <EmptyState
+                  icon={<Video aria-hidden="true" />}
+                  title="No YouTube lessons yet"
+                  description="Add a YouTube video lesson and map it to any topic or pre-exam gate."
+                />
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                  {videos.map((vid) => (
+                    <div
+                      key={vid.id}
+                      className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-elevated p-2.5 transition-[background-color,border-color] duration-150 hover:border-primary/40"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                          <PlayCircle className="size-4.5" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-extrabold text-foreground">
+                            {vid.title}
+                          </p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                            <span>YT: {vid.youtubeVideoId}</span>
+                            {vid.durationSec > 0 && (
+                              <span>· {formatVideoDuration(vid.durationSec)}</span>
+                            )}
+                            {vid.topicName && (
+                              <Badge
+                                variant="outline"
+                                className="rounded-sm px-1.5 py-0 text-xs font-bold"
+                              >
+                                {vid.topicName}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          asChild
+                          size="icon-xs"
+                          variant="ghost"
+                          aria-label={`Open ${vid.title} on YouTube`}
+                          className="size-8 rounded-md text-muted-foreground hover:text-foreground"
+                        >
+                          <a
+                            href={getYouTubeWatchUrl(vid.youtubeVideoId)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <ExternalLink aria-hidden="true" />
+                          </a>
+                        </Button>
+                        <Button
+                          size="icon-xs"
+                          variant="ghost"
+                          aria-label={`Delete video ${vid.title}`}
+                          className="size-8 rounded-md text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                          disabled={busy}
+                          onClick={() =>
+                            void runAction(async () => {
+                              await api.delete(
+                                `/admin/curriculum?entity=VIDEO&id=${encodeURIComponent(vid.id)}`
+                              )
+                            }, "YouTube video removed.")
+                          }
+                        >
+                          <Trash2 aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* =================================================================== */}
@@ -2001,6 +2241,113 @@ export function AdminStudioClient({
               </CardContent>
             </Card>
           </div>
+
+          {/* YouTube Video Lessons Library under Curriculum */}
+          <Card className="mt-3 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 px-3.5 sm:px-4">
+              <div className="flex items-center gap-2">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
+                  <Video
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <div>
+                  <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                    YouTube Video Lessons ({videos.length})
+                  </CardTitle>
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    Attach YouTube lessons to chapters and reuse them as pre-exam watch gates.
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="xs"
+                className="h-8 rounded-md px-3 text-xs font-extrabold"
+                onClick={() => setVideoDialogOpen(true)}
+              >
+                <Plus data-icon="inline-start" aria-hidden="true" />
+                Add YouTube Video
+              </Button>
+            </CardHeader>
+            <CardContent className="px-3.5 sm:px-4">
+              {videos.length === 0 ? (
+                <EmptyState
+                  icon={<Video aria-hidden="true" />}
+                  title="No YouTube lessons yet"
+                  description="Add a YouTube video lesson and map it to any topic or pre-exam gate."
+                />
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                  {videos.map((vid) => (
+                    <div
+                      key={vid.id}
+                      className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-elevated p-2.5 transition-[background-color,border-color] duration-150 hover:border-primary/40"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                          <PlayCircle className="size-4.5" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-extrabold text-foreground">
+                            {vid.title}
+                          </p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                            <span>YT: {vid.youtubeVideoId}</span>
+                            {vid.durationSec > 0 && (
+                              <span>· {formatVideoDuration(vid.durationSec)}</span>
+                            )}
+                            {vid.topicName && (
+                              <Badge
+                                variant="outline"
+                                className="rounded-sm px-1.5 py-0 text-xs font-bold"
+                              >
+                                {vid.topicName}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          asChild
+                          size="icon-xs"
+                          variant="ghost"
+                          aria-label={`Open ${vid.title} on YouTube`}
+                          className="size-8 rounded-md text-muted-foreground hover:text-foreground"
+                        >
+                          <a
+                            href={getYouTubeWatchUrl(vid.youtubeVideoId)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <ExternalLink aria-hidden="true" />
+                          </a>
+                        </Button>
+                        <Button
+                          size="icon-xs"
+                          variant="ghost"
+                          aria-label={`Delete video ${vid.title}`}
+                          className="size-8 rounded-md text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                          disabled={busy}
+                          onClick={() =>
+                            void runAction(async () => {
+                              await api.delete(
+                                `/admin/curriculum?entity=VIDEO&id=${encodeURIComponent(vid.id)}`
+                              )
+                            }, "YouTube video removed.")
+                          }
+                        >
+                          <Trash2 aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* =================================================================== */}
@@ -2251,12 +2598,32 @@ export function AdminStudioClient({
                           <p className="text-sm font-extrabold text-foreground">
                             {ex.title}
                           </p>
-                          <p className="text-xs font-semibold text-muted-foreground tabular-nums">
-                            {ex.type}
-                            {ex.startsAtMs
-                              ? ` · Starts ${new Date(ex.startsAtMs).toLocaleString()}`
-                              : ""}
-                          </p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                            <span>
+                              {ex.type}
+                              {ex.startsAtMs
+                                ? ` · Starts ${new Date(ex.startsAtMs).toLocaleString()}`
+                                : ""}
+                            </span>
+                            {ex.videoLesson && (
+                              <Badge
+                                variant={
+                                  ex.requireVideoBeforeExam
+                                    ? "warning"
+                                    : "accent"
+                                }
+                                className="gap-1 rounded-sm px-1.5 py-0 text-xs font-extrabold"
+                              >
+                                <PlayCircle
+                                  className="size-3"
+                                  aria-hidden="true"
+                                />
+                                {ex.requireVideoBeforeExam
+                                  ? `Watch ${ex.minVideoWatchPercent ?? 80}% Gate`
+                                  : "YouTube Lesson"}
+                              </Badge>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell>
                           <Badge
@@ -2288,6 +2655,21 @@ export function AdminStudioClient({
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant={
+                                ex.videoLesson ? "outline-primary" : "outline"
+                              }
+                              className="h-8 rounded-md px-2.5 text-xs font-extrabold"
+                              onClick={() => openVideoGateDialog(ex)}
+                            >
+                              <Video
+                                data-icon="inline-start"
+                                aria-hidden="true"
+                              />
+                              {ex.videoLesson ? "Video Gate" : "Add Video"}
+                            </Button>
                             <Button
                               asChild
                               size="xs"
@@ -3614,6 +3996,128 @@ export function AdminStudioClient({
                   />
                 </Field>
               </div>
+              {/* Pre-Exam YouTube Video Lesson Gate (Optional) */}
+              <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <PlayCircle
+                      className="size-4 text-accent-text"
+                      aria-hidden="true"
+                    />
+                    <span className="text-sm font-extrabold text-foreground">
+                      Pre-Exam YouTube Video Lesson (Optional)
+                    </span>
+                  </div>
+                  {extractYouTubeVideoId(examYoutubeUrl) && (
+                    <Badge
+                      variant="success"
+                      className="rounded-sm text-xs font-extrabold"
+                    >
+                      Valid YouTube ID
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="ex-yt-url">
+                      Paste YouTube URL or Video ID
+                    </FieldLabel>
+                    <Input
+                      id="ex-yt-url"
+                      value={examYoutubeUrl}
+                      onChange={(e) => setExamYoutubeUrl(e.target.value)}
+                      placeholder="https://www.youtube.com/watch?v=..."
+                      className={MODAL_INPUT_CLASS}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="ex-yt-pick">
+                      Or Pick Curriculum Lesson
+                    </FieldLabel>
+                    <Select
+                      value={examVideoLessonId}
+                      onValueChange={(v) => {
+                        setExamVideoLessonId(v)
+                        if (v !== "NONE") setExamYoutubeUrl("")
+                      }}
+                    >
+                      <SelectTrigger
+                        id="ex-yt-pick"
+                        size="sm"
+                        className={MODAL_SELECT_CLASS}
+                      >
+                        <SelectValue placeholder="None" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="NONE">No existing video</SelectItem>
+                          {videos.map((v) => (
+                            <SelectItem key={v.id} value={v.id}>
+                              {v.title}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                </div>
+
+                {(examYoutubeUrl.trim() || examVideoLessonId !== "NONE") && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                    <Field className="sm:col-span-6">
+                      <FieldLabel htmlFor="ex-yt-title">
+                        Lesson Title (Optional)
+                      </FieldLabel>
+                      <Input
+                        id="ex-yt-title"
+                        value={examVideoTitle}
+                        onChange={(e) => setExamVideoTitle(e.target.value)}
+                        placeholder="Auto-fills from Exam Title if blank"
+                        className={MODAL_INPUT_CLASS}
+                      />
+                    </Field>
+                    <Field className="sm:col-span-3">
+                      <FieldLabel htmlFor="ex-yt-pct">
+                        Min Watch %
+                      </FieldLabel>
+                      <Select
+                        value={examMinWatchPct}
+                        onValueChange={setExamMinWatchPct}
+                      >
+                        <SelectTrigger
+                          id="ex-yt-pct"
+                          size="sm"
+                          className={MODAL_SELECT_CLASS}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="50">50%</SelectItem>
+                            <SelectItem value="70">70%</SelectItem>
+                            <SelectItem value="80">80%</SelectItem>
+                            <SelectItem value="90">90%</SelectItem>
+                            <SelectItem value="100">100%</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <div className="flex items-end sm:col-span-3">
+                      <Label className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-elevated px-2.5 text-xs font-extrabold">
+                        <Checkbox
+                          checked={examRequireVideo}
+                          onCheckedChange={(checked) =>
+                            setExamRequireVideo(Boolean(checked))
+                          }
+                        />
+                        <span>Required Gate</span>
+                      </Label>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <QuestionPickerField
                 label="Questions"
                 questions={publishedQuestions}
@@ -3638,6 +4142,274 @@ export function AdminStudioClient({
               onClick={() => void createLiveExam()}
             >
               Publish Exam
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 8. Configure Pre-Exam YouTube Video Gate for an Existing Exam */}
+      <Dialog
+        open={videoGateExam !== null}
+        onOpenChange={(open) => {
+          if (!open) setVideoGateExam(null)
+        }}
+      >
+        <DialogContent className="rounded-lg sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Pre-Exam YouTube Video Gate</DialogTitle>
+            <DialogDescription>
+              {videoGateExam?.title} — Students watch and listen to this YouTube
+              class before taking the MCQ exam.
+            </DialogDescription>
+          </DialogHeader>
+          <FieldGroup className="gap-3.5">
+            <Field>
+              <FieldLabel htmlFor="gate-yt-url">
+                YouTube Video URL or ID
+              </FieldLabel>
+              <Input
+                id="gate-yt-url"
+                value={gateYoutubeUrl}
+                onChange={(e) => setGateYoutubeUrl(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=..."
+                className={MODAL_INPUT_CLASS}
+              />
+            </Field>
+            {extractYouTubeVideoId(gateYoutubeUrl) && (
+              <div className="flex items-center gap-3 rounded-md border border-border bg-muted/35 p-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={getYouTubeThumbnailUrl(
+                    extractYouTubeVideoId(gateYoutubeUrl)!,
+                    "mqdefault"
+                  )}
+                  alt="YouTube lesson thumbnail preview"
+                  className="h-14 w-24 shrink-0 rounded-sm border border-border object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <Badge
+                    variant="success"
+                    className="rounded-sm text-xs font-extrabold"
+                  >
+                    YouTube ID: {extractYouTubeVideoId(gateYoutubeUrl)}
+                  </Badge>
+                  <p className="mt-1 truncate text-xs font-bold text-muted-foreground">
+                    Ready to embed in the Pre-Exam Classroom
+                  </p>
+                </div>
+              </div>
+            )}
+            <Field>
+              <FieldLabel htmlFor="gate-yt-pick">
+                Or Pick Curriculum Video
+              </FieldLabel>
+              <Select
+                value={gateVideoLessonId}
+                onValueChange={(v) => {
+                  setGateVideoLessonId(v)
+                  const match = videos.find((item) => item.id === v)
+                  if (match) {
+                    setGateYoutubeUrl(getYouTubeWatchUrl(match.youtubeVideoId))
+                    setGateVideoTitle(match.title)
+                  }
+                }}
+              >
+                <SelectTrigger
+                  id="gate-yt-pick"
+                  size="sm"
+                  className={MODAL_SELECT_CLASS}
+                >
+                  <SelectValue placeholder="Choose existing lesson" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="NONE">Custom YouTube URL</SelectItem>
+                    {videos.map((v) => (
+                      <SelectItem key={v.id} value={v.id}>
+                        {v.title}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="gate-yt-title">Lesson Title</FieldLabel>
+              <Input
+                id="gate-yt-title"
+                value={gateVideoTitle}
+                onChange={(e) => setGateVideoTitle(e.target.value)}
+                placeholder="e.g. অধ্যায় ১ — সম্পূর্ণ ব্যাখ্যা ও শর্টকাট"
+                className={MODAL_INPUT_CLASS}
+              />
+            </Field>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="gate-yt-pct">
+                  Minimum Watch Required
+                </FieldLabel>
+                <Select
+                  value={gateMinWatchPct}
+                  onValueChange={setGateMinWatchPct}
+                >
+                  <SelectTrigger
+                    id="gate-yt-pct"
+                    size="sm"
+                    className={MODAL_SELECT_CLASS}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="50">50% watched</SelectItem>
+                      <SelectItem value="70">70% watched</SelectItem>
+                      <SelectItem value="80">80% watched (Default)</SelectItem>
+                      <SelectItem value="90">90% watched</SelectItem>
+                      <SelectItem value="100">100% watched</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <div className="flex items-end">
+                <Label className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-elevated px-3 text-xs font-extrabold">
+                  <Checkbox
+                    checked={gateRequireVideo}
+                    onCheckedChange={(checked) =>
+                      setGateRequireVideo(Boolean(checked))
+                    }
+                  />
+                  <Lock className="size-3.5 text-warning" aria-hidden="true" />
+                  <span>Lock MCQ until watched</span>
+                </Label>
+              </div>
+            </div>
+          </FieldGroup>
+          <DialogFooter className="gap-2 sm:justify-between">
+            {videoGateExam?.videoLesson ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                disabled={busy}
+                onClick={() => void saveExamVideoGate(true)}
+              >
+                Remove Video
+              </Button>
+            ) : (
+              <span />
+            )}
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                onClick={() => setVideoGateExam(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                disabled={busy}
+                onClick={() => void saveExamVideoGate(false)}
+              >
+                Save Video Gate
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 9. Add YouTube Video Lesson to Curriculum */}
+      <Dialog open={videoDialogOpen} onOpenChange={setVideoDialogOpen}>
+        <DialogContent className="rounded-lg sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Add YouTube Video Lesson</DialogTitle>
+            <DialogDescription>
+              Link a YouTube class to a curriculum chapter so students can watch
+              it in Study Materials or before an MCQ exam.
+            </DialogDescription>
+          </DialogHeader>
+          <FieldGroup className="gap-3.5">
+            <Field>
+              <FieldLabel htmlFor="vid-yt-url">
+                YouTube URL or Video ID
+              </FieldLabel>
+              <Input
+                id="vid-yt-url"
+                value={videoYoutubeUrl}
+                onChange={(e) => setVideoYoutubeUrl(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=..."
+                className={MODAL_INPUT_CLASS}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="vid-title">Video Lesson Title</FieldLabel>
+              <Input
+                id="vid-title"
+                value={videoTitle}
+                onChange={(e) => setVideoTitle(e.target.value)}
+                placeholder="e.g. বাংলাদেশের সংবিধান — পূর্ণাঙ্গ মাস্টারক্লাস"
+                className={MODAL_INPUT_CLASS}
+              />
+            </Field>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="vid-topic">Chapter / Topic</FieldLabel>
+                <Select value={videoTopicId} onValueChange={setVideoTopicId}>
+                  <SelectTrigger
+                    id="vid-topic"
+                    size="sm"
+                    className={MODAL_SELECT_CLASS}
+                  >
+                    <SelectValue placeholder="Optional topic" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="NONE">General (No topic)</SelectItem>
+                      {topics.map((t) => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {t.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="vid-dur">Duration (Minutes)</FieldLabel>
+                <Input
+                  id="vid-dur"
+                  type="number"
+                  min={1}
+                  value={videoDurationMin}
+                  onChange={(e) => setVideoDurationMin(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
+                />
+              </Field>
+            </div>
+          </FieldGroup>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className={MODAL_BTN_CLASS}
+              onClick={() => setVideoDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className={MODAL_BTN_CLASS}
+              disabled={busy || !videoYoutubeUrl.trim() || !videoTitle.trim()}
+              onClick={() => void createCurriculumVideo()}
+            >
+              Save Video Lesson
             </Button>
           </DialogFooter>
         </DialogContent>

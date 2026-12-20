@@ -38,6 +38,7 @@ import {
   Calendar,
   Clock,
   FileText,
+  PlayCircle,
   Radio,
   Search,
   Target,
@@ -352,6 +353,21 @@ export function ExamsCatalogClient({
                             ? "Live"
                             : "Practice"}
                       </Badge>
+                      {exam.videoLesson && (
+                        <Badge
+                          className={cn(
+                            "gap-1 rounded-sm border px-2 py-0.5 text-xs font-extrabold",
+                            exam.requireVideoBeforeExam
+                              ? "border-warning/30 bg-warning-subtle text-warning"
+                              : "border-primary/25 bg-accent text-accent-text"
+                          )}
+                        >
+                          <PlayCircle className="size-3.5" aria-hidden="true" />
+                          {exam.requireVideoBeforeExam
+                            ? "Watch First"
+                            : "Video Lesson"}
+                        </Badge>
+                      )}
                     </div>
 
                     <span className="inline-flex shrink-0 items-center gap-1 text-xs font-extrabold text-muted-foreground tabular-nums">
@@ -441,7 +457,9 @@ export function ExamsCatalogClient({
                         className="h-9 w-full rounded-md text-sm font-extrabold"
                       >
                         <Link href={`/exams/${exam.id}`}>
-                          Start Exam
+                          {exam.videoLesson && exam.requireVideoBeforeExam
+                            ? "Watch & Start Exam"
+                            : "Start Exam"}
                           <ArrowRight
                             data-icon="inline-end"
                             aria-hidden="true"

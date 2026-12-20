@@ -10,13 +10,16 @@ import { CategoryBrandIcon } from "@/lib/category-icons"
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
+import { YouTubeLessonPlayer } from "@/components/platform/youtube-lesson-player"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { formatCentiMarks, recordOptionSelection } from "@/lib/engine/scoring"
 import type {
   ExamAttempt,
+  ExamVideoGateInfo,
   GradedAttemptQuestion,
   LiveAttemptQuestion,
   OptionKey,
+  UserVideoProgressSummary,
 } from "@/types/domain"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -43,13 +46,18 @@ import {
   Bookmark,
   Check,
   CheckCircle2,
+  Clock,
   Database,
   FileText,
   HelpCircle,
+  Lock,
   Maximize2,
   Minimize2,
+  PlayCircle,
   RotateCcw,
+  Target,
   Timer,
+  Unlock,
   XCircle,
 } from "lucide-react"
 
@@ -100,6 +108,7 @@ export function ExamRoomClient({
   examId,
   challengeId,
   examCategory,
+  initialVideoGate = null,
 }: {
   examId: string
   challengeId?: string
@@ -109,12 +118,27 @@ export function ExamRoomClient({
     brandColor: string
     brandIcon: string
   }
+  initialVideoGate?: ExamVideoGateInfo | null
 }) {
   const queryClient = useQueryClient()
+  const [videoGate, setVideoGate] = useState<ExamVideoGateInfo | null>(
+    initialVideoGate
+  )
+  const shouldShowPreExamVideo = Boolean(
+    initialVideoGate?.videoLesson && !initialVideoGate.hasActiveAttempt
+  )
+  const [examLaunched, setExamLaunched] = useState(!shouldShowPreExamVideo)
+  const [startingFromGate, setStartingFromGate] = useState(false)
+  const [rewatchDialogOpen, setRewatchDialogOpen] = useState(false)
+
   const [attemptId, setAttemptId] = useState<string | null>(null)
-  const [examTitle, setExamTitle] = useState("")
-  const [marksPerCorrectCenti, setMarksPerCorrectCenti] = useState(100)
-  const [negativeMarkCenti, setNegativeMarkCenti] = useState(25)
+  const [examTitle, setExamTitle] = useState(initialVideoGate?.examTitle ?? "")
+  const [marksPerCorrectCenti, setMarksPerCorrectCenti] = useState(
+    initialVideoGate?.marksPerCorrectCenti ?? 100
+  )
+  const [negativeMarkCenti, setNegativeMarkCenti] = useState(
+    initialVideoGate?.negativeMarkCenti ?? 25
+  )
   const [questions, setQuestions] = useState<LiveAttemptQuestion[]>([])
   const [activeIdx, setActiveIdx] = useState(0)
   const [markedForReview, setMarkedForReview] = useState<Set<string>>(
@@ -122,7 +146,7 @@ export function ExamRoomClient({
   )
   const [remainingSec, setRemainingSec] = useState(0)
   const [tabSwitches, setTabSwitches] = useState(0)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!shouldShowPreExamVideo)
   const [submitting, setSubmitting] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -134,9 +158,51 @@ export function ExamRoomClient({
     enabled: !loading && (questions.length > 0 || result !== null),
   })
 
+  const handleStartExamClick = useCallback(async () => {
+    setStartingFromGate(true)
+    setError("")
+    try {
+      const { data } = await api.post<StartAttemptResponse>(
+        `/exams/${examId}/attempts`,
+        challengeId ? { challengeId } : undefined
+      )
+      setAttemptId(data.attempt.id)
+      setExamTitle(data.attempt.examTitle)
+      setMarksPerCorrectCenti(data.attempt.marksPerCorrectCenti)
+      setNegativeMarkCenti(data.attempt.negativeMarkCenti)
+      setQuestions(data.attempt.questions)
+      setRemainingSec(
+        Math.max(
+          1,
+          Math.round((data.attempt.expiresAtMs - Date.now()) / 1000)
+        )
+      )
+      setExamLaunched(true)
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "VIDEO_PREREQUISITE_REQUIRED") {
+        try {
+          const gateRes = await api.get<{ gate: ExamVideoGateInfo }>(
+            `/exams/${examId}/video-gate${challengeId ? `?challengeId=${encodeURIComponent(challengeId)}` : ""}`
+          )
+          setVideoGate(gateRes.data.gate)
+        } catch {
+          setError(err.message)
+        }
+        setExamLaunched(false)
+      } else {
+        setError(
+          err instanceof ApiError ? err.message : "Failed to start exam."
+        )
+      }
+    } finally {
+      setStartingFromGate(false)
+    }
+  }, [examId, challengeId])
+
   useEffect(() => {
+    if (!examLaunched || attemptId) return
     let active = true
-    async function start() {
+    async function startInitial() {
       try {
         const { data } = await api.post<StartAttemptResponse>(
           `/exams/${examId}/attempts`,
@@ -155,7 +221,21 @@ export function ExamRoomClient({
           )
         )
       } catch (err) {
-        if (active) {
+        if (!active) return
+        if (
+          err instanceof ApiError &&
+          err.code === "VIDEO_PREREQUISITE_REQUIRED"
+        ) {
+          try {
+            const gateRes = await api.get<{ gate: ExamVideoGateInfo }>(
+              `/exams/${examId}/video-gate${challengeId ? `?challengeId=${encodeURIComponent(challengeId)}` : ""}`
+            )
+            if (active) setVideoGate(gateRes.data.gate)
+          } catch {
+            if (active) setError(err.message)
+          }
+          setExamLaunched(false)
+        } else {
           setError(
             err instanceof ApiError ? err.message : "Failed to start exam."
           )
@@ -164,11 +244,29 @@ export function ExamRoomClient({
         if (active) setLoading(false)
       }
     }
-    void start()
+    void startInitial()
     return () => {
       active = false
     }
-  }, [examId, challengeId])
+  }, [examLaunched, attemptId, examId, challengeId])
+
+  const handleVideoProgressUpdate = useCallback(
+    (nextProgress: UserVideoProgressSummary) => {
+      setVideoGate((prev) => {
+        if (!prev) return prev
+        const unlocked =
+          !prev.requireVideoBeforeExam ||
+          prev.hasActiveAttempt ||
+          nextProgress.watchPercent >= prev.minVideoWatchPercent
+        return {
+          ...prev,
+          progress: nextProgress,
+          canStartExam: unlocked,
+        }
+      })
+    },
+    []
+  )
 
   // Track visibility / tab switches during live exam
   useEffect(() => {
@@ -404,6 +502,280 @@ export function ExamRoomClient({
     )
   }
 
+  /* Pre-Exam YouTube Video Lesson Classroom Gateway */
+  if (!examLaunched && videoGate?.videoLesson && !attemptId) {
+    const lesson = videoGate.videoLesson
+    const watchPct = videoGate.progress?.watchPercent ?? 0
+    const requiredPct = videoGate.minVideoWatchPercent
+    const isGated = videoGate.requireVideoBeforeExam
+    const canStart = videoGate.canStartExam
+    const remainingPct = Math.max(0, requiredPct - watchPct)
+
+    return (
+      <div className="flex min-w-0 flex-col gap-3.5">
+        <PageHeader
+          title={videoGate.examTitle}
+          subtitle="ভিডিও ক্লাসটি মনোযোগ দিয়ে দেখুন ও শুনুন, তারপর MCQ পরীক্ষায় অংশগ্রহণ করুন।"
+          icon={<PlayCircle aria-hidden="true" />}
+          badge={
+            examCategory ? (
+              <Badge className="gap-1.5 rounded-sm border border-category-badge-bg/25 bg-category-badge-subtle px-2 py-0.5 text-xs font-extrabold text-category-badge-subtle-fg">
+                <CategoryBrandIcon
+                  iconKey={examCategory.brandIcon}
+                  className="size-3.5"
+                />
+                {examCategory.name}
+              </Badge>
+            ) : undefined
+          }
+          actions={
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md font-bold"
+            >
+              <Link href="/exams">
+                <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+                Back to Exams
+              </Link>
+            </Button>
+          }
+        />
+
+        {/* 2-Step Watch → Exam Flow Indicator */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div
+            className={cn(
+              "flex items-center gap-3 rounded-lg border px-3.5 py-2.5 shadow-2xs",
+              watchPct >= requiredPct
+                ? "border-success/35 bg-success-subtle/60"
+                : "border-primary/35 bg-accent/55"
+            )}
+          >
+            <span
+              className={cn(
+                "flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-extrabold tabular-nums",
+                watchPct >= requiredPct
+                  ? "bg-success text-primary-foreground"
+                  : "bg-primary text-primary-foreground"
+              )}
+            >
+              {watchPct >= requiredPct ? (
+                <Check className="size-4" aria-hidden="true" />
+              ) : (
+                "01"
+              )}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-extrabold text-foreground">
+                Step 1: Watch YouTube Lesson
+              </p>
+              <p className="truncate text-xs font-bold text-muted-foreground tabular-nums">
+                {watchPct >= requiredPct
+                  ? `Completed (${watchPct}%)`
+                  : isGated
+                    ? `${watchPct}% watched · Need ${requiredPct}% to unlock`
+                    : `${watchPct}% watched · Recommended before exam`}
+              </p>
+            </div>
+          </div>
+
+          <div
+            className={cn(
+              "flex items-center gap-3 rounded-lg border px-3.5 py-2.5 shadow-2xs",
+              canStart
+                ? "border-success/35 bg-surface-elevated"
+                : "border-border bg-muted/40"
+            )}
+          >
+            <span
+              className={cn(
+                "flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-extrabold tabular-nums",
+                canStart
+                  ? "bg-success-subtle text-success"
+                  : "bg-muted text-muted-foreground"
+              )}
+            >
+              {canStart ? (
+                <Unlock className="size-4" aria-hidden="true" />
+              ) : (
+                <Lock className="size-4" aria-hidden="true" />
+              )}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-extrabold text-foreground">
+                Step 2: Take MCQ Exam
+              </p>
+              <p className="truncate text-xs font-bold text-muted-foreground">
+                {canStart
+                  ? "Unlocked — Ready whenever you are!"
+                  : `Locked until you watch ${requiredPct}% of the lesson`}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {error && (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription className="font-bold">{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-12">
+          {/* Left: Interactive YouTube Video Classroom */}
+          <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">
+            <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                    <PlayCircle className="size-4.5" aria-hidden="true" />
+                  </span>
+                  <CardTitle className="truncate font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                    <h2>{lesson.title}</h2>
+                  </CardTitle>
+                </div>
+                <Badge
+                  variant={isGated ? "warning" : "accent"}
+                  className="shrink-0 rounded-sm px-2 py-0.5 text-xs font-extrabold"
+                >
+                  {isGated ? `Watch ${requiredPct}% Required` : "Video Lesson"}
+                </Badge>
+              </CardHeader>
+              <CardContent className="px-3.5 sm:px-4">
+                <YouTubeLessonPlayer
+                  video={lesson}
+                  initialProgress={videoGate.progress}
+                  requiredWatchPercent={requiredPct}
+                  requireWatch={isGated}
+                  onProgressChange={handleVideoProgressUpdate}
+                />
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Right: Exam Brief & Unlock Action Card */}
+          <Card className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs lg:col-span-4">
+            <CardHeader className="px-3.5 sm:px-4">
+              <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                <h2>Exam Readiness</h2>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3 px-3.5 sm:px-4">
+              <div className="grid grid-cols-2 gap-2 tabular-nums">
+                <div className="rounded-md border border-border bg-muted/35 p-2.5">
+                  <p className="text-xs font-bold text-muted-foreground">
+                    Questions
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-lg font-extrabold text-foreground">
+                    <FileText
+                      className="size-4 text-accent-text"
+                      aria-hidden="true"
+                    />
+                    {videoGate.questionCount}
+                  </p>
+                </div>
+                <div className="rounded-md border border-border bg-muted/35 p-2.5">
+                  <p className="text-xs font-bold text-muted-foreground">
+                    Duration
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-lg font-extrabold text-foreground">
+                    <Clock
+                      className="size-4 text-accent-text"
+                      aria-hidden="true"
+                    />
+                    {videoGate.durationMin}m
+                  </p>
+                </div>
+                <div className="rounded-md border border-border bg-muted/35 p-2.5">
+                  <p className="text-xs font-bold text-muted-foreground">
+                    Marking
+                  </p>
+                  <p className="mt-0.5 text-sm font-extrabold text-foreground">
+                    +{formatCentiMarks(videoGate.marksPerCorrectCenti)} / −
+                    {formatCentiMarks(videoGate.negativeMarkCenti)}
+                  </p>
+                </div>
+                <div className="rounded-md border border-border bg-muted/35 p-2.5">
+                  <p className="text-xs font-bold text-muted-foreground">
+                    Watch Gate
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1 text-sm font-extrabold text-foreground">
+                    <Target
+                      className="size-3.5 text-accent-text"
+                      aria-hidden="true"
+                    />
+                    {isGated ? `${requiredPct}% required` : "Optional"}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className={cn(
+                  "rounded-md border px-3 py-2.5 text-xs leading-relaxed font-bold",
+                  canStart
+                    ? "border-success/30 bg-success-subtle/70 text-success"
+                    : "border-warning/30 bg-warning-subtle/70 text-warning"
+                )}
+              >
+                {canStart ? (
+                  <p className="flex items-start gap-2">
+                    <CheckCircle2
+                      className="mt-0.5 size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {watchPct >= requiredPct
+                        ? "অভিনন্দন! ভিডিও ক্লাস দেখা সম্পন্ন হয়েছে — এখনই MCQ পরীক্ষা শুরু করতে পারবেন।"
+                        : "আপনি আগে ভিডিও ক্লাসটি দেখে নিতে পারেন অথবা সরাসরি MCQ পরীক্ষা শুরু করতে পারেন।"}
+                    </span>
+                  </p>
+                ) : (
+                  <p className="flex items-start gap-2">
+                    <Lock
+                      className="mt-0.5 size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      MCQ পরীক্ষা আনলক করতে ভিডিও ক্লাসটির আরও{" "}
+                      <strong className="tabular-nums">{remainingPct}%</strong>{" "}
+                      দেখুন ও শুনুন।
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              <Button
+                type="button"
+                size="default"
+                disabled={!canStart || startingFromGate}
+                onClick={() => void handleStartExamClick()}
+                className="h-10 w-full rounded-md text-sm font-extrabold"
+              >
+                {startingFromGate ? (
+                  <>
+                    <Spinner data-icon="inline-start" />
+                    Starting Exam…
+                  </>
+                ) : canStart ? (
+                  <>
+                    Start MCQ Exam
+                    <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                  </>
+                ) : (
+                  <>
+                    <Lock data-icon="inline-start" aria-hidden="true" />
+                    Watch {remainingPct}% More to Unlock
+                  </>
+                )}
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    )
+  }
+
   if (error && !attemptId) {
     return (
       <div className="flex flex-col gap-3">
@@ -514,6 +886,18 @@ export function ExamRoomClient({
           </ToggleGroup>
 
           <div className="flex flex-wrap items-center gap-2">
+            {videoGate?.videoLesson && (
+              <Button
+                type="button"
+                variant="outline-primary"
+                size="sm"
+                onClick={() => setRewatchDialogOpen(true)}
+                className="h-9 rounded-md font-extrabold"
+              >
+                <PlayCircle data-icon="inline-start" aria-hidden="true" />
+                Re-watch Lesson
+              </Button>
+            )}
             <Button
               asChild
               variant="outline"
@@ -538,6 +922,27 @@ export function ExamRoomClient({
             </Button>
           </div>
         </div>
+
+        {videoGate?.videoLesson && (
+          <Dialog open={rewatchDialogOpen} onOpenChange={setRewatchDialogOpen}>
+            <DialogContent className="max-w-3xl rounded-lg p-5">
+              <DialogHeader>
+                <DialogTitle>{videoGate.videoLesson.title}</DialogTitle>
+                <DialogDescription>
+                  Re-watch the YouTube lesson to strengthen concepts from missed
+                  questions.
+                </DialogDescription>
+              </DialogHeader>
+              <YouTubeLessonPlayer
+                video={videoGate.videoLesson}
+                initialProgress={videoGate.progress}
+                requiredWatchPercent={videoGate.minVideoWatchPercent}
+                requireWatch={false}
+                onProgressChange={handleVideoProgressUpdate}
+              />
+            </DialogContent>
+          </Dialog>
+        )}
 
         <div className="flex flex-col gap-3">
           {filteredGraded.map((gq) => {

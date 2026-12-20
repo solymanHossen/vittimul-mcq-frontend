@@ -62,7 +62,32 @@ export interface VideoLesson {
   youtubeVideoId: string
   title: string
   durationSec: number
-  topicId: string
+  topicId: string | null
+}
+
+export interface UserVideoProgressSummary {
+  videoLessonId: string
+  watchedSec: number
+  durationSec: number
+  lastPositionSec: number
+  maxReachedSec: number
+  watchPercent: number
+  completedAtMs: number | null
+}
+
+export interface ExamVideoGateInfo {
+  examId: string
+  examTitle: string
+  durationMin: number
+  questionCount: number
+  marksPerCorrectCenti: number
+  negativeMarkCenti: number
+  hasActiveAttempt: boolean
+  requireVideoBeforeExam: boolean
+  minVideoWatchPercent: number
+  videoLesson: VideoLesson | null
+  progress: UserVideoProgressSummary | null
+  canStartExam: boolean
 }
 
 export interface ConfusionGroup {
@@ -172,6 +197,10 @@ export interface Exam {
   shuffleOptions: boolean
   startsAtMs?: number | null
   endsAtMs?: number | null
+  videoLessonId?: string | null
+  videoLesson?: VideoLesson | null
+  requireVideoBeforeExam?: boolean
+  minVideoWatchPercent?: number
   questionIds: string[]
 }
 

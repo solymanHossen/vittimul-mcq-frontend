@@ -719,6 +719,138 @@ describe("Platform Interactive UI Views", () => {
     ).toBeGreaterThanOrEqual(1)
   })
 
+  it("ExamRoomClient shows locked Pre-Exam YouTube Classroom when required video is unwatched and allows starting once unlocked", async () => {
+    const user = userEvent.setup()
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) => {
+        const url = String(input)
+        if (url.includes("/api/v1/reviews?bookmarksOnly=1")) {
+          return jsonRes({ bookmarkedIds: [] })
+        }
+        return jsonRes(
+          {
+            attempt: {
+              id: "att_after_video",
+              examId: "exam_vid_1",
+              examTitle: "YouTube Lesson + MCQ Test",
+              durationMin: 15,
+              marksPerCorrectCenti: 100,
+              negativeMarkCenti: 25,
+              expiresAtMs: Date.now() + 900_000,
+              questions: [
+                {
+                  position: 1,
+                  questionId: "q_v1",
+                  statement: "Unlocked MCQ question after watching video?",
+                  topicId: "top_1",
+                  difficulty: 2,
+                  examSourceNames: ["BCS"],
+                  optionOrder: [
+                    { optionKey: "A", label: "Yes", order: 1 },
+                    { optionKey: "B", label: "No", order: 2 },
+                  ],
+                  selectedOptionKey: null,
+                  firstSelectedOptionKey: null,
+                  eliminatedOptionKeys: [],
+                  confidence: "SURE",
+                  timeSpentSec: 0,
+                  changedCount: 0,
+                },
+              ],
+            },
+          },
+          201
+        )
+      })
+
+    // 1. Locked state: requireVideoBeforeExam=true, watchPercent=20% < 80%
+    const { unmount } = renderWithQuery(
+      <ExamRoomClient
+        examId="exam_vid_1"
+        initialVideoGate={{
+          examId: "exam_vid_1",
+          examTitle: "YouTube Lesson + MCQ Test",
+          durationMin: 15,
+          questionCount: 10,
+          marksPerCorrectCenti: 100,
+          negativeMarkCenti: 25,
+          hasActiveAttempt: false,
+          requireVideoBeforeExam: true,
+          minVideoWatchPercent: 80,
+          videoLesson: {
+            id: "vid_1",
+            youtubeVideoId: "M7lc1UVf-VE",
+            title: "BCS Full Video Lecture",
+            durationSec: 300,
+            topicId: "top_1",
+          },
+          progress: {
+            videoLessonId: "vid_1",
+            watchedSec: 60,
+            durationSec: 300,
+            lastPositionSec: 60,
+            maxReachedSec: 60,
+            watchPercent: 20,
+            completedAtMs: null,
+          },
+          canStartExam: false,
+        }}
+      />
+    )
+
+    expect(screen.getByText("Step 1: Watch YouTube Lesson")).toBeInTheDocument()
+    expect(screen.getByText("BCS Full Video Lecture")).toBeInTheDocument()
+    const lockedBtn = screen.getByRole("button", {
+      name: /watch 60% more to unlock/i,
+    })
+    expect(lockedBtn).toBeDisabled()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    unmount()
+
+    // 2. Unlocked state: watchPercent=85% >= 80% -> Start MCQ Exam enabled & launches attempt
+    renderWithQuery(
+      <ExamRoomClient
+        examId="exam_vid_1"
+        initialVideoGate={{
+          examId: "exam_vid_1",
+          examTitle: "YouTube Lesson + MCQ Test",
+          durationMin: 15,
+          questionCount: 10,
+          marksPerCorrectCenti: 100,
+          negativeMarkCenti: 25,
+          hasActiveAttempt: false,
+          requireVideoBeforeExam: true,
+          minVideoWatchPercent: 80,
+          videoLesson: {
+            id: "vid_1",
+            youtubeVideoId: "M7lc1UVf-VE",
+            title: "BCS Full Video Lecture",
+            durationSec: 300,
+            topicId: "top_1",
+          },
+          progress: {
+            videoLessonId: "vid_1",
+            watchedSec: 255,
+            durationSec: 300,
+            lastPositionSec: 255,
+            maxReachedSec: 255,
+            watchPercent: 85,
+            completedAtMs: Date.now(),
+          },
+          canStartExam: true,
+        }}
+      />
+    )
+
+    const startBtn = screen.getByRole("button", { name: /start mcq exam/i })
+    expect(startBtn).toBeEnabled()
+    await user.click(startBtn)
+    expect(
+      await screen.findByText("Unlocked MCQ question after watching video?")
+    ).toBeInTheDocument()
+  })
+
   it("FsrsDeckClient reveals answer, submits Good rating, and reaches completion state", async () => {
     const user = userEvent.setup()
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {

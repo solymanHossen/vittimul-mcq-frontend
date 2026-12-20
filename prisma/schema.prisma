@@ -221,6 +221,7 @@ model User {
   createdCoupons       PromoCoupon[]           @relation("CouponCreator")
   studyDecks           StudyDeck[]
   studyDeckCards       StudyDeckCard[]
+  videoProgress        UserVideoProgress[]
   categoryRef          ExamCategory?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@unique([email, activeMarker])
@@ -404,19 +405,42 @@ model TopicPrerequisite {
 }
 
 model VideoLesson {
-  id             String     @id @default(cuid()) @db.VarChar(30)
-  youtubeVideoId String     @unique @db.VarChar(20)
-  title          String     @db.VarChar(255)
-  durationSec    Int        @default(0)
-  topicId        String?    @db.VarChar(30)
+  id             String              @id @default(cuid()) @db.VarChar(30)
+  youtubeVideoId String              @unique @db.VarChar(20)
+  title          String              @db.VarChar(255)
+  durationSec    Int                 @default(0)
+  topicId        String?             @db.VarChar(30)
   publishedAt    DateTime?
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
-  topic          Topic?     @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  topic          Topic?              @relation(fields: [topicId], references: [id], onDelete: SetNull)
   questions      Question[]
+  exams          Exam[]
+  userProgress   UserVideoProgress[]
 
   @@index([topicId])
   @@map("video_lessons")
+}
+
+model UserVideoProgress {
+  id              String      @id @default(cuid()) @db.VarChar(30)
+  userId          String      @db.VarChar(30)
+  videoLessonId   String      @db.VarChar(30)
+  watchedSec      Int         @default(0)
+  durationSec     Int         @default(0)
+  lastPositionSec Int         @default(0)
+  maxReachedSec   Int         @default(0)
+  watchPercent    Int         @default(0) @db.TinyInt
+  completedAt     DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videoLesson     VideoLesson @relation(fields: [videoLessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoLessonId])
+  @@index([userId, completedAt])
+  @@index([videoLessonId])
+  @@map("user_video_progress")
 }
 
 model ConfusionGroup {
@@ -572,26 +596,30 @@ model Exam {
   avgScoreCenti        Int                 @default(0)
   topScoreCenti        Int                 @default(0)
   bookmarkCount        Int                 @default(0)
-  hasSolutions         Boolean             @default(true)
-  startsAt             DateTime?
-  endsAt               DateTime?
-  shuffleQuestions     Boolean             @default(true)
-  shuffleOptions       Boolean             @default(true)
-  createdById          String?             @db.VarChar(30)
-  deletedAt            DateTime?
-  createdAt            DateTime            @default(now())
-  updatedAt            DateTime            @updatedAt
-  createdBy            User?               @relation("ExamCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  archivedBy           User?               @relation("ExamArchiver", fields: [archivedById], references: [id], onDelete: SetNull)
-  categoryRef          ExamCategory?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  subjectRef           Subject?            @relation(fields: [subjectId], references: [id], onDelete: SetNull)
-  draftQuestions       ExamQuestion[]
-  revisions            ExamRevision[]
-  attempts             ExamAttempt[]
-  challenges           FriendChallenge[]
-  questionBankPapers   QuestionBankPaper[]
-  archiveEvents        ExamArchiveEvent[]
-  bookmarks            ExamBookmark[]
+  hasSolutions           Boolean             @default(true)
+  videoLessonId          String?             @db.VarChar(30)
+  requireVideoBeforeExam Boolean             @default(false)
+  minVideoWatchPercent   Int                 @default(80) @db.TinyInt
+  startsAt               DateTime?
+  endsAt                 DateTime?
+  shuffleQuestions       Boolean             @default(true)
+  shuffleOptions         Boolean             @default(true)
+  createdById            String?             @db.VarChar(30)
+  deletedAt              DateTime?
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+  createdBy              User?               @relation("ExamCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  archivedBy             User?               @relation("ExamArchiver", fields: [archivedById], references: [id], onDelete: SetNull)
+  categoryRef            ExamCategory?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  subjectRef             Subject?            @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  videoLesson            VideoLesson?        @relation(fields: [videoLessonId], references: [id], onDelete: SetNull)
+  draftQuestions         ExamQuestion[]
+  revisions              ExamRevision[]
+  attempts               ExamAttempt[]
+  challenges             FriendChallenge[]
+  questionBankPapers     QuestionBankPaper[]
+  archiveEvents          ExamArchiveEvent[]
+  bookmarks              ExamBookmark[]
 
   @@unique([slug, activeMarker])
   @@index([type, status, deletedAt, startsAt])
@@ -606,6 +634,7 @@ model Exam {
   @@index([status, deletedAt, endsAt])
   @@index([targetTrack, status, deletedAt])
   @@index([categoryId, status, deletedAt])
+  @@index([videoLessonId])
   @@index([createdById])
   @@index([archivedById])
   @@fulltext([title])
