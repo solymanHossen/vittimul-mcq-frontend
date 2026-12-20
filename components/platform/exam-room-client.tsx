@@ -906,7 +906,7 @@ export function ExamRoomClient({
             return (
               <Card
                 key={gq.questionId}
-                className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs"
+                className="rounded-lg border border-border/55 bg-surface-elevated py-3 shadow-2xs"
               >
                 <CardHeader className="px-3.5 pb-1.5 sm:px-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -968,10 +968,10 @@ export function ExamRoomClient({
                             className={cn(
                               "flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm",
                               isRight
-                                ? "border-success/50 bg-success-subtle font-bold text-success"
+                                ? "border-success/40 bg-success-subtle/85 font-bold text-success"
                                 : isSelected && !isRight
-                                  ? "border-destructive/50 bg-destructive-subtle font-bold text-destructive-text"
-                                  : "border-border bg-muted/35 text-foreground"
+                                  ? "border-destructive/40 bg-destructive-subtle/85 font-bold text-destructive-text"
+                                  : "border-border/40 bg-muted/35 text-foreground"
                             )}
                           >
                             <span className="flex items-center gap-2">
@@ -1008,7 +1008,7 @@ export function ExamRoomClient({
                     </span>
                   </p>
                   {explanation && (
-                    <div className="rounded-md border border-primary/20 bg-accent/45 p-3.5 leading-relaxed text-pretty wrap-anywhere text-foreground">
+                    <div className="rounded-md border border-primary/15 bg-accent/35 p-3.5 leading-relaxed text-pretty wrap-anywhere text-foreground">
                       <SafeRichText as="div" content={explanation} />
                     </div>
                   )}
@@ -1039,7 +1039,7 @@ export function ExamRoomClient({
         {/* Minimal Sticky Top Bar: Title + Timer + Submit Only */}
         <header
           className={cn(
-            "sticky z-20 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-surface-elevated/95 px-3.5 py-2 shadow-2xs backdrop-blur-md",
+            "sticky z-20 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border/60 bg-surface-elevated/95 px-3.5 py-2 shadow-2xs backdrop-blur-md",
             isFullscreen ? "top-0" : "top-16"
           )}
         >
@@ -1118,15 +1118,15 @@ export function ExamRoomClient({
         )}
 
         {/* Eye-Comfort, Clean, Compact Vertical Question Sheet */}
-        <div className="flex min-w-0 flex-col gap-2.5">
+        <div className="flex min-w-0 flex-col gap-3">
           {questions.map((q, idx) => (
             <article
               key={q.questionId}
               id={`exam-question-${idx}`}
               onClick={() => setActiveIdx(idx)}
-              className="scroll-mt-32 rounded-lg border border-border bg-surface-elevated p-3.5 shadow-2xs sm:p-4"
+              className="scroll-mt-32 rounded-lg border border-border/55 bg-surface-elevated p-4 shadow-2xs"
             >
-              <div className="mb-2.5 flex items-start justify-between gap-2.5">
+              <div className="mb-3 flex items-start justify-between gap-2.5">
                 <h2 className="flex min-w-0 flex-1 items-baseline gap-2 text-sm leading-relaxed font-bold text-pretty wrap-anywhere text-foreground sm:text-base">
                   <span className="shrink-0 text-xs font-extrabold text-accent-text tabular-nums sm:text-sm">
                     {String(idx + 1).padStart(2, "0")}.
@@ -1154,8 +1154,8 @@ export function ExamRoomClient({
                       className={cn(
                         "flex min-h-9.5 w-full items-center gap-2.5 rounded-md border px-3 py-2 text-left text-sm transition-[background-color,border-color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                         selected
-                          ? "border-primary bg-accent/60 font-bold text-foreground"
-                          : "border-border bg-background/55 font-medium text-foreground hover:border-primary/40 hover:bg-muted/50"
+                          ? "border-primary/55 bg-accent/65 font-bold text-foreground"
+                          : "border-border/35 bg-muted/35 font-medium text-foreground hover:border-primary/30 hover:bg-muted/65"
                       )}
                     >
                       <span
@@ -1163,7 +1163,7 @@ export function ExamRoomClient({
                           "flex size-6 shrink-0 items-center justify-center rounded-sm text-xs font-bold transition-colors",
                           selected
                             ? "bg-primary text-primary-foreground"
-                            : "bg-muted text-foreground"
+                            : "bg-surface-elevated text-muted-foreground shadow-2xs"
                         )}
                       >
                         {opt.optionKey}
