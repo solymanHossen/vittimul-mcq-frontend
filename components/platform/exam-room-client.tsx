@@ -34,6 +34,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { PageHeader } from "@/components/ui/page-header"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { StatCard } from "@/components/ui/stat-card"
@@ -51,9 +57,11 @@ import {
   Maximize2,
   Minimize2,
   PlayCircle,
+  SlidersHorizontal,
   Target,
   Timer,
   Unlock,
+  X,
   XCircle,
 } from "lucide-react"
 
@@ -99,6 +107,14 @@ interface SubmitAttemptResponse {
 }
 
 type ResultFilter = "ALL" | "CORRECT" | "WRONG" | "SKIPPED"
+type LiveQuestionFilter = "ALL" | "UNANSWERED" | "ANSWERED" | "SAVED"
+
+const LIVE_FILTER_LABELS: Record<LiveQuestionFilter, string> = {
+  ALL: "All",
+  UNANSWERED: "Unanswered",
+  ANSWERED: "Answered",
+  SAVED: "Saved",
+}
 
 export function ExamRoomClient({
   examId,
@@ -140,6 +156,8 @@ export function ExamRoomClient({
   const [error, setError] = useState("")
   const [result, setResult] = useState<SubmitAttemptResponse | null>(null)
   const [resultFilter, setResultFilter] = useState<ResultFilter>("ALL")
+  const [liveFilter, setLiveFilter] = useState<LiveQuestionFilter>("ALL")
+  const [filterPopoverOpen, setFilterPopoverOpen] = useState(false)
   const autoSubmittedRef = useRef(false)
   const { isBookmarked, toggleBookmark } = useQuestionBookmarks({
     enabled: !loading && (questions.length > 0 || result !== null),
@@ -421,7 +439,26 @@ export function ExamRoomClient({
     () => questions.filter((q) => q.selectedOptionKey !== null).length,
     [questions]
   )
+  const savedCount = useMemo(
+    () => questions.filter((q) => isBookmarked(q.questionId)).length,
+    [questions, isBookmarked]
+  )
   const unansweredCount = Math.max(0, questions.length - answeredCount)
+
+  const visibleQuestions = useMemo(
+    () =>
+      questions
+        .map((question, originalIdx) => ({ question, originalIdx }))
+        .filter(({ question }) => {
+          if (liveFilter === "UNANSWERED")
+            return question.selectedOptionKey === null
+          if (liveFilter === "ANSWERED")
+            return question.selectedOptionKey !== null
+          if (liveFilter === "SAVED") return isBookmarked(question.questionId)
+          return true
+        }),
+    [questions, liveFilter, isBookmarked]
+  )
 
   const handleRequestSubmit = () => {
     if (unansweredCount === 0) {
@@ -433,6 +470,7 @@ export function ExamRoomClient({
 
   const jumpToFirstUnanswered = () => {
     setConfirmOpen(false)
+    setLiveFilter("UNANSWERED")
     const firstIdx = questions.findIndex((q) => q.selectedOptionKey === null)
     if (firstIdx >= 0) {
       setTimeout(() => jumpToQuestion(firstIdx), 50)
@@ -1053,6 +1091,148 @@ export function ExamRoomClient({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {/* Simple Filter & Quick-Jump Popover */}
+            <Popover
+              open={filterPopoverOpen}
+              onOpenChange={setFilterPopoverOpen}
+            >
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={liveFilter !== "ALL" ? "outline-primary" : "outline"}
+                  aria-label="Filter exam questions"
+                  className="h-9 gap-1.5 rounded-md border-border/60 bg-surface-elevated px-2.5 text-sm font-bold shadow-2xs"
+                >
+                  <SlidersHorizontal
+                    data-icon="inline-start"
+                    aria-hidden="true"
+                  />
+                  <span className="hidden sm:inline">
+                    {liveFilter === "ALL"
+                      ? "Filter"
+                      : LIVE_FILTER_LABELS[liveFilter]}
+                  </span>
+                  {liveFilter !== "ALL" && (
+                    <Badge className="rounded-sm bg-primary px-1.5 py-0 text-xs font-bold text-primary-foreground tabular-nums">
+                      {visibleQuestions.length}
+                    </Badge>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="w-76 gap-3 rounded-lg border border-border/70 bg-popover p-3.5 shadow-lg sm:w-80"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-display text-sm font-bold text-foreground">
+                    Filter Questions
+                  </span>
+                  {liveFilter !== "ALL" && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="h-7 rounded-md px-2 text-xs font-bold text-accent-text"
+                      onClick={() => setLiveFilter("ALL")}
+                    >
+                      Reset
+                    </Button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      {
+                        value: "ALL",
+                        label: "All",
+                        count: questions.length,
+                      },
+                      {
+                        value: "UNANSWERED",
+                        label: "Unanswered",
+                        count: unansweredCount,
+                      },
+                      {
+                        value: "ANSWERED",
+                        label: "Answered",
+                        count: answeredCount,
+                      },
+                      {
+                        value: "SAVED",
+                        label: "Saved",
+                        count: savedCount,
+                      },
+                    ] as const
+                  ).map((item) => {
+                    const active = liveFilter === item.value
+                    return (
+                      <button
+                        key={item.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setLiveFilter(item.value)
+                          setFilterPopoverOpen(false)
+                        }}
+                        className={cn(
+                          "flex items-center justify-between rounded-md border px-2.5 py-2 text-xs font-bold transition-colors",
+                          active
+                            ? "border-primary/50 bg-accent/65 text-accent-text"
+                            : "border-border/50 bg-muted/35 text-foreground hover:border-primary/35 hover:bg-muted/65"
+                        )}
+                      >
+                        <span>{item.label}</span>
+                        <span className="tabular-nums opacity-80">
+                          {item.count}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {questions.length > 1 && (
+                  <>
+                    <Separator />
+                    <div className="flex flex-col gap-2">
+                      <span className="text-xs font-bold text-muted-foreground">
+                        Jump to Question
+                      </span>
+                      <div className="grid max-h-40 grid-cols-6 gap-1.5 overflow-y-auto pr-0.5">
+                        {questions.map((q, idx) => {
+                          const isAns = q.selectedOptionKey !== null
+                          const isSaved = isBookmarked(q.questionId)
+                          return (
+                            <button
+                              key={q.questionId}
+                              type="button"
+                              onClick={() => {
+                                setLiveFilter("ALL")
+                                setFilterPopoverOpen(false)
+                                setTimeout(() => jumpToQuestion(idx), 40)
+                              }}
+                              aria-label={`Jump to question ${idx + 1}`}
+                              className={cn(
+                                "flex h-8 items-center justify-center rounded-sm border text-xs font-bold tabular-nums transition-colors",
+                                isAns
+                                  ? "border-success/35 bg-success-subtle text-success"
+                                  : isSaved
+                                    ? "border-warning/35 bg-warning-subtle text-warning"
+                                    : "border-border/50 bg-muted/30 text-foreground hover:border-primary/40 hover:bg-muted/60"
+                              )}
+                            >
+                              {idx + 1}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </PopoverContent>
+            </Popover>
+
             <div
               aria-label="Remaining time"
               className={cn(
@@ -1117,73 +1297,112 @@ export function ExamRoomClient({
           </Alert>
         )}
 
-        {/* Eye-Comfort, Clean, Compact Vertical Question Sheet */}
-        <div className="flex min-w-0 flex-col gap-3">
-          {questions.map((q, idx) => (
-            <article
-              key={q.questionId}
-              id={`exam-question-${idx}`}
-              onClick={() => setActiveIdx(idx)}
-              className="scroll-mt-32 rounded-lg border border-border/55 bg-surface-elevated p-4 shadow-2xs"
+        {/* Active Filter Pill Indicator */}
+        {liveFilter !== "ALL" && (
+          <div className="flex items-center justify-between gap-2 rounded-md border border-primary/20 bg-accent/40 px-3.5 py-2 text-xs font-bold text-foreground sm:text-sm">
+            <span>
+              Showing{" "}
+              <strong className="tabular-nums">{visibleQuestions.length}</strong>{" "}
+              {LIVE_FILTER_LABELS[liveFilter].toLowerCase()}{" "}
+              {visibleQuestions.length === 1 ? "question" : "questions"}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="h-7 rounded-md px-2 text-xs font-bold text-accent-text"
+              onClick={() => setLiveFilter("ALL")}
             >
-              <div className="mb-3 flex items-start justify-between gap-2.5">
-                <h2 className="flex min-w-0 flex-1 items-baseline gap-2 text-sm leading-relaxed font-bold text-pretty wrap-anywhere text-foreground sm:text-base">
-                  <span className="shrink-0 text-xs font-extrabold text-accent-text tabular-nums sm:text-sm">
-                    {String(idx + 1).padStart(2, "0")}.
-                  </span>
-                  <span>{q.statement}</span>
-                </h2>
-                <FavoriteQuestionButton
-                  saved={isBookmarked(q.questionId)}
-                  onToggle={() => toggleBookmark(q.questionId)}
-                />
-              </div>
+              <X data-icon="inline-start" aria-hidden="true" />
+              Show all
+            </Button>
+          </div>
+        )}
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {q.optionOrder.map((opt) => {
-                  const selected = q.selectedOptionKey === opt.optionKey
-                  return (
-                    <button
-                      key={opt.optionKey}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        selectOptionForQuestion(idx, opt.optionKey)
-                      }}
-                      aria-pressed={selected}
-                      className={cn(
-                        "flex min-h-9.5 w-full items-center gap-2.5 rounded-md border px-3 py-2 text-left text-sm transition-[background-color,border-color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                        selected
-                          ? "border-primary/55 bg-accent/65 font-bold text-foreground"
-                          : "border-border/35 bg-muted/35 font-medium text-foreground hover:border-primary/30 hover:bg-muted/65"
-                      )}
-                    >
-                      <span
+        {/* Eye-Comfort, Clean, Compact Vertical Question Sheet */}
+        {visibleQuestions.length === 0 ? (
+          <div className="flex flex-col items-center gap-2.5 rounded-lg border border-border/55 bg-surface-elevated p-8 text-center shadow-2xs">
+            <p className="text-sm font-bold text-foreground sm:text-base">
+              No {LIVE_FILTER_LABELS[liveFilter].toLowerCase()} questions.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md text-sm font-bold"
+              onClick={() => setLiveFilter("ALL")}
+            >
+              Show All Questions
+            </Button>
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-col gap-3">
+            {visibleQuestions.map(({ question: q, originalIdx: idx }) => (
+              <article
+                key={q.questionId}
+                id={`exam-question-${idx}`}
+                onClick={() => setActiveIdx(idx)}
+                className="scroll-mt-32 rounded-lg border border-border/55 bg-surface-elevated p-4 shadow-2xs"
+              >
+                <div className="mb-3 flex items-start justify-between gap-2.5">
+                  <h2 className="flex min-w-0 flex-1 items-baseline gap-2 text-sm leading-relaxed font-bold text-pretty wrap-anywhere text-foreground sm:text-base">
+                    <span className="shrink-0 text-xs font-extrabold text-accent-text tabular-nums sm:text-sm">
+                      {String(idx + 1).padStart(2, "0")}.
+                    </span>
+                    <span>{q.statement}</span>
+                  </h2>
+                  <FavoriteQuestionButton
+                    saved={isBookmarked(q.questionId)}
+                    onToggle={() => toggleBookmark(q.questionId)}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {q.optionOrder.map((opt) => {
+                    const selected = q.selectedOptionKey === opt.optionKey
+                    return (
+                      <button
+                        key={opt.optionKey}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          selectOptionForQuestion(idx, opt.optionKey)
+                        }}
+                        aria-pressed={selected}
                         className={cn(
-                          "flex size-6 shrink-0 items-center justify-center rounded-sm text-xs font-bold transition-colors",
+                          "flex min-h-9.5 w-full items-center gap-2.5 rounded-md border px-3 py-2 text-left text-sm transition-[background-color,border-color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                           selected
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-surface-elevated text-muted-foreground shadow-2xs"
+                            ? "border-primary/55 bg-accent/65 font-bold text-foreground"
+                            : "border-border/35 bg-muted/35 font-medium text-foreground hover:border-primary/30 hover:bg-muted/65"
                         )}
                       >
-                        {opt.optionKey}
-                      </span>
-                      <span className="flex-1 leading-snug text-pretty wrap-anywhere">
-                        {opt.label}
-                      </span>
-                      {selected && (
-                        <CheckCircle2
-                          className="size-4 shrink-0 text-primary"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-            </article>
-          ))}
-        </div>
+                        <span
+                          className={cn(
+                            "flex size-6 shrink-0 items-center justify-center rounded-sm text-xs font-bold transition-colors",
+                            selected
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-surface-elevated text-muted-foreground shadow-2xs"
+                          )}
+                        >
+                          {opt.optionKey}
+                        </span>
+                        <span className="flex-1 leading-snug text-pretty wrap-anywhere">
+                          {opt.label}
+                        </span>
+                        {selected && (
+                          <CheckCircle2
+                            className="size-4 shrink-0 text-primary"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Unanswered Questions Confirmation Dialog */}
