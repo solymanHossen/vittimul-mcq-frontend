@@ -1,4 +1,4 @@
-import "dotenv/config"
+import "./load-env"
 import { prisma } from "../lib/server/prisma"
 import { hashPassword } from "../lib/server/crypto"
 import { getPlatformState } from "../lib/server/platform-store"
@@ -14,6 +14,13 @@ import {
   EXTENDED_EXAMS,
   seedExtendedPlatformData,
 } from "./seed-extended-data"
+import { REAL_VIDEO_LESSONS } from "./seed-videos"
+import { BHITTIMUL_AND_EXTRA_QUESTIONS } from "./seed-bhittimul-questions"
+import {
+  classifyExamSource,
+  computeRealisticQuestionStats,
+  seedEngagementData,
+} from "./seed-engagement"
 import {
   DEFAULT_PROMO_COUPONS,
   DEFAULT_SUBSCRIPTION_PLANS,
@@ -313,53 +320,25 @@ async function main() {
     })
   }
 
-  // 5. Video Lessons
-  const videoSeeds = [
-    ...platform.videos,
-    {
-      id: "vid_bn_gram",
-      youtubeVideoId: "bnGramMaster01",
-      title: "সন্ধি ও সমাস চেনার সুপার শর্টকাট (বিসিএস ও ঢাবি স্পেশাল)",
-      durationSec: 1520,
-      topicId: "top_bn_gram",
-    },
-    {
-      id: "vid_phys_mech",
-      youtubeVideoId: "physMech01",
-      title: "নিউটনের গতিসূত্র ও মুক্তিবেগ — ২০টি বোর্ড MCQ সমাধান",
-      durationSec: 1680,
-      topicId: "top_phys_mech",
-    },
-    {
-      id: "vid_bio_cell",
-      youtubeVideoId: "bioCell01",
-      title: "কোষের অঙ্গাণু ও মাইটোকন্ড্রিয়া — মেডিকেল ভর্তি মাস্টারক্লাস",
-      durationSec: 1390,
-      topicId: "top_bio_cell",
-    },
-  ]
-  const seenVideoKeys = new Set<string>()
+  // 5. Video Lessons (25 real embed-verified YouTube lectures incl. 8 authentic @Bhittimul videos)
   const seededVideoIds = new Set<string>()
-  for (const vid of videoSeeds) {
-    let ytId = vid.youtubeVideoId
-    if (seenVideoKeys.has(ytId)) {
-      ytId = `${ytId.slice(0, 14)}_${vid.id.slice(-4)}`
-    }
-    seenVideoKeys.add(ytId)
+  for (const vid of REAL_VIDEO_LESSONS) {
     await prisma.videoLesson.upsert({
       where: { id: vid.id },
       update: {
-        youtubeVideoId: ytId,
+        youtubeVideoId: vid.youtubeVideoId,
         title: vid.title,
         durationSec: vid.durationSec,
         topicId: vid.topicId,
+        publishedAt: new Date(vid.publishedAt),
       },
       create: {
         id: vid.id,
-        youtubeVideoId: ytId,
+        youtubeVideoId: vid.youtubeVideoId,
         title: vid.title,
         durationSec: vid.durationSec,
         topicId: vid.topicId,
+        publishedAt: new Date(vid.publishedAt),
       },
     })
     seededVideoIds.add(vid.id)
@@ -380,6 +359,18 @@ async function main() {
       comparisonNote:
         "মাইটোকন্ড্রিয়া = কোষের শক্তিঘর (ATP উৎপাদন, দ্বিস্তরী আবরণীযুক্ত)। রাইবোজোম = প্রোটিন তৈরির কারখানা (আবরণীবিহীন ক্ষুদ্র অঙ্গাণু)।",
     },
+    {
+      id: "cg_correlative",
+      title: "No sooner had ... than বনাম Hardly/Scarcely had ... when",
+      comparisonNote:
+        "No sooner had এর পর সর্বদা 'than' বসে (তুলনামূলক Comparative)। অন্যদিকে Hardly had / Scarcely had এর পর 'when' বা 'before' বসে।",
+    },
+    {
+      id: "cg_resistors",
+      title: "শ্রেণি (Series) বনাম সমান্তরাল (Parallel) সমবায়ের তুল্য রোধ",
+      comparisonNote:
+        "শ্রেণি সমবায়ে Rs = R₁ + R₂ (মান বাড়ে, যেমন ৬ + ৩ = ৯ Ω)। সমান্তরাল সমবায়ে Rp = (R₁×R₂)/(R₁+R₂) (মান কমে, যেমন ১৮/৯ = ২ Ω)।",
+    },
   ]
   for (const cg of confusionSeeds) {
     await prisma.confusionGroup.upsert({
@@ -393,50 +384,76 @@ async function main() {
     })
   }
 
-  // 7. Questions (Platform core + 30 real Bangla/bilingual questions)
+  // 7. Questions (Core + Real Bangla + Extended + Authentic @Bhittimul Video Checkpoint MCQs)
   const questionRevisionIds = new Map<string, string>()
 
+  const allBanglaSeeds = [
+    ...BANGLA_REAL_QUESTIONS,
+    ...EXTENDED_BANGLA_QUESTIONS,
+    ...BHITTIMUL_AND_EXTRA_QUESTIONS,
+  ]
+
   const allQuestionsToSeed = [
-    ...platform.questions.map((q) => ({
-      id: q.id,
-      topicId: q.topicId,
-      videoId: q.videoId ?? null,
-      videoStartSec: q.videoStartSec ?? null,
-      videoEndSec: q.videoEndSec ?? null,
-      isVideoCheckpoint: q.isVideoCheckpoint,
-      confusionGroupId: q.confusionGroupId ?? null,
-      statement: q.statement,
-      explanation: q.explanation,
-      difficulty: q.difficulty,
-      contentHash: q.contentHash,
-      status: q.status,
-      latestVersion: q.latestVersion,
-      examSourceNames: q.examSourceNames,
-      options: q.options,
-      totalAttempts: q.stats.totalAttempts,
-      totalCorrect: q.stats.totalCorrect,
-      avgTimeSec: q.stats.avgTimeSec,
-    })),
-    ...[...BANGLA_REAL_QUESTIONS, ...EXTENDED_BANGLA_QUESTIONS].map((q) => ({
-      id: q.id,
-      topicId: q.topicId,
-      videoId: null as string | null,
-      videoStartSec: null as number | null,
-      videoEndSec: null as number | null,
-      isVideoCheckpoint: false,
-      confusionGroupId: q.confusionGroupId ?? null,
-      statement: q.statement,
-      explanation: q.explanation,
-      difficulty: q.difficulty,
-      contentHash: getSeedQuestionHash(q),
-      status: "PUBLISHED" as const,
-      latestVersion: 1,
-      examSourceNames: q.examSourceNames,
-      options: q.options,
-      totalAttempts: 185,
-      totalCorrect: 132,
-      avgTimeSec: 28,
-    })),
+    ...platform.questions.map((q) => {
+      const stats = computeRealisticQuestionStats(q.id, q.difficulty)
+      return {
+        id: q.id,
+        topicId: q.topicId,
+        videoId: q.videoId && seededVideoIds.has(q.videoId) ? q.videoId : null,
+        videoStartSec: q.videoStartSec ?? null,
+        videoEndSec: q.videoEndSec ?? null,
+        isVideoCheckpoint: Boolean(q.videoId && seededVideoIds.has(q.videoId)),
+        confusionGroupId: q.confusionGroupId ?? null,
+        statement: q.statement,
+        explanation: q.explanation,
+        difficulty: q.difficulty,
+        contentHash: q.contentHash,
+        status: q.status,
+        latestVersion: q.latestVersion,
+        examSourceNames: q.examSourceNames,
+        options: q.options.map((o) => ({
+          optionKey: o.optionKey,
+          label: o.label,
+          explanation: (o as { explanation?: string }).explanation ?? null,
+          isCorrect: o.isCorrect,
+          order: o.order,
+        })),
+        totalAttempts: stats.totalAttempts,
+        totalCorrect: stats.totalCorrect,
+        avgTimeSec: stats.avgTimeSec,
+      }
+    }),
+    ...allBanglaSeeds.map((q) => {
+      const stats = computeRealisticQuestionStats(q.id, q.difficulty)
+      const validVideoId =
+        q.videoId && seededVideoIds.has(q.videoId) ? q.videoId : null
+      return {
+        id: q.id,
+        topicId: q.topicId,
+        videoId: validVideoId,
+        videoStartSec: validVideoId ? (q.videoStartSec ?? null) : null,
+        videoEndSec: validVideoId ? (q.videoEndSec ?? null) : null,
+        isVideoCheckpoint: Boolean(validVideoId && q.isVideoCheckpoint),
+        confusionGroupId: q.confusionGroupId ?? null,
+        statement: q.statement,
+        explanation: q.explanation,
+        difficulty: q.difficulty,
+        contentHash: getSeedQuestionHash(q),
+        status: "PUBLISHED" as const,
+        latestVersion: 1,
+        examSourceNames: q.examSourceNames,
+        options: q.options.map((o) => ({
+          optionKey: o.optionKey,
+          label: o.label,
+          explanation: o.explanation ?? null,
+          isCorrect: o.isCorrect,
+          order: o.order,
+        })),
+        totalAttempts: stats.totalAttempts,
+        totalCorrect: stats.totalCorrect,
+        avgTimeSec: stats.avgTimeSec,
+      }
+    }),
   ]
 
   for (const q of allQuestionsToSeed) {
@@ -444,9 +461,15 @@ async function main() {
       where: { id: q.id },
       update: {
         topicId: q.topicId,
+        videoId: q.videoId,
+        videoStartSec: q.videoStartSec,
+        videoEndSec: q.videoEndSec,
+        isVideoCheckpoint: q.isVideoCheckpoint,
+        confusionGroupId: q.confusionGroupId,
         statement: q.statement,
         explanation: q.explanation,
         difficulty: q.difficulty,
+        contentHash: q.contentHash,
         status: q.status,
         latestVersion: q.latestVersion,
       },
@@ -466,6 +489,7 @@ async function main() {
         latestVersion: q.latestVersion,
         createdById: admin.id,
         reviewedById: q.status === "PUBLISHED" ? admin.id : null,
+        reviewedAt: q.status === "PUBLISHED" ? new Date() : null,
       },
     })
 
@@ -479,6 +503,7 @@ async function main() {
         },
         update: {
           label: opt.label,
+          explanation: opt.explanation,
           isCorrect: opt.isCorrect,
           order: opt.order,
         },
@@ -486,6 +511,7 @@ async function main() {
           questionId: q.id,
           optionKey: opt.optionKey,
           label: opt.label,
+          explanation: opt.explanation,
           isCorrect: opt.isCorrect,
           order: opt.order,
         },
@@ -497,6 +523,7 @@ async function main() {
       update: {
         totalAttempts: q.totalAttempts,
         totalCorrect: q.totalCorrect,
+        totalTimeSec: BigInt(q.totalAttempts * q.avgTimeSec),
       },
       create: {
         questionId: q.id,
@@ -507,10 +534,18 @@ async function main() {
     })
 
     for (const sourceName of q.examSourceNames) {
+      const classified = classifyExamSource(sourceName)
       const src = await prisma.examSource.upsert({
         where: { name: sourceName },
-        update: {},
-        create: { name: sourceName, track: "BCS" },
+        update: {
+          track: classified.track,
+          year: classified.year,
+        },
+        create: {
+          name: sourceName,
+          track: classified.track,
+          year: classified.year,
+        },
       })
       await prisma.questionExamSource.upsert({
         where: {
@@ -530,6 +565,7 @@ async function main() {
         update: {
           statement: q.statement,
           explanation: q.explanation,
+          options: q.options as unknown as object,
         },
         create: {
           questionId: q.id,
@@ -548,11 +584,82 @@ async function main() {
   const extraExams = [
     ...platform.exams,
     {
+      id: "exam_bhit_drama_live",
+      title: "ভিত্তিমূল বাংলা নাটক স্পেশাল — নবান্ন, মরক্কোর জাদুকর ও সেনাপতি (ভিডিও ক্লাসসহ)",
+      slug: "bhittimul-bangla-drama-special-01",
+      type: "LIVE_MODEL_TEST" as const,
+      targetTrack: "BCS" as const,
+      categoryCode: "BCS",
+      subjectId: "sub_bn",
+      difficulty: 2,
+      videoLessonId: "vid_bhit_nabanna",
+      requireVideoBeforeExam: true,
+      minVideoWatchPercent: 70,
+      visibility: "PUBLIC" as const,
+      status: "PUBLISHED" as const,
+      latestVersion: 1,
+      durationMin: 15,
+      marksPerCorrectCenti: 100,
+      negativeMarkCenti: 25,
+      shuffleQuestions: true,
+      shuffleOptions: true,
+      questionIds: [
+        "q_bhit_01",
+        "q_bhit_02",
+        "q_bhit_03",
+        "q_bhit_04",
+        "q_bhit_05",
+        "q_bhit_06",
+        "q_bn_real_08",
+        "q_bn_real_09",
+        "q_bn_ext_07",
+        "q_bn_extra_04",
+      ],
+    },
+    {
+      id: "exam_bhit_const_video",
+      title: "সংবিধান মাস্টারক্লাস টেস্ট — অনুচ্ছেদ ১–৪৭ (ভিডিও-লকড মডেল টেস্ট)",
+      slug: "constitution-masterclass-video-gate-01",
+      type: "PRACTICE" as const,
+      targetTrack: "BCS" as const,
+      categoryCode: "BCS",
+      subjectId: "sub_bd",
+      difficulty: 2,
+      videoLessonId: "vid_const",
+      requireVideoBeforeExam: true,
+      minVideoWatchPercent: 60,
+      visibility: "PUBLIC" as const,
+      status: "PUBLISHED" as const,
+      latestVersion: 1,
+      durationMin: 12,
+      marksPerCorrectCenti: 100,
+      negativeMarkCenti: 50,
+      shuffleQuestions: true,
+      shuffleOptions: true,
+      questionIds: [
+        "q_bd_1",
+        "q_bd_2",
+        "q_bn_real_01",
+        "q_bn_real_02",
+        "q_bn_ext_01",
+        "q_bn_ext_02",
+        "q_bd_extra_01",
+        "q_bd_extra_02",
+        "q_bd_extra_03",
+      ],
+    },
+    {
       id: "exam_du_science_live",
       title: "ঢাবি 'ক' ইউনিট (বিজ্ঞান) — লাইভ মডেল টেস্ট #০১",
       slug: "du-science-unit-a-live-01",
       type: "LIVE_MODEL_TEST" as const,
       targetTrack: "GENERAL" as const,
+      categoryCode: "ADMISSION",
+      subjectId: "sub_phys",
+      difficulty: 3,
+      videoLessonId: "vid_phys_mech",
+      requireVideoBeforeExam: false,
+      minVideoWatchPercent: 80,
       visibility: "PUBLIC" as const,
       status: "PUBLISHED" as const,
       latestVersion: 1,
@@ -570,6 +677,8 @@ async function main() {
         "q_bn_real_27",
         "q_bn_real_28",
         "q_bn_real_16",
+        "q_phys_extra_01",
+        "q_chem_extra_02",
       ],
     },
     {
@@ -578,6 +687,12 @@ async function main() {
       slug: "medical-admission-bio-chem-live",
       type: "LIVE_MODEL_TEST" as const,
       targetTrack: "GENERAL" as const,
+      categoryCode: "MEDICAL",
+      subjectId: "sub_bio",
+      difficulty: 2,
+      videoLessonId: "vid_bio_cell",
+      requireVideoBeforeExam: false,
+      minVideoWatchPercent: 80,
       visibility: "PUBLIC" as const,
       status: "PUBLISHED" as const,
       latestVersion: 1,
@@ -593,8 +708,10 @@ async function main() {
         "q_bn_real_30",
         "q_bn_real_24",
         "q_bn_real_26",
-        "q_bn_real_11",
-        "q_bn_real_23",
+        "q_bio_extra_01",
+        "q_bio_extra_03",
+        "q_chem_extra_01",
+        "q_chem_extra_03",
       ],
     },
     {
@@ -603,6 +720,12 @@ async function main() {
       slug: "ntrca-18-preliminary-sprint",
       type: "PRACTICE" as const,
       targetTrack: "NTRCA" as const,
+      categoryCode: "NTRCA",
+      subjectId: "sub_bn",
+      difficulty: 2,
+      videoLessonId: "vid_bn_shondhi",
+      requireVideoBeforeExam: false,
+      minVideoWatchPercent: 80,
       visibility: "PUBLIC" as const,
       status: "PUBLISHED" as const,
       latestVersion: 1,
@@ -620,6 +743,8 @@ async function main() {
         "q_bn_real_10",
         "q_bn_real_15",
         "q_bn_real_17",
+        "q_bn_extra_01",
+        "q_en_extra_03",
       ],
     },
     {
@@ -629,6 +754,8 @@ async function main() {
       type: "LIVE_MODEL_TEST" as const,
       targetTrack: "BCS" as const,
       categoryCode: "BCS",
+      subjectId: "sub_bd",
+      difficulty: 3,
       visibility: "PUBLIC" as const,
       status: "PUBLISHED" as const,
       latestVersion: 1,
@@ -638,6 +765,7 @@ async function main() {
       shuffleQuestions: true,
       shuffleOptions: true,
       startsAt: new Date(Date.now() + 24 * 3600_000),
+      endsAt: new Date(Date.now() + 48 * 3600_000),
       questionIds: [
         "q_bn_real_01",
         "q_bn_real_02",
@@ -647,6 +775,8 @@ async function main() {
         "q_bn_real_09",
         "q_bn_real_11",
         "q_bn_real_14",
+        "q_bd_extra_04",
+        "q_bd_extra_05",
       ],
     },
     {
@@ -656,6 +786,8 @@ async function main() {
       type: "LIVE_MODEL_TEST" as const,
       targetTrack: "GENERAL" as const,
       categoryCode: "ADMISSION",
+      subjectId: "sub_phys",
+      difficulty: 3,
       visibility: "PUBLIC" as const,
       status: "PUBLISHED" as const,
       latestVersion: 1,
@@ -665,6 +797,7 @@ async function main() {
       shuffleQuestions: true,
       shuffleOptions: true,
       startsAt: new Date(Date.now() + 72 * 3600_000),
+      endsAt: new Date(Date.now() + 96 * 3600_000),
       questionIds: [
         "q_bn_real_20",
         "q_bn_real_21",
@@ -672,6 +805,8 @@ async function main() {
         "q_bn_real_25",
         "q_bn_real_27",
         "q_bn_real_28",
+        "q_phys_extra_04",
+        "q_chem_extra_04",
       ],
     },
     ...EXTENDED_EXAMS,
@@ -682,7 +817,13 @@ async function main() {
     const slug = ex.slug || ex.id
     const exWithMeta = ex as typeof ex & {
       categoryCode?: string
+      subjectId?: string
+      difficulty?: number
+      videoLessonId?: string
+      requireVideoBeforeExam?: boolean
+      minVideoWatchPercent?: number
       startsAt?: Date
+      endsAt?: Date
     }
     const resolvedCategoryId =
       categoryIdByCode.get(
@@ -693,6 +834,24 @@ async function main() {
               ? "ADMISSION"
               : ex.targetTrack)
       ) ?? null
+    const resolvedVideoId =
+      exWithMeta.videoLessonId && seededVideoIds.has(exWithMeta.videoLessonId)
+        ? exWithMeta.videoLessonId
+        : ex.id === "exam_bank_ad_01" && seededVideoIds.has("vid_bank")
+          ? "vid_bank"
+          : ex.id === "exam_bcs_47_live" && seededVideoIds.has("vid_const")
+            ? "vid_const"
+            : ex.id === "exam_bank_ad_live" && seededVideoIds.has("vid_bank")
+              ? "vid_bank"
+              : null
+    const resolvedSubjectId =
+      exWithMeta.subjectId ??
+      (ex.targetTrack === "BANK"
+        ? "sub_econ"
+        : ex.targetTrack === "BCS"
+          ? "sub_bd"
+          : null)
+
     await prisma.exam.upsert({
       where: { id: ex.id },
       update: {
@@ -701,11 +860,19 @@ async function main() {
         visibility: ex.visibility,
         targetTrack: ex.targetTrack,
         categoryId: resolvedCategoryId,
+        subjectId: resolvedSubjectId,
+        difficulty: exWithMeta.difficulty ?? 2,
+        questionCount: ex.questionIds.length,
+        hasSolutions: true,
+        videoLessonId: resolvedVideoId,
+        requireVideoBeforeExam: Boolean(exWithMeta.requireVideoBeforeExam),
+        minVideoWatchPercent: exWithMeta.minVideoWatchPercent ?? 80,
         status: ex.status,
         durationMin: ex.durationMin,
         marksPerCorrectCenti: ex.marksPerCorrectCenti,
         negativeMarkCenti: ex.negativeMarkCenti,
         startsAt: exWithMeta.startsAt ?? null,
+        endsAt: exWithMeta.endsAt ?? null,
       },
       create: {
         id: ex.id,
@@ -715,6 +882,13 @@ async function main() {
         visibility: ex.visibility,
         targetTrack: ex.targetTrack,
         categoryId: resolvedCategoryId,
+        subjectId: resolvedSubjectId,
+        difficulty: exWithMeta.difficulty ?? 2,
+        questionCount: ex.questionIds.length,
+        hasSolutions: true,
+        videoLessonId: resolvedVideoId,
+        requireVideoBeforeExam: Boolean(exWithMeta.requireVideoBeforeExam),
+        minVideoWatchPercent: exWithMeta.minVideoWatchPercent ?? 80,
         status: ex.status,
         latestVersion: Math.max(1, ex.latestVersion),
         durationMin: ex.durationMin,
@@ -723,6 +897,7 @@ async function main() {
         shuffleQuestions: ex.shuffleQuestions,
         shuffleOptions: ex.shuffleOptions,
         startsAt: exWithMeta.startsAt ?? null,
+        endsAt: exWithMeta.endsAt ?? null,
         createdById: admin.id,
       },
     })
@@ -2140,8 +2315,23 @@ async function main() {
     }
   }
 
+  // Seed real engagement data: video watch progress, Anki decks, 30-day heatmap, FSRS review events, @Bhittimul reels/posts, billing orders & exam stat reconciliation
+  const teacherRow = await prisma.user.findUnique({
+    where: { email: "teacher@vittimul.com" },
+    select: { id: true },
+  })
+  await seedEngagementData({
+    studentId: student.id,
+    adminId: admin.id,
+    teacherId: teacherRow?.id ?? admin.id,
+    peerIds: Array.from(peerUsers.values()),
+    categoryIdByCode,
+    proPlanId,
+    ultimatePlanId,
+  })
+
   console.log(
-    `Seeded complete Vittimul MCQ MySQL database (${allQuestionsToSeed.length} real questions across 8 subjects & 16 chapters, ${extraExams.length} exams + ${archivedExamSeeds.length} archived exams, mobile demo user ${mobileDemoUser.phone}, 3 subscription plans, 3 promo coupons, RBAC staff accounts, ranked leaderboards, topic mastery, study chats, notifications, community, reels, AI tutor & audit logs).`
+    `Seeded complete Vittimul MCQ MySQL database (${REAL_VIDEO_LESSONS.length} verified YouTube videos incl. 8 @Bhittimul lectures, ${allQuestionsToSeed.length} unique real questions across 8 subjects & 16 chapters, ${extraExams.length} exams incl. video-gated tests + ${archivedExamSeeds.length} archived exams, Anki study decks, video progress, 30-day analytics, mobile demo user ${mobileDemoUser.phone}, 3 subscription plans, 3 promo coupons, RBAC staff accounts, ranked leaderboards, topic mastery, study chats, notifications, community, reels, AI tutor & audit logs).`
   )
 }
 
