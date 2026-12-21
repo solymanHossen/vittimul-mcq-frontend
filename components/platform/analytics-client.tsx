@@ -189,6 +189,7 @@ export function AnalyticsClient() {
       buildingCount,
       strongCount,
       needsWorkCount,
+      answered,
     }
   }, [attempts, mastery])
 
@@ -303,17 +304,17 @@ export function AnalyticsClient() {
         aria-busy="true"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Skeleton className="h-11 w-80 rounded-lg" />
-          <Skeleton className="h-11 w-72 rounded-md" />
+          <Skeleton className="h-11 w-80 rounded-xl" />
+          <Skeleton className="h-11 w-72 rounded-xl" />
         </div>
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-32 rounded-lg" />
+            <Skeleton key={i} className="h-32 rounded-2xl" />
           ))}
         </div>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <Skeleton className="h-72 rounded-lg lg:col-span-7" />
-          <Skeleton className="h-72 rounded-lg lg:col-span-5" />
+          <Skeleton className="h-72 rounded-2xl lg:col-span-7" />
+          <Skeleton className="h-72 rounded-2xl lg:col-span-5" />
         </div>
       </div>
     )
@@ -336,14 +337,26 @@ export function AnalyticsClient() {
   const activePoint =
     dailyOutput.find((d) => d.dateIso === selectedDateIso) ?? latestPoint
 
-  const accuracyValueClass =
+  const accuracyTone =
     attempts.length === 0
-      ? "text-foreground"
+      ? {
+          iconWrap: "bg-accent text-accent-text",
+          value: "text-foreground",
+        }
       : stats.accuracy >= 70
-        ? "text-success"
+        ? {
+            iconWrap: "bg-success-subtle text-success",
+            value: "text-success",
+          }
         : stats.accuracy >= 40
-          ? "text-warning"
-          : "text-destructive-text"
+          ? {
+              iconWrap: "bg-warning-subtle text-warning",
+              value: "text-warning",
+            }
+          : {
+              iconWrap: "bg-destructive-subtle text-destructive-text",
+              value: "text-destructive-text",
+            }
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
@@ -394,7 +407,7 @@ export function AnalyticsClient() {
                 <Select value={subjectFilter} onValueChange={setSubjectFilter}>
                   <SelectTrigger
                     aria-label="Filter by subject"
-                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                    className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
                   >
                     <SelectValue placeholder="All Subjects" />
                   </SelectTrigger>
@@ -418,7 +431,7 @@ export function AnalyticsClient() {
                 >
                   <SelectTrigger
                     aria-label="Select daily output chart metric"
-                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                    className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
                   >
                     <SelectValue placeholder="Questions Solved" />
                   </SelectTrigger>
@@ -439,7 +452,7 @@ export function AnalyticsClient() {
               type="button"
               size="sm"
               disabled={launching}
-              className="h-11 shrink-0 rounded-md px-5 text-sm font-extrabold sm:text-base"
+              className="h-10 shrink-0 rounded-full px-5 text-sm font-semibold shadow-2xs"
               onClick={() => void launchFixIt()}
             >
               {launching ? (
@@ -453,104 +466,145 @@ export function AnalyticsClient() {
         </div>
       </FilterToolbar>
 
-      {/* Bold Performance KPI Row */}
+      {/* Modern Performance KPI Row */}
       <section
         aria-label="Performance"
-        className="grid grid-cols-2 gap-4 xl:grid-cols-4"
+        className="grid grid-cols-2 gap-3.5 xl:grid-cols-4 xl:gap-4"
       >
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-sm font-extrabold text-muted-foreground">
+            <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
               Accuracy
             </span>
-            <Target
-              className={cn("size-5 shrink-0", accuracyValueClass)}
+            <span
               aria-hidden="true"
-            />
-          </div>
-          <p
-            className={cn(
-              "font-display text-3xl leading-none font-extrabold tracking-tight tabular-nums sm:text-4xl",
-              accuracyValueClass
-            )}
-          >
-            {attempts.length > 0 ? `${stats.accuracy}%` : "—"}
-          </p>
-        </div>
-
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-sm font-extrabold text-muted-foreground">
-              Average Score
-            </span>
-            <Award
-              className="size-5 shrink-0 text-accent-text"
-              aria-hidden="true"
-            />
-          </div>
-          <div className="flex flex-wrap items-baseline gap-1.5">
-            <p className="font-display text-3xl leading-none font-extrabold tracking-tight text-accent-text tabular-nums sm:text-4xl">
-              {attempts.length > 0
-                ? formatCentiMarks(stats.avgScoreCenti)
-                : "—"}
-            </p>
-            {attempts.length > 0 && (
-              <span className="text-sm font-extrabold text-muted-foreground">
-                pts
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-sm font-extrabold text-muted-foreground">
-              Guess Loss
-            </span>
-            <TrendingDown
               className={cn(
-                "size-5 shrink-0",
-                stats.totalGuessGainCenti > 0 ? "text-warning" : "text-success"
-              )}
-              aria-hidden="true"
-            />
-          </div>
-          <div className="flex flex-wrap items-baseline gap-1.5">
-            <p
-              className={cn(
-                "font-display text-3xl leading-none font-extrabold tracking-tight tabular-nums sm:text-4xl",
-                stats.totalGuessGainCenti > 0 ? "text-warning" : "text-success"
+                "flex size-9 shrink-0 items-center justify-center rounded-xl",
+                accuracyTone.iconWrap
               )}
             >
-              {formatCentiMarks(stats.totalGuessGainCenti)}
-            </p>
-            <span className="text-sm font-extrabold text-muted-foreground">
-              pts
+              <Target className="size-4.5" strokeWidth={2} />
             </span>
+          </div>
+          <div>
+            <p
+              className={cn(
+                "font-display text-3xl leading-none font-bold tracking-tight tabular-nums sm:text-4xl",
+                accuracyTone.value
+              )}
+            >
+              {attempts.length > 0 ? `${stats.accuracy}%` : "—"}
+            </p>
+            <p className="mt-1.5 truncate text-xs font-medium text-muted-foreground tabular-nums">
+              {stats.answered > 0
+                ? `Across ${stats.answered} answered Qs`
+                : "Take a test to measure"}
+            </p>
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-sm font-extrabold text-muted-foreground">
+            <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
+              Average Score
+            </span>
+            <span
+              aria-hidden="true"
+              className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text"
+            >
+              <Award className="size-4.5" strokeWidth={2} />
+            </span>
+          </div>
+          <div>
+            <div className="flex flex-wrap items-baseline gap-1.5">
+              <p className="font-display text-3xl leading-none font-bold tracking-tight text-accent-text tabular-nums sm:text-4xl">
+                {attempts.length > 0
+                  ? formatCentiMarks(stats.avgScoreCenti)
+                  : "—"}
+              </p>
+              {attempts.length > 0 && (
+                <span className="text-xs font-semibold text-muted-foreground sm:text-sm">
+                  pts
+                </span>
+              )}
+            </div>
+            <p className="mt-1.5 truncate text-xs font-medium text-muted-foreground tabular-nums">
+              {attempts.length > 0
+                ? `From ${attempts.length} exam attempt${attempts.length === 1 ? "" : "s"}`
+                : "No attempts yet"}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
+              Guess Loss
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn(
+                "flex size-9 shrink-0 items-center justify-center rounded-xl",
+                stats.totalGuessGainCenti > 0
+                  ? "bg-warning-subtle text-warning"
+                  : "bg-success-subtle text-success"
+              )}
+            >
+              <TrendingDown className="size-4.5" strokeWidth={2} />
+            </span>
+          </div>
+          <div>
+            <div className="flex flex-wrap items-baseline gap-1.5">
+              <p
+                className={cn(
+                  "font-display text-3xl leading-none font-bold tracking-tight tabular-nums sm:text-4xl",
+                  stats.totalGuessGainCenti > 0
+                    ? "text-warning"
+                    : "text-success"
+                )}
+              >
+                {formatCentiMarks(stats.totalGuessGainCenti)}
+              </p>
+              <span className="text-xs font-semibold text-muted-foreground sm:text-sm">
+                pts
+              </span>
+            </div>
+            <p className="mt-1.5 truncate text-xs font-medium text-muted-foreground">
+              What-If no-guess gap
+            </p>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
               Due Reviews
             </span>
-            <Layers
+            <span
+              aria-hidden="true"
               className={cn(
-                "size-5 shrink-0",
+                "flex size-9 shrink-0 items-center justify-center rounded-xl",
+                dueCount > 0
+                  ? "bg-warning-subtle text-warning"
+                  : "bg-success-subtle text-success"
+              )}
+            >
+              <Layers className="size-4.5" strokeWidth={2} />
+            </span>
+          </div>
+          <div>
+            <p
+              className={cn(
+                "font-display text-3xl leading-none font-bold tracking-tight tabular-nums sm:text-4xl",
                 dueCount > 0 ? "text-warning" : "text-success"
               )}
-              aria-hidden="true"
-            />
+            >
+              {dueCount}
+            </p>
+            <p className="mt-1.5 truncate text-xs font-medium text-muted-foreground">
+              {dueCount > 0 ? "Ready in Spaced Review" : "All caught up"}
+            </p>
           </div>
-          <p
-            className={cn(
-              "font-display text-3xl leading-none font-extrabold tracking-tight tabular-nums sm:text-4xl",
-              dueCount > 0 ? "text-warning" : "text-success"
-            )}
-          >
-            {dueCount}
-          </p>
         </div>
       </section>
 
@@ -559,22 +613,24 @@ export function AnalyticsClient() {
         aria-label="Activity and score diagnostics"
         className="grid grid-cols-1 gap-5 lg:grid-cols-12"
       >
-        <div className="flex min-w-0 flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <BarChart2
-                className="size-6 shrink-0 text-accent-text"
-                strokeWidth={2.2}
-                aria-hidden="true"
-              />
-              <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+        <div className="flex min-w-0 flex-col gap-5 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                <BarChart2
+                  className="size-5"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </span>
+              <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
                 Daily Output
               </h2>
             </div>
             {dailyOutput.length > 0 && (
               <Badge
                 variant="accent"
-                className="rounded-sm px-2.5 py-0.5 text-sm font-extrabold tabular-nums"
+                className="rounded-full px-3 py-1 text-xs font-semibold tabular-nums sm:text-sm"
               >
                 {outputMetric === "minutes"
                   ? `${totalMinutes.toLocaleString()} min total`
@@ -593,7 +649,7 @@ export function AnalyticsClient() {
                   asChild
                   variant="outline"
                   size="sm"
-                  className="h-10 rounded-md px-4 text-sm font-extrabold"
+                  className="h-10 rounded-full px-5 text-sm font-semibold"
                 >
                   <Link href="/quick-practice">Start practice</Link>
                 </Button>
@@ -601,10 +657,10 @@ export function AnalyticsClient() {
               className="border-0 bg-transparent px-2 py-8"
             />
           ) : (
-            <div className="flex flex-col gap-5 border-t border-border/75 pt-4">
+            <div className="flex flex-col gap-4 border-t border-border/70 pt-4">
               {activePoint && (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-sm sm:text-base">
-                  <div className="flex items-center gap-2.5 font-extrabold text-foreground tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/35 px-3.5 py-2.5 text-xs sm:text-sm">
+                  <div className="flex items-center gap-2.5 font-semibold text-foreground tabular-nums">
                     <span>{activePoint.dateIso}</span>
                     <Separator
                       orientation="vertical"
@@ -614,7 +670,7 @@ export function AnalyticsClient() {
                       {activePoint.questionsSolved} Qs
                     </span>
                   </div>
-                  <span className="font-semibold text-muted-foreground tabular-nums">
+                  <span className="font-medium text-muted-foreground tabular-nums">
                     {activePoint.minutesStudied} min studied ·{" "}
                     {activePoint.accuracy}% acc
                   </span>
@@ -627,7 +683,7 @@ export function AnalyticsClient() {
                 aria-label="Daily output chart"
               >
                 <div
-                  className="col-span-1 flex flex-col justify-between pb-6 text-right text-xs font-extrabold text-muted-foreground tabular-nums sm:text-sm"
+                  className="col-span-1 flex flex-col justify-between pb-6 text-right text-xs font-semibold text-muted-foreground tabular-nums"
                   aria-hidden="true"
                 >
                   <span>{maxDaily}</span>
@@ -663,7 +719,7 @@ export function AnalyticsClient() {
                               aria-label={`${point.dateIso}: ${point.questionsSolved} questions, ${point.minutesStudied} minutes, ${point.accuracy}% accuracy`}
                               onClick={() => setSelectedDateIso(point.dateIso)}
                               className={cn(
-                                "relative flex h-full min-w-0 flex-1 flex-col items-center gap-1.5 rounded-sm transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                "relative flex h-full min-w-0 flex-1 flex-col items-center gap-1.5 rounded-xl transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                 isSelected && "bg-accent/35"
                               )}
                             >
@@ -675,17 +731,17 @@ export function AnalyticsClient() {
                                       : undefined
                                   }
                                   className={cn(
-                                    "relative w-full max-w-11 rounded-t-sm transition-colors duration-150 ease-out",
+                                    "relative w-full max-w-10 rounded-t-lg transition-colors duration-150 ease-out",
                                     val === 0
                                       ? "h-0.5 bg-border"
                                       : isSelected || isLatest
                                         ? "bg-primary"
-                                        : "bg-primary/35 hover:bg-primary/60"
+                                        : "bg-primary/35 hover:bg-primary/65"
                                   )}
                                 >
                                   <span
                                     className={cn(
-                                      "absolute -top-5 left-1/2 -translate-x-1/2 text-xs font-extrabold tabular-nums sm:text-sm",
+                                      "absolute -top-5 left-1/2 -translate-x-1/2 text-xs font-semibold tabular-nums",
                                       val === 0
                                         ? "text-muted-foreground"
                                         : isSelected
@@ -699,9 +755,9 @@ export function AnalyticsClient() {
                               </div>
                               <span
                                 className={cn(
-                                  "flex h-5 items-center text-xs font-bold tabular-nums sm:text-sm",
+                                  "flex h-5 items-center text-xs font-medium tabular-nums",
                                   isSelected || isLatest
-                                    ? "font-extrabold text-accent-text"
+                                    ? "font-semibold text-accent-text"
                                     : "text-muted-foreground"
                                 )}
                               >
@@ -710,10 +766,10 @@ export function AnalyticsClient() {
                             </button>
                           </TooltipTrigger>
                           <TooltipContent>
-                            <p className="text-sm font-extrabold">
+                            <p className="text-sm font-semibold">
                               {point.dateIso}
                             </p>
-                            <p className="text-xs font-bold opacity-90">
+                            <p className="text-xs font-medium opacity-90">
                               {point.questionsSolved} Qs ·{" "}
                               {point.minutesStudied} min · {point.accuracy}%
                             </p>
@@ -729,38 +785,40 @@ export function AnalyticsClient() {
         </div>
 
         {/* Score Diagnostics Card */}
-        <div className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6 lg:col-span-5">
+        <div className="flex min-w-0 flex-col justify-between gap-5 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6 lg:col-span-5">
           <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-2.5">
-              <AlertTriangle
-                className="size-6 shrink-0 text-warning"
-                strokeWidth={2.2}
-                aria-hidden="true"
-              />
-              <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-subtle text-warning">
+                <AlertTriangle
+                  className="size-5"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </span>
+              <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
                 Score Diagnostics
               </h2>
             </div>
 
-            <dl className="flex flex-col divide-y divide-border/75 border-t border-border/75">
-              <div className="flex flex-col gap-1.5 py-4 first:pt-4">
-                <dt className="text-sm font-semibold text-muted-foreground sm:text-base">
+            <dl className="flex flex-col gap-3 border-t border-border/70 pt-4">
+              <div className="flex flex-col gap-1.5 rounded-xl border border-border/70 border-l-4 border-l-warning bg-muted/25 px-4 py-3.5">
+                <dt className="text-xs font-semibold text-muted-foreground sm:text-sm">
                   Loss from low-confidence guesses
                 </dt>
-                <dd className="flex items-baseline gap-1.5 font-display text-3xl font-extrabold tracking-tight text-warning tabular-nums sm:text-4xl">
+                <dd className="flex items-baseline gap-1.5 font-display text-2xl font-bold tracking-tight text-warning tabular-nums sm:text-3xl">
                   {formatCentiMarks(stats.totalGuessGainCenti)}
-                  <span className="text-sm font-extrabold text-muted-foreground">
+                  <span className="text-xs font-semibold text-muted-foreground sm:text-sm">
                     pts
                   </span>
                 </dd>
               </div>
-              <div className="flex flex-col gap-1.5 py-4 last:pb-0">
-                <dt className="text-sm font-semibold text-muted-foreground sm:text-base">
+              <div className="flex flex-col gap-1.5 rounded-xl border border-border/70 border-l-4 border-l-destructive bg-muted/25 px-4 py-3.5">
+                <dt className="text-xs font-semibold text-muted-foreground sm:text-sm">
                   Loss from changed answers
                 </dt>
-                <dd className="flex items-baseline gap-1.5 font-display text-3xl font-extrabold tracking-tight text-destructive-text tabular-nums sm:text-4xl">
+                <dd className="flex items-baseline gap-1.5 font-display text-2xl font-bold tracking-tight text-destructive-text tabular-nums sm:text-3xl">
                   {formatCentiMarks(stats.totalSecondThoughtLossCenti)}
-                  <span className="text-sm font-extrabold text-muted-foreground">
+                  <span className="text-xs font-semibold text-muted-foreground sm:text-sm">
                     pts
                   </span>
                 </dd>
@@ -771,7 +829,7 @@ export function AnalyticsClient() {
           <Button
             type="button"
             size="sm"
-            className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
+            className="h-11 w-full rounded-full text-sm font-semibold shadow-2xs"
             disabled={launching}
             onClick={() => void launchFixIt()}
           >
@@ -792,22 +850,20 @@ export function AnalyticsClient() {
         aria-label="Topics and attempts"
       >
         {/* Topic Mastery Card */}
-        <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+        <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <Target
-                className="size-6 shrink-0 text-success"
-                strokeWidth={2.2}
-                aria-hidden="true"
-              />
-              <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-success-subtle text-success">
+                <Target className="size-5" strokeWidth={2} aria-hidden="true" />
+              </span>
+              <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
                 Topic Mastery
               </h2>
             </div>
             {stats.needsWorkCount > 0 && (
               <Badge
                 variant="warning"
-                className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold tabular-nums sm:text-sm"
+                className="rounded-full px-3 py-0.5 text-xs font-semibold tabular-nums"
               >
                 {stats.needsWorkCount} need focus
               </Badge>
@@ -830,20 +886,20 @@ export function AnalyticsClient() {
               className="border-0 bg-transparent px-2 py-8"
             />
           ) : (
-            <div className="flex flex-col divide-y divide-border/75 border-t border-border/75">
+            <div className="flex flex-col divide-y divide-border/60 border-t border-border/70">
               {filteredTopics.map((m) => {
                 const tone = getMasteryTone(m.masteryScore)
                 return (
                   <div
                     key={m.topicId}
-                    className="flex flex-col gap-2.5 py-4 first:pt-4 last:pb-0"
+                    className="flex flex-col gap-2 py-3.5 first:pt-4 last:pb-0"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="truncate text-base font-extrabold text-foreground">
+                        <p className="truncate text-sm font-semibold text-foreground sm:text-base">
                           {m.topicName}
                         </p>
-                        <p className="mt-0.5 text-sm font-semibold text-muted-foreground tabular-nums">
+                        <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums">
                           {m.subjectName} · {m.totalCorrect}/{m.totalAnswered}{" "}
                           correct
                         </p>
@@ -851,7 +907,7 @@ export function AnalyticsClient() {
                       <Badge
                         variant="outline"
                         className={cn(
-                          "shrink-0 rounded-sm px-2.5 py-0.5 text-xs font-extrabold tabular-nums sm:text-sm",
+                          "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums",
                           tone.badgeClass
                         )}
                       >
@@ -861,7 +917,7 @@ export function AnalyticsClient() {
                     <Progress
                       value={m.masteryScore}
                       label={m.topicName}
-                      className="h-2 rounded-sm"
+                      className="h-2 rounded-full"
                       indicatorClassName={tone.barClass}
                     />
                   </div>
@@ -872,20 +928,22 @@ export function AnalyticsClient() {
         </div>
 
         {/* Recent Attempts Card */}
-        <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+        <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <History
-                className="size-6 shrink-0 text-accent-text"
-                strokeWidth={2.2}
-                aria-hidden="true"
-              />
-              <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                <History
+                  className="size-5"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </span>
+              <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
                 Recent Attempts
               </h2>
             </div>
             {filteredAttempts.length > 0 && (
-              <span className="text-sm font-extrabold text-muted-foreground tabular-nums">
+              <span className="text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
                 {filteredAttempts.length} total
               </span>
             )}
@@ -910,7 +968,7 @@ export function AnalyticsClient() {
                     asChild
                     variant="outline"
                     size="sm"
-                    className="h-10 rounded-md px-4 text-sm font-extrabold"
+                    className="h-10 rounded-full px-5 text-sm font-semibold"
                   >
                     <Link href="/exams">Browse exams</Link>
                   </Button>
@@ -919,31 +977,31 @@ export function AnalyticsClient() {
               className="border-0 bg-transparent px-2 py-8"
             />
           ) : (
-            <div className="flex flex-col divide-y divide-border/75 border-t border-border/75">
+            <div className="flex flex-col gap-2 border-t border-border/70 pt-4">
               {filteredAttempts.slice(0, 8).map((att) => (
                 <Link
                   key={att.id}
                   href={`/exams/${att.examId}`}
-                  className="flex items-center justify-between gap-3 py-4 transition-colors duration-150 ease-out first:pt-4 last:pb-0 hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="group flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3 transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/45 hover:shadow-2xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-base font-extrabold text-foreground">
+                    <p className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-accent-text sm:text-base">
                       {att.examTitle}
                     </p>
-                    <p className="mt-0.5 text-sm font-semibold text-muted-foreground tabular-nums">
+                    <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums">
                       {att.totalCorrect} correct · {att.totalWrong} wrong ·{" "}
                       {att.totalSkipped} skipped
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2.5">
+                  <div className="flex shrink-0 items-center gap-2">
                     <Badge
                       variant="accent"
-                      className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold tabular-nums sm:text-sm"
+                      className="rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums"
                     >
                       {formatCentiMarks(att.finalScoreCenti)} pts
                     </Badge>
                     <ChevronRight
-                      className="size-5 text-muted-foreground"
+                      className="size-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
                       aria-hidden="true"
                     />
                   </div>

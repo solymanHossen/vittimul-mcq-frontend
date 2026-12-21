@@ -1778,38 +1778,38 @@ export function AdminStudioClient({
       {activeTab === "OVERVIEW" && overviewKpiCards.length > 0 && (
         <section
           aria-label="Platform metrics"
-          className="grid grid-cols-2 gap-3.5 xl:grid-cols-4"
+          className="grid grid-cols-2 gap-3.5 xl:grid-cols-4 xl:gap-4"
         >
           {overviewKpiCards.map((card) => {
             const Icon = card.icon
             return (
               <div
                 key={card.label}
-                className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-surface-elevated p-4 shadow-2xs sm:p-5"
+                className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-extrabold text-muted-foreground">
+                  <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
                     {card.label}
                   </span>
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "flex size-9 shrink-0 items-center justify-center rounded-md",
+                      "flex size-9 shrink-0 items-center justify-center rounded-xl",
                       card.iconClass
                     )}
                   >
-                    <Icon className="size-4.5" strokeWidth={2.2} />
+                    <Icon className="size-4.5" strokeWidth={2} />
                   </span>
                 </div>
                 <p
                   className={cn(
-                    "font-display text-3xl leading-none font-extrabold tracking-tight tabular-nums sm:text-4xl",
+                    "font-display text-3xl leading-none font-bold tracking-tight tabular-nums sm:text-4xl",
                     card.valueClass
                   )}
                 >
                   {card.value}
                 </p>
-                <p className="truncate text-sm font-semibold text-muted-foreground">
+                <p className="truncate text-xs font-medium text-muted-foreground sm:text-sm">
                   {card.hint}
                 </p>
               </div>
@@ -1892,109 +1892,109 @@ export function AdminStudioClient({
 
         <TabsContent value="OVERVIEW" className="flex flex-col gap-5">
           {/* Needs Attention */}
-          <section className="flex flex-col gap-3.5 border-t border-border/75 pt-5">
-            <div className="flex items-center gap-2.5">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
+          <section className="flex flex-col gap-3.5">
+            <div className="flex items-center gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-warning-subtle text-warning">
                 <Shield
                   className="size-4.5"
-                  strokeWidth={2.2}
+                  strokeWidth={2}
                   aria-hidden="true"
                 />
               </span>
-              <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+              <h2 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
                 Needs Attention
               </h2>
             </div>
             <div className="grid gap-3.5 md:grid-cols-3">
               <button
                 type="button"
-                className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-4 text-left shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+                className="group flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 text-left shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 onClick={() => {
                   setQuestionStatusFilter("IN_REVIEW")
                   selectTab("QUESTIONS")
                 }}
               >
                 <div className="flex min-w-0 items-center gap-3.5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-warning-subtle text-warning">
                     <Layers
                       className="size-5"
-                      strokeWidth={2.2}
+                      strokeWidth={2}
                       aria-hidden="true"
                     />
                   </span>
                   <div className="min-w-0">
-                    <p className="font-display text-3xl leading-none font-extrabold text-foreground tabular-nums">
+                    <p className="font-display text-2xl leading-none font-bold text-foreground tabular-nums sm:text-3xl">
                       {inReviewQuestions}
                     </p>
-                    <p className="mt-1.5 truncate text-sm font-extrabold text-muted-foreground sm:text-base">
+                    <p className="mt-1 truncate text-xs font-semibold text-muted-foreground sm:text-sm">
                       Awaiting review
                     </p>
                   </div>
                 </div>
                 <ArrowRight
-                  className="size-5 shrink-0 text-muted-foreground"
+                  className="size-4.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
                   aria-hidden="true"
                 />
               </button>
 
               <button
                 type="button"
-                className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-4 text-left shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+                className="group flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 text-left shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 onClick={() => {
                   setReportStatusFilter("PENDING")
                   selectTab("REPORTS")
                 }}
               >
                 <div className="flex min-w-0 items-center gap-3.5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
                     <ClipboardCheck
                       className="size-5"
-                      strokeWidth={2.2}
+                      strokeWidth={2}
                       aria-hidden="true"
                     />
                   </span>
                   <div className="min-w-0">
-                    <p className="font-display text-3xl leading-none font-extrabold text-foreground tabular-nums">
+                    <p className="font-display text-2xl leading-none font-bold text-foreground tabular-nums sm:text-3xl">
                       {pendingReports}
                     </p>
-                    <p className="mt-1.5 truncate text-sm font-extrabold text-muted-foreground sm:text-base">
+                    <p className="mt-1 truncate text-xs font-semibold text-muted-foreground sm:text-sm">
                       Open reports
                     </p>
                   </div>
                 </div>
                 <ArrowRight
-                  className="size-5 shrink-0 text-muted-foreground"
+                  className="size-4.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
                   aria-hidden="true"
                 />
               </button>
 
               <button
                 type="button"
-                className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-4 text-left shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+                className="group flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 text-left shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 onClick={() => {
                   setSeverityFilter("CRITICAL")
                   selectTab("AUDIT")
                 }}
               >
                 <div className="flex min-w-0 items-center gap-3.5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-destructive-subtle text-destructive-text">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-destructive-subtle text-destructive-text">
                     <Shield
                       className="size-5"
-                      strokeWidth={2.2}
+                      strokeWidth={2}
                       aria-hidden="true"
                     />
                   </span>
                   <div className="min-w-0">
-                    <p className="font-display text-3xl leading-none font-extrabold text-foreground tabular-nums">
+                    <p className="font-display text-2xl leading-none font-bold text-foreground tabular-nums sm:text-3xl">
                       {criticalEvents}
                     </p>
-                    <p className="mt-1.5 truncate text-sm font-extrabold text-muted-foreground sm:text-base">
+                    <p className="mt-1 truncate text-xs font-semibold text-muted-foreground sm:text-sm">
                       Critical events
                     </p>
                   </div>
                 </div>
                 <ArrowRight
-                  className="size-5 shrink-0 text-muted-foreground"
+                  className="size-4.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
                   aria-hidden="true"
                 />
               </button>
@@ -2002,21 +2002,21 @@ export function AdminStudioClient({
           </section>
 
           {/* Content Health + Recent Users */}
-          <div className="grid items-start gap-5 border-t border-border/75 pt-5 xl:grid-cols-2">
-            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs">
-              <div className="flex items-center gap-2.5">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+          <div className="grid items-start gap-5 xl:grid-cols-2">
+            <section className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6">
+              <div className="flex items-center gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
                   <BookOpen
                     className="size-4.5"
-                    strokeWidth={2.2}
+                    strokeWidth={2}
                     aria-hidden="true"
                   />
                 </span>
-                <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                <h2 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
                   Content Health
                 </h2>
               </div>
-              <div className="flex flex-col divide-y divide-border/75 border-t border-border/75">
+              <div className="flex flex-col divide-y divide-border/60 border-t border-border/70">
                 {[
                   {
                     title: "Categories",
@@ -2047,12 +2047,12 @@ export function AdminStudioClient({
                     key={item.title}
                     type="button"
                     onClick={() => selectTab(item.tab)}
-                    className="flex w-full items-center justify-between gap-3 py-3.5 text-left transition-colors duration-150 ease-out hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="group flex w-full items-center justify-between gap-3 py-3.5 text-left transition-colors duration-150 ease-out hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <span
                         className={cn(
-                          "flex size-9 shrink-0 items-center justify-center rounded-md",
+                          "flex size-9 shrink-0 items-center justify-center rounded-xl",
                           item.ready
                             ? "bg-success-subtle text-success"
                             : "bg-muted text-muted-foreground"
@@ -2060,21 +2060,21 @@ export function AdminStudioClient({
                       >
                         <CheckCircle2
                           className="size-4.5"
-                          strokeWidth={2.2}
+                          strokeWidth={2}
                           aria-hidden="true"
                         />
                       </span>
                       <span className="flex min-w-0 flex-col">
-                        <span className="text-base font-extrabold text-foreground">
+                        <span className="text-sm font-semibold text-foreground transition-colors group-hover:text-accent-text sm:text-base">
                           {item.title}
                         </span>
-                        <span className="text-sm font-semibold text-muted-foreground tabular-nums">
+                        <span className="text-xs font-medium text-muted-foreground tabular-nums sm:text-sm">
                           {item.hint}
                         </span>
                       </span>
                     </div>
                     <ArrowRight
-                      className="size-4.5 shrink-0 text-muted-foreground"
+                      className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
                       aria-hidden="true"
                     />
                   </button>
@@ -2082,24 +2082,24 @@ export function AdminStudioClient({
               </div>
             </section>
 
-            <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs">
+            <section className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
                     <Users
                       className="size-4.5"
-                      strokeWidth={2.2}
+                      strokeWidth={2}
                       aria-hidden="true"
                     />
                   </span>
-                  <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                  <h2 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
                     Recent Users
                   </h2>
                 </div>
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+                  className="h-9 rounded-full px-4 text-xs font-semibold sm:text-sm"
                   onClick={() => selectTab("USERS")}
                 >
                   Directory
@@ -2113,29 +2113,29 @@ export function AdminStudioClient({
                   description="Learners appear after registration."
                 />
               ) : (
-                <div className="flex flex-col divide-y divide-border/75 border-t border-border/75">
+                <div className="flex flex-col divide-y divide-border/60 border-t border-border/70">
                   {recentUsers.map((user) => (
                     <div
                       key={user.id}
                       className="flex items-center gap-3 py-3.5"
                     >
                       <span
-                        className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-sm font-extrabold text-accent-text"
+                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/12 text-sm font-bold text-primary dark:bg-primary/20"
                         aria-hidden="true"
                       >
                         {(user.name || user.email).charAt(0).toUpperCase()}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-base font-extrabold text-foreground">
+                        <p className="truncate text-sm font-semibold text-foreground sm:text-base">
                           {user.name || "New learner"}
                         </p>
-                        <p className="truncate text-sm font-semibold text-muted-foreground">
+                        <p className="truncate text-xs font-medium text-muted-foreground sm:text-sm">
                           {user.email}
                         </p>
                       </div>
                       <Badge
                         variant="outline"
-                        className="rounded-sm border-border bg-muted/40 px-2.5 py-0.5 text-xs font-extrabold text-foreground sm:text-sm"
+                        className="rounded-full border-border/80 bg-muted/40 px-2.5 py-0.5 text-xs font-semibold text-foreground"
                       >
                         {user.role.toLowerCase().replaceAll("_", " ")}
                       </Badge>

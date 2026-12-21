@@ -1,26 +1,34 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import {
+  BarChart3,
+  Check,
   CheckCircle2,
+  Eye,
+  EyeOff,
+  GraduationCap,
   KeyRound,
   Laptop,
   LogOut,
   Mail,
   Phone,
   RefreshCw,
+  Shield,
   ShieldCheck,
   Smartphone,
   Trash2,
   User,
 } from "lucide-react"
 import api, { ApiError } from "@/lib/api"
+import { isStaffRole } from "@/auth.config"
 import { queryKeys } from "@/lib/query-client"
 import { formatPhoneDisplay, normalizePhoneNumber } from "@/lib/phone"
-import { getInitials } from "@/lib/utils"
+import { cn, getInitials } from "@/lib/utils"
 import { useAuth } from "@/components/auth-provider"
 import type { ActiveSessionInfo, SafeUser } from "@/types/auth"
 import { PhoneInput } from "@/components/auth/phone-input"
@@ -98,6 +106,9 @@ export function AccountSettingsClient({
   const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
+  const [showCurrentPw, setShowCurrentPw] = useState(false)
+  const [showNewPw, setShowNewPw] = useState(false)
+  const [showConfirmPw, setShowConfirmPw] = useState(false)
   const [savingPassword, setSavingPassword] = useState(false)
   const [passwordError, setPasswordError] = useState("")
 
@@ -137,6 +148,16 @@ export function AccountSettingsClient({
     )
   }, [sessions, sessionSearch])
 
+  const passwordChecks = useMemo(
+    () => [
+      { label: "8+ characters", ok: newPassword.length >= 8 },
+      { label: "Uppercase letter", ok: /[A-Z]/.test(newPassword) },
+      { label: "Lowercase letter", ok: /[a-z]/.test(newPassword) },
+      { label: "Number", ok: /\d/.test(newPassword) },
+    ],
+    [newPassword]
+  )
+
   const activeChips: ActiveFilterChip[] = []
   if (activeTab === "security" && sessionSearch.trim()) {
     activeChips.push({
@@ -148,6 +169,7 @@ export function AccountSettingsClient({
 
   const initials = getInitials(name, currentUser.email)
   const hasPassword = currentUser.hasPassword !== false
+  const isStaff = isStaffRole(currentUser.role)
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -310,7 +332,102 @@ export function AccountSettingsClient({
     <div className="flex w-full min-w-0 flex-col gap-5">
       <h1 className="sr-only">Account Settings</h1>
 
-      {/* Unified FilterToolbar for Section Switching & Device Search */}
+      {/* Modern Identity Banner */}
+      <section
+        aria-label="Account identity"
+        className="relative isolate flex flex-col justify-between gap-5 overflow-hidden rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6 lg:flex-row lg:items-center"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -right-16 -z-10 h-60 w-80 rounded-full bg-radial from-accent/70 via-accent/20 to-transparent blur-2xl dark:from-primary/15"
+        />
+
+        <div className="flex min-w-0 items-center gap-4">
+          <Avatar className="size-15 shrink-0 rounded-2xl ring-2 ring-primary/15 sm:size-16">
+            <AvatarFallback className="rounded-2xl bg-primary text-lg font-bold text-primary-foreground sm:text-xl">
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate font-display text-xl leading-snug font-bold tracking-tight text-foreground sm:text-2xl">
+                {currentUser.name || "Your Account"}
+              </h2>
+              <Badge
+                variant="accent"
+                className="gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+              >
+                {isStaff ? (
+                  <Shield className="size-3" aria-hidden="true" />
+                ) : (
+                  <User className="size-3" aria-hidden="true" />
+                )}
+                {isStaff ? "Administrator" : currentUser.role}
+              </Badge>
+            </div>
+            <p className="truncate text-sm font-medium text-muted-foreground">
+              {currentUser.phone
+                ? formatPhoneDisplay(currentUser.phone)
+                : currentUser.email}
+            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              {currentUser.phoneVerified && (
+                <Badge
+                  variant="success"
+                  className="gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold"
+                >
+                  <Phone className="size-3" aria-hidden="true" />
+                  Mobile Verified
+                </Badge>
+              )}
+              {currentUser.emailVerified && !currentUser.isSyntheticEmail && (
+                <Badge
+                  variant="success"
+                  className="gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold"
+                >
+                  <CheckCircle2 className="size-3" aria-hidden="true" />
+                  Email Verified
+                </Badge>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="h-9.5 rounded-full border-border/80 bg-background/80 px-4 text-xs font-semibold shadow-2xs hover:border-primary/40 hover:bg-muted/50 sm:text-sm"
+          >
+            <Link href="/dashboard">
+              <GraduationCap
+                data-icon="inline-start"
+                className="text-primary"
+                aria-hidden="true"
+              />
+              My learning
+            </Link>
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="h-9.5 rounded-full border-border/80 bg-background/80 px-4 text-xs font-semibold shadow-2xs hover:border-primary/40 hover:bg-muted/50 sm:text-sm"
+          >
+            <Link href="/analytics">
+              <BarChart3
+                data-icon="inline-start"
+                className="text-success"
+                aria-hidden="true"
+              />
+              My progress
+            </Link>
+          </Button>
+        </div>
+      </section>
+
+      {/* Unified Segmented Navigation Toolbar */}
       <FilterToolbar
         aria-label="Account settings navigation"
         chips={activeChips}
@@ -347,86 +464,33 @@ export function AccountSettingsClient({
         )}
       </FilterToolbar>
 
-      {/* Clean Full-Width Identity Summary Card */}
-      <section
-        aria-label="Account identity"
-        className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
-      >
-        <div className="flex min-w-0 items-center gap-4">
-          <Avatar className="size-14 shrink-0 rounded-md after:rounded-md">
-            <AvatarFallback className="rounded-md bg-accent text-lg font-extrabold text-accent-text">
-              {initials}
-            </AvatarFallback>
-          </Avatar>
-          <div className="flex min-w-0 flex-col gap-1">
-            <h2 className="truncate font-display text-2xl leading-snug font-extrabold tracking-tight text-foreground sm:text-3xl">
-              {currentUser.name || "Your Account"}
-            </h2>
-            <p className="truncate text-sm font-semibold text-muted-foreground sm:text-base">
-              {currentUser.phone
-                ? formatPhoneDisplay(currentUser.phone)
-                : currentUser.email}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge
-            variant="accent"
-            className="rounded-sm px-2.5 py-1 text-xs font-extrabold sm:text-sm"
-          >
-            {currentUser.role}
-          </Badge>
-          {currentUser.phoneVerified && (
-            <Badge
-              variant="success"
-              className="gap-1.5 rounded-sm px-2.5 py-1 text-xs font-extrabold sm:text-sm"
-            >
-              <Phone className="size-3.5" aria-hidden="true" />
-              Mobile Verified
-            </Badge>
-          )}
-          {currentUser.emailVerified && !currentUser.isSyntheticEmail && (
-            <Badge
-              variant="success"
-              className="gap-1.5 rounded-sm px-2.5 py-1 text-xs font-extrabold sm:text-sm"
-            >
-              <CheckCircle2 className="size-3.5" aria-hidden="true" />
-              Email Verified
-            </Badge>
-          )}
-        </div>
-      </section>
-
       {activeTab === "profile" ? (
         <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
           {/* Personal Information Card */}
           <section
             aria-label="Personal information"
-            className="rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+            className="rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
           >
             <form onSubmit={handleSaveProfile} className="flex flex-col gap-5">
-              <div className="flex items-start gap-3">
-                <User
-                  className="mt-0.5 size-6 shrink-0 text-accent-text"
-                  strokeWidth={2.2}
-                  aria-hidden="true"
-                />
+              <div className="flex items-start gap-3.5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                  <User className="size-5" strokeWidth={2} aria-hidden="true" />
+                </span>
                 <div className="min-w-0">
-                  <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                  <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
                     Personal Information
                   </h2>
-                  <p className="mt-1 text-sm font-semibold text-muted-foreground sm:text-base">
+                  <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
                     Keep your display name and contact details up to date.
                   </p>
                 </div>
               </div>
 
-              <div className="border-t border-border/75 pt-4">
+              <div className="border-t border-border/70 pt-5">
                 <FieldGroup className="gap-4">
                   {profileError && (
-                    <Alert variant="destructive" className="rounded-lg">
-                      <AlertDescription className="text-sm font-bold sm:text-base">
+                    <Alert variant="destructive" className="rounded-xl">
+                      <AlertDescription className="text-sm font-medium">
                         {profileError}
                       </AlertDescription>
                     </Alert>
@@ -434,7 +498,7 @@ export function AccountSettingsClient({
                   <Field>
                     <FieldLabel
                       htmlFor="profile-name"
-                      className="text-sm font-extrabold"
+                      className="text-sm font-semibold"
                     >
                       Full Name
                     </FieldLabel>
@@ -444,14 +508,14 @@ export function AccountSettingsClient({
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Your display name"
-                      className="h-11 rounded-md text-sm font-semibold sm:text-base"
+                      className="h-10.5 rounded-xl text-sm font-medium"
                       required
                     />
                   </Field>
                   <Field>
                     <FieldLabel
                       htmlFor="profile-email"
-                      className="text-sm font-extrabold"
+                      className="text-sm font-semibold"
                     >
                       Email Address
                     </FieldLabel>
@@ -463,31 +527,36 @@ export function AccountSettingsClient({
                           value={emailInput}
                           onChange={(e) => setEmailInput(e.target.value)}
                           placeholder="Add an email for account recovery"
-                          className="h-11 rounded-md text-sm font-semibold sm:text-base"
+                          className="h-10.5 rounded-xl text-sm font-medium"
                         />
-                        <p className="text-sm font-semibold text-muted-foreground">
+                        <p className="text-xs leading-relaxed text-muted-foreground">
                           Your account was created with Mobile OTP. Add an email
                           address anytime for backup access.
                         </p>
                       </div>
                     ) : (
-                      <Input
-                        id="profile-email"
-                        value={currentUser.email}
-                        className="h-11 rounded-md text-sm font-semibold sm:text-base"
-                        disabled
-                        readOnly
-                      />
+                      <div className="flex flex-col gap-1.5">
+                        <Input
+                          id="profile-email"
+                          value={currentUser.email}
+                          className="h-10.5 rounded-xl bg-muted/40 text-sm font-medium text-muted-foreground"
+                          disabled
+                          readOnly
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Primary sign-in email cannot be changed directly.
+                        </p>
+                      </div>
                     )}
                   </Field>
                 </FieldGroup>
               </div>
 
-              <div className="flex justify-end border-t border-border/75 pt-4">
+              <div className="flex justify-end border-t border-border/70 pt-4">
                 <Button
                   type="submit"
                   size="sm"
-                  className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
+                  className="h-10.5 rounded-full px-6 text-sm font-semibold shadow-2xs"
                   disabled={savingProfile || !name.trim()}
                 >
                   {savingProfile && <Spinner data-icon="inline-start" />}
@@ -500,45 +569,43 @@ export function AccountSettingsClient({
           {/* Mobile Number Verification Card */}
           <section
             aria-label="Mobile number verification"
-            className="flex flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+            className="flex flex-col gap-5 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
           >
-            <div className="flex items-start gap-3">
-              <Phone
-                className="mt-0.5 size-6 shrink-0 text-success"
-                strokeWidth={2.2}
-                aria-hidden="true"
-              />
+            <div className="flex items-start gap-3.5">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-success-subtle text-success">
+                <Phone className="size-5" strokeWidth={2} aria-hidden="true" />
+              </span>
               <div className="min-w-0">
-                <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
                   Mobile Number
                 </h2>
-                <p className="mt-1 text-sm font-semibold text-muted-foreground sm:text-base">
-                  Use a verified mobile number for instant 1-tap OTP sign-in on
-                  web and mobile.
+                <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
+                  Use a verified mobile number for fast 1-tap OTP sign-in on web
+                  and mobile.
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-col gap-4 border-t border-border/75 pt-4">
+            <div className="flex flex-col gap-4 border-t border-border/70 pt-5">
               {phoneError && (
-                <Alert variant="destructive" className="rounded-lg">
-                  <AlertDescription className="text-sm font-bold sm:text-base">
+                <Alert variant="destructive" className="rounded-xl">
+                  <AlertDescription className="text-sm font-medium">
                     {phoneError}
                   </AlertDescription>
                 </Alert>
               )}
 
               {!editingPhone ? (
-                <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border/70 bg-muted/30 p-4">
                   <div className="flex flex-col gap-1">
-                    <span className="font-display text-lg font-extrabold text-foreground sm:text-xl">
+                    <span className="font-display text-base font-bold text-foreground tabular-nums sm:text-lg">
                       {currentUser.phone
                         ? formatPhoneDisplay(currentUser.phone)
                         : "No mobile number linked"}
                     </span>
-                    <span className="text-sm font-semibold text-muted-foreground sm:text-base">
+                    <span className="text-xs font-medium text-muted-foreground sm:text-sm">
                       {currentUser.phoneVerified
-                        ? "Verified for OTP sign-in"
+                        ? "Verified for instant OTP sign-in"
                         : "Link and verify your number to sign in faster"}
                     </span>
                   </div>
@@ -546,7 +613,7 @@ export function AccountSettingsClient({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
+                    className="h-10 rounded-full border-border/80 bg-surface-elevated px-5 text-sm font-semibold shadow-2xs hover:border-primary/40"
                     onClick={() => {
                       setEditingPhone(true)
                       setPhoneOtpStep("input")
@@ -565,7 +632,7 @@ export function AccountSettingsClient({
                     <Field>
                       <FieldLabel
                         htmlFor="link-phone-input"
-                        className="text-sm font-extrabold"
+                        className="text-sm font-semibold"
                       >
                         Mobile Number
                       </FieldLabel>
@@ -582,12 +649,12 @@ export function AccountSettingsClient({
                       />
                     </Field>
                   </FieldGroup>
-                  <div className="flex flex-wrap justify-end gap-2.5 border-t border-border/75 pt-4">
+                  <div className="flex flex-wrap justify-end gap-2.5 border-t border-border/70 pt-4">
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-11 rounded-md px-4 text-sm font-bold sm:text-base"
+                      className="h-10 rounded-full px-4 text-sm font-medium"
                       onClick={() => {
                         setEditingPhone(false)
                         setPhoneError("")
@@ -598,7 +665,7 @@ export function AccountSettingsClient({
                     <Button
                       type="submit"
                       size="sm"
-                      className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
+                      className="h-10 rounded-full px-5 text-sm font-semibold"
                       disabled={phoneBusy || !rawPhone.trim()}
                     >
                       {phoneBusy && <Spinner data-icon="inline-start" />}
@@ -612,10 +679,10 @@ export function AccountSettingsClient({
                   className="flex flex-col gap-4"
                 >
                   {phoneDevOtp && (
-                    <Alert className="flex items-center justify-between rounded-lg border-primary/25 bg-accent/50 py-2.5 text-sm sm:text-base">
-                      <span className="font-bold">
+                    <Alert className="flex items-center justify-between rounded-xl border-primary/25 bg-accent/45 py-2.5 text-sm">
+                      <span className="font-medium">
                         Dev OTP:{" "}
-                        <strong className="font-mono font-extrabold">
+                        <strong className="font-mono font-bold">
                           {phoneDevOtp}
                         </strong>
                       </span>
@@ -623,7 +690,7 @@ export function AccountSettingsClient({
                         type="button"
                         variant="link"
                         size="sm"
-                        className="h-auto p-0 text-sm font-extrabold"
+                        className="h-auto p-0 text-sm font-semibold"
                         onClick={() => setPhoneOtp(phoneDevOtp)}
                       >
                         Fill OTP
@@ -635,7 +702,7 @@ export function AccountSettingsClient({
                       <div className="flex items-center justify-between gap-2">
                         <FieldLabel
                           htmlFor="link-phone-otp"
-                          className="text-sm font-extrabold"
+                          className="text-sm font-semibold"
                         >
                           6-Digit Verification Code
                         </FieldLabel>
@@ -645,7 +712,7 @@ export function AccountSettingsClient({
                           size="sm"
                           disabled={phoneBusy || phoneCooldown > 0}
                           onClick={(e) => void handleRequestPhoneOtp(e)}
-                          className="h-auto p-0 text-sm font-extrabold"
+                          className="h-auto p-0 text-xs font-semibold sm:text-sm"
                         >
                           <RefreshCw
                             data-icon="inline-start"
@@ -673,12 +740,12 @@ export function AccountSettingsClient({
                       </div>
                     </Field>
                   </FieldGroup>
-                  <div className="flex flex-wrap justify-end gap-2.5 border-t border-border/75 pt-4">
+                  <div className="flex flex-wrap justify-end gap-2.5 border-t border-border/70 pt-4">
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-11 rounded-md px-4 text-sm font-bold sm:text-base"
+                      className="h-10 rounded-full px-4 text-sm font-medium"
                       onClick={() => setPhoneOtpStep("input")}
                     >
                       Back
@@ -686,7 +753,7 @@ export function AccountSettingsClient({
                     <Button
                       type="submit"
                       size="sm"
-                      className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
+                      className="h-10 rounded-full px-5 text-sm font-semibold"
                       disabled={phoneBusy || phoneOtp.length !== 6}
                     >
                       {phoneBusy && <Spinner data-icon="inline-start" />}
@@ -704,23 +771,25 @@ export function AccountSettingsClient({
           <div className="flex min-w-0 flex-col gap-5">
             <section
               aria-label="Password management"
-              className="rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+              className="rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
             >
               <form
                 onSubmit={handleChangePassword}
                 className="flex flex-col gap-5"
               >
-                <div className="flex items-start gap-3">
-                  <KeyRound
-                    className="mt-0.5 size-6 shrink-0 text-accent-text"
-                    strokeWidth={2.2}
-                    aria-hidden="true"
-                  />
+                <div className="flex items-start gap-3.5">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                    <KeyRound
+                      className="size-5"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  </span>
                   <div className="min-w-0">
-                    <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                    <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
                       {hasPassword ? "Change Password" : "Set Account Password"}
                     </h2>
-                    <p className="mt-1 text-sm font-semibold text-muted-foreground sm:text-base">
+                    <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
                       {hasPassword
                         ? "Changing your password signs out all other active devices."
                         : "Your account currently uses Mobile OTP. Set a password if you also want email/password sign-in."}
@@ -728,11 +797,11 @@ export function AccountSettingsClient({
                   </div>
                 </div>
 
-                <div className="border-t border-border/75 pt-4">
+                <div className="border-t border-border/70 pt-5">
                   <FieldGroup className="gap-4">
                     {passwordError && (
-                      <Alert variant="destructive" className="rounded-lg">
-                        <AlertDescription className="text-sm font-bold sm:text-base">
+                      <Alert variant="destructive" className="rounded-xl">
+                        <AlertDescription className="text-sm font-medium">
                           {passwordError}
                         </AlertDescription>
                       </Alert>
@@ -741,71 +810,147 @@ export function AccountSettingsClient({
                       <Field>
                         <FieldLabel
                           htmlFor="current-password"
-                          className="text-sm font-extrabold"
+                          className="text-sm font-semibold"
                         >
                           Current Password
                         </FieldLabel>
-                        <Input
-                          id="current-password"
-                          type="password"
-                          autoComplete="current-password"
-                          value={currentPassword}
-                          onChange={(e) => setCurrentPassword(e.target.value)}
-                          className="h-11 rounded-md text-sm font-semibold sm:text-base"
-                          required
-                        />
+                        <div className="relative">
+                          <Input
+                            id="current-password"
+                            type={showCurrentPw ? "text" : "password"}
+                            autoComplete="current-password"
+                            value={currentPassword}
+                            onChange={(e) => setCurrentPassword(e.target.value)}
+                            className="h-10.5 rounded-xl pr-10 text-sm font-medium"
+                            required
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowCurrentPw((v) => !v)}
+                            aria-label={
+                              showCurrentPw
+                                ? "Hide current password"
+                                : "Show current password"
+                            }
+                            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+                          >
+                            {showCurrentPw ? (
+                              <EyeOff className="size-4" aria-hidden="true" />
+                            ) : (
+                              <Eye className="size-4" aria-hidden="true" />
+                            )}
+                          </button>
+                        </div>
                       </Field>
                     )}
                     <Field>
                       <FieldLabel
                         htmlFor="new-password"
-                        className="text-sm font-extrabold"
+                        className="text-sm font-semibold"
                       >
                         New Password
                       </FieldLabel>
-                      <Input
-                        id="new-password"
-                        type="password"
-                        autoComplete="new-password"
-                        aria-describedby="new-password-requirements"
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        className="h-11 rounded-md text-sm font-semibold sm:text-base"
-                        required
-                      />
-                      <p
+                      <div className="relative">
+                        <Input
+                          id="new-password"
+                          type={showNewPw ? "text" : "password"}
+                          autoComplete="new-password"
+                          aria-describedby="new-password-requirements"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          className="h-10.5 rounded-xl pr-10 text-sm font-medium"
+                          required
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPw((v) => !v)}
+                          aria-label={
+                            showNewPw
+                              ? "Hide new password"
+                              : "Show new password"
+                          }
+                          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                          {showNewPw ? (
+                            <EyeOff className="size-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="size-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                      <ul
                         id="new-password-requirements"
-                        className="text-sm font-semibold text-muted-foreground"
+                        className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1.5"
                       >
-                        At least 8 characters with uppercase, lowercase and a
-                        number.
-                      </p>
+                        {passwordChecks.map((rule) => (
+                          <li
+                            key={rule.label}
+                            className={cn(
+                              "inline-flex items-center gap-1.5 text-xs font-medium transition-colors",
+                              rule.ok
+                                ? "text-success"
+                                : "text-muted-foreground"
+                            )}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "flex size-4 items-center justify-center rounded-full",
+                                rule.ok
+                                  ? "bg-success-subtle text-success"
+                                  : "bg-muted text-muted-foreground/60"
+                              )}
+                            >
+                              <Check className="size-2.5" strokeWidth={3} />
+                            </span>
+                            <span>{rule.label}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </Field>
                     <Field>
                       <FieldLabel
                         htmlFor="confirm-new-password"
-                        className="text-sm font-extrabold"
+                        className="text-sm font-semibold"
                       >
                         Confirm New Password
                       </FieldLabel>
-                      <Input
-                        id="confirm-new-password"
-                        type="password"
-                        autoComplete="new-password"
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        className="h-11 rounded-md text-sm font-semibold sm:text-base"
-                        required
-                      />
+                      <div className="relative">
+                        <Input
+                          id="confirm-new-password"
+                          type={showConfirmPw ? "text" : "password"}
+                          autoComplete="new-password"
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          className="h-10.5 rounded-xl pr-10 text-sm font-medium"
+                          required
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmPw((v) => !v)}
+                          aria-label={
+                            showConfirmPw
+                              ? "Hide confirm password"
+                              : "Show confirm password"
+                          }
+                          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                          {showConfirmPw ? (
+                            <EyeOff className="size-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="size-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
                     </Field>
                   </FieldGroup>
                 </div>
 
-                <div className="flex justify-end border-t border-border/75 pt-4">
+                <div className="flex justify-end border-t border-border/70 pt-4">
                   <Button
                     type="submit"
                     size="sm"
-                    className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
+                    className="h-10.5 rounded-full px-6 text-sm font-semibold shadow-2xs"
                     disabled={
                       savingPassword ||
                       (hasPassword && !currentPassword) ||
@@ -823,21 +968,27 @@ export function AccountSettingsClient({
             {!currentUser.isSyntheticEmail && (
               <section
                 aria-label="Primary email"
-                className="flex items-center gap-3.5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+                className="flex items-center gap-3.5 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
               >
-                <Mail
-                  className="size-6 shrink-0 text-accent-text"
-                  strokeWidth={2.2}
-                  aria-hidden="true"
-                />
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <h2 className="font-display text-lg font-extrabold text-foreground sm:text-xl">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                  <Mail className="size-5" strokeWidth={2} aria-hidden="true" />
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <h2 className="font-display text-base font-bold text-foreground sm:text-lg">
                     Primary Email
                   </h2>
-                  <p className="truncate text-sm font-semibold text-muted-foreground sm:text-base">
+                  <p className="truncate text-sm font-medium text-muted-foreground">
                     {currentUser.email}
                   </p>
                 </div>
+                {currentUser.emailVerified && (
+                  <Badge
+                    variant="success"
+                    className="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                  >
+                    Verified
+                  </Badge>
+                )}
               </section>
             )}
           </div>
@@ -845,41 +996,46 @@ export function AccountSettingsClient({
           {/* Right Column: Active Sessions & Devices */}
           <section
             aria-label="Active sessions and devices"
-            className="flex min-w-0 flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+            className="flex min-w-0 flex-col gap-5 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
           >
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <Laptop
-                  className="mt-0.5 size-6 shrink-0 text-warning"
-                  strokeWidth={2.2}
-                  aria-hidden="true"
-                />
+              <div className="flex items-start gap-3.5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-subtle text-warning">
+                  <Laptop
+                    className="size-5"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                </span>
                 <div className="min-w-0">
-                  <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                  <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
                     Active Sessions &amp; Devices
                   </h2>
-                  <p className="mt-1 text-sm font-semibold text-muted-foreground sm:text-base">
+                  <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
                     Manage browsers and mobile apps currently signed in to your
                     account.
                   </p>
                 </div>
               </div>
               {sessions.length > 0 && (
-                <span className="shrink-0 text-sm font-extrabold text-muted-foreground tabular-nums">
+                <Badge
+                  variant="outline"
+                  className="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums"
+                >
                   {sessions.length} active
-                </span>
+                </Badge>
               )}
             </div>
 
-            <div className="border-t border-border/75 pt-2">
+            <div className="border-t border-border/70 pt-2">
               {sessionsQuery.isLoading ? (
                 <div className="flex flex-col gap-3 pt-2">
-                  <Skeleton className="h-16 w-full rounded-md" />
-                  <Skeleton className="h-16 w-full rounded-md" />
+                  <Skeleton className="h-16 w-full rounded-xl" />
+                  <Skeleton className="h-16 w-full rounded-xl" />
                 </div>
               ) : sessionsQuery.isError ? (
-                <Alert variant="destructive" className="mt-2 rounded-lg">
-                  <AlertDescription className="text-sm font-bold sm:text-base">
+                <Alert variant="destructive" className="mt-2 rounded-xl">
+                  <AlertDescription className="text-sm font-medium">
                     Unable to load active sessions right now.
                   </AlertDescription>
                 </Alert>
@@ -899,14 +1055,21 @@ export function AccountSettingsClient({
                   className="border-0 bg-transparent px-2 py-8"
                 />
               ) : (
-                <div className="flex flex-col divide-y divide-border/75">
+                <div className="flex flex-col divide-y divide-border/60">
                   {filteredSessions.map((sess) => (
                     <div
                       key={sess.id}
                       className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-3 last:pb-0"
                     >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        <span
+                          className={cn(
+                            "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                            sess.isCurrent
+                              ? "bg-success-subtle text-success"
+                              : "bg-accent text-accent-text"
+                          )}
+                        >
                           {sess.clientType === "MOBILE" ? (
                             <Smartphone className="size-5" aria-hidden="true" />
                           ) : (
@@ -915,19 +1078,25 @@ export function AccountSettingsClient({
                         </span>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="truncate text-base font-extrabold text-foreground">
+                            <p className="truncate text-sm font-semibold text-foreground sm:text-base">
                               {sess.deviceName}
                             </p>
                             <Badge
                               variant={sess.isCurrent ? "success" : "outline"}
-                              className="rounded-sm px-2 py-0.5 text-xs font-extrabold sm:text-sm"
+                              className="gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold"
                             >
+                              {sess.isCurrent && (
+                                <span
+                                  aria-hidden="true"
+                                  className="size-1.5 rounded-full bg-current"
+                                />
+                              )}
                               {sess.isCurrent
                                 ? "Current device"
                                 : sess.clientType}
                             </Badge>
                           </div>
-                          <p className="mt-0.5 text-sm font-semibold text-muted-foreground tabular-nums">
+                          <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums">
                             Signed in{" "}
                             {new Date(sess.createdAt).toLocaleDateString()}
                             {sess.lastUsedAt
@@ -942,7 +1111,7 @@ export function AccountSettingsClient({
                           type="button"
                           variant="ghost"
                           size="sm"
-                          className="h-9 rounded-md px-3 text-sm font-extrabold text-destructive-text hover:bg-destructive-subtle hover:text-destructive-text"
+                          className="h-9 rounded-full px-3.5 text-xs font-semibold text-destructive-text hover:bg-destructive-subtle/80 hover:text-destructive-text"
                           disabled={revokingSessionId === sess.id}
                           onClick={() => void handleRevokeSession(sess.id)}
                         >
@@ -963,8 +1132,8 @@ export function AccountSettingsClient({
               )}
             </div>
 
-            <div className="flex flex-col items-stretch justify-between gap-3 border-t border-border/75 pt-4 sm:flex-row sm:items-center">
-              <p className="text-sm font-semibold text-muted-foreground">
+            <div className="flex flex-col items-stretch justify-between gap-3 border-t border-border/70 pt-4 sm:flex-row sm:items-center">
+              <p className="text-xs leading-relaxed font-medium text-muted-foreground sm:text-sm">
                 Sign out every web browser and mobile app immediately.
               </p>
               <AlertDialog>
@@ -973,7 +1142,7 @@ export function AccountSettingsClient({
                     type="button"
                     variant="destructive"
                     size="sm"
-                    className="h-11 w-full shrink-0 rounded-md px-5 text-sm font-extrabold sm:w-auto sm:text-base"
+                    className="h-10 w-full shrink-0 rounded-full px-5 text-sm font-semibold sm:w-auto"
                     disabled={revokingAll}
                   >
                     {revokingAll ? (
@@ -984,23 +1153,23 @@ export function AccountSettingsClient({
                     Revoke All Sessions
                   </Button>
                 </AlertDialogTrigger>
-                <AlertDialogContent className="rounded-lg p-6">
+                <AlertDialogContent className="rounded-2xl p-6">
                   <AlertDialogHeader>
-                    <AlertDialogTitle className="font-display text-xl font-extrabold">
+                    <AlertDialogTitle className="font-display text-xl font-bold">
                       Sign out all devices?
                     </AlertDialogTitle>
-                    <AlertDialogDescription className="text-sm font-semibold sm:text-base">
+                    <AlertDialogDescription className="text-sm leading-relaxed">
                       This immediately revokes every active session across web
                       browsers and mobile devices, including this device.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel className="h-10 rounded-md font-bold">
+                    <AlertDialogCancel className="h-10 rounded-full font-semibold">
                       Cancel
                     </AlertDialogCancel>
                     <AlertDialogAction
                       onClick={() => void handleLogoutAll()}
-                      className="h-10 rounded-md bg-destructive font-extrabold text-destructive-foreground hover:bg-destructive/90"
+                      className="h-10 rounded-full bg-destructive font-semibold text-destructive-foreground hover:bg-destructive/90"
                     >
                       Sign Out Everywhere
                     </AlertDialogAction>

@@ -936,7 +936,7 @@ export function DashboardHubClient() {
       <section
         aria-label="Today's priority"
         className={cn(
-          "flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated px-4 py-4 shadow-2xs sm:px-5 xl:flex-row xl:items-center xl:gap-5",
+          "flex flex-col gap-3 rounded-2xl border border-border/80 bg-surface-elevated px-5 py-4 shadow-xs xl:flex-row xl:items-center xl:gap-5",
           hasDueReviews
             ? "border-l-4 border-l-warning"
             : "border-l-4 border-l-success"
@@ -945,7 +945,7 @@ export function DashboardHubClient() {
         <div className="flex min-w-0 items-center gap-3 xl:shrink-0">
           <span
             className={cn(
-              "flex size-10 shrink-0 items-center justify-center rounded-md",
+              "flex size-10 shrink-0 items-center justify-center rounded-xl",
               hasDueReviews
                 ? "bg-warning-subtle text-warning"
                 : "bg-success-subtle text-success"
@@ -953,7 +953,7 @@ export function DashboardHubClient() {
           >
             <CalendarCheck
               className="size-5"
-              strokeWidth={2.2}
+              strokeWidth={2}
               aria-hidden="true"
             />
           </span>
@@ -968,12 +968,12 @@ export function DashboardHubClient() {
         />
 
         <div className="min-w-0 flex-1">
-          <p className="text-sm leading-snug font-bold text-foreground sm:text-base">
+          <p className="text-sm leading-snug font-semibold text-foreground sm:text-base">
             {reviewsQuery.isError ? (
               "Review status unavailable."
             ) : hasDueReviews ? (
               <>
-                <span className="text-lg font-extrabold text-warning tabular-nums sm:text-xl">
+                <span className="text-lg font-bold text-warning tabular-nums sm:text-xl">
                   {dueCount.toLocaleString()}
                 </span>{" "}
                 questions due for review.
@@ -993,7 +993,7 @@ export function DashboardHubClient() {
           <Button
             asChild
             size="sm"
-            className="h-10 w-full rounded-md px-3.5 text-sm font-bold sm:w-auto"
+            className="h-10 w-full rounded-full px-5 text-sm font-semibold shadow-2xs sm:w-auto"
           >
             <Link href="/practice">
               <Layers data-icon="inline-start" aria-hidden="true" />
@@ -1008,7 +1008,7 @@ export function DashboardHubClient() {
             asChild
             variant="outline"
             size="sm"
-            className="h-10 w-full rounded-md border-border px-3.5 text-sm font-bold text-foreground hover:border-primary/40 hover:bg-muted/50 sm:w-auto"
+            className="h-10 w-full rounded-full border-border/80 px-5 text-sm font-semibold text-foreground hover:border-primary/40 hover:bg-muted/50 sm:w-auto"
           >
             <Link href="/quick-practice">
               Quick Practice
@@ -1018,10 +1018,10 @@ export function DashboardHubClient() {
         </div>
       </section>
 
-      {/* Row 2: 4 Clean Bold KPI Tiles */}
+      {/* Row 2: 4 Clean KPI Tiles */}
       <section
         aria-label="Performance metrics"
-        className="grid grid-cols-2 gap-3 xl:grid-cols-4"
+        className="grid grid-cols-2 gap-3.5 xl:grid-cols-4"
       >
         {performanceMetrics.map(
           ({
@@ -1037,29 +1037,29 @@ export function DashboardHubClient() {
             <Link
               key={label}
               href={href}
-              className="group flex min-w-0 items-center gap-3.5 rounded-lg border border-border bg-surface-elevated p-4 shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+              className="group flex min-w-0 items-center gap-3.5 rounded-2xl border border-border/80 bg-surface-elevated p-4 shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/30 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
             >
               <span
                 className={cn(
-                  "flex size-11 shrink-0 items-center justify-center rounded-md",
+                  "flex size-11 shrink-0 items-center justify-center rounded-xl",
                   iconClass
                 )}
               >
                 <Icon
                   className="size-5.5"
-                  strokeWidth={2.2}
+                  strokeWidth={2}
                   aria-hidden="true"
                 />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="truncate text-sm font-semibold text-muted-foreground">
+                  <h2 className="truncate text-xs font-semibold text-muted-foreground sm:text-sm">
                     {label}
                   </h2>
                   {meta && (
                     <span
                       className={cn(
-                        "hidden shrink-0 rounded-sm px-2 py-0.5 text-xs leading-none font-extrabold tabular-nums sm:inline-flex",
+                        "hidden shrink-0 rounded-full px-2.5 py-0.5 text-[11px] leading-none font-semibold tabular-nums sm:inline-flex",
                         metaClass
                       )}
                     >
@@ -1069,17 +1069,17 @@ export function DashboardHubClient() {
                 </div>
                 <div className="mt-1.5 flex items-baseline justify-between gap-1.5">
                   <div className="flex items-baseline gap-1.5">
-                    <p className="font-display text-2xl leading-none font-extrabold tracking-tight text-foreground tabular-nums sm:text-3xl">
+                    <p className="font-display text-2xl leading-none font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
                       {value}
                     </p>
                     {unit && (
-                      <span className="text-sm font-bold text-muted-foreground">
+                      <span className="text-xs font-semibold text-muted-foreground sm:text-sm">
                         {unit}
                       </span>
                     )}
                   </div>
                   <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground opacity-60 transition-opacity duration-150 group-hover:text-foreground group-hover:opacity-100"
+                    className="size-4 shrink-0 text-muted-foreground opacity-60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground group-hover:opacity-100"
                     aria-hidden="true"
                   />
                 </div>
@@ -1095,7 +1095,7 @@ export function DashboardHubClient() {
         className="grid grid-cols-1 gap-4 lg:grid-cols-3"
       >
         {/* Card 1: Continue Learning */}
-        <Card className="flex flex-col justify-between gap-3.5 rounded-lg border border-border bg-surface-elevated py-4 shadow-2xs sm:py-5">
+        <Card className="flex flex-col justify-between gap-3.5 rounded-2xl border border-border/80 bg-surface-elevated py-4 shadow-xs sm:py-5">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 px-4 sm:px-5">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
@@ -1215,7 +1215,7 @@ export function DashboardHubClient() {
         </Card>
 
         {/* Card 2: Improve Accuracy (Interactive Weak-Topic Selector + 1-Click Practice) */}
-        <Card className="flex flex-col justify-between gap-3.5 rounded-lg border border-border bg-surface-elevated py-4 shadow-2xs sm:py-5">
+        <Card className="flex flex-col justify-between gap-3.5 rounded-2xl border border-border/80 bg-surface-elevated py-4 shadow-xs sm:py-5">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 px-4 sm:px-5">
             <div className="flex min-w-0 items-center gap-2.5">
               <span
@@ -1393,7 +1393,7 @@ export function DashboardHubClient() {
         </Card>
 
         {/* Card 3: Learning Cycle + One-Click Instant Sprint */}
-        <Card className="flex flex-col justify-between gap-3.5 rounded-lg border border-border bg-surface-elevated py-4 shadow-2xs sm:py-5">
+        <Card className="flex flex-col justify-between gap-3.5 rounded-2xl border border-border/80 bg-surface-elevated py-4 shadow-xs sm:py-5">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 px-4 sm:px-5">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-success-subtle text-success">
@@ -1543,7 +1543,7 @@ export function DashboardHubClient() {
         aria-label="Activity and rankings"
       >
         {/* Daily Output Chart */}
-        <Card className="flex flex-col justify-between gap-3.5 rounded-lg border border-border bg-surface-elevated py-4 shadow-2xs sm:py-5 lg:col-span-7">
+        <Card className="flex flex-col justify-between gap-3.5 rounded-2xl border border-border/80 bg-surface-elevated py-4 shadow-xs sm:py-5 lg:col-span-7">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2.5 px-4 sm:px-5">
             <div className="flex items-center gap-2.5">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
@@ -1719,7 +1719,7 @@ export function DashboardHubClient() {
                             <div className="flex w-full flex-1 items-end justify-center pt-6">
                               <div
                                 className={cn(
-                                  "relative w-full rounded-t-sm transition-colors duration-150 ease-out",
+                                  "relative w-full rounded-t-lg transition-colors duration-150 ease-out",
                                   dailyOutput.length <= 7
                                     ? "max-w-12"
                                     : "max-w-8",
@@ -1727,7 +1727,7 @@ export function DashboardHubClient() {
                                     ? "h-0.5 bg-border"
                                     : isSelected || isPeak
                                       ? "bg-primary"
-                                      : "bg-primary/35 hover:bg-primary/60"
+                                      : "bg-primary/35 hover:bg-primary/65"
                                 )}
                                 style={
                                   value > 0
@@ -1782,7 +1782,7 @@ export function DashboardHubClient() {
         </Card>
 
         {/* Leaderboard + Recent Activity Tabs Card */}
-        <Card className="flex flex-col justify-between gap-3.5 rounded-lg border border-border bg-surface-elevated py-4 shadow-2xs sm:py-5 lg:col-span-5">
+        <Card className="flex flex-col justify-between gap-3.5 rounded-2xl border border-border/80 bg-surface-elevated py-4 shadow-xs sm:py-5 lg:col-span-5">
           <Tabs defaultValue="ranks" className="flex flex-1 flex-col gap-3">
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2.5 px-4 sm:px-5">
               <div className="flex items-center gap-2.5">
