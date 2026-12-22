@@ -78,6 +78,7 @@ async function handlePatchMe(request: NextRequest) {
       )
     }
     patch.email = body.data.email
+    patch.emailVerified = false
     updatedFields.push("email")
   }
 

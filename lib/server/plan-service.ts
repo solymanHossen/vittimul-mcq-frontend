@@ -1499,6 +1499,19 @@ export const planService = {
               appCode: "COUPON_INACTIVE",
             })
           }
+          // Re-check per-user redemption cap inside the transaction to stop parallel bypasses
+          const txUserRedemptions = await tx.paymentOrder.count({
+            where: {
+              userId: input.user.id,
+              couponId: couponRow.id,
+              status: { notIn: ["REJECTED", "CANCELLED", "EXPIRED"] },
+            },
+          })
+          if (txUserRedemptions >= couponRow.maxPerUser) {
+            throw Object.assign(new Error("COUPON_USER_LIMIT"), {
+              appCode: "COUPON_USER_LIMIT",
+            })
+          }
           if (couponRow.maxRedemptions !== null) {
             const updatedCoupon = await tx.promoCoupon.updateMany({
               where: {
@@ -1517,6 +1530,25 @@ export const planService = {
               where: { id: couponRow.id },
               data: { redeemedCount: { increment: 1 } },
             })
+          }
+        } else if (quote.coupon) {
+          // Also guard maxPerUser on paid/manual MFS orders inside the transaction
+          const couponRow = await tx.promoCoupon.findUnique({
+            where: { id: quote.coupon.id },
+          })
+          if (couponRow) {
+            const txUserRedemptions = await tx.paymentOrder.count({
+              where: {
+                userId: input.user.id,
+                couponId: couponRow.id,
+                status: { notIn: ["REJECTED", "CANCELLED", "EXPIRED"] },
+              },
+            })
+            if (txUserRedemptions >= couponRow.maxPerUser) {
+              throw Object.assign(new Error("COUPON_USER_LIMIT"), {
+                appCode: "COUPON_USER_LIMIT",
+              })
+            }
           }
         }
 
@@ -1631,6 +1663,15 @@ export const planService = {
           status: 409,
           code: "COUPON_EXHAUSTED",
           message: "This promo code has reached its redemption limit.",
+        }
+      }
+      if (err.appCode === "COUPON_USER_LIMIT") {
+        return {
+          ok: false,
+          status: 409,
+          code: "COUPON_USER_LIMIT_REACHED",
+          message:
+            "You have already reached the usage limit for this promo code.",
         }
       }
       if (err.appCode === "COUPON_INACTIVE") {
@@ -2005,98 +2046,136 @@ export const planService = {
       }
     }
 
-    const nextStatus = await prisma.$transaction(async (tx) => {
-      let resultingStatus: PaymentOrderStatus = order.status
+    let txResult: {
+      resultingStatus: PaymentOrderStatus
+      transitionedToPaid: boolean
+      duplicate?: boolean
+    }
+    try {
+      txResult = await prisma.$transaction(async (tx) => {
+        let resultingStatus: PaymentOrderStatus = order.status
+        let transitionedToPaid = false
 
-      if (payload.eventType === "PAYMENT_SUCCEEDED") {
-        const updated = await tx.paymentOrder.updateMany({
-          where: {
-            id: order.id,
-            status: { in: ["PENDING", "UNDER_REVIEW"] },
-          },
-          data: {
-            status: "PAID",
-            gatewayName: payload.provider,
-            gatewayReference: payload.gatewayReference,
-            gatewayPayloadHash: payloadHash,
-            paidAt: now,
-            reviewedAt: now,
-          },
-        })
-        if (updated.count === 1) {
-          resultingStatus = "PAID"
-          if (order.couponId) {
-            await tx.promoCoupon.updateMany({
-              where: { id: order.couponId },
-              data: { redeemedCount: { increment: 1 } },
-            })
-          }
-          await tx.userSubscription.updateMany({
-            where: { userId: order.userId, status: "ACTIVE" },
-            data: { status: "CANCELLED", cancelledAt: now },
-          })
-          await tx.userSubscription.create({
+        if (payload.eventType === "PAYMENT_SUCCEEDED") {
+          const updated = await tx.paymentOrder.updateMany({
+            where: {
+              id: order.id,
+              status: { in: ["PENDING", "UNDER_REVIEW"] },
+            },
             data: {
-              userId: order.userId,
-              planId: order.planId,
-              status: "ACTIVE",
-              billingCycle: order.billingCycle,
-              startedAt: now,
-              currentPeriodStart: now,
-              currentPeriodEnd: computeSubscriptionEndDate(
-                now,
-                order.billingCycle,
-                order.plan.tier
-              ),
-              sourceOrderId: order.id,
-              notes: `Gateway ${payload.provider} (${payload.gatewayReference})`,
+              status: "PAID",
+              gatewayName: payload.provider,
+              gatewayReference: payload.gatewayReference,
+              gatewayPayloadHash: payloadHash,
+              paidAt: now,
+              reviewedAt: now,
             },
           })
+          if (updated.count === 1) {
+            resultingStatus = "PAID"
+            transitionedToPaid = true
+            if (order.couponId) {
+              const coupon = await tx.promoCoupon.findUnique({
+                where: { id: order.couponId },
+                select: { maxRedemptions: true },
+              })
+              if (coupon && coupon.maxRedemptions !== null) {
+                await tx.promoCoupon.updateMany({
+                  where: {
+                    id: order.couponId,
+                    redeemedCount: { lt: coupon.maxRedemptions },
+                  },
+                  data: { redeemedCount: { increment: 1 } },
+                })
+              } else if (coupon) {
+                await tx.promoCoupon.updateMany({
+                  where: { id: order.couponId },
+                  data: { redeemedCount: { increment: 1 } },
+                })
+              }
+            }
+            await tx.userSubscription.updateMany({
+              where: { userId: order.userId, status: "ACTIVE" },
+              data: { status: "CANCELLED", cancelledAt: now },
+            })
+            await tx.userSubscription.create({
+              data: {
+                userId: order.userId,
+                planId: order.planId,
+                status: "ACTIVE",
+                billingCycle: order.billingCycle,
+                startedAt: now,
+                currentPeriodStart: now,
+                currentPeriodEnd: computeSubscriptionEndDate(
+                  now,
+                  order.billingCycle,
+                  order.plan.tier
+                ),
+                sourceOrderId: order.id,
+                notes: `Gateway ${payload.provider} (${payload.gatewayReference})`,
+              },
+            })
+          }
+        } else if (payload.eventType === "PAYMENT_FAILED") {
+          const failed = await tx.paymentOrder.updateMany({
+            where: {
+              id: order.id,
+              status: { in: ["PENDING", "UNDER_REVIEW"] },
+            },
+            data: {
+              status: "REJECTED",
+              gatewayName: payload.provider,
+              gatewayReference: payload.gatewayReference,
+              rejectionReason: `Gateway ${payload.provider} reported payment failure.`,
+            },
+          })
+          if (failed.count === 1) {
+            resultingStatus = "REJECTED"
+          }
+        } else if (payload.eventType === "PAYMENT_REFUNDED") {
+          const refunded = await tx.paymentOrder.updateMany({
+            where: { id: order.id, status: "PAID" },
+            data: { status: "REFUNDED" },
+          })
+          if (refunded.count === 1) {
+            await tx.userSubscription.updateMany({
+              where: { sourceOrderId: order.id, status: "ACTIVE" },
+              data: { status: "CANCELLED", cancelledAt: now },
+            })
+            resultingStatus = "REFUNDED"
+          }
         }
-      } else if (payload.eventType === "PAYMENT_FAILED") {
-        await tx.paymentOrder.updateMany({
-          where: { id: order.id, status: { in: ["PENDING", "UNDER_REVIEW"] } },
+
+        await tx.paymentWebhookEvent.create({
           data: {
-            status: "REJECTED",
-            gatewayName: payload.provider,
-            gatewayReference: payload.gatewayReference,
-            rejectionReason: `Gateway ${payload.provider} reported payment failure.`,
+            provider: payload.provider,
+            eventId: payload.eventId,
+            orderId: order.id,
+            signatureValid: true,
+            processed: true,
+            payload: payload as unknown as Prisma.InputJsonValue,
           },
         })
-        resultingStatus = "REJECTED"
-      } else if (payload.eventType === "PAYMENT_REFUNDED") {
-        await tx.paymentOrder.updateMany({
-          where: { id: order.id, status: "PAID" },
-          data: { status: "REFUNDED" },
-        })
-        await tx.userSubscription.updateMany({
-          where: { sourceOrderId: order.id, status: "ACTIVE" },
-          data: { status: "CANCELLED", cancelledAt: now },
-        })
-        resultingStatus = "REFUNDED"
-      }
 
-      await tx.paymentWebhookEvent.create({
-        data: {
-          provider: payload.provider,
-          eventId: payload.eventId,
-          orderId: order.id,
-          signatureValid: true,
-          processed: true,
-          payload: payload as unknown as Prisma.InputJsonValue,
-        },
+        return { resultingStatus, transitionedToPaid }
       })
+    } catch (err) {
+      const code = (err as { code?: string })?.code
+      if (code === "P2002") {
+        return { ok: true, processed: false, duplicate: true }
+      }
+      throw err
+    }
 
-      return resultingStatus
-    })
-
-    if (nextStatus === "PAID") {
+    if (txResult.transitionedToPaid) {
       await notifyUserBilling(
         order.userId,
         `${order.plan.name} চালু হয়েছে`,
         `আপনার অনলাইন পেমেন্ট (${order.invoiceNumber}) সফলভাবে নিশ্চিত হয়েছে।`
       )
     }
+
+    const nextStatus = txResult.resultingStatus
 
     await recordAuditEvent({
       request: input.request,
@@ -2646,6 +2725,19 @@ export const planService = {
       }
     }
 
+    if (
+      existing.discountType === "PERCENT" &&
+      input.patch.discountValue !== undefined &&
+      input.patch.discountValue > 100
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        code: "INVALID_DISCOUNT_VALUE",
+        message: "Percentage discount cannot exceed 100%.",
+      }
+    }
+
     const updated = await prisma.promoCoupon.update({
       where: { id: input.couponId },
       data: {
@@ -2924,10 +3016,29 @@ export const planService = {
           }
 
           if (existing.couponId) {
-            await tx.promoCoupon.updateMany({
+            const coupon = await tx.promoCoupon.findUnique({
               where: { id: existing.couponId },
-              data: { redeemedCount: { increment: 1 } },
+              select: { maxRedemptions: true },
             })
+            if (coupon && coupon.maxRedemptions !== null) {
+              const inc = await tx.promoCoupon.updateMany({
+                where: {
+                  id: existing.couponId,
+                  redeemedCount: { lt: coupon.maxRedemptions },
+                },
+                data: { redeemedCount: { increment: 1 } },
+              })
+              if (inc.count !== 1) {
+                throw Object.assign(new Error("COUPON_EXHAUSTED"), {
+                  appCode: "COUPON_EXHAUSTED",
+                })
+              }
+            } else if (coupon) {
+              await tx.promoCoupon.updateMany({
+                where: { id: existing.couponId },
+                data: { redeemedCount: { increment: 1 } },
+              })
+            }
           }
 
           // If user already has an active subscription on the same paid plan with remaining time, extend smoothly!
@@ -3068,6 +3179,15 @@ export const planService = {
           status: 409,
           code: "ORDER_NOT_REFUNDABLE",
           message: "Only paid orders can be refunded.",
+        }
+      }
+      if (appCode === "COUPON_EXHAUSTED") {
+        return {
+          ok: false,
+          status: 409,
+          code: "COUPON_EXHAUSTED",
+          message:
+            "This order's promo coupon has reached its maximum redemption limit.",
         }
       }
       throw error

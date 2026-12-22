@@ -40,19 +40,19 @@ jobs:
           npm run lint
           npm test
 
-      - name: Apply Prisma migrations to production DB (when DATABASE_URL secret is configured)
-        if: ${{ secrets.DATABASE_URL != '' }}
-        env:
-          NODE_ENV: production
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: npm run db:deploy
-
       - name: Build Next.js standalone bundle
         env:
           SKIP_ENV_VALIDATION: "1"
           NEXT_TELEMETRY_DISABLED: "1"
           NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://vittimul.com' }}
         run: npm run build
+
+      - name: Apply Prisma migrations to production DB (when DATABASE_URL secret is configured)
+        if: ${{ secrets.DATABASE_URL != '' }}
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run db:deploy
 
       - name: Assemble deploy_bundle/
         run: |

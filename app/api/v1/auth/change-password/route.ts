@@ -76,9 +76,15 @@ async function handleChangePassword(request: NextRequest) {
   await db.users.incrementTokenVersion(auth.user.id)
   await db.refreshTokens.revokeAllForUser(auth.user.id)
 
-  // Issue fresh token pair for the current session
+  // Issue fresh token pair for the current session.
+  // Never downgrade cookie-authenticated web sessions to MOBILE JSON refresh-token delivery.
   const freshUser = (await db.users.findById(auth.user.id))!
-  const clientType = detectClientType(request)
+  const authHeader = request.headers.get("authorization")
+  const hasBearerHeader = Boolean(
+    authHeader && authHeader.toLowerCase().startsWith("bearer ")
+  )
+  const clientType =
+    hasBearerHeader && detectClientType(request) === "MOBILE" ? "MOBILE" : "WEB"
   const tokens = await issueTokenPair(freshUser, { request, clientType })
 
   await recordAuditEvent({
@@ -93,7 +99,7 @@ async function handleChangePassword(request: NextRequest) {
   const response = apiSuccess(
     {
       changed: true,
-      accessToken: tokens.accessToken,
+      ...(hasBearerHeader ? { accessToken: tokens.accessToken } : {}),
       ...(clientType === "MOBILE"
         ? { refreshToken: tokens.refreshToken }
         : {}),

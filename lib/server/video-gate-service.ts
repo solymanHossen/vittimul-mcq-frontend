@@ -265,14 +265,11 @@ export async function recordVideoWatchProgress(
       }
     }
 
-    if (reportedDuration > 0 && video.durationSec === 0) {
-      video.durationSec = reportedDuration
-    }
-    const effectiveDuration = Math.max(
-      reportedDuration,
-      video.durationSec,
-      safePosition
-    )
+    // Never allow student progress heartbeats to mutate global VideoLesson.durationSec
+    const effectiveDuration =
+      video.durationSec > 0
+        ? Math.max(video.durationSec, safePosition)
+        : Math.max(reportedDuration, safePosition)
 
     const userMap = getUserVideoProgressMap(userId)
     const existing = userMap[videoLessonId]
@@ -330,105 +327,108 @@ export async function recordVideoWatchProgress(
     }
   }
 
-  if (reportedDuration > 0 && video.durationSec === 0) {
-    await prisma.videoLesson
-      .update({
-        where: { id: video.id },
-        data: { durationSec: reportedDuration },
-      })
-      .catch(() => {})
-  }
+  // Never let student progress heartbeats overwrite global VideoLesson.durationSec
+  const result = await prisma.$transaction(async (tx) => {
+    const existing = await tx.userVideoProgress.findUnique({
+      where: { userId_videoLessonId: { userId, videoLessonId } },
+    })
 
-  const existing = await prisma.userVideoProgress.findUnique({
-    where: { userId_videoLessonId: { userId, videoLessonId } },
-  })
+    // Enforce server wall-clock elapsed time between heartbeats to block rapid-fire spoofing
+    const HEARTBEAT_JITTER_SEC = 5
+    let acceptedDelta = safeDelta
+    if (existing) {
+      const elapsedSec = Math.max(
+        0,
+        Math.floor((Date.now() - existing.updatedAt.getTime()) / 1000)
+      )
+      acceptedDelta = Math.min(safeDelta, elapsedSec + HEARTBEAT_JITTER_SEC)
+    }
 
-  const effectiveDuration = Math.max(
-    reportedDuration,
-    video.durationSec,
-    existing?.durationSec ?? 0,
-    safePosition
-  )
-  const prevWatched = existing?.watchedSec ?? 0
-  const prevPercent = existing?.watchPercent ?? 0
-  const nextWatchedRaw = prevWatched + safeDelta
-  const nextWatched =
-    effectiveDuration > 0
-      ? Math.min(effectiveDuration, nextWatchedRaw)
-      : nextWatchedRaw
+    const effectiveDuration =
+      video.durationSec > 0
+        ? Math.max(video.durationSec, existing?.durationSec ?? 0, safePosition)
+        : Math.max(reportedDuration, existing?.durationSec ?? 0, safePosition)
+    const prevWatched = existing?.watchedSec ?? 0
+    const prevPercent = existing?.watchPercent ?? 0
+    const nextWatchedRaw = prevWatched + acceptedDelta
+    const nextWatched =
+      effectiveDuration > 0
+        ? Math.min(effectiveDuration, nextWatchedRaw)
+        : nextWatchedRaw
 
-  let computedPercent =
-    effectiveDuration > 0
-      ? Math.min(100, Math.round((nextWatched / effectiveDuration) * 100))
-      : nextWatched >= 30
-        ? 100
-        : Math.min(95, Math.round((nextWatched / 30) * 100))
+    let computedPercent =
+      effectiveDuration > 0
+        ? Math.min(100, Math.round((nextWatched / effectiveDuration) * 100))
+        : nextWatched >= 30
+          ? 100
+          : Math.min(95, Math.round((nextWatched / 30) * 100))
 
-  if (
-    input.ended &&
-    effectiveDuration > 0 &&
-    nextWatched >= Math.floor(effectiveDuration * 0.75)
-  ) {
-    computedPercent = 100
-  }
+    if (
+      input.ended &&
+      effectiveDuration > 0 &&
+      nextWatched >= Math.floor(effectiveDuration * 0.75)
+    ) {
+      computedPercent = 100
+    }
 
-  const nextPercent = Math.max(prevPercent, computedPercent)
-  const nextCompletedAt =
-    existing?.completedAt ??
-    (nextPercent >= DEFAULT_MIN_WATCH_PERCENT ? new Date() : null)
+    const nextPercent = Math.max(prevPercent, computedPercent)
+    const nextCompletedAt =
+      existing?.completedAt ??
+      (nextPercent >= DEFAULT_MIN_WATCH_PERCENT ? new Date() : null)
 
-  const saved = await prisma.userVideoProgress.upsert({
-    where: { userId_videoLessonId: { userId, videoLessonId } },
-    create: {
-      userId,
-      videoLessonId,
-      watchedSec: nextWatched,
-      durationSec: effectiveDuration,
-      lastPositionSec: safePosition,
-      maxReachedSec: safePosition,
-      watchPercent: nextPercent,
-      completedAt: nextCompletedAt,
-    },
-    update: {
-      watchedSec: nextWatched,
-      durationSec: effectiveDuration,
-      lastPositionSec: safePosition,
-      maxReachedSec: Math.max(existing?.maxReachedSec ?? 0, safePosition),
-      watchPercent: nextPercent,
-      completedAt: nextCompletedAt,
-    },
-  })
+    const saved = await tx.userVideoProgress.upsert({
+      where: { userId_videoLessonId: { userId, videoLessonId } },
+      create: {
+        userId,
+        videoLessonId,
+        watchedSec: nextWatched,
+        durationSec: effectiveDuration,
+        lastPositionSec: safePosition,
+        maxReachedSec: safePosition,
+        watchPercent: nextPercent,
+        completedAt: nextCompletedAt,
+      },
+      update: {
+        watchedSec: nextWatched,
+        durationSec: effectiveDuration,
+        lastPositionSec: safePosition,
+        maxReachedSec: Math.max(existing?.maxReachedSec ?? 0, safePosition),
+        watchPercent: nextPercent,
+        completedAt: nextCompletedAt,
+      },
+    })
 
-  if (safeDelta > 0) {
-    const today = new Date()
-    today.setUTCHours(0, 0, 0, 0)
-    await prisma.dailyLearningActivity
-      .upsert({
+    if (acceptedDelta > 0) {
+      const today = new Date()
+      today.setUTCHours(0, 0, 0, 0)
+      await tx.dailyLearningActivity.upsert({
         where: { userId_day: { userId, day: today } },
         create: {
           userId,
           day: today,
-          studySec: safeDelta,
+          studySec: acceptedDelta,
           questionsAnswered: 0,
           reviewsCompleted: 0,
         },
         update: {
-          studySec: { increment: safeDelta },
+          studySec: { increment: acceptedDelta },
         },
       })
-      .catch(() => {})
-  }
+    }
+
+    return saved
+  })
 
   return {
     ok: true,
     progress: {
-      videoLessonId: saved.videoLessonId,
-      watchedSec: saved.watchedSec,
-      durationSec: saved.durationSec,
-      lastPositionSec: saved.lastPositionSec,
-      maxReachedSec: saved.maxReachedSec,
-      watchPercent: saved.watchPercent,
-      completedAtMs: saved.completedAt ? saved.completedAt.getTime() : null,
+      videoLessonId: result.videoLessonId,
+      watchedSec: result.watchedSec,
+      durationSec: result.durationSec,
+      lastPositionSec: result.lastPositionSec,
+      maxReachedSec: result.maxReachedSec,
+      watchPercent: result.watchPercent,
+      completedAtMs: result.completedAt ? result.completedAt.getTime() : null,
     },
   }
 }

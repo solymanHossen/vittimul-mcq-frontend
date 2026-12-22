@@ -50,7 +50,9 @@ async function handleOnboarding(request: NextRequest) {
     profileCompletedAt: new Date().toISOString(),
     ...(targetTrack ? { targetTrack } : {}),
     ...(categoryId !== undefined ? { categoryId } : {}),
-    ...(cleanEmail ? { email: cleanEmail } : {}),
+    ...(cleanEmail && cleanEmail !== auth.user.email
+      ? { email: cleanEmail, emailVerified: false }
+      : {}),
   }
 
   if (cleanPassword) {

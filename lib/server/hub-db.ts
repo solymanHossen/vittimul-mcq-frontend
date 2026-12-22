@@ -1,10 +1,15 @@
 import "server-only"
 import { randomUUID } from "node:crypto"
-import type { Prisma } from "@/lib/generated/prisma/client"
+import { Prisma } from "@/lib/generated/prisma/client"
 import { prisma } from "@/lib/server/prisma"
 import { getOrSetCache, invalidateCacheByPrefix } from "@/lib/server/cache"
 import { getPlatformState, getUserProgressMap } from "@/lib/server/platform-store"
 import { getVideoProgressMapForUser } from "@/lib/server/video-gate-service"
+import {
+  computeBattleOpponentCorrect,
+  signBattleSession,
+  verifyBattleSession,
+} from "@/lib/server/battle-token"
 import {
   buildDailyOutput,
   buildLeaderboard,
@@ -3162,239 +3167,12 @@ export const hubDb = {
         )
       }
 
-      // Single batched read for existing FSRS UserQuestionProgress (eliminates N+1 queries)
+      // Single transaction atomically claims the attempt, persists answers/FSRS/stats/mastery, and awards XP.
+      // Prevents partial-commit corruption (locked attempt with 0 saved answers) and lost-update races.
       const answeredGraded = graded.gradedQuestions.filter(
         (gq) => gq.isCorrect !== null
       )
       const answeredIds = answeredGraded.map((gq) => gq.questionId)
-      const existingProgressRows =
-        answeredIds.length > 0
-          ? await prisma.userQuestionProgress.findMany({
-              where: { userId, questionId: { in: answeredIds } },
-            })
-          : []
-      const prevProgressByQid = new Map(
-        existingProgressRows.map((p) => [p.questionId, p])
-      )
-
-      // Optimistic-locking atomic claim prevents concurrent double-submissions (XP/FSRS/stats corruption)
-      const claimedAttempt = await prisma.examAttempt.updateMany({
-        where: {
-          id: dbAttempt.id,
-          status: "IN_PROGRESS",
-          lockVersion: dbAttempt.lockVersion,
-        },
-        data: {
-          status: graded.status,
-          submittedAt: new Date(submittedAtMs),
-          durationSec: graded.durationSec,
-          totalCorrect: graded.totalCorrect,
-          totalWrong: graded.totalWrong,
-          totalSkipped: graded.totalSkipped,
-          finalScoreCenti: graded.finalScoreCenti,
-          whatIfNoGuessScoreCenti: graded.whatIfNoGuessScoreCenti,
-          secondThoughtLossCenti: graded.secondThoughtLossCenti,
-          tabSwitchCount: graded.tabSwitchCount,
-          activeSlot: null,
-          lockVersion: { increment: 1 },
-        },
-      })
-
-      if (claimedAttempt.count !== 1) {
-        return {
-          ok: false,
-          status: 409,
-          code: "ATTEMPT_ALREADY_SUBMITTED",
-          message: "This attempt has already been submitted and is locked.",
-        }
-      }
-
-      const txOps: Array<Prisma.PrismaPromise<unknown>> = []
-
-      // Persist every normalized AttemptQuestion answer + marks
-      for (const gq of graded.gradedQuestions) {
-        const aqId = attemptQIdByQuestionId.get(gq.questionId)
-        if (!aqId) continue
-        const ans = answerByQid.get(gq.questionId)
-        txOps.push(
-          prisma.attemptQuestion.update({
-            where: { id: aqId },
-            data: {
-              selectedOptionKey: gq.selectedOptionKey,
-              firstSelectedOptionKey: gq.firstSelectedOptionKey,
-              eliminatedOptionKeys: ans?.eliminatedOptionKeys ?? [],
-              confidence: gq.confidence,
-              isCorrect: gq.isCorrect,
-              awardedMarksCenti: gq.awardedMarksCenti,
-              timeSpentSec: gq.timeSpentSec,
-              changedCount: gq.changedCount,
-            },
-          })
-        )
-      }
-
-      // Batch-upsert FSRS progress & reusable QuestionStats counters
-      const topicAgg = new Map<
-        string,
-        { answered: number; correct: number; timeSec: number }
-      >()
-
-      for (const gq of answeredGraded) {
-        const prev = prevProgressByQid.get(gq.questionId)
-        const currentProgress: UserQuestionProgress = prev
-          ? {
-              questionId: prev.questionId,
-              schedulerVersion: prev.schedulerVersion,
-              repetitions: prev.repetitions,
-              intervalDays: prev.intervalDays,
-              easeFactor: prev.easeFactor,
-              stability: prev.stability,
-              difficulty: prev.difficulty,
-              mistakeCount: prev.mistakeCount,
-              isBookmarked: prev.isBookmarked,
-              personalNote: prev.personalNote ?? "",
-              nextReviewAtMs: prev.nextReviewAt.getTime(),
-              lastReviewedAtMs: prev.lastReviewedAt
-                ? prev.lastReviewedAt.getTime()
-                : null,
-            }
-          : createInitialProgress(gq.questionId, submittedAtMs)
-
-        const rating = gq.isCorrect ? (gq.confidence === "SURE" ? 3 : 2) : 1
-        const next = scheduleFsrsReview(currentProgress, rating, submittedAtMs)
-
-        txOps.push(
-          prisma.userQuestionProgress.upsert({
-            where: { userId_questionId: { userId, questionId: gq.questionId } },
-            create: {
-              userId,
-              questionId: gq.questionId,
-              schedulerVersion: next.schedulerVersion,
-              repetitions: next.repetitions,
-              intervalDays: next.intervalDays,
-              easeFactor: next.easeFactor,
-              stability: next.stability,
-              difficulty: next.difficulty,
-              mistakeCount: next.mistakeCount,
-              isBookmarked: next.isBookmarked,
-              personalNote: next.personalNote,
-              nextReviewAt: new Date(next.nextReviewAtMs),
-              lastReviewedAt: new Date(submittedAtMs),
-            },
-            update: {
-              repetitions: next.repetitions,
-              intervalDays: next.intervalDays,
-              easeFactor: next.easeFactor,
-              stability: next.stability,
-              difficulty: next.difficulty,
-              mistakeCount: next.mistakeCount,
-              nextReviewAt: new Date(next.nextReviewAtMs),
-              lastReviewedAt: new Date(submittedAtMs),
-            },
-          })
-        )
-
-        txOps.push(
-          prisma.questionStats.upsert({
-            where: { questionId: gq.questionId },
-            create: {
-              questionId: gq.questionId,
-              totalAttempts: 1,
-              totalCorrect: gq.isCorrect ? 1 : 0,
-              totalTimeSec: BigInt(Math.max(1, gq.timeSpentSec)),
-            },
-            update: {
-              totalAttempts: { increment: 1 },
-              totalCorrect: { increment: gq.isCorrect ? 1 : 0 },
-              totalTimeSec: { increment: BigInt(Math.max(1, gq.timeSpentSec)) },
-            },
-          })
-        )
-
-        const qObj = questionsById.get(gq.questionId)
-        if (qObj) {
-          const curr = topicAgg.get(qObj.topicId) ?? {
-            answered: 0,
-            correct: 0,
-            timeSec: 0,
-          }
-          curr.answered += 1
-          curr.correct += gq.isCorrect ? 1 : 0
-          curr.timeSec += Math.max(1, gq.timeSpentSec)
-          topicAgg.set(qObj.topicId, curr)
-        }
-      }
-
-      if (txOps.length > 0) {
-        await prisma.$transaction(txOps)
-      }
-
-      // Refresh lightweight pre-computed archive/catalog summary statistics on Exam
-      const prevTotal = dbAttempt.exam.totalAttempts ?? 0
-      const nextTotal = prevTotal + 1
-      const nextAvg = Math.round(
-        ((dbAttempt.exam.avgScoreCenti ?? 0) * prevTotal +
-          graded.finalScoreCenti) /
-          nextTotal
-      )
-      const nextTop = Math.max(
-        dbAttempt.exam.topScoreCenti ?? 0,
-        graded.finalScoreCenti
-      )
-      await prisma.exam
-        .update({
-          where: { id: dbAttempt.exam.id },
-          data: {
-            totalAttempts: nextTotal,
-            rankedAttempts: dbAttempt.isRanked ? { increment: 1 } : undefined,
-            avgScoreCenti: nextAvg,
-            topScoreCenti: nextTop,
-          },
-        })
-        .catch(() => {})
-
-      // Update aggregated UserTopicMastery in one batched pass per affected topic
-      const affectedTopicIds = Array.from(topicAgg.keys())
-      if (affectedTopicIds.length > 0) {
-        const existingMastery = await prisma.userTopicMastery.findMany({
-          where: { userId, topicId: { in: affectedTopicIds } },
-        })
-        const masteryByTopic = new Map(
-          existingMastery.map((m) => [m.topicId, m])
-        )
-        await prisma.$transaction(
-          affectedTopicIds.map((topicId) => {
-            const delta = topicAgg.get(topicId)!
-            const prev = masteryByTopic.get(topicId)
-            const nextAnswered = (prev?.totalAnswered ?? 0) + delta.answered
-            const nextCorrect = (prev?.totalCorrect ?? 0) + delta.correct
-            const nextTime = (prev?.totalTimeSec ?? 0) + delta.timeSec
-            const score =
-              nextAnswered > 0
-                ? Math.round((nextCorrect / nextAnswered) * 100)
-                : 0
-            return prisma.userTopicMastery.upsert({
-              where: { userId_topicId: { userId, topicId } },
-              create: {
-                userId,
-                topicId,
-                totalAnswered: nextAnswered,
-                totalCorrect: nextCorrect,
-                totalTimeSec: nextTime,
-                masteryScore: score,
-              },
-              update: {
-                totalAnswered: nextAnswered,
-                totalCorrect: nextCorrect,
-                totalTimeSec: nextTime,
-                masteryScore: score,
-                calculatedAt: new Date(),
-              },
-            })
-          })
-        )
-      }
-
       const examEndsAtMs = dbAttempt.exam.endsAt
         ? dbAttempt.exam.endsAt.getTime()
         : null
@@ -3406,35 +3184,257 @@ export const hubDb = {
         },
         submittedAtMs
       )
+      // Require at least 1 answered question before granting any XP (blocks blank-submit farming)
+      const xpEarned =
+        answeredGraded.length > 0
+          ? Math.max(5, Math.round(graded.finalScoreCenti / 10))
+          : 0
 
-      const xpEarned = Math.max(5, Math.round(graded.finalScoreCenti / 10))
-      await Promise.all([
-        prisma.user.update({
-          where: { id: userId },
-          data: {
-            contributorPoints: { increment: xpEarned },
-            lastActiveAt: new Date(),
-          },
-        }),
-        bumpDailyActivityPrisma(
-          userId,
-          graded.totalCorrect + graded.totalWrong,
-          graded.durationSec
-        ),
-        prisma.notification.create({
-          data: {
-            userId,
-            type: "EXAM_SUBMITTED",
-            title: resultSealed
-              ? `Submitted: ${exam.title}`
-              : `Completed: ${exam.title}`,
-            body: resultSealed
-              ? "Your answers are safely sealed. Official score, merit rank & solutions will unlock when the live exam closes."
-              : `You scored ${(graded.finalScoreCenti / 100).toFixed(2)} pts (${graded.totalCorrect} correct, +${xpEarned} XP).`,
-            data: { href: `/exams/${exam.id}?view=result` },
-          },
-        }),
-      ])
+      const txOutcome = await prisma.$transaction(
+        async (tx) => {
+          const claimedAttempt = await tx.examAttempt.updateMany({
+            where: {
+              id: dbAttempt.id,
+              status: "IN_PROGRESS",
+              lockVersion: dbAttempt.lockVersion,
+            },
+            data: {
+              status: graded.status,
+              submittedAt: new Date(submittedAtMs),
+              durationSec: graded.durationSec,
+              totalCorrect: graded.totalCorrect,
+              totalWrong: graded.totalWrong,
+              totalSkipped: graded.totalSkipped,
+              finalScoreCenti: graded.finalScoreCenti,
+              whatIfNoGuessScoreCenti: graded.whatIfNoGuessScoreCenti,
+              secondThoughtLossCenti: graded.secondThoughtLossCenti,
+              tabSwitchCount: graded.tabSwitchCount,
+              activeSlot: null,
+              lockVersion: { increment: 1 },
+            },
+          })
+
+          if (claimedAttempt.count !== 1) {
+            return { claimed: false as const }
+          }
+
+          // Persist normalized AttemptQuestion answers + awarded marks
+          for (const gq of graded.gradedQuestions) {
+            const aqId = attemptQIdByQuestionId.get(gq.questionId)
+            if (!aqId) continue
+            const ans = answerByQid.get(gq.questionId)
+            await tx.attemptQuestion.update({
+              where: { id: aqId },
+              data: {
+                selectedOptionKey: gq.selectedOptionKey,
+                firstSelectedOptionKey: gq.firstSelectedOptionKey,
+                eliminatedOptionKeys: ans?.eliminatedOptionKeys ?? [],
+                confidence: gq.confidence,
+                isCorrect: gq.isCorrect,
+                awardedMarksCenti: gq.awardedMarksCenti,
+                timeSpentSec: gq.timeSpentSec,
+                changedCount: gq.changedCount,
+              },
+            })
+          }
+
+          // Single batched read for existing FSRS progress inside transaction
+          const existingProgressRows =
+            answeredIds.length > 0
+              ? await tx.userQuestionProgress.findMany({
+                  where: { userId, questionId: { in: answeredIds } },
+                })
+              : []
+          const prevProgressByQid = new Map(
+            existingProgressRows.map((p) => [p.questionId, p])
+          )
+
+          const topicAgg = new Map<
+            string,
+            { answered: number; correct: number; timeSec: number }
+          >()
+          const qStatsValues: Prisma.Sql[] = []
+
+          for (const gq of answeredGraded) {
+            const prev = prevProgressByQid.get(gq.questionId)
+            const currentProgress: UserQuestionProgress = prev
+              ? {
+                  questionId: prev.questionId,
+                  schedulerVersion: prev.schedulerVersion,
+                  repetitions: prev.repetitions,
+                  intervalDays: prev.intervalDays,
+                  easeFactor: prev.easeFactor,
+                  stability: prev.stability,
+                  difficulty: prev.difficulty,
+                  mistakeCount: prev.mistakeCount,
+                  isBookmarked: prev.isBookmarked,
+                  personalNote: prev.personalNote ?? "",
+                  nextReviewAtMs: prev.nextReviewAt.getTime(),
+                  lastReviewedAtMs: prev.lastReviewedAt
+                    ? prev.lastReviewedAt.getTime()
+                    : null,
+                }
+              : createInitialProgress(gq.questionId, submittedAtMs)
+
+            const rating = gq.isCorrect
+              ? gq.confidence === "SURE"
+                ? 3
+                : 2
+              : 1
+            const next = scheduleFsrsReview(
+              currentProgress,
+              rating,
+              submittedAtMs
+            )
+
+            await tx.userQuestionProgress.upsert({
+              where: {
+                userId_questionId: { userId, questionId: gq.questionId },
+              },
+              create: {
+                userId,
+                questionId: gq.questionId,
+                schedulerVersion: next.schedulerVersion,
+                repetitions: next.repetitions,
+                intervalDays: next.intervalDays,
+                easeFactor: next.easeFactor,
+                stability: next.stability,
+                difficulty: next.difficulty,
+                mistakeCount: next.mistakeCount,
+                isBookmarked: next.isBookmarked,
+                personalNote: next.personalNote,
+                nextReviewAt: new Date(next.nextReviewAtMs),
+                lastReviewedAt: new Date(submittedAtMs),
+              },
+              update: {
+                repetitions: next.repetitions,
+                intervalDays: next.intervalDays,
+                easeFactor: next.easeFactor,
+                stability: next.stability,
+                difficulty: next.difficulty,
+                mistakeCount: next.mistakeCount,
+                nextReviewAt: new Date(next.nextReviewAtMs),
+                lastReviewedAt: new Date(submittedAtMs),
+              },
+            })
+
+            const timeDelta = Math.max(1, gq.timeSpentSec)
+            qStatsValues.push(
+              Prisma.sql`(${gq.questionId}, 1, ${gq.isCorrect ? 1 : 0}, ${timeDelta}, NOW())`
+            )
+
+            const qObj = questionsById.get(gq.questionId)
+            if (qObj) {
+              const curr = topicAgg.get(qObj.topicId) ?? {
+                answered: 0,
+                correct: 0,
+                timeSec: 0,
+              }
+              curr.answered += 1
+              curr.correct += gq.isCorrect ? 1 : 0
+              curr.timeSec += timeDelta
+              topicAgg.set(qObj.topicId, curr)
+            }
+          }
+
+          // Single atomic bulk upsert for QuestionStats (replaces N sequential round-trips)
+          if (qStatsValues.length > 0) {
+            await tx.$executeRaw`
+              INSERT INTO question_stats (questionId, totalAttempts, totalCorrect, totalTimeSec, updatedAt)
+              VALUES ${Prisma.join(qStatsValues)}
+              ON DUPLICATE KEY UPDATE
+                totalAttempts = totalAttempts + VALUES(totalAttempts),
+                totalCorrect = totalCorrect + VALUES(totalCorrect),
+                totalTimeSec = totalTimeSec + VALUES(totalTimeSec),
+                updatedAt = NOW()
+            `
+          }
+
+          // Atomic Exam summary stats update (note: MySQL evaluates assignments left-to-right,
+          // so avgScoreCenti MUST be updated before totalAttempts is incremented).
+          const rankedInc = dbAttempt.isRanked ? 1 : 0
+          await tx.$executeRaw`
+            UPDATE exams
+            SET
+              avgScoreCenti = ROUND((avgScoreCenti * totalAttempts + ${graded.finalScoreCenti}) / (totalAttempts + 1)),
+              topScoreCenti = GREATEST(topScoreCenti, ${graded.finalScoreCenti}),
+              totalAttempts = totalAttempts + 1,
+              rankedAttempts = rankedAttempts + ${rankedInc}
+            WHERE id = ${dbAttempt.exam.id}
+          `
+
+          // Single atomic bulk upsert for UserTopicMastery (eliminates concurrent lost-update races)
+          const masteryValues = Array.from(topicAgg.entries()).map(
+            ([topicId, delta]) => {
+              const initialScore =
+                delta.answered > 0
+                  ? Math.round((delta.correct / delta.answered) * 100)
+                  : 0
+              return Prisma.sql`(${userId}, ${topicId}, ${delta.answered}, ${delta.correct}, ${delta.timeSec}, ${initialScore}, NOW())`
+            }
+          )
+          if (masteryValues.length > 0) {
+            await tx.$executeRaw`
+              INSERT INTO user_topic_mastery (userId, topicId, totalAnswered, totalCorrect, totalTimeSec, masteryScore, calculatedAt)
+              VALUES ${Prisma.join(masteryValues)}
+              ON DUPLICATE KEY UPDATE
+                totalAnswered = totalAnswered + VALUES(totalAnswered),
+                totalCorrect = totalCorrect + VALUES(totalCorrect),
+                totalTimeSec = totalTimeSec + VALUES(totalTimeSec),
+                masteryScore = IF(
+                  (totalAnswered + VALUES(totalAnswered)) > 0,
+                  ROUND(((totalCorrect + VALUES(totalCorrect)) * 100) / (totalAnswered + VALUES(totalAnswered))),
+                  0
+                ),
+                calculatedAt = NOW()
+            `
+          }
+
+          await tx.user.update({
+            where: { id: userId },
+            data: {
+              ...(xpEarned > 0
+                ? { contributorPoints: { increment: xpEarned } }
+                : {}),
+              lastActiveAt: new Date(),
+            },
+          })
+
+          await tx.notification.create({
+            data: {
+              userId,
+              type: "EXAM_SUBMITTED",
+              title: resultSealed
+                ? `Submitted: ${exam.title}`
+                : `Completed: ${exam.title}`,
+              body: resultSealed
+                ? "Your answers are safely sealed. Official score, merit rank & solutions will unlock when the live exam closes."
+                : xpEarned > 0
+                  ? `You scored ${(graded.finalScoreCenti / 100).toFixed(2)} pts (${graded.totalCorrect} correct, +${xpEarned} XP).`
+                  : `You scored ${(graded.finalScoreCenti / 100).toFixed(2)} pts (no questions answered).`,
+              data: { href: `/exams/${exam.id}?view=result` },
+            },
+          })
+
+          return { claimed: true as const }
+        },
+        { timeout: 25_000, maxWait: 10_000 }
+      )
+
+      if (!txOutcome.claimed) {
+        return {
+          ok: false,
+          status: 409,
+          code: "ATTEMPT_ALREADY_SUBMITTED",
+          message: "This attempt has already been submitted and is locked.",
+        }
+      }
+
+      await bumpDailyActivityPrisma(
+        userId,
+        graded.totalCorrect + graded.totalWrong,
+        graded.durationSec
+      )
 
       void invalidateCacheByPrefix("leaderboard:")
       return {
@@ -4194,6 +4194,16 @@ export const hubDb = {
       userId: string,
       input: { subjectId?: string; topicId?: string; questionCount: number }
     ) {
+      const stripQuestionForStart = (q: Question) => ({
+        id: q.id,
+        statement: q.statement,
+        options: q.options.map((o) => ({
+          optionKey: o.optionKey,
+          label: o.label,
+          order: o.order,
+        })),
+      })
+
       if (isMemoryTestMode()) {
         const platform = getPlatformState()
         const published = platform.questions.filter(
@@ -4218,33 +4228,44 @@ export const hubDb = {
         )
         const subject = platform.subjects.find((s) => s.id === input.subjectId)
         const topic = platform.topics.find((t) => t.id === input.topicId)
+        const battleId = `bat_${randomUUID().slice(0, 10)}`
+        const opponent = { name: "Baizid Hossen", handle: "@baizid" }
+        const subjectName = subject?.name ?? "Mixed Track"
+        const topicName = topic?.name ?? "All Chapters"
+        const battleToken = signBattleSession({
+          battleId,
+          userId,
+          opponentName: opponent.name,
+          opponentHandle: opponent.handle,
+          subjectName,
+          topicName,
+          questionIds: selected.map((q) => q.id),
+        })
         return {
-          battleId: `bat_${randomUUID().slice(0, 10)}`,
-          opponent: { name: "Baizid Hossen", handle: "@baizid" },
-          subjectName: subject?.name ?? "Mixed Track",
-          topicName: topic?.name ?? "All Chapters",
-          questions: selected.map((q) => ({
-            id: q.id,
-            statement: q.statement,
-            explanation: q.explanation,
-            options: q.options,
-          })),
+          battleId,
+          battleToken,
+          opponent,
+          subjectName,
+          topicName,
+          questions: selected.map(stripQuestionForStart),
         }
       }
 
+      const poolLimit = Math.min(Math.max(input.questionCount * 3, 30), 100)
       let pool = await loadPrismaQuestionsWithOptions({
         topicId: input.topicId,
         subjectId: input.subjectId,
+        limit: poolLimit,
       })
       if (pool.length === 0) {
-        pool = await loadPrismaQuestionsWithOptions()
+        pool = await loadPrismaQuestionsWithOptions({ limit: poolLimit })
       }
       const selected = pool.slice(0, Math.min(input.questionCount, pool.length))
 
       const [peers, subjectRow, topicRow] = await Promise.all([
         prisma.user.findMany({
           where: { id: { not: userId }, isActive: true, deletedAt: null },
-          select: { name: true, email: true },
+          select: { id: true, name: true },
           take: 10,
         }),
         input.subjectId
@@ -4258,83 +4279,277 @@ export const hubDb = {
       const picked =
         peers.length > 0
           ? peers[Math.floor(Math.random() * peers.length)]!
-          : { name: "Baizid Hossen", email: "baizid@vittimul.com" }
+          : null
+      const opponentName = picked?.name?.trim() || "Aspirant"
+      const opponentHandle = picked
+        ? `@aspirant_${picked.id.slice(-4)}`
+        : "@challenger"
+      const subjectName = subjectRow?.name ?? "Mixed Track"
+      const topicName = topicRow?.name ?? "All Chapters"
+      const battleId = `bat_${randomUUID().slice(0, 10)}`
+      const battleToken = signBattleSession({
+        battleId,
+        userId,
+        opponentName,
+        opponentHandle,
+        subjectName,
+        topicName,
+        questionIds: selected.map((q) => q.id),
+      })
 
       return {
-        battleId: `bat_${randomUUID().slice(0, 10)}`,
+        battleId,
+        battleToken,
         opponent: {
-          name: picked.name || picked.email.split("@")[0] || "Aspirant",
-          handle: makeHandle(picked.name, picked.email),
+          name: opponentName,
+          handle: opponentHandle,
         },
-        subjectName: subjectRow?.name ?? "Mixed Track",
-        topicName: topicRow?.name ?? "All Chapters",
-        questions: selected.map((q) => ({
-          id: q.id,
-          statement: q.statement,
-          explanation: q.explanation,
-          options: q.options,
-        })),
+        subjectName,
+        topicName,
+        questions: selected.map(stripQuestionForStart),
       }
     },
 
-    async recordMatch(
+    async checkAnswer(
+      userId: string,
+      battleToken: string,
+      questionId: string,
+      optionKey: OptionKey
+    ): Promise<
+      | {
+          ok: true
+          data: {
+            questionId: string
+            correctOptionKey: OptionKey
+            isCorrect: boolean
+            explanation: string
+            opponentGotIt: boolean
+          }
+        }
+      | { ok: false; status: number; code: string; message: string }
+    > {
+      const claims = verifyBattleSession(battleToken, userId)
+      if (!claims) {
+        return {
+          ok: false,
+          status: 400,
+          code: "INVALID_BATTLE_TOKEN",
+          message: "Battle session is invalid or expired.",
+        }
+      }
+      const qIndex = claims.questionIds.indexOf(questionId)
+      if (qIndex === -1) {
+        return {
+          ok: false,
+          status: 400,
+          code: "INVALID_BATTLE_QUESTION",
+          message: "Question does not belong to this battle.",
+        }
+      }
+
+      let question: {
+        explanation: string
+        options: Array<{ optionKey: string; isCorrect: boolean }>
+      } | null = null
+
+      if (isMemoryTestMode()) {
+        const found = getPlatformState().questions.find(
+          (q) => q.id === questionId && q.status === "PUBLISHED"
+        )
+        question = found
+          ? { explanation: found.explanation, options: found.options }
+          : null
+      } else {
+        const row = await prisma.question.findFirst({
+          where: { id: questionId, status: "PUBLISHED", deletedAt: null },
+          select: {
+            explanation: true,
+            options: { select: { optionKey: true, isCorrect: true } },
+          },
+        })
+        question = row
+          ? { explanation: row.explanation ?? "", options: row.options }
+          : null
+      }
+
+      if (!question) {
+        return {
+          ok: false,
+          status: 404,
+          code: "QUESTION_NOT_FOUND",
+          message: "Battle question not found.",
+        }
+      }
+      const correctOpt = question.options.find((o) => o.isCorrect)
+      if (!correctOpt) {
+        return {
+          ok: false,
+          status: 500,
+          code: "QUESTION_KEY_MISSING",
+          message: "Answer key is unavailable for this question.",
+        }
+      }
+
+      return {
+        ok: true,
+        data: {
+          questionId,
+          correctOptionKey: correctOpt.optionKey as OptionKey,
+          isCorrect: correctOpt.optionKey === optionKey,
+          explanation: question.explanation,
+          opponentGotIt: computeBattleOpponentCorrect(
+            claims.battleId,
+            questionId,
+            qIndex
+          ),
+        },
+      }
+    },
+
+    async completeMatch(
       userId: string,
       userName: string,
-      input: {
-        opponentName: string
-        opponentHandle: string
-        subjectName: string
-        topicName: string
-        questionCount: number
-        userScore: number
-        opponentScore: number
+      battleToken: string,
+      submittedAnswers: Array<{ questionId: string; optionKey: OptionKey }>
+    ): Promise<
+      | { ok: true; match: BattleMatch }
+      | { ok: false; status: number; code: string; message: string }
+    > {
+      const claims = verifyBattleSession(battleToken, userId)
+      if (!claims) {
+        return {
+          ok: false,
+          status: 400,
+          code: "INVALID_BATTLE_TOKEN",
+          message: "Battle session is invalid or expired.",
+        }
       }
-    ): Promise<BattleMatch> {
+
+      // Single-use replay guard (bounded in-process set; backed by Redis/DB in multi-instance setups)
+      const globalRef = globalThis as typeof globalThis & {
+        __vittimulCompletedBattles?: Map<string, number>
+      }
+      const completedMap =
+        globalRef.__vittimulCompletedBattles ??
+        (globalRef.__vittimulCompletedBattles = new Map<string, number>())
+      const nowMs = Date.now()
+      if (completedMap.size > 5000) {
+        for (const [k, exp] of completedMap) {
+          if (exp <= nowMs) completedMap.delete(k)
+        }
+      }
+      if (completedMap.has(claims.battleId)) {
+        return {
+          ok: false,
+          status: 409,
+          code: "BATTLE_ALREADY_COMPLETED",
+          message: "This battle has already been recorded.",
+        }
+      }
+      completedMap.set(claims.battleId, claims.expMs)
+
+      // Server-side grading directly from authoritative answer keys
+      const answerByQid = new Map(
+        submittedAnswers.map((a) => [a.questionId, a.optionKey])
+      )
+      const keyMap = new Map<string, string>()
+
+      if (isMemoryTestMode()) {
+        for (const q of getPlatformState().questions) {
+          if (!claims.questionIds.includes(q.id)) continue
+          const correct = q.options.find((o) => o.isCorrect)
+          if (correct) keyMap.set(q.id, correct.optionKey)
+        }
+      } else {
+        const rows = await prisma.question.findMany({
+          where: {
+            id: { in: claims.questionIds },
+            status: "PUBLISHED",
+            deletedAt: null,
+          },
+          select: {
+            id: true,
+            options: { select: { optionKey: true, isCorrect: true } },
+          },
+        })
+        for (const row of rows) {
+          const correct = row.options.find((o) => o.isCorrect)
+          if (correct) keyMap.set(row.id, correct.optionKey)
+        }
+      }
+
+      let userScore = 0
+      let opponentScore = 0
+      claims.questionIds.forEach((qid, idx) => {
+        const correctKey = keyMap.get(qid)
+        if (correctKey && answerByQid.get(qid) === correctKey) {
+          userScore += 1
+        }
+        if (computeBattleOpponentCorrect(claims.battleId, qid, idx)) {
+          opponentScore += 1
+        }
+      })
+
+      const questionCount = claims.questionIds.length
       const outcome: BattleMatch["outcome"] =
-        input.userScore > input.opponentScore
+        userScore > opponentScore
           ? "WIN"
-          : input.userScore < input.opponentScore
+          : userScore < opponentScore
             ? "LOSS"
             : "DRAW"
-      const xpEarned =
+      const rawXp =
         outcome === "WIN"
-          ? 35 + input.userScore * 3
+          ? 35 + userScore * 3
           : outcome === "DRAW"
-            ? 20 + input.userScore * 2
-            : 10 + input.userScore
+            ? 20 + userScore * 2
+            : 10 + userScore
 
       if (isMemoryTestMode()) {
         const match: BattleMatch = {
-          id: `bat_${randomUUID().slice(0, 10)}`,
+          id: claims.battleId,
           userId,
           userName,
-          ...input,
+          opponentName: claims.opponentName,
+          opponentHandle: claims.opponentHandle,
+          subjectName: claims.subjectName,
+          topicName: claims.topicName,
+          questionCount,
+          userScore,
+          opponentScore,
           outcome,
-          xpEarned,
-          playedAtMs: Date.now(),
+          xpEarned: rawXp,
+          playedAtMs: nowMs,
         }
         getHubState().battleMatches.unshift(match)
         pushUserNotification(userId, {
           title:
             outcome === "WIN"
-              ? `Battle Victory vs ${input.opponentName}`
-              : `Battle Completed vs ${input.opponentName}`,
-          body: `Final score ${input.userScore}-${input.opponentScore} in ${input.subjectName} (+${xpEarned} XP).`,
+              ? `Battle Victory vs ${claims.opponentName}`
+              : `Battle Completed vs ${claims.opponentName}`,
+          body: `Final score ${userScore}-${opponentScore} in ${claims.subjectName} (+${rawXp} XP).`,
           href: "/challenges",
         })
-        return match
+        return { ok: true, match }
       }
+
+      // Cap XP-awarding battles per UTC day to prevent infinite leaderboard farming
+      const dayStart = new Date()
+      dayStart.setUTCHours(0, 0, 0, 0)
+      const battlesToday = await prisma.battleMatch.count({
+        where: { userId, playedAt: { gte: dayStart } },
+      })
+      const xpEarned = battlesToday < 20 ? rawXp : 0
 
       const created = await prisma.battleMatch.create({
         data: {
           userId,
-          opponentName: input.opponentName,
-          opponentHandle: input.opponentHandle,
-          subjectName: input.subjectName,
-          topicName: input.topicName,
-          questionCount: input.questionCount,
-          userScore: input.userScore,
-          opponentScore: input.opponentScore,
+          opponentName: claims.opponentName,
+          opponentHandle: claims.opponentHandle,
+          subjectName: claims.subjectName,
+          topicName: claims.topicName,
+          questionCount,
+          userScore,
+          opponentScore,
           outcome,
           xpEarned,
         },
@@ -4344,14 +4559,16 @@ export const hubDb = {
         prisma.user.update({
           where: { id: userId },
           data: {
-            contributorPoints: { increment: xpEarned },
+            ...(xpEarned > 0
+              ? { contributorPoints: { increment: xpEarned } }
+              : {}),
             lastActiveAt: new Date(),
           },
         }),
         bumpDailyActivityPrisma(
           userId,
-          input.questionCount,
-          Math.max(60, input.questionCount * 25)
+          questionCount,
+          Math.max(60, questionCount * 20)
         ),
         prisma.notification.create({
           data: {
@@ -4359,28 +4576,36 @@ export const hubDb = {
             type: "BATTLE_RESULT",
             title:
               outcome === "WIN"
-                ? `Battle Victory vs ${input.opponentName}`
-                : `Battle Completed vs ${input.opponentName}`,
-            body: `Final score ${input.userScore}-${input.opponentScore} in ${input.subjectName} (+${xpEarned} XP).`,
+                ? `Battle Victory vs ${claims.opponentName}`
+                : `Battle Completed vs ${claims.opponentName}`,
+            body:
+              xpEarned > 0
+                ? `Final score ${userScore}-${opponentScore} in ${claims.subjectName} (+${xpEarned} XP).`
+                : `Final score ${userScore}-${opponentScore} in ${claims.subjectName} (daily XP cap reached).`,
             data: { href: "/challenges" },
           },
         }),
       ])
 
+      void invalidateCacheByPrefix("leaderboard:")
+
       return {
-        id: created.id,
-        userId: created.userId,
-        userName,
-        opponentName: created.opponentName,
-        opponentHandle: created.opponentHandle,
-        subjectName: created.subjectName,
-        topicName: created.topicName,
-        questionCount: created.questionCount,
-        userScore: created.userScore,
-        opponentScore: created.opponentScore,
-        outcome: created.outcome as BattleMatch["outcome"],
-        xpEarned: created.xpEarned,
-        playedAtMs: created.playedAt.getTime(),
+        ok: true,
+        match: {
+          id: created.id,
+          userId: created.userId,
+          userName,
+          opponentName: created.opponentName,
+          opponentHandle: created.opponentHandle,
+          subjectName: created.subjectName,
+          topicName: created.topicName,
+          questionCount: created.questionCount,
+          userScore: created.userScore,
+          opponentScore: created.opponentScore,
+          outcome: created.outcome as BattleMatch["outcome"],
+          xpEarned: created.xpEarned,
+          playedAtMs: created.playedAt.getTime(),
+        },
       }
     },
   },

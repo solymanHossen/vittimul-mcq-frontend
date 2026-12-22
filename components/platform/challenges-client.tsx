@@ -79,20 +79,24 @@ interface MnemonicItem {
 interface ActiveBattleQuestion {
   id: string
   statement: string
-  explanation: string
-  options: QuestionOption[]
+  options: Array<{ optionKey: QuestionOption["optionKey"]; label: string; order: number }>
 }
 
 interface ActiveBattleState {
   battleId: string
+  battleToken: string
   opponent: { name: string; handle: string }
   subjectName: string
   topicName: string
   questions: ActiveBattleQuestion[]
+  answers: Array<{ questionId: string; optionKey: QuestionOption["optionKey"] }>
   currentIndex: number
   userScore: number
   opponentScore: number
   selectedKey: string | null
+  correctKey: string | null
+  explanation: string | null
+  checkingAnswer: boolean
   finished: boolean
   recordedMatch?: BattleMatch
 }
@@ -314,6 +318,7 @@ export function ChallengesClient({
     try {
       const { data } = await api.post<{
         battleId: string
+        battleToken: string
         opponent: { name: string; handle: string }
         subjectName: string
         topicName: string
@@ -328,14 +333,19 @@ export function ChallengesClient({
       setSection("ALL")
       setActiveBattle({
         battleId: data.battleId,
+        battleToken: data.battleToken,
         opponent: data.opponent,
         subjectName: data.subjectName,
         topicName: data.topicName,
         questions: data.questions,
+        answers: [],
         currentIndex: 0,
         userScore: 0,
         opponentScore: 0,
         selectedKey: null,
+        correctKey: null,
+        explanation: null,
+        checkingAnswer: false,
         finished: false,
       })
     } catch (err) {
@@ -349,64 +359,106 @@ export function ChallengesClient({
     }
   }
 
-  const answerBattleQuestion = async (optionKey: string) => {
-    if (!activeBattle || activeBattle.selectedKey || activeBattle.finished) {
+  const answerBattleQuestion = async (
+    optionKey: QuestionOption["optionKey"]
+  ) => {
+    if (
+      !activeBattle ||
+      activeBattle.selectedKey ||
+      activeBattle.checkingAnswer ||
+      activeBattle.finished
+    ) {
       return
     }
     const q = activeBattle.questions[activeBattle.currentIndex]
     if (!q) return
 
-    const correctOpt = q.options.find((o) => o.isCorrect)
-    const userGotIt = correctOpt?.optionKey === optionKey
-    const seed =
-      (q.id.charCodeAt(q.id.length - 1) ?? 1) +
-      (activeBattle.battleId.charCodeAt(activeBattle.battleId.length - 1) ??
-        2) +
-      activeBattle.currentIndex
-    const opponentGotIt = seed % 3 !== 0
+    setActiveBattle((prev) =>
+      prev ? { ...prev, checkingAnswer: true, selectedKey: optionKey } : null
+    )
 
-    const nextUserScore = activeBattle.userScore + (userGotIt ? 1 : 0)
-    const nextOpponentScore =
-      activeBattle.opponentScore + (opponentGotIt ? 1 : 0)
-    const isLast =
-      activeBattle.currentIndex >= activeBattle.questions.length - 1
+    try {
+      const { data } = await api.post<{
+        correctOptionKey: QuestionOption["optionKey"]
+        isCorrect: boolean
+        explanation: string
+        opponentGotIt: boolean
+      }>("/battles", {
+        action: "ANSWER",
+        battleToken: activeBattle.battleToken,
+        questionId: q.id,
+        optionKey,
+      })
 
-    setActiveBattle({
-      ...activeBattle,
-      selectedKey: optionKey,
-      userScore: nextUserScore,
-      opponentScore: nextOpponentScore,
-    })
+      const nextUserScore = activeBattle.userScore + (data.isCorrect ? 1 : 0)
+      const nextOpponentScore =
+        activeBattle.opponentScore + (data.opponentGotIt ? 1 : 0)
+      const nextAnswers = [
+        ...activeBattle.answers,
+        { questionId: q.id, optionKey },
+      ]
+      const isLast =
+        activeBattle.currentIndex >= activeBattle.questions.length - 1
 
-    if (isLast) {
-      try {
-        const { data } = await api.post<{ match: BattleMatch }>("/battles", {
+      setActiveBattle((prev) =>
+        prev
+          ? {
+              ...prev,
+              checkingAnswer: false,
+              correctKey: data.correctOptionKey,
+              explanation: data.explanation,
+              userScore: nextUserScore,
+              opponentScore: nextOpponentScore,
+              answers: nextAnswers,
+            }
+          : null
+      )
+
+      if (isLast) {
+        const res = await api.post<{ match: BattleMatch }>("/battles", {
           action: "COMPLETE",
-          opponentName: activeBattle.opponent.name,
-          opponentHandle: activeBattle.opponent.handle,
-          subjectName: activeBattle.subjectName,
-          topicName: activeBattle.topicName,
-          questionCount: activeBattle.questions.length,
-          userScore: nextUserScore,
-          opponentScore: nextOpponentScore,
+          battleToken: activeBattle.battleToken,
+          answers: nextAnswers,
         })
         setActiveBattle((prev) =>
-          prev ? { ...prev, finished: true, recordedMatch: data.match } : null
+          prev
+            ? { ...prev, finished: true, recordedMatch: res.data.match }
+            : null
         )
         queryClient.setQueryData<BattleMatch[]>(["battles"], (prev) => [
-          data.match,
+          res.data.match,
           ...(prev ?? []),
         ])
-      } catch {
-        setActiveBattle((prev) => (prev ? { ...prev, finished: true } : null))
       }
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Unable to verify battle answer right now."
+      )
+      setActiveBattle((prev) =>
+        prev
+          ? {
+              ...prev,
+              checkingAnswer: false,
+              selectedKey: prev.correctKey ? prev.selectedKey : null,
+            }
+          : null
+      )
     }
   }
 
   const nextBattleQuestion = () => {
     setActiveBattle((prev) =>
       prev
-        ? { ...prev, currentIndex: prev.currentIndex + 1, selectedKey: null }
+        ? {
+            ...prev,
+            currentIndex: prev.currentIndex + 1,
+            selectedKey: null,
+            correctKey: null,
+            explanation: null,
+            checkingAnswer: false,
+          }
         : null
     )
   }
@@ -816,17 +868,20 @@ export function ChallengesClient({
                         {q.options.map((opt) => {
                           const isSelected =
                             activeBattle.selectedKey === opt.optionKey
-                          const revealed = Boolean(activeBattle.selectedKey)
-                          const isCorrectRevealed = revealed && opt.isCorrect
+                          const revealed = Boolean(activeBattle.correctKey)
+                          const isCorrectRevealed =
+                            revealed && activeBattle.correctKey === opt.optionKey
                           const isWrongSelected =
-                            revealed && isSelected && !opt.isCorrect
+                            revealed &&
+                            isSelected &&
+                            activeBattle.correctKey !== opt.optionKey
 
                           return (
                             <Button
                               key={opt.optionKey}
                               type="button"
                               variant="outline"
-                              disabled={revealed}
+                              disabled={revealed || activeBattle.checkingAnswer}
                               onClick={() =>
                                 void answerBattleQuestion(opt.optionKey)
                               }
@@ -848,12 +903,12 @@ export function ChallengesClient({
                         })}
                       </div>
 
-                      {activeBattle.selectedKey && (
+                      {activeBattle.correctKey && (
                         <div className="flex flex-col items-start justify-between gap-4 border-t border-border/75 pt-4 sm:flex-row sm:items-center">
                           <SafeRichText
                             as="p"
                             className="text-sm leading-relaxed font-semibold wrap-anywhere text-pretty text-muted-foreground sm:text-base"
-                            content={q.explanation}
+                            content={activeBattle.explanation ?? ""}
                           />
                           <Button
                             size="sm"

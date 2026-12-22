@@ -8,7 +8,7 @@ import {
   extractRefreshToken,
   issueTokenPair,
 } from "@/lib/server/auth-service"
-import { clearAuthCookies, setAuthCookies } from "@/lib/server/cookies"
+import { clearAuthCookies, REFRESH_TOKEN_COOKIE, setAuthCookies } from "@/lib/server/cookies"
 import { recordAuditEvent } from "@/lib/server/audit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
@@ -101,13 +101,22 @@ async function handleRefresh(request: NextRequest) {
     )
   }
 
-  const clientType = detectClientType(
-    request,
-    explicitClientType ??
-      (bodyToken || request.headers.has("x-refresh-token")
-        ? "MOBILE"
-        : stored.clientType)
+  const hasCookieToken = Boolean(
+    request.cookies.get(REFRESH_TOKEN_COOKIE)?.value
   )
+  const hasExplicitToken = Boolean(
+    bodyToken || request.headers.has("x-refresh-token")
+  )
+  const authenticatedViaCookie = !hasExplicitToken && hasCookieToken
+
+  // Never let a cookie-authenticated WEB session downgrade to MOBILE JSON refresh-token delivery
+  const clientType =
+    authenticatedViaCookie || stored.clientType === "WEB"
+      ? "WEB"
+      : detectClientType(
+          request,
+          explicitClientType ?? (hasExplicitToken ? "MOBILE" : stored.clientType)
+        )
 
   const tokens = await issueTokenPair(user, {
     existingFamilyId: stored.familyId,
@@ -129,12 +138,14 @@ async function handleRefresh(request: NextRequest) {
   const response = apiSuccess(
     {
       user: toSafeUser(user),
-      accessToken: tokens.accessToken,
+      ...(clientType === "MOBILE"
+        ? {
+            accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken,
+          }
+        : {}),
       expiresIn: tokens.expiresIn,
       sessionId: tokens.sessionId,
-      ...(clientType === "MOBILE"
-        ? { refreshToken: tokens.refreshToken }
-        : {}),
     },
     "Session refreshed successfully."
   )

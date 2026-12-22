@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server"
 import { resendVerificationSchema } from "@/lib/validators"
 import { db } from "@/lib/server/db"
-import { generateOtp, sha256 } from "@/lib/server/crypto"
+import { generateOtp, hmacOtpHash } from "@/lib/server/crypto"
 import { shouldExposeDevAuthHints } from "@/lib/server/auth-service"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
 import { withApiGuard } from "@/lib/server/api-guard"
@@ -47,7 +47,7 @@ async function handleResendVerification(request: NextRequest) {
     const otp = generateOtp()
     await db.verificationOtps.create({
       email: user.email,
-      otpHash: sha256(otp),
+      otpHash: hmacOtpHash(otp, user.email.toLowerCase()),
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
     })
     await recordAuditEvent({
