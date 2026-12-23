@@ -12,9 +12,20 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#0284c7",
     icons: [
       {
-        src: "/images/vittimul-logo-mark.png",
+        src: "/icons/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+      },
+      {
+        src: "/icons/icon-512.png",
         sizes: "512x512",
         type: "image/png",
+      },
+      {
+        src: "/icons/icon-maskable-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
       },
     ],
   }
