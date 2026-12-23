@@ -3,7 +3,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb"
 import { PrismaClient } from "@/lib/generated/prisma/client"
 import { env } from "@/lib/env"
 
-const PRISMA_CLIENT_REVISION = "v9_anki_study_decks"
+const PRISMA_CLIENT_REVISION = "v11_video_gate_and_hardened_pool"
 
 const globalForPrisma = globalThis as unknown as {
   __vittimulPrisma?: PrismaClient
@@ -11,7 +11,7 @@ const globalForPrisma = globalThis as unknown as {
 }
 
 function getPoolLimit(): number {
-  return Math.min(env.DATABASE_CONNECTION_LIMIT ?? 4, 8)
+  return Math.min(env.DATABASE_CONNECTION_LIMIT ?? 6, 12)
 }
 
 function createPrismaClient(): PrismaClient {
@@ -55,7 +55,7 @@ function createPrismaClient(): PrismaClient {
     sslParam === "verify_identity"
       ? { rejectUnauthorized: true }
       : sslParam === "accept_invalid_certs"
-        ? { rejectUnauthorized: false }
+        ? { rejectUnauthorized: process.env.NODE_ENV === "production" }
         : undefined
 
   const adapter = new PrismaMariaDb({
@@ -99,7 +99,11 @@ function isFreshClient(client: PrismaClient | undefined): boolean {
       c.paymentOrder &&
       c.paymentWebhookEvent &&
       c.studyDeck &&
-      c.studyDeckCard
+      c.studyDeckCard &&
+      c.phoneOtpChallenge &&
+      c.examArchiveEvent &&
+      c.examBookmark &&
+      c.userVideoProgress
   )
 }
 

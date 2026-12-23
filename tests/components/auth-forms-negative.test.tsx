@@ -124,13 +124,9 @@ describe("Auth Forms Negative & Resilience Tests", () => {
     )
     await user.type(screen.getByLabelText(/^password$/i), "StrongPass1")
     await user.type(screen.getByLabelText(/confirm password/i), "StrongPass1")
-    await user.click(
-      screen.getByRole("button", { name: /create aspirant account/i })
-    )
+    await user.click(screen.getByRole("button", { name: /create account/i }))
 
-    expect(
-      await screen.findByText(/already exists/i)
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/already exists/i)).toBeInTheDocument()
   })
 
   it("ForgotPasswordForm and ResetPasswordForm gracefully handle network/API failures", async () => {
@@ -144,9 +140,7 @@ describe("Auth Forms Negative & Resilience Tests", () => {
       screen.getByLabelText(/registered email/i),
       "student@vittimul.com"
     )
-    await user.click(
-      screen.getByRole("button", { name: /send password reset link/i })
-    )
+    await user.click(screen.getByRole("button", { name: /send reset link/i }))
     expect(
       await screen.findByText(/unable to process reset request/i)
     ).toBeInTheDocument()
@@ -168,9 +162,7 @@ describe("Auth Forms Negative & Resilience Tests", () => {
       screen.getByLabelText(/confirm new password/i),
       "UpdatedPass1"
     )
-    await user.click(
-      screen.getByRole("button", { name: /save & set new password/i })
-    )
+    await user.click(screen.getByRole("button", { name: /save new password/i }))
     expect(
       await screen.findByText(/password reset link has expired/i)
     ).toBeInTheDocument()
@@ -185,9 +177,7 @@ describe("Auth Forms Negative & Resilience Tests", () => {
       screen.getByLabelText(/email address/i),
       "student@vittimul.com"
     )
-    await user.click(
-      screen.getByRole("button", { name: /verify email address/i })
-    )
+    await user.click(screen.getByRole("button", { name: /verify email/i }))
 
     expect(
       await screen.findByText(/otp must be exactly 6 digits/i)

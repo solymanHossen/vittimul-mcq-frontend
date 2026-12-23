@@ -57,7 +57,6 @@ async function handleApiProxyRateLimit(
 
   if (
     pathname.startsWith("/api/auth/") ||
-    pathname.startsWith("/api/v1/auth/otp") ||
     pathname === "/api/v1/auth/forgot-password" ||
     pathname === "/api/v1/auth/reset-password" ||
     pathname === "/api/v1/auth/resend-verification"
@@ -65,16 +64,25 @@ async function handleApiProxyRateLimit(
     scope = "proxy-auth-strict"
     policy = PROXY_RATE_TIERS.strictAuth
   } else if (
+    pathname === "/api/v1/auth/otp/request" ||
+    pathname === "/api/v1/auth/me/phone/request"
+  ) {
+    scope = "proxy-otp-request"
+    policy = { limit: 10, windowMs: 15 * 60 * 1000 }
+  } else if (
     pathname === "/api/v1/auth/login" ||
     pathname === "/api/v1/auth/register" ||
-    pathname === "/api/v1/auth/verify-email"
+    pathname === "/api/v1/auth/verify-email" ||
+    pathname === "/api/v1/auth/otp/verify" ||
+    pathname === "/api/v1/auth/me/phone/verify"
   ) {
     scope = "proxy-auth-cred"
     policy = PROXY_RATE_TIERS.loginRegister
   } else if (
     pathname.startsWith("/api/exams") ||
     pathname.startsWith("/api/v1/exams") ||
-    pathname.startsWith("/api/v1/attempts")
+    pathname.startsWith("/api/v1/attempts") ||
+    pathname.startsWith("/api/v1/archive")
   ) {
     scope = "proxy-exams"
     policy = PROXY_RATE_TIERS.exams

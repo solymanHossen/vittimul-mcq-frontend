@@ -17,8 +17,10 @@ export const authRoutes = [
 /** Routes requiring authentication. */
 export const protectedRoutes = [
   "/dashboard",
+  "/quest",
   "/study-materials",
   "/exams",
+  "/archive",
   "/quick-practice",
   "/question-bank",
   "/practice",

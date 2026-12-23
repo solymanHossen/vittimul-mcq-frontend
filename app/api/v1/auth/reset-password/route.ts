@@ -74,6 +74,14 @@ async function handleResetPassword(request: NextRequest) {
     return apiError("Account not found.", 404, "USER_NOT_FOUND")
   }
 
+  if (!user.isActive) {
+    return apiError(
+      "This account has been deactivated. Please contact support.",
+      403,
+      "ACCOUNT_INACTIVE"
+    )
+  }
+
   const claimed = await db.passwordResetTokens.consumeAtomic(record.id)
   if (!claimed) {
     return apiError(
@@ -86,6 +94,7 @@ async function handleResetPassword(request: NextRequest) {
   const passwordHash = await hashPassword(password)
   await db.users.update(user.id, {
     passwordHash,
+    hasPassword: true,
     failedLoginAttempts: 0,
     lockedUntil: null,
   })

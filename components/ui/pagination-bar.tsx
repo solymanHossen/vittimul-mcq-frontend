@@ -41,25 +41,28 @@ export function PaginationBar({
     <nav
       aria-label="Pagination"
       className={cn(
-        "flex flex-wrap items-center justify-between gap-3 pt-2",
+        "flex flex-wrap items-center justify-between gap-3 pt-1",
         className
       )}
     >
-      <p className="text-sm text-muted-foreground tabular-nums">
-        Showing <span className="font-semibold text-foreground">{startItem}–{endItem}</span>{" "}
-        of <span className="font-semibold text-foreground">{total}</span>
+      <p className="text-xs font-bold text-muted-foreground tabular-nums sm:text-sm">
+        Showing{" "}
+        <span className="font-extrabold text-foreground">
+          {startItem}–{endItem}
+        </span>{" "}
+        of <span className="font-extrabold text-foreground">{total}</span>
       </p>
 
       <div className="flex items-center gap-1.5">
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="sm"
           disabled={loading || page <= 1}
           onClick={() => onPageChange(page - 1)}
-          className="h-9 rounded-full bg-card px-3.5 text-sm shadow-xs hover:bg-secondary disabled:opacity-45"
+          className="h-10 rounded-md border-border bg-surface-elevated px-3 text-xs font-extrabold hover:border-primary/40 hover:bg-muted/50 disabled:opacity-45 sm:h-8 sm:px-2.5"
         >
-          <ChevronLeft className="size-4" />
+          <ChevronLeft data-icon="inline-start" aria-hidden="true" />
           Prev
         </Button>
 
@@ -68,7 +71,7 @@ export function PaginationBar({
             item === "ellipsis" ? (
               <span
                 key={`e-${idx}`}
-                className="px-2 text-sm text-muted-foreground"
+                className="px-2 text-xs font-bold text-muted-foreground"
               >
                 …
               </span>
@@ -76,16 +79,15 @@ export function PaginationBar({
               <Button
                 key={item}
                 type="button"
-                variant={item === page ? "default" : "ghost"}
-                size="icon"
+                variant={item === page ? "default" : "outline"}
+                size="icon-sm"
                 disabled={loading}
                 aria-current={item === page ? "page" : undefined}
                 onClick={() => onPageChange(item)}
                 className={cn(
-                  "size-9 rounded-full text-sm font-medium tabular-nums",
-                  item === page
-                    ? "shadow-xs"
-                    : "bg-card text-foreground shadow-xs hover:bg-secondary"
+                  "min-h-10 min-w-10 rounded-md text-xs font-extrabold tabular-nums sm:min-h-0 sm:min-w-0 sm:size-8",
+                  item !== page &&
+                    "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/50"
                 )}
               >
                 {item}
@@ -96,14 +98,14 @@ export function PaginationBar({
 
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           size="sm"
           disabled={loading || page >= totalPages}
           onClick={() => onPageChange(page + 1)}
-          className="h-9 rounded-full bg-card px-3.5 text-sm shadow-xs hover:bg-secondary disabled:opacity-45"
+          className="h-10 rounded-md border-border bg-surface-elevated px-3 text-xs font-extrabold hover:border-primary/40 hover:bg-muted/50 disabled:opacity-45 sm:h-8 sm:px-2.5"
         >
           Next
-          <ChevronRight className="size-4" />
+          <ChevronRight data-icon="inline-end" aria-hidden="true" />
         </Button>
       </div>
     </nav>

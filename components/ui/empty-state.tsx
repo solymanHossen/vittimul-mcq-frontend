@@ -25,21 +25,26 @@ export function EmptyState({
   className,
 }: EmptyStateProps) {
   return (
-    <Empty className={cn("rounded-3xl bg-card px-6 py-14", className)}>
+    <Empty
+      className={cn(
+        "rounded-lg border border-dashed border-border bg-surface-elevated px-5 py-8",
+        className
+      )}
+    >
       <EmptyHeader className="max-w-md">
         {icon && (
           <EmptyMedia
             variant="icon"
-            className="mb-2 size-14 rounded-2xl bg-accent text-accent-foreground [&_svg:not([class*='size-'])]:size-6"
+            className="mb-1 size-11 rounded-lg bg-accent text-accent-text [&_svg:not([class*='size-'])]:size-5"
           >
             {icon}
           </EmptyMedia>
         )}
-        <EmptyTitle className="text-lg font-medium text-foreground">
+        <EmptyTitle className="font-display text-base font-extrabold text-foreground sm:text-lg">
           {title}
         </EmptyTitle>
         {description && (
-          <EmptyDescription className="text-sm leading-relaxed text-muted-foreground">
+          <EmptyDescription className="text-sm leading-relaxed font-semibold text-muted-foreground">
             {description}
           </EmptyDescription>
         )}

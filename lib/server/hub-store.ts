@@ -1430,11 +1430,11 @@ export function generateLocalTutorReply(prompt: string): {
     return {
       relatedTopic: "Physics • Laws of Motion",
       reply:
-        "### Newton's Three Laws of Motion — Exam Quick Guide\n\n" +
-        "1. **First Law (Inertia):** An object stays at rest or uniform motion unless acted upon by a net external force ($\\sum F = 0 \\Rightarrow a = 0$).\n" +
-        "2. **Second Law ($F = ma$):** Net force equals mass times acceleration (or rate of change of momentum $F = \\Delta p / \\Delta t$). SI unit: Newton ($1\\text{ N} = 1\\text{ kg}\\cdot\\text{m/s}^2$).\n" +
-        "3. **Third Law (Action–Reaction):** Every action has an equal and opposite reaction acting on **two different bodies** (they never cancel each other on the same object).\n\n" +
-        "**MCQ Trap to Watch:** Action and reaction forces are equal in magnitude even when masses differ greatly (e.g., Earth pulling an apple vs. apple pulling Earth).",
+        "Newton's Three Laws of Motion — Exam Quick Guide\n\n" +
+        "1. First Law (Inertia): An object stays at rest or uniform motion unless acted upon by a net external force (sum F = 0 => a = 0).\n" +
+        "2. Second Law (F = ma): Net force equals mass times acceleration (or rate of change of momentum F = delta p / delta t). SI unit: Newton (1 N = 1 kg·m/s²).\n" +
+        "3. Third Law (Action–Reaction): Every action has an equal and opposite reaction acting on two different bodies (they never cancel each other on the same object).\n\n" +
+        "MCQ Trap to Watch: Action and reaction forces are equal in magnitude even when masses differ greatly (e.g., Earth pulling an apple vs. apple pulling Earth).",
     }
   }
 
@@ -1442,12 +1442,12 @@ export function generateLocalTutorReply(prompt: string): {
     return {
       relatedTopic: "Mathematics • Rapid Shortcuts",
       reply:
-        "### Quantitative & Algebra Problem-Solving Guide\n\n" +
-        "- **Quadratic Formula:** For $ax^2 + bx + c = 0$, roots are $x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$.\n" +
-        "  - Sum of roots: $\\alpha + \\beta = -b/a$ | Product of roots: $\\alpha\\beta = c/a$.\n" +
-        "- **Factoring Shortcut:** For $5x^2 + 5x + 6 = 0$, discriminant $D = 5^2 - 4(5)(6) = 25 - 120 = -95 < 0$, so roots are complex conjugates.\n" +
-        "- **Successive Percentage Change:** Net change $= a + b + \\frac{ab}{100}$.\n\n" +
-        "**Tip:** Head to **Quick Practice → Mathematics** to run a 10-question speed drill on these shortcuts.",
+        "Quantitative & Algebra Problem-Solving Guide\n\n" +
+        "• Quadratic Formula: For ax² + bx + c = 0, roots are x = (-b ± √(b² - 4ac)) / 2a.\n" +
+        "  Sum of roots: α + β = -b/a | Product of roots: αβ = c/a.\n" +
+        "• Factoring Shortcut: For 5x² + 5x + 6 = 0, discriminant D = 5² - 4(5)(6) = 25 - 120 = -95 < 0, so roots are complex conjugates.\n" +
+        "• Successive Percentage Change: Net change = a + b + (ab / 100).\n\n" +
+        "Tip: Head to Quick Practice → Mathematics to run a 10-question speed drill on these shortcuts.",
     }
   }
 
@@ -1455,11 +1455,11 @@ export function generateLocalTutorReply(prompt: string): {
     return {
       relatedTopic: "Study Strategy • Vittimul Method",
       reply:
-        "### High-Retention Daily Study Loop (30–45 mins)\n\n" +
-        "1. **Clear Due FSRS Cards (10 min):** Open **Spaced Review** first to lock in memories right before forgetting.\n" +
-        "2. **Targeted Weak-Topic Sprint (15 min):** Launch a **Fix-It Drill** or **Quick Practice** session on your lowest-mastery chapter.\n" +
-        "3. **Eliminate Guessing Penalty (10 min):** Review your **What-If No-Guess Score** and **Second-Thought Loss** inside **Analytics** — cutting wild guesses typically boosts BCS scores by 8–15%.\n" +
-        "4. **1v1 Battle Warmdown (5 min):** Play one quick sprint in **Battle Arena** to build recall speed under clock pressure.",
+        "High-Retention Daily Study Loop (30–45 mins)\n\n" +
+        "1. Clear Due FSRS Cards (10 min): Open Spaced Review first to lock in memories right before forgetting.\n" +
+        "2. Targeted Weak-Topic Sprint (15 min): Launch a Fix-It Drill or Quick Practice session on your lowest-mastery chapter.\n" +
+        "3. Eliminate Guessing Penalty (10 min): Review your What-If No-Guess Score and Second-Thought Loss inside Analytics — cutting wild guesses typically boosts BCS scores by 8–15%.\n" +
+        "4. Practice Bot Warmdown (5 min): Play one quick sprint in Battle Arena to build recall speed under clock pressure.",
     }
   }
 
@@ -1469,14 +1469,14 @@ export function generateLocalTutorReply(prompt: string): {
     return {
       relatedTopic: topic?.name ?? "Curriculum Knowledge Base",
       reply:
-        `### From Your Vittimul Curriculum Vault\n\n` +
-        `**Related Question:** ${matchingQuestion.statement}\n\n` +
+        `From Your Curriculum Study Bank\n\n` +
+        `Question: ${matchingQuestion.statement}\n\n` +
         (correctOption
-          ? `**Correct Answer:** (${correctOption.optionKey}) ${correctOption.label}\n\n`
+          ? `Correct Answer: (${correctOption.optionKey}) ${correctOption.label}\n\n`
           : "") +
-        `**Explanation:** ${matchingQuestion.explanation}\n\n` +
+        `Explanation: ${matchingQuestion.explanation}\n\n` +
         (matchingConfusion
-          ? `**Confusion Watch (${matchingConfusion.title}):** ${matchingConfusion.comparisonNote}`
+          ? `Confusion Watch (${matchingConfusion.title}): ${matchingConfusion.comparisonNote}`
           : "Ask me to quiz you on this topic or generate a mnemonic shortcut!"),
     }
   }
@@ -1485,20 +1485,20 @@ export function generateLocalTutorReply(prompt: string): {
     return {
       relatedTopic: matchingConfusion.title,
       reply:
-        `### Confusion Pair Breakdown: ${matchingConfusion.title}\n\n` +
+        `Confusion Pair Breakdown: ${matchingConfusion.title}\n\n` +
         `${matchingConfusion.comparisonNote}\n\n` +
-        "**Next Step:** Try practicing this chapter in **Quick Practice** to verify you don't mix these up under timed pressure.",
+        "Next Step: Try practicing this chapter in Quick Practice to verify you don't mix these up under timed pressure.",
     }
   }
 
   return {
     relatedTopic: "General Academic Assistant",
     reply:
-      `Great question on **"${prompt.trim().slice(0, 80)}"**!\n\n` +
+      `Great question on "${prompt.trim().slice(0, 80)}"!\n\n` +
       "Here is how I recommend breaking it down for competitive MCQ exams:\n" +
-      "1. **Core Concept:** Identify the primary rule, article, or formula involved and anchor it to one concrete example.\n" +
-      "2. **Distractor Check:** Note the 2 most similar concepts that examiners routinely swap as trap options.\n" +
-      "3. **Active Recall:** Test yourself immediately via **Quick Practice** or save a 1-line mnemonic in the **Community** tab.\n\n" +
+      "1. Core Concept: Identify the primary rule, article, or formula involved and anchor it to one concrete example.\n" +
+      "2. Distractor Check: Note the 2 most similar concepts that examiners routinely swap as trap options.\n" +
+      "3. Active Recall: Test yourself immediately via Quick Practice or save a 1-line mnemonic in the Community tab.\n\n" +
       "Feel free to paste any MCQ, math equation, grammar rule, or Bangladesh Constitution article and I'll break it down step by step!",
   }
 }

@@ -31,8 +31,13 @@ export function makeQueryClient() {
 
 export const queryKeys = {
   categories: ["categories"] as const,
-  workspaceSummary: (shell = false) =>
-    ["workspace-summary", shell ? "shell" : "full"] as const,
+  workspaceSummary: (shell = false, track?: string, days?: number) =>
+    [
+      "workspace-summary",
+      shell ? "shell" : "full",
+      ...(track ? [track] : []),
+      ...(days && days !== 7 ? [days] : []),
+    ] as const,
   exams: {
     all: ["exams"] as const,
     list: (params: {
@@ -43,6 +48,13 @@ export const queryKeys = {
       pageSize?: number
     }) => ["exams", "list", params] as const,
   },
+  archive: {
+    all: ["archive"] as const,
+    list: (params: Record<string, unknown>) =>
+      ["archive", "list", params] as const,
+    detail: (examId: string) => ["archive", "detail", examId] as const,
+  },
+  authSessions: ["auth", "sessions"] as const,
   attempts: {
     all: ["attempts"] as const,
   },
@@ -70,8 +82,13 @@ export const queryKeys = {
   },
   curriculum: {
     all: ["curriculum"] as const,
-    list: (params: { q?: string; page?: number; pageSize?: number }) =>
-      ["curriculum", "list", params] as const,
+    list: (params: {
+      q?: string
+      examId?: string
+      subjectId?: string
+      page?: number
+      pageSize?: number
+    }) => ["curriculum", "list", params] as const,
   },
   questionBank: {
     all: ["question-bank"] as const,
@@ -98,6 +115,11 @@ export const queryKeys = {
   challenges: {
     all: ["challenges"] as const,
   },
+  quest: {
+    all: ["quest"] as const,
+    overview: (params: { subjectId?: string | null; category?: string }) =>
+      ["quest", "overview", params.subjectId ?? "HUB", params.category ?? "ALL"] as const,
+  },
   mnemonics: {
     all: ["mnemonics"] as const,
   },
@@ -121,5 +143,9 @@ export const queryKeys = {
       page?: number
       pageSize?: number
     }) => ["admin", "billing", "payments", params] as const,
+    archive: (params: { status?: string; q?: string }) =>
+      ["admin", "archive", params] as const,
+    archiveHistory: (examId: string) =>
+      ["admin", "archive", "history", examId] as const,
   },
 } as const

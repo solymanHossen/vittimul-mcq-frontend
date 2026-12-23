@@ -67,6 +67,7 @@ describe("React Hook Form Auth Components", () => {
     )
 
     render(<LoginForm />)
+    expect(screen.getAllByAltText("Vittimul MCQ").length).toBeGreaterThan(0)
 
     // Switch to Password tab and submit empty form to trigger Zod validation
     await user.click(screen.getByRole("tab", { name: /password/i }))
@@ -134,8 +135,8 @@ describe("React Hook Form Auth Components", () => {
 
     render(<LoginForm />)
 
-    await user.type(screen.getByLabelText(/mobile number/i), "01700000001")
-    await user.click(screen.getByRole("button", { name: /^login$/i }))
+    await user.type(screen.getByLabelText(/mobile number/i), "1700000001")
+    await user.click(screen.getByRole("button", { name: /send otp/i }))
 
     expect(await screen.findByText(/654321/)).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: /fill otp/i }))
@@ -185,9 +186,7 @@ describe("React Hook Form Auth Components", () => {
     await user.type(screen.getByLabelText(/^password$/i), "StrongPass1")
     await user.type(screen.getByLabelText(/confirm password/i), "Mismatch1")
 
-    await user.click(
-      screen.getByRole("button", { name: /create aspirant account/i })
-    )
+    await user.click(screen.getByRole("button", { name: /create account/i }))
     expect(
       await screen.findByText(/passwords do not match/i)
     ).toBeInTheDocument()
@@ -196,9 +195,7 @@ describe("React Hook Form Auth Components", () => {
     const confirmInput = screen.getByLabelText(/confirm password/i)
     await user.clear(confirmInput)
     await user.type(confirmInput, "StrongPass1")
-    await user.click(
-      screen.getByRole("button", { name: /create aspirant account/i })
-    )
+    await user.click(screen.getByRole("button", { name: /create account/i }))
 
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith(
@@ -229,16 +226,16 @@ describe("React Hook Form Auth Components", () => {
       screen.getByLabelText(/registered email/i),
       "student@vittimul.com"
     )
-    await user.click(
-      screen.getByRole("button", { name: /send password reset link/i })
-    )
+    await user.click(screen.getByRole("button", { name: /send reset link/i }))
 
-    expect(await screen.findByText(/reset link sent!/i)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/password reset link has been sent/i)
+    ).toBeInTheDocument()
   })
 
   it("ResetPasswordForm handles missing token and submits valid password reset", async () => {
     const { rerender } = render(<ResetPasswordForm token="" />)
-    expect(screen.getByText(/invalid reset link/i)).toBeInTheDocument()
+    expect(screen.getByText(/no longer valid/i)).toBeInTheDocument()
 
     const user = userEvent.setup()
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
@@ -258,9 +255,7 @@ describe("React Hook Form Auth Components", () => {
       screen.getByLabelText(/confirm new password/i),
       "UpdatedPass1"
     )
-    await user.click(
-      screen.getByRole("button", { name: /save & set new password/i })
-    )
+    await user.click(screen.getByRole("button", { name: /save new password/i }))
 
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith("/login?reset=true")
@@ -290,28 +285,47 @@ describe("React Hook Form Auth Components", () => {
       screen.getByRole("button", { name: /resend verification code/i })
     )
 
-    expect(await screen.findByText(/fresh otp sent!/i)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/new 6-digit verification code/i)
+    ).toBeInTheDocument()
     expect(screen.getByText("654321")).toBeInTheDocument()
   })
 
-  it("AuthShell keeps home navigation and route-specific guidance across account flows", () => {
+  it("AuthShell preserves login and shows unique imagery for other auth flows", () => {
     mockPathname = "/login"
     const { rerender } = render(
       <AuthShell>
         <div>Form Slot</div>
       </AuthShell>
     )
-    expect(screen.getByRole("link", { name: /^home$/i })).toHaveAttribute(
+    expect(screen.getByText("Prepare with confidence.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /back to home/i })).toHaveAttribute(
       "href",
       "/"
     )
     expect(screen.getByText("Form Slot")).toBeInTheDocument()
-    expect(screen.getByAltText(/দুজন শিক্ষার্থী/)).toBeInTheDocument()
-    for (const [path, guidance] of [
-      ["/register", "বড় সম্ভাবনা।"],
-      ["/forgot-password", "থেমে থাকবে না।"],
-      ["/reset-password/token", "থেমে থাকবে না।"],
-      ["/verify-email", "আপনার নিরাপত্তা।"],
+    expect(screen.getByAltText(/two students studying/i)).toBeInTheDocument()
+    for (const [path, guidance, imageAlt] of [
+      [
+        "/register",
+        "Prepare with confidence.",
+        "Student holding books in a library",
+      ],
+      [
+        "/forgot-password",
+        "Never lose your progress.",
+        "Student checking account recovery details on a phone in a library",
+      ],
+      [
+        "/reset-password/token",
+        "Stay protected.",
+        "Student checking account recovery details on a phone in a library",
+      ],
+      [
+        "/verify-email",
+        "Verify to begin.",
+        "Student studying with a notebook in a library",
+      ],
     ]) {
       mockPathname = path!
       rerender(
@@ -320,10 +334,13 @@ describe("React Hook Form Auth Components", () => {
         </AuthShell>
       )
       expect(screen.getByText(guidance!)).toBeInTheDocument()
-      expect(screen.getByRole("link", { name: /^home$/i })).toHaveAttribute(
-        "href",
-        "/"
-      )
+      expect(screen.getByAltText(imageAlt!)).toBeInTheDocument()
+      expect(
+        screen.getByRole("link", { name: /back to home/i })
+      ).toHaveAttribute("href", "/")
+      expect(
+        screen.getByRole("link", { name: /vittimul mcq home/i })
+      ).toHaveAttribute("href", "/")
     }
   })
 })

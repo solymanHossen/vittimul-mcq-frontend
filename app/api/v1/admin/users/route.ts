@@ -25,17 +25,20 @@ async function handleGetUsers(request: NextRequest) {
   if (!auth.ok) return auth.response
 
   const q = (request.nextUrl.searchParams.get("q") ?? "").trim() || undefined
-  const { page, pageSize, skip } = parsePaginationParams(
+  const { page, pageSize } = parsePaginationParams(
     request.nextUrl.searchParams,
     20,
     100
   )
-  const allUsers = await adminDb.users.list(q)
-  const pagedUsers = allUsers.slice(skip, skip + pageSize)
+  const { users: pagedUsers, total } = await adminDb.users.listPaginated(
+    q,
+    page,
+    pageSize
+  )
   return apiSuccess(
     {
       users: pagedUsers,
-      pagination: buildPaginationMeta(allUsers.length, page, pageSize),
+      pagination: buildPaginationMeta(total, page, pageSize),
     },
     "Users retrieved."
   )
@@ -71,14 +74,16 @@ async function handlePatchUser(request: NextRequest) {
     )
   }
 
-  const updated = await adminDb.users.update(body.data.id, {
+  const result = await adminDb.users.update(body.data.id, {
     role: body.data.role,
     isActive: body.data.isActive,
+    actorRole: auth.user.role,
   })
-  if (!updated) {
-    return apiError("User not found.", 404, "USER_NOT_FOUND")
+  if (!result.ok) {
+    return apiError(result.message, result.status, result.code)
   }
 
+  const updated = result.user
   await recordAuditEvent({
     request,
     action: "ADMIN_USER_UPDATED",

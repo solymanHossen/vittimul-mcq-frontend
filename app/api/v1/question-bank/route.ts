@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server"
 import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
+import { getActiveExamLockState } from "@/lib/server/review-helpers"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
@@ -27,6 +28,22 @@ async function handleGetQuestionBank(request: NextRequest) {
   const q = (request.nextUrl.searchParams.get("q") ?? "").trim() || undefined
 
   if (paperId) {
+    const isMemoryTest =
+      (process.env.NODE_ENV === "test" || Boolean(process.env.VITEST)) &&
+      process.env.USE_PRISMA_IN_TESTS !== "true"
+    if (!isMemoryTest) {
+      const { hasActiveRankedOrLive } = await getActiveExamLockState(
+        auth.user.id,
+        Date.now()
+      )
+      if (hasActiveRankedOrLive) {
+        return apiError(
+          "Question Bank solutions are paused while a live or friend challenge exam is in progress.",
+          403,
+          "LIVE_EXAM_IN_PROGRESS"
+        )
+      }
+    }
     const data = await hubDb.questionBank.getPaperWithQuestions(paperId)
     if (!data) {
       return apiError("Question paper not found.", 404, "PAPER_NOT_FOUND")

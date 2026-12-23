@@ -1,4 +1,11 @@
+"use client"
+
+import { useEffect, useState, type CSSProperties } from "react"
 import Link from "next/link"
+import api from "@/lib/api"
+import { cn } from "@/lib/utils"
+import { buildBrandColorTokens, normalizeHexColor } from "@/lib/brand-colors"
+import type { ExamCategory } from "@/types/domain"
 import { ArrowRight, CheckCircle2, ChevronRight } from "lucide-react"
 
 function EyebrowDocIcon({ className }: { className?: string }) {
@@ -142,6 +149,7 @@ const QUESTION_BANKS = [
     name: "BCS ও সরকারি চাকরি",
     detail: "সাধারণ জ্ঞান ও বিষয়ভিত্তিক প্রশ্ন",
     query: "BCS",
+    code: "BCS",
     label: "চাকরি",
     renderIcon: () => <BcsBadgeIcon className="size-5.5" />,
   },
@@ -149,6 +157,7 @@ const QUESTION_BANKS = [
     name: "বিশ্ববিদ্যালয় ভর্তি",
     detail: "ইউনিট ও পরীক্ষাভিত্তিক প্রশ্নব্যাংক",
     query: "University",
+    code: "ADMISSION",
     label: "ভর্তি",
     renderIcon: () => <UniversityCrestIcon className="size-6" />,
   },
@@ -156,6 +165,7 @@ const QUESTION_BANKS = [
     name: "মেডিকেল ও ডেন্টাল",
     detail: "বিজ্ঞানভিত্তিক প্রস্তুতির প্রশ্ন",
     query: "Medical",
+    code: "MEDICAL",
     label: "ভর্তি",
     renderIcon: () => <MedicalCrossIcon className="size-5.5" />,
   },
@@ -163,12 +173,30 @@ const QUESTION_BANKS = [
     name: "ব্যাংক ও আর্থিক প্রতিষ্ঠান",
     detail: "ব্যাংক নিয়োগের প্রশ্নব্যাংক",
     query: "Bank",
+    code: "BANK",
     label: "চাকরি",
     renderIcon: () => <BankLedgerIcon className="size-5.5" />,
   },
 ] as const
 
 export function LandingQuestionBank() {
+  const [categories, setCategories] = useState<ExamCategory[]>([])
+
+  useEffect(() => {
+    let active = true
+    api
+      .get<{ categories: ExamCategory[] }>("/categories")
+      .then(({ data }) => {
+        if (active) setCategories(data.categories)
+      })
+      .catch(() => {
+        /* Retain the site theme when category data is unavailable. */
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
   return (
     <div>
       <div className="mb-8 flex flex-col justify-between gap-5 sm:mb-10 sm:flex-row sm:items-end">
@@ -177,7 +205,10 @@ export function LandingQuestionBank() {
             <EyebrowDocIcon className="size-4 shrink-0" />
             <span>প্রস্তুতির লক্ষ্য</span>
           </div>
-          <h2 id="bank-title" className="mt-3 landing-section-title">
+          <h2
+            id="bank-title"
+            className="mt-3 font-display text-3xl leading-tight font-extrabold tracking-tight text-balance text-foreground sm:text-4xl lg:text-5xl"
+          >
             লক্ষ্য আপনার। প্রস্তুতি এখানেই।
           </h2>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-foreground/65 sm:text-lg">
@@ -191,7 +222,7 @@ export function LandingQuestionBank() {
         >
           <span>পুরো প্রশ্নব্যাংক দেখুন</span>
           <ArrowRight
-            className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+            className="size-4 transition-colors duration-150 ease-out"
             aria-hidden="true"
           />
         </Link>
@@ -201,38 +232,67 @@ export function LandingQuestionBank() {
         aria-label="পরীক্ষার প্রশ্নব্যাংক"
         className="grid gap-3 sm:grid-cols-2 lg:gap-4"
       >
-        {QUESTION_BANKS.map(({ name, detail, query, label, renderIcon }) => (
-          <Link
-            key={query}
-            href={`/question-bank?q=${encodeURIComponent(query)}`}
-            className="group flex min-h-28 min-w-0 items-center gap-4 rounded-[1.1rem] border border-border bg-background p-5 transition-colors duration-200 hover:border-primary/45 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-5"
-          >
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-accent group-hover:text-foreground">
-              {renderIcon()}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="inline-flex items-center gap-2">
-                <span className="text-xs font-semibold text-primary">
-                  {label}
-                </span>
+        {QUESTION_BANKS.map(
+          ({ name, detail, query, code, label, renderIcon }) => {
+            const category = categories.find(
+              (item) => item.code.toUpperCase() === code
+            )
+            let style: CSSProperties | undefined
+            if (category) {
+              const hex = normalizeHexColor(category.brandColor)
+              const light = buildBrandColorTokens(hex, "light")
+              const dark = buildBrandColorTokens(hex, "dark")
+              style = {
+                "--category-light-primary": light.primary,
+                "--category-dark-primary": dark.primary,
+                "--category-light-accent": light.accent,
+                "--category-dark-accent": dark.accent,
+                "--category-light-label": light.accentForeground,
+                "--category-dark-label": dark.accentForeground,
+              } as CSSProperties
+            }
+            return (
+              <Link
+                key={query}
+                style={style}
+                href={`/question-bank?q=${encodeURIComponent(query)}`}
+                className="group flex min-w-0 items-center gap-3 rounded-xl border border-border bg-surface-elevated p-4 shadow-sm transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-4"
+              >
                 <span
-                  className="size-1 rounded-full bg-border"
+                  className={cn(
+                    "flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors duration-150",
+                    category
+                      ? "bg-(--category-light-accent) text-(--category-light-label) dark:bg-(--category-dark-accent) dark:text-(--category-dark-label)"
+                      : "bg-accent text-accent-text"
+                  )}
+                >
+                  {renderIcon()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="inline-flex items-center gap-2">
+                    <span className="text-sm font-semibold text-foreground/60">
+                      {label}
+                    </span>
+                    <span
+                      className="size-1 rounded-full bg-border"
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <span className="mt-1 block text-xl leading-snug font-extrabold text-foreground transition-colors group-hover:text-foreground sm:text-2xl">
+                    {name}
+                  </span>
+                  <span className="mt-1 block text-base leading-snug font-medium text-pretty text-muted-foreground">
+                    {detail}
+                  </span>
+                </span>
+                <ChevronRight
+                  className="size-4 shrink-0 text-muted-foreground/70 transition-colors duration-150 ease-out group-hover:text-primary"
                   aria-hidden="true"
                 />
-              </span>
-              <span className="mt-1 block text-lg leading-snug font-bold text-foreground transition-colors group-hover:text-foreground sm:text-xl">
-                {name}
-              </span>
-              <span className="mt-1 block text-sm leading-relaxed font-medium text-pretty text-muted-foreground">
-                {detail}
-              </span>
-            </span>
-            <ChevronRight
-              className="size-4 shrink-0 text-muted-foreground/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary"
-              aria-hidden="true"
-            />
-          </Link>
-        ))}
+              </Link>
+            )
+          }
+        )}
       </nav>
 
       <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-3">

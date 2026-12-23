@@ -22,6 +22,8 @@ export interface RateLimitResult {
 export const RATE_LIMIT_POLICIES = {
   authStrict: { limit: 15, windowMs: 15 * 60 * 1000 },
   otp: { limit: 5, windowMs: 15 * 60 * 1000 },
+  otpPerPhone: { limit: 5, windowMs: 15 * 60 * 1000 },
+  otpVerifyPerPhone: { limit: 10, windowMs: 15 * 60 * 1000 },
   authSession: { limit: 60, windowMs: 15 * 60 * 1000 },
   aiTutor: { limit: 25, windowMs: 5 * 60 * 1000 },
   billingQuote: { limit: 20, windowMs: 10 * 60 * 1000 },
@@ -225,23 +227,49 @@ export function resetRateLimiter(): void {
   warnedUpstashFallback = false
 }
 
+function extractRightmostForwardedIp(forwarded: string | null): string | null {
+  if (!forwarded) return null
+  const parts = forwarded
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+  if (parts.length === 0) return null
+  // Rightmost IP is appended by our edge reverse proxy (Hostinger LiteSpeed / Nginx) and cannot be spoofed by clients
+  return parts[parts.length - 1] ?? null
+}
+
 export function getClientIp(request: Request): string {
-  // Prefer edge/reverse-proxy authenticated client IP headers that clients cannot trivially spoof
-  const cfIp = request.headers.get("cf-connecting-ip")?.trim()
-  if (cfIp) return cfIp
-
-  const realIp = request.headers.get("x-real-ip")?.trim()
-  if (realIp) return realIp
-
-  // Only honor x-forwarded-for when behind a trusted proxy or in non-production dev/tests
-  const trustForwarded =
+  // Never collapse all production traffic into one "127.0.0.1" bucket unless TRUST_PROXY="false" explicitly.
+  // On Hostinger Shared Hosting (LiteSpeed) or Cloudflare, configure TRUSTED_PROXY_HEADER explicitly.
+  const trustProxy =
     process.env.NODE_ENV !== "production" ||
-    process.env.TRUST_PROXY === "true"
-  if (trustForwarded) {
-    const forwarded = request.headers.get("x-forwarded-for")
-    if (forwarded) {
-      const first = forwarded.split(",")[0]?.trim()
-      if (first) return first
+    process.env.TRUST_PROXY !== "false"
+
+  if (trustProxy) {
+    const mode = (process.env.TRUSTED_PROXY_HEADER ?? "auto")
+      .trim()
+      .toLowerCase()
+
+    if (mode === "cf-connecting-ip") {
+      const cfIp = request.headers.get("cf-connecting-ip")?.trim()
+      if (cfIp) return cfIp
+    }
+
+    if (mode === "x-real-ip" || mode === "auto") {
+      const realIp = request.headers.get("x-real-ip")?.trim()
+      if (realIp) return realIp
+    }
+
+    if (mode === "x-forwarded-for" || mode === "auto") {
+      const xffIp = extractRightmostForwardedIp(
+        request.headers.get("x-forwarded-for")
+      )
+      if (xffIp) return xffIp
+    }
+
+    if (mode === "auto") {
+      const cfIp = request.headers.get("cf-connecting-ip")?.trim()
+      if (cfIp) return cfIp
     }
   }
 

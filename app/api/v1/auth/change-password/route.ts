@@ -1,6 +1,10 @@
 import type { NextRequest } from "next/server"
 import { changePasswordApiSchema } from "@/lib/validators"
-import { authenticateRequest, issueTokenPair } from "@/lib/server/auth-service"
+import {
+  authenticateRequest,
+  detectClientType,
+  issueTokenPair,
+} from "@/lib/server/auth-service"
 import { db } from "@/lib/server/db"
 import { hashPassword, verifyPassword } from "@/lib/server/crypto"
 import { setAuthCookies } from "@/lib/server/cookies"
@@ -31,35 +35,57 @@ async function handleChangePassword(request: NextRequest) {
   }
 
   const { currentPassword, newPassword } = body.data
-  const validCurrent = await verifyPassword(
-    currentPassword,
-    auth.user.passwordHash
-  )
-  if (!validCurrent) {
-    await recordAuditEvent({
-      request,
-      action: "AUTH_PASSWORD_CHANGE_FAILED",
-      severity: "WARN",
-      actorUserId: auth.user.id,
-      actorEmail: auth.user.email,
-      metadata: { reason: "INVALID_CURRENT_PASSWORD" },
-    })
-    return apiError(
-      "Current password is incorrect.",
-      400,
-      "INVALID_CURRENT_PASSWORD"
+
+  // If the account already has a user-set password, verify currentPassword strictly.
+  // Mobile-OTP accounts with `hasPassword === false` may set their first password directly.
+  if (auth.user.hasPassword) {
+    if (!currentPassword) {
+      return apiError(
+        "Current password is required.",
+        400,
+        "CURRENT_PASSWORD_REQUIRED"
+      )
+    }
+    const validCurrent = await verifyPassword(
+      currentPassword,
+      auth.user.passwordHash
     )
+    if (!validCurrent) {
+      await recordAuditEvent({
+        request,
+        action: "AUTH_PASSWORD_CHANGE_FAILED",
+        severity: "WARN",
+        actorUserId: auth.user.id,
+        actorEmail: auth.user.email,
+        metadata: { reason: "INVALID_CURRENT_PASSWORD" },
+      })
+      return apiError(
+        "Current password is incorrect.",
+        400,
+        "INVALID_CURRENT_PASSWORD"
+      )
+    }
   }
 
   const newHash = await hashPassword(newPassword)
-  await db.users.update(auth.user.id, { passwordHash: newHash })
+  await db.users.update(auth.user.id, {
+    passwordHash: newHash,
+    hasPassword: true,
+  })
   // Revoke all old tokens across all devices immediately
   await db.users.incrementTokenVersion(auth.user.id)
   await db.refreshTokens.revokeAllForUser(auth.user.id)
 
-  // Issue fresh token pair for the current session
+  // Issue fresh token pair for the current session.
+  // Never downgrade cookie-authenticated web sessions to MOBILE JSON refresh-token delivery.
   const freshUser = (await db.users.findById(auth.user.id))!
-  const tokens = await issueTokenPair(freshUser)
+  const authHeader = request.headers.get("authorization")
+  const hasBearerHeader = Boolean(
+    authHeader && authHeader.toLowerCase().startsWith("bearer ")
+  )
+  const clientType =
+    hasBearerHeader && detectClientType(request) === "MOBILE" ? "MOBILE" : "WEB"
+  const tokens = await issueTokenPair(freshUser, { request, clientType })
 
   await recordAuditEvent({
     request,
@@ -67,16 +93,27 @@ async function handleChangePassword(request: NextRequest) {
     severity: "INFO",
     actorUserId: freshUser.id,
     actorEmail: freshUser.email,
+    metadata: { initialSetup: !auth.user.hasPassword },
   })
 
   const response = apiSuccess(
-    { changed: true, accessToken: tokens.accessToken },
-    "Password changed successfully. All other sessions have been signed out."
+    {
+      changed: true,
+      ...(hasBearerHeader ? { accessToken: tokens.accessToken } : {}),
+      ...(clientType === "MOBILE"
+        ? { refreshToken: tokens.refreshToken }
+        : {}),
+    },
+    auth.user.hasPassword
+      ? "Password changed successfully. All other sessions have been signed out."
+      : "Password set successfully. You can now sign in with password too."
   )
-  setAuthCookies(response, {
-    accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-  })
+  if (clientType === "WEB") {
+    setAuthCookies(response, {
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    })
+  }
   return response
 }
 

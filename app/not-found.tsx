@@ -5,24 +5,24 @@ import { Button } from "@/components/ui/button"
 export default function NotFound() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background p-5 text-foreground">
-      <section className="w-full max-w-lg rounded-[2rem] bg-card p-8 text-center sm:p-12">
-        <span className="mx-auto mb-6 flex size-16 items-center justify-center rounded-3xl bg-accent text-accent-foreground">
-          <Compass className="size-8" />
+      <section className="w-full max-w-lg rounded-lg border border-border bg-card p-8 text-center shadow-sm sm:p-10">
+        <span className="mx-auto mb-6 flex size-14 items-center justify-center rounded-md bg-accent text-accent-foreground">
+          <Compass className="size-7" aria-hidden="true" />
         </span>
-        <p className="mb-3 text-sm font-medium text-primary">
+        <p className="mb-2 text-sm font-bold text-primary">
           404 · Page not found
         </p>
-        <h1 className="text-3xl font-normal tracking-tight">
+        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
           Let’s find your way back.
         </h1>
-        <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+        <p className="mt-3 text-sm leading-relaxed font-medium text-muted-foreground sm:text-base">
           This page may have moved. Your next step is still waiting in your
           learning workspace.
         </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <div className="mt-7 flex flex-wrap justify-center gap-3">
           <Button asChild>
             <Link href="/">
-              <ArrowLeft data-icon="inline-start" />
+              <ArrowLeft data-icon="inline-start" aria-hidden="true" />
               Back to home
             </Link>
           </Button>

@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server"
 import { resendVerificationSchema } from "@/lib/validators"
 import { db } from "@/lib/server/db"
-import { generateOtp, sha256 } from "@/lib/server/crypto"
+import { generateOtp, hmacOtpHash, sha256 } from "@/lib/server/crypto"
 import { shouldExposeDevAuthHints } from "@/lib/server/auth-service"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
 import { withApiGuard } from "@/lib/server/api-guard"
@@ -40,14 +40,31 @@ async function handleResendVerification(request: NextRequest) {
   if (!parsed.ok) return parsed.response
 
   const { email } = parsed.data
-  const user = await db.users.findByEmail(email)
+  const normalizedEmail = email.trim().toLowerCase()
+  const emailLimit = await checkRateLimit(
+    `resend-otp:email:${sha256(normalizedEmail)}`,
+    {
+      limit: 3,
+      windowMs: 10 * 60 * 1000,
+    }
+  )
+  if (!emailLimit.allowed) {
+    return apiError(
+      "Too many verification emails requested for this address. Please wait before retrying.",
+      429,
+      "RATE_LIMITED",
+      undefined,
+      { "Retry-After": String(emailLimit.retryAfterSeconds) }
+    )
+  }
+  const user = await db.users.findByEmail(normalizedEmail)
 
   let devVerificationOtp: string | undefined
   if (user && !user.emailVerified) {
     const otp = generateOtp()
     await db.verificationOtps.create({
       email: user.email,
-      otpHash: sha256(otp),
+      otpHash: hmacOtpHash(otp, user.email.toLowerCase()),
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
     })
     await recordAuditEvent({

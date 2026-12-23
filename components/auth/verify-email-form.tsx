@@ -5,19 +5,27 @@ import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Controller, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Mail,
+  MailCheck,
+  RefreshCw,
+} from "lucide-react"
 import api, { ApiError } from "@/lib/api"
 import { verifyEmailSchema, type VerifyEmailInput } from "@/lib/validators"
 import { Button } from "@/components/ui/button"
 import {
   AuthInput,
   AUTH_BUTTON_CLASS,
+  AUTH_DESCRIPTION_CLASS,
   AUTH_EYEBROW_CLASS,
+  AUTH_LABEL_CLASS,
   AUTH_TITLE_ACCENT_CLASS,
   AUTH_TITLE_ACCENT_STYLE,
   AUTH_TITLE_BASE_STYLE,
   AUTH_TITLE_CLASS,
 } from "@/components/auth/auth-input"
-import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
   InputOTP,
@@ -33,12 +41,12 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import {
-  Mail,
-  ArrowLeft,
-  CheckCircle2,
-  RefreshCw,
-  MailCheck,
-} from "lucide-react"
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
+import { Spinner } from "@/components/ui/spinner"
 
 interface ResendResponse {
   sent: boolean
@@ -111,12 +119,12 @@ export function VerifyEmailForm() {
     setInfoMessage("")
     setResending(true)
     try {
-      const { data, message } = await api.post<ResendResponse>(
+      const { data } = await api.post<ResendResponse>(
         "/auth/resend-verification",
         { email }
       )
       setInfoMessage(
-        message ?? "A new 6-digit verification code has been sent."
+        "A new 6-digit verification code has been sent to your email."
       )
       if (data.devVerificationOtp) {
         setDevOtpHint(data.devVerificationOtp)
@@ -125,7 +133,7 @@ export function VerifyEmailForm() {
       if (error instanceof ApiError) {
         setServerError(error.message)
       } else {
-        setServerError("Could not resend verification code.")
+        setServerError("Could not send a new code. Please try again.")
       }
     } finally {
       setResending(false)
@@ -133,11 +141,11 @@ export function VerifyEmailForm() {
   }
 
   return (
-    <Card className="w-full gap-6 rounded-none border-0 bg-transparent p-0 shadow-none">
-      <CardHeader className="flex flex-col gap-2.5 p-0 text-left">
+    <Card className="w-full gap-4 rounded-none border-0 bg-transparent p-0 shadow-none sm:gap-5">
+      <CardHeader className="flex flex-col gap-1.5 p-0 text-left sm:gap-2">
         <span className={AUTH_EYEBROW_CLASS}>
           <MailCheck className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>Email Verification</span>
+          <span>Email verification</span>
         </span>
         <CardTitle
           role="heading"
@@ -153,107 +161,111 @@ export function VerifyEmailForm() {
             email
           </span>
         </CardTitle>
-        <CardDescription className="text-base leading-relaxed text-foreground/65 sm:text-lg">
-          Enter the 6-digit verification code sent to your email.
+        <CardDescription className={AUTH_DESCRIPTION_CLASS}>
+          Enter the 6-digit verification code sent to your email to finish
+          creating your account.
         </CardDescription>
       </CardHeader>
 
       <form
         onSubmit={handleSubmit(onSubmit)}
         noValidate
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-4 sm:gap-5"
       >
-        <CardContent className="flex flex-col gap-5 p-0">
-          {devOtpHint && (
-            <Alert className="border-border bg-success-subtle text-success">
-              <CheckCircle2 className="size-4" />
-              <AlertDescription className="text-sm font-bold">
-                Dev Mode OTP:{" "}
-                <span className="font-mono font-semibold">{devOtpHint}</span>
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {infoMessage && (
-            <Alert className="border-border bg-success-subtle text-success">
-              <CheckCircle2 className="size-4" />
-              <AlertDescription className="text-sm font-bold">
-                {infoMessage}
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {serverError && (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>{serverError}</AlertDescription>
-            </Alert>
-          )}
-
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="email" className="pl-1 text-sm font-bold">
-              Email Address
-            </Label>
-            <AuthInput
-              id="email"
-              type="email"
-              placeholder="aspirant@example.com"
-              autoComplete="email"
-              icon={<Mail />}
-              aria-invalid={Boolean(errors.email)}
-              {...register("email")}
-            />
-            {errors.email && (
-              <p className="pl-1 text-sm text-destructive" role="alert">
-                {errors.email.message}
-              </p>
+        <CardContent className="p-0">
+          <FieldGroup className="gap-3.5 sm:gap-4">
+            {devOtpHint && (
+              <Alert className="border-border bg-success-subtle text-success">
+                <CheckCircle2 className="size-4" />
+                <AlertDescription className="text-sm font-bold">
+                  Dev Mode OTP:{" "}
+                  <span className="font-mono font-semibold">{devOtpHint}</span>
+                </AlertDescription>
+              </Alert>
             )}
-          </div>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="otp" className="pl-1 text-sm font-bold">
-              6-Digit Verification Code
-            </Label>
-            <div className="flex justify-center pt-1">
-              <Controller
-                name="otp"
-                control={control}
-                render={({ field }) => (
-                  <InputOTP
-                    id="otp"
-                    maxLength={6}
-                    value={field.value}
-                    onChange={field.onChange}
-                    aria-label="6-digit verification code"
-                  >
-                    <InputOTPGroup className="gap-1.5 sm:gap-2">
-                      {[0, 1, 2, 3, 4, 5].map((index) => (
-                        <InputOTPSlot
-                          key={index}
-                          index={index}
-                          className="h-12 w-9 rounded-lg border border-border bg-background text-lg font-bold text-foreground transition-colors first:rounded-l-lg last:rounded-r-lg data-[active=true]:border-primary data-[active=true]:ring-3 data-[active=true]:ring-ring/20 sm:h-14 sm:w-12"
-                        />
-                      ))}
-                    </InputOTPGroup>
-                  </InputOTP>
-                )}
+            {infoMessage && (
+              <Alert className="border-border bg-success-subtle text-success">
+                <CheckCircle2 className="size-4" />
+                <AlertDescription className="text-sm font-bold">
+                  {infoMessage}
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {serverError && (
+              <Alert variant="destructive" role="alert">
+                <AlertDescription>{serverError}</AlertDescription>
+              </Alert>
+            )}
+
+            <Field
+              data-invalid={Boolean(errors.email) || undefined}
+              data-disabled={isSubmitting || undefined}
+            >
+              <FieldLabel htmlFor="email" className={AUTH_LABEL_CLASS}>
+                Email address
+              </FieldLabel>
+              <AuthInput
+                id="email"
+                type="email"
+                placeholder="name@example.com"
+                autoComplete="email"
+                disabled={isSubmitting}
+                icon={<Mail aria-hidden="true" />}
+                aria-invalid={Boolean(errors.email)}
+                {...register("email")}
               />
-            </div>
-            {errors.otp && (
-              <p className="text-center text-sm text-destructive" role="alert">
-                {errors.otp.message}
-              </p>
-            )}
-          </div>
+              <FieldError errors={[errors.email]} className="pl-1" />
+            </Field>
+
+            <Field
+              data-invalid={Boolean(errors.otp) || undefined}
+              data-disabled={isSubmitting || undefined}
+            >
+              <FieldLabel htmlFor="otp" className={AUTH_LABEL_CLASS}>
+                6-digit verification code
+              </FieldLabel>
+              <div className="flex justify-center pt-0.5">
+                <Controller
+                  name="otp"
+                  control={control}
+                  render={({ field }) => (
+                    <InputOTP
+                      id="otp"
+                      maxLength={6}
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled={isSubmitting}
+                      aria-label="6-digit verification code"
+                    >
+                      <InputOTPGroup className="gap-1.5 sm:gap-2">
+                        {[0, 1, 2, 3, 4, 5].map((index) => (
+                          <InputOTPSlot
+                            key={index}
+                            index={index}
+                            className="h-12 w-10 rounded-lg border border-border bg-background text-lg font-bold text-foreground transition-colors first:rounded-l-lg last:rounded-r-lg data-[active=true]:border-primary data-[active=true]:ring-3 data-[active=true]:ring-ring/20 sm:h-13 sm:w-12"
+                          />
+                        ))}
+                      </InputOTPGroup>
+                    </InputOTP>
+                  )}
+                />
+              </div>
+              <FieldError errors={[errors.otp]} className="text-center" />
+            </Field>
+          </FieldGroup>
         </CardContent>
 
-        <CardFooter className="flex-col items-stretch gap-4 border-0 bg-transparent p-0">
+        <CardFooter className="flex-col items-stretch gap-3 border-0 bg-transparent p-0">
           <Button
             type="submit"
             size="lg"
             className={AUTH_BUTTON_CLASS}
             disabled={isSubmitting}
           >
-            {isSubmitting ? "Verifying..." : "Verify Email Address"}
+            {isSubmitting && <Spinner data-icon="inline-start" />}
+            {isSubmitting ? "Verifying..." : "Verify email"}
           </Button>
 
           <Button
@@ -265,15 +277,16 @@ export function VerifyEmailForm() {
           >
             <RefreshCw
               className={`size-4 ${resending ? "animate-spin" : ""}`}
+              aria-hidden="true"
             />
             {resending ? "Sending new code..." : "Resend verification code"}
           </Button>
 
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground sm:text-[15px]"
           >
-            <ArrowLeft className="size-4" />
+            <ArrowLeft className="size-4" aria-hidden="true" />
             Back to Sign In
           </Link>
         </CardFooter>

@@ -14,6 +14,7 @@ import type {
   Topic,
   TopicPrerequisite,
   UserQuestionProgress,
+  UserVideoProgressSummary,
   VideoLesson,
 } from "@/types/domain"
 import { computeContentHash } from "@/lib/engine/curriculum"
@@ -30,6 +31,8 @@ export interface PlatformState {
   attempts: ExamAttempt[]
   /** Keyed by userId -> questionId -> progress */
   progressByUser: Record<string, Record<string, UserQuestionProgress>>
+  /** Keyed by userId -> videoLessonId -> watch progress */
+  videoProgressByUser: Record<string, Record<string, UserVideoProgressSummary>>
   reviewEvents: ReviewEvent[]
   challenges: FriendChallenge[]
   mnemonics: QuestionMnemonic[]
@@ -499,6 +502,7 @@ function createSeedState(): PlatformState {
     progressByUser: {
       usr_demo_student: studentProgress,
     },
+    videoProgressByUser: {},
     reviewEvents: [],
     challenges,
     mnemonics,
@@ -529,6 +533,16 @@ export function getUserProgressMap(
     state.progressByUser[userId] = {}
   }
   return state.progressByUser[userId]
+}
+
+export function getUserVideoProgressMap(
+  userId: string
+): Record<string, UserVideoProgressSummary> {
+  const state = getPlatformState()
+  if (!state.videoProgressByUser[userId]) {
+    state.videoProgressByUser[userId] = {}
+  }
+  return state.videoProgressByUser[userId]
 }
 
 export function generateInviteCode(): string {

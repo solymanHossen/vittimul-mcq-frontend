@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import {
   keepPreviousData,
   useMutation,
@@ -25,6 +25,7 @@ import type {
   AdminBillingOverviewDto,
   BillingCycle,
   CouponDiscountType,
+  PaymentMethod,
   PaymentOrderDto,
   PlanTier,
   PromoCouponDto,
@@ -38,15 +39,15 @@ import { PaginationBar } from "@/components/ui/pagination-bar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { Spinner } from "@/components/ui/spinner"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+  FilterChipsRow,
+  FilterField,
+  FilterPopover,
+  FilterSearchInput,
+  FilterSegmentGroup,
+  FilterToolbar,
+  type ActiveFilterChip,
+} from "@/components/ui/filter-toolbar"
 import {
   Table,
   TableBody,
@@ -100,11 +101,9 @@ import {
   Pencil,
   Plus,
   RotateCcw,
-  Search,
   Tag,
   TrendingUp,
   Users,
-  X,
   XCircle,
 } from "lucide-react"
 
@@ -119,12 +118,14 @@ interface AdminPaymentsResponse {
   pagination: PaginationMeta
 }
 
+type BillingView = "orders" | "plans" | "coupons" | "grant"
+
 const MODAL_INPUT_CLASS =
-  "h-12 rounded-2xl border-border/70 bg-secondary/35 px-4 text-[15px] shadow-none focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:shadow-none"
+  "h-11 rounded-md border-border bg-surface-elevated px-3.5 text-sm font-semibold sm:text-base"
 const MODAL_SELECT_CLASS =
-  "h-12 w-full rounded-2xl border-border/70 bg-secondary/35 px-4 text-sm data-[size=default]:h-12"
+  "h-11 w-full rounded-md border-border bg-surface-elevated px-3.5 text-sm font-semibold sm:text-base"
 const MODAL_TEXTAREA_CLASS =
-  "rounded-2xl border-border/70 bg-secondary/35 px-4 py-3 text-[15px] shadow-none focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15"
+  "rounded-md border-border bg-surface-elevated px-3.5 py-2.5 text-sm font-semibold sm:text-base"
 
 function formatDateShort(ms: number | null): string {
   if (!ms) return "—"
@@ -150,14 +151,35 @@ function takaToPaisa(val: string): number {
 
 export function AdminBillingPanel() {
   const queryClient = useQueryClient()
+  const [activeView, setActiveView] = useState<BillingView>("orders")
 
   // Payment list filters
   const [statusFilter, setStatusFilter] = useState("ALL")
+  const [providerFilter, setProviderFilter] = useState("ALL")
+  const [cycleFilter, setCycleFilter] = useState("ALL")
   const [paymentSearch, setPaymentSearch] = useState("")
+  const [orderPopoverOpen, setOrderPopoverOpen] = useState(false)
   const debouncedSearch = useDebouncedValue(paymentSearch, 300)
   const [paymentsPage, setPaymentsPage] = useResettablePage(
     `${statusFilter}:${debouncedSearch}`
   )
+
+  // Plan filters
+  const [planStatusFilter, setPlanStatusFilter] = useState("ALL")
+  const [planTierFilter, setPlanTierFilter] = useState("ALL")
+  const [planSearch, setPlanSearch] = useState("")
+  const [planPopoverOpen, setPlanPopoverOpen] = useState(false)
+
+  // Coupon filters
+  const [couponStatusFilter, setCouponStatusFilter] = useState("ALL")
+  const [couponTypeFilter, setCouponTypeFilter] = useState("ALL")
+  const [couponSearch, setCouponSearch] = useState("")
+  const [couponPopoverOpen, setCouponPopoverOpen] = useState(false)
+
+  // Direct Grants history filters
+  const [grantSearch, setGrantSearch] = useState("")
+  const [grantCycleFilter, setGrantCycleFilter] = useState("ALL")
+  const [grantPopoverOpen, setGrantPopoverOpen] = useState(false)
 
   // Approve / Reject / Refund modals
   const [approveTarget, setApproveTarget] = useState<PaymentOrderDto | null>(
@@ -254,6 +276,23 @@ export function AdminBillingPanel() {
       return res.data
     },
     placeholderData: keepPreviousData,
+  })
+
+  const { data: grantsData, isLoading: grantsLoading } = useQuery({
+    queryKey: queryKeys.admin.billingPayments({
+      status: "PAID",
+      q: "",
+      page: 1,
+      pageSize: 50,
+    }),
+    enabled: activeView === "grant",
+    queryFn: async ({ signal }) => {
+      const res = await api.get<AdminPaymentsResponse>(
+        "/admin/payments?status=PAID&page=1&pageSize=50",
+        { signal }
+      )
+      return res.data
+    },
   })
 
   const invalidateBilling = () => {
@@ -512,17 +551,227 @@ export function AdminBillingPanel() {
   }
 
   const overview = plansData?.overview
-  const plans = plansData?.plans ?? []
-  const coupons = plansData?.coupons ?? []
-  const orders = paymentsData?.orders ?? []
+  const plans = useMemo(() => plansData?.plans ?? [], [plansData?.plans])
+  const coupons = useMemo(() => plansData?.coupons ?? [], [plansData?.coupons])
+  const orders = useMemo(
+    () => paymentsData?.orders ?? [],
+    [paymentsData?.orders]
+  )
   const ordersPagination = paymentsData?.pagination
+
+  // Filtered Orders (provider + billing cycle client refinement)
+  const filteredOrders = useMemo(
+    () =>
+      orders.filter((order) => {
+        if (
+          providerFilter !== "ALL" &&
+          order.paymentMethod !== providerFilter
+        ) {
+          return false
+        }
+        if (cycleFilter !== "ALL" && order.billingCycle !== cycleFilter) {
+          return false
+        }
+        return true
+      }),
+    [orders, providerFilter, cycleFilter]
+  )
+
+  const orderPopoverCount = [
+    providerFilter !== "ALL",
+    cycleFilter !== "ALL",
+  ].filter(Boolean).length
+
+  const orderChips: ActiveFilterChip[] = []
+  if (statusFilter !== "ALL") {
+    orderChips.push({
+      key: "status",
+      label: `Status: ${
+        ORDER_STATUS_LABELS[statusFilter as keyof typeof ORDER_STATUS_LABELS]
+          ?.label ?? statusFilter
+      }`,
+      onClear: () => setStatusFilter("ALL"),
+    })
+  }
+  if (providerFilter !== "ALL") {
+    orderChips.push({
+      key: "provider",
+      label: `Provider: ${
+        PAYMENT_METHOD_LABELS[providerFilter as PaymentMethod] ?? providerFilter
+      }`,
+      onClear: () => setProviderFilter("ALL"),
+    })
+  }
+  if (cycleFilter !== "ALL") {
+    orderChips.push({
+      key: "cycle",
+      label: `Cycle: ${
+        BILLING_CYCLE_META[cycleFilter as BillingCycle]?.label ?? cycleFilter
+      }`,
+      onClear: () => setCycleFilter("ALL"),
+    })
+  }
+  if (paymentSearch.trim()) {
+    orderChips.push({
+      key: "search",
+      label: `Search: "${paymentSearch.trim()}"`,
+      onClear: () => setPaymentSearch(""),
+    })
+  }
+
+  const resetOrderFilters = () => {
+    setStatusFilter("ALL")
+    setProviderFilter("ALL")
+    setCycleFilter("ALL")
+    setPaymentSearch("")
+  }
+
+  // Filtered Plans
+  const filteredPlans = useMemo(() => {
+    const q = planSearch.trim().toLowerCase()
+    return plans.filter((plan) => {
+      if (planStatusFilter === "ACTIVE" && !plan.isActive) return false
+      if (planStatusFilter === "INACTIVE" && plan.isActive) return false
+      if (planTierFilter !== "ALL" && plan.tier !== planTierFilter) return false
+      if (!q) return true
+      return (
+        plan.name.toLowerCase().includes(q) ||
+        plan.code.toLowerCase().includes(q) ||
+        plan.tagline.toLowerCase().includes(q)
+      )
+    })
+  }, [plans, planStatusFilter, planTierFilter, planSearch])
+
+  const planPopoverCount = planTierFilter !== "ALL" ? 1 : 0
+  const planChips: ActiveFilterChip[] = []
+  if (planStatusFilter !== "ALL") {
+    planChips.push({
+      key: "planStatus",
+      label: `Status: ${planStatusFilter === "ACTIVE" ? "Active" : "Hidden"}`,
+      onClear: () => setPlanStatusFilter("ALL"),
+    })
+  }
+  if (planTierFilter !== "ALL") {
+    planChips.push({
+      key: "planTier",
+      label: `Tier: ${planTierFilter}`,
+      onClear: () => setPlanTierFilter("ALL"),
+    })
+  }
+  if (planSearch.trim()) {
+    planChips.push({
+      key: "planSearch",
+      label: `Search: "${planSearch.trim()}"`,
+      onClear: () => setPlanSearch(""),
+    })
+  }
+
+  const resetPlanFilters = () => {
+    setPlanStatusFilter("ALL")
+    setPlanTierFilter("ALL")
+    setPlanSearch("")
+  }
+
+  // Filtered Coupons
+  const filteredCoupons = useMemo(() => {
+    const q = couponSearch.trim().toLowerCase()
+    return coupons.filter((c) => {
+      if (couponStatusFilter === "ACTIVE" && !c.isActive) return false
+      if (couponStatusFilter === "INACTIVE" && c.isActive) return false
+      if (couponTypeFilter !== "ALL" && c.discountType !== couponTypeFilter) {
+        return false
+      }
+      if (!q) return true
+      return (
+        c.code.toLowerCase().includes(q) || c.title.toLowerCase().includes(q)
+      )
+    })
+  }, [coupons, couponStatusFilter, couponTypeFilter, couponSearch])
+
+  const couponPopoverCount = couponTypeFilter !== "ALL" ? 1 : 0
+  const couponChips: ActiveFilterChip[] = []
+  if (couponStatusFilter !== "ALL") {
+    couponChips.push({
+      key: "couponStatus",
+      label: `Status: ${couponStatusFilter === "ACTIVE" ? "Active" : "Paused"}`,
+      onClear: () => setCouponStatusFilter("ALL"),
+    })
+  }
+  if (couponTypeFilter !== "ALL") {
+    couponChips.push({
+      key: "couponType",
+      label: `Type: ${couponTypeFilter === "PERCENT" ? "Percentage" : "Fixed Taka"}`,
+      onClear: () => setCouponTypeFilter("ALL"),
+    })
+  }
+  if (couponSearch.trim()) {
+    couponChips.push({
+      key: "couponSearch",
+      label: `Search: "${couponSearch.trim()}"`,
+      onClear: () => setCouponSearch(""),
+    })
+  }
+
+  const resetCouponFilters = () => {
+    setCouponStatusFilter("ALL")
+    setCouponTypeFilter("ALL")
+    setCouponSearch("")
+  }
+
+  // Filtered Direct Grants
+  const recentGrants = useMemo(() => {
+    const q = grantSearch.trim().toLowerCase()
+    return (grantsData?.orders ?? []).filter((order) => {
+      if (order.paymentMethod !== "ADMIN_GRANT") return false
+      if (
+        grantCycleFilter !== "ALL" &&
+        order.billingCycle !== grantCycleFilter
+      ) {
+        return false
+      }
+      if (!q) return true
+      return (
+        order.invoiceNumber.toLowerCase().includes(q) ||
+        (order.userName ?? "").toLowerCase().includes(q) ||
+        (order.userEmail ?? "").toLowerCase().includes(q) ||
+        order.planName.toLowerCase().includes(q)
+      )
+    })
+  }, [grantsData?.orders, grantSearch, grantCycleFilter])
+
+  const grantPopoverCount = grantCycleFilter !== "ALL" ? 1 : 0
+  const grantChips: ActiveFilterChip[] = []
+  if (grantCycleFilter !== "ALL") {
+    grantChips.push({
+      key: "grantCycle",
+      label: `Cycle: ${
+        BILLING_CYCLE_META[grantCycleFilter as BillingCycle]?.label ??
+        grantCycleFilter
+      }`,
+      onClear: () => setGrantCycleFilter("ALL"),
+    })
+  }
+  if (grantSearch.trim()) {
+    grantChips.push({
+      key: "grantSearch",
+      label: `Search: "${grantSearch.trim()}"`,
+      onClear: () => setGrantSearch(""),
+    })
+  }
+
+  const resetGrantFilters = () => {
+    setGrantCycleFilter("ALL")
+    setGrantSearch("")
+  }
 
   if (plansError instanceof ApiError && plansError.statusCode === 403) {
     return (
-      <Alert className="rounded-3xl border-0 bg-card shadow-sm">
-        <CreditCard />
-        <AlertTitle>Administrator Access Required</AlertTitle>
-        <AlertDescription>
+      <Alert className="rounded-lg border border-border bg-surface-elevated shadow-2xs">
+        <CreditCard aria-hidden="true" />
+        <AlertTitle className="font-display text-lg font-extrabold">
+          Administrator Access Required
+        </AlertTitle>
+        <AlertDescription className="text-sm font-semibold sm:text-base">
           Subscription plans, promo codes, and MFS payment approvals are
           restricted to Administrator accounts.
         </AlertDescription>
@@ -530,661 +779,1141 @@ export function AdminBillingPanel() {
     )
   }
 
-  const kpiCards = [
+  const billingKpis = [
     {
       label: "Paid Subscribers",
       value: (overview?.activePaidSubscribers ?? 0).toLocaleString(),
+      hint: "Active paid memberships",
       icon: Users,
-      tone: "primary" as const,
+      iconClass: "bg-accent text-accent-text",
+      valueClass: "text-accent-text",
     },
     {
       label: "Verified Revenue",
       value: formatBdtFromPaisa(overview?.totalRevenuePaisa ?? 0),
+      hint: "Approved payments total",
       icon: TrendingUp,
-      tone: "success" as const,
+      iconClass: "bg-success-subtle text-success",
+      valueClass: "text-success",
     },
     {
       label: "Pending MFS",
       value: (overview?.pendingReviewOrders ?? 0).toLocaleString(),
+      hint: "Awaiting manual review",
       icon: Clock,
-      tone:
+      iconClass:
         (overview?.pendingReviewOrders ?? 0) > 0
-          ? ("warning" as const)
-          : ("primary" as const),
+          ? "bg-warning-subtle text-warning"
+          : "bg-accent text-accent-text",
+      valueClass:
+        (overview?.pendingReviewOrders ?? 0) > 0
+          ? "text-warning"
+          : "text-accent-text",
     },
     {
       label: "Active Coupons",
       value: (overview?.activeCouponsCount ?? 0).toLocaleString(),
+      hint: "Redeemable promo codes",
       icon: Tag,
-      tone: "primary" as const,
+      iconClass: "bg-muted text-foreground",
+      valueClass: "text-foreground",
     },
   ]
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      {/* Row 1: Dashboard-Style 4 KPI Cards */}
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      {/* Row 1: Bold KPI Strip */}
       {plansLoading ? (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <div
+          className="grid grid-cols-2 gap-3.5 xl:grid-cols-4"
+          role="status"
+          aria-label="Loading billing metrics"
+          aria-busy="true"
+        >
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-32 rounded-2xl" />
+            <Skeleton
+              key={i}
+              className="h-28 rounded-lg bg-surface-elevated shadow-2xs"
+            />
           ))}
         </div>
       ) : (
         <section
           aria-label="Billing metrics"
-          className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+          className="grid grid-cols-2 gap-3.5 xl:grid-cols-4"
         >
-          {kpiCards.map(({ label, value, icon: Icon, tone }) => (
-            <div
-              key={label}
-              className={cn(
-                "group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg sm:p-5",
-                tone === "warning"
-                  ? "bg-linear-to-br from-card via-card to-warning/[0.08] hover:to-warning/[0.15]"
-                  : tone === "success"
-                    ? "bg-linear-to-br from-card via-card to-success/[0.06] hover:to-success/[0.12]"
-                    : "bg-linear-to-br from-card via-card to-primary/[0.045] hover:to-primary/[0.1]"
-              )}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-sm font-medium text-muted-foreground">
-                  {label}
-                </span>
-                <span
+          {billingKpis.map((card) => {
+            const Icon = card.icon
+            return (
+              <div
+                key={card.label}
+                className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-surface-elevated p-4 shadow-2xs sm:p-5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-extrabold text-muted-foreground">
+                    {card.label}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-md",
+                      card.iconClass
+                    )}
+                  >
+                    <Icon className="size-4.5" strokeWidth={2.2} />
+                  </span>
+                </div>
+                <p
                   className={cn(
-                    "flex size-8 shrink-0 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110",
-                    tone === "warning"
-                      ? "bg-warning-subtle text-warning"
-                      : tone === "success"
-                        ? "bg-success-subtle text-success"
-                        : "bg-secondary/80 text-muted-foreground group-hover:bg-primary/14 group-hover:text-primary"
+                    "font-display text-3xl leading-none font-extrabold tracking-tight tabular-nums sm:text-4xl",
+                    card.valueClass
                   )}
                 >
-                  <Icon
-                    className="size-4"
-                    strokeWidth={1.85}
-                    aria-hidden="true"
-                  />
-                </span>
+                  {card.value}
+                </p>
+                <p className="truncate text-sm font-semibold text-muted-foreground">
+                  {card.hint}
+                </p>
               </div>
-              <p className="text-3xl font-semibold tracking-tight text-foreground tabular-nums sm:text-4xl">
-                {value}
-              </p>
-            </div>
-          ))}
+            )
+          })}
         </section>
       )}
 
-      {/* Row 2: Floating Pill Sub-Tabs */}
-      <Tabs defaultValue="orders" className="flex flex-col gap-5">
-        <div className="max-w-full overflow-x-auto pb-1">
-          <TabsList className="h-auto w-fit gap-1 rounded-full bg-card p-1.5 shadow-sm group-data-horizontal/tabs:h-auto">
-            <TabsTrigger
-              value="orders"
-              className="h-9 flex-none gap-2 rounded-full px-4 text-sm"
-            >
-              Orders
-              {(overview?.pendingReviewOrders ?? 0) > 0 && (
-                <Badge variant="warning" className="px-2 py-0 text-[11px]">
-                  {overview?.pendingReviewOrders}
-                </Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger
-              value="plans"
-              className="h-9 flex-none rounded-full px-4 text-sm"
-            >
-              Plans ({plans.length})
-            </TabsTrigger>
-            <TabsTrigger
-              value="coupons"
-              className="h-9 flex-none rounded-full px-4 text-sm"
-            >
-              Coupons ({coupons.length})
-            </TabsTrigger>
-            <TabsTrigger
-              value="grant"
-              className="h-9 flex-none rounded-full px-4 text-sm"
-            >
-              Direct Grant
-            </TabsTrigger>
-          </TabsList>
-        </div>
+      {/* Row 2: Main Billing View Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/75 pt-4">
+        <FilterSegmentGroup
+          value={activeView}
+          onValueChange={(next) => setActiveView(next as BillingView)}
+          ariaLabel="Billing management views"
+          options={[
+            {
+              value: "orders",
+              label: "Payments",
+              count: overview?.pendingReviewOrders || undefined,
+              icon: <CreditCard className="size-4" aria-hidden="true" />,
+            },
+            {
+              value: "plans",
+              label: "Plans",
+              count: plans.length,
+              icon: <Crown className="size-4" aria-hidden="true" />,
+            },
+            {
+              value: "coupons",
+              label: "Coupons",
+              count: coupons.length,
+              icon: <Tag className="size-4" aria-hidden="true" />,
+            },
+            {
+              value: "grant",
+              label: "Direct Grant",
+              icon: <Gift className="size-4" aria-hidden="true" />,
+            },
+          ]}
+        />
+      </div>
 
-        {/* 1. PAYMENT ORDERS */}
-        <TabsContent value="orders" className="flex flex-col gap-5">
-          <div className="flex flex-col items-start justify-between gap-3.5 sm:flex-row sm:items-center">
-            <div className="max-w-full overflow-x-auto rounded-full bg-card p-1.5 shadow-sm">
-              <ToggleGroup
-                type="single"
+      {/* 1. PAYMENT ORDERS */}
+      {activeView === "orders" && (
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
+            <FilterToolbar aria-label="Filter payment orders">
+              <FilterSegmentGroup
                 value={statusFilter}
-                onValueChange={(v) => {
-                  if (v) setStatusFilter(v)
-                }}
-                className="gap-1"
-              >
-                {[
+                onValueChange={setStatusFilter}
+                ariaLabel="Filter payment orders by status"
+                options={[
                   { value: "ALL", label: "All" },
                   { value: "UNDER_REVIEW", label: "Under Review" },
                   { value: "PAID", label: "Paid" },
                   { value: "REJECTED", label: "Rejected" },
                   { value: "REFUNDED", label: "Refunded" },
-                ].map((item) => (
-                  <ToggleGroupItem
-                    key={item.value}
-                    value={item.value}
-                    className="h-8 rounded-full border-0 px-3.5 text-xs font-medium data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-                  >
-                    {item.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </div>
-
-            <div className="relative w-full sm:w-80">
-              <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={paymentSearch}
-                onChange={(e) => setPaymentSearch(e.target.value)}
-                placeholder="Search invoice, TrxID, email..."
-                aria-label="Search payment orders"
-                className="h-11 rounded-full border-0 bg-card pr-10 pl-11 shadow-sm transition-shadow focus-visible:shadow-md"
+                ]}
               />
-              {paymentSearch && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setPaymentSearch("")}
-                  className="absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+
+              <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
+                <FilterSearchInput
+                  value={paymentSearch}
+                  onChange={setPaymentSearch}
+                  placeholder="Search invoice, TrxID, student email..."
+                  ariaLabel="Search payment orders"
+                />
+
+                <FilterPopover
+                  open={orderPopoverOpen}
+                  onOpenChange={setOrderPopoverOpen}
+                  activeCount={orderPopoverCount}
+                  title="Filter Payments"
+                  onClear={() => {
+                    setProviderFilter("ALL")
+                    setCycleFilter("ALL")
+                  }}
                 >
-                  <X className="size-3.5" />
-                </button>
-              )}
+                  <FilterField label="Payment Provider">
+                    <Select
+                      value={providerFilter}
+                      onValueChange={setProviderFilter}
+                    >
+                      <SelectTrigger
+                        aria-label="Filter by payment provider"
+                        className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                      >
+                        <SelectValue placeholder="All Providers" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">All Providers</SelectItem>
+                          {(
+                            Object.entries(PAYMENT_METHOD_LABELS) as Array<
+                              [PaymentMethod, string]
+                            >
+                          ).map(([key, label]) => (
+                            <SelectItem key={key} value={key}>
+                              {label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+
+                  <FilterField label="Billing Cycle">
+                    <Select value={cycleFilter} onValueChange={setCycleFilter}>
+                      <SelectTrigger
+                        aria-label="Filter by billing cycle"
+                        className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                      >
+                        <SelectValue placeholder="All Cycles" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">All Cycles</SelectItem>
+                          {(
+                            Object.entries(BILLING_CYCLE_META) as Array<
+                              [BillingCycle, { label: string }]
+                            >
+                          ).map(([key, meta]) => (
+                            <SelectItem key={key} value={key}>
+                              {meta.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+                </FilterPopover>
+              </div>
+            </FilterToolbar>
+
+            <FilterChipsRow
+              chips={orderChips}
+              onResetAll={resetOrderFilters}
+            />
+          </div>
+
+          {paymentsLoading ? (
+            <Skeleton className="h-60 w-full rounded-lg bg-surface-elevated" />
+          ) : filteredOrders.length === 0 ? (
+            <div className="rounded-lg border border-border bg-surface-elevated p-6 shadow-2xs">
+              <Empty className="py-5">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <CreditCard aria-hidden="true" />
+                  </EmptyMedia>
+                  <EmptyTitle>No payment orders</EmptyTitle>
+                  <EmptyDescription>
+                    Try clearing your filter or search query.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
             </div>
-          </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="h-12 px-4 text-sm font-extrabold">
+                        Invoice
+                      </TableHead>
+                      <TableHead className="h-12 px-4 text-sm font-extrabold">
+                        Student
+                      </TableHead>
+                      <TableHead className="h-12 px-4 text-sm font-extrabold">
+                        Plan
+                      </TableHead>
+                      <TableHead className="h-12 px-4 text-sm font-extrabold">
+                        MFS / TrxID
+                      </TableHead>
+                      <TableHead className="h-12 px-4 text-sm font-extrabold">
+                        Amount
+                      </TableHead>
+                      <TableHead className="h-12 px-4 text-sm font-extrabold">
+                        Status
+                      </TableHead>
+                      <TableHead className="h-12 px-4 text-right text-sm font-extrabold">
+                        Action
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredOrders.map((order) => {
+                      const meta = ORDER_STATUS_LABELS[order.status]
+                      const canReview =
+                        order.status === "UNDER_REVIEW" ||
+                        order.status === "PENDING"
 
-          <Card className="border-0 shadow-sm">
-            <CardContent className="flex flex-col gap-4">
-              {paymentsLoading ? (
-                <Skeleton className="h-56 w-full rounded-2xl" />
-              ) : orders.length === 0 ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <CreditCard />
-                    </EmptyMedia>
-                    <EmptyTitle>No payment orders</EmptyTitle>
-                    <EmptyDescription>
-                      Try clearing your filter or search query.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : (
-                <>
-                  <div className="overflow-x-auto rounded-2xl border border-border/50">
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="bg-secondary/35 hover:bg-secondary/35">
-                          <TableHead>Invoice</TableHead>
-                          <TableHead>Student</TableHead>
-                          <TableHead>Plan</TableHead>
-                          <TableHead>MFS / TrxID</TableHead>
-                          <TableHead>Amount</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead className="text-right">Action</TableHead>
+                      return (
+                        <TableRow key={order.id}>
+                          <TableCell className="px-4 py-3.5">
+                            <div className="flex flex-col gap-0.5">
+                              <span className="font-mono text-sm font-extrabold text-foreground">
+                                {order.invoiceNumber}
+                              </span>
+                              <span className="text-sm font-semibold text-muted-foreground tabular-nums">
+                                {formatDateShort(order.createdAtMs)}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="px-4 py-3.5">
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-sm font-extrabold text-foreground sm:text-base">
+                                {order.userName || "Student"}
+                              </span>
+                              <span className="text-sm font-semibold text-muted-foreground">
+                                {order.userEmail}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="px-4 py-3.5">
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-sm font-extrabold text-foreground sm:text-base">
+                                {order.planName}
+                              </span>
+                              <span className="text-sm font-semibold text-muted-foreground">
+                                {BILLING_CYCLE_META[order.billingCycle].label}
+                                {order.couponCode
+                                  ? ` · ${order.couponCode}`
+                                  : ""}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="px-4 py-3.5">
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-sm font-extrabold text-foreground">
+                                {PAYMENT_METHOD_LABELS[order.paymentMethod]}
+                              </span>
+                              {order.transactionId && (
+                                <span className="font-mono text-sm font-bold text-foreground">
+                                  {order.transactionId}
+                                </span>
+                              )}
+                              {order.senderNumber && (
+                                <span className="font-mono text-sm font-semibold text-muted-foreground">
+                                  {order.senderNumber}
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="px-4 py-3.5 font-display text-base font-extrabold text-foreground tabular-nums sm:text-lg">
+                            {formatBdtFromPaisa(order.finalAmountPaisa)}
+                          </TableCell>
+                          <TableCell className="px-4 py-3.5">
+                            <Badge
+                              variant={meta.variant}
+                              dot
+                              className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                            >
+                              {meta.label}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="px-4 py-3.5 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              {canReview && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+                                    onClick={() => setApproveTarget(order)}
+                                  >
+                                    <CheckCircle2
+                                      data-icon="inline-start"
+                                      aria-hidden="true"
+                                    />
+                                    Approve
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+                                    onClick={() => {
+                                      setRejectReason("")
+                                      setRejectTarget({
+                                        order,
+                                        mode: "REJECT",
+                                      })
+                                    }}
+                                  >
+                                    <XCircle
+                                      data-icon="inline-start"
+                                      aria-hidden="true"
+                                    />
+                                    Reject
+                                  </Button>
+                                </>
+                              )}
+                              {order.status === "PAID" && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-10 rounded-md px-3.5 text-sm font-extrabold text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                                  onClick={() => {
+                                    setRejectReason("")
+                                    setRejectTarget({
+                                      order,
+                                      mode: "REFUND",
+                                    })
+                                  }}
+                                >
+                                  <RotateCcw
+                                    data-icon="inline-start"
+                                    aria-hidden="true"
+                                  />
+                                  Refund
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
                         </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {orders.map((order) => {
-                          const meta = ORDER_STATUS_LABELS[order.status]
-                          const canReview =
-                            order.status === "UNDER_REVIEW" ||
-                            order.status === "PENDING"
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
 
-                          return (
-                            <TableRow key={order.id}>
-                              <TableCell>
-                                <div className="flex flex-col">
-                                  <span className="font-mono text-xs font-medium">
-                                    {order.invoiceNumber}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground tabular-nums">
-                                    {formatDateShort(order.createdAtMs)}
-                                  </span>
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex flex-col">
-                                  <span className="text-sm font-medium">
-                                    {order.userName || "Student"}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {order.userEmail}
-                                  </span>
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex flex-col">
-                                  <span className="text-sm font-medium">
-                                    {order.planName}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {BILLING_CYCLE_META[order.billingCycle].label}
-                                    {order.couponCode
-                                      ? ` · ${order.couponCode}`
-                                      : ""}
-                                  </span>
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex flex-col">
-                                  <span className="text-xs font-medium">
-                                    {PAYMENT_METHOD_LABELS[order.paymentMethod]}
-                                  </span>
-                                  {order.transactionId && (
-                                    <span className="font-mono text-xs text-foreground">
-                                      {order.transactionId}
-                                    </span>
-                                  )}
-                                  {order.senderNumber && (
-                                    <span className="font-mono text-xs text-muted-foreground">
-                                      {order.senderNumber}
-                                    </span>
-                                  )}
-                                </div>
-                              </TableCell>
-                              <TableCell className="font-semibold tabular-nums">
-                                {formatBdtFromPaisa(order.finalAmountPaisa)}
-                              </TableCell>
-                              <TableCell>
-                                <Badge variant={meta.variant} dot>
-                                  {meta.label}
-                                </Badge>
-                              </TableCell>
-                              <TableCell className="text-right">
-                                <div className="flex items-center justify-end gap-1.5">
-                                  {canReview && (
-                                    <>
-                                      <Button
-                                        size="sm"
-                                        className="h-8 rounded-full px-3.5 text-xs"
-                                        onClick={() => setApproveTarget(order)}
-                                      >
-                                        <CheckCircle2 data-icon="inline-start" />
-                                        Approve
-                                      </Button>
-                                      <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="h-8 rounded-full px-3.5 text-xs"
-                                        onClick={() => {
-                                          setRejectReason("")
-                                          setRejectTarget({
-                                            order,
-                                            mode: "REJECT",
-                                          })
-                                        }}
-                                      >
-                                        <XCircle data-icon="inline-start" />
-                                        Reject
-                                      </Button>
-                                    </>
-                                  )}
-                                  {order.status === "PAID" && (
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="h-8 rounded-full px-3 text-xs text-muted-foreground hover:text-destructive"
-                                      onClick={() => {
-                                        setRejectReason("")
-                                        setRejectTarget({
-                                          order,
-                                          mode: "REFUND",
-                                        })
-                                      }}
-                                    >
-                                      <RotateCcw data-icon="inline-start" />
-                                      Refund
-                                    </Button>
-                                  )}
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          )
-                        })}
-                      </TableBody>
-                    </Table>
-                  </div>
-
-                  {ordersPagination && ordersPagination.totalPages > 1 && (
-                    <PaginationBar
-                      pagination={ordersPagination}
-                      onPageChange={setPaymentsPage}
-                    />
-                  )}
-                </>
+              {ordersPagination && ordersPagination.totalPages > 1 && (
+                <PaginationBar
+                  pagination={ordersPagination}
+                  onPageChange={setPaymentsPage}
+                />
               )}
-            </CardContent>
-          </Card>
-        </TabsContent>
+            </>
+          )}
+        </div>
+      )}
 
-        {/* 2. PLANS & QUOTAS */}
-        <TabsContent value="plans" className="flex flex-col gap-5">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold tracking-tight text-foreground">
-              Subscription Tiers
-            </h2>
-            <Button className="h-10 rounded-full px-5" onClick={openNewPlan}>
-              <Plus data-icon="inline-start" />
-              New Plan
-            </Button>
+      {/* 2. PLANS & QUOTAS */}
+      {activeView === "plans" && (
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
+            <FilterToolbar aria-label="Filter subscription plans">
+              <FilterSegmentGroup
+                value={planStatusFilter}
+                onValueChange={setPlanStatusFilter}
+                ariaLabel="Filter plans by visibility"
+                options={[
+                  { value: "ALL", label: "All", count: plans.length },
+                  {
+                    value: "ACTIVE",
+                    label: "Active",
+                    count: plans.filter((p) => p.isActive).length,
+                  },
+                  {
+                    value: "INACTIVE",
+                    label: "Hidden",
+                    count: plans.filter((p) => !p.isActive).length,
+                  },
+                ]}
+              />
+
+              <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
+                <FilterSearchInput
+                  value={planSearch}
+                  onChange={setPlanSearch}
+                  placeholder="Search plan name, code, or tagline..."
+                  ariaLabel="Search subscription plans"
+                />
+
+                <div className="flex items-center gap-2">
+                  <FilterPopover
+                    open={planPopoverOpen}
+                    onOpenChange={setPlanPopoverOpen}
+                    activeCount={planPopoverCount}
+                    title="Filter Plans"
+                    onClear={() => setPlanTierFilter("ALL")}
+                  >
+                    <FilterField label="Plan Tier">
+                      <Select
+                        value={planTierFilter}
+                        onValueChange={setPlanTierFilter}
+                      >
+                        <SelectTrigger
+                          aria-label="Filter by plan tier"
+                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Tiers" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Tiers</SelectItem>
+                            <SelectItem value="FREE">FREE</SelectItem>
+                            <SelectItem value="PRO">PRO</SelectItem>
+                            <SelectItem value="ULTIMATE">ULTIMATE</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </FilterField>
+                  </FilterPopover>
+
+                  <Button
+                    size="sm"
+                    className="h-11 rounded-md px-4 text-sm font-extrabold"
+                    onClick={openNewPlan}
+                  >
+                    <Plus data-icon="inline-start" aria-hidden="true" />
+                    New Plan
+                  </Button>
+                </div>
+              </div>
+            </FilterToolbar>
+
+            <FilterChipsRow chips={planChips} onResetAll={resetPlanFilters} />
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-3">
-            {plans.map((plan) => (
-              <Card
-                key={plan.id}
-                className={cn(
-                  "flex flex-col justify-between border-0 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg",
-                  plan.isPopular &&
-                    "bg-linear-to-br from-card via-card to-primary/[0.07]"
-                )}
-              >
-                <CardHeader className="flex flex-col gap-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="flex items-center gap-2 text-lg font-semibold">
-                      <span className="flex size-8 items-center justify-center rounded-xl bg-primary/12 text-primary">
-                        <Crown className="size-4" aria-hidden="true" />
-                      </span>
-                      {plan.name}
-                    </CardTitle>
-                    <Switch
-                      checked={plan.isActive}
-                      onCheckedChange={(checked) =>
-                        togglePlanActiveMutation.mutate({
-                          planId: plan.id,
-                          isActive: checked,
-                        })
-                      }
-                      aria-label={`Toggle ${plan.name} active`}
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant="secondary">{plan.code}</Badge>
-                    <Badge variant="outline">{plan.tier}</Badge>
-                    <Badge variant="success">
-                      {plan.activeSubscriberCount ?? 0} active
-                    </Badge>
-                  </div>
-                </CardHeader>
+          {filteredPlans.length === 0 ? (
+            <div className="rounded-lg border border-border bg-surface-elevated p-6 shadow-2xs">
+              <Empty className="py-5">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <Crown aria-hidden="true" />
+                  </EmptyMedia>
+                  <EmptyTitle>No matching plans</EmptyTitle>
+                  <EmptyDescription>
+                    Adjust your filters or create a new subscription plan.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            </div>
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-3">
+              {filteredPlans.map((plan) => (
+                <article
+                  key={plan.id}
+                  className={cn(
+                    "flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6",
+                    plan.isPopular &&
+                      "border-primary/40 bg-linear-to-br from-surface-elevated via-surface-elevated to-accent/35"
+                  )}
+                >
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                          <Crown
+                            className="size-5"
+                            strokeWidth={2.2}
+                            aria-hidden="true"
+                          />
+                        </span>
+                        <div className="min-w-0">
+                          <h2 className="truncate font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                            {plan.name}
+                          </h2>
+                          <p className="truncate text-sm font-semibold text-muted-foreground">
+                            {plan.tagline}
+                          </p>
+                        </div>
+                      </div>
+                      <Switch
+                        checked={plan.isActive}
+                        onCheckedChange={(checked) =>
+                          togglePlanActiveMutation.mutate({
+                            planId: plan.id,
+                            isActive: checked,
+                          })
+                        }
+                        aria-label={`Toggle ${plan.name} active`}
+                      />
+                    </div>
 
-                <CardContent className="flex flex-col gap-4">
-                  <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-secondary/45 p-3.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant="outline"
+                        className="rounded-sm border-border bg-muted/45 font-mono text-xs font-extrabold text-foreground sm:text-sm"
+                      >
+                        {plan.code}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        className="rounded-sm text-xs font-extrabold sm:text-sm"
+                      >
+                        {plan.tier}
+                      </Badge>
+                      <Badge
+                        variant="success"
+                        className="rounded-sm text-xs font-extrabold tabular-nums sm:text-sm"
+                      >
+                        {plan.activeSubscriberCount ?? 0} active
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border/75 pt-4">
                     <div>
-                      <span className="text-muted-foreground">Monthly</span>
-                      <p className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                      <span className="text-xs font-extrabold text-muted-foreground uppercase">
+                        Monthly
+                      </span>
+                      <p className="mt-0.5 font-display text-lg font-extrabold text-foreground tabular-nums sm:text-xl">
                         {formatBdtFromPaisa(plan.monthlyPricePaisa)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Quarterly</span>
-                      <p className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                      <span className="text-xs font-extrabold text-muted-foreground uppercase">
+                        Quarterly
+                      </span>
+                      <p className="mt-0.5 font-display text-lg font-extrabold text-foreground tabular-nums sm:text-xl">
                         {formatBdtFromPaisa(plan.quarterlyPricePaisa)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Yearly</span>
-                      <p className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                      <span className="text-xs font-extrabold text-muted-foreground uppercase">
+                        Yearly
+                      </span>
+                      <p className="mt-0.5 font-display text-lg font-extrabold text-foreground tabular-nums sm:text-xl">
                         {formatBdtFromPaisa(plan.yearlyPricePaisa)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Lifetime</span>
-                      <p className="mt-0.5 text-sm font-semibold text-foreground tabular-nums">
+                      <span className="text-xs font-extrabold text-muted-foreground uppercase">
+                        Lifetime
+                      </span>
+                      <p className="mt-0.5 font-display text-lg font-extrabold text-foreground tabular-nums sm:text-xl">
                         {formatBdtFromPaisa(plan.lifetimePricePaisa)}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className="rounded-full bg-secondary/70 px-2.5 py-1 text-xs font-medium">
-                      {formatLimitLabel(plan.dailyExamLimit, "Exams")}
-                    </span>
-                    <span className="rounded-full bg-secondary/70 px-2.5 py-1 text-xs font-medium">
-                      {formatLimitLabel(plan.dailyAiTutorLimit, "AI")}
-                    </span>
-                    <span className="rounded-full bg-secondary/70 px-2.5 py-1 text-xs font-medium">
-                      {formatLimitLabel(plan.maxFriendChallengesPerDay, "Rooms")}
-                    </span>
+                  <div className="flex flex-col gap-3 border-t border-border/75 pt-4">
+                    <div className="flex flex-wrap gap-2">
+                      <Badge
+                        variant="outline"
+                        className="rounded-sm bg-muted/40 px-2.5 py-0.5 text-xs font-bold text-foreground sm:text-sm"
+                      >
+                        {formatLimitLabel(plan.dailyExamLimit, "Exams")}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        className="rounded-sm bg-muted/40 px-2.5 py-0.5 text-xs font-bold text-foreground sm:text-sm"
+                      >
+                        {formatLimitLabel(plan.dailyAiTutorLimit, "AI")}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        className="rounded-sm bg-muted/40 px-2.5 py-0.5 text-xs font-bold text-foreground sm:text-sm"
+                      >
+                        {formatLimitLabel(
+                          plan.maxFriendChallengesPerDay,
+                          "Rooms"
+                        )}
+                      </Badge>
+                    </div>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
+                      onClick={() => openEditPlan(plan)}
+                    >
+                      <Pencil data-icon="inline-start" aria-hidden="true" />
+                      Edit Plan
+                    </Button>
                   </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 3. PROMO COUPONS */}
+      {activeView === "coupons" && (
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
+            <FilterToolbar aria-label="Filter promo coupons">
+              <FilterSegmentGroup
+                value={couponStatusFilter}
+                onValueChange={setCouponStatusFilter}
+                ariaLabel="Filter coupons by status"
+                options={[
+                  { value: "ALL", label: "All", count: coupons.length },
+                  {
+                    value: "ACTIVE",
+                    label: "Active",
+                    count: coupons.filter((c) => c.isActive).length,
+                  },
+                  {
+                    value: "INACTIVE",
+                    label: "Paused",
+                    count: coupons.filter((c) => !c.isActive).length,
+                  },
+                ]}
+              />
+
+              <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
+                <FilterSearchInput
+                  value={couponSearch}
+                  onChange={setCouponSearch}
+                  placeholder="Search promo code or title..."
+                  ariaLabel="Search promo coupons"
+                />
+
+                <div className="flex items-center gap-2">
+                  <FilterPopover
+                    open={couponPopoverOpen}
+                    onOpenChange={setCouponPopoverOpen}
+                    activeCount={couponPopoverCount}
+                    title="Filter Coupons"
+                    onClear={() => setCouponTypeFilter("ALL")}
+                  >
+                    <FilterField label="Discount Type">
+                      <Select
+                        value={couponTypeFilter}
+                        onValueChange={setCouponTypeFilter}
+                      >
+                        <SelectTrigger
+                          aria-label="Filter by discount type"
+                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Types" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Types</SelectItem>
+                            <SelectItem value="PERCENT">
+                              Percentage (%)
+                            </SelectItem>
+                            <SelectItem value="FIXED_PAISA">
+                              Fixed Taka (৳)
+                            </SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </FilterField>
+                  </FilterPopover>
 
                   <Button
-                    variant="outline"
-                    className="h-10 w-full rounded-full"
-                    onClick={() => openEditPlan(plan)}
+                    size="sm"
+                    className="h-11 rounded-md px-4 text-sm font-extrabold"
+                    onClick={() => setCouponOpen(true)}
                   >
-                    <Pencil data-icon="inline-start" />
-                    Edit Plan
+                    <Plus data-icon="inline-start" aria-hidden="true" />
+                    New Coupon
                   </Button>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </TabsContent>
+                </div>
+              </div>
+            </FilterToolbar>
 
-        {/* 3. PROMO COUPONS */}
-        <TabsContent value="coupons">
-          <Card className="border-0 shadow-sm">
-            <CardHeader>
-              <CardTitle>Promo Coupons</CardTitle>
-              <CardAction>
-                <Button
-                  className="h-10 rounded-full px-5"
-                  onClick={() => setCouponOpen(true)}
-                >
-                  <Plus data-icon="inline-start" />
-                  New Coupon
-                </Button>
-              </CardAction>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto rounded-2xl border border-border/50">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-secondary/35 hover:bg-secondary/35">
-                      <TableHead>Code</TableHead>
-                      <TableHead>Title</TableHead>
-                      <TableHead>Discount</TableHead>
-                      <TableHead>Redemptions</TableHead>
-                      <TableHead>Expires</TableHead>
-                      <TableHead className="text-right">Active</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {coupons.map((c) => (
-                      <TableRow key={c.id}>
-                        <TableCell className="font-mono font-semibold">
-                          {c.code}
-                        </TableCell>
-                        <TableCell>{c.title}</TableCell>
-                        <TableCell className="font-medium tabular-nums">
+            <FilterChipsRow
+              chips={couponChips}
+              onResetAll={resetCouponFilters}
+            />
+          </div>
+
+          {filteredCoupons.length === 0 ? (
+            <div className="rounded-lg border border-border bg-surface-elevated p-6 shadow-2xs">
+              <Empty className="py-5">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <Tag aria-hidden="true" />
+                  </EmptyMedia>
+                  <EmptyTitle>
+                    {coupons.length === 0
+                      ? "No promo coupons yet"
+                      : "No matching promo coupons"}
+                  </EmptyTitle>
+                  <EmptyDescription>
+                    {coupons.length === 0
+                      ? "Create a promo coupon to offer seasonal or scholarship discounts."
+                      : "Try clearing your coupon filters or search query."}
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="h-12 px-4 text-sm font-extrabold">
+                      Code
+                    </TableHead>
+                    <TableHead className="h-12 px-4 text-sm font-extrabold">
+                      Title
+                    </TableHead>
+                    <TableHead className="h-12 px-4 text-sm font-extrabold">
+                      Discount
+                    </TableHead>
+                    <TableHead className="h-12 px-4 text-sm font-extrabold">
+                      Redemptions
+                    </TableHead>
+                    <TableHead className="h-12 px-4 text-sm font-extrabold">
+                      Expires
+                    </TableHead>
+                    <TableHead className="h-12 px-4 text-right text-sm font-extrabold">
+                      Active
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredCoupons.map((c) => (
+                    <TableRow key={c.id}>
+                      <TableCell className="px-4 py-3.5 font-mono text-sm font-extrabold text-foreground sm:text-base">
+                        {c.code}
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-sm font-extrabold text-foreground sm:text-base">
+                        {c.title}
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 tabular-nums">
+                        <span className="font-display text-base font-extrabold text-foreground sm:text-lg">
                           {c.discountType === "PERCENT"
                             ? `${c.discountValue}%`
                             : formatBdtFromPaisa(c.discountValue)}
-                          {c.minOrderPaisa > 0 && (
-                            <span className="block text-xs font-normal text-muted-foreground">
-                              Min {formatBdtFromPaisa(c.minOrderPaisa)}
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-sm tabular-nums">
+                        </span>
+                        {c.minOrderPaisa > 0 && (
+                          <span className="block text-sm font-semibold text-muted-foreground">
+                            Min {formatBdtFromPaisa(c.minOrderPaisa)}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 tabular-nums">
+                        <span className="text-sm font-extrabold text-foreground sm:text-base">
                           {c.redeemedCount} /{" "}
                           {c.maxRedemptions === null ? "∞" : c.maxRedemptions}
-                          <span className="block text-xs text-muted-foreground">
-                            Max {c.maxPerUser}/user
-                          </span>
+                        </span>
+                        <span className="block text-sm font-semibold text-muted-foreground">
+                          Max {c.maxPerUser}/user
+                        </span>
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-sm font-bold text-muted-foreground tabular-nums sm:text-base">
+                        {formatDateShort(c.expiresAtMs)}
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-right">
+                        <Switch
+                          checked={c.isActive}
+                          onCheckedChange={(checked) =>
+                            toggleCouponMutation.mutate({
+                              couponId: c.id,
+                              isActive: checked,
+                            })
+                          }
+                          aria-label={`Toggle coupon ${c.code}`}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 4. DIRECT GRANT + RECENT GRANTS TABLE */}
+      {activeView === "grant" && (
+        <div className="flex min-w-0 flex-col gap-6">
+          <section className="flex max-w-2xl flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                <Gift className="size-5" strokeWidth={2.2} aria-hidden="true" />
+              </span>
+              <div className="flex flex-col gap-0.5">
+                <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                  Grant Subscription
+                </h2>
+                <p className="text-sm font-semibold text-muted-foreground sm:text-base">
+                  Activate a plan directly for scholarship, staff, or support
+                  accounts.
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                grantMutation.mutate()
+              }}
+              className="flex flex-col gap-4 border-t border-border/75 pt-5"
+            >
+              <FieldGroup className="gap-4">
+                <Field>
+                  <FieldLabel
+                    htmlFor="grant-email"
+                    className="text-sm font-extrabold"
+                  >
+                    Student Email
+                  </FieldLabel>
+                  <Input
+                    id="grant-email"
+                    type="email"
+                    placeholder="student@vittimul.com"
+                    value={grantForm.userEmail}
+                    onChange={(e) =>
+                      setGrantForm((prev) => ({
+                        ...prev,
+                        userEmail: e.target.value,
+                      }))
+                    }
+                    className={MODAL_INPUT_CLASS}
+                    required
+                  />
+                </Field>
+
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel
+                      htmlFor="grant-plan"
+                      className="text-sm font-extrabold"
+                    >
+                      Plan
+                    </FieldLabel>
+                    <Select
+                      value={grantForm.planId}
+                      onValueChange={(v) =>
+                        setGrantForm((prev) => ({ ...prev, planId: v }))
+                      }
+                    >
+                      <SelectTrigger
+                        id="grant-plan"
+                        className={MODAL_SELECT_CLASS}
+                      >
+                        <SelectValue placeholder="Select plan" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {plans.map((p) => (
+                            <SelectItem key={p.id} value={p.id}>
+                              {p.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+
+                  <Field>
+                    <FieldLabel
+                      htmlFor="grant-cycle"
+                      className="text-sm font-extrabold"
+                    >
+                      Duration
+                    </FieldLabel>
+                    <Select
+                      value={grantForm.billingCycle}
+                      onValueChange={(v) =>
+                        setGrantForm((prev) => ({
+                          ...prev,
+                          billingCycle: v as BillingCycle,
+                        }))
+                      }
+                    >
+                      <SelectTrigger
+                        id="grant-cycle"
+                        className={MODAL_SELECT_CLASS}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="MONTHLY">Monthly (30d)</SelectItem>
+                          <SelectItem value="QUARTERLY">
+                            Quarterly (90d)
+                          </SelectItem>
+                          <SelectItem value="YEARLY">Yearly (365d)</SelectItem>
+                          <SelectItem value="LIFETIME">Lifetime</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                </div>
+
+                <Field>
+                  <FieldLabel
+                    htmlFor="grant-notes"
+                    className="text-sm font-extrabold"
+                  >
+                    Audit Note
+                  </FieldLabel>
+                  <Textarea
+                    id="grant-notes"
+                    rows={2}
+                    placeholder="e.g. Scholarship or support grant"
+                    value={grantForm.notes}
+                    onChange={(e) =>
+                      setGrantForm((prev) => ({
+                        ...prev,
+                        notes: e.target.value,
+                      }))
+                    }
+                    className={MODAL_TEXTAREA_CLASS}
+                  />
+                </Field>
+              </FieldGroup>
+
+              <Button
+                type="submit"
+                size="sm"
+                className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
+                disabled={
+                  grantMutation.isPending ||
+                  !grantForm.userEmail.trim() ||
+                  !grantForm.planId
+                }
+              >
+                {grantMutation.isPending && (
+                  <Spinner data-icon="inline-start" />
+                )}
+                Grant Plan Now
+              </Button>
+            </form>
+          </section>
+
+          <section className="flex min-w-0 flex-col gap-4 border-t border-border/75 pt-5">
+            <h3 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+              Recent Direct Grants
+            </h3>
+
+            <div className="flex min-w-0 flex-col gap-3">
+              <FilterToolbar aria-label="Filter direct grants">
+                <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
+                  <FilterSearchInput
+                    value={grantSearch}
+                    onChange={setGrantSearch}
+                    placeholder="Search granted student, email, plan, or invoice..."
+                    ariaLabel="Search direct grants"
+                  />
+
+                  <FilterPopover
+                    open={grantPopoverOpen}
+                    onOpenChange={setGrantPopoverOpen}
+                    activeCount={grantPopoverCount}
+                    title="Filter Grants"
+                    onClear={() => setGrantCycleFilter("ALL")}
+                  >
+                    <FilterField label="Billing Cycle">
+                      <Select
+                        value={grantCycleFilter}
+                        onValueChange={setGrantCycleFilter}
+                      >
+                        <SelectTrigger
+                          aria-label="Filter grants by cycle"
+                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Cycles" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Cycles</SelectItem>
+                            {(
+                              Object.entries(BILLING_CYCLE_META) as Array<
+                                [BillingCycle, { label: string }]
+                              >
+                            ).map(([key, meta]) => (
+                              <SelectItem key={key} value={key}>
+                                {meta.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </FilterField>
+                  </FilterPopover>
+                </div>
+              </FilterToolbar>
+
+              <FilterChipsRow
+                chips={grantChips}
+                onResetAll={resetGrantFilters}
+              />
+            </div>
+
+            {grantsLoading ? (
+              <Skeleton className="h-40 w-full rounded-lg bg-surface-elevated" />
+            ) : recentGrants.length === 0 ? (
+              <div className="rounded-lg border border-border bg-surface-elevated p-6 shadow-2xs">
+                <Empty className="py-4">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <Gift aria-hidden="true" />
+                    </EmptyMedia>
+                    <EmptyTitle>No direct grants found</EmptyTitle>
+                    <EmptyDescription>
+                      Complimentary admin grants will appear here once issued.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="h-12 px-4 text-sm font-extrabold">
+                        Invoice
+                      </TableHead>
+                      <TableHead className="h-12 px-4 text-sm font-extrabold">
+                        Student
+                      </TableHead>
+                      <TableHead className="h-12 px-4 text-sm font-extrabold">
+                        Plan
+                      </TableHead>
+                      <TableHead className="h-12 px-4 text-sm font-extrabold">
+                        Cycle
+                      </TableHead>
+                      <TableHead className="h-12 px-4 text-right text-sm font-extrabold">
+                        Granted On
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {recentGrants.map((grant) => (
+                      <TableRow key={grant.id}>
+                        <TableCell className="px-4 py-3.5 font-mono text-sm font-extrabold text-foreground">
+                          {grant.invoiceNumber}
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground tabular-nums">
-                          {formatDateShort(c.expiresAtMs)}
+                        <TableCell className="px-4 py-3.5">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-sm font-extrabold text-foreground sm:text-base">
+                              {grant.userName || "Student"}
+                            </span>
+                            <span className="text-sm font-semibold text-muted-foreground">
+                              {grant.userEmail}
+                            </span>
+                          </div>
                         </TableCell>
-                        <TableCell className="text-right">
-                          <Switch
-                            checked={c.isActive}
-                            onCheckedChange={(checked) =>
-                              toggleCouponMutation.mutate({
-                                couponId: c.id,
-                                isActive: checked,
-                              })
-                            }
-                            aria-label={`Toggle coupon ${c.code}`}
-                          />
+                        <TableCell className="px-4 py-3.5 text-sm font-extrabold text-foreground sm:text-base">
+                          {grant.planName}
+                        </TableCell>
+                        <TableCell className="px-4 py-3.5">
+                          <Badge
+                            variant="outline"
+                            className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                          >
+                            {BILLING_CYCLE_META[grant.billingCycle].label}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="px-4 py-3.5 text-right text-sm font-bold text-muted-foreground tabular-nums sm:text-base">
+                          {formatDateShort(grant.createdAtMs)}
                         </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
               </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* 4. DIRECT GRANT */}
-        <TabsContent value="grant">
-          <Card className="max-w-xl border-0 shadow-sm">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2.5">
-                <span className="flex size-9 items-center justify-center rounded-2xl bg-primary/12 text-primary">
-                  <Gift className="size-4" aria-hidden="true" />
-                </span>
-                Grant Subscription
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  grantMutation.mutate()
-                }}
-                className="flex flex-col gap-5"
-              >
-                <FieldGroup>
-                  <Field>
-                    <FieldLabel htmlFor="grant-email">Student Email</FieldLabel>
-                    <Input
-                      id="grant-email"
-                      type="email"
-                      placeholder="student@vittimul.com"
-                      value={grantForm.userEmail}
-                      onChange={(e) =>
-                        setGrantForm((prev) => ({
-                          ...prev,
-                          userEmail: e.target.value,
-                        }))
-                      }
-                      className={MODAL_INPUT_CLASS}
-                      required
-                    />
-                  </Field>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field>
-                      <FieldLabel htmlFor="grant-plan">Plan</FieldLabel>
-                      <Select
-                        value={grantForm.planId}
-                        onValueChange={(v) =>
-                          setGrantForm((prev) => ({ ...prev, planId: v }))
-                        }
-                      >
-                        <SelectTrigger
-                          id="grant-plan"
-                          className={MODAL_SELECT_CLASS}
-                        >
-                          <SelectValue placeholder="Select plan" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {plans.map((p) => (
-                              <SelectItem key={p.id} value={p.id}>
-                                {p.name}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-
-                    <Field>
-                      <FieldLabel htmlFor="grant-cycle">Duration</FieldLabel>
-                      <Select
-                        value={grantForm.billingCycle}
-                        onValueChange={(v) =>
-                          setGrantForm((prev) => ({
-                            ...prev,
-                            billingCycle: v as BillingCycle,
-                          }))
-                        }
-                      >
-                        <SelectTrigger
-                          id="grant-cycle"
-                          className={MODAL_SELECT_CLASS}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value="MONTHLY">
-                              Monthly (30d)
-                            </SelectItem>
-                            <SelectItem value="QUARTERLY">
-                              Quarterly (90d)
-                            </SelectItem>
-                            <SelectItem value="YEARLY">
-                              Yearly (365d)
-                            </SelectItem>
-                            <SelectItem value="LIFETIME">Lifetime</SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                  </div>
-
-                  <Field>
-                    <FieldLabel htmlFor="grant-notes">Audit Note</FieldLabel>
-                    <Textarea
-                      id="grant-notes"
-                      rows={2}
-                      placeholder="e.g. Scholarship or support grant"
-                      value={grantForm.notes}
-                      onChange={(e) =>
-                        setGrantForm((prev) => ({
-                          ...prev,
-                          notes: e.target.value,
-                        }))
-                      }
-                      className={MODAL_TEXTAREA_CLASS}
-                    />
-                  </Field>
-                </FieldGroup>
-
-                <Button
-                  type="submit"
-                  className="h-11 rounded-full px-6"
-                  disabled={
-                    grantMutation.isPending ||
-                    !grantForm.userEmail.trim() ||
-                    !grantForm.planId
-                  }
-                >
-                  {grantMutation.isPending && (
-                    <Spinner data-icon="inline-start" />
-                  )}
-                  Grant Plan Now
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+            )}
+          </section>
+        </div>
+      )}
 
       {/* Approve Confirmation */}
       <AlertDialog
@@ -1193,10 +1922,12 @@ export function AdminBillingPanel() {
           if (!open) setApproveTarget(null)
         }}
       >
-        <AlertDialogContent className="rounded-3xl">
+        <AlertDialogContent className="rounded-lg">
           <AlertDialogHeader>
-            <AlertDialogTitle>Approve MFS Payment?</AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+              Approve MFS Payment?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm font-semibold sm:text-base">
               Confirm{" "}
               <strong>
                 {formatBdtFromPaisa(approveTarget?.finalAmountPaisa ?? 0)}
@@ -1213,11 +1944,11 @@ export function AdminBillingPanel() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="rounded-full">
+            <AlertDialogCancel className="h-10 rounded-md px-4 text-sm font-extrabold">
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
-              className="rounded-full"
+              className="h-10 rounded-md px-4 text-sm font-extrabold"
               onClick={() => {
                 if (!approveTarget) return
                 reviewMutation.mutate({
@@ -1228,7 +1959,7 @@ export function AdminBillingPanel() {
               disabled={reviewMutation.isPending}
             >
               {reviewMutation.isPending && <Spinner data-icon="inline-start" />}
-              Approve & Activate
+              Approve &amp; Activate
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1241,14 +1972,14 @@ export function AdminBillingPanel() {
           if (!open) setRejectTarget(null)
         }}
       >
-        <DialogContent className="rounded-3xl sm:max-w-md">
+        <DialogContent className="rounded-lg sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
               {rejectTarget?.mode === "REFUND"
                 ? "Refund Paid Order"
                 : "Reject Payment Order"}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-sm font-semibold sm:text-base">
               {rejectTarget?.order.invoiceNumber} ·{" "}
               {rejectTarget?.order.userEmail}
             </DialogDescription>
@@ -1256,7 +1987,12 @@ export function AdminBillingPanel() {
 
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="reject-reason">Reason</FieldLabel>
+              <FieldLabel
+                htmlFor="reject-reason"
+                className="text-sm font-extrabold"
+              >
+                Reason
+              </FieldLabel>
               <Textarea
                 id="reject-reason"
                 rows={3}
@@ -1271,14 +2007,16 @@ export function AdminBillingPanel() {
           <DialogFooter className="gap-2">
             <Button
               variant="outline"
-              className="h-11 rounded-full px-6"
+              size="sm"
+              className="h-10 rounded-md px-4 text-sm font-extrabold"
               onClick={() => setRejectTarget(null)}
             >
               Cancel
             </Button>
             <Button
               variant="destructive"
-              className="h-11 rounded-full px-6"
+              size="sm"
+              className="h-10 rounded-md px-4 text-sm font-extrabold"
               disabled={
                 reviewMutation.isPending || rejectReason.trim().length < 4
               }
@@ -1300,12 +2038,12 @@ export function AdminBillingPanel() {
 
       {/* Create / Edit Plan Dialog */}
       <Dialog open={createPlanOpen} onOpenChange={setCreatePlanOpen}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto rounded-3xl sm:max-w-2xl">
+        <DialogContent className="max-h-11/12 overflow-y-auto rounded-lg sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
               {editingPlan ? `Edit ${editingPlan.name}` : "Create Plan"}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-sm font-semibold sm:text-base">
               Leave daily limit inputs blank for unlimited access.
             </DialogDescription>
           </DialogHeader>
@@ -1315,13 +2053,18 @@ export function AdminBillingPanel() {
               e.preventDefault()
               savePlanMutation.mutate()
             }}
-            className="flex flex-col gap-5"
+            className="flex flex-col gap-4"
           >
-            <FieldGroup>
+            <FieldGroup className="gap-4">
               {!editingPlan && (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-3.5 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="plan-code">Code</FieldLabel>
+                    <FieldLabel
+                      htmlFor="plan-code"
+                      className="text-sm font-extrabold"
+                    >
+                      Code
+                    </FieldLabel>
                     <Input
                       id="plan-code"
                       placeholder="PRO_PLUS"
@@ -1337,7 +2080,12 @@ export function AdminBillingPanel() {
                     />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="plan-slug">Slug</FieldLabel>
+                    <FieldLabel
+                      htmlFor="plan-slug"
+                      className="text-sm font-extrabold"
+                    >
+                      Slug
+                    </FieldLabel>
                     <Input
                       id="plan-slug"
                       placeholder="pro-plus"
@@ -1355,9 +2103,14 @@ export function AdminBillingPanel() {
                 </div>
               )}
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3.5 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel htmlFor="plan-name">Name</FieldLabel>
+                  <FieldLabel
+                    htmlFor="plan-name"
+                    className="text-sm font-extrabold"
+                  >
+                    Name
+                  </FieldLabel>
                   <Input
                     id="plan-name"
                     value={planForm.name}
@@ -1369,7 +2122,12 @@ export function AdminBillingPanel() {
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="plan-tier">Tier</FieldLabel>
+                  <FieldLabel
+                    htmlFor="plan-tier"
+                    className="text-sm font-extrabold"
+                  >
+                    Tier
+                  </FieldLabel>
                   <Select
                     value={planForm.tier}
                     onValueChange={(v) =>
@@ -1393,9 +2151,14 @@ export function AdminBillingPanel() {
                 </Field>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3.5 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel htmlFor="plan-tagline">Tagline</FieldLabel>
+                  <FieldLabel
+                    htmlFor="plan-tagline"
+                    className="text-sm font-extrabold"
+                  >
+                    Tagline
+                  </FieldLabel>
                   <Input
                     id="plan-tagline"
                     value={planForm.tagline}
@@ -1407,7 +2170,12 @@ export function AdminBillingPanel() {
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="plan-badge">Badge</FieldLabel>
+                  <FieldLabel
+                    htmlFor="plan-badge"
+                    className="text-sm font-extrabold"
+                  >
+                    Badge
+                  </FieldLabel>
                   <Input
                     id="plan-badge"
                     placeholder="সবচেয়ে জনপ্রিয়"
@@ -1420,9 +2188,14 @@ export function AdminBillingPanel() {
                 </Field>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-4">
+              <div className="grid gap-3.5 sm:grid-cols-4">
                 <Field>
-                  <FieldLabel htmlFor="p-mo">Monthly (৳)</FieldLabel>
+                  <FieldLabel
+                    htmlFor="p-mo"
+                    className="text-sm font-extrabold"
+                  >
+                    Monthly (৳)
+                  </FieldLabel>
                   <Input
                     id="p-mo"
                     type="number"
@@ -1438,7 +2211,9 @@ export function AdminBillingPanel() {
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="p-q">Quarterly (৳)</FieldLabel>
+                  <FieldLabel htmlFor="p-q" className="text-sm font-extrabold">
+                    Quarterly (৳)
+                  </FieldLabel>
                   <Input
                     id="p-q"
                     type="number"
@@ -1454,7 +2229,12 @@ export function AdminBillingPanel() {
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="p-yr">Yearly (৳)</FieldLabel>
+                  <FieldLabel
+                    htmlFor="p-yr"
+                    className="text-sm font-extrabold"
+                  >
+                    Yearly (৳)
+                  </FieldLabel>
                   <Input
                     id="p-yr"
                     type="number"
@@ -1470,7 +2250,12 @@ export function AdminBillingPanel() {
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="p-lt">Lifetime (৳)</FieldLabel>
+                  <FieldLabel
+                    htmlFor="p-lt"
+                    className="text-sm font-extrabold"
+                  >
+                    Lifetime (৳)
+                  </FieldLabel>
                   <Input
                     id="p-lt"
                     type="number"
@@ -1487,9 +2272,14 @@ export function AdminBillingPanel() {
                 </Field>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3.5 sm:grid-cols-3">
                 <Field>
-                  <FieldLabel htmlFor="l-exam">Daily Exams</FieldLabel>
+                  <FieldLabel
+                    htmlFor="l-exam"
+                    className="text-sm font-extrabold"
+                  >
+                    Daily Exams
+                  </FieldLabel>
                   <Input
                     id="l-exam"
                     type="number"
@@ -1506,7 +2296,12 @@ export function AdminBillingPanel() {
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="l-ai">Daily AI</FieldLabel>
+                  <FieldLabel
+                    htmlFor="l-ai"
+                    className="text-sm font-extrabold"
+                  >
+                    Daily AI
+                  </FieldLabel>
                   <Input
                     id="l-ai"
                     type="number"
@@ -1523,7 +2318,12 @@ export function AdminBillingPanel() {
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="l-ch">Daily Battles</FieldLabel>
+                  <FieldLabel
+                    htmlFor="l-ch"
+                    className="text-sm font-extrabold"
+                  >
+                    Daily Battles
+                  </FieldLabel>
                   <Input
                     id="l-ch"
                     type="number"
@@ -1541,7 +2341,7 @@ export function AdminBillingPanel() {
                 </Field>
               </div>
 
-              <div className="grid gap-3 rounded-2xl bg-secondary/35 p-4 sm:grid-cols-2">
+              <div className="grid gap-3 rounded-md border border-border bg-muted/35 p-4 sm:grid-cols-2">
                 {[
                   {
                     key: "canAccessPremiumQuestionBank" as const,
@@ -1560,7 +2360,7 @@ export function AdminBillingPanel() {
                 ].map((flag) => (
                   <label
                     key={flag.key}
-                    className="flex items-center justify-between gap-2 text-sm"
+                    className="flex items-center justify-between gap-2 text-sm font-bold text-foreground sm:text-base"
                   >
                     <span>{flag.label}</span>
                     <Switch
@@ -1574,7 +2374,10 @@ export function AdminBillingPanel() {
               </div>
 
               <Field>
-                <FieldLabel htmlFor="plan-features">
+                <FieldLabel
+                  htmlFor="plan-features"
+                  className="text-sm font-extrabold"
+                >
                   Features (one per line)
                 </FieldLabel>
                 <Textarea
@@ -1596,14 +2399,16 @@ export function AdminBillingPanel() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 rounded-full px-6"
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
                 onClick={() => setCreatePlanOpen(false)}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="h-11 rounded-full px-6"
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
                 disabled={savePlanMutation.isPending}
               >
                 {savePlanMutation.isPending && (
@@ -1618,10 +2423,12 @@ export function AdminBillingPanel() {
 
       {/* Create Coupon Dialog */}
       <Dialog open={couponOpen} onOpenChange={setCouponOpen}>
-        <DialogContent className="rounded-3xl sm:max-w-lg">
+        <DialogContent className="rounded-lg sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>New Promo Coupon</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+              New Promo Coupon
+            </DialogTitle>
+            <DialogDescription className="text-sm font-semibold sm:text-base">
               Validated and redeemed atomically on the server.
             </DialogDescription>
           </DialogHeader>
@@ -1631,12 +2438,17 @@ export function AdminBillingPanel() {
               e.preventDefault()
               createCouponMutation.mutate()
             }}
-            className="flex flex-col gap-5"
+            className="flex flex-col gap-4"
           >
-            <FieldGroup>
-              <div className="grid gap-4 sm:grid-cols-2">
+            <FieldGroup className="gap-4">
+              <div className="grid gap-3.5 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel htmlFor="c-code">Code</FieldLabel>
+                  <FieldLabel
+                    htmlFor="c-code"
+                    className="text-sm font-extrabold"
+                  >
+                    Code
+                  </FieldLabel>
                   <Input
                     id="c-code"
                     placeholder="EID2026"
@@ -1652,7 +2464,12 @@ export function AdminBillingPanel() {
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="c-type">Type</FieldLabel>
+                  <FieldLabel
+                    htmlFor="c-type"
+                    className="text-sm font-extrabold"
+                  >
+                    Type
+                  </FieldLabel>
                   <Select
                     value={couponForm.discountType}
                     onValueChange={(v) =>
@@ -1678,7 +2495,12 @@ export function AdminBillingPanel() {
               </div>
 
               <Field>
-                <FieldLabel htmlFor="c-title">Title</FieldLabel>
+                <FieldLabel
+                  htmlFor="c-title"
+                  className="text-sm font-extrabold"
+                >
+                  Title
+                </FieldLabel>
                 <Input
                   id="c-title"
                   placeholder="ঈদ স্পেশাল ২০% ডিসকাউন্ট"
@@ -1691,9 +2513,12 @@ export function AdminBillingPanel() {
                 />
               </Field>
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-3.5 sm:grid-cols-3">
                 <Field>
-                  <FieldLabel htmlFor="c-val">
+                  <FieldLabel
+                    htmlFor="c-val"
+                    className="text-sm font-extrabold"
+                  >
                     {couponForm.discountType === "PERCENT"
                       ? "Percent (%)"
                       : "Amount (৳)"}
@@ -1717,7 +2542,12 @@ export function AdminBillingPanel() {
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="c-min">Min Order (৳)</FieldLabel>
+                  <FieldLabel
+                    htmlFor="c-min"
+                    className="text-sm font-extrabold"
+                  >
+                    Min Order (৳)
+                  </FieldLabel>
                   <Input
                     id="c-min"
                     type="number"
@@ -1733,7 +2563,12 @@ export function AdminBillingPanel() {
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="c-cap">Max Cap (৳)</FieldLabel>
+                  <FieldLabel
+                    htmlFor="c-cap"
+                    className="text-sm font-extrabold"
+                  >
+                    Max Cap (৳)
+                  </FieldLabel>
                   <Input
                     id="c-cap"
                     type="number"
@@ -1751,9 +2586,14 @@ export function AdminBillingPanel() {
                 </Field>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-3.5 sm:grid-cols-3">
                 <Field>
-                  <FieldLabel htmlFor="c-max">Total Uses</FieldLabel>
+                  <FieldLabel
+                    htmlFor="c-max"
+                    className="text-sm font-extrabold"
+                  >
+                    Total Uses
+                  </FieldLabel>
                   <Input
                     id="c-max"
                     type="number"
@@ -1770,7 +2610,12 @@ export function AdminBillingPanel() {
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="c-user">Per User</FieldLabel>
+                  <FieldLabel
+                    htmlFor="c-user"
+                    className="text-sm font-extrabold"
+                  >
+                    Per User
+                  </FieldLabel>
                   <Input
                     id="c-user"
                     type="number"
@@ -1786,7 +2631,12 @@ export function AdminBillingPanel() {
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="c-exp">Expires</FieldLabel>
+                  <FieldLabel
+                    htmlFor="c-exp"
+                    className="text-sm font-extrabold"
+                  >
+                    Expires
+                  </FieldLabel>
                   <Input
                     id="c-exp"
                     type="date"
@@ -1807,14 +2657,16 @@ export function AdminBillingPanel() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 rounded-full px-6"
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
                 onClick={() => setCouponOpen(false)}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="h-11 rounded-full px-6"
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
                 disabled={createCouponMutation.isPending}
               >
                 {createCouponMutation.isPending && (

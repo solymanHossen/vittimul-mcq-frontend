@@ -3,6 +3,7 @@ import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
 import { planService } from "@/lib/server/plan-service"
+import { getActiveExamLockState } from "@/lib/server/review-helpers"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
@@ -57,6 +58,23 @@ async function handlePostMessage(request: NextRequest) {
   if (body.data.action === "NEW_SESSION") {
     const session = await hubDb.aiTutor.createSession(auth.user.id)
     return apiSuccess({ session }, "New AI Tutor session created.", 201)
+  }
+
+  const isMemoryTest =
+    (process.env.NODE_ENV === "test" || Boolean(process.env.VITEST)) &&
+    process.env.USE_PRISMA_IN_TESTS !== "true"
+  if (!isMemoryTest) {
+    const { hasActiveRankedOrLive } = await getActiveExamLockState(
+      auth.user.id,
+      Date.now()
+    )
+    if (hasActiveRankedOrLive) {
+      return apiError(
+        "AI Tutor is paused while a live or friend challenge exam is in progress.",
+        403,
+        "LIVE_EXAM_IN_PROGRESS"
+      )
+    }
   }
 
   const quota = await planService.assertDailyQuota(auth.user, "AI_TUTOR")

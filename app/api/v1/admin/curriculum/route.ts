@@ -20,6 +20,13 @@ const createCurriculumSchema = z.discriminatedUnion("entity", [
     description: z.string().trim().max(500).optional(),
     order: z.number().int().min(0).max(999).optional(),
   }),
+  z.object({
+    entity: z.literal("VIDEO"),
+    topicId: z.string().trim().min(2).max(60).nullable().optional(),
+    youtubeUrl: z.string().trim().min(5).max(300),
+    title: z.string().trim().min(2).max(255),
+    durationSec: z.number().int().min(0).max(86400).optional().default(0),
+  }),
 ])
 
 async function handleGetCurriculum(request: NextRequest) {
@@ -56,6 +63,26 @@ async function handleCreateCurriculum(request: NextRequest) {
     return apiSuccess({ subject }, "Subject created.", 201)
   }
 
+  if (body.data.entity === "VIDEO") {
+    const res = await adminDb.curriculum.createVideo(body.data)
+    if (!res.ok) {
+      return apiError(res.message, res.status, res.code)
+    }
+    await recordAuditEvent({
+      request,
+      action: "ADMIN_VIDEO_CREATED",
+      severity: "INFO",
+      actorUserId: auth.user.id,
+      actorEmail: auth.user.email,
+      metadata: {
+        videoId: res.video.id,
+        youtubeVideoId: res.video.youtubeVideoId,
+        topicId: res.video.topicId,
+      },
+    })
+    return apiSuccess({ video: res.video }, "YouTube video lesson saved.", 201)
+  }
+
   const topic = await adminDb.curriculum.createTopic(body.data)
   if (!topic) {
     return apiError("Parent subject not found.", 404, "SUBJECT_NOT_FOUND")
@@ -80,14 +107,16 @@ async function handleDeleteCurriculum(request: NextRequest) {
 
   const entity = request.nextUrl.searchParams.get("entity")
   const id = request.nextUrl.searchParams.get("id")
-  if (!id || (entity !== "SUBJECT" && entity !== "TOPIC")) {
+  if (!id || (entity !== "SUBJECT" && entity !== "TOPIC" && entity !== "VIDEO")) {
     return apiError("Valid entity and id required.", 400, "INVALID_PARAMS")
   }
 
   const ok =
     entity === "SUBJECT"
       ? await adminDb.curriculum.deleteSubject(id)
-      : await adminDb.curriculum.deleteTopic(id)
+      : entity === "VIDEO"
+        ? await adminDb.curriculum.deleteVideo(id)
+        : await adminDb.curriculum.deleteTopic(id)
   if (!ok) {
     return apiError("Item not found.", 404, "NOT_FOUND")
   }

@@ -23,10 +23,15 @@ export interface SeedQuestionInput {
   explanation: string
   difficulty: number
   confusionGroupId?: string
+  videoId?: string
+  videoStartSec?: number
+  videoEndSec?: number
+  isVideoCheckpoint?: boolean
   examSourceNames: string[]
   options: Array<{
     optionKey: "A" | "B" | "C" | "D"
     label: string
+    explanation?: string
     isCorrect: boolean
     order: number
   }>

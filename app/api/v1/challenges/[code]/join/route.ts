@@ -87,7 +87,7 @@ async function handleJoinChallenge(request: NextRequest, context: RouteContext) 
       challenge: {
         id: dbChallenge.id,
         hostId: dbChallenge.hostId,
-        hostName: dbChallenge.host.name || dbChallenge.host.email,
+        hostName: dbChallenge.host.name?.trim() || "Aspirant",
         examId: dbChallenge.examId,
         examTitle: dbChallenge.exam.title,
         examRevisionVersion: dbChallenge.exam.latestVersion,

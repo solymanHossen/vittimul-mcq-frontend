@@ -1,6 +1,6 @@
 import Image from "next/image"
 import Link from "next/link"
-import { BookOpen, Check, CirclePlay, Layers } from "lucide-react"
+import { ArrowUpRight, BookOpen, Check, CirclePlay, Layers } from "lucide-react"
 import studentsLearning from "@/public/images/vittimul-students-blue-hero.webp"
 
 const LEARNING_STEPS = [
@@ -21,7 +21,7 @@ const LEARNING_STEPS = [
 export function LandingHero() {
   return (
     <section lang="bn" aria-labelledby="hero-title" className="bg-background">
-      <div className="landing-container py-8 sm:py-12 lg:py-14">
+      <div className="mx-auto w-full max-w-(--site-container-max) px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-14">
         <div className="grid items-center gap-9 sm:gap-12 lg:grid-cols-[0.94fr_1.06fr] lg:gap-10 xl:gap-14">
           <div className="min-w-0 lg:py-5">
             <h1
@@ -90,21 +90,27 @@ export function LandingHero() {
                   <Link
                     key={href}
                     href={href}
-                    className="group flex min-w-0 items-center gap-4 rounded-2xl border border-border bg-background p-4 transition-colors duration-200 hover:border-primary/50 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-24 sm:gap-3 xl:min-h-28 xl:gap-4 xl:p-5"
+                    className="group flex min-w-0 transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md items-center gap-4 rounded-2xl border border-border bg-surface-elevated shadow-sm p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-24 sm:gap-3 xl:min-h-28 xl:gap-4 xl:p-5"
                   >
-                    <Icon
-                      aria-hidden="true"
-                      className="size-8 shrink-0 text-primary xl:size-10"
-                      strokeWidth={1.65}
-                    />
-                    <div className="min-w-0 border-l border-border pl-4 sm:pl-3 xl:pl-4">
-                      <p className="text-base leading-snug font-bold text-foreground sm:text-sm xl:text-xl">
+                    <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-background text-primary">
+                      <Icon
+                        aria-hidden="true"
+                        className="size-7"
+                        strokeWidth={1.8}
+                      />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-lg leading-snug font-bold text-foreground xl:text-xl">
                         {title}
                       </p>
-                      <p className="mt-1 text-sm leading-relaxed text-foreground/65 sm:text-xs xl:text-sm">
+                      <p className="mt-1 text-sm leading-relaxed text-foreground/65">
                         {description}
                       </p>
                     </div>
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-foreground/45 transition-colors group-hover:text-primary"
+                    />
                   </Link>
                 )
               )}

@@ -1,7 +1,6 @@
 import Link from "next/link"
 import { ArrowUp, ArrowUpRight, CirclePlay } from "lucide-react"
 import { BrandLogo } from "@/components/brand-logo"
-import { Separator } from "@/components/ui/separator"
 import { SITE_CHANNEL } from "@/lib/site"
 
 const FOOTER_GROUPS = [
@@ -24,6 +23,7 @@ const FOOTER_GROUPS = [
   {
     title: "সঙ্গে থাকুন",
     links: [
+      { label: "প্ল্যান ও সাবস্ক্রিপশন", href: "/pricing" },
       { label: "লার্নিং কমিউনিটি", href: "/community" },
       { label: "লগইন", href: "/login" },
       { label: "আমার পড়াশোনা", href: "/dashboard" },
@@ -37,41 +37,41 @@ export function LandingFooter() {
       <footer
         lang="bn"
         aria-label="ভিত্তিমূলের পরিচিতি ও প্রয়োজনীয় লিংক"
-        className="landing-deep relative isolate overflow-hidden border-t border-border bg-background text-foreground"
+        className="relative isolate overflow-hidden bg-brand-navy text-brand-navy-foreground"
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-radial-[at_0%_0%] from-accent/30 via-transparent to-transparent"
+          className="pointer-events-none absolute inset-0 -z-10 bg-radial-[at_0%_0%] from-brand-sky/20 via-transparent to-transparent"
         />
-        <div className="landing-container">
-          <div className="flex flex-col justify-between gap-6 border-b border-border/60 py-7 sm:py-8 md:flex-row md:items-center">
+        <div className="mx-auto w-full max-w-(--site-container-max) px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col justify-between gap-6 py-7 sm:py-8 md:flex-row md:items-center">
             <Link
               href="/"
               className="inline-flex w-fit items-center rounded-xl transition-opacity duration-200 hover:opacity-90"
               aria-label="ভিত্তিমূল MCQ হোম"
             >
-              <BrandLogo size="lg" forceDark />
+              <BrandLogo size="lg" onDarkSurface />
             </Link>
             <a
               href={SITE_CHANNEL.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex w-fit items-center gap-3 rounded-xl border border-border bg-card/60 px-4 py-3 transition-colors hover:border-primary/40 hover:bg-accent/20"
+              className="group flex w-fit items-center gap-3 rounded-xl bg-brand-navy-foreground/10 px-4 py-3 transition-colors hover:bg-brand-navy-foreground/15"
             >
               <CirclePlay
-                className="size-6 shrink-0 text-primary"
+                className="size-6 shrink-0 text-brand-sky"
                 aria-hidden="true"
               />
               <span>
                 <span className="block text-base font-bold">
                   ভিত্তিমূলের YouTube ক্লাস
                 </span>
-                <span className="mt-1 block text-sm text-muted-foreground">
+                <span className="mt-1 block text-sm text-brand-navy-foreground/75">
                   {SITE_CHANNEL.handle}
                 </span>
               </span>
               <ArrowUpRight
-                className="ml-3 size-4 shrink-0 text-muted-foreground"
+                className="ml-3 size-4 shrink-0 text-brand-navy-foreground/75"
                 aria-hidden="true"
               />
             </a>
@@ -83,7 +83,7 @@ export function LandingFooter() {
                 <br />
                 নিজের লক্ষ্যে এগিয়ে যান।
               </p>
-              <p className="mt-4 max-w-sm text-base leading-relaxed font-medium text-muted-foreground">
+              <p className="mt-4 max-w-sm text-lg leading-relaxed font-medium text-brand-navy-foreground/75">
                 চাকরি, ভর্তি কিংবা নতুন কোনো বিষয়—পড়াশোনা, প্রশ্নের অনুশীলন আর পরীক্ষা
                 দিয়ে মজবুত হোক আপনার শেখার ভিত্তি।
               </p>
@@ -91,7 +91,7 @@ export function LandingFooter() {
             <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">
               {FOOTER_GROUPS.map((group) => (
                 <nav key={group.title} aria-label={group.title}>
-                  <p className="mb-4 text-lg font-bold text-foreground">
+                  <p className="mb-4 text-lg font-bold text-brand-navy-foreground">
                     {group.title}
                   </p>
                   <ul className="flex flex-col gap-1">
@@ -99,7 +99,7 @@ export function LandingFooter() {
                       <li key={link.href}>
                         <Link
                           href={link.href}
-                          className="inline-flex min-h-11 items-center rounded-md py-2 text-base leading-relaxed font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+                          className="inline-flex min-h-11 items-center rounded-md py-2 text-lg leading-relaxed font-medium text-brand-navy-foreground/75 underline-offset-4 transition-colors hover:text-brand-sky hover:underline"
                         >
                           {link.label}
                         </Link>
@@ -110,12 +110,36 @@ export function LandingFooter() {
               ))}
             </div>
           </div>
-          <Separator className="opacity-60" />
-          <div className="flex flex-col justify-between gap-3 py-5 text-sm leading-relaxed text-muted-foreground sm:flex-row sm:items-center">
-            <p>© 2026 ভিত্তিমূল MCQ। সর্বস্বত্ব সংরক্ষিত।</p>
+          <div className="flex flex-col justify-between gap-4 border-t border-brand-navy-foreground/10 py-5 text-sm leading-relaxed text-brand-navy-foreground/75 sm:flex-row sm:items-center">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <p>© {new Date().getFullYear()} ভিত্তিমূল MCQ। সর্বস্বত্ব সংরক্ষিত।</p>
+              <nav
+                aria-label="আইনগত নীতিমালা"
+                className="flex flex-wrap items-center gap-x-4 gap-y-1"
+              >
+                <Link
+                  href="/privacy"
+                  className="underline-offset-4 transition-colors hover:text-brand-sky hover:underline"
+                >
+                  গোপনীয়তা নীতি
+                </Link>
+                <Link
+                  href="/terms"
+                  className="underline-offset-4 transition-colors hover:text-brand-sky hover:underline"
+                >
+                  শর্তাবলি
+                </Link>
+                <Link
+                  href="/refund-policy"
+                  className="underline-offset-4 transition-colors hover:text-brand-sky hover:underline"
+                >
+                  রিফান্ড নীতি
+                </Link>
+              </nav>
+            </div>
             <a
               href="#main-content"
-              className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md py-2 transition-colors hover:text-primary"
+              className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md py-2 transition-colors hover:text-brand-sky"
             >
               উপরে ফিরুন
               <ArrowUp className="size-4" aria-hidden="true" />

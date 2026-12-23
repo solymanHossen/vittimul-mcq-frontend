@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/server/prisma"
 import { invalidateCacheByPrefix } from "@/lib/server/cache"
 import { isMemoryTestMode } from "@/lib/server/hub-db"
+import { resolveOrUpsertVideoLesson } from "@/lib/server/video-gate-service"
 import { db } from "@/lib/server/db"
 import { getHubState } from "@/lib/server/hub-store"
 import { getPlatformState } from "@/lib/server/platform-store"
@@ -27,6 +28,7 @@ import type {
   Subject,
   TargetTrack,
   Topic,
+  VideoLesson,
 } from "@/types/domain"
 import type { UserRole } from "@/lib/generated/prisma/client"
 
@@ -349,10 +351,12 @@ export const adminDb = {
     async list(): Promise<{
       subjects: Array<Subject & { topicCount: number }>
       topics: Array<Topic & { subjectName: string; questionCount: number }>
+      videos: Array<VideoLesson & { topicName: string | null }>
     }> {
       if (isMemoryTestMode()) {
         const state = getPlatformState()
         const subMap = new Map(state.subjects.map((s) => [s.id, s.name]))
+        const topMap = new Map(state.topics.map((t) => [t.id, t.name]))
         return {
           subjects: state.subjects.map((s) => ({
             ...s,
@@ -364,10 +368,14 @@ export const adminDb = {
             questionCount: state.questions.filter((q) => q.topicId === t.id)
               .length,
           })),
+          videos: state.videos.map((v) => ({
+            ...v,
+            topicName: v.topicId ? (topMap.get(v.topicId) ?? null) : null,
+          })),
         }
       }
 
-      const [subjects, topics] = await Promise.all([
+      const [subjects, topics, videos] = await Promise.all([
         prisma.subject.findMany({
           where: { deletedAt: null },
           include: {
@@ -382,6 +390,13 @@ export const adminDb = {
             _count: { select: { questions: { where: { deletedAt: null } } } },
           },
           orderBy: [{ subjectId: "asc" }, { order: "asc" }],
+        }),
+        prisma.videoLesson.findMany({
+          include: {
+            topic: { select: { name: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 200,
         }),
       ])
 
@@ -403,6 +418,14 @@ export const adminDb = {
           order: t.order,
           subjectName: t.subject.name,
           questionCount: t._count.questions,
+        })),
+        videos: videos.map((v) => ({
+          id: v.id,
+          youtubeVideoId: v.youtubeVideoId,
+          title: v.title,
+          durationSec: v.durationSec,
+          topicId: v.topicId,
+          topicName: v.topic?.name ?? null,
         })),
       }
     },
@@ -527,6 +550,57 @@ export const adminDb = {
         where: { id },
         data: { deletedAt: new Date(), activeMarker: null },
       })
+      return true
+    },
+
+    async createVideo(input: {
+      youtubeUrl: string
+      title: string
+      durationSec?: number
+      topicId?: string | null
+    }): Promise<
+      | { ok: true; video: VideoLesson }
+      | { ok: false; status: number; code: string; message: string }
+    > {
+      const resolved = await resolveOrUpsertVideoLesson({
+        youtubeUrlOrId: input.youtubeUrl,
+        title: input.title,
+        durationSec: input.durationSec,
+        topicId: input.topicId ?? null,
+      })
+      if (!resolved.ok) return resolved
+      if (!resolved.videoLesson) {
+        return {
+          ok: false,
+          status: 400,
+          code: "INVALID_YOUTUBE_URL",
+          message: "A valid YouTube video URL is required.",
+        }
+      }
+      return { ok: true, video: resolved.videoLesson }
+    },
+
+    async deleteVideo(id: string): Promise<boolean> {
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        const idx = state.videos.findIndex((v) => v.id === id)
+        if (idx === -1) return false
+        state.videos.splice(idx, 1)
+        for (const exam of state.exams) {
+          if (exam.videoLessonId === id) {
+            exam.videoLessonId = null
+            exam.videoLesson = null
+            exam.requireVideoBeforeExam = false
+          }
+        }
+        return true
+      }
+
+      const existing = await prisma.videoLesson.findUnique({ where: { id } })
+      if (!existing) return false
+
+      await prisma.videoLesson.delete({ where: { id } })
+      void invalidateCacheByPrefix("exams:")
       return true
     },
   },
@@ -1499,8 +1573,13 @@ export const adminDb = {
     > {
       if (isMemoryTestMode()) {
         const state = getPlatformState()
+        const subjectMap = new Map(state.subjects.map((s) => [s.id, s.name]))
         return state.exams.map((e) => ({
           ...e,
+          subjectId: e.subjectId ?? null,
+          subjectName: e.subjectId
+            ? (e.subjectName ?? subjectMap.get(e.subjectId) ?? null)
+            : null,
           attemptCount: state.attempts.filter((a) => a.examId === e.id).length,
           isArchivePaper: false,
         }))
@@ -1510,6 +1589,16 @@ export const adminDb = {
         where: { deletedAt: null },
         include: {
           categoryRef: { select: { id: true, code: true, name: true } },
+          subjectRef: { select: { id: true, name: true } },
+          videoLesson: {
+            select: {
+              id: true,
+              youtubeVideoId: true,
+              title: true,
+              durationSec: true,
+              topicId: true,
+            },
+          },
           draftQuestions: { orderBy: { order: "asc" }, select: { questionId: true } },
           _count: {
             select: { attempts: true, questionBankPapers: true },
@@ -1528,6 +1617,8 @@ export const adminDb = {
         categoryId: e.categoryId,
         categoryCode: e.categoryRef?.code ?? e.targetTrack,
         categoryName: e.categoryRef?.name ?? e.targetTrack,
+        subjectId: e.subjectId ?? null,
+        subjectName: e.subjectRef?.name ?? null,
         visibility: e.visibility,
         ownerId: e.createdById,
         status: e.status,
@@ -1539,6 +1630,18 @@ export const adminDb = {
         shuffleOptions: e.shuffleOptions,
         startsAtMs: e.startsAt ? e.startsAt.getTime() : null,
         endsAtMs: e.endsAt ? e.endsAt.getTime() : null,
+        videoLessonId: e.videoLessonId ?? null,
+        videoLesson: e.videoLesson
+          ? {
+              id: e.videoLesson.id,
+              youtubeVideoId: e.videoLesson.youtubeVideoId,
+              title: e.videoLesson.title,
+              durationSec: e.videoLesson.durationSec,
+              topicId: e.videoLesson.topicId,
+            }
+          : null,
+        requireVideoBeforeExam: e.requireVideoBeforeExam,
+        minVideoWatchPercent: e.minVideoWatchPercent,
         questionIds: e.draftQuestions.map((dq) => dq.questionId),
         attemptCount: e._count.attempts,
         isArchivePaper: e._count.questionBankPapers > 0,
@@ -1551,11 +1654,19 @@ export const adminDb = {
         title: string
         type: "LIVE_MODEL_TEST" | "PRACTICE"
         categoryId: string
+        subjectId?: string | null
         durationMin: number
         marksPerCorrectCenti: number
         negativeMarkCenti: number
         startsAtIso?: string | null
+        endsAtIso?: string | null
         questionIds: string[]
+        youtubeUrl?: string | null
+        videoLessonId?: string | null
+        videoTitle?: string | null
+        videoDurationSec?: number | null
+        requireVideoBeforeExam?: boolean
+        minVideoWatchPercent?: number
       }
     ): Promise<
       | { ok: true; exam: Exam }
@@ -1564,16 +1675,63 @@ export const adminDb = {
       const startsAt = input.startsAtIso ? new Date(input.startsAtIso) : null
       const validStartsAt =
         startsAt && !Number.isNaN(startsAt.getTime()) ? startsAt : null
+      const endsAt = input.endsAtIso ? new Date(input.endsAtIso) : null
+      const validEndsAt =
+        endsAt && !Number.isNaN(endsAt.getTime()) ? endsAt : null
+      if (
+        validStartsAt &&
+        validEndsAt &&
+        validEndsAt.getTime() <= validStartsAt.getTime()
+      ) {
+        return {
+          ok: false,
+          status: 400,
+          code: "INVALID_SCHEDULE",
+          message: "Result publish / closing time must be after the start time.",
+        }
+      }
+
+      const resolvedVideo = await resolveOrUpsertVideoLesson({
+        youtubeUrlOrId: input.youtubeUrl,
+        videoLessonId: input.videoLessonId,
+        title: input.videoTitle?.trim() || `${input.title.trim()} — Video Lesson`,
+        durationSec: input.videoDurationSec ?? 0,
+      })
+      if (!resolvedVideo.ok) {
+        return resolvedVideo
+      }
+      const attachedVideo = resolvedVideo.videoLesson
+      const requireVideoBeforeExam = Boolean(
+        attachedVideo && (input.requireVideoBeforeExam ?? true)
+      )
+      const minVideoWatchPercent = Math.max(
+        0,
+        Math.min(100, Math.round(input.minVideoWatchPercent ?? 80))
+      )
+
+      const trimmedSubjectId = input.subjectId?.trim() || null
 
       if (isMemoryTestMode()) {
         const hub = getHubState()
+        const state = getPlatformState()
         const cat = hub.categories.find(
           (c) => c.id === input.categoryId || c.code === input.categoryId
         )
+        const subject = trimmedSubjectId
+          ? state.subjects.find((s) => s.id === trimmedSubjectId) ?? null
+          : null
+        if (trimmedSubjectId && !subject) {
+          return {
+            ok: false,
+            status: 404,
+            code: "SUBJECT_NOT_FOUND",
+            message: "Selected study material subject not found.",
+          }
+        }
         const qIds =
           input.questionIds.length > 0
             ? input.questionIds
-            : getPlatformState().questions.slice(0, 6).map((q) => q.id)
+            : state.questions.slice(0, 6).map((q) => q.id)
         const exam: Exam = {
           id: `exam_${randomUUID().slice(0, 10)}`,
           title: input.title.trim(),
@@ -1583,6 +1741,8 @@ export const adminDb = {
           categoryId: cat?.id ?? null,
           categoryCode: cat?.code ?? "GENERAL",
           categoryName: cat?.name ?? "General",
+          subjectId: subject?.id ?? null,
+          subjectName: subject?.name ?? null,
           visibility: "PUBLIC",
           ownerId: actorId,
           status: "PUBLISHED",
@@ -1593,6 +1753,11 @@ export const adminDb = {
           shuffleQuestions: true,
           shuffleOptions: true,
           startsAtMs: validStartsAt ? validStartsAt.getTime() : null,
+          endsAtMs: validEndsAt ? validEndsAt.getTime() : null,
+          videoLessonId: attachedVideo?.id ?? null,
+          videoLesson: attachedVideo,
+          requireVideoBeforeExam,
+          minVideoWatchPercent,
           questionIds: qIds,
         }
         getPlatformState().exams.unshift(exam)
@@ -1611,6 +1776,21 @@ export const adminDb = {
           status: 404,
           code: "CATEGORY_NOT_FOUND",
           message: "Category not found.",
+        }
+      }
+
+      const subject = trimmedSubjectId
+        ? await prisma.subject.findFirst({
+            where: { id: trimmedSubjectId, deletedAt: null },
+            select: { id: true, name: true },
+          })
+        : null
+      if (trimmedSubjectId && !subject) {
+        return {
+          ok: false,
+          status: 404,
+          code: "SUBJECT_NOT_FOUND",
+          message: "Selected study material subject not found.",
         }
       }
 
@@ -1650,14 +1830,19 @@ export const adminDb = {
           visibility: "PUBLIC",
           targetTrack: mapCategoryCodeToTrack(category.code),
           categoryId: category.id,
+          subjectId: subject?.id ?? null,
           status: "PUBLISHED",
           latestVersion: 1,
           durationMin: input.durationMin,
           marksPerCorrectCenti: input.marksPerCorrectCenti,
           negativeMarkCenti: input.negativeMarkCenti,
           startsAt: validStartsAt,
+          endsAt: validEndsAt,
           shuffleQuestions: true,
           shuffleOptions: true,
+          videoLessonId: attachedVideo?.id ?? null,
+          requireVideoBeforeExam,
+          minVideoWatchPercent,
           createdById: actorId,
           draftQuestions: {
             create: selectedQuestions.map((q, idx) => ({
@@ -1678,6 +1863,7 @@ export const adminDb = {
           marksPerCorrectCenti: created.marksPerCorrectCenti,
           negativeMarkCenti: created.negativeMarkCenti,
           startsAt: created.startsAt,
+          endsAt: created.endsAt,
           shuffleQuestions: true,
           shuffleOptions: true,
         },
@@ -1728,6 +1914,8 @@ export const adminDb = {
           categoryId: created.categoryId,
           categoryCode: category.code,
           categoryName: category.name,
+          subjectId: subject?.id ?? null,
+          subjectName: subject?.name ?? null,
           visibility: created.visibility,
           ownerId: created.createdById,
           status: created.status,
@@ -1738,6 +1926,11 @@ export const adminDb = {
           shuffleQuestions: created.shuffleQuestions,
           shuffleOptions: created.shuffleOptions,
           startsAtMs: created.startsAt ? created.startsAt.getTime() : null,
+          endsAtMs: created.endsAt ? created.endsAt.getTime() : null,
+          videoLessonId: created.videoLessonId ?? null,
+          videoLesson: attachedVideo,
+          requireVideoBeforeExam: created.requireVideoBeforeExam,
+          minVideoWatchPercent: created.minVideoWatchPercent,
           questionIds: created.draftQuestions.map((dq) => dq.questionId),
         },
       }
@@ -1760,118 +1953,468 @@ export const adminDb = {
       void invalidateCacheByPrefix("exams:")
       return true
     },
+
+    async updateResultSchedule(
+      examId: string,
+      input: { endsAtIso?: string | null; publishResultsNow?: boolean }
+    ): Promise<
+      | { ok: true; endsAtMs: number | null }
+      | { ok: false; status: number; code: string; message: string }
+    > {
+      const targetDate = input.publishResultsNow
+        ? new Date()
+        : input.endsAtIso
+          ? new Date(input.endsAtIso)
+          : null
+
+      if (targetDate && Number.isNaN(targetDate.getTime())) {
+        return {
+          ok: false,
+          status: 400,
+          code: "INVALID_DATE",
+          message: "Invalid closing / result publish time.",
+        }
+      }
+
+      if (isMemoryTestMode()) {
+        const exam = getPlatformState().exams.find((e) => e.id === examId)
+        if (!exam) {
+          return {
+            ok: false,
+            status: 404,
+            code: "EXAM_NOT_FOUND",
+            message: "Exam not found.",
+          }
+        }
+        exam.endsAtMs = targetDate ? targetDate.getTime() : null
+        return { ok: true, endsAtMs: exam.endsAtMs }
+      }
+
+      const existing = await prisma.exam.findFirst({
+        where: { id: examId, deletedAt: null },
+        select: { id: true },
+      })
+      if (!existing) {
+        return {
+          ok: false,
+          status: 404,
+          code: "EXAM_NOT_FOUND",
+          message: "Exam not found.",
+        }
+      }
+
+      await prisma.exam.update({
+        where: { id: examId },
+        data: { endsAt: targetDate },
+      })
+      void invalidateCacheByPrefix("exams:")
+      return { ok: true, endsAtMs: targetDate ? targetDate.getTime() : null }
+    },
+
+    async updateVideoGate(
+      examId: string,
+      input: {
+        subjectId?: string | null
+        youtubeUrl?: string | null
+        videoLessonId?: string | null
+        videoTitle?: string | null
+        videoDurationSec?: number | null
+        requireVideoBeforeExam?: boolean
+        minVideoWatchPercent?: number
+        removeVideo?: boolean
+      }
+    ): Promise<
+      | {
+          ok: true
+          subjectId: string | null
+          subjectName: string | null
+          videoLesson: VideoLesson | null
+          requireVideoBeforeExam: boolean
+          minVideoWatchPercent: number
+        }
+      | { ok: false; status: number; code: string; message: string }
+    > {
+      let attachedVideo: VideoLesson | null = null
+      if (!input.removeVideo) {
+        const resolved = await resolveOrUpsertVideoLesson({
+          youtubeUrlOrId: input.youtubeUrl,
+          videoLessonId: input.videoLessonId,
+          title: input.videoTitle,
+          durationSec: input.videoDurationSec ?? 0,
+        })
+        if (!resolved.ok) return resolved
+        attachedVideo = resolved.videoLesson
+      }
+
+      const hasSubjectChange = input.subjectId !== undefined
+      const trimmedSubjectId = input.subjectId?.trim() || null
+
+      if (isMemoryTestMode()) {
+        const state = getPlatformState()
+        const exam = state.exams.find((e) => e.id === examId)
+        if (!exam) {
+          return {
+            ok: false,
+            status: 404,
+            code: "EXAM_NOT_FOUND",
+            message: "Exam not found.",
+          }
+        }
+        if (hasSubjectChange) {
+          if (trimmedSubjectId) {
+            const subject = state.subjects.find((s) => s.id === trimmedSubjectId)
+            if (!subject) {
+              return {
+                ok: false,
+                status: 404,
+                code: "SUBJECT_NOT_FOUND",
+                message: "Selected study material subject not found.",
+              }
+            }
+            exam.subjectId = subject.id
+            exam.subjectName = subject.name
+          } else {
+            exam.subjectId = null
+            exam.subjectName = null
+          }
+        }
+        const minVideoWatchPercent =
+          input.minVideoWatchPercent !== undefined
+            ? Math.max(0, Math.min(100, Math.round(input.minVideoWatchPercent)))
+            : (exam.minVideoWatchPercent ?? 80)
+        exam.videoLessonId = input.removeVideo
+          ? null
+          : (attachedVideo?.id ?? exam.videoLessonId ?? null)
+        exam.videoLesson = input.removeVideo
+          ? null
+          : (attachedVideo ?? exam.videoLesson ?? null)
+        exam.requireVideoBeforeExam = input.removeVideo
+          ? false
+          : Boolean(
+              exam.videoLessonId &&
+                (input.requireVideoBeforeExam ?? exam.requireVideoBeforeExam ?? true)
+            )
+        exam.minVideoWatchPercent = minVideoWatchPercent
+        return {
+          ok: true,
+          subjectId: exam.subjectId ?? null,
+          subjectName: exam.subjectName ?? null,
+          videoLesson: exam.videoLesson ?? null,
+          requireVideoBeforeExam: exam.requireVideoBeforeExam,
+          minVideoWatchPercent: exam.minVideoWatchPercent,
+        }
+      }
+
+      const existing = await prisma.exam.findFirst({
+        where: { id: examId, deletedAt: null },
+        include: {
+          subjectRef: { select: { id: true, name: true } },
+          videoLesson: {
+            select: {
+              id: true,
+              youtubeVideoId: true,
+              title: true,
+              durationSec: true,
+              topicId: true,
+            },
+          },
+        },
+      })
+      if (!existing) {
+        return {
+          ok: false,
+          status: 404,
+          code: "EXAM_NOT_FOUND",
+          message: "Exam not found.",
+        }
+      }
+
+      let nextSubjectId = existing.subjectId ?? null
+      let nextSubjectName = existing.subjectRef?.name ?? null
+      if (hasSubjectChange) {
+        if (trimmedSubjectId) {
+          const subject = await prisma.subject.findFirst({
+            where: { id: trimmedSubjectId, deletedAt: null },
+            select: { id: true, name: true },
+          })
+          if (!subject) {
+            return {
+              ok: false,
+              status: 404,
+              code: "SUBJECT_NOT_FOUND",
+              message: "Selected study material subject not found.",
+            }
+          }
+          nextSubjectId = subject.id
+          nextSubjectName = subject.name
+        } else {
+          nextSubjectId = null
+          nextSubjectName = null
+        }
+      }
+
+      const minVideoWatchPercent =
+        input.minVideoWatchPercent !== undefined
+          ? Math.max(0, Math.min(100, Math.round(input.minVideoWatchPercent)))
+          : existing.minVideoWatchPercent
+      const nextVideoId = input.removeVideo
+        ? null
+        : (attachedVideo?.id ?? existing.videoLessonId ?? null)
+      const nextRequire = input.removeVideo
+        ? false
+        : Boolean(
+            nextVideoId &&
+              (input.requireVideoBeforeExam ?? existing.requireVideoBeforeExam)
+          )
+
+      await prisma.exam.update({
+        where: { id: examId },
+        data: {
+          subjectId: nextSubjectId,
+          videoLessonId: nextVideoId,
+          requireVideoBeforeExam: nextRequire,
+          minVideoWatchPercent,
+        },
+      })
+      void invalidateCacheByPrefix("exams:")
+
+      const finalVideo: VideoLesson | null = input.removeVideo
+        ? null
+        : (attachedVideo ??
+            (existing.videoLesson
+              ? {
+                  id: existing.videoLesson.id,
+                  youtubeVideoId: existing.videoLesson.youtubeVideoId,
+                  title: existing.videoLesson.title,
+                  durationSec: existing.videoLesson.durationSec,
+                  topicId: existing.videoLesson.topicId,
+                }
+              : null))
+
+      return {
+        ok: true,
+        subjectId: nextSubjectId,
+        subjectName: nextSubjectName,
+        videoLesson: finalVideo,
+        requireVideoBeforeExam: nextRequire,
+        minVideoWatchPercent,
+      }
+    },
   },
 
   /* ======================================================================== */
   /* 6. Users & RBAC Management                                               */
   /* ======================================================================== */
   users: {
-    async list(q?: string): Promise<AdminUserSummary[]> {
+    async listPaginated(
+      q?: string,
+      page = 1,
+      pageSize = 20
+    ): Promise<{ users: AdminUserSummary[]; total: number }> {
       if (isMemoryTestMode()) {
-        return []
+        return { users: [], total: 0 }
       }
 
-      const rows = await prisma.user.findMany({
-        where: {
-          deletedAt: null,
-          ...(q
-            ? {
-                OR: [
-                  { name: { contains: q } },
-                  { email: { contains: q } },
-                  { phone: { contains: q } },
-                ],
-              }
-            : {}),
-        },
-        include: {
-          categoryRef: { select: { name: true } },
-          _count: { select: { attempts: true } },
-        },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-      })
+      const where = {
+        deletedAt: null,
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q } },
+                { email: { contains: q } },
+                { phone: { contains: q } },
+              ],
+            }
+          : {}),
+      }
 
-      return rows.map((u) => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        phone: u.phone,
-        role: u.role,
-        isActive: u.isActive,
-        targetTrack: u.targetTrack,
-        categoryId: u.categoryId,
-        categoryName: u.categoryRef?.name ?? u.targetTrack,
-        contributorPoints: u.contributorPoints,
-        streakDays: u.streakDays,
-        attemptCount: u._count.attempts,
-        createdAtMs: u.createdAt.getTime(),
-      }))
+      const safePage = Math.max(1, page)
+      const safePageSize = Math.min(Math.max(1, pageSize), 100)
+      const [total, rows] = await Promise.all([
+        prisma.user.count({ where }),
+        prisma.user.findMany({
+          where,
+          include: {
+            categoryRef: { select: { name: true } },
+            _count: { select: { attempts: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          skip: (safePage - 1) * safePageSize,
+          take: safePageSize,
+        }),
+      ])
+
+      return {
+        total,
+        users: rows.map((u) => ({
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          phone: u.phone,
+          role: u.role,
+          isActive: u.isActive,
+          targetTrack: u.targetTrack,
+          categoryId: u.categoryId,
+          categoryName: u.categoryRef?.name ?? u.targetTrack,
+          contributorPoints: u.contributorPoints,
+          streakDays: u.streakDays,
+          attemptCount: u._count.attempts,
+          createdAtMs: u.createdAt.getTime(),
+        })),
+      }
+    },
+
+    async list(q?: string): Promise<AdminUserSummary[]> {
+      const { users } = await this.listPaginated(q, 1, 100)
+      return users
     },
 
     async update(
       id: string,
-      input: { role?: UserRole; isActive?: boolean }
-    ): Promise<AdminUserSummary | null> {
+      input: { role?: UserRole; isActive?: boolean; actorRole?: UserRole }
+    ): Promise<
+      | { ok: true; user: AdminUserSummary }
+      | { ok: false; status: number; code: string; message: string }
+    > {
       if (isMemoryTestMode()) {
+        const existingMem = await db.users.findById(id)
+        if (!existingMem) {
+          return {
+            ok: false,
+            status: 404,
+            code: "USER_NOT_FOUND",
+            message: "User not found.",
+          }
+        }
+        if (
+          existingMem.role === "SUPER_ADMIN" &&
+          input.actorRole &&
+          input.actorRole !== "SUPER_ADMIN"
+        ) {
+          return {
+            ok: false,
+            status: 403,
+            code: "SUPER_ADMIN_PROTECTED",
+            message: "Only a Super Admin can modify another Super Admin.",
+          }
+        }
+        const shouldRevoke =
+          (input.role !== undefined && input.role !== existingMem.role) ||
+          input.isActive === false
         const updatedMem = await db.users.update(id, {
           ...(input.role !== undefined ? { role: input.role } : {}),
           ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         })
-        if (!updatedMem) return null
+        if (!updatedMem) {
+          return {
+            ok: false,
+            status: 404,
+            code: "USER_NOT_FOUND",
+            message: "User not found.",
+          }
+        }
+        if (shouldRevoke) {
+          await db.users.incrementTokenVersion(id)
+          await db.refreshTokens.revokeAllForUser(id)
+        }
         return {
-          id: updatedMem.id,
-          name: updatedMem.name,
-          email: updatedMem.email,
-          phone: updatedMem.phone ?? null,
-          role: updatedMem.role,
-          isActive: updatedMem.isActive,
-          targetTrack: "GENERAL",
-          categoryId: null,
-          categoryName: null,
-          contributorPoints: 0,
-          streakDays: 0,
-          attemptCount: 0,
-          createdAtMs: Date.parse(updatedMem.createdAt) || Date.now(),
+          ok: true,
+          user: {
+            id: updatedMem.id,
+            name: updatedMem.name,
+            email: updatedMem.email,
+            phone: updatedMem.phone ?? null,
+            role: updatedMem.role,
+            isActive: updatedMem.isActive,
+            targetTrack: updatedMem.targetTrack,
+            categoryId: updatedMem.categoryId ?? null,
+            categoryName: null,
+            contributorPoints: 0,
+            streakDays: 0,
+            attemptCount: 0,
+            createdAtMs: Date.parse(updatedMem.createdAt) || Date.now(),
+          },
         }
       }
 
       const existing = await prisma.user.findFirst({
         where: { id, deletedAt: null },
+        select: { id: true, role: true, isActive: true },
       })
-      if (!existing) return null
+      if (!existing) {
+        return {
+          ok: false,
+          status: 404,
+          code: "USER_NOT_FOUND",
+          message: "User not found.",
+        }
+      }
 
-      const updated = await prisma.user.update({
-        where: { id },
-        data: {
-          ...(input.role !== undefined ? { role: input.role } : {}),
-          ...(input.isActive !== undefined
-            ? {
-                isActive: input.isActive,
-                disabledAt: input.isActive ? null : new Date(),
-              }
-            : {}),
-        },
-        include: {
-          categoryRef: { select: { name: true } },
-          _count: { select: { attempts: true } },
-        },
+      if (
+        existing.role === "SUPER_ADMIN" &&
+        input.actorRole &&
+        input.actorRole !== "SUPER_ADMIN"
+      ) {
+        return {
+          ok: false,
+          status: 403,
+          code: "SUPER_ADMIN_PROTECTED",
+          message: "Only a Super Admin can modify another Super Admin.",
+        }
+      }
+
+      const shouldRevokeSessions =
+        (input.role !== undefined && input.role !== existing.role) ||
+        input.isActive === false
+
+      const updated = await prisma.$transaction(async (tx) => {
+        const u = await tx.user.update({
+          where: { id },
+          data: {
+            ...(input.role !== undefined ? { role: input.role } : {}),
+            ...(input.isActive !== undefined
+              ? {
+                  isActive: input.isActive,
+                  disabledAt: input.isActive ? null : new Date(),
+                }
+              : {}),
+            ...(shouldRevokeSessions
+              ? { tokenVersion: { increment: 1 } }
+              : {}),
+          },
+          include: {
+            categoryRef: { select: { name: true } },
+            _count: { select: { attempts: true } },
+          },
+        })
+
+        if (shouldRevokeSessions) {
+          await tx.refreshToken.updateMany({
+            where: { userId: id, revokedAt: null },
+            data: { revokedAt: new Date() },
+          })
+        }
+
+        return u
       })
 
       return {
-        id: updated.id,
-        name: updated.name,
-        email: updated.email,
-        phone: updated.phone,
-        role: updated.role,
-        isActive: updated.isActive,
-        targetTrack: updated.targetTrack,
-        categoryId: updated.categoryId,
-        categoryName: updated.categoryRef?.name ?? updated.targetTrack,
-        contributorPoints: updated.contributorPoints,
-        streakDays: updated.streakDays,
-        attemptCount: updated._count.attempts,
-        createdAtMs: updated.createdAt.getTime(),
+        ok: true,
+        user: {
+          id: updated.id,
+          name: updated.name,
+          email: updated.email,
+          phone: updated.phone,
+          role: updated.role,
+          isActive: updated.isActive,
+          targetTrack: updated.targetTrack,
+          categoryId: updated.categoryId,
+          categoryName: updated.categoryRef?.name ?? updated.targetTrack,
+          contributorPoints: updated.contributorPoints,
+          streakDays: updated.streakDays,
+          attemptCount: updated._count.attempts,
+          createdAtMs: updated.createdAt.getTime(),
+        },
       }
     },
   },

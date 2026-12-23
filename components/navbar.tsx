@@ -35,6 +35,10 @@ const NAV_LINKS: NavLink[] = [
 
 const BN_NAV_LABELS: Record<string, string> = {
   Home: "হোম",
+  Subjects: "বিষয়সমূহ",
+  Questions: "প্রশ্নব্যাংক",
+  Demo: "অনুশীলন",
+  Help: "সাধারণ প্রশ্ন",
   Courses: "শিক্ষাসামগ্রী",
   Exams: "পরীক্ষা",
   Practice: "অনুশীলন",
@@ -42,7 +46,7 @@ const BN_NAV_LABELS: Record<string, string> = {
 }
 
 const PRIMARY_PILL_CLASS =
-  "group rounded-full border-0 bg-primary font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0"
+  "group rounded-full bg-primary font-semibold text-primary-foreground shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-primary/92 hover:shadow-md"
 
 function subscribeScroll(callback: () => void) {
   window.addEventListener("scroll", callback, { passive: true })
@@ -58,6 +62,16 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
   )
   const { user, status } = useAuth()
   const pathname = usePathname()
+  const navLinks =
+    pathname === "/" && isBn
+      ? [
+          { label: "Subjects", href: "#categories" },
+          { label: "Questions", href: "#features" },
+          { label: "Demo", href: "#live-demo" },
+          { label: "Exams", href: "#upcoming-exams" },
+          { label: "Help", href: "#how-it-works" },
+        ]
+      : NAV_LINKS
 
   const isAuthenticated = status === "authenticated" && Boolean(user)
   const isStaff = isAuthenticated && isStaffRole(user?.role)
@@ -82,8 +96,8 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
       className={cn(
         "sticky top-0 z-50 h-20 w-full transition-[background-color,border-color,box-shadow] duration-200 ease-out xl:h-20",
         scrolled
-          ? "border-b border-border/80 bg-background/92 shadow-xs backdrop-blur-md"
-          : "border-b border-border/60 bg-background/95 backdrop-blur-md"
+          ? "bg-background/92 shadow-xs backdrop-blur-md"
+          : "bg-background/95 backdrop-blur-md"
       )}
     >
       <a
@@ -93,7 +107,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
         Skip to main content
       </a>
 
-      <div className="landing-container flex h-full items-center justify-between gap-3">
+      <div className="mx-auto w-full max-w-(--site-container-max) px-4 sm:px-6 lg:px-8 flex h-full items-center justify-between gap-3">
         <Link
           href="/"
           aria-label={isBn ? "ভিত্তিমূল MCQ হোম" : "Vittimul MCQ Home"}
@@ -106,7 +120,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
           aria-label={isBn ? "প্রধান নেভিগেশন" : "Primary"}
           className="hidden items-center gap-1 lg:flex xl:gap-2"
         >
-          {NAV_LINKS.map((link) => {
+          {navLinks.map((link) => {
             const active = isLinkActive(link)
             return (
               <Link
@@ -160,7 +174,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                 </Button>
                 <SignOutButton
                   variant="ghost"
-                  className="h-9.5 rounded-full bg-card px-4 text-sm shadow-xs ring-1 ring-border/60 xl:h-10"
+                  className="h-9.5 rounded-full bg-card px-4 text-sm shadow-xs xl:h-10"
                 />
               </>
             ) : (
@@ -181,7 +195,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                   <Link href="/register">
                     {isBn ? "শুরু করুন" : "Get Started"}
                     <ArrowRight
-                      className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
+                      className="size-4 transition-colors duration-150 ease-out"
                       data-icon="inline-end"
                     />
                   </Link>
@@ -213,7 +227,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-11 rounded-full bg-card/90 shadow-xs ring-1 ring-border/50 lg:hidden"
+                className="size-11 rounded-full bg-card/90 shadow-xs lg:hidden"
                 aria-label={isBn ? "মেনু খুলুন" : "Open menu"}
               >
                 <Menu aria-hidden="true" />
@@ -222,7 +236,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
             <SheetContent
               lang={locale}
               side="right"
-              className="flex w-[86%] flex-col gap-0 rounded-l-3xl border-0 bg-card p-0 shadow-xl sm:max-w-sm"
+              className="flex w-[86%] flex-col gap-0 rounded-l-3xl bg-card p-0 shadow-xl sm:max-w-sm"
             >
               <SheetHeader className="px-6 pt-7 pb-4">
                 <SheetTitle className="flex items-center gap-2.5">
@@ -233,7 +247,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                 aria-label={isBn ? "মোবাইল নেভিগেশন" : "Mobile"}
                 className="flex flex-1 flex-col gap-1.5 overflow-auto px-4 py-2"
               >
-                {NAV_LINKS.map((link) => {
+                {navLinks.map((link) => {
                   const active = isLinkActive(link)
                   return (
                     <Link

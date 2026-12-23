@@ -28,14 +28,14 @@ export function Progress({
       aria-valuemax={safeMax}
       aria-valuenow={clamped}
       className={cn(
-        "h-2 w-full overflow-hidden rounded-full bg-muted/90",
+        "h-2 w-full overflow-hidden rounded-sm bg-muted/90",
         className
       )}
       {...props}
     >
       <div
         className={cn(
-          "h-full rounded-full bg-primary transition-all duration-300 ease-out",
+          "h-full rounded-sm bg-primary transition-all duration-300 ease-out",
           indicatorClassName
         )}
         style={{ width: `${pct}%` }}

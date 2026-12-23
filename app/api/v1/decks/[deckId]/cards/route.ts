@@ -81,12 +81,38 @@ async function handleAddDeckCards(
       )
     }
 
+    const now = new Date()
     const q = await prisma.question.findFirst({
-      where: { id: payload.questionId, status: "PUBLISHED", deletedAt: null },
-      select: { id: true },
+      where: {
+        id: payload.questionId,
+        status: "PUBLISHED",
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        examQuestions: {
+          where: {
+            exam: {
+              type: "LIVE_MODEL_TEST",
+              status: { in: ["PUBLISHED", "LIVE", "SCHEDULED"] },
+              deletedAt: null,
+              OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+            },
+          },
+          select: { examId: true },
+          take: 1,
+        },
+      },
     })
     if (!q) {
       return apiError("Question not found.", 404, "QUESTION_NOT_FOUND")
+    }
+    if (q.examQuestions.length > 0) {
+      return apiError(
+        "This question is reserved for an upcoming or active Live Model Test and cannot be added to a deck yet.",
+        403,
+        "QUESTION_LOCKED_FOR_LIVE_EXAM"
+      )
     }
 
     const card = await prisma.studyDeckCard.upsert({
@@ -114,7 +140,22 @@ async function handleAddDeckCards(
 
   // IMPORT mode: bulk import up to `limit` questions by Subject / Chapter / Category / Mistakes / Favorites
   const categoryWhere = buildCategoryQuestionWhere(payload.categoryId)
+  const nowImport = new Date()
   const andConditions: Prisma.QuestionWhereInput[] = [
+    {
+      NOT: {
+        examQuestions: {
+          some: {
+            exam: {
+              type: "LIVE_MODEL_TEST",
+              status: { in: ["PUBLISHED", "LIVE", "SCHEDULED"] },
+              deletedAt: null,
+              OR: [{ endsAt: null }, { endsAt: { gt: nowImport } }],
+            },
+          },
+        },
+      },
+    },
     ...(categoryWhere ? [categoryWhere] : []),
     ...(payload.onlyFavorites
       ? [

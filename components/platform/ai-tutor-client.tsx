@@ -1,26 +1,41 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import Link from "next/link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import type { AiTutorSession } from "@/types/domain"
+import { cn } from "@/lib/utils"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { PageHeader } from "@/components/ui/page-header"
+import { EmptyState } from "@/components/ui/empty-state"
+import { QueryErrorAlert } from "@/components/ui/query-error-alert"
+import {
+  FilterSearchInput,
+  FilterSegmentGroup,
+  FilterToolbar,
+  type ActiveFilterChip,
+} from "@/components/ui/filter-toolbar"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import { cn } from "@/lib/utils"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Separator } from "@/components/ui/separator"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Crown, Plus, Send } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
+import {
+  ArrowRight,
+  Bot,
+  Crown,
+  MessageSquare,
+  Plus,
+  Send,
+  Sparkles,
+  User,
+} from "lucide-react"
 
 const STARTER_PROMPTS = [
   {
@@ -49,13 +64,26 @@ interface AiTutorResponse {
   planName?: string
 }
 
+type SessionFilter = "ALL" | "ACTIVE"
+
 const EMPTY_SESSIONS: AiTutorSession[] = []
+
+function formatTutorPlainText(raw: string): string {
+  return raw
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/\$([^$]+)\$/g, "$1")
+    .trim()
+}
 
 export function AiTutorClient() {
   const queryClient = useQueryClient()
   const [activeSessionId, setActiveSessionId] = useState<string>("")
+  const [sessionFilter, setSessionFilter] = useState<SessionFilter>("ALL")
+  const [searchQuery, setSearchQuery] = useState("")
   const [prompt, setPrompt] = useState("")
   const [sending, setSending] = useState(false)
+  const [creatingSession, setCreatingSession] = useState(false)
   const [limitError, setLimitError] = useState<string | null>(null)
 
   const tutorQuery = useQuery({
@@ -74,19 +102,68 @@ export function AiTutorClient() {
       : 50
   const loading = tutorQuery.isPending && !tutorQuery.data
 
+  const activeWithMessagesCount = useMemo(
+    () => sessions.filter((s) => s.messages.length > 0).length,
+    [sessions]
+  )
+
+  const filteredSessions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return sessions.filter((session) => {
+      if (sessionFilter === "ACTIVE" && session.messages.length === 0) {
+        return false
+      }
+      if (!q) return true
+      return (
+        session.title.toLowerCase().includes(q) ||
+        session.messages.some((m) => m.content.toLowerCase().includes(q))
+      )
+    })
+  }, [sessions, sessionFilter, searchQuery])
+
   const activeSession =
     sessions.find((s) => s.id === activeSessionId) ?? sessions[0] ?? null
 
-  const createNewSession = async () => {
-    const res = await api.post<{ session: AiTutorSession }>("/ai-tutor", {
-      action: "NEW_SESSION",
+  const nearQuotaLimit =
+    dailyLimit !== null && dailyLimit > 0 && usageCount >= dailyLimit
+
+  const activeChips: ActiveFilterChip[] = []
+  if (sessionFilter !== "ALL") {
+    activeChips.push({
+      key: "sessionFilter",
+      label: "With Messages Only",
+      onClear: () => setSessionFilter("ALL"),
     })
-    queryClient.setQueryData<AiTutorResponse>(queryKeys.aiTutor.all, (prev) =>
-      prev
-        ? { ...prev, sessions: [res.data.session, ...prev.sessions] }
-        : { sessions: [res.data.session], usageCount: 0, dailyLimit: 50 }
-    )
-    setActiveSessionId(res.data.session.id)
+  }
+  if (searchQuery.trim()) {
+    activeChips.push({
+      key: "search",
+      label: `Search: "${searchQuery.trim()}"`,
+      onClear: () => setSearchQuery(""),
+    })
+  }
+
+  const resetAllFilters = () => {
+    setSessionFilter("ALL")
+    setSearchQuery("")
+  }
+
+  const createNewSession = async () => {
+    if (creatingSession) return
+    setCreatingSession(true)
+    try {
+      const res = await api.post<{ session: AiTutorSession }>("/ai-tutor", {
+        action: "NEW_SESSION",
+      })
+      queryClient.setQueryData<AiTutorResponse>(queryKeys.aiTutor.all, (prev) =>
+        prev
+          ? { ...prev, sessions: [res.data.session, ...prev.sessions] }
+          : { sessions: [res.data.session], usageCount: 0, dailyLimit: 50 }
+      )
+      setActiveSessionId(res.data.session.id)
+    } finally {
+      setCreatingSession(false)
+    }
   }
 
   const sendMessage = async (text?: string) => {
@@ -134,73 +211,171 @@ export function AiTutorClient() {
 
   if (loading) {
     return (
-      <div className="grid gap-5 xl:grid-cols-12" aria-label="Loading AI Tutor">
-        <Skeleton className="h-[30rem] rounded-3xl xl:col-span-9 xl:col-start-4" />
-        <Skeleton className="h-48 rounded-3xl xl:col-span-3 xl:col-start-1 xl:row-start-1 xl:h-[30rem]" />
+      <div
+        className="flex w-full min-w-0 flex-col gap-5"
+        role="status"
+        aria-label="Loading AI Tutor"
+        aria-busy="true"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Skeleton className="h-11 w-72 rounded-lg" />
+          <Skeleton className="h-11 w-80 rounded-md" />
+        </div>
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+          <Skeleton className="h-56 rounded-lg xl:col-span-3 xl:h-148" />
+          <Skeleton className="h-148 rounded-lg xl:col-span-9" />
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
-      <PageHeader
-        title="AI Tutor"
-        actions={
-          <>
-            <Badge variant="secondary">
-              {dailyLimit === null
-                ? `${usageCount} today · Unlimited`
-                : `${usageCount} / ${dailyLimit} today`}
-            </Badge>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void createNewSession()}
-            >
-              <Plus data-icon="inline-start" />
-              New Chat
-            </Button>
-          </>
-        }
-      />
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      <h1 className="sr-only">AI Tutor</h1>
+
+      {tutorQuery.isError && (
+        <QueryErrorAlert
+          title="Could not load study assistant sessions"
+          description="Your conversation history is temporarily unavailable."
+          onRetry={() => void tutorQuery.refetch()}
+        />
+      )}
+
+      {/* Unified Filter Toolbar + Quota Badge + New Chat CTA */}
+      <FilterToolbar
+        aria-label="Filter AI tutor sessions"
+        chips={activeChips}
+        onResetAll={resetAllFilters}
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <FilterSegmentGroup
+            value={sessionFilter}
+            onValueChange={(v) => setSessionFilter(v as SessionFilter)}
+            ariaLabel="Session filter"
+            options={[
+              { value: "ALL", label: "All Chats", count: sessions.length },
+              {
+                value: "ACTIVE",
+                label: "Active",
+                count: activeWithMessagesCount,
+              },
+            ]}
+          />
+          <Badge
+            variant={nearQuotaLimit ? "warning" : "accent"}
+            className="h-9 rounded-md px-3 text-sm font-extrabold tabular-nums"
+          >
+            {dailyLimit === null
+              ? `${usageCount} today · Unlimited`
+              : `${usageCount} / ${dailyLimit} today`}
+          </Badge>
+        </div>
+
+        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-xl xl:justify-end">
+          <FilterSearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search chat sessions..."
+            ariaLabel="Search AI tutor sessions"
+          />
+
+          <Button
+            type="button"
+            size="sm"
+            disabled={creatingSession}
+            className="h-11 shrink-0 rounded-md px-5 text-sm font-extrabold sm:text-base"
+            onClick={() => void createNewSession()}
+          >
+            {creatingSession ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <Plus data-icon="inline-start" aria-hidden="true" />
+            )}
+            New Chat
+          </Button>
+        </div>
+      </FilterToolbar>
+
       {limitError && (
-        <Alert variant="destructive">
-          <Crown />
-          <AlertTitle>AI Tutor Limit Reached</AlertTitle>
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+        <Alert variant="destructive" className="rounded-lg">
+          <Crown aria-hidden="true" />
+          <AlertTitle className="text-base font-extrabold">
+            AI Tutor Limit Reached
+          </AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-sm font-semibold sm:text-base">
             <span>{limitError}</span>
-            <Button asChild size="sm" variant="outline">
+            <Button
+              asChild
+              size="sm"
+              variant="outline"
+              className="h-9 rounded-md px-4 text-sm font-extrabold"
+            >
               <Link href="/plans">Upgrade Plan</Link>
             </Button>
           </AlertDescription>
         </Alert>
       )}
-      <div className="grid min-w-0 gap-5 xl:grid-cols-12">
-        <Card className="order-last min-w-0 border-border/50 xl:order-first xl:col-span-3">
-          <CardHeader>
-            <CardTitle>Sessions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ScrollArea className="h-48 xl:h-[32rem]">
-              <div className="flex flex-col gap-2 pr-3">
-                {sessions.length === 0 && (
-                  <p className="py-4 text-sm text-muted-foreground">
-                    No sessions yet.
-                  </p>
-                )}
-                {sessions.map((session) => {
+
+      <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-12">
+        {/* Sessions History Column */}
+        <section
+          aria-label="Chat sessions"
+          className="order-last flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6 xl:order-first xl:col-span-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <MessageSquare
+                className="size-5 shrink-0 text-accent-text"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+              <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                Sessions
+              </h2>
+            </div>
+            <span className="text-sm font-extrabold text-muted-foreground tabular-nums">
+              {filteredSessions.length}
+            </span>
+          </div>
+
+          <ScrollArea className="h-56 border-t border-border/75 pt-2 xl:h-124">
+            {filteredSessions.length === 0 ? (
+              <EmptyState
+                icon={<MessageSquare aria-hidden="true" />}
+                title={
+                  sessions.length === 0
+                    ? "No sessions yet"
+                    : "No matching sessions"
+                }
+                description={
+                  sessions.length === 0
+                    ? "Ask a question or pick a starter prompt to begin."
+                    : "Try clearing your search or filter."
+                }
+                className="border-0 bg-transparent px-2 py-8"
+              />
+            ) : (
+              <div className="flex flex-col divide-y divide-border/75 pr-2">
+                {filteredSessions.map((session) => {
                   const isActive = session.id === activeSession?.id
                   return (
-                    <Button
+                    <button
                       key={session.id}
                       type="button"
-                      variant={isActive ? "secondary" : "ghost"}
+                      aria-current={isActive ? "true" : undefined}
                       onClick={() => setActiveSessionId(session.id)}
-                      className="h-auto w-full flex-col items-stretch rounded-2xl p-4 text-left whitespace-normal"
+                      className={cn(
+                        "flex w-full flex-col gap-1 rounded-md px-3 py-3.5 text-left transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                        isActive
+                          ? "bg-accent/60 text-foreground"
+                          : "text-foreground hover:bg-muted/40"
+                      )}
                     >
-                      <span className="truncate">{session.title}</span>
-                      <span className="flex flex-wrap justify-between gap-2 text-xs font-normal text-muted-foreground">
-                        <span>{session.messages.length} messages</span>
+                      <span className="truncate text-sm font-extrabold sm:text-base">
+                        {session.title}
+                      </span>
+                      <span className="flex flex-wrap justify-between gap-2 text-xs font-bold text-muted-foreground tabular-nums sm:text-sm">
+                        <span>{session.messages.length} msgs</span>
                         <span>
                           {new Date(session.updatedAtMs).toLocaleDateString(
                             "en-US",
@@ -208,104 +383,175 @@ export function AiTutorClient() {
                           )}
                         </span>
                       </span>
-                    </Button>
+                    </button>
                   )
                 })}
               </div>
-            </ScrollArea>
-          </CardContent>
-        </Card>
-
-        <Card className="flex h-[min(70svh,44rem)] min-h-[30rem] min-w-0 flex-col gap-0 border-border/50 py-0 xl:col-span-9">
-          <CardHeader className="px-5 py-5 sm:px-7">
-            <CardTitle>
-              <span className="block truncate">
-                {activeSession?.title || "New Chat"}
-              </span>
-            </CardTitle>
-          </CardHeader>
-          <Separator />
-          <ScrollArea className="min-h-0 flex-1 px-5 py-6 sm:px-7">
-            {!activeSession || activeSession.messages.length === 0 ? (
-              <div className="mx-auto flex max-w-xl flex-col gap-3 py-6">
-                {STARTER_PROMPTS.map((item) => (
-                  <Button
-                    key={item.title}
-                    type="button"
-                    variant="outline"
-                    disabled={sending}
-                    onClick={() => void sendMessage(item.prompt)}
-                    className="h-auto min-h-14 justify-start rounded-2xl px-5 py-4 text-left whitespace-normal"
-                  >
-                    <span className="study-copy">{item.title}</span>
-                  </Button>
-                ))}
-              </div>
-            ) : (
-              <div className="flex flex-col gap-5">
-                {activeSession.messages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={cn(
-                      "flex",
-                      msg.role === "user" ? "justify-end" : "justify-start"
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        "flex max-w-[95%] min-w-0 flex-col gap-2 rounded-2xl px-5 py-4 text-base sm:max-w-[85%]",
-                        msg.role === "user"
-                          ? "bg-accent/60 text-foreground"
-                          : "bg-secondary/50 text-foreground"
-                      )}
-                    >
-                      {msg.relatedTopic && (
-                        <Badge variant="outline" className="w-fit">
-                          {msg.relatedTopic}
-                        </Badge>
-                      )}
-                      <p className="study-copy break-words whitespace-pre-line">
-                        {msg.content}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            {sending && (
-              <p role="status" className="py-4 text-sm text-muted-foreground">
-                Thinking…
-              </p>
             )}
           </ScrollArea>
-          <Separator />
+        </section>
+
+        {/* Active Chat Workspace */}
+        <section
+          aria-label="AI Tutor conversation"
+          className="flex h-148 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-surface-elevated shadow-2xs xl:col-span-9"
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-border/75 px-5 py-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Sparkles
+                className="size-6 shrink-0 text-accent-text"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+              <h2 className="min-w-0 truncate font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                {activeSession?.title || "New Chat"}
+              </h2>
+            </div>
+            {activeSession && activeSession.messages.length > 0 && (
+              <span className="shrink-0 text-sm font-extrabold text-muted-foreground tabular-nums">
+                {activeSession.messages.length} messages
+              </span>
+            )}
+          </div>
+
+          <ScrollArea className="min-h-0 flex-1 px-5 py-5 sm:px-6">
+            {!activeSession || activeSession.messages.length === 0 ? (
+              <div className="flex flex-col gap-6 py-4">
+                <div className="flex items-start gap-4">
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text">
+                    <Bot
+                      className="size-6"
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="font-display text-2xl leading-snug font-extrabold tracking-tight text-foreground sm:text-3xl">
+                      আজ কোন টপিক বুঝতে চাও?
+                    </h3>
+                    <p className="mt-1 text-sm font-semibold text-muted-foreground sm:text-base">
+                      নিচের যেকোনো প্রশ্ন বেছে নাও অথবা তোমার প্রশ্ন নিচে লিখে
+                      পাঠাও।
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 border-t border-border/75 pt-5 md:grid-cols-3">
+                  {STARTER_PROMPTS.map((item) => (
+                    <button
+                      key={item.title}
+                      type="button"
+                      disabled={sending}
+                      onClick={() => void sendMessage(item.prompt)}
+                      className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-surface-elevated p-5 text-left transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/35 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                    >
+                      <Badge
+                        variant="accent"
+                        className="w-fit rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                      >
+                        {item.category}
+                      </Badge>
+                      <span className="font-display text-base leading-snug font-extrabold wrap-anywhere text-pretty text-foreground sm:text-lg">
+                        {item.title}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-accent-text">
+                        Ask now
+                        <ArrowRight className="size-4" aria-hidden="true" />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-4">
+                {activeSession.messages.map((msg) => {
+                  const isUser = msg.role === "user"
+                  return (
+                    <div
+                      key={msg.id}
+                      className={cn(
+                        "flex items-start gap-3",
+                        isUser ? "justify-end" : "justify-start"
+                      )}
+                    >
+                      {!isUser && (
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                          <Bot className="size-5" aria-hidden="true" />
+                        </span>
+                      )}
+                      <div
+                        className={cn(
+                          "flex max-w-11/12 min-w-0 flex-col gap-2 rounded-lg border px-4 py-3.5 text-sm sm:max-w-4/5 sm:text-base",
+                          isUser
+                            ? "border-primary/30 bg-accent/65 text-foreground"
+                            : "border-border bg-muted/40 text-foreground"
+                        )}
+                      >
+                        {msg.relatedTopic && (
+                          <Badge
+                            variant="accent"
+                            className="w-fit rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                          >
+                            {msg.relatedTopic}
+                          </Badge>
+                        )}
+                        <p className="leading-relaxed font-semibold wrap-anywhere text-pretty break-words whitespace-pre-line">
+                          {isUser
+                            ? msg.content
+                            : formatTutorPlainText(msg.content)}
+                        </p>
+                      </div>
+                      {isUser && (
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
+                          <User className="size-5" aria-hidden="true" />
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {sending && (
+              <div
+                role="status"
+                className="mt-4 flex items-center gap-2.5 text-sm font-bold text-muted-foreground sm:text-base"
+              >
+                <Spinner />
+                <span>Thinking...</span>
+              </div>
+            )}
+          </ScrollArea>
+
           <form
             onSubmit={(e) => {
               e.preventDefault()
               void sendMessage()
             }}
-            className="p-4 sm:p-5"
+            className="border-t border-border/75 p-4 sm:px-6"
           >
-            <InputGroup className="h-12 rounded-2xl border-border">
+            <InputGroup className="h-11 rounded-md border-border bg-surface-elevated">
               <InputGroupInput
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="আপনার প্রশ্ন লিখুন…"
+                placeholder="আপনার প্রশ্ন লিখুন..."
                 aria-label="Ask AI Tutor"
+                className="text-sm font-semibold sm:text-base"
               />
-              <InputGroupAddon align="inline-end">
+              <InputGroupAddon align="inline-end" className="pr-1">
                 <Button
                   type="submit"
                   size="icon-sm"
                   disabled={sending || !prompt.trim()}
                   aria-label="Send message"
+                  className="rounded-md"
                 >
                   <Send />
                 </Button>
               </InputGroupAddon>
             </InputGroup>
           </form>
-        </Card>
+        </section>
       </div>
     </div>
   )

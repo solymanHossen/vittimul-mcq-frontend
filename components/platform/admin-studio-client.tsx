@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -26,6 +27,13 @@ import {
   DEFAULT_BRAND_ICON,
   normalizeBrandIcon,
 } from "@/lib/category-icons"
+import { isLiveExamResultSealed } from "@/lib/live-exam-policy"
+import {
+  extractYouTubeVideoId,
+  formatVideoDuration,
+  getYouTubeThumbnailUrl,
+  getYouTubeWatchUrl,
+} from "@/lib/youtube"
 import type {
   Exam,
   ExamCategory,
@@ -35,23 +43,30 @@ import type {
   QuestionReport,
   Subject,
   Topic,
+  VideoLesson,
 } from "@/types/domain"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import { SearchInput } from "@/components/ui/search-input"
 import { Label } from "@/components/ui/label"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Separator } from "@/components/ui/separator"
-import { StatCard } from "@/components/ui/stat-card"
+import { Switch } from "@/components/ui/switch"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  FilterChipsRow,
+  FilterField,
+  FilterPopover,
+  FilterSearchInput,
+  FilterSegmentGroup,
+  FilterToolbar,
+  type ActiveFilterChip,
+} from "@/components/ui/filter-toolbar"
 import {
   Dialog,
   DialogContent,
@@ -77,7 +92,9 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { AdminBillingPanel } from "@/components/platform/admin-billing-panel"
+import { AdminArchivePanel } from "@/components/platform/admin-archive-panel"
 import {
+  Archive,
   ArrowRight,
   BookOpen,
   ClipboardCheck,
@@ -91,12 +108,15 @@ import {
   FilePlus2,
   FolderPlus,
   Layers,
+  Lock,
+  PlayCircle,
   Plus,
   Shield,
   Tags,
   Timer,
   Trash2,
   Users,
+  Video,
 } from "lucide-react"
 
 interface AuditItem {
@@ -153,6 +173,7 @@ type StudioTab =
   | "CURRICULUM"
   | "QUESTION_BANK"
   | "EXAMS"
+  | "ARCHIVE"
   | "USERS"
   | "BILLING"
   | "REPORTS"
@@ -162,36 +183,89 @@ const STUDIO_SECTIONS = [
   {
     value: "OVERVIEW",
     slug: "overview",
+    href: "/admin",
     label: "Overview",
+    subtitle: "Live platform telemetry, pending reviews, and operational alerts",
     icon: LayoutDashboard,
   },
-  { value: "QUESTIONS", slug: "questions", label: "Questions", icon: Layers },
-  { value: "CATEGORIES", slug: "categories", label: "Categories", icon: Tags },
+  {
+    value: "QUESTIONS",
+    slug: "questions",
+    href: "/admin/questions",
+    label: "Questions",
+    subtitle: "Author, review, and publish reusable MCQ items across all tracks",
+    icon: Layers,
+  },
+  {
+    value: "CATEGORIES",
+    slug: "categories",
+    href: "/admin/categories",
+    label: "Categories",
+    subtitle: "Configure exam tracks, brand colors, icons, and display order",
+    icon: Tags,
+  },
   {
     value: "CURRICULUM",
     slug: "curriculum",
+    href: "/admin/curriculum",
     label: "Curriculum",
+    subtitle: "Organize academic subjects, topics, and chapter taxonomies",
     icon: BookOpen,
   },
   {
     value: "QUESTION_BANK",
     slug: "question-bank",
+    href: "/admin/question-bank",
     label: "Question bank",
+    subtitle: "Manage nested past-paper folders and reusable practice test sets",
     icon: Database,
   },
-  { value: "EXAMS", slug: "exams", label: "Exams", icon: Timer },
-  { value: "USERS", slug: "users", label: "Users", icon: Users },
+  {
+    value: "EXAMS",
+    slug: "exams",
+    href: "/admin/exams",
+    label: "Exams",
+    subtitle: "Launch live model tests, scheduled assessments, and practice exams",
+    icon: Timer,
+  },
+  {
+    value: "ARCHIVE",
+    slug: "archive",
+    href: "/admin/archive",
+    label: "Archive",
+    subtitle: "Archive concluded exams, restore with slug safety, and audit events",
+    icon: Archive,
+  },
+  {
+    value: "USERS",
+    slug: "users",
+    href: "/admin/users",
+    label: "Users",
+    subtitle: "Directory search, RBAC role assignments, and account status controls",
+    icon: Users,
+  },
   {
     value: "BILLING",
     slug: "billing",
+    href: "/admin/billing",
     label: "Plans & Billing",
+    subtitle: "Subscription tiers, MFS payment verification, promo codes, and grants",
     icon: CreditCard,
   },
-  { value: "REPORTS", slug: "reports", label: "Reports", icon: ClipboardCheck },
+  {
+    value: "REPORTS",
+    slug: "reports",
+    href: "/admin/reports",
+    label: "Reports",
+    subtitle: "Triage and resolve student-flagged question issues",
+    icon: ClipboardCheck,
+  },
   {
     value: "AUDIT",
     slug: "audit",
+    href: "/admin/audit",
     label: "Security Audit Trail",
+    subtitle: "Inspect authentication, access control, and administrative audit logs",
     icon: Shield,
   },
 ] as const
@@ -206,12 +280,12 @@ function getStudioTab(value: string | null | undefined): StudioTab {
 }
 
 const MODAL_INPUT_CLASS =
-  "h-12 rounded-2xl border-border/80 bg-secondary/35 px-4 text-[15px] shadow-none focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:shadow-none"
+  "h-11 rounded-md border-border bg-surface-elevated px-3.5 text-sm font-semibold sm:text-base"
 const MODAL_SELECT_CLASS =
-  "h-12 w-full rounded-2xl border-border/80 bg-secondary/35 px-4 text-sm data-[size=default]:h-12"
+  "h-11 w-full rounded-md border-border bg-surface-elevated px-3.5 text-sm font-semibold sm:text-base"
 const MODAL_TEXTAREA_CLASS =
-  "rounded-2xl border-border/80 bg-secondary/35 px-4 py-3 text-[15px] focus-visible:bg-card"
-const MODAL_BTN_CLASS = "h-11 rounded-full px-6"
+  "rounded-md border-border bg-surface-elevated px-3.5 py-2.5 text-sm font-semibold sm:text-base"
+const MODAL_BTN_CLASS = "h-10 rounded-md px-4 text-sm font-extrabold"
 
 function QuestionPickerField({
   label,
@@ -246,11 +320,11 @@ function QuestionPickerField({
   return (
     <Field className="gap-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <FieldLabel className="text-sm font-medium">{label}</FieldLabel>
+        <FieldLabel className="text-sm font-extrabold">{label}</FieldLabel>
         <div className="flex items-center gap-2">
           <Badge
-            variant="secondary"
-            className="rounded-full px-3 py-0.5 text-xs"
+            variant="outline"
+            className="rounded-sm border-border bg-muted/50 px-2.5 py-0.5 text-xs font-extrabold text-foreground tabular-nums sm:text-sm"
           >
             {selectedIds.length > 0
               ? `${selectedIds.length} selected`
@@ -260,9 +334,9 @@ function QuestionPickerField({
             <Button
               type="button"
               variant="link"
-              size="sm"
+              size="xs"
               onClick={() => onChange([])}
-              className="h-auto p-0 text-xs font-medium text-muted-foreground hover:text-foreground"
+              className="h-auto p-0 text-sm font-extrabold text-muted-foreground hover:text-foreground"
             >
               Clear
             </Button>
@@ -270,16 +344,17 @@ function QuestionPickerField({
         </div>
       </div>
 
-      <SearchInput
+      <FilterSearchInput
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={setQuery}
         placeholder="Search published questions..."
+        ariaLabel="Search published questions"
       />
 
-      <ScrollArea className="h-44 rounded-2xl border border-border/80 bg-secondary/25 p-2">
+      <ScrollArea className="h-48 rounded-md border border-border bg-muted/30 p-2.5">
         <div className="flex flex-col gap-1.5 pr-2">
           {filtered.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
+            <p className="py-6 text-center text-sm font-bold text-muted-foreground">
               No matching published questions
             </p>
           ) : (
@@ -291,17 +366,17 @@ function QuestionPickerField({
                   key={q.id}
                   htmlFor={checkboxId}
                   className={cn(
-                    "flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 text-sm leading-snug font-normal transition-colors",
+                    "flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2.5 text-sm leading-snug font-semibold transition-[background-color,border-color] duration-150 ease-out sm:text-base",
                     checked
-                      ? "border-primary/40 bg-primary/5 text-foreground"
-                      : "border-transparent hover:bg-card"
+                      ? "border-primary/40 bg-accent/55 text-foreground"
+                      : "border-transparent hover:border-border hover:bg-surface-elevated"
                   )}
                 >
                   <Checkbox
                     id={checkboxId}
                     checked={checked}
                     onCheckedChange={() => toggleId(q.id)}
-                    className="mt-0.5 shrink-0"
+                    className="mt-1 shrink-0"
                   />
                   <span className="line-clamp-2">{q.statement}</span>
                 </Label>
@@ -316,68 +391,68 @@ function QuestionPickerField({
 
 export function AdminStudioClient({
   initialTab = "questions",
+  pageMode = false,
   currentUserId,
 }: {
   initialTab?: string
+  pageMode?: boolean
   currentUserId?: string
 }) {
+  const router = useRouter()
   const [tabSelection, setTabSelection] = useState({
     source: initialTab,
     value: getStudioTab(initialTab),
   })
-  const activeTab =
-    tabSelection.source === initialTab
+  const activeTab = pageMode
+    ? getStudioTab(initialTab)
+    : tabSelection.source === initialTab
       ? tabSelection.value
       : getStudioTab(initialTab)
+
   const selectTab = useCallback(
     (value: StudioTab) => {
+      if (pageMode) {
+        const target = STUDIO_SECTIONS.find((section) => section.value === value)
+        router.push(target?.href ?? "/admin")
+        return
+      }
       setTabSelection({ source: initialTab, value })
-      const url = new URL(window.location.href)
-      url.searchParams.set(
-        "tab",
-        STUDIO_SECTIONS.find((section) => section.value === value)?.slug ??
-          "overview"
-      )
-      if (url.href !== window.location.href)
-        window.history.pushState(null, "", url)
-      window.dispatchEvent(new Event("vittimul:admin-tab-change"))
     },
-    [initialTab]
+    [initialTab, pageMode, router]
   )
-
-  useEffect(() => {
-    const onHistoryChange = () => {
-      const value = getStudioTab(
-        new URLSearchParams(window.location.search).get("tab") ?? initialTab
-      )
-      setTabSelection((previous) =>
-        previous.source === initialTab && previous.value === value
-          ? previous
-          : { source: initialTab, value }
-      )
-    }
-    window.addEventListener("popstate", onHistoryChange)
-    return () => window.removeEventListener("popstate", onHistoryChange)
-  }, [initialTab])
-
-  useEffect(() => {
-    window.dispatchEvent(new Event("vittimul:admin-tab-change"))
-  }, [activeTab])
 
   const queryClient = useQueryClient()
   const [severityFilter, setSeverityFilter] = useState<
     "ALL" | "INFO" | "WARN" | "CRITICAL"
   >("ALL")
+  const [auditSearch, setAuditSearch] = useState("")
   const [questionSearch, setQuestionSearch] = useState("")
   const [questionStatusFilter, setQuestionStatusFilter] =
     useState<string>("ALL")
+  const [questionDifficultyFilter, setQuestionDifficultyFilter] =
+    useState<string>("ALL")
+  const [questionTopicFilter, setQuestionTopicFilter] = useState<string>("ALL")
+  const [questionPopoverOpen, setQuestionPopoverOpen] = useState(false)
+  const [categorySearch, setCategorySearch] = useState("")
+  const [categoryStatusFilter, setCategoryStatusFilter] =
+    useState<string>("ALL")
+  const [topicSearch, setTopicSearch] = useState("")
+  const [qbSearch, setQbSearch] = useState("")
+  const [qbCategoryFilter, setQbCategoryFilter] = useState<string>("ALL")
+  const [qbPopoverOpen, setQbPopoverOpen] = useState(false)
   const [userSearch, setUserSearch] = useState("")
   const debouncedUserSearch = useDebouncedValue(userSearch.trim(), 300)
   const [userPage, setUserPage] = useResettablePage(debouncedUserSearch)
   const [userRoleFilter, setUserRoleFilter] = useState("ALL")
   const [userStatusFilter, setUserStatusFilter] = useState("ALL")
+  const [userPopoverOpen, setUserPopoverOpen] = useState(false)
   const [reportStatusFilter, setReportStatusFilter] = useState("ALL")
+  const [reportSearch, setReportSearch] = useState("")
   const [examSearch, setExamSearch] = useState("")
+  const [examStatusFilter, setExamStatusFilter] = useState("ALL")
+  const [examCategoryFilter, setExamCategoryFilter] = useState("ALL")
+  const [examVideoFilter, setExamVideoFilter] = useState("ALL")
+  const [examPopoverOpen, setExamPopoverOpen] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [loadWarning, setLoadWarning] = useState("")
   const [showArchiveExams, setShowArchiveExams] = useState(false)
@@ -391,6 +466,9 @@ export function AdminStudioClient({
   >([])
   const [topics, setTopics] = useState<
     Array<Topic & { subjectName?: string; questionCount?: number }>
+  >([])
+  const [videos, setVideos] = useState<
+    Array<VideoLesson & { topicName?: string | null }>
   >([])
   const [qbFolders, setQbFolders] = useState<AdminFolderRow[]>([])
   const [exams, setExams] = useState<AdminExamRow[]>([])
@@ -457,70 +535,215 @@ export function AdminStudioClient({
     "LIVE_MODEL_TEST"
   )
   const [examCategoryId, setExamCategoryId] = useState("")
+  const [examSubjectId, setExamSubjectId] = useState("NONE")
   const [examDuration, setExamDuration] = useState("30")
   const [examNegCenti, setExamNegCenti] = useState("25")
   const [examStartsAt, setExamStartsAt] = useState("")
+  const [examEndsAt, setExamEndsAt] = useState("")
   const [examSelectedQIds, setExamSelectedQIds] = useState<string[]>([])
+  const [examYoutubeUrl, setExamYoutubeUrl] = useState("")
+  const [examVideoLessonId, setExamVideoLessonId] = useState("NONE")
+  const [examVideoTitle, setExamVideoTitle] = useState("")
+  const [examRequireVideo, setExamRequireVideo] = useState(true)
+  const [examMinWatchPct, setExamMinWatchPct] = useState("80")
+
+  // Configure Study Material & YouTube Video for an existing exam
+  const [videoGateExam, setVideoGateExam] = useState<AdminExamRow | null>(null)
+  const [gateSubjectId, setGateSubjectId] = useState("NONE")
+  const [gateYoutubeUrl, setGateYoutubeUrl] = useState("")
+  const [gateVideoLessonId, setGateVideoLessonId] = useState("NONE")
+  const [gateVideoTitle, setGateVideoTitle] = useState("")
+  const [gateRequireVideo, setGateRequireVideo] = useState(true)
+  const [gateMinWatchPct, setGateMinWatchPct] = useState("80")
+
+  // Add YouTube Video Lesson under Curriculum
+  const [videoDialogOpen, setVideoDialogOpen] = useState(false)
+  const [videoYoutubeUrl, setVideoYoutubeUrl] = useState("")
+  const [videoTitle, setVideoTitle] = useState("")
+  const [videoTopicId, setVideoTopicId] = useState("NONE")
+  const [videoDurationMin, setVideoDurationMin] = useState("10")
 
   const reload = useCallback(async () => {
-    const settled = await Promise.allSettled([
-      api.get<{ questions: Question[] }>("/admin/questions"),
-      api.get<{ reports: QuestionReport[] }>("/reports"),
-      api.get<{ items: AuditItem[] }>("/audit-logs?limit=40"),
-      api.get<{ stats: AdminOverviewStats }>("/admin/overview"),
-      api.get<{ categories: ExamCategory[] }>("/admin/categories"),
-      api.get<{
-        subjects: Array<Subject & { topicCount?: number }>
-        topics: Array<Topic & { subjectName?: string; questionCount?: number }>
-      }>("/admin/curriculum"),
-      api.get<{ folders: AdminFolderRow[] }>("/admin/question-bank"),
-      api.get<{ exams: AdminExamRow[] }>("/admin/exams"),
-      api.get<{ users: AdminUserItem[] }>("/admin/users"),
-    ])
+    const scope = pageMode ? activeTab : "ALL"
+    const needQuestions =
+      scope === "ALL" ||
+      scope === "OVERVIEW" ||
+      scope === "QUESTIONS" ||
+      scope === "QUESTION_BANK" ||
+      scope === "EXAMS"
+    const needReports =
+      scope === "ALL" || scope === "OVERVIEW" || scope === "REPORTS"
+    const needAudit =
+      scope === "ALL" || scope === "OVERVIEW" || scope === "AUDIT"
+    const needOverview = scope === "ALL" || scope === "OVERVIEW"
+    const needCategories =
+      scope === "ALL" ||
+      scope === "OVERVIEW" ||
+      scope === "CATEGORIES" ||
+      scope === "QUESTION_BANK" ||
+      scope === "EXAMS"
+    const needCurriculum =
+      scope === "ALL" ||
+      scope === "OVERVIEW" ||
+      scope === "QUESTIONS" ||
+      scope === "CURRICULUM" ||
+      scope === "EXAMS"
+    const needQuestionBank = scope === "ALL" || scope === "QUESTION_BANK"
+    const needExams =
+      scope === "ALL" || scope === "OVERVIEW" || scope === "EXAMS"
+    const needUsers = scope === "ALL" || scope === "OVERVIEW"
 
-    const [qR, rR, aR, ovR, catR, curR, qbR, exR, uR] = settled
+    const tasks: Array<Promise<void>> = []
+    let hadError = false
+
+    if (needQuestions) {
+      tasks.push(
+        api
+          .get<{ questions: Question[] }>("/admin/questions")
+          .then((res) => {
+            if (Array.isArray(res.data?.questions)) {
+              setQuestions(res.data.questions)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needReports) {
+      tasks.push(
+        api
+          .get<{ reports: QuestionReport[] }>("/reports")
+          .then((res) => {
+            if (Array.isArray(res.data?.reports)) {
+              setReports(res.data.reports)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needAudit) {
+      tasks.push(
+        api
+          .get<{ items: AuditItem[] }>("/audit-logs?limit=40")
+          .then((res) => {
+            if (Array.isArray(res.data?.items)) {
+              setAuditLogs(res.data.items)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needOverview) {
+      tasks.push(
+        api
+          .get<{ stats: AdminOverviewStats }>("/admin/overview")
+          .then((res) => {
+            if (res.data?.stats) {
+              setOverview(res.data.stats)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needCategories) {
+      tasks.push(
+        api
+          .get<{ categories: ExamCategory[] }>("/admin/categories")
+          .then((res) => {
+            if (Array.isArray(res.data?.categories)) {
+              setCategories(res.data.categories)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needCurriculum) {
+      tasks.push(
+        api
+          .get<{
+            subjects: Array<Subject & { topicCount?: number }>
+            topics: Array<Topic & { subjectName?: string; questionCount?: number }>
+            videos?: Array<VideoLesson & { topicName?: string | null }>
+          }>("/admin/curriculum")
+          .then((res) => {
+            if (res.data) {
+              if (Array.isArray(res.data.subjects)) {
+                setSubjects(res.data.subjects)
+              }
+              if (Array.isArray(res.data.videos)) {
+                setVideos(res.data.videos)
+              }
+              if (Array.isArray(res.data.topics)) {
+                setTopics(res.data.topics)
+              }
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needQuestionBank) {
+      tasks.push(
+        api
+          .get<{ folders: AdminFolderRow[] }>("/admin/question-bank")
+          .then((res) => {
+            if (Array.isArray(res.data?.folders)) {
+              setQbFolders(res.data.folders)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needExams) {
+      tasks.push(
+        api
+          .get<{ exams: AdminExamRow[] }>("/admin/exams")
+          .then((res) => {
+            if (Array.isArray(res.data?.exams)) {
+              setExams(res.data.exams)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+    if (needUsers) {
+      tasks.push(
+        api
+          .get<{ users: AdminUserItem[] }>("/admin/users")
+          .then((res) => {
+            if (Array.isArray(res.data?.users)) {
+              setUsers(res.data.users)
+            }
+          })
+          .catch(() => {
+            hadError = true
+          })
+      )
+    }
+
+    if (tasks.length > 0) {
+      await Promise.all(tasks)
+    }
     setLoadWarning(
-      settled.some((result) => result.status === "rejected")
+      hadError
         ? "Some admin sections could not be loaded. Refresh to try again."
         : ""
     )
-
-    if (qR.status === "fulfilled" && Array.isArray(qR.value.data?.questions)) {
-      setQuestions(qR.value.data.questions)
-    }
-    if (rR.status === "fulfilled" && Array.isArray(rR.value.data?.reports)) {
-      setReports(rR.value.data.reports)
-    }
-    if (aR.status === "fulfilled" && Array.isArray(aR.value.data?.items)) {
-      setAuditLogs(aR.value.data.items)
-    }
-    if (ovR.status === "fulfilled" && ovR.value.data?.stats) {
-      setOverview(ovR.value.data.stats)
-    }
-    if (
-      catR.status === "fulfilled" &&
-      Array.isArray(catR.value.data?.categories)
-    ) {
-      setCategories(catR.value.data.categories)
-    }
-    if (curR.status === "fulfilled" && curR.value.data) {
-      if (Array.isArray(curR.value.data.subjects)) {
-        setSubjects(curR.value.data.subjects)
-      }
-      if (Array.isArray(curR.value.data.topics)) {
-        setTopics(curR.value.data.topics)
-      }
-    }
-    if (qbR.status === "fulfilled" && Array.isArray(qbR.value.data?.folders)) {
-      setQbFolders(qbR.value.data.folders)
-    }
-    if (exR.status === "fulfilled" && Array.isArray(exR.value.data?.exams)) {
-      setExams(exR.value.data.exams)
-    }
-    if (uR.status === "fulfilled" && Array.isArray(uR.value.data?.users)) {
-      setUsers(uR.value.data.users)
-    }
-  }, [])
+  }, [activeTab, pageMode])
 
   useEffect(() => {
     let active = true
@@ -540,7 +763,10 @@ export function AdminStudioClient({
   const refreshData = async () => {
     setRefreshing(true)
     try {
-      await reload()
+      await Promise.all([
+        reload(),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.all }),
+      ])
     } finally {
       setRefreshing(false)
     }
@@ -834,25 +1060,127 @@ export function AdminStudioClient({
     }, "Reusable test set created and linked to a canonical exam.")
   }
 
-  /* ---- Handlers: Live Exams ---- */
+  /* ---- Handlers: Live Exams & YouTube Video Lessons ---- */
   const createLiveExam = async () => {
     if (!examTitle.trim() || !examCategoryId) return
+    const trimmedUrl = examYoutubeUrl.trim()
+    if (trimmedUrl && !extractYouTubeVideoId(trimmedUrl)) {
+      setError("Please enter a valid YouTube video URL or 11-character video ID.")
+      return
+    }
     await runAction(async () => {
       await api.post("/admin/exams", {
         title: examTitle.trim(),
         type: examType,
         categoryId: examCategoryId,
+        subjectId: examSubjectId !== "NONE" ? examSubjectId : null,
         durationMin: Number(examDuration) || 30,
         marksPerCorrectCenti: 100,
         negativeMarkCenti: Number(examNegCenti) || 25,
         startsAtIso: examStartsAt ? new Date(examStartsAt).toISOString() : null,
+        endsAtIso: examEndsAt ? new Date(examEndsAt).toISOString() : null,
         questionIds: examSelectedQIds,
+        ...(trimmedUrl
+          ? {
+              youtubeUrl: trimmedUrl,
+              videoTitle: examVideoTitle.trim() || undefined,
+              requireVideoBeforeExam: examRequireVideo,
+              minVideoWatchPercent: Number(examMinWatchPct) || 80,
+            }
+          : examVideoLessonId !== "NONE"
+            ? {
+                videoLessonId: examVideoLessonId,
+                requireVideoBeforeExam: examRequireVideo,
+                minVideoWatchPercent: Number(examMinWatchPct) || 80,
+              }
+            : {}),
       })
       setExamTitle("")
+      setExamSubjectId("NONE")
       setExamStartsAt("")
+      setExamEndsAt("")
       setExamSelectedQIds([])
+      setExamYoutubeUrl("")
+      setExamVideoLessonId("NONE")
+      setExamVideoTitle("")
+      setExamRequireVideo(true)
+      setExamMinWatchPct("80")
       setExamDialogOpen(false)
     }, "Exam created and published.")
+  }
+
+  const openVideoGateDialog = (exam: AdminExamRow) => {
+    setVideoGateExam(exam)
+    setGateSubjectId(exam.subjectId ?? "NONE")
+    setGateYoutubeUrl(
+      exam.videoLesson
+        ? getYouTubeWatchUrl(exam.videoLesson.youtubeVideoId)
+        : ""
+    )
+    setGateVideoLessonId(exam.videoLessonId ?? "NONE")
+    setGateVideoTitle(exam.videoLesson?.title ?? "")
+    setGateRequireVideo(exam.videoLesson ? Boolean(exam.requireVideoBeforeExam) : true)
+    setGateMinWatchPct(String(exam.minVideoWatchPercent ?? 80))
+  }
+
+  const saveExamVideoGate = async (removeVideo = false) => {
+    if (!videoGateExam) return
+    const trimmedUrl = gateYoutubeUrl.trim()
+    if (!removeVideo && trimmedUrl && !extractYouTubeVideoId(trimmedUrl)) {
+      setError("Please enter a valid YouTube video URL or 11-character video ID.")
+      return
+    }
+    const nextSubjectId = gateSubjectId !== "NONE" ? gateSubjectId : null
+    const hasVideoSelection = Boolean(trimmedUrl || gateVideoLessonId !== "NONE")
+    await runAction(
+      async () => {
+        await api.patch("/admin/exams", {
+          id: videoGateExam.id,
+          subjectId: nextSubjectId,
+          ...(removeVideo
+            ? { removeVideo: true }
+            : hasVideoSelection
+              ? {
+                  youtubeUrl: trimmedUrl || undefined,
+                  videoLessonId:
+                    !trimmedUrl && gateVideoLessonId !== "NONE"
+                      ? gateVideoLessonId
+                      : undefined,
+                  videoTitle: gateVideoTitle.trim() || undefined,
+                  requireVideoBeforeExam: gateRequireVideo,
+                  minVideoWatchPercent: Number(gateMinWatchPct) || 80,
+                }
+              : {}),
+        })
+        setVideoGateExam(null)
+      },
+      removeVideo
+        ? "YouTube lesson removed from exam."
+        : "Exam study material & video settings saved."
+    )
+  }
+
+  const createCurriculumVideo = async () => {
+    const trimmedUrl = videoYoutubeUrl.trim()
+    if (!trimmedUrl || !videoTitle.trim()) return
+    if (!extractYouTubeVideoId(trimmedUrl)) {
+      setError("Please enter a valid YouTube video URL or 11-character video ID.")
+      return
+    }
+    await runAction(async () => {
+      await api.post("/admin/curriculum", {
+        entity: "VIDEO",
+        youtubeUrl: trimmedUrl,
+        title: videoTitle.trim(),
+        topicId: videoTopicId !== "NONE" ? videoTopicId : null,
+        durationSec: Math.max(0, Math.round((Number(videoDurationMin) || 0) * 60)),
+      })
+      setVideoYoutubeUrl("")
+      setVideoTitle("")
+      setVideoTopicId("NONE")
+      setVideoDurationMin("10")
+      setVideoDialogOpen(false)
+    }, "YouTube video lesson saved to curriculum.")
   }
 
   const toggleExamStatus = async (exam: AdminExamRow) => {
@@ -902,13 +1230,75 @@ export function AdminStudioClient({
       ) {
         return false
       }
+      if (
+        questionDifficultyFilter !== "ALL" &&
+        String(item.difficulty) !== questionDifficultyFilter
+      ) {
+        return false
+      }
+      if (
+        questionTopicFilter !== "ALL" &&
+        item.topicId !== questionTopicFilter
+      ) {
+        return false
+      }
       if (!q) return true
       return (
         item.statement.toLowerCase().includes(q) ||
         item.id.toLowerCase().includes(q)
       )
     })
-  }, [questions, questionSearch, questionStatusFilter])
+  }, [
+    questions,
+    questionSearch,
+    questionStatusFilter,
+    questionDifficultyFilter,
+    questionTopicFilter,
+  ])
+
+  const filteredCategories = useMemo(() => {
+    const q = categorySearch.trim().toLowerCase()
+    return categories.filter((cat) => {
+      if (categoryStatusFilter === "ACTIVE" && !cat.isActive) return false
+      if (categoryStatusFilter === "PAUSED" && cat.isActive) return false
+      if (!q) return true
+      return (
+        cat.name.toLowerCase().includes(q) ||
+        cat.code.toLowerCase().includes(q) ||
+        (cat.description ?? "").toLowerCase().includes(q)
+      )
+    })
+  }, [categories, categorySearch, categoryStatusFilter])
+
+  const filteredTopics = useMemo(() => {
+    const q = topicSearch.trim().toLowerCase()
+    if (!q) return topics
+    return topics.filter(
+      (t) =>
+        t.name.toLowerCase().includes(q) ||
+        (t.subjectName ?? "").toLowerCase().includes(q) ||
+        (t.description ?? "").toLowerCase().includes(q)
+    )
+  }, [topics, topicSearch])
+
+  const filteredQbFolders = useMemo(() => {
+    const q = qbSearch.trim().toLowerCase()
+    return qbFolders.filter((folder) => {
+      if (
+        qbCategoryFilter !== "ALL" &&
+        folder.categoryId !== qbCategoryFilter &&
+        folder.category !== qbCategoryFilter
+      ) {
+        return false
+      }
+      if (!q) return true
+      return (
+        folder.name.toLowerCase().includes(q) ||
+        folder.shortCode.toLowerCase().includes(q) ||
+        (folder.path ?? "").toLowerCase().includes(q)
+      )
+    })
+  }, [qbFolders, qbSearch, qbCategoryFilter])
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase()
@@ -927,45 +1317,99 @@ export function AdminStudioClient({
 
   const filteredExams = useMemo(() => {
     const q = examSearch.trim().toLowerCase()
-    return exams.filter(
-      (exam) =>
-        (showArchiveExams || !exam.isArchivePaper) &&
-        (!q ||
-          `${exam.title} ${exam.categoryName ?? exam.targetTrack}`
-            .toLowerCase()
-            .includes(q))
-    )
-  }, [exams, showArchiveExams, examSearch])
+    return exams.filter((exam) => {
+      if (!showArchiveExams && exam.isArchivePaper) return false
+      if (examStatusFilter !== "ALL" && exam.status !== examStatusFilter) {
+        return false
+      }
+      if (
+        examCategoryFilter !== "ALL" &&
+        exam.categoryId !== examCategoryFilter &&
+        exam.targetTrack !== examCategoryFilter
+      ) {
+        return false
+      }
+      if (examVideoFilter === "WITH_VIDEO" && !exam.videoLesson) return false
+      if (examVideoFilter === "NO_VIDEO" && Boolean(exam.videoLesson)) {
+        return false
+      }
+      if (!q) return true
+      return `${exam.title} ${exam.categoryName ?? exam.targetTrack}`
+        .toLowerCase()
+        .includes(q)
+    })
+  }, [
+    exams,
+    showArchiveExams,
+    examStatusFilter,
+    examCategoryFilter,
+    examVideoFilter,
+    examSearch,
+  ])
 
-  const filteredReports = useMemo(
-    () =>
-      reports.filter(
-        (report) =>
-          reportStatusFilter === "ALL" || report.status === reportStatusFilter
-      ),
-    [reports, reportStatusFilter]
-  )
+  const filteredReports = useMemo(() => {
+    const q = reportSearch.trim().toLowerCase()
+    return reports.filter((report) => {
+      if (reportStatusFilter !== "ALL" && report.status !== reportStatusFilter) {
+        return false
+      }
+      if (!q) return true
+      return (
+        report.reason.toLowerCase().includes(q) ||
+        report.details.toLowerCase().includes(q) ||
+        report.questionId.toLowerCase().includes(q) ||
+        report.reportedByName.toLowerCase().includes(q)
+      )
+    })
+  }, [reports, reportStatusFilter, reportSearch])
 
   const filteredAuditLogs = useMemo(() => {
-    if (severityFilter === "ALL") return auditLogs
-    return auditLogs.filter((l) => l.severity === severityFilter)
-  }, [auditLogs, severityFilter])
+    const q = auditSearch.trim().toLowerCase()
+    return auditLogs.filter((l) => {
+      if (severityFilter !== "ALL" && l.severity !== severityFilter) {
+        return false
+      }
+      if (!q) return true
+      return (
+        l.action.toLowerCase().includes(q) ||
+        (l.actorEmail ?? "").toLowerCase().includes(q) ||
+        l.ip.toLowerCase().includes(q)
+      )
+    })
+  }, [auditLogs, severityFilter, auditSearch])
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-6" aria-label="Loading Admin">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        className="flex w-full min-w-0 flex-col gap-5"
+        role="status"
+        aria-label="Loading Admin"
+        aria-busy="true"
+      >
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Skeleton className="h-10 w-28 rounded-md" />
+          <Skeleton className="h-10 w-32 rounded-md" />
+        </div>
+        <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 rounded-2xl" />
+            <Skeleton
+              key={i}
+              className="h-28 rounded-lg bg-surface-elevated shadow-2xs"
+            />
           ))}
         </div>
-        <Skeleton className="h-12 w-full rounded-2xl" />
-        <Skeleton className="h-80 w-full rounded-2xl" />
+        <Skeleton className="h-80 w-full rounded-lg bg-surface-elevated shadow-2xs" />
       </div>
     )
   }
 
+  const activeSection =
+    STUDIO_SECTIONS.find((section) => section.value === activeTab) ??
+    STUDIO_SECTIONS[0]
   const pendingReports = reports.filter((r) => r.status === "PENDING").length
+  const inReviewQuestions = questions.filter(
+    (q) => q.status === "IN_REVIEW"
+  ).length
   const draftQuestions = questions.filter(
     (q) => q.status === "DRAFT" || q.status === "IN_REVIEW"
   ).length
@@ -976,199 +1420,603 @@ export function AdminStudioClient({
     .sort((a, b) => b.createdAtMs - a.createdAtMs)
     .slice(0, 4)
 
+  // Active Filter Chips & Reset helpers across all tabs
+  const questionPopoverCount = [
+    questionDifficultyFilter !== "ALL",
+    questionTopicFilter !== "ALL",
+  ].filter(Boolean).length
+
+  const questionChips: ActiveFilterChip[] = []
+  if (questionStatusFilter !== "ALL") {
+    questionChips.push({
+      key: "qStatus",
+      label: `Status: ${questionStatusFilter.replaceAll("_", " ")}`,
+      onClear: () => setQuestionStatusFilter("ALL"),
+    })
+  }
+  if (questionDifficultyFilter !== "ALL") {
+    questionChips.push({
+      key: "qDiff",
+      label: `Difficulty: Level ${questionDifficultyFilter}`,
+      onClear: () => setQuestionDifficultyFilter("ALL"),
+    })
+  }
+  if (questionTopicFilter !== "ALL") {
+    const topicName =
+      topics.find((t) => t.id === questionTopicFilter)?.name ?? "Topic"
+    questionChips.push({
+      key: "qTopic",
+      label: `Topic: ${topicName}`,
+      onClear: () => setQuestionTopicFilter("ALL"),
+    })
+  }
+  if (questionSearch.trim()) {
+    questionChips.push({
+      key: "qSearch",
+      label: `Search: "${questionSearch.trim()}"`,
+      onClear: () => setQuestionSearch(""),
+    })
+  }
+  const resetQuestionFilters = () => {
+    setQuestionStatusFilter("ALL")
+    setQuestionDifficultyFilter("ALL")
+    setQuestionTopicFilter("ALL")
+    setQuestionSearch("")
+  }
+
+  const categoryChips: ActiveFilterChip[] = []
+  if (categoryStatusFilter !== "ALL") {
+    categoryChips.push({
+      key: "catStatus",
+      label: `Status: ${categoryStatusFilter === "ACTIVE" ? "Active" : "Paused"}`,
+      onClear: () => setCategoryStatusFilter("ALL"),
+    })
+  }
+  if (categorySearch.trim()) {
+    categoryChips.push({
+      key: "catSearch",
+      label: `Search: "${categorySearch.trim()}"`,
+      onClear: () => setCategorySearch(""),
+    })
+  }
+  const resetCategoryFilters = () => {
+    setCategoryStatusFilter("ALL")
+    setCategorySearch("")
+  }
+
+  const qbPopoverCount = qbCategoryFilter !== "ALL" ? 1 : 0
+  const qbChips: ActiveFilterChip[] = []
+  if (qbCategoryFilter !== "ALL") {
+    const catName =
+      categories.find((c) => c.id === qbCategoryFilter)?.name ??
+      qbCategoryFilter
+    qbChips.push({
+      key: "qbCat",
+      label: `Category: ${catName}`,
+      onClear: () => setQbCategoryFilter("ALL"),
+    })
+  }
+  if (qbSearch.trim()) {
+    qbChips.push({
+      key: "qbSearch",
+      label: `Search: "${qbSearch.trim()}"`,
+      onClear: () => setQbSearch(""),
+    })
+  }
+  const resetQbFilters = () => {
+    setQbCategoryFilter("ALL")
+    setQbSearch("")
+  }
+
+  const examPopoverCount = [
+    examCategoryFilter !== "ALL",
+    examVideoFilter !== "ALL",
+    showArchiveExams,
+  ].filter(Boolean).length
+
+  const examChips: ActiveFilterChip[] = []
+  if (examStatusFilter !== "ALL") {
+    examChips.push({
+      key: "exStatus",
+      label: `Status: ${examStatusFilter}`,
+      onClear: () => setExamStatusFilter("ALL"),
+    })
+  }
+  if (examCategoryFilter !== "ALL") {
+    const catName =
+      categories.find((c) => c.id === examCategoryFilter)?.name ??
+      examCategoryFilter
+    examChips.push({
+      key: "exCat",
+      label: `Category: ${catName}`,
+      onClear: () => setExamCategoryFilter("ALL"),
+    })
+  }
+  if (examVideoFilter !== "ALL") {
+    examChips.push({
+      key: "exVideo",
+      label:
+        examVideoFilter === "WITH_VIDEO"
+          ? "Video Gate: Linked"
+          : "Video Gate: None",
+      onClear: () => setExamVideoFilter("ALL"),
+    })
+  }
+  if (showArchiveExams) {
+    examChips.push({
+      key: "exArchive",
+      label: "Archive papers included",
+      onClear: () => setShowArchiveExams(false),
+    })
+  }
+  if (examSearch.trim()) {
+    examChips.push({
+      key: "exSearch",
+      label: `Search: "${examSearch.trim()}"`,
+      onClear: () => setExamSearch(""),
+    })
+  }
+  const resetExamFilters = () => {
+    setExamStatusFilter("ALL")
+    setExamCategoryFilter("ALL")
+    setExamVideoFilter("ALL")
+    setShowArchiveExams(false)
+    setExamSearch("")
+  }
+
+  const userPopoverCount = [
+    userRoleFilter !== "ALL",
+    userStatusFilter !== "ALL",
+  ].filter(Boolean).length
+
+  const userChips: ActiveFilterChip[] = []
+  if (userRoleFilter !== "ALL") {
+    userChips.push({
+      key: "uRole",
+      label: `Role: ${userRoleFilter.toLowerCase().replaceAll("_", " ")}`,
+      onClear: () => setUserRoleFilter("ALL"),
+    })
+  }
+  if (userStatusFilter !== "ALL") {
+    userChips.push({
+      key: "uStatus",
+      label: `Status: ${userStatusFilter === "ACTIVE" ? "Active" : "Suspended"}`,
+      onClear: () => setUserStatusFilter("ALL"),
+    })
+  }
+  if (userSearch.trim()) {
+    userChips.push({
+      key: "uSearch",
+      label: `Search: "${userSearch.trim()}"`,
+      onClear: () => setUserSearch(""),
+    })
+  }
+  const resetUserFilters = () => {
+    setUserRoleFilter("ALL")
+    setUserStatusFilter("ALL")
+    setUserSearch("")
+  }
+
+  const reportChips: ActiveFilterChip[] = []
+  if (reportStatusFilter !== "ALL") {
+    reportChips.push({
+      key: "rStatus",
+      label: `Status: ${
+        reportStatusFilter === "REJECTED"
+          ? "Dismissed"
+          : reportStatusFilter.toLowerCase()
+      }`,
+      onClear: () => setReportStatusFilter("ALL"),
+    })
+  }
+  if (reportSearch.trim()) {
+    reportChips.push({
+      key: "rSearch",
+      label: `Search: "${reportSearch.trim()}"`,
+      onClear: () => setReportSearch(""),
+    })
+  }
+  const resetReportFilters = () => {
+    setReportStatusFilter("ALL")
+    setReportSearch("")
+  }
+
+  const auditChips: ActiveFilterChip[] = []
+  if (severityFilter !== "ALL") {
+    auditChips.push({
+      key: "aSev",
+      label: `Severity: ${severityFilter}`,
+      onClear: () => setSeverityFilter("ALL"),
+    })
+  }
+  if (auditSearch.trim()) {
+    auditChips.push({
+      key: "aSearch",
+      label: `Search: "${auditSearch.trim()}"`,
+      onClear: () => setAuditSearch(""),
+    })
+  }
+  const resetAuditFilters = () => {
+    setSeverityFilter("ALL")
+    setAuditSearch("")
+  }
+
+  const overviewKpiCards = overview
+    ? [
+        {
+          label: "Learners",
+          value: overview.totalUsers.toLocaleString(),
+          hint: `${overview.activeCategories} active categories`,
+          icon: Users,
+          iconClass: "bg-accent text-accent-text",
+          valueClass: "text-accent-text",
+        },
+        {
+          label: "Published Questions",
+          value: overview.publishedQuestions.toLocaleString(),
+          hint: `${overview.draftQuestions} drafts · ${overview.totalSubjects} subjects`,
+          icon: Layers,
+          iconClass: "bg-success-subtle text-success",
+          valueClass: "text-success",
+        },
+        {
+          label: "Practice Test Sets",
+          value: overview.totalTestSets.toLocaleString(),
+          hint: `${overview.totalFolders} folders`,
+          icon: Database,
+          iconClass: "bg-muted text-foreground",
+          valueClass: "text-foreground",
+        },
+        {
+          label: "Active Exams",
+          value: overview.liveExams.toLocaleString(),
+          hint: `${overview.totalAttempts} attempts · ${overview.pendingReports} reports`,
+          icon: Timer,
+          iconClass:
+            overview.pendingReports > 0
+              ? "bg-warning-subtle text-warning"
+              : "bg-accent text-accent-text",
+          valueClass:
+            overview.pendingReports > 0 ? "text-warning" : "text-accent-text",
+        },
+      ]
+    : []
+
   return (
-    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
-      <h1 className="sr-only">Admin Studio</h1>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      <h1 className="sr-only">
+        {pageMode
+          ? activeTab === "OVERVIEW"
+            ? "Admin Overview"
+            : activeSection.label
+          : "Admin Studio"}
+      </h1>
+
+      {/* Sleek Minimal Top Utility Row */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
         {activeTab === "OVERVIEW" && (
-          <div className="flex flex-wrap gap-2.5">
+          <>
             <Button
               variant="outline"
+              size="sm"
+              className="h-10 rounded-md px-3.5 text-sm font-extrabold"
               onClick={() => {
                 if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
                 setQuestionDialogOpen(true)
               }}
             >
-              <Plus data-icon="inline-start" />
-              New question
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              New Question
             </Button>
             <Button
+              size="sm"
+              className="h-10 rounded-md px-3.5 text-sm font-extrabold"
               onClick={() => {
                 if (!examCategoryId && categories[0])
                   setExamCategoryId(categories[0].id)
                 setExamDialogOpen(true)
               }}
             >
-              <Timer data-icon="inline-start" />
-              Create exam
+              <Timer data-icon="inline-start" aria-hidden="true" />
+              Create Exam
             </Button>
-          </div>
+          </>
         )}
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void refreshData()}
-            disabled={refreshing || busy}
-          >
-            <RefreshCw
-              data-icon="inline-start"
-              className={cn(refreshing && "animate-spin")}
-            />
-            {refreshing ? "Refreshing…" : "Refresh"}
-          </Button>
-          <Button asChild variant="secondary" size="sm">
-            <Link href="/dashboard">
-              Student view
-              <ExternalLink data-icon="inline-end" />
-            </Link>
-          </Button>
-        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+          onClick={() => void refreshData()}
+          disabled={refreshing || busy}
+        >
+          <RefreshCw
+            data-icon="inline-start"
+            aria-hidden="true"
+            className={cn(refreshing && "animate-spin")}
+          />
+          {refreshing ? "Refreshing…" : "Refresh"}
+        </Button>
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+        >
+          <Link href="/dashboard">
+            Student View
+            <ExternalLink data-icon="inline-end" aria-hidden="true" />
+          </Link>
+        </Button>
       </div>
+
       {loadWarning && (
-        <Alert>
-          <AlertDescription>{loadWarning}</AlertDescription>
+        <Alert className="rounded-lg border-warning/35 bg-warning-subtle/60">
+          <AlertDescription className="text-sm font-bold text-foreground sm:text-base">
+            {loadWarning}
+          </AlertDescription>
         </Alert>
       )}
       {error && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
+        <Alert variant="destructive" role="alert" className="rounded-lg">
+          <AlertDescription className="text-sm font-bold sm:text-base">
+            {error}
+          </AlertDescription>
         </Alert>
       )}
       {info && (
-        <Alert role="status">
-          <AlertDescription className="font-medium">{info}</AlertDescription>
+        <Alert
+          role="status"
+          className="rounded-lg border-success/30 bg-success-subtle"
+        >
+          <AlertDescription className="text-sm font-bold text-success sm:text-base">
+            {info}
+          </AlertDescription>
         </Alert>
       )}
 
       {/* Real-Time Overview KPI Strip */}
-      {activeTab === "OVERVIEW" && overview && (
-        <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
-          <StatCard
-            label="Learners"
-            icon={<Users className="size-5" />}
-            value={overview.totalUsers}
-            hint={`${overview.activeCategories} categories`}
-            className="border border-border/50"
-          />
-          <StatCard
-            label="Published questions"
-            icon={<Layers className="size-5" />}
-            value={overview.publishedQuestions}
-            hint={`${overview.draftQuestions} drafts · ${overview.totalSubjects} subjects`}
-            className="border border-border/50"
-          />
-          <StatCard
-            label="Practice test sets"
-            icon={<Database className="size-5" />}
-            value={overview.totalTestSets}
-            hint={`${overview.totalFolders} folders`}
-            className="border border-border/50"
-          />
-          <StatCard
-            label="Active exams"
-            icon={<Timer className="size-5" />}
-            value={overview.liveExams}
-            hint={`${overview.totalAttempts} attempts · ${overview.pendingReports} reports`}
-            className="border border-border/50"
-          />
-        </div>
+      {activeTab === "OVERVIEW" && overviewKpiCards.length > 0 && (
+        <section
+          aria-label="Platform metrics"
+          className="grid grid-cols-2 gap-3.5 xl:grid-cols-4 xl:gap-4"
+        >
+          {overviewKpiCards.map((card) => {
+            const Icon = card.icon
+            return (
+              <div
+                key={card.label}
+                className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
+                    {card.label}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-xl",
+                      card.iconClass
+                    )}
+                  >
+                    <Icon className="size-4.5" strokeWidth={2} />
+                  </span>
+                </div>
+                <p
+                  className={cn(
+                    "font-display text-3xl leading-none font-bold tracking-tight tabular-nums sm:text-4xl",
+                    card.valueClass
+                  )}
+                >
+                  {card.value}
+                </p>
+                <p className="truncate text-xs font-medium text-muted-foreground sm:text-sm">
+                  {card.hint}
+                </p>
+              </div>
+            )
+          })}
+        </section>
       )}
 
-      {/* Official shadcn Tabs Command Center */}
+      {/* Official shadcn Tabs Command Center (Mobile route nav in pageMode, full TabsList in embedded mode) */}
       <Tabs
         value={activeTab}
         onValueChange={(v) => selectTab(v as StudioTab)}
-        className="flex flex-col gap-6"
+        className="flex min-w-0 flex-col gap-5"
       >
-        <div className="max-w-full overflow-x-auto pb-1 lg:hidden">
-          <TabsList
-            aria-label="Admin sections"
-            className="h-auto min-w-max justify-start gap-1 rounded-3xl bg-card p-2 group-data-horizontal/tabs:h-auto"
-          >
-            {STUDIO_SECTIONS.map(({ value, label, icon: Icon }) => (
-              <TabsTrigger
-                key={value}
-                value={value}
-                className="min-h-11 flex-none gap-2 rounded-full px-4 py-2.5 text-sm"
-              >
-                <Icon aria-hidden="true" />
-                {label}
-                {value === "QUESTIONS" && draftQuestions > 0 && (
-                  <Badge variant="warning" className="px-2 py-0">
-                    {draftQuestions}
-                  </Badge>
-                )}
-                {value === "REPORTS" && pendingReports > 0 && (
-                  <Badge variant="warning" className="px-2 py-0">
-                    {pendingReports}
-                  </Badge>
-                )}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+        <div
+          className={cn(
+            "max-w-full overflow-x-auto pb-0.5",
+            pageMode && "lg:hidden"
+          )}
+        >
+          {pageMode ? (
+            <nav
+              aria-label="Admin sections"
+              className="flex min-w-max items-center justify-start gap-1 rounded-lg border border-border bg-muted/50 p-1"
+            >
+              {STUDIO_SECTIONS.map(({ value, href, label, icon: Icon }) => {
+                const isCurrent = value === activeTab
+                return (
+                  <Link
+                    key={value}
+                    href={href}
+                    aria-current={isCurrent ? "page" : undefined}
+                    className={cn(
+                      "inline-flex min-h-9 flex-none items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-extrabold transition-[background-color,color] duration-150 ease-out",
+                      isCurrent
+                        ? "bg-surface-elevated text-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Icon className="size-4" aria-hidden="true" />
+                    {label}
+                  </Link>
+                )
+              })}
+            </nav>
+          ) : (
+            <TabsList
+              aria-label="Admin sections"
+              className="h-auto min-w-max justify-start gap-1 rounded-lg border border-border bg-muted/50 p-1 group-data-horizontal/tabs:h-auto"
+            >
+              {STUDIO_SECTIONS.map(({ value, label, icon: Icon }) => (
+                <TabsTrigger
+                  key={value}
+                  value={value}
+                  className="min-h-9 flex-none gap-1.5 rounded-md px-3 py-1.5 text-sm font-extrabold"
+                >
+                  <Icon aria-hidden="true" />
+                  {label}
+                  {value === "QUESTIONS" && draftQuestions > 0 && (
+                    <Badge
+                      variant="warning"
+                      className="rounded-sm px-1.5 py-0 text-xs font-extrabold tabular-nums"
+                    >
+                      {draftQuestions}
+                    </Badge>
+                  )}
+                  {value === "REPORTS" && pendingReports > 0 && (
+                    <Badge
+                      variant="warning"
+                      className="rounded-sm px-1.5 py-0 text-xs font-extrabold tabular-nums"
+                    >
+                      {pendingReports}
+                    </Badge>
+                  )}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          )}
         </div>
 
-        <TabsContent value="OVERVIEW" className="flex flex-col gap-6">
-          <Card className="rounded-3xl border-border/70">
-            <CardHeader className="px-7">
-              <CardTitle className="text-lg font-semibold tracking-tight">
-                Needs attention
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-3 px-7 xl:grid-cols-3">
-              <Button
-                variant="outline"
-                className="h-auto min-h-24 items-center justify-start gap-3 rounded-2xl p-5 text-left whitespace-normal"
+        <TabsContent value="OVERVIEW" className="flex flex-col gap-5">
+          {/* Needs Attention */}
+          <section className="flex flex-col gap-3.5">
+            <div className="flex items-center gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-warning-subtle text-warning">
+                <Shield
+                  className="size-4.5"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </span>
+              <h2 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
+                Needs Attention
+              </h2>
+            </div>
+            <div className="grid gap-3.5 md:grid-cols-3">
+              <button
+                type="button"
+                className="group flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 text-left shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 onClick={() => {
                   setQuestionStatusFilter("IN_REVIEW")
                   selectTab("QUESTIONS")
                 }}
               >
-                <Layers data-icon="inline-start" />
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="text-lg">
-                    {questions.filter((q) => q.status === "IN_REVIEW").length}{" "}
-                    awaiting review
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-warning-subtle text-warning">
+                    <Layers
+                      className="size-5"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                   </span>
-                </span>
-              </Button>
-              <Button
-                variant="outline"
-                className="h-auto min-h-24 items-center justify-start gap-3 rounded-2xl p-5 text-left whitespace-normal"
+                  <div className="min-w-0">
+                    <p className="font-display text-2xl leading-none font-bold text-foreground tabular-nums sm:text-3xl">
+                      {inReviewQuestions}
+                    </p>
+                    <p className="mt-1 truncate text-xs font-semibold text-muted-foreground sm:text-sm">
+                      Awaiting review
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight
+                  className="size-4.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                  aria-hidden="true"
+                />
+              </button>
+
+              <button
+                type="button"
+                className="group flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 text-left shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 onClick={() => {
                   setReportStatusFilter("PENDING")
                   selectTab("REPORTS")
                 }}
               >
-                <ClipboardCheck data-icon="inline-start" />
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="text-lg">{pendingReports} open reports</span>
-                </span>
-              </Button>
-              <Button
-                variant="outline"
-                className="h-auto min-h-24 items-center justify-start gap-3 rounded-2xl p-5 text-left whitespace-normal"
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                    <ClipboardCheck
+                      className="size-5"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-display text-2xl leading-none font-bold text-foreground tabular-nums sm:text-3xl">
+                      {pendingReports}
+                    </p>
+                    <p className="mt-1 truncate text-xs font-semibold text-muted-foreground sm:text-sm">
+                      Open reports
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight
+                  className="size-4.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                  aria-hidden="true"
+                />
+              </button>
+
+              <button
+                type="button"
+                className="group flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 text-left shadow-xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 onClick={() => {
                   setSeverityFilter("CRITICAL")
                   selectTab("AUDIT")
                 }}
               >
-                <Shield data-icon="inline-start" />
-                <span className="flex min-w-0 flex-col gap-1">
-                  <span className="text-lg">
-                    {criticalEvents} critical events
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-destructive-subtle text-destructive-text">
+                    <Shield
+                      className="size-5"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                   </span>
+                  <div className="min-w-0">
+                    <p className="font-display text-2xl leading-none font-bold text-foreground tabular-nums sm:text-3xl">
+                      {criticalEvents}
+                    </p>
+                    <p className="mt-1 truncate text-xs font-semibold text-muted-foreground sm:text-sm">
+                      Critical events
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight
+                  className="size-4.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+          </section>
+
+          {/* Content Health + Recent Users */}
+          <div className="grid items-start gap-5 xl:grid-cols-2">
+            <section className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6">
+              <div className="flex items-center gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                  <BookOpen
+                    className="size-4.5"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
                 </span>
-              </Button>
-            </CardContent>
-          </Card>
-          <div className="grid items-start gap-6 xl:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Content</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-4">
+                <h2 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
+                  Content Health
+                </h2>
+              </div>
+              <div className="flex flex-col divide-y divide-border/60 border-t border-border/70">
                 {[
                   {
                     title: "Categories",
@@ -1195,473 +2043,755 @@ export function AdminStudioClient({
                     tab: "EXAMS" as const,
                   },
                 ].map((item) => (
-                  <Button
+                  <button
                     key={item.title}
                     type="button"
-                    variant="ghost"
                     onClick={() => selectTab(item.tab)}
-                    className="h-auto w-full justify-start gap-4 rounded-2xl bg-background p-4 text-left whitespace-normal hover:bg-accent"
+                    className="group flex w-full items-center justify-between gap-3 py-3.5 text-left transition-colors duration-150 ease-out hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
-                    <span
-                      className={cn(
-                        "flex size-10 shrink-0 items-center justify-center rounded-full",
-                        item.ready
-                          ? "bg-secondary text-primary"
-                          : "bg-muted text-muted-foreground"
-                      )}
-                    >
-                      <CheckCircle2 className="size-5" aria-hidden="true" />
-                    </span>
-                    <span className="flex flex-1 flex-col gap-1">
-                      <span className="font-medium">{item.title}</span>
-                      <span className="text-xs font-normal text-muted-foreground">
-                        {item.hint}
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={cn(
+                          "flex size-9 shrink-0 items-center justify-center rounded-xl",
+                          item.ready
+                            ? "bg-success-subtle text-success"
+                            : "bg-muted text-muted-foreground"
+                        )}
+                      >
+                        <CheckCircle2
+                          className="size-4.5"
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
                       </span>
-                    </span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="text-sm font-semibold text-foreground transition-colors group-hover:text-accent-text sm:text-base">
+                          {item.title}
+                        </span>
+                        <span className="text-xs font-medium text-muted-foreground tabular-nums sm:text-sm">
+                          {item.hint}
+                        </span>
+                      </span>
+                    </div>
                     <ArrowRight
-                      className="size-4 shrink-0"
+                      className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
                       aria-hidden="true"
                     />
-                  </Button>
+                  </button>
                 ))}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Recent users</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-4">
-                {recentUsers.length === 0 ? (
-                  <EmptyState
-                    icon={<Users className="size-5" />}
-                    title="No learners yet"
-                    description="Learners appear after registration."
-                  />
-                ) : (
-                  recentUsers.map((user) => (
-                    <div key={user.id} className="flex items-center gap-3">
+              </div>
+            </section>
+
+            <section className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                    <Users
+                      className="size-4.5"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <h2 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
+                    Recent Users
+                  </h2>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 rounded-full px-4 text-xs font-semibold sm:text-sm"
+                  onClick={() => selectTab("USERS")}
+                >
+                  Directory
+                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                </Button>
+              </div>
+              {recentUsers.length === 0 ? (
+                <EmptyState
+                  icon={<Users aria-hidden="true" />}
+                  title="No learners yet"
+                  description="Learners appear after registration."
+                />
+              ) : (
+                <div className="flex flex-col divide-y divide-border/60 border-t border-border/70">
+                  {recentUsers.map((user) => (
+                    <div
+                      key={user.id}
+                      className="flex items-center gap-3 py-3.5"
+                    >
                       <span
-                        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent font-medium text-accent-foreground"
+                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/12 text-sm font-bold text-primary dark:bg-primary/20"
                         aria-hidden="true"
                       >
                         {(user.name || user.email).charAt(0).toUpperCase()}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium">
+                        <p className="truncate text-sm font-semibold text-foreground sm:text-base">
                           {user.name || "New learner"}
                         </p>
-                        <p className="truncate text-xs text-muted-foreground">
+                        <p className="truncate text-xs font-medium text-muted-foreground sm:text-sm">
                           {user.email}
                         </p>
                       </div>
-                      <Badge variant="secondary">
+                      <Badge
+                        variant="outline"
+                        className="rounded-full border-border/80 bg-muted/40 px-2.5 py-0.5 text-xs font-semibold text-foreground"
+                      >
                         {user.role.toLowerCase().replaceAll("_", " ")}
                       </Badge>
                     </div>
-                  ))
-                )}
-                <Separator />
-                <Button
-                  variant="ghost"
-                  className="justify-between"
-                  onClick={() => selectTab("USERS")}
-                >
-                  Open user directory
-                  <ArrowRight data-icon="inline-end" />
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-        {/* =================================================================== */}
-        {/* TAB 1: QUESTIONS POOL & AUTHORING                                   */}
-        {/* =================================================================== */}
-        <TabsContent value="QUESTIONS">
-          <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
-              <div>
-                <CardTitle>Questions &amp; review</CardTitle>
-              </div>
-              <Button
-                type="button"
-                className="rounded-full"
-                onClick={() => {
-                  if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
-                  setQuestionDialogOpen(true)
-                }}
-              >
-                <Plus className="size-4" />
-                New Question
-              </Button>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
-                <SearchInput
-                  value={questionSearch}
-                  onChange={(e) => setQuestionSearch(e.target.value)}
-                  aria-label="Search questions"
-                  placeholder="Search questions..."
-                  containerClassName="w-full rounded-full sm:w-80"
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  {["ALL", "PUBLISHED", "IN_REVIEW", "DRAFT"].map((st) => (
-                    <Button
-                      key={st}
-                      type="button"
-                      size="sm"
-                      variant={
-                        questionStatusFilter === st ? "default" : "outline"
-                      }
-                      className="h-10 rounded-full px-4 text-sm"
-                      aria-pressed={questionStatusFilter === st}
-                      onClick={() => setQuestionStatusFilter(st)}
-                    >
-                      {st}
-                    </Button>
                   ))}
                 </div>
-              </div>
-
-              {filteredQuestions.length === 0 && (
-                <EmptyState
-                  icon={<Layers className="size-5" />}
-                  title={
-                    questions.length
-                      ? "No matching questions"
-                      : "No questions yet"
-                  }
-                  description={
-                    questions.length
-                      ? "Try a different keyword or status to find what you need."
-                      : "Create a question to begin."
-                  }
-                  action={
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        if (questions.length) {
-                          setQuestionSearch("")
-                          setQuestionStatusFilter("ALL")
-                        } else {
-                          if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
-                          setQuestionDialogOpen(true)
-                        }
-                      }}
-                    >
-                      {questions.length ? "Reset filters" : "Create a question"}
-                    </Button>
-                  }
-                />
               )}
-              <div className="flex flex-col gap-3">
-                {filteredQuestions.map((q) => (
+            </section>
+          </div>
+
+          {/* YouTube Video Lessons Library */}
+          <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
+                  <Video
+                    className="size-4.5"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <div>
+                  <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                    YouTube Video Lessons ({videos.length})
+                  </h2>
+                  <p className="text-sm font-semibold text-muted-foreground">
+                    Attach YouTube lessons to chapters and reuse them as
+                    pre-exam watch gates.
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
+                onClick={() => setVideoDialogOpen(true)}
+              >
+                <Plus data-icon="inline-start" aria-hidden="true" />
+                Add YouTube Video
+              </Button>
+            </div>
+            {videos.length === 0 ? (
+              <EmptyState
+                icon={<Video aria-hidden="true" />}
+                title="No YouTube lessons yet"
+                description="Add a YouTube video lesson and map it to any topic or pre-exam gate."
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-3 border-t border-border/75 pt-4 md:grid-cols-2">
+                {videos.map((vid) => (
                   <div
-                    key={q.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/50 p-4"
+                    key={vid.id}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/25 p-3.5 transition-[background-color,border-color] duration-150 hover:border-primary/40"
                   >
-                    <div className="flex max-w-3xl flex-col gap-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                          variant={
-                            q.status === "PUBLISHED" ? "success" : "warning"
-                          }
-                          className="rounded-full text-xs"
-                        >
-                          {q.status}
-                        </Badge>
-                        <Badge
-                          variant="outline"
-                          className="rounded-full text-xs"
-                        >
-                          Diff {q.difficulty}/5
-                        </Badge>
-                        <span
-                          className="text-sm text-muted-foreground tabular-nums"
-                          title={q.id}
-                        >
-                          v{q.latestVersion}
-                        </span>
-                      </div>
-                      <p className="text-base study-copy font-medium text-foreground">
-                        {q.statement}
-                      </p>
-                      <details className="mt-2 text-sm">
-                        <summary className="w-fit cursor-pointer rounded-full py-1 font-medium text-primary">
-                          Review answer &amp; explanation
-                        </summary>
-                        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                          {q.options.map((option) => (
-                            <div
-                              key={option.optionKey}
-                              className={cn(
-                                "flex items-start gap-2 rounded-xl p-3",
-                                option.isCorrect
-                                  ? "bg-success-subtle text-success"
-                                  : "bg-muted text-foreground"
-                              )}
-                            >
-                              <span className="font-medium">
-                                {option.optionKey}.
-                              </span>
-                              <span className="flex-1 study-copy">
-                                {option.label}
-                              </span>
-                              {option.isCorrect && (
-                                <CheckCircle2
-                                  className="mt-1 size-4 shrink-0"
-                                  aria-label="Correct answer"
-                                />
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                        <p className="mt-3 study-copy text-muted-foreground">
-                          {q.explanation ||
-                            "Add an explanation before publishing this question."}
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                        <PlayCircle className="size-5" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-base font-extrabold text-foreground">
+                          {vid.title}
                         </p>
-                      </details>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm font-semibold text-muted-foreground tabular-nums">
+                          <span>YT: {vid.youtubeVideoId}</span>
+                          {vid.durationSec > 0 && (
+                            <span>
+                              · {formatVideoDuration(vid.durationSec)}
+                            </span>
+                          )}
+                          {vid.topicName && (
+                            <Badge
+                              variant="outline"
+                              className="rounded-sm px-2 py-0 text-xs font-extrabold"
+                            >
+                              {vid.topicName}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      {q.status !== "PUBLISHED" && (
-                        <Button
-                          size="sm"
-                          className="rounded-full"
-                          disabled={busy}
-                          onClick={() => void publishQuestion(q.id)}
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        asChild
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Open ${vid.title} on YouTube`}
+                        className="size-10 rounded-md text-muted-foreground hover:text-foreground"
+                      >
+                        <a
+                          href={getYouTubeWatchUrl(vid.youtubeVideoId)}
+                          target="_blank"
+                          rel="noopener noreferrer"
                         >
-                          Publish question
-                        </Button>
-                      )}
+                          <ExternalLink aria-hidden="true" />
+                        </a>
+                      </Button>
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="size-10 rounded-full text-muted-foreground hover:text-destructive"
-                        aria-label={`Archive ${q.id}`}
+                        aria-label={`Delete video ${vid.title}`}
+                        className="size-10 rounded-md text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
                         disabled={busy}
-                        onClick={() => void archiveQuestion(q.id)}
+                        onClick={() =>
+                          void runAction(async () => {
+                            await api.delete(
+                              `/admin/curriculum?entity=VIDEO&id=${encodeURIComponent(vid.id)}`
+                            )
+                          }, "YouTube video removed.")
+                        }
                       >
-                        <Trash2 className="size-4" />
+                        <Trash2 aria-hidden="true" />
                       </Button>
                     </div>
                   </div>
                 ))}
               </div>
-            </CardContent>
-          </Card>
+            )}
+          </section>
+        </TabsContent>
+
+        {/* =================================================================== */}
+        {/* TAB 1: QUESTIONS POOL & AUTHORING                                   */}
+        {/* =================================================================== */}
+        <TabsContent value="QUESTIONS" className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
+            <FilterToolbar aria-label="Filter questions">
+              <FilterSegmentGroup
+                value={questionStatusFilter}
+                onValueChange={setQuestionStatusFilter}
+                ariaLabel="Filter questions by status"
+                options={[
+                  { value: "ALL", label: "All", count: questions.length },
+                  {
+                    value: "PUBLISHED",
+                    label: "Published",
+                    count: publishedQuestions.length,
+                  },
+                  {
+                    value: "IN_REVIEW",
+                    label: "In Review",
+                    count: inReviewQuestions,
+                  },
+                  {
+                    value: "DRAFT",
+                    label: "Draft",
+                    count: questions.filter((q) => q.status === "DRAFT").length,
+                  },
+                ]}
+              />
+
+              <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
+                <FilterSearchInput
+                  value={questionSearch}
+                  onChange={setQuestionSearch}
+                  ariaLabel="Search questions"
+                  placeholder="Search questions in English or বাংলা..."
+                />
+
+                <div className="flex items-center gap-2">
+                  <FilterPopover
+                    open={questionPopoverOpen}
+                    onOpenChange={setQuestionPopoverOpen}
+                    activeCount={questionPopoverCount}
+                    title="Filter Questions"
+                    onClear={() => {
+                      setQuestionDifficultyFilter("ALL")
+                      setQuestionTopicFilter("ALL")
+                    }}
+                  >
+                    <FilterField label="Difficulty">
+                      <Select
+                        value={questionDifficultyFilter}
+                        onValueChange={setQuestionDifficultyFilter}
+                      >
+                        <SelectTrigger
+                          aria-label="Filter questions by difficulty"
+                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Levels" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Levels</SelectItem>
+                            {["1", "2", "3", "4", "5"].map((d) => (
+                              <SelectItem key={d} value={d}>
+                                Level {d}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </FilterField>
+
+                    <FilterField label="Topic / Chapter">
+                      <Select
+                        value={questionTopicFilter}
+                        onValueChange={setQuestionTopicFilter}
+                      >
+                        <SelectTrigger
+                          aria-label="Filter questions by topic"
+                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Topics" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Topics</SelectItem>
+                            {topics.map((t) => (
+                              <SelectItem key={t.id} value={t.id}>
+                                {t.name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </FilterField>
+                  </FilterPopover>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-11 rounded-md px-4 text-sm font-extrabold"
+                    onClick={() => {
+                      if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
+                      setQuestionDialogOpen(true)
+                    }}
+                  >
+                    <Plus data-icon="inline-start" aria-hidden="true" />
+                    New Question
+                  </Button>
+                </div>
+              </div>
+            </FilterToolbar>
+
+            <FilterChipsRow
+              chips={questionChips}
+              onResetAll={resetQuestionFilters}
+            />
+          </div>
+
+          {filteredQuestions.length === 0 ? (
+            <EmptyState
+              icon={<Layers aria-hidden="true" />}
+              title={
+                questions.length ? "No matching questions" : "No questions yet"
+              }
+              description={
+                questions.length
+                  ? "Try a different keyword, status, or filter to find what you need."
+                  : "Create a question to begin."
+              }
+              action={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-10 rounded-md px-4 text-sm font-extrabold"
+                  onClick={() => {
+                    if (questions.length) {
+                      resetQuestionFilters()
+                    } else {
+                      if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
+                      setQuestionDialogOpen(true)
+                    }
+                  }}
+                >
+                  {questions.length ? "Reset filters" : "Create a question"}
+                </Button>
+              }
+            />
+          ) : (
+            <div className="divide-y divide-border/75 rounded-lg border border-border bg-surface-elevated shadow-2xs">
+              {filteredQuestions.map((q) => (
+                <article
+                  key={q.id}
+                  className="flex flex-wrap items-start justify-between gap-4 p-4 sm:p-5"
+                >
+                  <div className="flex min-w-0 max-w-4xl flex-1 flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant={
+                          q.status === "PUBLISHED" ? "success" : "warning"
+                        }
+                        className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                      >
+                        {q.status}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold tabular-nums sm:text-sm"
+                      >
+                        Diff {q.difficulty}/5
+                      </Badge>
+                      <span
+                        className="text-sm font-bold text-muted-foreground tabular-nums"
+                        title={q.id}
+                      >
+                        v{q.latestVersion}
+                      </span>
+                    </div>
+                    <p className="text-base leading-relaxed font-extrabold wrap-anywhere text-pretty text-foreground sm:text-lg">
+                      {q.statement}
+                    </p>
+                    <details className="mt-1 text-sm sm:text-base">
+                      <summary className="w-fit cursor-pointer rounded-sm py-0.5 text-sm font-extrabold text-accent-text hover:underline">
+                        Review answer &amp; explanation
+                      </summary>
+                      <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                        {q.options.map((option) => (
+                          <div
+                            key={option.optionKey}
+                            className={cn(
+                              "flex items-start gap-2 rounded-md border p-3 text-sm sm:text-base",
+                              option.isCorrect
+                                ? "border-success/35 bg-success-subtle text-success"
+                                : "border-border bg-muted/35 text-foreground"
+                            )}
+                          >
+                            <span className="font-mono font-extrabold">
+                              {option.optionKey}.
+                            </span>
+                            <span className="flex-1 leading-relaxed font-semibold wrap-anywhere text-pretty">
+                              {option.label}
+                            </span>
+                            {option.isCorrect && (
+                              <CheckCircle2
+                                className="mt-0.5 size-4.5 shrink-0"
+                                aria-label="Correct answer"
+                              />
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      <p className="mt-3 text-sm leading-relaxed font-semibold wrap-anywhere text-pretty text-muted-foreground sm:text-base">
+                        {q.explanation ||
+                          "Add an explanation before publishing this question."}
+                      </p>
+                    </details>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {q.status !== "PUBLISHED" && (
+                      <Button
+                        size="sm"
+                        className="h-10 rounded-md px-4 text-sm font-extrabold"
+                        disabled={busy}
+                        onClick={() => void publishQuestion(q.id)}
+                      >
+                        Publish question
+                      </Button>
+                    )}
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      className="size-10 rounded-md text-muted-foreground hover:border-destructive/40 hover:bg-destructive-subtle hover:text-destructive-text"
+                      aria-label={`Archive ${q.id}`}
+                      disabled={busy}
+                      onClick={() => void archiveQuestion(q.id)}
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </Button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </TabsContent>
 
         {/* =================================================================== */}
         {/* TAB 2: 100% DYNAMIC EXAM CATEGORIES                                 */}
         {/* =================================================================== */}
-        <TabsContent value="CATEGORIES">
-          <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
-              <div>
-                <CardTitle>Exam categories</CardTitle>
+        <TabsContent value="CATEGORIES" className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
+            <FilterToolbar aria-label="Filter exam categories">
+              <FilterSegmentGroup
+                value={categoryStatusFilter}
+                onValueChange={setCategoryStatusFilter}
+                ariaLabel="Filter categories by status"
+                options={[
+                  { value: "ALL", label: "All", count: categories.length },
+                  {
+                    value: "ACTIVE",
+                    label: "Active",
+                    count: categories.filter((c) => c.isActive).length,
+                  },
+                  {
+                    value: "PAUSED",
+                    label: "Paused",
+                    count: categories.filter((c) => !c.isActive).length,
+                  },
+                ]}
+              />
+
+              <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
+                <FilterSearchInput
+                  value={categorySearch}
+                  onChange={setCategorySearch}
+                  ariaLabel="Search categories"
+                  placeholder="Search categories or codes..."
+                />
+
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-11 shrink-0 rounded-md px-4 text-sm font-extrabold"
+                  onClick={openCreateCategory}
+                >
+                  <Plus data-icon="inline-start" aria-hidden="true" />
+                  Add Category
+                </Button>
               </div>
-              <Button
-                type="button"
-                className="rounded-full"
-                onClick={openCreateCategory}
-              >
-                <Plus className="size-4" />
-                Add Category
-              </Button>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto rounded-2xl border border-border/50">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-16">Order</TableHead>
-                      <TableHead>Category Name</TableHead>
-                      <TableHead>Brand Color</TableHead>
-                      <TableHead>Code</TableHead>
-                      <TableHead>Folders / Exams</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {categories.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={7}>
-                          <EmptyState
-                            title="No categories yet"
-                            description="Create an exam category to organize student tracks."
-                          />
-                        </TableCell>
-                      </TableRow>
-                    )}
-                    {categories.map((cat) => {
-                      const catColor = normalizeHexColor(
-                        cat.brandColor,
-                        DEFAULT_BRAND_COLOR
-                      )
-                      return (
-                        <TableRow key={cat.id}>
-                          <TableCell className="text-sm text-muted-foreground tabular-nums">
-                            #{cat.order}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-3">
-                              <span
-                                aria-hidden="true"
-                                className="flex size-9 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
-                                style={{ backgroundColor: catColor }}
-                              >
-                                <CategoryBrandIcon
-                                  iconKey={cat.brandIcon}
-                                  className="size-4"
-                                />
-                              </span>
-                              <div>
-                                <p className="text-base font-medium text-foreground">
-                                  {cat.name}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                  {cat.description || cat.slug}
-                                </p>
-                              </div>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <span className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-secondary/40 px-2.5 py-1 font-mono text-xs text-foreground">
-                              <span
-                                aria-hidden="true"
-                                className="size-3.5 rounded-full shadow-xs"
-                                style={{ backgroundColor: catColor }}
-                              />
-                              {catColor.toUpperCase()}
-                            </span>
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant="outline"
-                              className="rounded-full font-mono text-xs"
-                            >
-                              {cat.code}
-                            </Badge>
-                          </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {cat.folderCount ?? 0} folders · {cat.examCount ?? 0}{" "}
-                          exams
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={cat.isActive ? "success" : "secondary"}
-                            className="rounded-full text-xs"
+            </FilterToolbar>
+
+            <FilterChipsRow
+              chips={categoryChips}
+              onResetAll={resetCategoryFilters}
+            />
+          </div>
+
+          <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="h-12 w-20 px-4 text-sm font-extrabold">
+                    Order
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Category Name
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Brand Color
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Code
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Folders / Exams
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Status
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-right text-sm font-extrabold">
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredCategories.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7}>
+                      <EmptyState
+                        icon={<Tags aria-hidden="true" />}
+                        title={
+                          categories.length
+                            ? "No matching categories"
+                            : "No categories yet"
+                        }
+                        description="Create an exam category or clear your active filters."
+                      />
+                    </TableCell>
+                  </TableRow>
+                )}
+                {filteredCategories.map((cat) => {
+                  const catColor = normalizeHexColor(
+                    cat.brandColor,
+                    DEFAULT_BRAND_COLOR
+                  )
+                  const catTokens = buildBrandColorTokens(catColor, "light")
+                  return (
+                    <TableRow key={cat.id}>
+                      <TableCell className="px-4 py-3.5 text-sm font-extrabold text-muted-foreground tabular-nums">
+                        #{cat.order}
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <span
+                            aria-hidden="true"
+                            className="flex size-10 shrink-0 items-center justify-center rounded-md shadow-2xs"
+                            style={{
+                              backgroundColor: catColor,
+                              color: catTokens.primaryForeground,
+                            }}
                           >
-                            {cat.isActive ? "Active" : "Paused"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-10 rounded-full px-4 text-sm"
-                              onClick={() => openEditCategory(cat)}
-                            >
-                              Edit
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-10 rounded-full px-4 text-sm"
-                              disabled={busy}
-                              onClick={() => void toggleCategoryActive(cat)}
-                            >
-                              {cat.isActive ? "Pause" : "Activate"}
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="size-10 rounded-full text-muted-foreground hover:text-destructive"
-                              aria-label={`Delete ${cat.name}`}
-                              disabled={busy}
-                              onClick={() => void deleteCategory(cat)}
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
+                            <CategoryBrandIcon
+                              iconKey={cat.brandIcon}
+                              className="size-4.5"
+                            />
+                          </span>
+                          <div>
+                            <p className="text-base font-extrabold text-foreground">
+                              {cat.name}
+                            </p>
+                            <p className="text-sm font-semibold text-muted-foreground">
+                              {cat.description || cat.slug}
+                            </p>
                           </div>
-                        </TableCell>
-                      </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
+                        </div>
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5">
+                        <span className="inline-flex items-center gap-2 rounded-sm border border-border bg-muted/40 px-2.5 py-1 font-mono text-xs font-extrabold text-foreground sm:text-sm">
+                          <span
+                            aria-hidden="true"
+                            className="size-3.5 rounded-sm border border-border/50"
+                            style={{ backgroundColor: catColor }}
+                          />
+                          {catColor.toUpperCase()}
+                        </span>
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5">
+                        <Badge
+                          variant="outline"
+                          className="rounded-sm font-mono text-xs font-extrabold sm:text-sm"
+                        >
+                          {cat.code}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-sm font-bold text-muted-foreground tabular-nums">
+                        {cat.folderCount ?? 0} folders · {cat.examCount ?? 0}{" "}
+                        exams
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5">
+                        <Badge
+                          variant={cat.isActive ? "success" : "outline"}
+                          className={cn(
+                            "rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm",
+                            !cat.isActive &&
+                              "border-border bg-muted/50 text-muted-foreground"
+                          )}
+                        >
+                          {cat.isActive ? "Active" : "Paused"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+                            onClick={() => openEditCategory(cat)}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-10 rounded-md px-3 text-sm font-extrabold"
+                            disabled={busy}
+                            onClick={() => void toggleCategoryActive(cat)}
+                          >
+                            {cat.isActive ? "Pause" : "Activate"}
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-10 rounded-md text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                            aria-label={`Delete ${cat.name}`}
+                            disabled={busy}
+                            onClick={() => void deleteCategory(cat)}
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
         </TabsContent>
 
         {/* =================================================================== */}
         {/* TAB 3: CURRICULUM (SUBJECTS & TOPICS)                               */}
         {/* =================================================================== */}
-        <TabsContent value="CURRICULUM">
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-            <Card>
-              <CardHeader className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <CardTitle className="text-lg">
+        <TabsContent value="CURRICULUM" className="flex flex-col gap-5">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                    <BookOpen
+                      className="size-4.5"
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
                     Subjects ({subjects.length})
-                  </CardTitle>
+                  </h2>
                 </div>
                 <Button
                   size="sm"
-                  className="rounded-full"
+                  className="h-10 rounded-md px-4 text-sm font-extrabold"
                   onClick={() => setSubjectDialogOpen(true)}
                 >
-                  <Plus className="size-4" />
+                  <Plus data-icon="inline-start" aria-hidden="true" />
                   Add Subject
                 </Button>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-2.5">
-                {subjects.map((sub) => (
-                  <div
-                    key={sub.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-border/50 px-4 py-3"
-                  >
-                    <div>
-                      <p className="text-base font-medium text-foreground">
-                        {sub.name}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {sub.topicCount ?? 0} chapters · {sub.slug}
-                      </p>
-                    </div>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="size-10 rounded-full text-muted-foreground hover:text-destructive"
-                      disabled={busy}
-                      onClick={() =>
-                        void runAction(async () => {
-                          await api.delete(
-                            `/admin/curriculum?entity=SUBJECT&id=${encodeURIComponent(sub.id)}`
-                          )
-                        }, "Subject removed.")
-                      }
+              </div>
+              {subjects.length === 0 ? (
+                <EmptyState
+                  icon={<BookOpen aria-hidden="true" />}
+                  title="No subjects yet"
+                  description="Create a subject before adding chapters and MCQs."
+                />
+              ) : (
+                <div className="flex flex-col divide-y divide-border/75 border-t border-border/75">
+                  {subjects.map((sub) => (
+                    <div
+                      key={sub.id}
+                      className="flex items-center justify-between gap-3 py-3.5"
                     >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+                      <div className="min-w-0">
+                        <p className="truncate text-base font-extrabold text-foreground">
+                          {sub.name}
+                        </p>
+                        <p className="text-sm font-semibold text-muted-foreground tabular-nums">
+                          {sub.topicCount ?? 0} chapters · {sub.slug}
+                        </p>
+                      </div>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Delete subject ${sub.name}`}
+                        className="size-10 shrink-0 rounded-md text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                        disabled={busy}
+                        onClick={() =>
+                          void runAction(async () => {
+                            await api.delete(
+                              `/admin/curriculum?entity=SUBJECT&id=${encodeURIComponent(sub.id)}`
+                            )
+                          }, "Subject removed.")
+                        }
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
 
-            <Card>
-              <CardHeader className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <CardTitle className="text-lg">
-                    Topics / Chapters ({topics.length})
-                  </CardTitle>
+            <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                    <Layers
+                      className="size-4.5"
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                    Topics / Chapters ({filteredTopics.length})
+                  </h2>
                 </div>
                 <Button
                   size="sm"
-                  className="rounded-full"
+                  className="h-10 rounded-md px-4 text-sm font-extrabold"
                   onClick={() => {
                     if (!topicSubjectId && subjects[0]) {
                       setTopicSubjectId(subjects[0].id)
@@ -1669,31 +2799,49 @@ export function AdminStudioClient({
                     setTopicDialogOpen(true)
                   }}
                 >
-                  <Plus className="size-4" />
+                  <Plus data-icon="inline-start" aria-hidden="true" />
                   Add Topic
                 </Button>
-              </CardHeader>
-              <CardContent>
-                <ScrollArea className="h-[420px] pr-3">
-                  <div className="flex flex-col gap-2.5">
-                    {topics.map((top) => (
+              </div>
+              {topics.length > 0 && (
+                <FilterSearchInput
+                  value={topicSearch}
+                  onChange={setTopicSearch}
+                  placeholder="Search topics or subject..."
+                  ariaLabel="Search curriculum topics"
+                />
+              )}
+              {filteredTopics.length === 0 ? (
+                <EmptyState
+                  icon={<Layers aria-hidden="true" />}
+                  title={topics.length ? "No matching topics" : "No topics yet"}
+                  description={
+                    topics.length
+                      ? "Try clearing your topic search."
+                      : "Add chapters under your subjects to map questions."
+                  }
+                />
+              ) : (
+                <ScrollArea className="h-96 border-t border-border/75 pr-3">
+                  <div className="flex flex-col divide-y divide-border/75">
+                    {filteredTopics.map((top) => (
                       <div
                         key={top.id}
-                        className="flex items-center justify-between gap-3 rounded-2xl border border-border/50 px-4 py-3"
+                        className="flex items-center justify-between gap-3 py-3.5"
                       >
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-base font-medium text-foreground">
+                            <p className="text-base font-extrabold text-foreground">
                               {top.name}
                             </p>
                             <Badge
                               variant="outline"
-                              className="rounded-full text-xs"
+                              className="rounded-sm px-2 py-0.5 text-xs font-extrabold sm:text-sm"
                             >
                               {top.subjectName}
                             </Badge>
                           </div>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
+                          <p className="mt-0.5 text-sm font-semibold text-muted-foreground tabular-nums">
                             {top.questionCount ?? 0} questions ·{" "}
                             {top.description || top.slug}
                           </p>
@@ -1701,7 +2849,8 @@ export function AdminStudioClient({
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="shrink-0"
+                          aria-label={`Delete topic ${top.name}`}
+                          className="size-10 shrink-0 rounded-md text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
                           disabled={busy}
                           onClick={() =>
                             void runAction(async () => {
@@ -1711,31 +2860,178 @@ export function AdminStudioClient({
                             }, "Topic removed.")
                           }
                         >
-                          <Trash2 className="size-4" />
+                          <Trash2 aria-hidden="true" />
                         </Button>
                       </div>
                     ))}
                   </div>
                 </ScrollArea>
-              </CardContent>
-            </Card>
+              )}
+            </section>
           </div>
+
+          {/* YouTube Video Lessons Library under Curriculum */}
+          <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
+                  <Video
+                    className="size-4.5"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <div>
+                  <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                    YouTube Video Lessons ({videos.length})
+                  </h2>
+                  <p className="text-sm font-semibold text-muted-foreground">
+                    Attach YouTube lessons to chapters and reuse them as
+                    pre-exam watch gates.
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
+                onClick={() => setVideoDialogOpen(true)}
+              >
+                <Plus data-icon="inline-start" aria-hidden="true" />
+                Add YouTube Video
+              </Button>
+            </div>
+            {videos.length === 0 ? (
+              <EmptyState
+                icon={<Video aria-hidden="true" />}
+                title="No YouTube lessons yet"
+                description="Add a YouTube video lesson and map it to any topic or pre-exam gate."
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-3 border-t border-border/75 pt-4 md:grid-cols-2">
+                {videos.map((vid) => (
+                  <div
+                    key={vid.id}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/25 p-3.5 transition-[background-color,border-color] duration-150 hover:border-primary/40"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                        <PlayCircle className="size-5" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-base font-extrabold text-foreground">
+                          {vid.title}
+                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm font-semibold text-muted-foreground tabular-nums">
+                          <span>YT: {vid.youtubeVideoId}</span>
+                          {vid.durationSec > 0 && (
+                            <span>
+                              · {formatVideoDuration(vid.durationSec)}
+                            </span>
+                          )}
+                          {vid.topicName && (
+                            <Badge
+                              variant="outline"
+                              className="rounded-sm px-2 py-0 text-xs font-extrabold"
+                            >
+                              {vid.topicName}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        asChild
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Open ${vid.title} on YouTube`}
+                        className="size-10 rounded-md text-muted-foreground hover:text-foreground"
+                      >
+                        <a
+                          href={getYouTubeWatchUrl(vid.youtubeVideoId)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <ExternalLink aria-hidden="true" />
+                        </a>
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Delete video ${vid.title}`}
+                        className="size-10 rounded-md text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                        disabled={busy}
+                        onClick={() =>
+                          void runAction(async () => {
+                            await api.delete(
+                              `/admin/curriculum?entity=VIDEO&id=${encodeURIComponent(vid.id)}`
+                            )
+                          }, "YouTube video removed.")
+                        }
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </TabsContent>
 
         {/* =================================================================== */}
         {/* TAB 4: HIERARCHICAL QUESTION BANK & REUSABLE TEST SETS              */}
         {/* =================================================================== */}
-        <TabsContent value="QUESTION_BANK">
-          <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
-              <div>
-                <CardTitle>Question bank &amp; test sets</CardTitle>
+        <TabsContent value="QUESTION_BANK" className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
+            <FilterToolbar aria-label="Filter question bank folders">
+              <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
+                <FilterSearchInput
+                  value={qbSearch}
+                  onChange={setQbSearch}
+                  ariaLabel="Search question bank folders"
+                  placeholder="Search folders, codes, or paths..."
+                />
+
+                <FilterPopover
+                  open={qbPopoverOpen}
+                  onOpenChange={setQbPopoverOpen}
+                  activeCount={qbPopoverCount}
+                  title="Filter Folders"
+                  onClear={() => setQbCategoryFilter("ALL")}
+                >
+                  <FilterField label="Category">
+                    <Select
+                      value={qbCategoryFilter}
+                      onValueChange={setQbCategoryFilter}
+                    >
+                      <SelectTrigger
+                        aria-label="Filter folders by category"
+                        className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                      >
+                        <SelectValue placeholder="All Categories" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">All Categories</SelectItem>
+                          {categories.map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.name} ({c.code})
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+                </FilterPopover>
               </div>
+
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
-                  className="rounded-full"
+                  size="sm"
+                  className="h-11 rounded-md px-4 text-sm font-extrabold"
                   onClick={() => {
                     if (!folderCategoryId && categories[0]) {
                       setFolderCategoryId(categories[0].id)
@@ -1743,12 +3039,13 @@ export function AdminStudioClient({
                     setFolderDialogOpen(true)
                   }}
                 >
-                  <FolderPlus className="size-4" />
+                  <FolderPlus data-icon="inline-start" aria-hidden="true" />
                   New Folder
                 </Button>
                 <Button
                   type="button"
-                  className="rounded-full"
+                  size="sm"
+                  className="h-11 rounded-md px-4 text-sm font-extrabold"
                   onClick={() => {
                     if (!paperFolderId && qbFolders[0]) {
                       setPaperFolderId(qbFolders[0].id)
@@ -1756,584 +3053,866 @@ export function AdminStudioClient({
                     setPaperDialogOpen(true)
                   }}
                 >
-                  <FilePlus2 className="size-4" />
+                  <FilePlus2 data-icon="inline-start" aria-hidden="true" />
                   New Test Set
                 </Button>
               </div>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto rounded-2xl border border-border/50">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Folder Hierarchy</TableHead>
-                      <TableHead>Category</TableHead>
-                      <TableHead>Code</TableHead>
-                      <TableHead>Subfolders / Sets</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {qbFolders.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={5}>
-                          <EmptyState
-                            title="No folders yet"
-                            description="Create a folder, then add past papers or reusable test sets."
-                          />
-                        </TableCell>
-                      </TableRow>
-                    )}
-                    {qbFolders.map((folder) => (
-                      <TableRow key={folder.id}>
-                        <TableCell>
-                          <div
-                            style={{
-                              paddingLeft: `${(folder.depth ?? 0) * 18}px`,
-                            }}
-                          >
-                            <p className="text-base font-medium text-foreground">
-                              {(folder.depth ?? 0) > 0 ? "↳ " : ""}
-                              {folder.name}
-                            </p>
-                            <p className="text-sm text-muted-foreground tabular-nums">
-                              {folder.path}
-                            </p>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="secondary"
-                            className="rounded-full text-xs"
-                          >
-                            {folder.categoryName ?? folder.category}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm tabular-nums">
-                          {folder.shortCode}
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {folder.childFolderCount ?? 0} folders ·{" "}
-                          {folder.paperCount} sets
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <Button
-                              asChild
-                              size="sm"
-                              variant="outline"
-                              className="h-10 rounded-full px-4 text-sm"
-                            >
-                              <Link href={`/question-bank/${folder.id}`}>
-                                Open
-                                <ExternalLink className="size-3" />
-                              </Link>
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="size-10 rounded-full text-muted-foreground hover:text-destructive"
-                              disabled={busy}
-                              onClick={() =>
-                                void runAction(async () => {
-                                  await api.delete(
-                                    `/admin/question-bank?entity=FOLDER&id=${encodeURIComponent(folder.id)}`
-                                  )
-                                }, "Folder archived.")
-                              }
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
+            </FilterToolbar>
+
+            <FilterChipsRow chips={qbChips} onResetAll={resetQbFilters} />
+          </div>
+
+          <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Folder Hierarchy
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Category
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Code
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Subfolders / Sets
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-right text-sm font-extrabold">
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredQbFolders.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={5}>
+                      <EmptyState
+                        icon={<Database aria-hidden="true" />}
+                        title={
+                          qbFolders.length
+                            ? "No matching folders"
+                            : "No folders yet"
+                        }
+                        description="Create a folder or adjust your search and category filter."
+                      />
+                    </TableCell>
+                  </TableRow>
+                )}
+                {filteredQbFolders.map((folder) => (
+                  <TableRow key={folder.id}>
+                    <TableCell className="px-4 py-3.5">
+                      <div
+                        style={{
+                          paddingLeft: `${(folder.depth ?? 0) * 18}px`,
+                        }}
+                      >
+                        <p className="text-base font-extrabold text-foreground">
+                          {(folder.depth ?? 0) > 0 ? "↳ " : ""}
+                          {folder.name}
+                        </p>
+                        <p className="text-sm font-semibold text-muted-foreground tabular-nums">
+                          {folder.path}
+                        </p>
+                      </div>
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5">
+                      <Badge
+                        variant="outline"
+                        className="rounded-sm border-border bg-muted/40 text-xs font-extrabold text-foreground sm:text-sm"
+                      >
+                        {folder.categoryName ?? folder.category}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5 font-mono text-sm font-extrabold text-foreground tabular-nums">
+                      {folder.shortCode}
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5 text-sm font-bold text-muted-foreground tabular-nums">
+                      {folder.childFolderCount ?? 0} folders ·{" "}
+                      {folder.paperCount} sets
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <Button
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+                        >
+                          <Link href={`/question-bank/${folder.id}`}>
+                            Open
+                            <ExternalLink
+                              data-icon="inline-end"
+                              aria-hidden="true"
+                            />
+                          </Link>
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`Archive folder ${folder.name}`}
+                          className="size-10 rounded-md text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                          disabled={busy}
+                          onClick={() =>
+                            void runAction(async () => {
+                              await api.delete(
+                                `/admin/question-bank?entity=FOLDER&id=${encodeURIComponent(folder.id)}`
+                              )
+                            }, "Folder archived.")
+                          }
+                        >
+                          <Trash2 aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </TabsContent>
 
         {/* =================================================================== */}
         {/* TAB 5: LIVE & SCHEDULED EXAMS BUILDER                               */}
         {/* =================================================================== */}
-        <TabsContent value="EXAMS">
-          <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
-              <div>
-                <CardTitle>Live &amp; scheduled exams</CardTitle>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={showArchiveExams ? "secondary" : "outline"}
-                  className="rounded-full text-xs"
-                  aria-pressed={showArchiveExams}
-                  onClick={() => setShowArchiveExams((v) => !v)}
-                >
-                  {showArchiveExams
-                    ? "Archive papers included"
-                    : "Include archive papers"}
-                </Button>
-                <Button
-                  type="button"
-                  className="rounded-full"
-                  onClick={() => {
-                    if (!examCategoryId && categories[0]) {
-                      setExamCategoryId(categories[0].id)
-                    }
-                    setExamDialogOpen(true)
-                  }}
-                >
-                  <Plus className="size-4" />
-                  Create Live Exam
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <Input
-                  aria-label="Search exams"
+        <TabsContent value="EXAMS" className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
+            <FilterToolbar aria-label="Filter exams">
+              <FilterSegmentGroup
+                value={examStatusFilter}
+                onValueChange={setExamStatusFilter}
+                ariaLabel="Filter exams by status"
+                options={[
+                  {
+                    value: "ALL",
+                    label: "All",
+                    count: exams.filter(
+                      (e) => showArchiveExams || !e.isArchivePaper
+                    ).length,
+                  },
+                  {
+                    value: "PUBLISHED",
+                    label: "Published",
+                    count: exams.filter(
+                      (e) =>
+                        (showArchiveExams || !e.isArchivePaper) &&
+                        e.status === "PUBLISHED"
+                    ).length,
+                  },
+                  {
+                    value: "ARCHIVED",
+                    label: "Archived",
+                    count: exams.filter(
+                      (e) =>
+                        (showArchiveExams || !e.isArchivePaper) &&
+                        e.status === "ARCHIVED"
+                    ).length,
+                  },
+                  {
+                    value: "DRAFT",
+                    label: "Draft",
+                    count: exams.filter(
+                      (e) =>
+                        (showArchiveExams || !e.isArchivePaper) &&
+                        e.status === "DRAFT"
+                    ).length,
+                  },
+                ]}
+              />
+
+              <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
+                <FilterSearchInput
                   value={examSearch}
-                  onChange={(event) => setExamSearch(event.target.value)}
-                  placeholder="Search exams or categories"
-                  className="max-w-md"
+                  onChange={setExamSearch}
+                  ariaLabel="Search exams"
+                  placeholder="Search exams or categories..."
                 />
-                <span className="text-sm text-muted-foreground">
-                  {filteredExams.length}{" "}
-                  {filteredExams.length === 1 ? "exam" : "exams"}
-                </span>
+
+                <div className="flex items-center gap-2">
+                  <FilterPopover
+                    open={examPopoverOpen}
+                    onOpenChange={setExamPopoverOpen}
+                    activeCount={examPopoverCount}
+                    title="Filter Exams"
+                    onClear={() => {
+                      setExamCategoryFilter("ALL")
+                      setExamVideoFilter("ALL")
+                      setShowArchiveExams(false)
+                    }}
+                  >
+                    <FilterField label="Category">
+                      <Select
+                        value={examCategoryFilter}
+                        onValueChange={setExamCategoryFilter}
+                      >
+                        <SelectTrigger
+                          aria-label="Filter exams by category"
+                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Categories" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Categories</SelectItem>
+                            {categories.map((c) => (
+                              <SelectItem key={c.id} value={c.id}>
+                                {c.name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </FilterField>
+
+                    <FilterField label="YouTube Video Gate">
+                      <Select
+                        value={examVideoFilter}
+                        onValueChange={setExamVideoFilter}
+                      >
+                        <SelectTrigger
+                          aria-label="Filter exams by video gate"
+                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Exams" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Exams</SelectItem>
+                            <SelectItem value="WITH_VIDEO">
+                              Has YouTube Video
+                            </SelectItem>
+                            <SelectItem value="NO_VIDEO">
+                              No Video Attached
+                            </SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </FilterField>
+
+                    <FilterField label="Archive Papers">
+                      <label className="flex h-11 cursor-pointer items-center justify-between gap-3 rounded-md border border-border bg-muted/35 px-3.5 text-sm font-bold text-foreground">
+                        <span>Include archive papers</span>
+                        <Switch
+                          checked={showArchiveExams}
+                          onCheckedChange={setShowArchiveExams}
+                          aria-label="Include archive papers"
+                        />
+                      </label>
+                    </FilterField>
+                  </FilterPopover>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-11 rounded-md px-4 text-sm font-extrabold"
+                    onClick={() => {
+                      if (!examCategoryId && categories[0]) {
+                        setExamCategoryId(categories[0].id)
+                      }
+                      setExamDialogOpen(true)
+                    }}
+                  >
+                    <Plus data-icon="inline-start" aria-hidden="true" />
+                    Create Exam
+                  </Button>
+                </div>
               </div>
-              <div className="overflow-x-auto rounded-2xl border border-border/50">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Exam Title</TableHead>
-                      <TableHead>Category</TableHead>
-                      <TableHead>Questions / Duration</TableHead>
-                      <TableHead>Attempts</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredExams.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={6}>
-                          <EmptyState
-                            title="No matching exams"
-                            description="Create an exam or adjust your search and archive filter."
-                          />
-                        </TableCell>
-                      </TableRow>
-                    )}
-                    {filteredExams.map((ex) => (
-                      <TableRow key={ex.id}>
-                        <TableCell>
-                          <p className="text-base font-medium text-foreground">
-                            {ex.title}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
+            </FilterToolbar>
+
+            <FilterChipsRow chips={examChips} onResetAll={resetExamFilters} />
+          </div>
+
+          <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Exam Title
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Category
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Questions / Duration
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Attempts
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Status
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-right text-sm font-extrabold">
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredExams.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={6}>
+                      <EmptyState
+                        icon={<Timer aria-hidden="true" />}
+                        title="No matching exams"
+                        description="Create an exam or adjust your search and filter options."
+                      />
+                    </TableCell>
+                  </TableRow>
+                )}
+                {filteredExams.map((ex) => {
+                  const isResultSealed = isLiveExamResultSealed({
+                    type: ex.type,
+                    status: ex.status,
+                    endsAtMs: ex.endsAtMs ?? null,
+                  })
+                  return (
+                    <TableRow key={ex.id}>
+                      <TableCell className="max-w-md px-4 py-3.5 whitespace-normal">
+                        <p className="font-display text-base leading-snug font-extrabold wrap-anywhere text-foreground sm:text-lg">
+                          {ex.title}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold text-muted-foreground tabular-nums">
+                          <span>
                             {ex.type}
                             {ex.startsAtMs
                               ? ` · Starts ${new Date(ex.startsAtMs).toLocaleString()}`
                               : ""}
-                          </p>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            className="rounded-full text-xs"
-                          >
-                            {ex.categoryName ?? ex.targetTrack}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {ex.questionIds.length} Qs · {ex.durationMin} min
-                        </TableCell>
-                        <TableCell className="text-sm tabular-nums">
-                          {ex.attemptCount}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              ex.status === "PUBLISHED"
-                                ? "success"
-                                : "secondary"
-                            }
-                            className="rounded-full text-xs"
-                          >
-                            {ex.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <Button
-                              asChild
-                              size="sm"
+                            {ex.endsAtMs
+                              ? ` · Results ${new Date(ex.endsAtMs).toLocaleString()}`
+                              : ""}
+                          </span>
+                          {isResultSealed && (
+                            <Badge
+                              variant="warning"
+                              className="gap-1 rounded-sm px-2 py-0.5 text-xs font-extrabold"
+                            >
+                              <Lock className="size-3" aria-hidden="true" />
+                              Answers Sealed
+                            </Badge>
+                          )}
+                          {ex.subjectName && (
+                            <Badge
                               variant="outline"
-                              className="h-10 rounded-full px-4 text-sm"
+                              className="gap-1.5 rounded-sm px-2 py-0.5 text-xs font-extrabold text-foreground"
                             >
-                              <Link href={`/exams/${ex.id}`}>Open</Link>
-                            </Button>
+                              <BookOpen
+                                className="size-3.5 text-accent-text"
+                                aria-hidden="true"
+                              />
+                              {ex.subjectName}
+                            </Badge>
+                          )}
+                          {ex.videoLesson && (
+                            <Badge
+                              variant={
+                                ex.requireVideoBeforeExam ? "warning" : "accent"
+                              }
+                              className="gap-1.5 rounded-sm px-2 py-0.5 text-xs font-extrabold sm:text-sm"
+                            >
+                              <PlayCircle
+                                className="size-3.5"
+                                aria-hidden="true"
+                              />
+                              {ex.requireVideoBeforeExam
+                                ? `Watch ${ex.minVideoWatchPercent ?? 80}% Gate`
+                                : "YouTube Lesson"}
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5">
+                        <Badge
+                          variant="outline"
+                          className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                        >
+                          {ex.categoryName ?? ex.targetTrack}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-sm font-bold text-muted-foreground tabular-nums sm:text-base">
+                        {ex.questionIds.length} Qs · {ex.durationMin} min
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-base font-extrabold text-foreground tabular-nums">
+                        {ex.attemptCount.toLocaleString()}
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5">
+                        <Badge
+                          variant={
+                            ex.status === "PUBLISHED" ? "success" : "outline"
+                          }
+                          className={cn(
+                            "rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm",
+                            ex.status !== "PUBLISHED" &&
+                              "border-border bg-muted/50 text-foreground"
+                          )}
+                        >
+                          {ex.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="px-4 py-3.5 text-right">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                          {isResultSealed && (
                             <Button
+                              type="button"
                               size="sm"
-                              variant="ghost"
-                              className="h-10 rounded-full px-4 text-sm"
+                              variant="outline-primary"
                               disabled={busy}
-                              onClick={() => void toggleExamStatus(ex)}
+                              className="h-10 rounded-md px-3 text-sm font-extrabold"
+                              onClick={() =>
+                                void runAction(async () => {
+                                  await api.patch("/admin/exams", {
+                                    id: ex.id,
+                                    publishResultsNow: true,
+                                  })
+                                }, "Official results and merit list published for all students.")
+                              }
                             >
-                              {ex.status === "PUBLISHED"
-                                ? "Archive"
-                                : "Publish"}
+                              <CheckCircle2
+                                data-icon="inline-start"
+                                aria-hidden="true"
+                              />
+                              Publish Result
                             </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={
+                              ex.videoLesson || ex.subjectId
+                                ? "outline-primary"
+                                : "outline"
+                            }
+                            className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+                            onClick={() => openVideoGateDialog(ex)}
+                          >
+                            <BookOpen
+                              data-icon="inline-start"
+                              aria-hidden="true"
+                            />
+                            Study Material
+                          </Button>
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="outline"
+                            className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+                          >
+                            <Link href={`/exams/${ex.id}`}>Open</Link>
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-10 rounded-md px-3 text-sm font-extrabold"
+                            disabled={busy}
+                            onClick={() => void toggleExamStatus(ex)}
+                          >
+                            {ex.status === "PUBLISHED" ? "Archive" : "Publish"}
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+
+        {/* =================================================================== */}
+        {/* TAB 5B: ARCHIVE LIFECYCLE MANAGEMENT                                */}
+        {/* =================================================================== */}
+        <TabsContent value="ARCHIVE">
+          <AdminArchivePanel />
         </TabsContent>
 
         {/* =================================================================== */}
         {/* TAB 6: USERS & ROLE MANAGEMENT                                      */}
         {/* =================================================================== */}
-        <TabsContent value="USERS">
-          <Card>
-            <CardHeader className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
-              <div>
-                <CardTitle>People &amp; permissions</CardTitle>
-              </div>
-              <SearchInput
-                value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
-                aria-label="Search users"
-                placeholder="Search users..."
-                containerClassName="w-full rounded-full sm:w-72"
-              />
-            </CardHeader>
-            <CardContent className="flex flex-col gap-5">
-              <div className="flex flex-wrap items-end gap-4">
-                <Field className="w-full sm:w-48">
-                  <FieldLabel htmlFor="admin-user-role-filter">Role</FieldLabel>
-                  <Select
-                    value={userRoleFilter}
-                    onValueChange={setUserRoleFilter}
-                  >
-                    <SelectTrigger
-                      id="admin-user-role-filter"
-                      className="w-full"
+        <TabsContent value="USERS" className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
+            <FilterToolbar aria-label="Filter users">
+              <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
+                <FilterSearchInput
+                  value={userSearch}
+                  onChange={setUserSearch}
+                  ariaLabel="Search users"
+                  placeholder="Search name, email, phone, or role..."
+                />
+
+                <FilterPopover
+                  open={userPopoverOpen}
+                  onOpenChange={setUserPopoverOpen}
+                  activeCount={userPopoverCount}
+                  title="Filter Users"
+                  onClear={() => {
+                    setUserRoleFilter("ALL")
+                    setUserStatusFilter("ALL")
+                  }}
+                >
+                  <FilterField label="Role">
+                    <Select
+                      value={userRoleFilter}
+                      onValueChange={setUserRoleFilter}
                     >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {[
-                          "ALL",
-                          "STUDENT",
-                          "TEACHER",
-                          "INSTRUCTOR",
-                          "MODERATOR",
-                          "ADMIN",
-                          "SUPER_ADMIN",
-                        ].map((role) => (
-                          <SelectItem key={role} value={role}>
-                            {role === "ALL"
-                              ? "All roles"
-                              : role.toLowerCase().replaceAll("_", " ")}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field className="w-full sm:w-48">
-                  <FieldLabel htmlFor="admin-user-status-filter">
-                    Account status
-                  </FieldLabel>
-                  <Select
-                    value={userStatusFilter}
-                    onValueChange={setUserStatusFilter}
-                  >
-                    <SelectTrigger
-                      id="admin-user-status-filter"
-                      className="w-full"
+                      <SelectTrigger
+                        id="admin-user-role-filter"
+                        aria-label="Filter users by role"
+                        className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {[
+                            "ALL",
+                            "STUDENT",
+                            "TEACHER",
+                            "INSTRUCTOR",
+                            "MODERATOR",
+                            "ADMIN",
+                            "SUPER_ADMIN",
+                          ].map((role) => (
+                            <SelectItem key={role} value={role}>
+                              {role === "ALL"
+                                ? "All roles"
+                                : role.toLowerCase().replaceAll("_", " ")}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+
+                  <FilterField label="Account Status">
+                    <Select
+                      value={userStatusFilter}
+                      onValueChange={setUserStatusFilter}
                     >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="ALL">All accounts</SelectItem>
-                        <SelectItem value="ACTIVE">Active</SelectItem>
-                        <SelectItem value="SUSPENDED">Suspended</SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <span className="pb-3 text-sm text-muted-foreground">
-                  {filteredUsers.length} of {users.length} people
-                </span>
+                      <SelectTrigger
+                        id="admin-user-status-filter"
+                        aria-label="Filter users by account status"
+                        className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">All accounts</SelectItem>
+                          <SelectItem value="ACTIVE">Active</SelectItem>
+                          <SelectItem value="SUSPENDED">Suspended</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+                </FilterPopover>
               </div>
-              <div className="overflow-x-auto rounded-2xl border border-border/50">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>User</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Activity</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredUsers.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={5}>
-                          <EmptyState
-                            title="No matching people"
-                            description="Try another name, email, role, or account status."
-                          />
-                        </TableCell>
-                      </TableRow>
-                    )}
-                    {filteredUsers.map((u) => (
-                      <TableRow key={u.id}>
-                        <TableCell>
-                          <p className="text-base font-medium text-foreground">
-                            {u.name || "Unnamed"}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            {u.email}
-                            {u.phone ? ` · ${u.phone}` : ""}
-                          </p>
-                        </TableCell>
-                        <TableCell>
-                          {u.role === "SUPER_ADMIN" ? (
-                            <Badge variant="secondary">Super admin</Badge>
-                          ) : (
-                            <Select
-                              disabled={busy || u.id === currentUserId}
-                              value={u.role}
-                              onValueChange={(val) =>
-                                void updateUserRole(u.id, val)
-                              }
-                            >
-                              <SelectTrigger
-                                aria-label={`Role for ${u.name || u.email}`}
-                                className="h-10 w-40 rounded-full text-sm"
-                              >
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectGroup>
-                                  {[
-                                    "STUDENT",
-                                    "TEACHER",
-                                    "INSTRUCTOR",
-                                    "MODERATOR",
-                                    "ADMIN",
-                                  ].map((role) => (
-                                    <SelectItem key={role} value={role}>
-                                      {role}
-                                    </SelectItem>
-                                  ))}
-                                </SelectGroup>
-                              </SelectContent>
-                            </Select>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {u.contributorPoints} XP · {u.attemptCount} exams ·{" "}
-                          {u.streakDays}d streak
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={u.isActive ? "success" : "warning"}
-                            className="rounded-full text-xs"
+
+              <span className="shrink-0 text-sm font-extrabold text-muted-foreground tabular-nums">
+                {filteredUsers.length} of{" "}
+                {userPagination?.total ?? activeUsers.length} people
+              </span>
+            </FilterToolbar>
+
+            <FilterChipsRow chips={userChips} onResetAll={resetUserFilters} />
+          </div>
+
+          <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    User
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Role
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Activity
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-sm font-extrabold">
+                    Status
+                  </TableHead>
+                  <TableHead className="h-12 px-4 text-right text-sm font-extrabold">
+                    Action
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredUsers.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={5}>
+                      <EmptyState
+                        icon={<Users aria-hidden="true" />}
+                        title="No matching people"
+                        description="Try another name, email, role, or account status."
+                      />
+                    </TableCell>
+                  </TableRow>
+                )}
+                {filteredUsers.map((u) => (
+                  <TableRow key={u.id}>
+                    <TableCell className="px-4 py-3.5">
+                      <p className="text-base font-extrabold text-foreground">
+                        {u.name || "Unnamed"}
+                      </p>
+                      <p className="text-sm font-semibold text-muted-foreground">
+                        {u.email}
+                        {u.phone ? ` · ${u.phone}` : ""}
+                      </p>
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5">
+                      {u.role === "SUPER_ADMIN" ? (
+                        <Badge
+                          variant="outline"
+                          className="rounded-sm border-primary/30 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text sm:text-sm"
+                        >
+                          Super admin
+                        </Badge>
+                      ) : (
+                        <Select
+                          disabled={busy || u.id === currentUserId}
+                          value={u.role}
+                          onValueChange={(val) => void updateUserRole(u.id, val)}
+                        >
+                          <SelectTrigger
+                            aria-label={`Role for ${u.name || u.email}`}
+                            className="h-10 w-40 rounded-md border-border bg-surface-elevated text-sm font-extrabold"
                           >
-                            {u.isActive ? "Active" : "Suspended"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-10 rounded-full px-4 text-sm"
-                            disabled={
-                              busy ||
-                              u.id === currentUserId ||
-                              u.role === "SUPER_ADMIN"
-                            }
-                            onClick={() => void toggleUserActive(u)}
-                          >
-                            {u.id === currentUserId
-                              ? "Your account"
-                              : u.isActive
-                                ? "Suspend"
-                                : "Activate"}
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-              <PaginationBar
-                pagination={userPagination}
-                onPageChange={setUserPage}
-                loading={loadingUsers}
-              />
-            </CardContent>
-          </Card>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {[
+                                "STUDENT",
+                                "TEACHER",
+                                "INSTRUCTOR",
+                                "MODERATOR",
+                                "ADMIN",
+                              ].map((role) => (
+                                <SelectItem key={role} value={role}>
+                                  {role}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5 text-sm font-bold text-muted-foreground tabular-nums sm:text-base">
+                      {u.contributorPoints} XP · {u.attemptCount} exams ·{" "}
+                      {u.streakDays}d streak
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5">
+                      <Badge
+                        variant={u.isActive ? "success" : "warning"}
+                        className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                      >
+                        {u.isActive ? "Active" : "Suspended"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5 text-right">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+                        disabled={
+                          busy ||
+                          u.id === currentUserId ||
+                          u.role === "SUPER_ADMIN"
+                        }
+                        onClick={() => void toggleUserActive(u)}
+                      >
+                        {u.id === currentUserId
+                          ? "Your account"
+                          : u.isActive
+                            ? "Suspend"
+                            : "Activate"}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <PaginationBar
+            pagination={userPagination}
+            onPageChange={setUserPage}
+            loading={loadingUsers}
+          />
         </TabsContent>
 
         {/* =================================================================== */}
         {/* TAB 7: STUDENT QUESTION REPORTS                                     */}
         {/* =================================================================== */}
-        <TabsContent value="REPORTS">
-          <Card>
-            <CardHeader>
-              <CardTitle>Student Reports</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <Field className="max-w-xs">
-                <FieldLabel htmlFor="admin-report-status">
-                  Report status
-                </FieldLabel>
-                <Select
-                  value={reportStatusFilter}
-                  onValueChange={setReportStatusFilter}
-                >
-                  <SelectTrigger id="admin-report-status" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {["ALL", "PENDING", "RESOLVED", "REJECTED"].map(
-                        (status) => (
-                          <SelectItem key={status} value={status}>
-                            {status === "ALL"
-                              ? "All reports"
-                              : status.toLowerCase()}
-                          </SelectItem>
-                        )
-                      )}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-              {filteredReports.length === 0 ? (
-                <EmptyState
-                  icon={<ClipboardCheck className="size-5" />}
-                  title={
-                    reports.length
-                      ? "No reports in this view"
-                      : "No reports yet"
-                  }
-                  description="Student feedback will appear here when someone flags a question."
+        <TabsContent value="REPORTS" className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
+            <FilterToolbar aria-label="Filter student reports">
+              <FilterSegmentGroup
+                value={reportStatusFilter}
+                onValueChange={setReportStatusFilter}
+                ariaLabel="Filter reports by status"
+                options={[
+                  { value: "ALL", label: "All", count: reports.length },
+                  {
+                    value: "PENDING",
+                    label: "Pending",
+                    count: pendingReports,
+                  },
+                  {
+                    value: "RESOLVED",
+                    label: "Resolved",
+                    count: reports.filter((r) => r.status === "RESOLVED")
+                      .length,
+                  },
+                  {
+                    value: "REJECTED",
+                    label: "Dismissed",
+                    count: reports.filter((r) => r.status === "REJECTED")
+                      .length,
+                  },
+                ]}
+              />
+
+              <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-lg xl:justify-end">
+                <FilterSearchInput
+                  value={reportSearch}
+                  onChange={setReportSearch}
+                  ariaLabel="Search reports"
+                  placeholder="Search reason, details, or question ID..."
                 />
-              ) : (
-                filteredReports.map((r) => (
-                  <div
-                    key={r.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/50 p-5"
-                  >
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex items-center gap-2">
-                        <Badge
-                          variant={
-                            r.status === "PENDING" ? "warning" : "secondary"
-                          }
-                          className="rounded-full text-xs"
-                        >
-                          {r.status}
-                        </Badge>
-                        <span className="text-base font-medium text-foreground">
-                          {r.reason}
-                        </span>
-                      </div>
-                      <p className="text-sm">{r.details}</p>
-                      <p className="text-sm text-muted-foreground">
-                        Question: {r.questionId} · By {r.reportedByName}
-                      </p>
+              </div>
+            </FilterToolbar>
+
+            <FilterChipsRow
+              chips={reportChips}
+              onResetAll={resetReportFilters}
+            />
+          </div>
+
+          {filteredReports.length === 0 ? (
+            <EmptyState
+              icon={<ClipboardCheck aria-hidden="true" />}
+              title={
+                reports.length ? "No reports in this view" : "No reports yet"
+              }
+              description="Student feedback will appear here when someone flags a question."
+            />
+          ) : (
+            <div className="divide-y divide-border/75 rounded-lg border border-border bg-surface-elevated shadow-2xs">
+              {filteredReports.map((r) => (
+                <article
+                  key={r.id}
+                  className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5"
+                >
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant={
+                          r.status === "PENDING"
+                            ? "warning"
+                            : r.status === "RESOLVED"
+                              ? "success"
+                              : "outline"
+                        }
+                        className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                      >
+                        {r.status === "REJECTED" ? "DISMISSED" : r.status}
+                      </Badge>
+                      <span className="font-display text-base font-extrabold text-foreground sm:text-lg">
+                        {r.reason}
+                      </span>
                     </div>
-                    {r.status === "PENDING" && (
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          className="rounded-full"
-                          disabled={busy}
-                          onClick={() => void resolveReport(r.id, "RESOLVED")}
-                        >
-                          <CheckCircle2 className="size-3.5" />
-                          Resolve
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="rounded-full"
-                          disabled={busy}
-                          onClick={() => void resolveReport(r.id, "REJECTED")}
-                        >
-                          Reject
-                        </Button>
-                      </div>
-                    )}
+                    <p className="text-sm font-semibold wrap-anywhere text-foreground sm:text-base">
+                      {r.details}
+                    </p>
+                    <p className="text-sm font-bold text-muted-foreground">
+                      Question: {r.questionId} · By {r.reportedByName}
+                    </p>
                   </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
+                  {r.status === "PENDING" && (
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button
+                        size="sm"
+                        className="h-10 rounded-md px-4 text-sm font-extrabold"
+                        disabled={busy}
+                        onClick={() => void resolveReport(r.id, "RESOLVED")}
+                      >
+                        <CheckCircle2
+                          data-icon="inline-start"
+                          aria-hidden="true"
+                        />
+                        Resolve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-10 rounded-md px-4 text-sm font-extrabold"
+                        disabled={busy}
+                        onClick={() => void resolveReport(r.id, "REJECTED")}
+                      >
+                        Dismiss
+                      </Button>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
         </TabsContent>
 
         {/* =================================================================== */}
         {/* TAB 8: SECURITY AUDIT TRAIL                                         */}
         {/* =================================================================== */}
-        <TabsContent value="AUDIT">
-          <Card>
-            <CardHeader className="gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <CardTitle>Security Audit Trail</CardTitle>
-                </div>
-                <div
-                  className="flex flex-wrap gap-2"
-                  role="group"
-                  aria-label="Filter audit severity"
-                >
-                  {(["ALL", "INFO", "WARN", "CRITICAL"] as const).map((sev) => (
-                    <Button
-                      key={sev}
-                      type="button"
-                      size="sm"
-                      variant={severityFilter === sev ? "default" : "secondary"}
-                      className="h-10 rounded-full px-4 text-sm"
-                      aria-pressed={severityFilter === sev}
-                      onClick={() => setSeverityFilter(sev)}
-                    >
-                      {sev}
-                    </Button>
-                  ))}
-                </div>
+        <TabsContent value="AUDIT" className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
+            <FilterToolbar aria-label="Filter security audit trail">
+              <div
+                className="inline-flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/50 p-1"
+                role="group"
+                aria-label="Filter audit severity"
+              >
+                {(["ALL", "INFO", "WARN", "CRITICAL"] as const).map((sev) => (
+                  <Button
+                    key={sev}
+                    type="button"
+                    size="sm"
+                    variant={severityFilter === sev ? "default" : "ghost"}
+                    className={cn(
+                      "h-9 rounded-md px-3.5 text-sm font-extrabold",
+                      severityFilter !== sev &&
+                        "text-muted-foreground hover:bg-surface-elevated hover:text-foreground"
+                    )}
+                    aria-pressed={severityFilter === sev}
+                    onClick={() => setSeverityFilter(sev)}
+                  >
+                    {sev}
+                  </Button>
+                ))}
               </div>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2.5">
-              {filteredAuditLogs.length === 0 && (
-                <EmptyState
-                  icon={<Shield className="size-5" />}
-                  title="No matching security events"
-                  description="Choose another severity to review recent platform activity."
+
+              <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-lg xl:justify-end">
+                <FilterSearchInput
+                  value={auditSearch}
+                  onChange={setAuditSearch}
+                  ariaLabel="Search audit logs"
+                  placeholder="Search action, actor email, or IP..."
                 />
-              )}
+              </div>
+            </FilterToolbar>
+
+            <FilterChipsRow chips={auditChips} onResetAll={resetAuditFilters} />
+          </div>
+
+          {filteredAuditLogs.length === 0 ? (
+            <EmptyState
+              icon={<Shield aria-hidden="true" />}
+              title="No matching security events"
+              description="Choose another severity or clear your search to review recent platform activity."
+            />
+          ) : (
+            <div className="divide-y divide-border/75 rounded-lg border border-border bg-surface-elevated shadow-2xs">
               {filteredAuditLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="flex flex-col justify-between gap-2 rounded-2xl border border-border/50 px-4 py-3 text-sm sm:flex-row sm:items-center"
+                  className="flex flex-col justify-between gap-2.5 px-4 py-3.5 text-sm sm:flex-row sm:items-center sm:px-5 sm:text-base"
                 >
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Badge
@@ -2342,26 +3921,32 @@ export function AdminStudioClient({
                           ? "destructive"
                           : log.severity === "WARN"
                             ? "warning"
-                            : "secondary"
+                            : "outline"
                       }
-                      className="rounded-full text-xs"
+                      className={cn(
+                        "rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm",
+                        log.severity === "INFO" &&
+                          "border-border bg-muted/50 text-foreground"
+                      )}
                     >
                       {log.severity}
                     </Badge>
-                    <span className="font-mono font-medium">{log.action}</span>
+                    <span className="font-mono text-sm font-extrabold text-foreground sm:text-base">
+                      {log.action}
+                    </span>
                     {log.actorEmail && (
-                      <span className="text-muted-foreground">
+                      <span className="text-sm font-semibold text-muted-foreground sm:text-base">
                         ({log.actorEmail})
                       </span>
                     )}
                   </div>
-                  <span className="text-sm text-muted-foreground tabular-nums">
+                  <span className="text-sm font-bold text-muted-foreground tabular-nums">
                     {log.ip} · {new Date(log.timestamp).toLocaleString()}
                   </span>
                 </div>
               ))}
-            </CardContent>
-          </Card>
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="BILLING">
@@ -2373,13 +3958,13 @@ export function AdminStudioClient({
 
       {/* 1. Category Create / Edit Dialog */}
       <Dialog open={catDialogOpen} onOpenChange={setCatDialogOpen}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-11/12 overflow-y-auto rounded-lg sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
               {editingCat ? "Edit Category" : "Create Category"}
             </DialogTitle>
           </DialogHeader>
-          <FieldGroup className="gap-5">
+          <FieldGroup className="gap-3.5">
             <Field>
               <FieldLabel htmlFor="cat-name">Category Name</FieldLabel>
               <Input
@@ -2390,7 +3975,7 @@ export function AdminStudioClient({
                 className={MODAL_INPUT_CLASS}
               />
             </Field>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="cat-code">Short Code</FieldLabel>
                 <Input
@@ -2416,11 +4001,15 @@ export function AdminStudioClient({
               <FieldLabel htmlFor="cat-brand-color">
                 Category Brand Color
               </FieldLabel>
-              <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-secondary/25 p-3.5">
+              <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/35 p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   {BRAND_COLOR_PRESETS.map((preset) => {
                     const selected =
                       normalizeHexColor(catBrandColor) === preset.hex
+                    const swatchTokens = buildBrandColorTokens(
+                      preset.hex,
+                      "light"
+                    )
                     return (
                       <button
                         key={preset.hex}
@@ -2429,15 +4018,18 @@ export function AdminStudioClient({
                         aria-label={`Select ${preset.name}`}
                         onClick={() => setCatBrandColor(preset.hex)}
                         className={cn(
-                          "flex size-7 items-center justify-center rounded-full border-2 transition-transform hover:scale-110",
+                          "flex size-7 items-center justify-center rounded-md border transition-[border-color,box-shadow] duration-150 ease-out hover:ring-2 hover:ring-ring/50",
                           selected
-                            ? "scale-110 border-foreground shadow-sm"
+                            ? "border-foreground ring-2 ring-foreground ring-offset-2 ring-offset-surface-elevated"
                             : "border-transparent"
                         )}
-                        style={{ backgroundColor: preset.hex }}
+                        style={{
+                          backgroundColor: preset.hex,
+                          color: swatchTokens.primaryForeground,
+                        }}
                       >
                         {selected && (
-                          <Check className="size-3.5 text-white drop-shadow-xs" />
+                          <Check className="size-3.5" aria-hidden="true" />
                         )}
                       </button>
                     )
@@ -2450,23 +4042,23 @@ export function AdminStudioClient({
                     aria-label="Pick custom brand color"
                     value={normalizeHexColor(catBrandColor)}
                     onChange={(e) => setCatBrandColor(e.target.value)}
-                    className="h-10 w-12 shrink-0 cursor-pointer rounded-xl border border-border bg-card p-1"
+                    className="h-11 w-12 shrink-0 cursor-pointer rounded-md border border-border bg-surface-elevated p-1"
                   />
                   <Input
                     id="cat-brand-color"
                     value={catBrandColor}
                     onChange={(e) => setCatBrandColor(e.target.value)}
-                    placeholder="#4736e6"
-                    className="h-10 rounded-xl font-mono text-sm"
+                    placeholder={DEFAULT_BRAND_COLOR}
+                    className="h-11 rounded-md font-mono text-sm font-semibold sm:text-base"
                   />
                 </div>
                 {(() => {
                   const preview = buildBrandColorTokens(catBrandColor, "light")
                   return (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-card px-3.5 py-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-elevated px-3 py-2">
                       <div className="flex items-center gap-2">
                         <span
-                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                          className="inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-xs font-extrabold"
                           style={{
                             backgroundColor: preview.accent,
                             color: preview.accentForeground,
@@ -2478,12 +4070,12 @@ export function AdminStudioClient({
                           />
                           {catName.trim() || "Category Preview"}
                         </span>
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-xs font-semibold text-muted-foreground">
                           Live theme preview
                         </span>
                       </div>
                       <span
-                        className="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-xs"
+                        className="inline-flex items-center rounded-md px-2.5 py-1 text-xs font-extrabold shadow-2xs"
                         style={{
                           backgroundColor: preview.primary,
                           color: preview.primaryForeground,
@@ -2498,10 +4090,18 @@ export function AdminStudioClient({
             </Field>
             <Field>
               <FieldLabel>Category Brand Icon</FieldLabel>
-              <div className="grid grid-cols-5 gap-2 rounded-2xl border border-border/70 bg-secondary/25 p-3">
+              <div className="grid grid-cols-5 gap-2 rounded-md border border-border bg-muted/35 p-2.5">
                 {CATEGORY_ICON_OPTIONS.map((opt) => {
                   const IconComp = opt.icon
                   const selected = normalizeBrandIcon(catBrandIcon) === opt.key
+                  const normalizedColor = normalizeHexColor(
+                    catBrandColor,
+                    DEFAULT_BRAND_COLOR
+                  )
+                  const selectedTokens = buildBrandColorTokens(
+                    normalizedColor,
+                    "light"
+                  )
                   return (
                     <button
                       key={opt.key}
@@ -2510,23 +4110,25 @@ export function AdminStudioClient({
                       aria-label={opt.label}
                       onClick={() => setCatBrandIcon(opt.key)}
                       className={cn(
-                        "flex h-10 items-center justify-center rounded-xl border transition-all",
+                        "flex h-9 items-center justify-center rounded-md border transition-[background-color,border-color,color] duration-150 ease-out",
                         selected
-                          ? "border-transparent text-white shadow-xs"
-                          : "border-border/60 bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                          ? "border-transparent shadow-2xs"
+                          : "border-border bg-surface-elevated text-muted-foreground hover:border-primary/40 hover:bg-muted/40 hover:text-foreground"
                       )}
                       style={
                         selected
                           ? {
-                              backgroundColor: normalizeHexColor(
-                                catBrandColor,
-                                DEFAULT_BRAND_COLOR
-                              ),
+                              backgroundColor: normalizedColor,
+                              color: selectedTokens.primaryForeground,
                             }
                           : undefined
                       }
                     >
-                      <IconComp className="size-4" strokeWidth={1.85} />
+                      <IconComp
+                        className="size-4"
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
                     </button>
                   )
                 })}
@@ -2547,12 +4149,14 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
+              size="sm"
               className={MODAL_BTN_CLASS}
               onClick={() => setCatDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              size="sm"
               className={MODAL_BTN_CLASS}
               disabled={busy || !catName.trim()}
               onClick={() => void saveCategory()}
@@ -2565,11 +4169,13 @@ export function AdminStudioClient({
 
       {/* 2. Create Subject Dialog */}
       <Dialog open={subjectDialogOpen} onOpenChange={setSubjectDialogOpen}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-11/12 overflow-y-auto rounded-lg sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Add New Subject</DialogTitle>
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+              Add New Subject
+            </DialogTitle>
           </DialogHeader>
-          <Field className="gap-2.5">
+          <Field className="gap-2">
             <FieldLabel htmlFor="sub-name">Subject Name</FieldLabel>
             <Input
               id="sub-name"
@@ -2582,12 +4188,14 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
+              size="sm"
               className={MODAL_BTN_CLASS}
               onClick={() => setSubjectDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              size="sm"
               className={MODAL_BTN_CLASS}
               disabled={busy || !subjectName.trim()}
               onClick={() => void createSubject()}
@@ -2600,11 +4208,13 @@ export function AdminStudioClient({
 
       {/* 3. Create Topic Dialog */}
       <Dialog open={topicDialogOpen} onOpenChange={setTopicDialogOpen}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-11/12 overflow-y-auto rounded-lg sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Add Topic / Chapter</DialogTitle>
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+              Add Topic / Chapter
+            </DialogTitle>
           </DialogHeader>
-          <FieldGroup className="gap-5">
+          <FieldGroup className="gap-3.5">
             <Field>
               <FieldLabel htmlFor="admin-control-0">Parent Subject</FieldLabel>
               <Select value={topicSubjectId} onValueChange={setTopicSubjectId}>
@@ -2649,12 +4259,14 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
+              size="sm"
               className={MODAL_BTN_CLASS}
               onClick={() => setTopicDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              size="sm"
               className={MODAL_BTN_CLASS}
               disabled={busy || !topicSubjectId || !topicName.trim()}
               onClick={() => void createTopic()}
@@ -2667,17 +4279,19 @@ export function AdminStudioClient({
 
       {/* 4. Create Question Dialog */}
       <Dialog open={questionDialogOpen} onOpenChange={setQuestionDialogOpen}>
-        <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-3xl">
+        <DialogContent className="flex max-h-11/12 flex-col overflow-hidden rounded-lg sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Author Reusable MCQ Question</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+              Author Reusable MCQ Question
+            </DialogTitle>
+            <DialogDescription className="text-sm font-semibold sm:text-base">
               Published questions are immediately reusable across Quick
               Practice, Question Bank sets, Live Exams, and Spaced Review.
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            <FieldGroup className="gap-5">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FieldGroup className="gap-3.5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="admin-control-1">
                     Topic / Chapter
@@ -2736,7 +4350,7 @@ export function AdminStudioClient({
                 />
               </Field>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="q-a">Option A</FieldLabel>
                   <Input
@@ -2775,7 +4389,7 @@ export function AdminStudioClient({
                 </Field>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="admin-control-3">
                     Correct Option
@@ -2828,7 +4442,7 @@ export function AdminStudioClient({
 
               <Label
                 htmlFor="q-publish-now"
-                className="flex cursor-pointer items-center gap-2.5 text-sm font-normal text-foreground"
+                className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-foreground"
               >
                 <Checkbox
                   id="q-publish-now"
@@ -2842,12 +4456,14 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
+              size="sm"
               className={MODAL_BTN_CLASS}
               onClick={() => setQuestionDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              size="sm"
               className={MODAL_BTN_CLASS}
               disabled={
                 busy ||
@@ -2866,11 +4482,13 @@ export function AdminStudioClient({
 
       {/* 5. Create Nested Question Bank Folder Dialog */}
       <Dialog open={folderDialogOpen} onOpenChange={setFolderDialogOpen}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-11/12 overflow-y-auto rounded-lg sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Create Question Bank Folder</DialogTitle>
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+              Create Question Bank Folder
+            </DialogTitle>
           </DialogHeader>
-          <FieldGroup className="gap-5">
+          <FieldGroup className="gap-3.5">
             <Field>
               <FieldLabel htmlFor="admin-control-4">Category</FieldLabel>
               <Select
@@ -2918,7 +4536,7 @@ export function AdminStudioClient({
                 </SelectContent>
               </Select>
             </Field>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Field className="sm:col-span-2">
                 <FieldLabel htmlFor="f-name">Folder Name</FieldLabel>
                 <Input
@@ -2954,12 +4572,14 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
+              size="sm"
               className={MODAL_BTN_CLASS}
               onClick={() => setFolderDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              size="sm"
               className={MODAL_BTN_CLASS}
               disabled={
                 busy ||
@@ -2977,12 +4597,14 @@ export function AdminStudioClient({
 
       {/* 6. Create Reusable Question Bank Test Set Dialog */}
       <Dialog open={paperDialogOpen} onOpenChange={setPaperDialogOpen}>
-        <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl">
+        <DialogContent className="flex max-h-11/12 flex-col overflow-hidden rounded-lg sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Create Reusable Practice Test Set</DialogTitle>
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+              Create Reusable Practice Test Set
+            </DialogTitle>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            <FieldGroup className="gap-5">
+            <FieldGroup className="gap-3.5">
               <Field>
                 <FieldLabel htmlFor="admin-control-6">Target Folder</FieldLabel>
                 <Select value={paperFolderId} onValueChange={setPaperFolderId}>
@@ -3014,7 +4636,7 @@ export function AdminStudioClient({
                   className={MODAL_INPUT_CLASS}
                 />
               </Field>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <Field>
                   <FieldLabel htmlFor="p-unit">Unit</FieldLabel>
                   <Input
@@ -3065,12 +4687,14 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
+              size="sm"
               className={MODAL_BTN_CLASS}
               onClick={() => setPaperDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              size="sm"
               className={MODAL_BTN_CLASS}
               disabled={busy || !paperFolderId || !paperTitle.trim()}
               onClick={() => void createQbPaper()}
@@ -3083,16 +4707,18 @@ export function AdminStudioClient({
 
       {/* 7. Create Live / Upcoming Exam Dialog */}
       <Dialog open={examDialogOpen} onOpenChange={setExamDialogOpen}>
-        <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl">
+        <DialogContent className="flex max-h-11/12 flex-col overflow-hidden rounded-lg sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Create Live or Scheduled Exam</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+              Create Live or Scheduled Exam
+            </DialogTitle>
+            <DialogDescription className="text-sm font-semibold sm:text-base">
               Leave Start Time empty to go live immediately, or pick a future
               time to publish under Upcoming Exams.
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            <FieldGroup className="gap-5">
+            <FieldGroup className="gap-3.5">
               <Field>
                 <FieldLabel htmlFor="ex-title">Exam Title</FieldLabel>
                 <Input
@@ -3103,7 +4729,7 @@ export function AdminStudioClient({
                   className={MODAL_INPUT_CLASS}
                 />
               </Field>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="admin-control-7">Category</FieldLabel>
                   <Select
@@ -3152,7 +4778,7 @@ export function AdminStudioClient({
                   </Select>
                 </Field>
               </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                 <Field className="sm:col-span-3">
                   <FieldLabel htmlFor="ex-dur">Duration (min)</FieldLabel>
                   <Input
@@ -3185,7 +4811,166 @@ export function AdminStudioClient({
                     className={MODAL_INPUT_CLASS}
                   />
                 </Field>
+                <Field className="sm:col-span-6">
+                  <FieldLabel htmlFor="ex-end">
+                    Close &amp; Publish Result Time (Anti-Leak)
+                  </FieldLabel>
+                  <Input
+                    id="ex-end"
+                    type="datetime-local"
+                    value={examEndsAt}
+                    onChange={(e) => setExamEndsAt(e.target.value)}
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
               </div>
+              {/* Study Material & Pre-Exam YouTube Video Lesson (Optional) */}
+              <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <BookOpen
+                      className="size-4 text-accent-text"
+                      aria-hidden="true"
+                    />
+                    <span className="text-sm font-extrabold text-foreground">
+                      Study Material &amp; Pre-Exam Video (Optional)
+                    </span>
+                  </div>
+                  {extractYouTubeVideoId(examYoutubeUrl) && (
+                    <Badge
+                      variant="success"
+                      className="rounded-sm text-xs font-extrabold"
+                    >
+                      Valid YouTube ID
+                    </Badge>
+                  )}
+                </div>
+
+                <Field>
+                  <FieldLabel htmlFor="ex-subject-pick">
+                    Link Study Material Subject (shows Study Material link on Exam card)
+                  </FieldLabel>
+                  <Select
+                    value={examSubjectId}
+                    onValueChange={setExamSubjectId}
+                  >
+                    <SelectTrigger
+                      id="ex-subject-pick"
+                      className={MODAL_SELECT_CLASS}
+                    >
+                      <SelectValue placeholder="No linked subject" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="NONE">No linked subject</SelectItem>
+                        {subjects.map((s) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="ex-yt-url">
+                      Paste YouTube URL or Video ID
+                    </FieldLabel>
+                    <Input
+                      id="ex-yt-url"
+                      value={examYoutubeUrl}
+                      onChange={(e) => setExamYoutubeUrl(e.target.value)}
+                      placeholder="https://www.youtube.com/watch?v=..."
+                      className={MODAL_INPUT_CLASS}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="ex-yt-pick">
+                      Or Pick Curriculum Lesson
+                    </FieldLabel>
+                    <Select
+                      value={examVideoLessonId}
+                      onValueChange={(v) => {
+                        setExamVideoLessonId(v)
+                        if (v !== "NONE") setExamYoutubeUrl("")
+                      }}
+                    >
+                      <SelectTrigger
+                        id="ex-yt-pick"
+                        className={MODAL_SELECT_CLASS}
+                      >
+                        <SelectValue placeholder="None" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="NONE">No existing video</SelectItem>
+                          {videos.map((v) => (
+                            <SelectItem key={v.id} value={v.id}>
+                              {v.title}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                </div>
+
+                {(examYoutubeUrl.trim() || examVideoLessonId !== "NONE") && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                    <Field className="sm:col-span-6">
+                      <FieldLabel htmlFor="ex-yt-title">
+                        Lesson Title (Optional)
+                      </FieldLabel>
+                      <Input
+                        id="ex-yt-title"
+                        value={examVideoTitle}
+                        onChange={(e) => setExamVideoTitle(e.target.value)}
+                        placeholder="Auto-fills from Exam Title if blank"
+                        className={MODAL_INPUT_CLASS}
+                      />
+                    </Field>
+                    <Field className="sm:col-span-3">
+                      <FieldLabel htmlFor="ex-yt-pct">
+                        Min Watch %
+                      </FieldLabel>
+                      <Select
+                        value={examMinWatchPct}
+                        onValueChange={setExamMinWatchPct}
+                      >
+                        <SelectTrigger
+                          id="ex-yt-pct"
+                          className={MODAL_SELECT_CLASS}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="50">50%</SelectItem>
+                            <SelectItem value="70">70%</SelectItem>
+                            <SelectItem value="80">80%</SelectItem>
+                            <SelectItem value="90">90%</SelectItem>
+                            <SelectItem value="100">100%</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <div className="flex items-end sm:col-span-3">
+                      <Label className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-elevated px-3 text-sm font-extrabold">
+                        <Checkbox
+                          checked={examRequireVideo}
+                          onCheckedChange={(checked) =>
+                            setExamRequireVideo(Boolean(checked))
+                          }
+                        />
+                        <span>Required Gate</span>
+                      </Label>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <QuestionPickerField
                 label="Questions"
                 questions={publishedQuestions}
@@ -3197,17 +4982,311 @@ export function AdminStudioClient({
           <DialogFooter>
             <Button
               variant="outline"
+              size="sm"
               className={MODAL_BTN_CLASS}
               onClick={() => setExamDialogOpen(false)}
             >
               Cancel
             </Button>
             <Button
+              size="sm"
               className={MODAL_BTN_CLASS}
               disabled={busy || !examTitle.trim() || !examCategoryId}
               onClick={() => void createLiveExam()}
             >
               Publish Exam
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 8. Configure Study Material & Pre-Exam YouTube Video for an Existing Exam */}
+      <Dialog
+        open={videoGateExam !== null}
+        onOpenChange={(open) => {
+          if (!open) setVideoGateExam(null)
+        }}
+      >
+        <DialogContent className="rounded-lg sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+              Exam Study Material &amp; Video
+            </DialogTitle>
+            <DialogDescription className="text-sm font-semibold sm:text-base">
+              {videoGateExam?.title} — Link a study material subject and/or
+              YouTube video class directly to this exam card.
+            </DialogDescription>
+          </DialogHeader>
+          <FieldGroup className="gap-3.5">
+            <Field>
+              <FieldLabel htmlFor="gate-subject-pick">
+                Study Material Subject (Optional)
+              </FieldLabel>
+              <Select value={gateSubjectId} onValueChange={setGateSubjectId}>
+                <SelectTrigger
+                  id="gate-subject-pick"
+                  className={MODAL_SELECT_CLASS}
+                >
+                  <SelectValue placeholder="Choose study material subject" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="NONE">No linked subject</SelectItem>
+                    {subjects.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="gate-yt-url">
+                YouTube Video URL or ID (Optional)
+              </FieldLabel>
+              <Input
+                id="gate-yt-url"
+                value={gateYoutubeUrl}
+                onChange={(e) => setGateYoutubeUrl(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=..."
+                className={MODAL_INPUT_CLASS}
+              />
+            </Field>
+            {extractYouTubeVideoId(gateYoutubeUrl) && (
+              <div className="flex items-center gap-3 rounded-md border border-border bg-muted/35 p-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={getYouTubeThumbnailUrl(
+                    extractYouTubeVideoId(gateYoutubeUrl)!,
+                    "mqdefault"
+                  )}
+                  alt="YouTube lesson thumbnail preview"
+                  className="h-14 w-24 shrink-0 rounded-sm border border-border object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <Badge
+                    variant="success"
+                    className="rounded-sm text-xs font-extrabold"
+                  >
+                    YouTube ID: {extractYouTubeVideoId(gateYoutubeUrl)}
+                  </Badge>
+                  <p className="mt-1 truncate text-xs font-bold text-muted-foreground">
+                    Ready to embed in the Pre-Exam Classroom
+                  </p>
+                </div>
+              </div>
+            )}
+            <Field>
+              <FieldLabel htmlFor="gate-yt-pick">
+                Or Pick Curriculum Video
+              </FieldLabel>
+              <Select
+                value={gateVideoLessonId}
+                onValueChange={(v) => {
+                  setGateVideoLessonId(v)
+                  const match = videos.find((item) => item.id === v)
+                  if (match) {
+                    setGateYoutubeUrl(getYouTubeWatchUrl(match.youtubeVideoId))
+                    setGateVideoTitle(match.title)
+                  }
+                }}
+              >
+                <SelectTrigger
+                  id="gate-yt-pick"
+                  className={MODAL_SELECT_CLASS}
+                >
+                  <SelectValue placeholder="Choose existing lesson" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="NONE">Custom YouTube URL</SelectItem>
+                    {videos.map((v) => (
+                      <SelectItem key={v.id} value={v.id}>
+                        {v.title}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="gate-yt-title">Lesson Title</FieldLabel>
+              <Input
+                id="gate-yt-title"
+                value={gateVideoTitle}
+                onChange={(e) => setGateVideoTitle(e.target.value)}
+                placeholder="e.g. অধ্যায় ১ — সম্পূর্ণ ব্যাখ্যা ও শর্টকাট"
+                className={MODAL_INPUT_CLASS}
+              />
+            </Field>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="gate-yt-pct">
+                  Minimum Watch Required
+                </FieldLabel>
+                <Select
+                  value={gateMinWatchPct}
+                  onValueChange={setGateMinWatchPct}
+                >
+                  <SelectTrigger
+                    id="gate-yt-pct"
+                    className={MODAL_SELECT_CLASS}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="50">50% watched</SelectItem>
+                      <SelectItem value="70">70% watched</SelectItem>
+                      <SelectItem value="80">80% watched (Default)</SelectItem>
+                      <SelectItem value="90">90% watched</SelectItem>
+                      <SelectItem value="100">100% watched</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <div className="flex items-end">
+                <Label className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-elevated px-3 text-sm font-extrabold">
+                  <Checkbox
+                    checked={gateRequireVideo}
+                    onCheckedChange={(checked) =>
+                      setGateRequireVideo(Boolean(checked))
+                    }
+                  />
+                  <Lock className="size-3.5 text-warning" aria-hidden="true" />
+                  <span>Lock MCQ until watched</span>
+                </Label>
+              </div>
+            </div>
+          </FieldGroup>
+          <DialogFooter className="gap-2 sm:justify-between">
+            {videoGateExam?.videoLesson ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                disabled={busy}
+                onClick={() => void saveExamVideoGate(true)}
+              >
+                Remove Video
+              </Button>
+            ) : (
+              <span />
+            )}
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                onClick={() => setVideoGateExam(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                disabled={busy}
+                onClick={() => void saveExamVideoGate(false)}
+              >
+                Save Study Material
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 9. Add YouTube Video Lesson to Curriculum */}
+      <Dialog open={videoDialogOpen} onOpenChange={setVideoDialogOpen}>
+        <DialogContent className="rounded-lg sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+              Add YouTube Video Lesson
+            </DialogTitle>
+            <DialogDescription className="text-sm font-semibold sm:text-base">
+              Link a YouTube class to a curriculum chapter so students can watch
+              it in Study Materials or before an MCQ exam.
+            </DialogDescription>
+          </DialogHeader>
+          <FieldGroup className="gap-3.5">
+            <Field>
+              <FieldLabel htmlFor="vid-yt-url">
+                YouTube URL or Video ID
+              </FieldLabel>
+              <Input
+                id="vid-yt-url"
+                value={videoYoutubeUrl}
+                onChange={(e) => setVideoYoutubeUrl(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=..."
+                className={MODAL_INPUT_CLASS}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="vid-title">Video Lesson Title</FieldLabel>
+              <Input
+                id="vid-title"
+                value={videoTitle}
+                onChange={(e) => setVideoTitle(e.target.value)}
+                placeholder="e.g. বাংলাদেশের সংবিধান — পূর্ণাঙ্গ মাস্টারক্লাস"
+                className={MODAL_INPUT_CLASS}
+              />
+            </Field>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field>
+                <FieldLabel htmlFor="vid-topic">Chapter / Topic</FieldLabel>
+                <Select value={videoTopicId} onValueChange={setVideoTopicId}>
+                  <SelectTrigger
+                    id="vid-topic"
+                    className={MODAL_SELECT_CLASS}
+                  >
+                    <SelectValue placeholder="Optional topic" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="NONE">General (No topic)</SelectItem>
+                      {topics.map((t) => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {t.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="vid-dur">Duration (Minutes)</FieldLabel>
+                <Input
+                  id="vid-dur"
+                  type="number"
+                  min={1}
+                  value={videoDurationMin}
+                  onChange={(e) => setVideoDurationMin(e.target.value)}
+                  className={MODAL_INPUT_CLASS}
+                />
+              </Field>
+            </div>
+          </FieldGroup>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className={MODAL_BTN_CLASS}
+              onClick={() => setVideoDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className={MODAL_BTN_CLASS}
+              disabled={busy || !videoYoutubeUrl.trim() || !videoTitle.trim()}
+              onClick={() => void createCurriculumVideo()}
+            >
+              Save Video Lesson
             </Button>
           </DialogFooter>
         </DialogContent>

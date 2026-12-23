@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import api from "@/lib/api"
 import type { SafeUser } from "@/types/auth"
 
@@ -17,6 +18,7 @@ interface AuthContextValue {
 const AuthContext = React.createContext<AuthContextValue | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient()
   const [user, setUserState] = React.useState<SafeUser | null>(null)
   const [status, setStatus] = React.useState<AuthStatus>("loading")
 
@@ -70,9 +72,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await api.post("/auth/logout")
     } finally {
+      queryClient.clear()
       setUser(null)
     }
-  }, [setUser])
+  }, [queryClient, setUser])
 
   const value = React.useMemo<AuthContextValue>(
     () => ({

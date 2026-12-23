@@ -13,9 +13,11 @@ async function handlePaymentWebhook(request: NextRequest) {
   }
 
   const signature = request.headers.get("x-vittimul-signature")
+  const timestamp = request.headers.get("x-vittimul-timestamp")
   const result = await planService.processPaymentWebhook({
     rawBody,
     signatureHeader: signature,
+    timestampHeader: timestamp,
     request,
   })
 

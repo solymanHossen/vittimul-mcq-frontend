@@ -177,7 +177,14 @@ export function buildBrandColorTokens(
   }
 }
 
-const MANAGED_CSS_VARS = [
+const CATEGORY_BADGE_CSS_VARS = [
+  "--category-badge-bg",
+  "--category-badge-fg",
+  "--category-badge-subtle",
+  "--category-badge-subtle-fg",
+] as const
+
+const LEGACY_GLOBAL_CSS_VARS = [
   "--primary",
   "--primary-foreground",
   "--accent",
@@ -189,34 +196,33 @@ const MANAGED_CSS_VARS = [
   "--sidebar-ring",
 ] as const
 
-export function applyBrandColorToDocument(
+/**
+ * Applies WCAG-safe scoped category badge tokens to `:root` without mutating
+ * global platform theme variables (`--primary`, `--accent`, `--ring`, `--sidebar-*`).
+ */
+export function applyCategoryBadgeTokensToDocument(
   hex: string | null,
   isDark: boolean
 ): void {
   if (typeof document === "undefined") return
   const root = document.documentElement
 
+  for (const key of LEGACY_GLOBAL_CSS_VARS) {
+    root.style.removeProperty(key)
+  }
+
   if (!hex) {
-    for (const key of MANAGED_CSS_VARS) {
+    for (const key of CATEGORY_BADGE_CSS_VARS) {
       root.style.removeProperty(key)
     }
     return
   }
 
   const tokens = buildBrandColorTokens(hex, isDark ? "dark" : "light")
-  root.style.setProperty("--primary", tokens.primary)
-  root.style.setProperty("--primary-foreground", tokens.primaryForeground)
-  root.style.setProperty("--accent", tokens.accent)
-  root.style.setProperty("--accent-foreground", tokens.accentForeground)
-  root.style.setProperty("--ring", tokens.ring)
-  root.style.setProperty("--sidebar-primary", tokens.sidebarPrimary)
-  root.style.setProperty(
-    "--sidebar-primary-foreground",
-    tokens.sidebarPrimaryForeground
-  )
-  root.style.setProperty(
-    "--sidebar-accent-foreground",
-    tokens.sidebarAccentForeground
-  )
-  root.style.setProperty("--sidebar-ring", tokens.sidebarRing)
+  root.style.setProperty("--category-badge-bg", tokens.primary)
+  root.style.setProperty("--category-badge-fg", tokens.primaryForeground)
+  root.style.setProperty("--category-badge-subtle", tokens.accent)
+  root.style.setProperty("--category-badge-subtle-fg", tokens.accentForeground)
 }
+
+export const applyBrandColorToDocument = applyCategoryBadgeTokensToDocument

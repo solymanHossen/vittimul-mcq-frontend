@@ -10,33 +10,47 @@ export const createCustomExamSchema = z.object({
   difficulty: z.number().int().min(1).max(5).optional(),
   title: z.string().trim().min(2).max(160).optional(),
   durationMin: z.number().int().min(2).max(180).optional(),
+  videoLessonId: z.string().regex(SAFE_ID).optional(),
+  requireVideoBeforeExam: z.boolean().optional(),
+  minVideoWatchPercent: z.number().int().min(0).max(100).optional(),
+})
+
+export const videoWatchProgressSchema = z.object({
+  watchedDeltaSec: z.number().min(0).max(60).default(0),
+  currentTimeSec: z.number().min(0).max(86400).default(0),
+  durationSec: z.number().min(0).max(86400).optional(),
+  ended: z.boolean().optional().default(false),
 })
 
 export const startAttemptSchema = z.object({
   challengeId: z.string().regex(SAFE_ID).optional().nullable(),
 })
 
-export const submitAttemptSchema = z.object({
-  status: z.enum(["SUBMITTED", "AUTO_SUBMITTED"]).default("SUBMITTED"),
-  tabSwitchCount: z.number().int().min(0).max(1000).default(0),
-  answers: z
-    .array(
-      z.object({
-        questionId: z.string().regex(SAFE_ID),
-        selectedOptionKey: z.enum(["A", "B", "C", "D"]).nullable(),
-        firstSelectedOptionKey: z.enum(["A", "B", "C", "D"]).nullable(),
-        eliminatedOptionKeys: z
-          .array(z.enum(["A", "B", "C", "D"]))
-          .max(4)
-          .default([]),
-        confidence: z.enum(["SURE", "GUESSED"]).default("SURE"),
-        timeSpentSec: z.number().int().min(0).max(30000).default(0),
-        changedCount: z.number().int().min(0).max(500).default(0),
-      })
-    )
-    .min(1)
-    .max(200),
-})
+export const submitAttemptSchema = z
+  .object({
+    status: z.enum(["SUBMITTED", "AUTO_SUBMITTED"]).default("SUBMITTED"),
+    tabSwitchCount: z.number().int().min(0).max(1000).default(0),
+    answers: z
+      .array(
+        z.object({
+          questionId: z.string().regex(SAFE_ID),
+          selectedOptionKey: z.enum(["A", "B", "C", "D"]).nullable(),
+          firstSelectedOptionKey: z.enum(["A", "B", "C", "D"]).nullable(),
+          eliminatedOptionKeys: z
+            .array(z.enum(["A", "B", "C", "D"]))
+            .max(4)
+            .default([]),
+          confidence: z.enum(["SURE", "GUESSED"]).default("SURE"),
+          timeSpentSec: z.number().int().min(0).max(30000).default(0),
+          changedCount: z.number().int().min(0).max(500).default(0),
+        })
+      )
+      .max(200),
+  })
+  .refine((v) => v.status === "AUTO_SUBMITTED" || v.answers.length >= 1, {
+    message: "At least one answer is required to submit.",
+    path: ["answers"],
+  })
 
 export const submitReviewSchema = z.object({
   questionId: z.string().regex(SAFE_ID),
@@ -170,5 +184,9 @@ export const createQuestionSchema = z
   })
   .refine((v) => v.options.filter((o) => o.isCorrect).length === 1, {
     message: "Exactly 1 option must be marked as correct",
+    path: ["options"],
+  })
+  .refine((v) => new Set(v.options.map((o) => o.optionKey)).size === 4, {
+    message: "Options must have distinct keys (A, B, C, D)",
     path: ["options"],
   })

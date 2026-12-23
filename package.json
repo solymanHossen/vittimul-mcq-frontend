@@ -6,10 +6,16 @@
   "license": "MIT",
   "type": "module",
   "private": true,
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=24 <25",
+    "pnpm": ">=10"
+  },
   "scripts": {
     "dev": "next dev -p 3006",
     "build": "next build",
-    "start": "NODE_OPTIONS='--max-old-space-size=640' UV_THREADPOOL_SIZE=2 next start -p 3006",
+    "build:hostinger": "next build --webpack && node scripts/prepare-standalone.mjs",
+    "start": "NODE_OPTIONS='--max-old-space-size=640' UV_THREADPOOL_SIZE=2 next start -p ${PORT:-3000}",
     "start:standalone": "NODE_OPTIONS='--max-old-space-size=640' UV_THREADPOOL_SIZE=2 node .next/standalone/server.js",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
@@ -46,7 +52,6 @@
     "debounce": "^4.0.0",
     "dotenv": "^18.0.10",
     "input-otp": "^1.5.0",
-    "isomorphic-dompurify": "^4.10.0",
     "jose": "^6.3.1",
     "lucide-react": "^1.89.0",
     "mariadb": "^3.5.5",
@@ -90,6 +95,14 @@
   },
   "overrides": {
     "effect": "^3.22.1"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/engines",
+      "esbuild",
+      "prisma",
+      "unrs-resolver"
+    ]
   },
   "allowScripts": {
     "@prisma/engines@7.10.1": true,

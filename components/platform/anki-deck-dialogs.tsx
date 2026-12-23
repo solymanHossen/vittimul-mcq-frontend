@@ -19,10 +19,13 @@ import {
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import type { Subject, Topic } from "@/types/domain"
 import type { StudyDeckCardItem, StudyDeckSummary } from "@/types/study-deck"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
-import { Label } from "@/components/ui/label"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   Dialog,
   DialogContent,
@@ -34,6 +37,7 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -131,13 +135,15 @@ export function DeckFormDialog({
     mutation.mutate()
   }
 
+  const nameInvalid = Boolean(error) && !name.trim()
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-3xl border-0 bg-card p-6 shadow-2xl sm:p-7">
+      <DialogContent className="max-w-md gap-3.5 rounded-lg border border-border bg-surface-elevated p-4 shadow-md sm:p-5">
         <DialogHeader className="gap-1">
-          <div className="mb-1 flex items-center gap-3">
+          <div className="flex items-center gap-3">
             <span
-              className="flex size-10 items-center justify-center rounded-2xl text-white shadow-xs"
+              className="flex size-10 shrink-0 items-center justify-center rounded-lg text-primary-foreground shadow-2xs"
               style={{
                 backgroundColor: normalizeHexColor(
                   accentColor,
@@ -147,139 +153,184 @@ export function DeckFormDialog({
             >
               <CategoryBrandIcon iconKey={iconKey} className="size-5" />
             </span>
-            <div>
-              <DialogTitle className="text-xl font-semibold tracking-tight">
+            <div className="min-w-0">
+              <DialogTitle className="font-display text-lg font-extrabold tracking-tight text-foreground">
                 {editingDeck ? "Edit Deck" : "Create Anki Deck"}
               </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
+              <DialogDescription className="text-xs font-medium text-muted-foreground">
                 Organize flashcards by subject, chapter, or exam goal.
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 pt-2">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="deck-name">Deck Name</Label>
-            <Input
-              id="deck-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. BCS English Grammar"
-              maxLength={120}
-              className="h-11 rounded-2xl border-0 bg-secondary/65 px-4"
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="deck-desc">Short Note (optional)</Label>
-            <Input
-              id="deck-desc"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Rules, tricky exceptions, past questions"
-              maxLength={300}
-              className="h-11 rounded-2xl border-0 bg-secondary/65 px-4"
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="deck-category">Exam Category</Label>
-            <Select value={categoryId} onValueChange={setCategoryId}>
-              <SelectTrigger
-                id="deck-category"
-                className="h-11 rounded-2xl border-0 bg-secondary/65 px-4"
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+          <FieldGroup className="gap-3">
+            <Field data-invalid={nameInvalid ? true : undefined}>
+              <FieldLabel
+                htmlFor="deck-name"
+                className="text-xs font-extrabold text-foreground"
               >
-                <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
-              <SelectContent className="rounded-2xl border-0 shadow-xl">
-                <SelectItem value="NONE">General / All Categories</SelectItem>
-                {categories.map((cat) => (
-                  <SelectItem key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+                Deck Name
+              </FieldLabel>
+              <Input
+                id="deck-name"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value)
+                  if (error) setError("")
+                }}
+                aria-invalid={nameInvalid ? true : undefined}
+                placeholder="e.g. BCS English Grammar"
+                maxLength={120}
+                className="h-9 rounded-md"
+              />
+            </Field>
 
-          <div className="flex flex-col gap-2">
-            <Label>Color</Label>
-            <div className="flex flex-wrap gap-2">
-              {BRAND_COLOR_PRESETS.slice(0, 8).map((preset) => {
-                const selected =
-                  normalizeHexColor(accentColor, DEFAULT_BRAND_COLOR) ===
-                  preset.hex.toLowerCase()
-                return (
-                  <button
-                    key={preset.hex}
-                    type="button"
-                    aria-label={preset.name}
-                    onClick={() => setAccentColor(preset.hex)}
-                    className={cn(
-                      "flex size-8 cursor-pointer items-center justify-center rounded-full text-white transition-transform hover:scale-110",
-                      selected && "ring-2 ring-foreground/40 ring-offset-2"
-                    )}
-                    style={{ backgroundColor: preset.hex }}
-                  >
-                    {selected && <Check className="size-3.5" strokeWidth={2.8} />}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+            <Field>
+              <FieldLabel
+                htmlFor="deck-desc"
+                className="text-xs font-extrabold text-foreground"
+              >
+                Short Note (optional)
+              </FieldLabel>
+              <Input
+                id="deck-desc"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Rules, tricky exceptions, past questions"
+                maxLength={300}
+                className="h-9 rounded-md"
+              />
+            </Field>
 
-          <div className="flex flex-col gap-2">
-            <Label>Icon</Label>
-            <div className="flex flex-wrap gap-1.5">
-              {CATEGORY_ICON_OPTIONS.slice(0, 10).map((opt) => {
-                const selected = iconKey === opt.key
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    aria-label={opt.label}
-                    onClick={() => setIconKey(opt.key)}
-                    className={cn(
-                      "flex size-9 cursor-pointer items-center justify-center rounded-xl transition-colors",
-                      selected
-                        ? "bg-primary text-primary-foreground shadow-xs"
-                        : "bg-secondary/65 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                    )}
-                  >
-                    <CategoryBrandIcon iconKey={opt.key} className="size-4" />
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+            <Field>
+              <FieldLabel
+                htmlFor="deck-category"
+                className="text-xs font-extrabold text-foreground"
+              >
+                Exam Category
+              </FieldLabel>
+              <Select value={categoryId} onValueChange={setCategoryId}>
+                <SelectTrigger
+                  id="deck-category"
+                  className="h-9 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-semibold"
+                >
+                  <SelectValue placeholder="All Categories" />
+                </SelectTrigger>
+                <SelectContent className="rounded-lg border border-border bg-popover shadow-md">
+                  <SelectGroup>
+                    <SelectItem value="NONE">
+                      General / All Categories
+                    </SelectItem>
+                    {categories.map((cat) => (
+                      <SelectItem key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field>
+              <FieldLabel className="text-xs font-extrabold text-foreground">
+                Color
+              </FieldLabel>
+              <div className="flex flex-wrap gap-2">
+                {BRAND_COLOR_PRESETS.slice(0, 8).map((preset) => {
+                  const selected =
+                    normalizeHexColor(accentColor, DEFAULT_BRAND_COLOR) ===
+                    preset.hex.toLowerCase()
+                  return (
+                    <button
+                      key={preset.hex}
+                      type="button"
+                      aria-label={preset.name}
+                      aria-pressed={selected}
+                      onClick={() => setAccentColor(preset.hex)}
+                      className={cn(
+                        "flex size-8 cursor-pointer items-center justify-center rounded-md text-primary-foreground transition-[border-color,box-shadow] duration-150 ease-out hover:ring-2 hover:ring-ring/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                        selected &&
+                          "ring-2 ring-foreground ring-offset-2 ring-offset-surface-elevated"
+                      )}
+                      style={{ backgroundColor: preset.hex }}
+                    >
+                      {selected && (
+                        <Check
+                          className="size-3.5"
+                          strokeWidth={2.8}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            </Field>
+
+            <Field>
+              <FieldLabel className="text-xs font-extrabold text-foreground">
+                Icon
+              </FieldLabel>
+              <div className="flex flex-wrap gap-1.5">
+                {CATEGORY_ICON_OPTIONS.slice(0, 10).map((opt) => {
+                  const selected = iconKey === opt.key
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      aria-label={opt.label}
+                      aria-pressed={selected}
+                      onClick={() => setIconKey(opt.key)}
+                      className={cn(
+                        "flex size-8 cursor-pointer items-center justify-center rounded-md border transition-[background-color,border-color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                        selected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-muted/40 text-muted-foreground hover:border-primary/40 hover:bg-muted/70 hover:text-foreground"
+                      )}
+                    >
+                      <CategoryBrandIcon
+                        iconKey={opt.key}
+                        className="size-4"
+                      />
+                    </button>
+                  )
+                })}
+              </div>
+            </Field>
+          </FieldGroup>
 
           {error && (
-            <p className="rounded-xl bg-destructive-subtle px-3.5 py-2 text-xs font-medium text-destructive">
-              {error}
-            </p>
+            <Alert variant="destructive" className="px-3 py-2">
+              <AlertDescription className="text-xs font-semibold">
+                {error}
+              </AlertDescription>
+            </Alert>
           )}
 
-          <DialogFooter className="flex-col gap-2 pt-2 sm:flex-col">
+          <DialogFooter className="pt-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onOpenChange(false)}
+              className="h-9 rounded-md font-bold"
+            >
+              Cancel
+            </Button>
             <Button
               type="submit"
-              size="lg"
+              size="sm"
               disabled={mutation.isPending}
-              className="h-11 w-full rounded-full"
+              className="h-9 rounded-md font-extrabold"
             >
+              {mutation.isPending && <Spinner data-icon="inline-start" />}
               {mutation.isPending
                 ? "Saving..."
                 : editingDeck
                   ? "Save Changes"
                   : "Create Deck"}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => onOpenChange(false)}
-              className="h-10 w-full rounded-full text-muted-foreground"
-            >
-              Cancel
             </Button>
           </DialogFooter>
         </form>
@@ -335,7 +386,9 @@ export function ManualCardDialog({
       return "created" as const
     },
     onSuccess: (status) => {
-      void queryClient.invalidateQueries({ queryKey: ["decks", "detail", deckId] })
+      void queryClient.invalidateQueries({
+        queryKey: ["decks", "detail", deckId],
+      })
       void queryClient.invalidateQueries({ queryKey: ["decks", "list"] })
       toast.success(status === "updated" ? "Card updated" : "Flashcard added")
       setFront("")
@@ -361,88 +414,120 @@ export function ManualCardDialog({
     mutation.mutate()
   }
 
+  const frontInvalid = Boolean(error) && !front.trim()
+  const backInvalid = Boolean(error) && !back.trim()
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg rounded-3xl border-0 bg-card p-6 shadow-2xl sm:p-7">
+      <DialogContent className="max-w-lg gap-3.5 rounded-lg border border-border bg-surface-elevated p-4 shadow-md sm:p-5">
         <DialogHeader className="gap-1">
-          <div className="mb-1 flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/12 text-primary">
-              <Plus className="size-5" />
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text">
+              <Plus className="size-5" aria-hidden="true" />
             </span>
-            <div>
-              <DialogTitle className="text-xl font-semibold tracking-tight">
+            <div className="min-w-0">
+              <DialogTitle className="font-display text-lg font-extrabold tracking-tight text-foreground">
                 {editingCard ? "Edit Flashcard" : "Add Flashcard"}
               </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                Write your own question & answer for active recall.
+              <DialogDescription className="text-xs font-medium text-muted-foreground">
+                Write your own question &amp; answer for active recall.
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 pt-2">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="card-front">Front (Question / Prompt)</Label>
-            <Textarea
-              id="card-front"
-              rows={3}
-              value={front}
-              onChange={(e) => setFront(e.target.value)}
-              placeholder="e.g. বাংলাদেশের সংবিধানের ৭ নং অনুচ্ছেদ কী নিয়ে?"
-              className="study-copy resize-none rounded-2xl border-0 bg-secondary/65 p-3.5 text-[15px]"
-            />
-          </div>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+          <FieldGroup className="gap-3">
+            <Field data-invalid={frontInvalid ? true : undefined}>
+              <FieldLabel
+                htmlFor="card-front"
+                className="text-xs font-extrabold text-foreground"
+              >
+                Front (Question / Prompt)
+              </FieldLabel>
+              <Textarea
+                id="card-front"
+                rows={3}
+                value={front}
+                onChange={(e) => {
+                  setFront(e.target.value)
+                  if (error) setError("")
+                }}
+                aria-invalid={frontInvalid ? true : undefined}
+                placeholder="e.g. বাংলাদেশের সংবিধানের ৭ নং অনুচ্ছেদ কী নিয়ে?"
+                className="min-h-20 resize-none rounded-md text-sm leading-relaxed wrap-anywhere text-pretty"
+              />
+            </Field>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="card-back">Back (Answer)</Label>
-            <Textarea
-              id="card-back"
-              rows={3}
-              value={back}
-              onChange={(e) => setBack(e.target.value)}
-              placeholder="e.g. সংবিধানের প্রাধান্য (Supremacy of the Constitution)"
-              className="study-copy resize-none rounded-2xl border-0 bg-secondary/65 p-3.5 text-[15px]"
-            />
-          </div>
+            <Field data-invalid={backInvalid ? true : undefined}>
+              <FieldLabel
+                htmlFor="card-back"
+                className="text-xs font-extrabold text-foreground"
+              >
+                Back (Answer)
+              </FieldLabel>
+              <Textarea
+                id="card-back"
+                rows={3}
+                value={back}
+                onChange={(e) => {
+                  setBack(e.target.value)
+                  if (error) setError("")
+                }}
+                aria-invalid={backInvalid ? true : undefined}
+                placeholder="e.g. সংবিধানের প্রাধান্য (Supremacy of the Constitution)"
+                className="min-h-20 resize-none rounded-md text-sm leading-relaxed wrap-anywhere text-pretty"
+              />
+            </Field>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="card-note">Explanation / Memory Tip (optional)</Label>
-            <Textarea
-              id="card-note"
-              rows={2}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Short mnemonic or extra note..."
-              className="study-copy resize-none rounded-2xl border-0 bg-secondary/65 p-3.5 text-sm"
-            />
-          </div>
+            <Field>
+              <FieldLabel
+                htmlFor="card-note"
+                className="text-xs font-extrabold text-foreground"
+              >
+                Explanation / Memory Tip (optional)
+              </FieldLabel>
+              <Textarea
+                id="card-note"
+                rows={2}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Short mnemonic or extra note..."
+                className="min-h-16 resize-none rounded-md text-sm leading-relaxed wrap-anywhere text-pretty"
+              />
+            </Field>
+          </FieldGroup>
 
           {error && (
-            <p className="rounded-xl bg-destructive-subtle px-3.5 py-2 text-xs font-medium text-destructive">
-              {error}
-            </p>
+            <Alert variant="destructive" className="px-3 py-2">
+              <AlertDescription className="text-xs font-semibold">
+                {error}
+              </AlertDescription>
+            </Alert>
           )}
 
-          <DialogFooter className="flex-col gap-2 pt-1 sm:flex-col">
+          <DialogFooter className="pt-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onOpenChange(false)}
+              className="h-9 rounded-md font-bold"
+            >
+              {editingCard ? "Cancel" : "Done"}
+            </Button>
             <Button
               type="submit"
-              size="lg"
+              size="sm"
               disabled={mutation.isPending}
-              className="h-11 w-full rounded-full"
+              className="h-9 rounded-md font-extrabold"
             >
+              {mutation.isPending && <Spinner data-icon="inline-start" />}
               {mutation.isPending
                 ? "Saving..."
                 : editingCard
                   ? "Save Card"
                   : "Add Card"}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => onOpenChange(false)}
-              className="h-10 w-full rounded-full text-muted-foreground"
-            >
-              {editingCard ? "Cancel" : "Done"}
             </Button>
           </DialogFooter>
         </form>
@@ -477,7 +562,7 @@ export function ImportQuestionsDialog({
   const [sourceFilter, setSourceFilter] = useState<
     "ALL" | "MISTAKES" | "FAVORITES"
   >("ALL")
-  const [limit, setLimit] = useState<number>(20)
+  const [limit, setLimit] = useState<number>(25)
 
   const curriculumQuery = useQuery({
     queryKey: queryKeys.curriculum.list({}),
@@ -531,147 +616,196 @@ export function ImportQuestionsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-3xl border-0 bg-card p-6 shadow-2xl sm:p-7">
+      <DialogContent className="max-w-md gap-3.5 rounded-lg border border-border bg-surface-elevated p-4 shadow-md sm:p-5">
         <DialogHeader className="gap-1">
-          <div className="mb-1 flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-              <Download className="size-4.5" />
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <Download className="size-4.5" aria-hidden="true" />
             </span>
-            <div>
-              <DialogTitle className="text-xl font-semibold tracking-tight">
+            <div className="min-w-0">
+              <DialogTitle className="font-display text-lg font-extrabold tracking-tight text-foreground">
                 Import Questions
               </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
+              <DialogDescription className="text-xs font-medium text-muted-foreground">
                 Pull MCQs from any category, subject, chapter, or favorites.
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4 pt-2">
-          <div className="flex flex-col gap-1.5">
-            <Label>Category</Label>
-            <Select value={categoryId} onValueChange={setCategoryId}>
-              <SelectTrigger className="h-11 rounded-2xl border-0 bg-secondary/65 px-4">
-                <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
-              <SelectContent className="rounded-2xl border-0 shadow-xl">
-                <SelectItem value="ALL">All Categories</SelectItem>
-                {categories.map((c) => (
-                  <SelectItem key={c.id} value={c.code}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label>Subject</Label>
-            <Select
-              value={subjectId}
-              onValueChange={(v) => {
-                setSubjectId(v)
-                setTopicId("ALL")
-              }}
-            >
-              <SelectTrigger className="h-11 rounded-2xl border-0 bg-secondary/65 px-4">
-                <SelectValue placeholder="All Subjects" />
-              </SelectTrigger>
-              <SelectContent className="rounded-2xl border-0 shadow-xl">
-                <SelectItem value="ALL">All Subjects</SelectItem>
-                {subjects.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label>Chapter / Topic</Label>
-            <Select value={topicId} onValueChange={setTopicId}>
-              <SelectTrigger className="h-11 rounded-2xl border-0 bg-secondary/65 px-4">
-                <SelectValue placeholder="All Chapters" />
-              </SelectTrigger>
-              <SelectContent className="rounded-2xl border-0 shadow-xl">
-                <SelectItem value="ALL">All Chapters</SelectItem>
-                {filteredTopics.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label>Source</Label>
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  { value: "ALL", label: "All MCQs" },
-                  { value: "MISTAKES", label: "Mistakes" },
-                  { value: "FAVORITES", label: "Favorites" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setSourceFilter(opt.value)}
-                  className={cn(
-                    "h-10 cursor-pointer rounded-full text-xs font-semibold transition-colors",
-                    sourceFilter === opt.value
-                      ? "bg-primary text-primary-foreground shadow-xs"
-                      : "bg-secondary/65 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  )}
+        <div className="flex flex-col gap-3.5">
+          <FieldGroup className="gap-3">
+            <Field>
+              <FieldLabel
+                htmlFor="import-category"
+                className="text-xs font-extrabold text-foreground"
+              >
+                Category
+              </FieldLabel>
+              <Select value={categoryId} onValueChange={setCategoryId}>
+                <SelectTrigger
+                  id="import-category"
+                  className="h-9 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-semibold"
                 >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
+                  <SelectValue placeholder="All Categories" />
+                </SelectTrigger>
+                <SelectContent className="rounded-lg border border-border bg-popover shadow-md">
+                  <SelectGroup>
+                    <SelectItem value="ALL">All Categories</SelectItem>
+                    {categories.map((c) => (
+                      <SelectItem key={c.id} value={c.code}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
 
-          <div className="flex flex-col gap-1.5">
-            <Label>Max Questions</Label>
-            <div className="grid grid-cols-4 gap-2">
-              {IMPORT_COUNTS.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setLimit(n)}
-                  className={cn(
-                    "h-10 cursor-pointer rounded-full text-sm font-semibold tabular-nums transition-colors",
-                    limit === n
-                      ? "bg-primary text-primary-foreground shadow-xs"
-                      : "bg-secondary/65 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  )}
+            <Field>
+              <FieldLabel
+                htmlFor="import-subject"
+                className="text-xs font-extrabold text-foreground"
+              >
+                Subject
+              </FieldLabel>
+              <Select
+                value={subjectId}
+                onValueChange={(v) => {
+                  setSubjectId(v)
+                  setTopicId("ALL")
+                }}
+              >
+                <SelectTrigger
+                  id="import-subject"
+                  className="h-9 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-semibold"
                 >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
+                  <SelectValue placeholder="All Subjects" />
+                </SelectTrigger>
+                <SelectContent className="rounded-lg border border-border bg-popover shadow-md">
+                  <SelectGroup>
+                    <SelectItem value="ALL">All Subjects</SelectItem>
+                    {subjects.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
 
-          <DialogFooter className="flex-col gap-2 pt-2 sm:flex-col">
+            <Field>
+              <FieldLabel
+                htmlFor="import-topic"
+                className="text-xs font-extrabold text-foreground"
+              >
+                Chapter / Topic
+              </FieldLabel>
+              <Select value={topicId} onValueChange={setTopicId}>
+                <SelectTrigger
+                  id="import-topic"
+                  className="h-9 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-semibold"
+                >
+                  <SelectValue placeholder="All Chapters" />
+                </SelectTrigger>
+                <SelectContent className="rounded-lg border border-border bg-popover shadow-md">
+                  <SelectGroup>
+                    <SelectItem value="ALL">All Chapters</SelectItem>
+                    {filteredTopics.map((t) => (
+                      <SelectItem key={t.id} value={t.id}>
+                        {t.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+
+            <Field>
+              <FieldLabel className="text-xs font-extrabold text-foreground">
+                Source
+              </FieldLabel>
+              <ToggleGroup
+                type="single"
+                value={sourceFilter}
+                onValueChange={(v) => {
+                  if (v) setSourceFilter(v as "ALL" | "MISTAKES" | "FAVORITES")
+                }}
+                aria-label="Question source"
+                className="grid w-full grid-cols-3 gap-1.5 rounded-md border border-border bg-muted/40 p-1"
+              >
+                {(
+                  [
+                    { value: "ALL", label: "All MCQs" },
+                    { value: "MISTAKES", label: "Mistakes" },
+                    { value: "FAVORITES", label: "Favorites" },
+                  ] as const
+                ).map((opt) => (
+                  <ToggleGroupItem
+                    key={opt.value}
+                    value={opt.value}
+                    size="sm"
+                    className="h-8 rounded-sm px-2 text-xs font-bold text-muted-foreground hover:text-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                  >
+                    {opt.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </Field>
+
+            <Field>
+              <FieldLabel className="text-xs font-extrabold text-foreground">
+                Max Questions
+              </FieldLabel>
+              <ToggleGroup
+                type="single"
+                value={String(limit)}
+                onValueChange={(v) => {
+                  if (v) setLimit(Number(v))
+                }}
+                aria-label="Max questions to import"
+                className="grid w-full grid-cols-4 gap-1.5 rounded-md border border-border bg-muted/40 p-1"
+              >
+                {IMPORT_COUNTS.map((n) => (
+                  <ToggleGroupItem
+                    key={n}
+                    value={String(n)}
+                    size="sm"
+                    className="h-8 rounded-sm px-2 text-xs font-extrabold text-muted-foreground tabular-nums hover:text-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                  >
+                    {n}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </Field>
+          </FieldGroup>
+
+          <DialogFooter className="pt-3">
             <Button
               type="button"
-              size="lg"
-              disabled={importMutation.isPending}
-              onClick={() => importMutation.mutate()}
-              className="h-11 w-full rounded-full"
+              variant="outline"
+              size="sm"
+              onClick={() => onOpenChange(false)}
+              className="h-9 rounded-md font-bold"
             >
-              <Layers className="size-4" aria-hidden="true" />
-              {importMutation.isPending ? "Importing..." : `Import up to ${limit}`}
+              Cancel
             </Button>
             <Button
               type="button"
-              variant="ghost"
-              onClick={() => onOpenChange(false)}
-              className="h-10 w-full rounded-full text-muted-foreground"
+              size="sm"
+              disabled={importMutation.isPending}
+              onClick={() => importMutation.mutate()}
+              className="h-9 rounded-md font-extrabold"
             >
-              Cancel
+              {importMutation.isPending ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <Layers data-icon="inline-start" aria-hidden="true" />
+              )}
+              {importMutation.isPending
+                ? "Importing..."
+                : `Import up to ${limit}`}
             </Button>
           </DialogFooter>
         </div>

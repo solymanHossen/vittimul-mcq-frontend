@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server"
 import { updateProfileSchema } from "@/lib/validators"
+import { isSyntheticMobileEmail } from "@/lib/phone"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { db, toSafeUser } from "@/lib/server/db"
 import { recordAuditEvent } from "@/lib/server/audit"
@@ -40,10 +41,52 @@ async function handlePatchMe(request: NextRequest) {
     return body.response
   }
 
-  const updated = await db.users.update(auth.user.id, {
-    name: body.data.name,
-  })
+  const patch: Parameters<typeof db.users.update>[1] = {}
+  const updatedFields: string[] = []
 
+  if (body.data.name !== undefined) {
+    patch.name = body.data.name
+    patch.onboardingCompleted = true
+    patch.profileCompletedAt = new Date().toISOString()
+    updatedFields.push("name")
+  }
+
+  if (body.data.targetTrack !== undefined) {
+    patch.targetTrack = body.data.targetTrack
+    updatedFields.push("targetTrack")
+  }
+
+  if (body.data.categoryId !== undefined) {
+    patch.categoryId = body.data.categoryId
+    updatedFields.push("categoryId")
+  }
+
+  if (body.data.email !== undefined && body.data.email !== auth.user.email) {
+    if (!isSyntheticMobileEmail(auth.user.email)) {
+      return apiError(
+        "Primary email address cannot be changed directly here.",
+        400,
+        "EMAIL_CHANGE_NOT_ALLOWED"
+      )
+    }
+    const existing = await db.users.findByEmail(body.data.email)
+    if (existing && existing.id !== auth.user.id) {
+      return apiError(
+        "This email address is already registered to another account.",
+        409,
+        "EMAIL_ALREADY_EXISTS"
+      )
+    }
+    patch.email = body.data.email
+    patch.emailVerified = false
+    updatedFields.push("email")
+  }
+
+  if (updatedFields.length === 0) {
+    return apiError("No profile changes provided.", 400, "NO_CHANGES")
+  }
+
+  const updated = await db.users.update(auth.user.id, patch)
   if (!updated) {
     return apiError("User not found.", 404, "USER_NOT_FOUND")
   }
@@ -54,7 +97,7 @@ async function handlePatchMe(request: NextRequest) {
     severity: "INFO",
     actorUserId: updated.id,
     actorEmail: updated.email,
-    metadata: { fields: ["name"] },
+    metadata: { fields: updatedFields },
   })
 
   return apiSuccess(

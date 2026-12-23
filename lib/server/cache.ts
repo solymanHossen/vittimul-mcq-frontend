@@ -129,9 +129,23 @@ export async function invalidateCacheByPrefix(prefix: string): Promise<void> {
   const redis = getRedisClient()
   if (redis) {
     try {
-      const keys = await redis.keys(`${fullPrefix}*`)
-      if (keys.length > 0) {
-        await redis.del(...keys)
+      let cursor = "0"
+      let iterations = 0
+      const keysToDelete: string[] = []
+      do {
+        const [nextCursor, batch] = await redis.scan(cursor, {
+          match: `${fullPrefix}*`,
+          count: 100,
+        })
+        if (Array.isArray(batch) && batch.length > 0) {
+          keysToDelete.push(...batch)
+        }
+        cursor = String(nextCursor)
+        iterations += 1
+      } while (cursor !== "0" && iterations < 20 && keysToDelete.length < 1000)
+
+      if (keysToDelete.length > 0) {
+        await redis.del(...keysToDelete)
       }
     } catch {
       // Non-fatal cache invalidation error

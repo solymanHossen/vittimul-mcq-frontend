@@ -26,16 +26,22 @@ const nextConfig = {
   // Cap Next.js in-memory cache to 16 MB for 2 GB RAM shared hosting safety (default is 50 MB)
   cacheMaxMemorySize: 16 * 1024 * 1024,
   reactCompiler: true,
-  cacheComponents: true,
-  partialPrefetching: true,
   images: {
     unoptimized: true,
   },
-  // Strip unused native image binaries & dev/test files from standalone deploy bundle (saves ~20 MB disk)
+  // Strip unused native binaries, jsdom/dompurify bloat, and dev/test files from standalone deploy bundle
   outputFileTracingExcludes: {
     "*": [
       "node_modules/sharp/**/*",
       "node_modules/@img/**/*",
+      "node_modules/.pnpm/sharp@*/**/*",
+      "node_modules/.pnpm/@img+*/**/*",
+      "node_modules/isomorphic-dompurify/**/*",
+      "node_modules/jsdom/**/*",
+      "node_modules/cssstyle/**/*",
+      "node_modules/parse5/**/*",
+      "node_modules/html-encoding-sniffer/**/*",
+      "node_modules/ws/**/*",
       "tests/**/*",
       "docs/**/*",
       "prisma/seed*.ts",

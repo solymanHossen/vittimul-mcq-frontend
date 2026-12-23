@@ -2,9 +2,13 @@ import type { NextRequest } from "next/server"
 import { loginSchema } from "@/lib/validators"
 import { db, toSafeUser } from "@/lib/server/db"
 import { DUMMY_PASSWORD_HASH, verifyPassword } from "@/lib/server/crypto"
-import { issueTokenPair } from "@/lib/server/auth-service"
+import { detectClientType, issueTokenPair } from "@/lib/server/auth-service"
 import { setAuthCookies } from "@/lib/server/cookies"
-import { checkRateLimit, getClientIp, rateLimitHeaders } from "@/lib/server/rate-limit"
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitHeaders,
+} from "@/lib/server/rate-limit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
 import {
@@ -41,7 +45,9 @@ async function handleLogin(request: NextRequest) {
   const parsed = await parseValidatedBody(request, loginSchema)
   if (!parsed.ok) return parsed.response
 
-  const { email, password } = parsed.data
+  const { email, password, deviceName } = parsed.data
+  const clientType = detectClientType(request, parsed.data.clientType)
+
   const emailLimit = await checkRateLimit(`login:email:${email.toLowerCase()}`, {
     limit: 15,
     windowMs: 15 * 60 * 1000,
@@ -65,7 +71,7 @@ async function handleLogin(request: NextRequest) {
   const user = await db.users.findByEmail(email)
 
   if (!user) {
-    // Constant-time mitigation: run scrypt against dummy hash to prevent timing-based email enumeration
+    // Constant-time mitigation against timing-based email enumeration
     await verifyPassword(password, DUMMY_PASSWORD_HASH)
     await recordAuditEvent({
       request,
@@ -171,28 +177,39 @@ async function handleLogin(request: NextRequest) {
     })
   }
 
-  const tokens = await issueTokenPair(user)
+  const tokens = await issueTokenPair(user, {
+    request,
+    clientType,
+    deviceName,
+  })
   await recordAuditEvent({
     request,
     action: "AUTH_LOGIN_SUCCESS",
     severity: "INFO",
     actorUserId: user.id,
     actorEmail: user.email,
-    metadata: { role: user.role },
+    metadata: { role: user.role, clientType },
   })
 
   const response = apiSuccess(
     {
       user: toSafeUser(user),
       accessToken: tokens.accessToken,
+      expiresIn: tokens.expiresIn,
+      sessionId: tokens.sessionId,
+      ...(clientType === "MOBILE"
+        ? { refreshToken: tokens.refreshToken }
+        : {}),
     },
     "Signed in successfully."
   )
 
-  setAuthCookies(response, {
-    accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-  })
+  if (clientType === "WEB") {
+    setAuthCookies(response, {
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    })
+  }
 
   return response
 }

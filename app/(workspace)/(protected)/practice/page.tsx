@@ -13,19 +13,37 @@ type PracticeSearchParams = Promise<{
 function PracticeShellFallback() {
   return (
     <div
-      className="mx-auto flex w-full max-w-5xl flex-col gap-6"
+      className="flex w-full min-w-0 flex-col gap-3"
+      role="status"
       aria-label="Loading Spaced Review"
+      aria-busy="true"
     >
-      <div className="flex items-center justify-between gap-4">
-        <Skeleton className="h-9 w-48 rounded-full" />
-        <Skeleton className="h-10 w-32 rounded-full" />
+      <span className="sr-only">Loading Spaced Review…</span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-11 rounded-lg" />
+          <div className="flex flex-col gap-1.5">
+            <Skeleton className="h-6 w-44 rounded-sm" />
+            <Skeleton className="h-4 w-60 rounded-sm" />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-9 w-24 rounded-md" />
+          <Skeleton className="h-9 w-28 rounded-md" />
+        </div>
       </div>
-      <Skeleton className="h-11 w-64 rounded-full" />
-      <Skeleton className="h-40 w-full rounded-3xl" />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Skeleton className="h-52 w-full rounded-3xl" />
-        <Skeleton className="h-52 w-full rounded-3xl" />
-        <Skeleton className="h-52 w-full rounded-3xl" />
+      <Skeleton className="h-9 w-60 rounded-md" />
+      <Skeleton className="h-20 w-full rounded-lg bg-surface-elevated shadow-2xs" />
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <Skeleton className="h-18 w-full rounded-lg bg-surface-elevated shadow-2xs" />
+        <Skeleton className="h-18 w-full rounded-lg bg-surface-elevated shadow-2xs" />
+        <Skeleton className="h-18 w-full rounded-lg bg-surface-elevated shadow-2xs" />
+        <Skeleton className="h-18 w-full rounded-lg bg-surface-elevated shadow-2xs" />
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <Skeleton className="h-18 w-full rounded-lg bg-surface-elevated shadow-2xs" />
+        <Skeleton className="h-18 w-full rounded-lg bg-surface-elevated shadow-2xs" />
+        <Skeleton className="h-18 w-full rounded-lg bg-surface-elevated shadow-2xs" />
       </div>
     </div>
   )
@@ -44,8 +62,14 @@ async function PracticeContent({
     : undefined
   const initialDeckId =
     typeof params.deck === "string" ? params.deck.trim().slice(0, 64) : undefined
-  const initialView =
-    initialMode || params.view === "review" ? "review" : "decks"
+  const rawView =
+    typeof params.view === "string" ? params.view.trim().toLowerCase() : ""
+  const initialView: "decks" | "review" | "saved" =
+    initialMode || rawView === "review"
+      ? "review"
+      : rawView === "saved" || rawView === "favorites"
+        ? "saved"
+        : "decks"
 
   return (
     <FsrsDeckClient

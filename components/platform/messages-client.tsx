@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import {
   keepPreviousData,
   useMutation,
@@ -13,26 +13,39 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
 import type { ChatThread, RisingStar } from "@/types/domain"
+import { cn, getInitials } from "@/lib/utils"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { PageHeader } from "@/components/ui/page-header"
-import { SearchInput } from "@/components/ui/search-input"
+import { EmptyState } from "@/components/ui/empty-state"
+import { QueryErrorAlert } from "@/components/ui/query-error-alert"
+import { toast } from "sonner"
+import {
+  FilterSearchInput,
+  FilterSegmentGroup,
+  FilterToolbar,
+  type ActiveFilterChip,
+} from "@/components/ui/filter-toolbar"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group"
-import { cn } from "@/lib/utils"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ArrowLeft, MessageSquare, Send } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
+import { ArrowLeft, Hash, MessageSquare, Send, Users } from "lucide-react"
 
 interface MessagesClientProps {
   currentUserId: string
   currentUserName: string
 }
+
+type ThreadFilter = "ALL" | "UNREAD" | "GROUPS" | "ONLINE"
+
+const EMPTY_THREADS: ChatThread[] = []
+const EMPTY_STARS: RisingStar[] = []
+const EMPTY_TAGS: string[] = []
 
 export function MessagesClient({
   currentUserId,
@@ -40,6 +53,7 @@ export function MessagesClient({
 }: MessagesClientProps) {
   const queryClient = useQueryClient()
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null)
+  const [threadFilter, setThreadFilter] = useState<ThreadFilter>("ALL")
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useResettablePage(debouncedSearch)
@@ -80,14 +94,58 @@ export function MessagesClient({
     placeholderData: keepPreviousData,
   })
 
-  const threads = messagesQuery.data?.threads ?? []
+  const threads = messagesQuery.data?.threads ?? EMPTY_THREADS
   const pagination = messagesQuery.data?.pagination ?? null
   const loading = messagesQuery.isPending && !messagesQuery.data
-  const risingStars = communityQuery.data?.risingStars ?? []
-  const trendingTags = communityQuery.data?.trendingTags ?? []
+  const risingStars = communityQuery.data?.risingStars ?? EMPTY_STARS
+  const trendingTags = communityQuery.data?.trendingTags ?? EMPTY_TAGS
 
-  const filteredThreads = threads
+  const counts = useMemo(
+    () => ({
+      unread: threads.filter((t) => t.unreadCount > 0).length,
+      groups: threads.filter((t) => t.isGroup).length,
+      online: threads.filter((t) => t.online).length,
+    }),
+    [threads]
+  )
+
+  const filteredThreads = useMemo(() => {
+    return threads.filter((thread) => {
+      if (threadFilter === "UNREAD" && thread.unreadCount <= 0) return false
+      if (threadFilter === "GROUPS" && !thread.isGroup) return false
+      if (threadFilter === "ONLINE" && !thread.online) return false
+      return true
+    })
+  }, [threads, threadFilter])
+
   const activeThread = threads.find((t) => t.id === selectedThreadId) ?? null
+
+  const activeChips: ActiveFilterChip[] = []
+  if (threadFilter !== "ALL") {
+    const labelMap: Record<ThreadFilter, string> = {
+      ALL: "All Chats",
+      UNREAD: "Unread Only",
+      GROUPS: "Study Groups",
+      ONLINE: "Online Now",
+    }
+    activeChips.push({
+      key: "filter",
+      label: labelMap[threadFilter],
+      onClear: () => setThreadFilter("ALL"),
+    })
+  }
+  if (search.trim()) {
+    activeChips.push({
+      key: "search",
+      label: `Search: "${search.trim()}"`,
+      onClear: () => setSearch(""),
+    })
+  }
+
+  const resetAllFilters = () => {
+    setThreadFilter("ALL")
+    setSearch("")
+  }
 
   const sendMutation = useMutation({
     mutationFn: async (payload: { threadId: string; content: string }) => {
@@ -109,6 +167,10 @@ export function MessagesClient({
           : prev
       )
     },
+    onError: (_err, variables) => {
+      setDraft((prev) => prev || variables.content)
+      toast.error("Message could not be sent. Your draft was restored.")
+    },
   })
 
   const sending = sendMutation.isPending
@@ -122,110 +184,183 @@ export function MessagesClient({
 
   if (loading) {
     return (
-      <Skeleton
-        className="h-[36rem] rounded-3xl"
+      <div
+        className="flex w-full min-w-0 flex-col gap-5"
+        role="status"
         aria-label="Loading messages"
-      />
+        aria-busy="true"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Skeleton className="h-11 w-80 rounded-lg" />
+          <Skeleton className="h-11 w-72 rounded-md" />
+        </div>
+        <Skeleton className="h-148 rounded-lg" />
+      </div>
     )
   }
 
   const hasContext = trendingTags.length > 0 || risingStars.length > 0
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
-      <PageHeader title="Messages" />
-      <div className="grid min-w-0 gap-5 2xl:grid-cols-12">
-        <div
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      <h1 className="sr-only">Messages</h1>
+
+      {messagesQuery.isError && (
+        <QueryErrorAlert
+          title="Could not load messages"
+          description="We could not reach your study inbox right now."
+          onRetry={() => void messagesQuery.refetch()}
+        />
+      )}
+
+      {/* Unified Filter & Search Toolbar */}
+      <FilterToolbar
+        aria-label="Filter conversations"
+        chips={activeChips}
+        onResetAll={resetAllFilters}
+      >
+        <FilterSegmentGroup
+          value={threadFilter}
+          onValueChange={(v) => setThreadFilter(v as ThreadFilter)}
+          ariaLabel="Conversation filter"
+          options={[
+            { value: "ALL", label: "All Chats", count: threads.length },
+            { value: "UNREAD", label: "Unread", count: counts.unread },
+            { value: "GROUPS", label: "Groups", count: counts.groups },
+            { value: "ONLINE", label: "Online", count: counts.online },
+          ]}
+        />
+
+        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-md xl:justify-end">
+          <FilterSearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search conversations or study peers..."
+            ariaLabel="Search study contacts"
+          />
+        </div>
+      </FilterToolbar>
+
+      <div className="grid min-w-0 grid-cols-1 gap-5 2xl:grid-cols-12">
+        <section
           aria-label={`${currentUserName}'s study messages`}
           className={cn(
-            "grid h-[min(75svh,48rem)] min-h-[32rem] min-w-0 grid-cols-1 overflow-hidden rounded-3xl border border-border/50 bg-card xl:grid-cols-[minmax(13rem,0.8fr)_minmax(0,1.6fr)]",
+            "grid h-148 min-w-0 grid-cols-1 overflow-hidden rounded-lg border border-border bg-surface-elevated shadow-2xs xl:grid-cols-12",
             hasContext ? "2xl:col-span-9" : "2xl:col-span-12"
           )}
         >
+          {/* Conversations List Column */}
           <div
             className={cn(
-              "flex min-h-0 min-w-0 flex-col xl:border-r xl:border-border/60",
+              "flex min-h-0 min-w-0 flex-col xl:col-span-4 xl:border-r xl:border-border",
               activeThread && "hidden xl:flex"
             )}
           >
-            <div className="p-4">
-              <SearchInput
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search conversations"
-                aria-label="Search study contacts"
-              />
+            <div className="flex items-center justify-between gap-2 border-b border-border/75 px-5 py-4">
+              <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                Conversations
+              </h2>
+              <span className="text-sm font-extrabold text-muted-foreground tabular-nums">
+                {filteredThreads.length}
+              </span>
             </div>
+
             <ScrollArea className="min-h-0 flex-1">
-              <div className="flex flex-col gap-1 px-3 pb-3">
-                {filteredThreads.length === 0 ? (
-                  <p className="px-3 py-8 text-sm text-muted-foreground">
-                    {search
-                      ? "No matching conversations."
-                      : "No conversations yet."}
-                  </p>
-                ) : (
-                  filteredThreads.map((thread) => (
-                    <Button
-                      key={thread.id}
-                      type="button"
-                      variant={
-                        thread.id === selectedThreadId ? "secondary" : "ghost"
-                      }
-                      onClick={() => setSelectedThreadId(thread.id)}
-                      className="h-auto w-full items-start justify-start gap-3 rounded-2xl p-4 text-left whitespace-normal"
-                    >
-                      <div className="relative shrink-0">
-                        <Avatar className="size-10">
-                          <AvatarFallback>
-                            {thread.participantName.slice(0, 2).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        {thread.online && (
-                          <span className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-card bg-success" />
+              {filteredThreads.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState
+                    icon={<MessageSquare aria-hidden="true" />}
+                    title={
+                      search || threadFilter !== "ALL"
+                        ? "No matching conversations"
+                        : "No conversations yet"
+                    }
+                    description={
+                      search || threadFilter !== "ALL"
+                        ? "Try clearing your search or conversation filter."
+                        : "Connect with study peers from Community to start chatting."
+                    }
+                    className="border-0 bg-transparent py-8"
+                  />
+                </div>
+              ) : (
+                <div className="flex flex-col divide-y divide-border/75">
+                  {filteredThreads.map((thread) => {
+                    const isSelected = thread.id === selectedThreadId
+                    return (
+                      <button
+                        key={thread.id}
+                        type="button"
+                        aria-current={isSelected ? "true" : undefined}
+                        onClick={() => setSelectedThreadId(thread.id)}
+                        className={cn(
+                          "flex w-full items-start gap-3 px-5 py-4 text-left transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                          isSelected
+                            ? "bg-accent/60 text-foreground"
+                            : "text-foreground hover:bg-muted/40"
                         )}
-                      </div>
-                      <div className="flex min-w-0 flex-1 flex-col gap-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate">
-                            {thread.participantName}
-                          </span>
-                          {thread.unreadCount > 0 && (
-                            <Badge>{thread.unreadCount}</Badge>
+                      >
+                        <div className="relative shrink-0">
+                          <Avatar className="size-10 rounded-md after:rounded-md">
+                            <AvatarFallback className="rounded-md bg-muted text-sm font-extrabold text-foreground">
+                              {getInitials(thread.participantName)}
+                            </AvatarFallback>
+                          </Avatar>
+                          {thread.online && (
+                            <span
+                              aria-label="Online"
+                              className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-success ring-2 ring-surface-elevated"
+                            />
                           )}
                         </div>
-                        <span className="truncate text-sm font-normal text-muted-foreground">
-                          {thread.lastMessagePreview}
-                        </span>
-                      </div>
-                    </Button>
-                  ))
-                )}
-              </div>
+                        <div className="flex min-w-0 flex-1 flex-col gap-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-base font-extrabold text-foreground">
+                              {thread.participantName}
+                            </span>
+                            {thread.unreadCount > 0 && (
+                              <Badge
+                                variant="default"
+                                className="rounded-sm px-2 py-0.5 text-xs font-extrabold tabular-nums"
+                              >
+                                {thread.unreadCount}
+                              </Badge>
+                            )}
+                          </div>
+                          <span className="truncate text-sm font-semibold text-muted-foreground">
+                            {thread.lastMessagePreview}
+                          </span>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </ScrollArea>
+
             {pagination && pagination.totalPages > 1 && (
-              <div className="flex items-center justify-between border-t border-border/50 px-3 py-2 text-xs text-muted-foreground">
-                <span>
+              <div className="flex items-center justify-between border-t border-border/75 px-5 py-3 text-sm font-bold text-muted-foreground">
+                <span className="tabular-nums">
                   Page {pagination.page}/{pagination.totalPages}
                 </span>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-2">
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
                     disabled={page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="h-7 rounded-full px-2.5 text-xs"
+                    className="h-9 rounded-md px-3 text-sm font-extrabold"
                   >
                     Prev
                   </Button>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
                     disabled={!pagination.hasMore}
                     onClick={() => setPage((p) => p + 1)}
-                    className="h-7 rounded-full px-2.5 text-xs"
+                    className="h-9 rounded-md px-3 text-sm font-extrabold"
                   >
                     Next
                   </Button>
@@ -234,46 +369,61 @@ export function MessagesClient({
             )}
           </div>
 
+          {/* Active Conversation Column */}
           <div
             className={cn(
-              "flex min-h-0 min-w-0 flex-col",
+              "flex min-h-0 min-w-0 flex-col xl:col-span-8",
               !activeThread && "hidden xl:flex"
             )}
           >
             {!activeThread ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-muted-foreground">
-                <MessageSquare className="size-6" aria-hidden="true" />
-                <p>Choose a conversation</p>
+              <div className="flex flex-1 items-center justify-center p-6">
+                <EmptyState
+                  icon={<MessageSquare aria-hidden="true" />}
+                  title="Choose a conversation"
+                  description="Select a thread on the left to read messages and reply."
+                  className="border-0 bg-transparent"
+                />
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 p-4 sm:px-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/75 px-5 py-4 sm:px-6">
                   <div className="flex min-w-0 items-center gap-3">
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      className="xl:hidden"
+                      className="rounded-md xl:hidden"
                       aria-label="Back to conversations"
                       onClick={() => setSelectedThreadId(null)}
                     >
                       <ArrowLeft />
                     </Button>
+                    <Avatar className="size-10 shrink-0 rounded-md after:rounded-md">
+                      <AvatarFallback className="rounded-md bg-accent text-sm font-extrabold text-accent-text">
+                        {getInitials(activeThread.participantName)}
+                      </AvatarFallback>
+                    </Avatar>
                     <div className="min-w-0">
-                      <p className="truncate text-base font-medium">
+                      <h2 className="truncate font-display text-lg font-extrabold text-foreground sm:text-xl">
                         {activeThread.participantName}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">
+                      </h2>
+                      <p className="truncate text-sm font-semibold text-muted-foreground">
                         {activeThread.participantHandle} ·{" "}
                         {activeThread.participantBadge}
                       </p>
                     </div>
                   </div>
-                  <Badge variant="secondary">
+                  <Badge
+                    variant={activeThread.online ? "success" : "outline"}
+                    dot={activeThread.online}
+                    className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                  >
                     {activeThread.online ? "Online" : "Offline"}
                   </Badge>
                 </div>
-                <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-6">
+
+                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5 sm:p-6">
                   {activeThread.messages.map((msg) => {
                     const isMine = msg.senderId === currentUserId
                     return (
@@ -286,16 +436,18 @@ export function MessagesClient({
                       >
                         <div
                           className={cn(
-                            "max-w-[95%] min-w-0 rounded-2xl px-5 py-4 text-base sm:max-w-[85%]",
-                            isMine ? "bg-accent/60" : "bg-secondary/60"
+                            "max-w-11/12 min-w-0 rounded-lg border px-4 py-3 text-sm sm:max-w-4/5 sm:text-base",
+                            isMine
+                              ? "border-primary/30 bg-accent/65 text-foreground"
+                              : "border-border bg-muted/40 text-foreground"
                           )}
                         >
                           {!isMine && activeThread.isGroup && (
-                            <p className="mb-1 text-xs font-medium text-muted-foreground">
+                            <p className="mb-1 text-xs font-extrabold text-accent-text sm:text-sm">
                               {msg.senderName}
                             </p>
                           )}
-                          <p className="study-copy break-words whitespace-pre-wrap">
+                          <p className="leading-relaxed font-semibold wrap-anywhere text-pretty break-words whitespace-pre-wrap">
                             {msg.content}
                           </p>
                         </div>
@@ -303,28 +455,31 @@ export function MessagesClient({
                     )
                   })}
                 </div>
+
                 <form
                   onSubmit={(e) => {
                     e.preventDefault()
-                    void sendMessage()
+                    sendMessage()
                   }}
-                  className="border-t border-border/60 p-4"
+                  className="flex items-center gap-2.5 border-t border-border/75 p-4 sm:px-6"
                 >
-                  <InputGroup className="h-12 rounded-2xl border-border">
+                  <InputGroup className="h-11 flex-1 rounded-md border-border bg-surface-elevated">
                     <InputGroupInput
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}
-                      placeholder="Write a message…"
+                      placeholder="Write a message..."
                       aria-label="Write a message"
+                      className="text-sm font-semibold sm:text-base"
                     />
-                    <InputGroupAddon align="inline-end">
+                    <InputGroupAddon align="inline-end" className="pr-1">
                       <Button
                         type="submit"
                         size="icon-sm"
                         disabled={sending || !draft.trim()}
                         aria-label="Send chat message"
+                        className="rounded-md"
                       >
-                        <Send />
+                        {sending ? <Spinner /> : <Send />}
                       </Button>
                     </InputGroupAddon>
                   </InputGroup>
@@ -332,49 +487,78 @@ export function MessagesClient({
               </>
             )}
           </div>
-        </div>
+        </section>
 
+        {/* Optional Context Sidebar */}
         {hasContext && (
           <aside className="flex min-w-0 flex-col gap-5 2xl:col-span-3">
             {trendingTags.length > 0 && (
-              <Card className="border-border/50">
-                <CardHeader>
-                  <CardTitle>Trending Tags</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-wrap gap-2">
-                  {trendingTags.slice(0, 5).map((tag) => (
-                    <Badge key={tag} variant="secondary">
+              <section
+                aria-label="Trending tags"
+                className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Hash
+                    className="size-5 shrink-0 text-accent-text"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                  <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                    Trending Tags
+                  </h2>
+                </div>
+                <div className="flex flex-wrap gap-2 border-t border-border/75 pt-4">
+                  {trendingTags.slice(0, 6).map((tag) => (
+                    <Badge
+                      key={tag}
+                      variant="accent"
+                      className="rounded-sm px-2.5 py-1 text-sm font-extrabold"
+                    >
                       #{tag}
                     </Badge>
                   ))}
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             )}
+
             {risingStars.length > 0 && (
-              <Card className="border-border/50">
-                <CardHeader>
-                  <CardTitle>Active Peers</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-4">
+              <section
+                aria-label="Active peers"
+                className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Users
+                    className="size-5 shrink-0 text-success"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                  <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                    Active Peers
+                  </h2>
+                </div>
+                <div className="flex flex-col divide-y divide-border/75 border-t border-border/75">
                   {risingStars.slice(0, 4).map((star) => (
-                    <div key={star.id} className="flex items-center gap-3">
-                      <Avatar className="size-10">
-                        <AvatarFallback>
-                          {star.name.slice(0, 2).toUpperCase()}
+                    <div
+                      key={star.id}
+                      className="flex items-center gap-3 py-3.5 first:pt-4 last:pb-0"
+                    >
+                      <Avatar className="size-10 shrink-0 rounded-md after:rounded-md">
+                        <AvatarFallback className="rounded-md bg-muted text-sm font-extrabold text-foreground">
+                          {getInitials(star.name)}
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">
+                        <p className="truncate text-base font-extrabold text-foreground">
                           {star.name}
                         </p>
-                        <p className="truncate text-xs text-muted-foreground">
+                        <p className="truncate text-sm font-semibold text-muted-foreground">
                           {star.track}
                         </p>
                       </div>
                     </div>
                   ))}
-                </CardContent>
-              </Card>
+                </div>
+              </section>
             )}
           </aside>
         )}

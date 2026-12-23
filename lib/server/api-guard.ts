@@ -10,14 +10,29 @@ import {
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"])
 
-function extractHostname(value: string | null): string | null {
+function extractOrigin(value: string | null): { origin: string; host: string } | null {
   if (!value) return null
   const first = value.split(",")[0]?.trim()
   if (!first) return null
   try {
-    return new URL(first).hostname.toLowerCase()
+    const parsed = new URL(first)
+    return {
+      origin: `${parsed.protocol}//${parsed.host}`.toLowerCase(),
+      host: parsed.host.toLowerCase(),
+    }
   } catch {
-    return first.split(":")[0]?.trim().toLowerCase() || null
+    return null
+  }
+}
+
+function extractHost(value: string | null): string | null {
+  if (!value) return null
+  const first = value.split(",")[0]?.trim()
+  if (!first) return null
+  try {
+    return new URL(first).host.toLowerCase()
+  } catch {
+    return first.toLowerCase()
   }
 }
 
@@ -36,37 +51,68 @@ export function verifySameOriginRequest(request: Request): boolean {
   }
 
   const originHeader = request.headers.get("origin")
-  if (!originHeader) {
-    return true
-  }
+  const refererHeader = request.headers.get("referer")
   if (originHeader === "null") {
     return false
   }
 
-  const originHost = extractHostname(originHeader)
-  if (!originHost) return false
+  const parsedSource = originHeader
+    ? extractOrigin(originHeader)
+    : refererHeader
+      ? extractOrigin(refererHeader)
+      : null
+
+  if (!parsedSource) {
+    // Allow non-browser / server-to-server calls unless browser explicitly claims same-site without origin
+    return secFetchSite !== "same-site"
+  }
 
   const expectedHosts = new Set<string>()
-  const forwardedHost = extractHostname(
-    request.headers.get("x-forwarded-host")
-  )
-  const directHost = extractHostname(request.headers.get("host"))
-  if (forwardedHost) expectedHosts.add(forwardedHost)
+  const expectedOrigins = new Set<string>()
+  const trustProxy =
+    process.env.NODE_ENV !== "production" ||
+    process.env.TRUST_PROXY !== "false"
+  const forwardedHost = trustProxy
+    ? extractHost(request.headers.get("x-forwarded-host"))
+    : null
+  const forwardedProto = trustProxy
+    ? request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase()
+    : null
+  const directHost = extractHost(request.headers.get("host"))
+  if (forwardedHost) {
+    expectedHosts.add(forwardedHost)
+    if (forwardedProto === "http" || forwardedProto === "https") {
+      expectedOrigins.add(`${forwardedProto}://${forwardedHost}`)
+    }
+  }
   if (directHost) expectedHosts.add(directHost)
 
   if (process.env.NEXT_PUBLIC_APP_URL) {
-    const appHost = extractHostname(process.env.NEXT_PUBLIC_APP_URL)
-    if (appHost) expectedHosts.add(appHost)
+    const appOrigin = extractOrigin(process.env.NEXT_PUBLIC_APP_URL)
+    if (appOrigin) {
+      expectedHosts.add(appOrigin.host)
+      expectedOrigins.add(appOrigin.origin)
+    }
   }
 
   try {
-    const reqUrlHost = new URL(request.url).hostname.toLowerCase()
-    if (reqUrlHost) expectedHosts.add(reqUrlHost)
+    const reqUrl = new URL(request.url)
+    expectedHosts.add(reqUrl.host.toLowerCase())
+    expectedOrigins.add(`${reqUrl.protocol}//${reqUrl.host}`.toLowerCase())
   } catch {
     // ignore malformed URL in synthetic test requests
   }
 
-  return expectedHosts.size === 0 || expectedHosts.has(originHost)
+  if (expectedHosts.size === 0) return true
+  if (expectedOrigins.has(parsedSource.origin)) return true
+  // In dev/test behind local proxy, scheme may differ while host:port matches
+  if (
+    process.env.NODE_ENV !== "production" &&
+    expectedHosts.has(parsedSource.host)
+  ) {
+    return true
+  }
+  return false
 }
 
 function isDatabaseConnectivityError(error: unknown): boolean {
@@ -103,7 +149,7 @@ type RouteHandler<TContext = undefined, TResponse extends Response = Response> =
 export function withApiGuard<TResponse extends Response = NextResponse>(
   handler: () => Promise<TResponse>,
   options?: ApiGuardOptions
-): (request?: NextRequest) => Promise<NextResponse>
+): (request: NextRequest) => Promise<NextResponse>
 export function withApiGuard<TResponse extends Response = NextResponse>(
   handler: (request: NextRequest) => Promise<TResponse>,
   options?: ApiGuardOptions

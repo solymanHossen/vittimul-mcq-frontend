@@ -715,27 +715,30 @@ async function handlePostReview(request: NextRequest) {
 
   const today = new Date()
   today.setUTCHours(0, 0, 0, 0)
-  await Promise.all([
-    prisma.dailyLearningActivity.upsert({
-      where: { userId_day: { userId: auth.user.id, day: today } },
-      create: {
-        userId: auth.user.id,
-        day: today,
-        studySec: 30,
-        questionsAnswered: 1,
-        reviewsCompleted: 1,
-      },
-      update: {
-        studySec: { increment: 30 },
-        questionsAnswered: { increment: 1 },
-        reviewsCompleted: { increment: 1 },
-      },
-    }),
-    prisma.user.update({
+  const wasDueForXp =
+    current.lastReviewedAtMs === null || current.nextReviewAtMs <= now
+  const dailyActivity = await prisma.dailyLearningActivity.upsert({
+    where: { userId_day: { userId: auth.user.id, day: today } },
+    create: {
+      userId: auth.user.id,
+      day: today,
+      studySec: 30,
+      questionsAnswered: 1,
+      reviewsCompleted: 1,
+    },
+    update: {
+      studySec: { increment: 30 },
+      questionsAnswered: { increment: 1 },
+      reviewsCompleted: { increment: 1 },
+    },
+    select: { reviewsCompleted: true },
+  })
+  if (wasDueForXp && dailyActivity.reviewsCompleted <= 60) {
+    await prisma.user.update({
       where: { id: auth.user.id },
       data: { contributorPoints: { increment: 3 } },
-    }),
-  ])
+    })
+  }
 
   return apiSuccess(
     { deduplicated: false, progress: updated },

@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server"
 import { verifyEmailSchema } from "@/lib/validators"
 import { db, toSafeUser } from "@/lib/server/db"
-import { safeEqualHex, sha256 } from "@/lib/server/crypto"
+import { verifyOtpHash } from "@/lib/server/crypto"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
@@ -70,7 +70,7 @@ async function handleVerifyEmail(request: NextRequest) {
 
   if (user.emailVerified) {
     return apiSuccess(
-      { user: toSafeUser(user), alreadyVerified: true },
+      { alreadyVerified: true },
       "Email is already verified."
     )
   }
@@ -118,7 +118,7 @@ async function handleVerifyEmail(request: NextRequest) {
     )
   }
 
-  if (!safeEqualHex(sha256(otp), record.otpHash)) {
+  if (!verifyOtpHash(otp, record.otpHash, email.toLowerCase())) {
     const attempts = await db.verificationOtps.incrementAttempts(record.id)
     await recordAuditEvent({
       request,

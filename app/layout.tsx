@@ -22,9 +22,20 @@ const fontBangla = Noto_Sans_Bengali({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4f6f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#141923" },
+  ],
 }
 
+const appBaseUrl =
+  process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "https://vittimul.com"
+
 export const metadata: Metadata = {
+  metadataBase: new URL(appBaseUrl),
+  alternates: {
+    canonical: "/",
+  },
   title: {
     default: "Vittimul MCQ — Live MCQ & Exam Preparation Platform",
     template: "%s | Vittimul MCQ",
@@ -48,7 +59,22 @@ export const metadata: Metadata = {
     description:
       "Prepare for competitive exams with real-time live MCQs, instant rankings, and comprehensive topic analytics.",
     type: "website",
-    locale: "en_US",
+    locale: "bn_BD",
+    images: [
+      {
+        url: "/images/vittimul-students-app-hero.webp",
+        width: 1200,
+        height: 630,
+        alt: "Vittimul MCQ — Exam Preparation Platform",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Vittimul MCQ — Live MCQ & Exam Preparation Platform",
+    description:
+      "Prepare for BCS, Bank, NTRCA, and competitive exams with live model tests, spaced review, and analytics.",
+    images: ["/images/vittimul-students-app-hero.webp"],
   },
 }
 

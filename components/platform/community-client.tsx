@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import {
   keepPreviousData,
   useQuery,
@@ -8,23 +8,11 @@ import {
 } from "@tanstack/react-query"
 import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
+import { cn, getInitials } from "@/lib/utils"
 import type { CommunityPost, RisingStar, StudyReel } from "@/types/domain"
-import { Button } from "@/components/ui/button"
-import { PageHeader } from "@/components/ui/page-header"
-import { EmptyState } from "@/components/ui/empty-state"
-import { Input } from "@/components/ui/input"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group"
-import { Textarea } from "@/components/ui/textarea"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Separator } from "@/components/ui/separator"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -33,13 +21,46 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { EmptyState } from "@/components/ui/empty-state"
+import { QueryErrorAlert } from "@/components/ui/query-error-alert"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  FilterField,
+  FilterPopover,
+  FilterSearchInput,
+  FilterSegmentGroup,
+  FilterToolbar,
+  type ActiveFilterChip,
+} from "@/components/ui/filter-toolbar"
+import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
+import { Textarea } from "@/components/ui/textarea"
 import {
   Bookmark,
+  Clapperboard,
+  Flame,
+  Hash,
   Heart,
   MessageCircle,
   Plus,
   Send,
+  UserCheck,
   UserPlus,
+  Users,
 } from "lucide-react"
 
 interface CommunityClientProps {
@@ -56,6 +77,9 @@ interface CommunityFeedData {
   followersCount: number
 }
 
+type FeedScope = "ALL" | "FOLLOWING" | "SAVED"
+type FeedSort = "latest" | "likes" | "comments"
+
 const EMPTY_POSTS: CommunityPost[] = []
 const EMPTY_REELS: StudyReel[] = []
 const EMPTY_TAGS: string[] = []
@@ -67,7 +91,11 @@ export function CommunityClient({
   currentUserName,
 }: CommunityClientProps) {
   const queryClient = useQueryClient()
+  const [feedScope, setFeedScope] = useState<FeedScope>("ALL")
+  const [searchQuery, setSearchQuery] = useState("")
   const [activeTag, setActiveTag] = useState<string>("")
+  const [sortBy, setSortBy] = useState<FeedSort>("latest")
+  const [filtersOpen, setFiltersOpen] = useState(false)
 
   const [postText, setPostText] = useState("")
   const [posting, setPosting] = useState(false)
@@ -79,6 +107,7 @@ export function CommunityClient({
   const [reelSubject, setReelSubject] = useState("")
   const [reelTitle, setReelTitle] = useState("")
   const [reelTip, setReelTip] = useState("")
+  const [creatingReel, setCreatingReel] = useState(false)
 
   const feedKey = [...queryKeys.community.all, activeTag] as const
 
@@ -101,6 +130,86 @@ export function CommunityClient({
   const followingIds = feedQuery.data?.followingIds ?? EMPTY_FOLLOWING
   const followersCount = feedQuery.data?.followersCount ?? 0
   const loading = feedQuery.isPending && !feedQuery.data
+
+  const followingCount = useMemo(
+    () => posts.filter((p) => followingIds.includes(p.authorId)).length,
+    [posts, followingIds]
+  )
+
+  const savedCount = useMemo(
+    () => posts.filter((p) => p.bookmarkedBy.includes(currentUserId)).length,
+    [posts, currentUserId]
+  )
+
+  const visiblePosts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    const filtered = posts.filter((post) => {
+      if (feedScope === "FOLLOWING" && !followingIds.includes(post.authorId)) {
+        return false
+      }
+      if (
+        feedScope === "SAVED" &&
+        !post.bookmarkedBy.includes(currentUserId)
+      ) {
+        return false
+      }
+      if (!q) return true
+      return (
+        post.content.toLowerCase().includes(q) ||
+        post.authorName.toLowerCase().includes(q) ||
+        post.tags.some((t) => t.toLowerCase().includes(q))
+      )
+    })
+
+    if (sortBy === "likes") {
+      return [...filtered].sort((a, b) => b.likedBy.length - a.likedBy.length)
+    }
+    if (sortBy === "comments") {
+      return [...filtered].sort((a, b) => b.comments.length - a.comments.length)
+    }
+    return filtered
+  }, [posts, feedScope, followingIds, currentUserId, searchQuery, sortBy])
+
+  const activeFacetCount = [Boolean(activeTag), sortBy !== "latest"].filter(
+    Boolean
+  ).length
+
+  const activeChips: ActiveFilterChip[] = []
+  if (feedScope !== "ALL") {
+    activeChips.push({
+      key: "scope",
+      label: feedScope === "FOLLOWING" ? "Following Only" : "Bookmarked Only",
+      onClear: () => setFeedScope("ALL"),
+    })
+  }
+  if (activeTag) {
+    activeChips.push({
+      key: "tag",
+      label: `Tag: #${activeTag}`,
+      onClear: () => setActiveTag(""),
+    })
+  }
+  if (sortBy !== "latest") {
+    activeChips.push({
+      key: "sort",
+      label: sortBy === "likes" ? "Sort: Most Liked" : "Sort: Most Discussed",
+      onClear: () => setSortBy("latest"),
+    })
+  }
+  if (searchQuery.trim()) {
+    activeChips.push({
+      key: "search",
+      label: `Search: "${searchQuery.trim()}"`,
+      onClear: () => setSearchQuery(""),
+    })
+  }
+
+  const resetAllFilters = () => {
+    setFeedScope("ALL")
+    setActiveTag("")
+    setSortBy("latest")
+    setSearchQuery("")
+  }
 
   const updateFeedCache = (
     updater: (prev: CommunityFeedData) => CommunityFeedData
@@ -133,21 +242,33 @@ export function CommunityClient({
   }
 
   const handleCreateReel = async () => {
-    if (!reelSubject.trim() || !reelTitle.trim() || !reelTip.trim()) return
-    const res = await api.post<{ reel: StudyReel }>("/community", {
-      action: "CREATE_REEL",
-      subject: reelSubject.trim(),
-      title: reelTitle.trim(),
-      tip: reelTip.trim(),
-    })
-    updateFeedCache((prev) => ({
-      ...prev,
-      reels: [res.data.reel, ...prev.reels],
-    }))
-    setReelSubject("")
-    setReelTitle("")
-    setReelTip("")
-    setReelModalOpen(false)
+    if (
+      !reelSubject.trim() ||
+      !reelTitle.trim() ||
+      !reelTip.trim() ||
+      creatingReel
+    ) {
+      return
+    }
+    setCreatingReel(true)
+    try {
+      const res = await api.post<{ reel: StudyReel }>("/community", {
+        action: "CREATE_REEL",
+        subject: reelSubject.trim(),
+        title: reelTitle.trim(),
+        tip: reelTip.trim(),
+      })
+      updateFeedCache((prev) => ({
+        ...prev,
+        reels: [res.data.reel, ...prev.reels],
+      }))
+      setReelSubject("")
+      setReelTitle("")
+      setReelTip("")
+      setReelModalOpen(false)
+    } finally {
+      setCreatingReel(false)
+    }
   }
 
   const toggleLike = async (postId: string) => {
@@ -199,269 +320,436 @@ export function CommunityClient({
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <Skeleton className="h-[520px] rounded-3xl xl:col-span-8" />
-        <Skeleton className="h-[520px] rounded-3xl xl:col-span-4" />
+      <div
+        className="flex w-full min-w-0 flex-col gap-5"
+        role="status"
+        aria-label="Loading community"
+        aria-busy="true"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Skeleton className="h-11 w-72 rounded-lg" />
+          <Skeleton className="h-11 w-80 rounded-md" />
+        </div>
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+          <Skeleton className="h-128 rounded-lg xl:col-span-8" />
+          <Skeleton className="h-128 rounded-lg xl:col-span-4" />
+        </div>
       </div>
     )
   }
 
-  const userInitials = currentUserName.slice(0, 2).toUpperCase()
+  const userInitials = getInitials(currentUserName)
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
-      <PageHeader title="Community" />
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <div className="flex min-w-0 flex-col gap-6 xl:col-span-8">
-          {/* Post Composer */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void handlePublishPost()
-            }}
-            className="min-w-0"
-          >
-            <InputGroup className="h-16 rounded-3xl border-border/50 bg-card">
-              <InputGroupAddon align="inline-start" className="pl-4">
-                <Avatar className="size-9">
-                  <AvatarFallback>{userInitials}</AvatarFallback>
-                </Avatar>
-              </InputGroupAddon>
-              <InputGroupInput
-                value={postText}
-                onChange={(e) => setPostText(e.target.value)}
-                placeholder="Share a question or study tip…"
-                aria-label="Create community post"
-              />
-              <InputGroupAddon align="inline-end" className="pr-3">
-                <Button
-                  type="submit"
-                  size="icon"
-                  disabled={posting || !postText.trim()}
-                  aria-label="Publish post"
-                >
-                  <Send />
-                </Button>
-              </InputGroupAddon>
-            </InputGroup>
-          </form>
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      <h1 className="sr-only">Community</h1>
 
-          {/* Study Reels Strip */}
-          <div className="flex min-w-0 gap-3 overflow-x-auto pb-2">
+      {feedQuery.isError && (
+        <QueryErrorAlert
+          title="Could not load community feed"
+          description="Posts and quick study cards could not be loaded right now."
+          onRetry={() => void feedQuery.refetch()}
+        />
+      )}
+
+      {/* Unified Filter Toolbar + Share a Reel CTA */}
+      <FilterToolbar
+        aria-label="Filter community feed"
+        chips={activeChips}
+        onResetAll={resetAllFilters}
+      >
+        <FilterSegmentGroup
+          value={feedScope}
+          onValueChange={(v) => setFeedScope(v as FeedScope)}
+          ariaLabel="Community feed scope"
+          options={[
+            { value: "ALL", label: "All Posts", count: posts.length },
+            { value: "FOLLOWING", label: "Following", count: followingCount },
+            { value: "SAVED", label: "Bookmarked", count: savedCount },
+          ]}
+        />
+
+        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
+          <FilterSearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search posts, authors, or #tags..."
+            ariaLabel="Search community posts"
+          />
+
+          <div className="flex items-center gap-2">
+            <FilterPopover
+              open={filtersOpen}
+              onOpenChange={setFiltersOpen}
+              activeCount={activeFacetCount}
+              title="Filter Community"
+              onClear={() => {
+                setActiveTag("")
+                setSortBy("latest")
+              }}
+            >
+              <FilterField label="Topic Tag">
+                <Select
+                  value={activeTag || "ALL"}
+                  onValueChange={(v) => setActiveTag(v === "ALL" ? "" : v)}
+                >
+                  <SelectTrigger
+                    aria-label="Filter by topic tag"
+                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                  >
+                    <SelectValue placeholder="All Tags" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All Tags</SelectItem>
+                      {trendingTags.map((tag) => (
+                        <SelectItem key={tag} value={tag}>
+                          #{tag}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+
+              <FilterField label="Sort Posts">
+                <Select
+                  value={sortBy}
+                  onValueChange={(v) => setSortBy(v as FeedSort)}
+                >
+                  <SelectTrigger
+                    aria-label="Sort community posts"
+                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                  >
+                    <SelectValue placeholder="Latest" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="latest">Latest First</SelectItem>
+                      <SelectItem value="likes">Most Liked</SelectItem>
+                      <SelectItem value="comments">Most Discussed</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+            </FilterPopover>
+
             <Button
               type="button"
-              variant="outline"
+              size="sm"
+              className="h-11 shrink-0 rounded-md px-5 text-sm font-extrabold sm:text-base"
               onClick={() => setReelModalOpen(true)}
-              className="h-28 w-32 shrink-0 flex-col items-center justify-center gap-2 rounded-2xl p-4 whitespace-normal"
             >
-              <span className="flex items-center justify-center">
-                <Plus className="size-5" />
-              </span>
-              <span className="text-xs leading-snug font-medium">
-                Share a Reel
-              </span>
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              Share Study Card
             </Button>
+          </div>
+        </div>
+      </FilterToolbar>
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        {/* Main Feed Column */}
+        <div className="flex min-w-0 flex-col gap-5 xl:col-span-8">
+          {/* Post Composer */}
+          <section
+            aria-label="Create post"
+            className="rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+          >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void handlePublishPost()
+              }}
+              className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center"
+            >
+              <InputGroup className="h-11 flex-1 rounded-md border-border bg-surface-elevated">
+                <InputGroupAddon align="inline-start" className="pl-2.5">
+                  <Avatar className="size-7 rounded-md after:rounded-md">
+                    <AvatarFallback className="rounded-md bg-accent text-xs font-extrabold text-accent-text">
+                      {userInitials}
+                    </AvatarFallback>
+                  </Avatar>
+                </InputGroupAddon>
+                <InputGroupInput
+                  value={postText}
+                  onChange={(e) => setPostText(e.target.value)}
+                  placeholder="Share a question, #tag, or study tip..."
+                  aria-label="Create community post"
+                  className="text-sm font-semibold sm:text-base"
+                />
+              </InputGroup>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={posting || !postText.trim()}
+                aria-label="Publish post"
+                className="h-11 shrink-0 rounded-md px-5 text-sm font-extrabold sm:text-base"
+              >
+                {posting ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Send data-icon="inline-start" aria-hidden="true" />
+                )}
+                Post
+              </Button>
+            </form>
+          </section>
+
+          {/* Quick Study Cards Strip */}
+          <section
+            aria-label="Quick study cards"
+            className="flex min-w-0 gap-3 overflow-x-auto pb-1"
+          >
+            <button
+              type="button"
+              onClick={() => setReelModalOpen(true)}
+              className="flex h-32 w-36 shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-surface-elevated p-4 text-center shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <span className="flex size-9 items-center justify-center rounded-md bg-accent text-accent-text">
+                <Plus className="size-5" aria-hidden="true" />
+              </span>
+              <span className="text-sm leading-snug font-extrabold text-foreground">
+                Add Study Card
+              </span>
+            </button>
 
             {reels.map((reel) => (
-              <Button
+              <button
                 key={reel.id}
                 type="button"
-                variant="outline"
                 onClick={() => setActiveReel(reel)}
-                className="h-28 w-56 shrink-0 flex-col items-stretch justify-between rounded-2xl border-border/50 bg-card p-4 text-left whitespace-normal"
+                className="flex h-32 w-64 shrink-0 flex-col items-stretch justify-between rounded-lg border border-border bg-surface-elevated p-4 text-left shadow-2xs transition-[background-color,border-color] duration-150 ease-out hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Badge variant="secondary" className="rounded-full text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <Badge
+                    variant="accent"
+                    className="rounded-sm px-2 py-0.5 text-xs font-extrabold sm:text-sm"
+                  >
                     {reel.subject}
                   </Badge>
+                  <Clapperboard
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </div>
-                <div>
-                  <p className="line-clamp-2 text-sm font-medium text-foreground">
+                <div className="min-w-0">
+                  <p className="line-clamp-2 text-sm leading-snug font-extrabold text-foreground sm:text-base">
                     {reel.title}
                   </p>
-                  <p className="mt-1 text-xs font-normal text-muted-foreground">
+                  <p className="mt-1 truncate text-xs font-bold text-muted-foreground sm:text-sm">
                     {reel.authorName} · {reel.durationLabel}
                   </p>
                 </div>
-              </Button>
+              </button>
             ))}
-          </div>
-
-          {activeTag && (
-            <div className="flex items-center gap-2 text-xs">
-              <Badge variant="default" className="rounded-full">
-                #{activeTag}
-              </Badge>
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                onClick={() => setActiveTag("")}
-                className="h-auto p-0 text-xs"
-              >
-                Clear
-              </Button>
-            </div>
-          )}
+          </section>
 
           {/* Posts Feed */}
           <div className="flex flex-col gap-4">
-            {posts.length === 0 && (
+            {visiblePosts.length === 0 && (
               <EmptyState
-                title="No posts yet"
-                description="Share a question using the composer above."
+                icon={<Users aria-hidden="true" />}
+                title={
+                  posts.length === 0
+                    ? "No posts yet"
+                    : "No posts match your filters"
+                }
+                description={
+                  posts.length === 0
+                    ? "Share a question or study tip using the composer above."
+                    : "Try resetting your search, tag, or feed filter."
+                }
               />
             )}
-            {posts.map((post) => {
+
+            {visiblePosts.map((post) => {
               const isLiked = post.likedBy.includes(currentUserId)
               const isBookmarked = post.bookmarkedBy.includes(currentUserId)
               const isFollowingAuthor = followingIds.includes(post.authorId)
               return (
-                <Card key={post.id} className="border-border/50 py-0">
-                  <CardContent className="flex flex-col gap-5 p-5 sm:p-7">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Avatar className="size-10">
-                          <AvatarFallback className="bg-secondary text-xs font-medium text-foreground">
-                            {post.authorName.slice(0, 2).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-base font-medium text-foreground">
-                              {post.authorName}
-                            </p>
-                            <Badge
-                              variant="outline"
-                              className="rounded-full text-xs"
-                            >
-                              {post.authorBadge}
-                            </Badge>
-                          </div>
-                          <p className="text-xs text-muted-foreground">
-                            {post.authorHandle} ·{" "}
-                            {new Date(post.createdAtMs).toLocaleDateString()}
-                          </p>
+                <article
+                  key={post.id}
+                  className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar className="size-11 shrink-0 rounded-md after:rounded-md">
+                        <AvatarFallback className="rounded-md bg-muted text-sm font-extrabold text-foreground">
+                          {getInitials(post.authorName)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="truncate font-display text-lg font-extrabold text-foreground">
+                            {post.authorName}
+                          </h2>
+                          <Badge
+                            variant="outline"
+                            className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
+                          >
+                            {post.authorBadge}
+                          </Badge>
                         </div>
+                        <p className="truncate text-sm font-semibold text-muted-foreground">
+                          {post.authorHandle} ·{" "}
+                          {new Date(post.createdAtMs).toLocaleDateString()}
+                        </p>
                       </div>
-
-                      {post.authorId !== currentUserId && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={isFollowingAuthor ? "secondary" : "outline"}
-                          className="rounded-full text-xs"
-                          onClick={() => void toggleFollow(post.authorId)}
-                        >
-                          <UserPlus data-icon="inline-start" />
-                          {isFollowingAuthor ? "Following" : "Follow"}
-                        </Button>
-                      )}
                     </div>
 
-                    <p className="text-base study-copy break-words whitespace-pre-line text-foreground">
-                      {post.content}
-                    </p>
+                    {post.authorId !== currentUserId && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={isFollowingAuthor ? "outline" : "default"}
+                        className="h-10 rounded-md px-4 text-sm font-extrabold"
+                        onClick={() => void toggleFollow(post.authorId)}
+                      >
+                        {isFollowingAuthor ? (
+                          <UserCheck
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <UserPlus
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {isFollowingAuthor ? "Following" : "Follow"}
+                      </Button>
+                    )}
+                  </div>
 
-                    <div className="flex flex-wrap gap-1.5">
+                  <p className="text-base leading-relaxed font-semibold wrap-anywhere text-pretty break-words whitespace-pre-line text-foreground sm:text-lg">
+                    {post.content}
+                  </p>
+
+                  {post.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
                       {post.tags.map((tag) => (
-                        <Button
+                        <button
                           key={tag}
                           type="button"
-                          variant="secondary"
-                          size="sm"
                           onClick={() => setActiveTag(tag)}
-                          className="h-7 rounded-full px-3 text-xs"
+                          className={cn(
+                            "inline-flex h-8 items-center rounded-sm border px-2.5 text-sm font-extrabold transition-[background-color,border-color] duration-150 ease-out",
+                            activeTag === tag
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-muted/40 text-muted-foreground hover:border-primary/40 hover:bg-muted/60 hover:text-foreground"
+                          )}
                         >
                           #{tag}
-                        </Button>
+                        </button>
                       ))}
                     </div>
+                  )}
 
-                    <Separator />
-
-                    <div className="flex items-center justify-between">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="rounded-full text-xs"
-                          onClick={() => void toggleLike(post.id)}
-                        >
-                          <Heart
-                            className={isLiked ? "fill-current" : ""}
-                            data-icon="inline-start"
-                          />
-                          {post.likedBy.length}
-                        </Button>
-
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="rounded-full text-xs"
-                          onClick={() =>
-                            setOpenCommentsId((prev) =>
-                              prev === post.id ? null : post.id
-                            )
-                          }
-                        >
-                          <MessageCircle data-icon="inline-start" />
-                          {post.comments.length}
-                        </Button>
-                      </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-border/75 pt-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className={cn(
+                          "h-10 rounded-md px-3.5 text-sm font-extrabold tabular-nums",
+                          isLiked &&
+                            "bg-destructive-subtle text-destructive-text"
+                        )}
+                        onClick={() => void toggleLike(post.id)}
+                      >
+                        <Heart
+                          className={cn(isLiked && "fill-current")}
+                          data-icon="inline-start"
+                          aria-hidden="true"
+                        />
+                        {post.likedBy.length}
+                      </Button>
 
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon"
-                        aria-label="Bookmark post"
-                        className="rounded-full"
-                        onClick={() => void toggleBookmark(post.id)}
+                        size="sm"
+                        className={cn(
+                          "h-10 rounded-md px-3.5 text-sm font-extrabold tabular-nums",
+                          openCommentsId === post.id &&
+                            "bg-accent text-accent-text"
+                        )}
+                        onClick={() =>
+                          setOpenCommentsId((prev) =>
+                            prev === post.id ? null : post.id
+                          )
+                        }
                       >
-                        <Bookmark
-                          className={`size-4 ${isBookmarked ? "fill-current" : ""}`}
+                        <MessageCircle
+                          data-icon="inline-start"
+                          aria-hidden="true"
                         />
+                        {post.comments.length}
                       </Button>
                     </div>
 
-                    {openCommentsId === post.id && (
-                      <div className="flex flex-col gap-3 border-t border-border pt-3">
-                        {post.comments.map((c) => (
-                          <div
-                            key={c.id}
-                            className="rounded-2xl bg-muted px-4 py-3 text-sm study-copy"
-                          >
-                            <span className="font-medium text-foreground">
-                              {c.authorName}:{" "}
-                            </span>
-                            <span className="text-muted-foreground">
-                              {c.content}
-                            </span>
-                          </div>
-                        ))}
-                        <div className="flex gap-2">
-                          <Input
-                            value={commentText}
-                            onChange={(e) => setCommentText(e.target.value)}
-                            placeholder="Write a reply…"
-                            aria-label="Write a reply"
-                            className="h-9 rounded-full text-xs"
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            className="rounded-full"
-                            onClick={() => void addComment(post.id)}
-                          >
-                            Reply
-                          </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Bookmark post"
+                      className={cn(
+                        "size-10 rounded-md",
+                        isBookmarked && "bg-accent text-accent-text"
+                      )}
+                      onClick={() => void toggleBookmark(post.id)}
+                    >
+                      <Bookmark
+                        className={cn(isBookmarked && "fill-current")}
+                      />
+                    </Button>
+                  </div>
+
+                  {openCommentsId === post.id && (
+                    <div className="flex flex-col gap-3 border-t border-border/75 pt-4">
+                      {post.comments.length > 0 && (
+                        <div className="flex flex-col divide-y divide-border/75">
+                          {post.comments.map((c) => (
+                            <div
+                              key={c.id}
+                              className="py-2.5 text-sm leading-relaxed wrap-anywhere text-pretty first:pt-0 sm:text-base"
+                            >
+                              <span className="font-extrabold text-foreground">
+                                {c.authorName}:{" "}
+                              </span>
+                              <span className="font-semibold text-muted-foreground">
+                                {c.content}
+                              </span>
+                            </div>
+                          ))}
                         </div>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
+                      )}
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault()
+                          void addComment(post.id)
+                        }}
+                        className="flex gap-2.5"
+                      >
+                        <Input
+                          value={commentText}
+                          onChange={(e) => setCommentText(e.target.value)}
+                          placeholder="Write a reply..."
+                          aria-label="Write a reply"
+                          className="h-10 rounded-md text-sm font-semibold sm:text-base"
+                        />
+                        <Button
+                          type="submit"
+                          size="sm"
+                          className="h-10 rounded-md px-4 text-sm font-extrabold"
+                        >
+                          Reply
+                        </Button>
+                      </form>
+                    </div>
+                  )}
+                </article>
               )
             })}
           </div>
@@ -469,69 +757,117 @@ export function CommunityClient({
 
         {/* Right Social Sidebar */}
         <aside className="flex min-w-0 flex-col gap-5 xl:col-span-4">
-          <Card className="border-border/50">
-            <CardHeader>
-              <CardTitle>{currentUserName}</CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-4">
+          <section
+            aria-label="Your social profile"
+            className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+          >
+            <div className="flex items-center gap-3">
+              <Avatar className="size-11 shrink-0 rounded-md after:rounded-md">
+                <AvatarFallback className="rounded-md bg-accent text-sm font-extrabold text-accent-text">
+                  {userInitials}
+                </AvatarFallback>
+              </Avatar>
+              <h2 className="truncate font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                {currentUserName}
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 border-t border-border/75 pt-4">
               <div className="flex flex-col gap-1">
-                <p className="text-3xl font-medium tracking-tight tabular-nums">
+                <p className="font-display text-3xl leading-none font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
                   {followersCount}
                 </p>
-                <p className="text-sm text-muted-foreground">Followers</p>
+                <p className="text-sm font-extrabold text-muted-foreground">
+                  Followers
+                </p>
               </div>
               <div className="flex flex-col gap-1">
-                <p className="text-3xl font-medium tracking-tight tabular-nums">
+                <p className="font-display text-3xl leading-none font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
                   {followingIds.length}
                 </p>
-                <p className="text-sm text-muted-foreground">Following</p>
+                <p className="text-sm font-extrabold text-muted-foreground">
+                  Following
+                </p>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
-          <Card className="border-border/50">
-            <CardHeader>
-              <CardTitle>Trending Tags</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
-              {trendingTags.map((tag) => (
-                <Button
-                  key={tag}
-                  type="button"
-                  size="sm"
-                  variant={activeTag === tag ? "default" : "secondary"}
-                  onClick={() => setActiveTag(tag)}
-                  className="h-8 rounded-full px-3 text-xs"
-                >
-                  #{tag}
-                </Button>
-              ))}
-            </CardContent>
-          </Card>
+          <section
+            aria-label="Trending tags"
+            className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <Hash
+                  className="size-5 shrink-0 text-accent-text"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                  Trending Tags
+                </h2>
+              </div>
+              <span className="text-sm font-extrabold text-muted-foreground tabular-nums">
+                {trendingTags.length}
+              </span>
+            </div>
 
-          <Card className="border-border/50">
-            <CardHeader>
-              <CardTitle>Rising Stars</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
+            <div className="flex flex-wrap gap-2 border-t border-border/75 pt-4">
+              {trendingTags.map((tag) => {
+                const isActive = activeTag === tag
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => setActiveTag(isActive ? "" : tag)}
+                    className={cn(
+                      "inline-flex h-9 items-center rounded-md border px-3 text-sm font-extrabold transition-[background-color,border-color] duration-150 ease-out",
+                      isActive
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-muted/40 text-foreground hover:border-primary/40 hover:bg-muted/60"
+                    )}
+                  >
+                    #{tag}
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+
+          <section
+            aria-label="Rising stars"
+            className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+          >
+            <div className="flex items-center gap-2.5">
+              <Flame
+                className="size-5 shrink-0 text-warning"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+              <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                Rising Stars
+              </h2>
+            </div>
+
+            <div className="flex flex-col divide-y divide-border/75 border-t border-border/75">
               {risingStars.map((star) => {
                 const isFollowing = followingIds.includes(star.id)
                 return (
                   <div
                     key={star.id}
-                    className="flex flex-wrap items-center justify-between gap-2"
+                    className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-4 last:pb-0"
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Avatar className="size-9 shrink-0">
-                        <AvatarFallback className="bg-secondary text-xs font-medium text-foreground">
-                          {star.name.slice(0, 2).toUpperCase()}
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar className="size-10 shrink-0 rounded-md after:rounded-md">
+                        <AvatarFallback className="rounded-md bg-muted text-sm font-extrabold text-foreground">
+                          {getInitials(star.name)}
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">
+                        <p className="truncate text-base font-extrabold text-foreground">
                           {star.name}
                         </p>
-                        <p className="truncate text-xs tracking-wider text-muted-foreground uppercase">
+                        <p className="truncate text-xs font-extrabold tracking-wide text-muted-foreground uppercase sm:text-sm">
                           {star.badge}
                         </p>
                       </div>
@@ -539,8 +875,8 @@ export function CommunityClient({
                     <Button
                       type="button"
                       size="sm"
-                      variant={isFollowing ? "secondary" : "outline"}
-                      className="h-8 rounded-full px-3 text-xs"
+                      variant={isFollowing ? "outline" : "default"}
+                      className="h-9 rounded-md px-3.5 text-sm font-extrabold"
                       onClick={() => void toggleFollow(star.id)}
                     >
                       {isFollowing ? "Following" : "Follow"}
@@ -548,88 +884,120 @@ export function CommunityClient({
                   </div>
                 )
               })}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </aside>
 
-        {/* Official shadcn Dialog: Share a Study Reel */}
+        {/* Share a Quick Study Card Dialog */}
         <Dialog open={reelModalOpen} onOpenChange={setReelModalOpen}>
-          <DialogContent className="rounded-3xl sm:max-w-md">
+          <DialogContent className="rounded-lg p-6 sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle>Share a Study Reel</DialogTitle>
+              <DialogTitle className="flex items-center gap-2.5 font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+                <Clapperboard
+                  className="size-5 shrink-0 text-accent-text"
+                  aria-hidden="true"
+                />
+                Share a Quick Study Card
+              </DialogTitle>
+              <DialogDescription className="text-sm font-semibold sm:text-base">
+                সহপাঠীদের জন্য ৩০ সেকেন্ডের মনে রাখার শর্টকাট বা টিপস শেয়ার করো।
+              </DialogDescription>
             </DialogHeader>
-            <div className="flex flex-col gap-3 py-2">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="reel-subject" className="text-xs">
+            <FieldGroup className="gap-4">
+              <Field>
+                <FieldLabel
+                  htmlFor="reel-subject"
+                  className="text-sm font-extrabold"
+                >
                   Subject
-                </Label>
+                </FieldLabel>
                 <Input
                   id="reel-subject"
                   placeholder="e.g. বাংলা ব্যাকরণ / English Grammar"
+                  className="h-11 rounded-md text-sm font-semibold sm:text-base"
                   value={reelSubject}
                   onChange={(e) => setReelSubject(e.target.value)}
                 />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="reel-title" className="text-xs">
+              </Field>
+              <Field>
+                <FieldLabel
+                  htmlFor="reel-title"
+                  className="text-sm font-extrabold"
+                >
                   Title
-                </Label>
+                </FieldLabel>
                 <Input
                   id="reel-title"
                   placeholder="e.g. ৩০ সেকেন্ডে সমাস চেনার উপায়"
+                  className="h-11 rounded-md text-sm font-semibold sm:text-base"
                   value={reelTitle}
                   onChange={(e) => setReelTitle(e.target.value)}
                 />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="reel-tip" className="text-xs">
+              </Field>
+              <Field>
+                <FieldLabel
+                  htmlFor="reel-tip"
+                  className="text-sm font-extrabold"
+                >
                   Quick Tip / Mnemonic
-                </Label>
+                </FieldLabel>
                 <Textarea
                   id="reel-tip"
                   rows={4}
-                  placeholder="Write your study tip…"
+                  placeholder="Write your study tip..."
+                  className="rounded-md text-sm font-semibold sm:text-base"
                   value={reelTip}
                   onChange={(e) => setReelTip(e.target.value)}
                 />
-              </div>
-            </div>
-            <DialogFooter>
+              </Field>
+            </FieldGroup>
+            <DialogFooter className="pt-2">
               <Button
                 type="button"
-                className="w-full rounded-full"
+                size="sm"
+                disabled={
+                  creatingReel ||
+                  !reelSubject.trim() ||
+                  !reelTitle.trim() ||
+                  !reelTip.trim()
+                }
+                className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
                 onClick={() => void handleCreateReel()}
               >
-                Publish Reel
+                {creatingReel && <Spinner data-icon="inline-start" />}
+                Publish Study Card
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        {/* Official shadcn Dialog: Study Reel Viewer */}
+        {/* Study Reel Viewer Dialog */}
         <Dialog
           open={Boolean(activeReel)}
           onOpenChange={(open) => {
             if (!open) setActiveReel(null)
           }}
         >
-          <DialogContent className="rounded-3xl sm:max-w-md">
+          <DialogContent className="rounded-lg p-6 sm:max-w-lg">
             {activeReel && (
               <>
                 <DialogHeader>
-                  <Badge variant="secondary" className="w-fit rounded-full">
+                  <Badge
+                    variant="accent"
+                    className="w-fit rounded-sm px-2.5 py-0.5 text-sm font-extrabold"
+                  >
                     {activeReel.subject}
                   </Badge>
-                  <DialogTitle className="pt-1 text-xl">
+                  <DialogTitle className="pt-1 font-display text-xl font-extrabold tracking-tight sm:text-2xl">
                     {activeReel.title}
                   </DialogTitle>
-                  <DialogDescription className="text-xs">
+                  <DialogDescription className="text-sm font-semibold sm:text-base">
                     By {activeReel.authorName} ·{" "}
                     {activeReel.views.toLocaleString()} views ·{" "}
                     {activeReel.durationLabel}
                   </DialogDescription>
                 </DialogHeader>
-                <div className="rounded-2xl bg-secondary/60 p-4 text-sm leading-relaxed text-foreground">
+                <div className="border-t border-border/75 pt-4 text-base leading-relaxed font-semibold text-foreground sm:text-lg">
                   {activeReel.tip}
                 </div>
               </>

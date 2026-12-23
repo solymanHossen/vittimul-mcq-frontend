@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { ArrowRight, CalendarDays, Clock, FileText } from "lucide-react"
+import {
+  ArrowRight,
+  RotateCcw,
+  CalendarDays,
+  Clock,
+  FileText,
+} from "lucide-react"
 import api from "@/lib/api"
 import type { Exam } from "@/types/domain"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -22,6 +28,7 @@ export function LandingExams() {
   const [exams, setExams] = useState<Exam[]>([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -32,7 +39,7 @@ export function LandingExams() {
           setExams(
             data.exams
               .filter((exam) => !exam.endsAtMs || exam.endsAtMs > Date.now())
-              .slice(0, 3)
+              .slice(0, 4)
           )
       })
       .catch(() => {
@@ -44,7 +51,7 @@ export function LandingExams() {
     return () => {
       active = false
     }
-  }, [])
+  }, [retry])
 
   if (loading) {
     return (
@@ -53,8 +60,8 @@ export function LandingExams() {
         lang="bn"
         aria-label="পরীক্ষার সময়সূচি লোড হচ্ছে"
       >
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-72 rounded-[1.4rem]" />
+        {[0, 1].map((i) => (
+          <Skeleton key={i} className="h-56 rounded-[1.4rem]" />
         ))}
       </div>
     )
@@ -64,7 +71,7 @@ export function LandingExams() {
     return (
       <div
         lang="bn"
-        className="flex flex-col items-center rounded-[1.4rem] border border-border bg-background/60 px-6 py-8 text-center shadow-xs sm:px-8 sm:py-10"
+        className="flex flex-col items-center rounded-[1.4rem] border border-border bg-surface-elevated shadow-sm px-6 py-8 text-center shadow-xs sm:px-8 sm:py-10"
       >
         <span className="flex size-15 items-center justify-center rounded-2xl bg-accent text-primary">
           <CalendarDays
@@ -81,13 +88,27 @@ export function LandingExams() {
             ? "কিছুক্ষণ পরে আবার দেখুন। এর মধ্যে প্রশ্নব্যাংক থেকে অনুশীলন শুরু করতে পারেন।"
             : "প্রকাশিত লাইভ পরীক্ষার সময়সূচি এখানে দেখা যাবে। ততক্ষণে বিষয়ভিত্তিক প্রশ্ন ও অনুশীলন দিয়ে প্রস্তুতি এগিয়ে নিন।"}
         </p>
+        {failed && (
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true)
+              setFailed(false)
+              setRetry((value) => value + 1)
+            }}
+            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-foreground"
+          >
+            <RotateCcw aria-hidden="true" className="size-4" />
+            আবার চেষ্টা করুন
+          </button>
+        )}
         <Link
-          href="/exams"
-          className="group mt-7 inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-primary px-7 text-[14.5px] font-semibold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0"
+          href="/question-bank"
+          className="group mt-5 inline-flex h-11.5 items-center justify-center gap-2 rounded-full bg-primary px-7 text-[14.5px] font-semibold text-primary-foreground shadow-sm transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-primary/92 hover:shadow-md"
         >
-          <span>সব পরীক্ষা দেখুন</span>
+          <span>প্রশ্নব্যাংক থেকে শুরু করুন</span>
           <ArrowRight
-            className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
+            className="size-4 transition-colors duration-150 ease-out"
             aria-hidden="true"
           />
         </Link>
@@ -110,7 +131,7 @@ export function LandingExams() {
         return (
           <article
             key={exam.id}
-            className="group flex h-full flex-col rounded-[1.4rem] border border-border bg-background/50 p-5 shadow-xs transition-[transform,box-shadow,border-color,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-primary/45 hover:bg-card hover:shadow-md sm:p-6"
+            className="group flex h-full transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md flex-col rounded-[1.4rem] border border-border bg-surface-elevated shadow-sm p-4 transition-[transform,box-shadow,background-color] ease-out sm:p-5"
           >
             <div className="flex flex-1 flex-col">
               {/* Top row: category pill + live/upcoming status pill */}
@@ -139,7 +160,7 @@ export function LandingExams() {
                 </span>
               </div>
 
-              <h3 className="mt-4 text-xl leading-[1.5] font-bold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-foreground xl:text-2xl">
+              <h3 className="mt-3 text-2xl leading-[1.5] font-bold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-foreground xl:text-2xl">
                 {exam.title}
               </h3>
 
@@ -150,7 +171,7 @@ export function LandingExams() {
                     className="size-3.5 text-primary"
                     aria-hidden="true"
                   />
-                  {bn.format(exam.questionIds.length)}টি প্রশ্ন
+                  {bn.format(exam.questionCount ?? exam.questionIds.length)}টি প্রশ্ন
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="size-3.5 text-primary" aria-hidden="true" />
@@ -159,7 +180,7 @@ export function LandingExams() {
               </div>
 
               {/* Schedule strip */}
-              <div className="mt-4 flex flex-1 items-start gap-2 rounded-2xl bg-accent/50 px-3.5 py-2.5 text-[13px] leading-relaxed text-pretty text-muted-foreground">
+              <div className="mt-4 flex flex-1 items-start gap-2 rounded-2xl bg-accent/50 px-3.5 py-2.5 text-base leading-relaxed text-pretty text-muted-foreground">
                 <CalendarDays
                   className="mt-0.5 size-3.5 shrink-0 text-primary"
                   aria-hidden="true"
@@ -174,7 +195,7 @@ export function LandingExams() {
                 >
                   <span>পরীক্ষার বিস্তারিত</span>
                   <ArrowRight
-                    className="size-4 transition-transform duration-200 ease-out group-hover:translate-x-0.5"
+                    className="size-4 transition-colors duration-150 ease-out"
                     aria-hidden="true"
                   />
                 </Link>

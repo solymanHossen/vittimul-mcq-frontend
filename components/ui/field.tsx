@@ -45,7 +45,7 @@ function Field({
       data-slot="field"
       data-orientation={orientation}
       className={cn(
-        "group/field flex min-w-0 gap-2 data-invalid:text-destructive data-disabled:opacity-50",
+        "group/field flex min-w-0 gap-2 data-invalid:text-destructive-text data-disabled:opacity-50",
         orientation === "horizontal"
           ? "flex-row items-center gap-3"
           : orientation === "responsive"
@@ -63,7 +63,7 @@ function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
     <Label
       data-slot="field-label"
       className={cn(
-        "text-sm font-medium group-data-invalid/field:text-destructive",
+        "text-sm font-medium group-data-invalid/field:text-destructive-text",
         className
       )}
       {...props}
@@ -110,7 +110,7 @@ function FieldError({
     <div
       role="alert"
       data-slot="field-error"
-      className={cn("text-sm leading-relaxed text-destructive", className)}
+      className={cn("text-sm leading-relaxed text-destructive-text", className)}
       {...props}
     >
       {content}

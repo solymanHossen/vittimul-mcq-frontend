@@ -1,5 +1,16 @@
+"use client"
+
+import { useState } from "react"
 import Link from "next/link"
-import { ArrowRight, Atom, Command, Star } from "lucide-react"
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Search,
+  X,
+  Atom,
+  Command,
+  Star,
+} from "lucide-react"
 
 function SparkleStarIcon({ className }: { className?: string }) {
   return (
@@ -158,6 +169,13 @@ const SUBJECTS = [
 ] as const
 
 export function LandingSubjectDirectory() {
+  const [search, setSearch] = useState("")
+  const needle = search.trim().toLocaleLowerCase()
+  const subjects = SUBJECTS.filter((subject) =>
+    `${subject.name} ${subject.detail} ${subject.query}`
+      .toLocaleLowerCase()
+      .includes(needle)
+  )
   return (
     <div>
       <div className="mb-8 flex flex-col justify-between gap-5 sm:mb-10 sm:flex-row sm:items-end">
@@ -166,7 +184,7 @@ export function LandingSubjectDirectory() {
             <SparkleStarIcon className="size-3.5 shrink-0" />
             <span>বিষয়ভিত্তিক অনুশীলন</span>
           </div>
-          <h2 id="subjects-title" className="mt-3 landing-section-title">
+          <h2 id="subjects-title" className="mt-3 font-display text-3xl leading-tight font-extrabold tracking-tight text-balance text-foreground sm:text-4xl lg:text-5xl">
             কী শিখতে চান আজ?
           </h2>
         </div>
@@ -176,36 +194,89 @@ export function LandingSubjectDirectory() {
         >
           <span>সব বিষয় দেখুন</span>
           <ArrowRight
-            className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+            className="size-4 transition-colors duration-150 ease-out"
             aria-hidden="true"
           />
         </Link>
       </div>
 
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-base font-medium text-foreground/65">
+          যে বিষয়ে আরও চর্চা দরকার, সেখান থেকেই শুরু করুন।
+        </p>
+        <div className="flex min-h-12 items-center gap-2 rounded-xl border border-foreground/20 bg-card px-4 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40 sm:w-72">
+          <Search
+            aria-hidden="true"
+            className="size-4 shrink-0 text-foreground/50"
+          />
+          <label htmlFor="subject-search" className="sr-only">
+            বিষয় খুঁজুন
+          </label>
+          <input
+            id="subject-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="বিষয় খুঁজুন…"
+            className="min-w-0 flex-1 bg-transparent py-3 text-base text-foreground outline-none placeholder:text-foreground/50"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="খোঁজা মুছুন"
+              className="flex size-9 items-center justify-center rounded-lg hover:bg-accent"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          )}
+        </div>
+      </div>
+      <p className="sr-only" role="status">
+        {subjects.length}টি বিষয় পাওয়া গেছে
+      </p>
+      {subjects.length === 0 && (
+        <div className="rounded-2xl bg-card p-6 text-center">
+          <p className="text-lg font-bold">এই নামে কোনো বিষয় পাওয়া যায়নি</p>
+          <button
+            type="button"
+            onClick={() => setSearch("")}
+            className="mt-3 min-h-11 rounded-xl bg-accent px-5 font-bold text-foreground"
+          >
+            সব বিষয় দেখুন
+          </button>
+        </div>
+      )}
       <nav
         aria-label="অনুশীলনের বিষয়"
         className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
       >
-        {SUBJECTS.map(({ name, detail, query, renderIcon }) => (
+        {subjects.map(({ name, detail, query, renderIcon }) => (
           <Link
             key={query}
             href={`/quick-practice?q=${encodeURIComponent(query)}`}
-            className="group flex min-h-32 min-w-0 flex-col items-start justify-center gap-3 rounded-[1.1rem] border border-border bg-background p-4 transition-colors duration-200 hover:border-primary/45 hover:bg-accent/35 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-32 sm:p-5"
+            className="group flex min-w-0 transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md flex-col items-start justify-start gap-2.5 rounded-[1.1rem] border border-border bg-surface-elevated shadow-sm p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-4"
           >
-            <span
-              aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-200 group-hover:bg-accent group-hover:text-foreground sm:size-11"
-            >
-              {renderIcon()}
+            <span className="flex w-full items-center justify-between gap-3">
+              <span
+                aria-hidden="true"
+                className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background text-primary shadow-sm"
+              >
+                {renderIcon()}
+              </span>
+              <ArrowUpRight
+                aria-hidden="true"
+                className="size-5 text-foreground/45 transition-colors group-hover:text-primary"
+              />
             </span>
             <span className="min-w-0">
               <span
                 lang={name === "English" ? "en" : "bn"}
-                className="block text-lg leading-snug font-bold text-foreground group-hover:text-foreground sm:text-[1.3rem]"
+                className="block text-[1.35rem] leading-snug font-extrabold text-foreground group-hover:text-foreground sm:text-2xl"
               >
                 {name}
               </span>
-              <span className="mt-1 block text-sm leading-relaxed font-medium text-foreground/65">
+              <span className="mt-1 block text-base leading-snug font-medium text-foreground/65">
                 {detail}
               </span>
             </span>

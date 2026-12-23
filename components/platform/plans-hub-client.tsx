@@ -31,28 +31,7 @@ import type {
   UserEntitlementSnapshot,
 } from "@/types/plans"
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { Progress } from "@/components/ui/progress"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -64,20 +43,42 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { EmptyState } from "@/components/ui/empty-state"
+import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import {
   Field,
   FieldDescription,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
+import {
+  FilterSearchInput,
+  FilterSegmentGroup,
+  FilterToolbar,
+  type ActiveFilterChip,
+} from "@/components/ui/filter-toolbar"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group"
+import { PaginationBar } from "@/components/ui/pagination-bar"
+import { Progress } from "@/components/ui/progress"
+import { Separator } from "@/components/ui/separator"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
   TableBody,
@@ -86,15 +87,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty"
-import { PaginationBar } from "@/components/ui/pagination-bar"
-import { Spinner } from "@/components/ui/spinner"
+import { Textarea } from "@/components/ui/textarea"
 import {
   ArrowRight,
   Bot,
@@ -126,13 +119,12 @@ interface BillingSummaryResponse {
   mfsOptions: MfsMerchantOption[]
 }
 
-const CYCLES: BillingCycle[] = ["MONTHLY", "QUARTERLY", "YEARLY", "LIFETIME"]
-const EMPTY_MFS_OPTIONS: MfsMerchantOption[] = []
+type OrderStatusFilter = "ALL" | "PAID" | "PENDING" | "REJECTED"
 
-const MODAL_INPUT_CLASS =
-  "h-12 rounded-2xl border-border/70 bg-secondary/35 px-4 text-[15px] shadow-none focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:shadow-none"
-const MODAL_TEXTAREA_CLASS =
-  "rounded-2xl border-border/70 bg-secondary/35 px-4 py-3 text-[15px] shadow-none focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15"
+const CYCLES: BillingCycle[] = ["MONTHLY", "QUARTERLY", "YEARLY", "LIFETIME"]
+const EMPTY_PLANS: SubscriptionPlanDto[] = []
+const EMPTY_ORDERS: PaymentOrderDto[] = []
+const EMPTY_MFS_OPTIONS: MfsMerchantOption[] = []
 
 function formatDateShort(ms: number | null): string {
   if (!ms) return "—"
@@ -157,6 +149,9 @@ export function PlansHubClient() {
   const queryClient = useQueryClient()
   const [selectedCycle, setSelectedCycle] = useState<BillingCycle>("YEARLY")
   const [ordersPage, setOrdersPage] = useState(1)
+  const [orderStatusFilter, setOrderStatusFilter] =
+    useState<OrderStatusFilter>("ALL")
+  const [orderSearch, setOrderSearch] = useState("")
 
   // Checkout dialog state
   const [checkoutPlan, setCheckoutPlan] = useState<SubscriptionPlanDto | null>(
@@ -179,7 +174,12 @@ export function PlansHubClient() {
   // Invoice receipt modal
   const [receiptOrder, setReceiptOrder] = useState<PaymentOrderDto | null>(null)
 
-  const { data: catalogData, isLoading: catalogLoading } = useQuery({
+  const {
+    data: catalogData,
+    isLoading: catalogLoading,
+    isError: catalogError,
+    refetch: refetchCatalog,
+  } = useQuery({
     queryKey: queryKeys.plans.catalog,
     queryFn: async ({ signal }) => {
       const res = await api.get<PlansCatalogResponse>("/plans", { signal })
@@ -188,7 +188,12 @@ export function PlansHubClient() {
     staleTime: 60 * 1000,
   })
 
-  const { data: billingData, isLoading: billingLoading } = useQuery({
+  const {
+    data: billingData,
+    isLoading: billingLoading,
+    isError: billingError,
+    refetch: refetchBilling,
+  } = useQuery({
     queryKey: queryKeys.plans.subscription({ page: ordersPage, pageSize: 8 }),
     queryFn: async ({ signal }) => {
       const res = await api.get<BillingSummaryResponse>(
@@ -200,18 +205,80 @@ export function PlansHubClient() {
     placeholderData: keepPreviousData,
   })
 
-  const plans = catalogData?.plans ?? []
+  const plans = catalogData?.plans ?? EMPTY_PLANS
   const mfsOptions =
     billingData?.mfsOptions ?? catalogData?.mfsOptions ?? EMPTY_MFS_OPTIONS
   const entitlements =
     billingData?.entitlements ?? catalogData?.entitlements ?? null
-  const orders = billingData?.orders ?? []
+  const orders = billingData?.orders ?? EMPTY_ORDERS
   const ordersPagination = billingData?.ordersPagination
 
   const activeMfs = useMemo(
     () => mfsOptions.find((m) => m.method === mfsMethod) ?? mfsOptions[0],
     [mfsOptions, mfsMethod]
   )
+
+  const orderStatusCounts = useMemo(
+    () => ({
+      paid: orders.filter((o) => o.status === "PAID").length,
+      pending: orders.filter(
+        (o) => o.status === "PENDING" || o.status === "UNDER_REVIEW"
+      ).length,
+      rejected: orders.filter((o) => o.status === "REJECTED").length,
+    }),
+    [orders]
+  )
+
+  const filteredOrders = useMemo(() => {
+    const q = orderSearch.trim().toLowerCase()
+    return orders.filter((order) => {
+      if (orderStatusFilter === "PAID" && order.status !== "PAID") return false
+      if (
+        orderStatusFilter === "PENDING" &&
+        order.status !== "PENDING" &&
+        order.status !== "UNDER_REVIEW"
+      ) {
+        return false
+      }
+      if (orderStatusFilter === "REJECTED" && order.status !== "REJECTED") {
+        return false
+      }
+      if (!q) return true
+      return (
+        order.invoiceNumber.toLowerCase().includes(q) ||
+        order.planName.toLowerCase().includes(q) ||
+        (order.transactionId?.toLowerCase().includes(q) ?? false) ||
+        PAYMENT_METHOD_LABELS[order.paymentMethod].toLowerCase().includes(q)
+      )
+    })
+  }, [orders, orderStatusFilter, orderSearch])
+
+  const orderFilterChips: ActiveFilterChip[] = []
+  if (orderStatusFilter !== "ALL") {
+    const labelMap: Record<OrderStatusFilter, string> = {
+      ALL: "All",
+      PAID: "Status: Paid",
+      PENDING: "Status: Pending",
+      REJECTED: "Status: Rejected",
+    }
+    orderFilterChips.push({
+      key: "orderStatus",
+      label: labelMap[orderStatusFilter],
+      onClear: () => setOrderStatusFilter("ALL"),
+    })
+  }
+  if (orderSearch.trim()) {
+    orderFilterChips.push({
+      key: "orderSearch",
+      label: `Search: "${orderSearch.trim()}"`,
+      onClear: () => setOrderSearch(""),
+    })
+  }
+
+  const resetOrderFilters = () => {
+    setOrderStatusFilter("ALL")
+    setOrderSearch("")
+  }
 
   const quoteMutation = useMutation({
     mutationFn: async (vars: {
@@ -386,22 +453,21 @@ export function PlansHubClient() {
   if (catalogLoading && billingLoading) {
     return (
       <div
-        className="flex flex-col gap-6"
+        className="flex w-full min-w-0 flex-col gap-5"
         role="status"
         aria-label="Loading plans"
         aria-busy="true"
       >
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-32 rounded-2xl" />
+            <Skeleton key={i} className="h-36 rounded-lg" />
           ))}
         </div>
         <div className="grid gap-5 lg:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-[28rem] rounded-3xl" />
+            <Skeleton key={i} className="h-112 rounded-lg" />
           ))}
         </div>
-        <Skeleton className="h-64 rounded-3xl" />
       </div>
     )
   }
@@ -453,28 +519,40 @@ export function PlansHubClient() {
   ]
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 sm:gap-7">
-      <h1 className="sr-only">Plans & Billing</h1>
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      <h1 className="sr-only">Plans &amp; Billing</h1>
 
-      {/* Row 1: Dashboard-Style 4 KPI Cards (Active Plan + 3 Live Daily Quotas) */}
+      {(catalogError || billingError) && (
+        <QueryErrorAlert
+          title="Could not load billing information"
+          description="Plan details or invoice history could not be fetched right now."
+          onRetry={() => {
+            if (catalogError) void refetchCatalog()
+            if (billingError) void refetchBilling()
+          }}
+        />
+      )}
+
+      {/* Row 1: Bold Active Plan + 3 Live Daily Quota KPI Cards */}
       {entitlements && currentPlan && (
         <section
           aria-label="Subscription status and daily usage"
-          className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+          className="grid grid-cols-2 gap-4 xl:grid-cols-4"
         >
-          {/* Active Plan Metric Card */}
-          <div className="group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.09] p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:to-primary/[0.15] hover:shadow-lg sm:p-5">
+          <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border border-t-4 border-t-primary bg-surface-elevated p-5 shadow-2xs sm:p-6">
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-sm font-medium text-muted-foreground">
+              <span className="truncate text-sm font-extrabold text-muted-foreground">
                 Active Plan
               </span>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary to-primary/80 text-primary-foreground shadow-xs transition-transform duration-300 group-hover:scale-110">
-                <Crown className="size-4" strokeWidth={1.85} aria-hidden="true" />
-              </span>
+              <Crown
+                className="size-5 shrink-0 text-accent-text"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
             </div>
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="truncate text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                <p className="truncate font-display text-3xl leading-none font-extrabold tracking-tight text-foreground sm:text-4xl">
                   {currentPlan.tier === "FREE"
                     ? "Starter"
                     : currentPlan.tier === "PRO"
@@ -482,20 +560,31 @@ export function PlansHubClient() {
                       : "Ultimate"}
                 </p>
                 {isStaffBypass ? (
-                  <Badge variant="success">Staff</Badge>
+                  <Badge
+                    variant="success"
+                    className="rounded-sm px-2 py-0.5 text-xs font-extrabold sm:text-sm"
+                  >
+                    Staff
+                  </Badge>
                 ) : currentSub?.cancelAtPeriodEnd ? (
-                  <Badge variant="warning">Ending</Badge>
+                  <Badge
+                    variant="warning"
+                    className="rounded-sm px-2 py-0.5 text-xs font-extrabold sm:text-sm"
+                  >
+                    Ending
+                  </Badge>
                 ) : (
                   <Badge
                     variant={
-                      currentPlan.tier === "FREE" ? "secondary" : "success"
+                      currentPlan.tier === "FREE" ? "outline" : "success"
                     }
+                    className="rounded-sm px-2 py-0.5 text-xs font-extrabold sm:text-sm"
                   >
                     Active
                   </Badge>
                 )}
               </div>
-              <p className="truncate text-xs text-muted-foreground">
+              <p className="truncate text-sm font-semibold text-muted-foreground">
                 {currentSub?.currentPeriodEndMs
                   ? `${currentSub.daysRemaining ?? 0} days left · ${formatDateShort(currentSub.currentPeriodEndMs)}`
                   : currentPlan.tier === "FREE"
@@ -505,7 +594,6 @@ export function PlansHubClient() {
             </div>
           </div>
 
-          {/* 3 Daily Quota Metric Cards */}
           {quotaCards.map(({ label, used, limit, icon: Icon }) => {
             const unlimited = limit === null || isStaffBypass
             const pct =
@@ -517,45 +605,41 @@ export function PlansHubClient() {
             return (
               <div
                 key={label}
-                className={cn(
-                  "group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:shadow-lg sm:p-5",
-                  nearCap
-                    ? "bg-linear-to-br from-card via-card to-warning/[0.08] hover:to-warning/[0.14]"
-                    : "bg-linear-to-br from-card via-card to-primary/[0.045] hover:to-primary/[0.1]"
-                )}
+                className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-medium text-muted-foreground">
+                  <span className="truncate text-sm font-extrabold text-muted-foreground">
                     {label}
                   </span>
-                  <span
+                  <Icon
                     className={cn(
-                      "flex size-8 shrink-0 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110",
-                      nearCap
-                        ? "bg-warning-subtle text-warning"
-                        : "bg-secondary/80 text-muted-foreground group-hover:bg-primary/14 group-hover:text-primary"
+                      "size-5 shrink-0",
+                      nearCap ? "text-warning" : "text-accent-text"
                     )}
-                  >
-                    <Icon
-                      className="size-4"
-                      strokeWidth={1.8}
-                      aria-hidden="true"
-                    />
-                  </span>
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
                 </div>
 
                 <div className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-baseline gap-1.5">
-                    <p className="text-3xl font-semibold tracking-tight text-foreground tabular-nums sm:text-4xl">
+                    <p
+                      className={cn(
+                        "font-display text-3xl leading-none font-extrabold tracking-tight tabular-nums sm:text-4xl",
+                        nearCap ? "text-warning" : "text-foreground"
+                      )}
+                    >
                       {used}
                     </p>
-                    <span className="text-sm font-medium text-muted-foreground">
+                    <span className="text-sm font-extrabold text-muted-foreground tabular-nums">
                       {unlimited ? "/ ∞" : `/ ${limit}`}
                     </span>
                   </div>
                   <Progress
                     value={unlimited ? 100 : pct}
-                    className="h-1.5"
+                    label={label}
+                    className="h-2 rounded-sm"
+                    indicatorClassName={nearCap ? "bg-warning" : "bg-primary"}
                   />
                 </div>
               </div>
@@ -564,15 +648,16 @@ export function PlansHubClient() {
         </section>
       )}
 
-      {/* Row 2: Sleek Entitlement Strip + Cancel Renewal Action */}
+      {/* Row 2: Entitlement Perks Bar + Cancel Renewal Action */}
       {entitlements && currentPlan && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-5 py-3.5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-elevated px-5 py-4 shadow-2xs sm:px-6">
           <div className="flex flex-wrap items-center gap-2">
             {perkPills.map((perk) => (
               <Badge
                 key={perk.label}
-                variant={perk.enabled ? "success" : "secondary"}
+                variant={perk.enabled ? "success" : "outline"}
                 dot={perk.enabled}
+                className="rounded-sm px-2.5 py-1 text-xs font-extrabold sm:text-sm"
               >
                 {perk.label}
               </Badge>
@@ -588,28 +673,28 @@ export function PlansHubClient() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-8 rounded-full px-3 text-xs text-muted-foreground hover:text-destructive"
+                    className="h-9 rounded-md px-3 text-sm font-extrabold text-muted-foreground hover:text-destructive-text"
                   >
                     Cancel renewal
                   </Button>
                 </AlertDialogTrigger>
-                <AlertDialogContent className="rounded-3xl">
+                <AlertDialogContent className="rounded-lg p-6">
                   <AlertDialogHeader>
-                    <AlertDialogTitle>
+                    <AlertDialogTitle className="font-display text-xl font-extrabold">
                       Cancel subscription renewal?
                     </AlertDialogTitle>
-                    <AlertDialogDescription>
+                    <AlertDialogDescription className="text-sm font-semibold sm:text-base">
                       Your {currentPlan.name} access remains active until{" "}
                       {formatDateShort(currentSub.currentPeriodEndMs)}. All
                       progress and exam scores stay completely safe.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel className="rounded-full">
+                    <AlertDialogCancel className="h-10 rounded-md font-bold">
                       Keep Plan
                     </AlertDialogCancel>
                     <AlertDialogAction
-                      className="rounded-full"
+                      className="h-10 rounded-md font-extrabold"
                       onClick={() => cancelMutation.mutate()}
                       disabled={cancelMutation.isPending}
                     >
@@ -625,46 +710,33 @@ export function PlansHubClient() {
         </div>
       )}
 
-      {/* Row 3: Plans Grid with Floating Pill Billing Cycle Switcher */}
+      {/* Row 3: Plans Grid with Unified FilterToolbar Billing Cycle Switcher */}
       <section aria-label="Subscription plans" className="flex flex-col gap-5">
-        <div className="flex flex-col items-start justify-between gap-3.5 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-              Plans
+        <FilterToolbar aria-label="Select billing cycle">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+              Choose Your Plan
             </h2>
-            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-card px-2 text-xs font-semibold text-muted-foreground shadow-xs tabular-nums">
-              {plans.length}
+            <span className="text-sm font-semibold text-muted-foreground sm:text-base">
+              {plans.length} plans available
             </span>
           </div>
 
-          <div className="max-w-full overflow-x-auto rounded-full bg-card p-1.5 shadow-sm">
-            <ToggleGroup
-              type="single"
-              value={selectedCycle}
-              onValueChange={(val) => {
-                if (val) setSelectedCycle(val as BillingCycle)
-              }}
-              className="gap-1"
-            >
-              {CYCLES.map((cycle) => (
-                <ToggleGroupItem
-                  key={cycle}
-                  value={cycle}
-                  className="h-9 rounded-full border-0 px-3.5 text-xs font-medium data-[state=on]:bg-primary data-[state=on]:text-primary-foreground sm:px-4 sm:text-sm"
-                >
-                  {BILLING_CYCLE_META[cycle].labelBn}
-                  {cycle === "YEARLY" && (
-                    <span className="ml-1.5 rounded-full bg-primary-foreground/15 px-1.5 py-0.5 text-[10px] font-semibold">
-                      -30%
-                    </span>
-                  )}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-        </div>
+          <FilterSegmentGroup
+            value={selectedCycle}
+            onValueChange={(val) => setSelectedCycle(val as BillingCycle)}
+            ariaLabel="Billing cycle"
+            options={CYCLES.map((cycle) => ({
+              value: cycle,
+              label:
+                cycle === "YEARLY"
+                  ? `${BILLING_CYCLE_META[cycle].labelBn} (-30%)`
+                  : BILLING_CYCLE_META[cycle].labelBn,
+            }))}
+          />
+        </FilterToolbar>
 
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           {plans.map((plan) => {
             const pricePaisa = getPlanPriceForCycle(plan, selectedCycle)
             const savingsPct = computeCycleSavingsPercent(
@@ -680,299 +752,388 @@ export function PlansHubClient() {
               plan.tier !== "FREE" && pricePaisa <= 0
 
             return (
-              <Card
+              <article
                 key={plan.id}
                 className={cn(
-                  "flex flex-col justify-between border-0 shadow-sm transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1.5 hover:shadow-xl",
+                  "flex flex-col justify-between gap-5 rounded-lg border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6",
                   plan.isPopular
-                    ? "bg-linear-to-br from-card via-card to-primary/[0.08] ring-2 ring-primary/25"
-                    : "bg-card"
+                    ? "border-primary/50 border-t-4 border-t-primary"
+                    : "border-border"
                 )}
               >
-                <CardHeader className="flex flex-col gap-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-xl font-semibold tracking-tight">
-                      {plan.name}
-                    </CardTitle>
-                    {plan.badgeText && (
-                      <Badge
-                        variant={plan.isPopular ? "default" : "secondary"}
-                      >
-                        {plan.badgeText}
-                      </Badge>
-                    )}
+                <div className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                        {plan.name}
+                      </h3>
+                      {plan.badgeText && (
+                        <Badge
+                          variant={plan.isPopular ? "default" : "accent"}
+                          className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                        >
+                          {plan.badgeText}
+                        </Badge>
+                      )}
+                    </div>
+
+                    <p className="text-sm font-semibold text-muted-foreground sm:text-base">
+                      {plan.tagline}
+                    </p>
                   </div>
 
-                  <p className="text-sm text-muted-foreground">{plan.tagline}</p>
-
-                  <div className="flex items-baseline gap-2 pt-2">
-                    <span className="text-4xl font-semibold tracking-tight text-foreground tabular-nums sm:text-5xl">
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <span className="font-display text-3xl leading-none font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
                       {formatBdtFromPaisa(pricePaisa)}
                     </span>
-                    <span className="text-sm font-medium text-muted-foreground">
+                    <span className="text-sm font-extrabold text-muted-foreground">
                       {plan.tier === "FREE"
                         ? "forever"
                         : BILLING_CYCLE_META[selectedCycle].shortLabel}
                     </span>
                     {savingsPct > 0 && (
-                      <Badge variant="success" className="ml-auto">
+                      <Badge
+                        variant="success"
+                        className="ml-auto rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                      >
                         Save {savingsPct}%
                       </Badge>
                     )}
                   </div>
-                </CardHeader>
 
-                <CardContent className="flex flex-1 flex-col gap-5">
-                  {/* Compact Quota Pills */}
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className="rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-foreground">
+                  {/* Clean Quota Summary Pills */}
+                  <div className="flex flex-wrap gap-2">
+                    <Badge
+                      variant="secondary"
+                      className="rounded-sm px-2.5 py-1 text-xs font-extrabold sm:text-sm"
+                    >
                       {formatLimitLabel(plan.dailyExamLimit, "Exams")}
-                    </span>
-                    <span className="rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-foreground">
+                    </Badge>
+                    <Badge
+                      variant="secondary"
+                      className="rounded-sm px-2.5 py-1 text-xs font-extrabold sm:text-sm"
+                    >
                       {formatLimitLabel(plan.dailyAiTutorLimit, "AI Tutor")}
-                    </span>
-                    <span className="rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-foreground">
+                    </Badge>
+                    <Badge
+                      variant="secondary"
+                      className="rounded-sm px-2.5 py-1 text-xs font-extrabold sm:text-sm"
+                    >
                       {formatLimitLabel(
                         plan.maxFriendChallengesPerDay,
                         "Battles"
                       )}
-                    </span>
+                    </Badge>
                   </div>
 
-                  <Separator className="bg-border/50" />
-
-                  <ul className="flex flex-1 flex-col gap-3 text-sm text-foreground">
+                  <ul className="flex flex-1 flex-col gap-2.5 border-t border-border/75 pt-4 text-sm text-foreground sm:text-base">
                     {plan.features.map((feature) => (
                       <li key={feature} className="flex items-start gap-2.5">
-                        <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary">
-                          <Check
-                            className="size-3"
-                            strokeWidth={2.5}
-                            aria-hidden="true"
-                          />
+                        <Check
+                          className="mt-0.5 size-5 shrink-0 text-success"
+                          strokeWidth={2.5}
+                          aria-hidden="true"
+                        />
+                        <span className="leading-snug font-semibold">
+                          {feature}
                         </span>
-                        <span className="leading-snug">{feature}</span>
                       </li>
                     ))}
                   </ul>
+                </div>
 
-                  <Button
-                    size="lg"
-                    className="mt-2 h-12 w-full rounded-full text-[15px] font-medium"
-                    variant={
-                      isCurrent && plan.tier === "FREE"
-                        ? "secondary"
-                        : plan.isPopular
-                          ? "default"
-                          : "outline"
-                    }
-                    disabled={
-                      isPaidCycleUnavailable ||
-                      (isCurrent && plan.tier === "FREE")
-                    }
-                    onClick={() => openCheckout(plan)}
-                  >
-                    {isCurrent && plan.tier === "FREE" ? (
-                      <>
-                        <CheckCircle2 data-icon="inline-start" />
-                        Active Plan
-                      </>
-                    ) : isCurrent ? (
-                      <>
-                        <Sparkles data-icon="inline-start" />
-                        Renew / Extend
-                      </>
-                    ) : isHigherTier ? (
-                      <>
-                        Upgrade to {plan.name}
-                        <ArrowRight data-icon="inline-end" />
-                      </>
-                    ) : (
-                      <>
-                        Select {plan.name}
-                        <ArrowRight data-icon="inline-end" />
-                      </>
-                    )}
-                  </Button>
-                </CardContent>
-              </Card>
+                <Button
+                  size="sm"
+                  className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
+                  variant={
+                    isCurrent && plan.tier === "FREE"
+                      ? "outline"
+                      : plan.isPopular
+                        ? "default"
+                        : "outline"
+                  }
+                  disabled={
+                    isPaidCycleUnavailable ||
+                    (isCurrent && plan.tier === "FREE")
+                  }
+                  onClick={() => openCheckout(plan)}
+                >
+                  {isCurrent && plan.tier === "FREE" ? (
+                    <>
+                      <CheckCircle2
+                        data-icon="inline-start"
+                        aria-hidden="true"
+                      />
+                      Active Plan
+                    </>
+                  ) : isCurrent ? (
+                    <>
+                      <Sparkles data-icon="inline-start" aria-hidden="true" />
+                      Renew / Extend
+                    </>
+                  ) : isHigherTier ? (
+                    <>
+                      Upgrade to {plan.name}
+                      <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                    </>
+                  ) : (
+                    <>
+                      Select {plan.name}
+                      <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                    </>
+                  )}
+                </Button>
+              </article>
             )
           })}
         </div>
       </section>
 
-      {/* Row 4: Clean Billing & Invoice History Card */}
-      <Card className="border-0 shadow-sm">
-        <CardHeader>
-          <CardTitle>
-            <h2>Billing History</h2>
-          </CardTitle>
-          <CardAction>
-            <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-secondary/70 px-2.5 text-xs font-semibold text-muted-foreground tabular-nums">
-              {ordersPagination?.total ?? orders.length}
-            </span>
-          </CardAction>
-        </CardHeader>
+      {/* Row 4: Billing & Invoice History */}
+      <section
+        aria-label="Billing history"
+        className="flex min-w-0 flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <Receipt
+              className="size-6 shrink-0 text-accent-text"
+              strokeWidth={2.2}
+              aria-hidden="true"
+            />
+            <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+              Billing History
+            </h2>
+          </div>
+          <span className="text-sm font-extrabold text-muted-foreground tabular-nums sm:text-base">
+            {ordersPagination?.total ?? orders.length} records
+          </span>
+        </div>
 
-        <CardContent className="flex flex-col gap-4">
-          {orders.length === 0 ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <FileText />
-                </EmptyMedia>
-                <EmptyTitle>No invoices yet</EmptyTitle>
-                <EmptyDescription>
-                  Your subscription receipts and bKash, Nagad, or Rocket
-                  verification records will show here.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : (
-            <>
-              <div className="overflow-x-auto rounded-2xl border border-border/50">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-secondary/35 hover:bg-secondary/35">
-                      <TableHead>Invoice</TableHead>
-                      <TableHead>Plan</TableHead>
-                      <TableHead>Payment</TableHead>
-                      <TableHead>Amount</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead className="text-right">Receipt</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {orders.map((order) => {
-                      const statusMeta = ORDER_STATUS_LABELS[order.status]
-                      return (
-                        <TableRow key={order.id}>
-                          <TableCell className="font-mono text-xs font-medium">
-                            {order.invoiceNumber}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-col">
-                              <span className="font-medium text-foreground">
-                                {order.planName}
-                              </span>
-                              <span className="text-xs text-muted-foreground">
-                                {BILLING_CYCLE_META[order.billingCycle].label}
-                                {order.couponCode
-                                  ? ` · ${order.couponCode}`
-                                  : ""}
-                              </span>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-col">
-                              <span className="text-sm font-medium">
-                                {PAYMENT_METHOD_LABELS[order.paymentMethod]}
-                              </span>
-                              {order.transactionId && (
-                                <span className="font-mono text-xs text-muted-foreground">
-                                  {order.transactionId}
-                                </span>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="font-semibold tabular-nums">
-                            {formatBdtFromPaisa(order.finalAmountPaisa)}
-                            {order.discountPaisa > 0 && (
-                              <span className="block text-xs font-normal text-muted-foreground line-through">
-                                {formatBdtFromPaisa(order.subtotalPaisa)}
+        {orders.length > 0 && (
+          <FilterToolbar
+            aria-label="Filter billing history"
+            chips={orderFilterChips}
+            onResetAll={resetOrderFilters}
+          >
+            <FilterSegmentGroup
+              value={orderStatusFilter}
+              onValueChange={(v) => setOrderStatusFilter(v as OrderStatusFilter)}
+              ariaLabel="Filter invoices by status"
+              options={[
+                { value: "ALL", label: "All", count: orders.length },
+                { value: "PAID", label: "Paid", count: orderStatusCounts.paid },
+                {
+                  value: "PENDING",
+                  label: "Pending",
+                  count: orderStatusCounts.pending,
+                },
+                {
+                  value: "REJECTED",
+                  label: "Rejected",
+                  count: orderStatusCounts.rejected,
+                },
+              ]}
+            />
+            <div className="flex flex-1 sm:max-w-sm">
+              <FilterSearchInput
+                value={orderSearch}
+                onChange={setOrderSearch}
+                placeholder="Search invoice, plan, or TrxID..."
+                ariaLabel="Search billing history"
+              />
+            </div>
+          </FilterToolbar>
+        )}
+
+        {filteredOrders.length === 0 ? (
+          <EmptyState
+            icon={<FileText aria-hidden="true" />}
+            title={
+              orders.length === 0
+                ? "No invoices yet"
+                : "No invoices match your filter"
+            }
+            description={
+              orders.length === 0
+                ? "Your subscription receipts and bKash, Nagad, or Rocket verification records will show here."
+                : "Try clearing your search or status filter."
+            }
+            className="border-0 bg-transparent px-2 py-8"
+          />
+        ) : (
+          <div className="flex flex-col gap-4 border-t border-border/75 pt-2">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="py-3 text-sm font-extrabold text-muted-foreground">
+                      Invoice
+                    </TableHead>
+                    <TableHead className="py-3 text-sm font-extrabold text-muted-foreground">
+                      Plan
+                    </TableHead>
+                    <TableHead className="py-3 text-sm font-extrabold text-muted-foreground">
+                      Payment
+                    </TableHead>
+                    <TableHead className="py-3 text-sm font-extrabold text-muted-foreground">
+                      Amount
+                    </TableHead>
+                    <TableHead className="py-3 text-sm font-extrabold text-muted-foreground">
+                      Status
+                    </TableHead>
+                    <TableHead className="py-3 text-sm font-extrabold text-muted-foreground">
+                      Date
+                    </TableHead>
+                    <TableHead className="py-3 text-right text-sm font-extrabold text-muted-foreground">
+                      Receipt
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredOrders.map((order) => {
+                    const statusMeta = ORDER_STATUS_LABELS[order.status]
+                    const badgeVariant =
+                      statusMeta.variant === "secondary"
+                        ? "outline"
+                        : statusMeta.variant
+                    return (
+                      <TableRow
+                        key={order.id}
+                        className="transition-[background-color] duration-150 ease-out hover:bg-muted/35"
+                      >
+                        <TableCell className="py-3.5 font-mono text-sm font-extrabold">
+                          {order.invoiceNumber}
+                        </TableCell>
+                        <TableCell className="py-3.5">
+                          <div className="flex flex-col">
+                            <span className="text-sm font-extrabold text-foreground sm:text-base">
+                              {order.planName}
+                            </span>
+                            <span className="text-sm font-semibold text-muted-foreground">
+                              {BILLING_CYCLE_META[order.billingCycle].label}
+                              {order.couponCode
+                                ? ` · ${order.couponCode}`
+                                : ""}
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-3.5">
+                          <div className="flex flex-col">
+                            <span className="text-sm font-bold text-foreground sm:text-base">
+                              {PAYMENT_METHOD_LABELS[order.paymentMethod]}
+                            </span>
+                            {order.transactionId && (
+                              <span className="font-mono text-xs font-semibold text-muted-foreground sm:text-sm">
+                                {order.transactionId}
                               </span>
                             )}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-col gap-1">
-                              <Badge variant={statusMeta.variant} dot>
-                                {statusMeta.label}
-                              </Badge>
-                              {order.rejectionReason && (
-                                <span className="max-w-44 truncate text-xs text-destructive">
-                                  {order.rejectionReason}
-                                </span>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground tabular-nums">
-                            {formatDateShort(order.createdAtMs)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 rounded-full px-3 text-xs"
-                              onClick={() => setReceiptOrder(order)}
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-3.5 text-sm font-extrabold tabular-nums sm:text-base">
+                          {formatBdtFromPaisa(order.finalAmountPaisa)}
+                          {order.discountPaisa > 0 && (
+                            <span className="block text-xs font-bold text-muted-foreground line-through sm:text-sm">
+                              {formatBdtFromPaisa(order.subtotalPaisa)}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-3.5">
+                          <div className="flex flex-col gap-1">
+                            <Badge
+                              variant={badgeVariant}
+                              dot
+                              className="w-fit rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
                             >
-                              View
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
+                              {statusMeta.label}
+                            </Badge>
+                            {order.rejectionReason && (
+                              <span className="max-w-44 truncate text-xs font-bold text-destructive-text sm:text-sm">
+                                {order.rejectionReason}
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-3.5 text-sm font-semibold text-muted-foreground tabular-nums">
+                          {formatDateShort(order.createdAtMs)}
+                        </TableCell>
+                        <TableCell className="py-3.5 text-right">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-9 rounded-md px-3.5 text-sm font-extrabold"
+                            onClick={() => setReceiptOrder(order)}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
 
-              {ordersPagination && ordersPagination.totalPages > 1 && (
-                <PaginationBar
-                  pagination={ordersPagination}
-                  onPageChange={setOrdersPage}
-                />
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
+            {ordersPagination && ordersPagination.totalPages > 1 && (
+              <PaginationBar
+                pagination={ordersPagination}
+                onPageChange={setOrdersPage}
+              />
+            )}
+          </div>
+        )}
+      </section>
 
-      {/* Modern Rounded Checkout Dialog */}
+      {/* Checkout Dialog */}
       <Dialog
         open={Boolean(checkoutPlan)}
         onOpenChange={(open) => {
           if (!open) setCheckoutPlan(null)
         }}
       >
-        <DialogContent className="max-h-[90svh] overflow-y-auto rounded-3xl sm:max-w-xl">
+        <DialogContent className="max-h-screen overflow-y-auto rounded-lg p-6 sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2.5 text-xl">
-              <span className="flex size-9 items-center justify-center rounded-2xl bg-primary/12 text-primary">
-                <ShieldCheck className="size-5" aria-hidden="true" />
-              </span>
+            <DialogTitle className="flex items-center gap-2.5 font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+              <ShieldCheck
+                className="size-5 shrink-0 text-accent-text"
+                aria-hidden="true"
+              />
               {checkoutPlan?.name}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-sm font-semibold sm:text-base">
               {BILLING_CYCLE_META[selectedCycle].label} billing · Server-verified
               pricing
             </DialogDescription>
           </DialogHeader>
 
           {checkoutPlan && (
-            <form onSubmit={handleSubmitCheckout} className="flex flex-col gap-5">
+            <form
+              onSubmit={handleSubmitCheckout}
+              className="flex flex-col gap-4"
+            >
               {/* Order Summary */}
-              <div className="flex flex-col gap-2.5 rounded-2xl bg-secondary/40 p-4 text-sm">
+              <div className="flex flex-col gap-2.5 border-y border-border/75 py-4 text-sm sm:text-base">
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">
+                  <span className="font-semibold text-muted-foreground">
                     {checkoutPlan.name} (
                     {BILLING_CYCLE_META[selectedCycle].label})
                   </span>
-                  <span className="font-medium tabular-nums">
+                  <span className="font-extrabold tabular-nums">
                     {formatBdtFromPaisa(checkoutSubtotal)}
                   </span>
                 </div>
                 {checkoutDiscount > 0 && (
-                  <div className="flex items-center justify-between text-success">
+                  <div className="flex items-center justify-between font-bold text-success">
                     <span>Promo ({appliedQuote?.coupon?.code})</span>
-                    <span className="font-medium tabular-nums">
+                    <span className="font-extrabold tabular-nums">
                       -{formatBdtFromPaisa(checkoutDiscount)}
                     </span>
                   </div>
                 )}
-                <Separator className="bg-border/60" />
-                <div className="flex items-center justify-between text-base font-semibold text-foreground">
+                <Separator />
+                <div className="flex items-center justify-between font-display text-lg font-extrabold text-foreground">
                   <span>Total Payable</span>
-                  <span className="text-lg tabular-nums">
+                  <span className="text-2xl text-accent-text tabular-nums">
                     {formatBdtFromPaisa(checkoutFinal)}
                   </span>
                 </div>
@@ -982,16 +1143,20 @@ export function PlansHubClient() {
               {checkoutPlan.tier !== "FREE" && (
                 <FieldGroup>
                   <Field data-invalid={Boolean(quoteError)}>
-                    <FieldLabel htmlFor="checkout-promo">
+                    <FieldLabel
+                      htmlFor="checkout-promo"
+                      className="text-sm font-extrabold"
+                    >
                       Promo Code
                     </FieldLabel>
-                    <InputGroup className="h-12 rounded-2xl border-border/70 bg-secondary/35">
+                    <InputGroup className="h-11 rounded-md border-border bg-surface-elevated">
                       <InputGroupAddon align="inline-start">
-                        <Tag />
+                        <Tag aria-hidden="true" />
                       </InputGroupAddon>
                       <InputGroupInput
                         id="checkout-promo"
                         placeholder="e.g. WELCOME25"
+                        className="font-mono text-sm font-bold sm:text-base"
                         value={couponInput}
                         onChange={(e) =>
                           setCouponInput(e.target.value.toUpperCase())
@@ -1001,8 +1166,8 @@ export function PlansHubClient() {
                       <InputGroupAddon align="inline-end">
                         <InputGroupButton
                           type="button"
-                          variant="secondary"
-                          className="rounded-xl"
+                          variant="outline"
+                          className="h-8 rounded-md px-3 text-sm font-extrabold"
                           onClick={handleApplyCoupon}
                           disabled={quoteMutation.isPending}
                         >
@@ -1011,12 +1176,12 @@ export function PlansHubClient() {
                       </InputGroupAddon>
                     </InputGroup>
                     {quoteError && (
-                      <FieldDescription className="text-destructive">
+                      <FieldDescription className="text-sm font-bold text-destructive-text">
                         {quoteError}
                       </FieldDescription>
                     )}
                     {appliedQuote?.coupon && (
-                      <FieldDescription className="text-success">
+                      <FieldDescription className="text-sm font-bold text-success">
                         Applied: {appliedQuote.coupon.title}
                       </FieldDescription>
                     )}
@@ -1026,10 +1191,12 @@ export function PlansHubClient() {
 
               {/* Payment Method */}
               {isInstantActivation ? (
-                <Alert className="rounded-2xl border-success/30 bg-success-subtle/50">
-                  <Sparkles className="text-success" />
-                  <AlertTitle>Ready for Instant Activation</AlertTitle>
-                  <AlertDescription>
+                <Alert className="rounded-lg border-success/30 bg-success-subtle">
+                  <Sparkles className="text-success" aria-hidden="true" />
+                  <AlertTitle className="text-base font-extrabold text-success">
+                    Ready for Instant Activation
+                  </AlertTitle>
+                  <AlertDescription className="text-sm font-semibold text-foreground sm:text-base">
                     Total payable is {formatBdtFromPaisa(0)}. Activate{" "}
                     {checkoutPlan.name} immediately with no waiting time.
                   </AlertDescription>
@@ -1037,46 +1204,30 @@ export function PlansHubClient() {
               ) : (
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col gap-2">
-                    <span className="text-sm font-medium text-foreground">
+                    <span className="text-sm font-extrabold text-foreground">
                       Payment Method
                     </span>
-                    <div className="rounded-2xl bg-secondary/45 p-1.5">
-                      <ToggleGroup
-                        type="single"
-                        value={mfsMethod}
-                        onValueChange={(v) => {
-                          if (v) setMfsMethod(v as "BKASH" | "NAGAD" | "ROCKET")
-                        }}
-                        className="grid w-full grid-cols-3 gap-1"
-                      >
-                        <ToggleGroupItem
-                          value="BKASH"
-                          className="h-10 rounded-xl border-0 font-medium data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
-                        >
-                          bKash
-                        </ToggleGroupItem>
-                        <ToggleGroupItem
-                          value="NAGAD"
-                          className="h-10 rounded-xl border-0 font-medium data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
-                        >
-                          Nagad
-                        </ToggleGroupItem>
-                        <ToggleGroupItem
-                          value="ROCKET"
-                          className="h-10 rounded-xl border-0 font-medium data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
-                        >
-                          Rocket
-                        </ToggleGroupItem>
-                      </ToggleGroup>
-                    </div>
+                    <FilterSegmentGroup
+                      value={mfsMethod}
+                      onValueChange={(v) =>
+                        setMfsMethod(v as "BKASH" | "NAGAD" | "ROCKET")
+                      }
+                      ariaLabel="Mobile financial service method"
+                      className="grid w-full grid-cols-3"
+                      options={[
+                        { value: "BKASH", label: "bKash" },
+                        { value: "NAGAD", label: "Nagad" },
+                        { value: "ROCKET", label: "Rocket" },
+                      ]}
+                    />
                   </div>
 
                   {activeMfs && (
-                    <div className="flex flex-col gap-3 rounded-2xl bg-accent/35 p-4">
+                    <div className="flex flex-col gap-3 rounded-lg border border-primary/25 bg-accent/45 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                        <div className="flex items-center gap-2 text-sm font-extrabold text-foreground sm:text-base">
                           <Wallet
-                            className="size-4 text-primary"
+                            className="size-4 text-accent-text"
                             aria-hidden="true"
                           />
                           <span>
@@ -1086,18 +1237,18 @@ export function PlansHubClient() {
                         </div>
                         <Button
                           type="button"
-                          variant="secondary"
+                          variant="outline"
                           size="sm"
-                          className="h-8 rounded-full bg-card px-3 font-mono text-xs shadow-xs"
+                          className="h-9 rounded-md bg-surface-elevated px-3 font-mono text-sm font-extrabold"
                           onClick={() =>
                             handleCopyNumber(activeMfs.accountNumber)
                           }
                         >
-                          <Copy data-icon="inline-start" />
+                          <Copy data-icon="inline-start" aria-hidden="true" />
                           {activeMfs.accountNumber}
                         </Button>
                       </div>
-                      <ol className="flex list-decimal flex-col gap-1 pl-4 text-xs leading-relaxed text-muted-foreground">
+                      <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm leading-relaxed font-semibold text-muted-foreground">
                         {activeMfs.steps.map((step) => (
                           <li key={step}>{step}</li>
                         ))}
@@ -1105,10 +1256,13 @@ export function PlansHubClient() {
                     </div>
                   )}
 
-                  <FieldGroup>
-                    <div className="grid gap-4 sm:grid-cols-2">
+                  <FieldGroup className="gap-4">
+                    <div className="grid gap-3.5 sm:grid-cols-2">
                       <Field>
-                        <FieldLabel htmlFor="mfs-sender">
+                        <FieldLabel
+                          htmlFor="mfs-sender"
+                          className="text-sm font-extrabold"
+                        >
                           Your {mfsMethod} Number
                         </FieldLabel>
                         <Input
@@ -1116,13 +1270,16 @@ export function PlansHubClient() {
                           placeholder="017XXXXXXXX"
                           value={senderNumber}
                           onChange={(e) => setSenderNumber(e.target.value)}
-                          className={MODAL_INPUT_CLASS}
+                          className="h-11 rounded-md text-sm font-bold sm:text-base"
                           required
                         />
                       </Field>
 
                       <Field>
-                        <FieldLabel htmlFor="mfs-trx">
+                        <FieldLabel
+                          htmlFor="mfs-trx"
+                          className="text-sm font-extrabold"
+                        >
                           Transaction ID (TrxID)
                         </FieldLabel>
                         <Input
@@ -1132,14 +1289,17 @@ export function PlansHubClient() {
                           onChange={(e) =>
                             setTransactionId(e.target.value.toUpperCase())
                           }
-                          className={cn(MODAL_INPUT_CLASS, "font-mono")}
+                          className="h-11 rounded-md font-mono text-sm font-bold sm:text-base"
                           required
                         />
                       </Field>
                     </div>
 
                     <Field>
-                      <FieldLabel htmlFor="mfs-note">
+                      <FieldLabel
+                        htmlFor="mfs-note"
+                        className="text-sm font-extrabold"
+                      >
                         Note (Optional)
                       </FieldLabel>
                       <Textarea
@@ -1148,7 +1308,7 @@ export function PlansHubClient() {
                         placeholder="Optional reference for verification"
                         value={paymentNote}
                         onChange={(e) => setPaymentNote(e.target.value)}
-                        className={MODAL_TEXTAREA_CLASS}
+                        className="rounded-md text-sm font-semibold sm:text-base"
                       />
                     </Field>
                   </FieldGroup>
@@ -1156,24 +1316,52 @@ export function PlansHubClient() {
               )}
 
               {checkoutError && (
-                <Alert variant="destructive" className="rounded-2xl">
-                  <AlertTitle>Checkout Error</AlertTitle>
-                  <AlertDescription>{checkoutError}</AlertDescription>
+                <Alert variant="destructive" className="rounded-lg">
+                  <AlertTitle className="text-base font-extrabold">
+                    Checkout Error
+                  </AlertTitle>
+                  <AlertDescription className="text-sm font-semibold sm:text-base">
+                    {checkoutError}
+                  </AlertDescription>
                 </Alert>
               )}
 
-              <DialogFooter className="gap-2 pt-2">
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                By submitting payment you agree to our{" "}
+                <a
+                  href="/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-foreground underline underline-offset-4 hover:text-primary"
+                >
+                  Terms
+                </a>{" "}
+                and{" "}
+                <a
+                  href="/refund-policy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-foreground underline underline-offset-4 hover:text-primary"
+                >
+                  Refund Policy
+                </a>
+                .
+              </p>
+
+              <DialogFooter className="gap-2.5 pt-2">
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-11 rounded-full px-6"
+                  size="sm"
+                  className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
                   onClick={() => setCheckoutPlan(null)}
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
-                  className="h-11 rounded-full px-6"
+                  size="sm"
+                  className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
                   disabled={checkoutMutation.isPending}
                 >
                   {checkoutMutation.isPending && (
@@ -1189,91 +1377,116 @@ export function PlansHubClient() {
         </DialogContent>
       </Dialog>
 
-      {/* Clean Invoice Receipt Dialog */}
+      {/* Invoice Receipt Dialog */}
       <Dialog
         open={Boolean(receiptOrder)}
         onOpenChange={(open) => {
           if (!open) setReceiptOrder(null)
         }}
       >
-        <DialogContent className="rounded-3xl sm:max-w-md">
+        <DialogContent className="rounded-lg p-6 sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2.5 text-lg">
-              <span className="flex size-9 items-center justify-center rounded-2xl bg-primary/12 text-primary">
-                <Receipt className="size-4" aria-hidden="true" />
-              </span>
+            <DialogTitle className="flex items-center gap-2.5 font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+              <Receipt
+                className="size-5 shrink-0 text-accent-text"
+                aria-hidden="true"
+              />
               Invoice Receipt
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="text-sm font-semibold sm:text-base">
               Vittimul MCQ · Official Payment Record
             </DialogDescription>
           </DialogHeader>
 
           {receiptOrder && (
-            <div className="flex flex-col gap-3 rounded-2xl bg-secondary/35 p-5 text-sm">
+            <div className="flex flex-col gap-3 border-y border-border/75 py-4 text-sm sm:text-base">
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Invoice</span>
-                <span className="font-mono font-semibold">
+                <span className="font-semibold text-muted-foreground">
+                  Invoice
+                </span>
+                <span className="font-mono font-extrabold text-foreground">
                   {receiptOrder.invoiceNumber}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Status</span>
+                <span className="font-semibold text-muted-foreground">
+                  Status
+                </span>
                 <Badge
-                  variant={ORDER_STATUS_LABELS[receiptOrder.status].variant}
+                  variant={
+                    ORDER_STATUS_LABELS[receiptOrder.status].variant ===
+                    "secondary"
+                      ? "outline"
+                      : ORDER_STATUS_LABELS[receiptOrder.status].variant
+                  }
                   dot
+                  className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
                 >
                   {ORDER_STATUS_LABELS[receiptOrder.status].label}
                 </Badge>
               </div>
-              <Separator className="bg-border/60" />
+              <Separator />
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Plan</span>
-                <span className="font-medium">
+                <span className="font-semibold text-muted-foreground">
+                  Plan
+                </span>
+                <span className="font-extrabold text-foreground">
                   {receiptOrder.planName} ·{" "}
                   {BILLING_CYCLE_META[receiptOrder.billingCycle].label}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Method</span>
-                <span>{PAYMENT_METHOD_LABELS[receiptOrder.paymentMethod]}</span>
+                <span className="font-semibold text-muted-foreground">
+                  Method
+                </span>
+                <span className="font-bold text-foreground">
+                  {PAYMENT_METHOD_LABELS[receiptOrder.paymentMethod]}
+                </span>
               </div>
               {receiptOrder.senderNumber && (
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Sender</span>
-                  <span className="font-mono">{receiptOrder.senderNumber}</span>
+                  <span className="font-semibold text-muted-foreground">
+                    Sender
+                  </span>
+                  <span className="font-mono font-bold">
+                    {receiptOrder.senderNumber}
+                  </span>
                 </div>
               )}
               {receiptOrder.transactionId && (
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">TrxID</span>
-                  <span className="font-mono font-medium">
+                  <span className="font-semibold text-muted-foreground">
+                    TrxID
+                  </span>
+                  <span className="font-mono font-extrabold">
                     {receiptOrder.transactionId}
                   </span>
                 </div>
               )}
-              <Separator className="bg-border/60" />
+              <Separator />
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Subtotal</span>
-                <span className="tabular-nums">
+                <span className="font-semibold text-muted-foreground">
+                  Subtotal
+                </span>
+                <span className="font-bold tabular-nums">
                   {formatBdtFromPaisa(receiptOrder.subtotalPaisa)}
                 </span>
               </div>
               {receiptOrder.discountPaisa > 0 && (
-                <div className="flex items-center justify-between text-success">
+                <div className="flex items-center justify-between font-bold text-success">
                   <span>Discount ({receiptOrder.couponCode ?? "Promo"})</span>
-                  <span className="tabular-nums">
+                  <span className="font-extrabold tabular-nums">
                     -{formatBdtFromPaisa(receiptOrder.discountPaisa)}
                   </span>
                 </div>
               )}
-              <div className="flex items-center justify-between text-base font-semibold text-foreground">
+              <div className="flex items-center justify-between font-display text-lg font-extrabold text-foreground">
                 <span>Total</span>
-                <span className="tabular-nums">
+                <span className="text-xl text-accent-text tabular-nums">
                   {formatBdtFromPaisa(receiptOrder.finalAmountPaisa)}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <div className="flex items-center justify-between text-sm font-semibold text-muted-foreground">
                 <span>Date</span>
                 <span className="tabular-nums">
                   {formatDateShort(receiptOrder.createdAtMs)}
@@ -1282,19 +1495,21 @@ export function PlansHubClient() {
             </div>
           )}
 
-          <DialogFooter className="gap-2">
+          <DialogFooter className="gap-2.5 pt-1">
             <Button
               type="button"
               variant="outline"
-              className="h-10 rounded-full px-5"
+              size="sm"
+              className="h-10 rounded-md px-4 text-sm font-extrabold"
               onClick={() => window.print()}
             >
-              <Printer data-icon="inline-start" />
+              <Printer data-icon="inline-start" aria-hidden="true" />
               Print
             </Button>
             <Button
               type="button"
-              className="h-10 rounded-full px-5"
+              size="sm"
+              className="h-10 rounded-md px-5 text-sm font-extrabold"
               onClick={() => setReceiptOrder(null)}
             >
               Done

@@ -3,153 +3,193 @@
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ArrowLeft, BookOpen, Check, ShieldCheck } from "lucide-react"
+import { ArrowLeft, BookOpen, ShieldCheck } from "lucide-react"
 import { BrandLogo } from "@/components/brand-logo"
-import { ThemeToggle } from "@/components/theme-provider"
 import studentsLearning from "@/public/images/vittimul-students-blue-hero.webp"
-import paperBackground from "@/public/images/cta-blue-paper-background.webp"
+import registerReferenceImage from "@/public/images/auth-reference-register.webp"
+import recoveryReferenceImage from "@/public/images/auth-reference-recovery.webp"
+import verifyReferenceImage from "@/public/images/auth-reference-verify.webp"
 
 function getRouteCopy(pathname: string) {
-  if (
-    pathname.includes("forgot-password") ||
-    pathname.includes("reset-password")
-  ) {
+  if (pathname.includes("forgot-password")) {
     return {
-      eyebrow: "আবার ফিরে আসুন",
-      title: "প্রস্তুতির পথ",
-      accent: "থেমে থাকবে না।",
-      description:
-        "পাসওয়ার্ড নতুন করে সেট করুন। আপনার পড়াশোনার পরের ধাপ অপেক্ষায় আছে।",
+      eyebrow: "Account recovery",
       icon: ShieldCheck,
+      image: recoveryReferenceImage,
+      imageAlt:
+        "Student checking account recovery details on a phone in a library",
+      heroTitle: "Never lose your progress.",
+      heroDescription:
+        "Recover your account quickly and pick up right where you left off.",
+    }
+  }
+  if (pathname.includes("reset-password")) {
+    return {
+      eyebrow: "Security update",
+      icon: ShieldCheck,
+      image: recoveryReferenceImage,
+      imageAlt:
+        "Student checking account recovery details on a phone in a library",
+      heroTitle: "Stay protected.",
+      heroDescription:
+        "Keep your preparation, mock tests, and progress secure.",
     }
   }
   if (pathname.includes("verify-email")) {
     return {
-      eyebrow: "আর একটি ছোট ধাপ",
-      title: "আপনার পরিচয়।",
-      accent: "আপনার নিরাপত্তা।",
-      description: "ইমেইল যাচাই করে নিজের অ্যাকাউন্টের নিরাপত্তা নিশ্চিত করুন।",
+      eyebrow: "One last step",
       icon: ShieldCheck,
+      image: verifyReferenceImage,
+      imageAlt: "Student studying with a notebook in a library",
+      heroTitle: "Verify to begin.",
+      heroDescription:
+        "Your learning workspace is ready—confirm your email to get started.",
     }
   }
   if (pathname.includes("register")) {
     return {
-      eyebrow: "নিজের গতিতে শেখার শুরু",
-      title: "ছোট্ট শুরু।",
-      accent: "বড় সম্ভাবনা।",
-      description:
-        "পড়াশোনা, অনুশীলন আর রিভিশন—নিজের প্রস্তুতি গুছিয়ে নিন এক জায়গায়।",
+      eyebrow: "A fresh chapter",
       icon: BookOpen,
+      image: registerReferenceImage,
+      imageAlt: "Student holding books in a library",
+      heroTitle: "Prepare with confidence.",
+      heroDescription: "Practice today, succeed tomorrow.",
     }
   }
   return {
-    eyebrow: "আপনার শেখার ঠিকানা",
-    title: "ফিরে আসুন।",
-    accent: "এগিয়ে যান।",
-    description: "গতবার যেখানে থেমেছিলেন, সেখান থেকেই শুরু হোক আজকের প্রস্তুতি।",
+    eyebrow: "Your learning hub",
     icon: BookOpen,
+    image: registerReferenceImage,
+    imageAlt: "Student holding books in a library",
+    heroTitle: "Prepare with confidence.",
+    heroDescription: "Practice today, succeed tomorrow.",
   }
 }
 
-export function AuthShell({ children }: { children: React.ReactNode }) {
-  const copy = getRouteCopy(usePathname())
-  const Icon = copy.icon
+function BackToHomeLink() {
   return (
-    <div className="flex min-h-svh flex-col bg-background text-foreground">
-      <header className="border-b border-border/60">
-        <div className="landing-container flex h-20 items-center justify-between gap-4">
-          <Link
-            href="/"
-            aria-label="ভিত্তিমূল MCQ হোম"
-            className="rounded-xl transition-opacity hover:opacity-85"
-          >
-            <BrandLogo />
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/"
-              className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <ArrowLeft aria-hidden="true" className="size-4" />
-              Home
-            </Link>
-            <ThemeToggle className="size-11 rounded-full text-foreground/75 hover:bg-accent hover:text-foreground" />
-          </div>
-        </div>
-      </header>
-      <main
-        id="main-content"
-        className="landing-container grid flex-1 items-center gap-12 py-8 sm:py-12 lg:grid-cols-[1.08fr_0.92fr] lg:gap-16 xl:gap-24"
+    <Link
+      href="/"
+      aria-label="Back to Home"
+      className="group inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-1.5 py-1.5 text-sm font-semibold whitespace-nowrap text-foreground/80 transition-colors duration-200 hover:bg-accent/60 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-2.5 sm:text-[15px]"
+    >
+      <ArrowLeft
+        aria-hidden="true"
+        className="size-4 shrink-0 transition-colors duration-150 ease-out"
+      />
+      <span className="sm:hidden">Home</span>
+      <span className="hidden sm:inline">Back to Home</span>
+    </Link>
+  )
+}
+
+export function AuthShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname()
+  const copy = getRouteCopy(pathname)
+  const Icon = copy.icon
+
+  if (pathname === "/login") {
+    return (
+      <div
+        lang="en"
+        className="grid min-h-svh bg-background text-foreground lg:grid-cols-2"
       >
         <aside
-          lang="bn"
-          className="hidden min-w-0 lg:block"
-          aria-label="শেখার নতুন শুরু"
+          className="relative hidden overflow-hidden bg-brand-navy lg:sticky lg:top-0 lg:block lg:h-svh"
+          aria-label="Prepare with Vittimul MCQ"
         >
-          <div className="relative aspect-[1.65/1] overflow-hidden rounded-[1.75rem] bg-accent">
-            <Image
-              src={studentsLearning}
-              alt="দুজন শিক্ষার্থী বই, খাতা ও ল্যাপটপ নিয়ে একসঙ্গে পড়াশোনা করছেন"
-              fill
-              preload
-              sizes="(min-width: 1440px) 640px, 48vw"
-              className="object-cover object-[50%_45%]"
-            />
-          </div>
-          <div className="relative isolate mt-5 overflow-hidden rounded-[1.75rem] border border-primary/10 bg-accent/40 p-7 xl:p-9">
-            <Image
-              src={paperBackground}
-              alt=""
-              aria-hidden="true"
-              fill
-              sizes="50vw"
-              className="pointer-events-none -z-10 object-cover dark:opacity-10"
-            />
-            <p className="flex items-center gap-2 text-sm font-bold text-foreground/75">
-              <Icon aria-hidden="true" className="size-4 text-primary" />
-              {copy.eyebrow}
-            </p>
-            <h2 className="mt-4 font-display text-4xl leading-[1.3] font-extrabold tracking-tight xl:text-5xl">
-              {copy.title}
-              <br />
-              <span className="text-primary">{copy.accent}</span>
+          <Image
+            src={studentsLearning}
+            alt="Two students studying together with books and notes"
+            fill
+            preload
+            sizes="(min-width: 1024px) 50vw, 0px"
+            className="object-cover object-[42%_center]"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-brand-navy/90 via-brand-navy/5 to-transparent"
+          />
+          <div className="absolute inset-x-0 bottom-0 p-10 text-brand-navy-foreground xl:p-12">
+            <h2 className="font-display text-[clamp(2.35rem,3.6vw,4.1rem)] leading-[1.18] font-extrabold tracking-[-0.035em]">
+              Prepare with confidence.
             </h2>
-            <p className="mt-4 max-w-md text-base leading-relaxed text-foreground/70">
-              {copy.description}
-            </p>
-            <p className="mt-6 flex items-center gap-2 border-t border-primary/15 pt-4 text-sm font-semibold text-foreground/70">
-              <Check aria-hidden="true" className="size-4 text-primary" />
-              বিষয়ভিত্তিক শেখা · নিয়মিত অনুশীলন · স্মার্ট রিভিশন
+            <p className="mt-3.5 text-xl leading-[1.75] text-brand-navy-foreground/90 xl:text-2xl">
+              Practice today, succeed tomorrow.
             </p>
           </div>
         </aside>
-        <div className="mx-auto w-full max-w-[480px] min-w-0 py-2 lg:py-5">
-          {children}
+        <main
+          id="main-content"
+          className="flex min-h-svh flex-col px-4 pb-6 sm:px-8 sm:pb-8 lg:px-12 lg:py-6 xl:px-14"
+        >
+          <header className="sticky top-0 z-30 -mx-4 flex min-h-14 items-center justify-between gap-3 border-b border-border/60 bg-background/95 px-4 backdrop-blur-md sm:-mx-8 sm:min-h-16 sm:px-8 lg:static lg:mx-0 lg:min-h-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
+            <BackToHomeLink />
+          </header>
+          <div className="flex flex-1 items-center justify-center py-6 sm:py-8 lg:py-4">
+            <div className="w-full max-w-[440px] sm:max-w-[480px]">
+              {children}
+            </div>
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      lang="en"
+      className="grid min-h-svh bg-background text-foreground lg:grid-cols-2"
+    >
+      <aside
+        className="relative hidden overflow-hidden bg-brand-navy lg:sticky lg:top-0 lg:block lg:h-svh"
+        aria-label={copy.heroTitle}
+      >
+        <Image
+          src={copy.image}
+          alt={copy.imageAlt}
+          fill
+          preload
+          sizes="(min-width: 1024px) 50vw, 0px"
+          className="object-cover object-center"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-brand-navy/95 via-brand-navy/5 to-transparent"
+        />
+        <div className="absolute inset-x-0 bottom-0 p-10 text-brand-navy-foreground xl:p-12">
+          <p className="mb-3 flex items-center gap-2 text-base font-bold text-brand-navy-foreground/85">
+            <Icon aria-hidden="true" className="size-4.5" />
+            {copy.eyebrow}
+          </p>
+          <h2 className="font-display text-[clamp(2.35rem,3.6vw,4.1rem)] leading-[1.18] font-extrabold tracking-[-0.035em]">
+            {copy.heroTitle}
+          </h2>
+          <p className="mt-3.5 max-w-lg text-xl leading-[1.75] text-brand-navy-foreground/90 xl:text-2xl">
+            {copy.heroDescription}
+          </p>
+        </div>
+      </aside>
+      <main
+        id="main-content"
+        className="flex min-h-svh flex-col px-4 pb-6 sm:px-8 sm:pb-8 lg:px-12 lg:py-6 xl:px-14"
+      >
+        <header className="sticky top-0 z-30 -mx-4 flex min-h-14 items-center justify-between gap-3 border-b border-border/60 bg-background/95 px-4 backdrop-blur-md sm:-mx-8 sm:min-h-16 sm:px-8 lg:static lg:mx-0 lg:min-h-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
+          <BackToHomeLink />
+          <Link
+            href="/"
+            aria-label="Vittimul MCQ Home"
+            className="inline-flex shrink-0 rounded-lg transition-opacity duration-200 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          >
+            <BrandLogo size="sm" />
+          </Link>
+        </header>
+        <div className="flex flex-1 items-center justify-center py-6 sm:py-8 lg:py-4">
+          <div className="w-full max-w-[440px] sm:max-w-[500px] lg:max-w-[520px]">
+            {children}
+          </div>
         </div>
       </main>
-      <footer className="border-t border-border/60">
-        <div className="landing-container flex flex-col items-center justify-between gap-3 py-5 text-sm text-foreground/65 sm:flex-row">
-          <p lang="bn">© 2026 ভিত্তিমূল MCQ</p>
-          <nav
-            aria-label="Learning resources"
-            className="flex flex-wrap justify-center gap-x-5 gap-y-2"
-          >
-            {[
-              { label: "Subjects", href: "/#categories" },
-              { label: "Question Bank", href: "/question-bank" },
-              { label: "Live Exams", href: "/exams" },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:text-foreground hover:underline"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-      </footer>
     </div>
   )
 }

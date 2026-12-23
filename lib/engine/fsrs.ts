@@ -45,27 +45,33 @@ export function scheduleFsrsReview(
 
   if (rating === 1) {
     repetitions = 0
-    mistakeCount += 1
+    mistakeCount = Math.min(30_000, mistakeCount + 1)
     difficulty = Math.min(10, Number((difficulty + 0.85).toFixed(2)))
     easeFactor = Math.max(1.3, Number((easeFactor - 0.2).toFixed(2)))
     stability = Math.max(0.4, Number((stability * 0.45).toFixed(2)))
     intervalDays = 1
   } else {
-    repetitions += 1
+    repetitions = Math.min(30_000, repetitions + 1)
     if (rating === 2) {
       difficulty = Math.min(10, Number((difficulty + 0.25).toFixed(2)))
       easeFactor = Math.max(1.3, Number((easeFactor - 0.08).toFixed(2)))
       stability =
         repetitions === 1
           ? 1.2
-          : Number((stability * (1.15 + (10 - difficulty) * 0.04)).toFixed(2))
+          : Math.min(
+              3650,
+              Number((stability * (1.15 + (10 - difficulty) * 0.04)).toFixed(2))
+            )
       intervalDays = Math.max(1, Math.round(stability))
     } else if (rating === 3) {
       difficulty = Math.max(1, Number((difficulty - 0.15).toFixed(2)))
       stability =
         repetitions === 1
           ? 2.5
-          : Number((stability * (1.55 + (10 - difficulty) * 0.09)).toFixed(2))
+          : Math.min(
+              3650,
+              Number((stability * (1.55 + (10 - difficulty) * 0.09)).toFixed(2))
+            )
       intervalDays = Math.max(2, Math.round(stability))
     } else {
       difficulty = Math.max(1, Number((difficulty - 0.45).toFixed(2)))
@@ -73,7 +79,10 @@ export function scheduleFsrsReview(
       stability =
         repetitions === 1
           ? 4.5
-          : Number((stability * (2.1 + (10 - difficulty) * 0.13)).toFixed(2))
+          : Math.min(
+              3650,
+              Number((stability * (2.1 + (10 - difficulty) * 0.13)).toFixed(2))
+            )
       intervalDays = Math.max(4, Math.round(stability))
     }
   }

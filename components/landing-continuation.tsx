@@ -133,9 +133,9 @@ const RING_OFFSET = RING_CIRCUMFERENCE * (1 - RING_PROGRESS)
 
 export function LandingProgress() {
   return (
-    <div className="rounded-[1.4rem] border border-border bg-background p-5 sm:p-6">
+    <div className="rounded-3xl border border-border bg-surface-elevated shadow-sm p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-2xl leading-snug font-bold text-foreground sm:text-3xl">
+        <h2 className="text-2xl leading-snug font-extrabold text-foreground sm:text-3xl">
           আপনার অগ্রগতি
         </h2>
         <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground">
@@ -219,10 +219,7 @@ export function LandingProgress() {
         </ul>
       </div>
 
-      <nav
-        aria-label="অগ্রগতি ও রিভিশন"
-        className="mt-7 grid gap-3 border-t border-border pt-5"
-      >
+      <nav aria-label="অগ্রগতি ও রিভিশন" className="mt-7 grid gap-3 pt-5">
         {ACTION_CARDS.map(({ icon: Icon, title, href }) => (
           <Link
             key={href}
@@ -232,7 +229,7 @@ export function LandingProgress() {
             <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <span className="min-w-0 flex-1">{title}</span>
             <ChevronRight
-              className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+              className="size-3.5 shrink-0 transition-colors duration-150 ease-out"
               aria-hidden="true"
             />
           </Link>
@@ -244,27 +241,33 @@ export function LandingProgress() {
 
 export function LandingResources() {
   return (
-    <div className="rounded-[1.4rem] border border-border bg-background p-5 sm:p-6">
+    <div className="rounded-3xl border border-border bg-surface-elevated shadow-sm p-5 sm:p-6">
       <h2
         id="resources-title"
-        className="text-2xl leading-snug font-bold text-foreground sm:text-3xl"
+        className="text-2xl leading-snug font-extrabold text-foreground sm:text-3xl"
       >
         প্রস্তুতির উপকরণ
       </h2>
-      <p className="mt-3 text-base leading-relaxed text-foreground/65">
+      <p className="mt-3 text-lg leading-relaxed text-foreground/65">
         শেখা, অনুশীলন ও রিভিশনের প্রয়োজনীয় রিসোর্স।
       </p>
 
       <div className="mt-5 grid grid-cols-2 gap-3">
         {STUDY_RESOURCES.map(({ label, href, external, renderIcon }) => {
           const cardClasses =
-            "group flex min-h-23 flex-col items-center justify-center gap-2.5 rounded-xl border border-border/70 px-2 py-3 text-center transition-colors duration-200 hover:border-primary/45 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring hover:bg-accent/60"
+            "transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md group flex min-h-22 flex-col items-start justify-center gap-2 rounded-2xl border border-foreground/10 bg-background px-5 py-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring hover:bg-background/85"
           const content = (
             <>
-              <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary transition-colors group-hover:bg-accent group-hover:text-foreground">
-                {renderIcon()}
+              <span className="flex w-full items-center justify-between gap-2">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-accent text-primary">
+                  {renderIcon()}
+                </span>
+                <ArrowUpRight
+                  aria-hidden="true"
+                  className="size-4 text-foreground/45 transition-colors group-hover:text-primary"
+                />
               </span>
-              <span className="text-base font-bold text-foreground transition-colors group-hover:text-foreground">
+              <span className="text-xl font-extrabold text-foreground transition-colors group-hover:text-foreground">
                 {label}
               </span>
             </>

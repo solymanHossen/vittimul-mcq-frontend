@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
+import { cn } from "@/lib/utils"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import type {
@@ -15,22 +16,30 @@ import type {
   Subject,
   Topic,
 } from "@/types/domain"
-import { Button } from "@/components/ui/button"
-import { PageHeader } from "@/components/ui/page-header"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Progress } from "@/components/ui/progress"
-import { Slider } from "@/components/ui/slider"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { EmptyState } from "@/components/ui/empty-state"
+import { QueryErrorAlert } from "@/components/ui/query-error-alert"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  FilterField,
+  FilterPopover,
+  FilterSearchInput,
+  FilterSegmentGroup,
+  FilterToolbar,
+  type ActiveFilterChip,
+} from "@/components/ui/filter-toolbar"
+import { Input } from "@/components/ui/input"
+import { Progress } from "@/components/ui/progress"
 import {
   Select,
   SelectContent,
@@ -39,14 +48,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Slider } from "@/components/ui/slider"
+import { Spinner } from "@/components/ui/spinner"
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { ThumbsUp, Copy, Check, Swords, Trophy } from "lucide-react"
+  ArrowRight,
+  BookMarked,
+  Check,
+  Copy,
+  Flame,
+  Hash,
+  Plus,
+  Swords,
+  ThumbsUp,
+  Trophy,
+  Users,
+  Zap,
+} from "lucide-react"
 
 interface MnemonicItem {
   id: string
@@ -61,20 +80,24 @@ interface MnemonicItem {
 interface ActiveBattleQuestion {
   id: string
   statement: string
-  explanation: string
-  options: QuestionOption[]
+  options: Array<{ optionKey: QuestionOption["optionKey"]; label: string; order: number }>
 }
 
 interface ActiveBattleState {
   battleId: string
+  battleToken: string
   opponent: { name: string; handle: string }
   subjectName: string
   topicName: string
   questions: ActiveBattleQuestion[]
+  answers: Array<{ questionId: string; optionKey: QuestionOption["optionKey"] }>
   currentIndex: number
   userScore: number
   opponentScore: number
   selectedKey: string | null
+  correctKey: string | null
+  explanation: string | null
+  checkingAnswer: boolean
   finished: boolean
   recordedMatch?: BattleMatch
 }
@@ -82,6 +105,8 @@ interface ActiveBattleState {
 interface ChallengesClientProps {
   currentUserName?: string
 }
+
+type ArenaSection = "ALL" | "BATTLES" | "ROOMS" | "MNEMONICS"
 
 const EMPTY_CHALLENGES: FriendChallenge[] = []
 const EMPTY_EXAMS: Exam[] = []
@@ -94,10 +119,17 @@ export function ChallengesClient({
   currentUserName = "You",
 }: ChallengesClientProps) {
   const queryClient = useQueryClient()
+  const [section, setSection] = useState<ArenaSection>("ALL")
+  const [searchQuery, setSearchQuery] = useState("")
+  const [roomStatusFilter, setRoomStatusFilter] = useState("ALL")
+  const [matchOutcomeFilter, setMatchOutcomeFilter] = useState("ALL")
+  const [filtersOpen, setFiltersOpen] = useState(false)
+
   const [inviteCode, setInviteCode] = useState("")
   const [selectedExamIdState, setSelectedExamId] = useState("")
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
+  const [joining, setJoining] = useState(false)
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
 
@@ -172,6 +204,106 @@ export function ChallengesClient({
     (challengesQuery.isPending && !challengesQuery.data) ||
     (examsQuery.isPending && !examsQuery.data)
 
+  const battleSummary = useMemo(() => {
+    const wins = matches.filter((m) => m.outcome === "WIN").length
+    const xp = matches.reduce((sum, m) => sum + (m.xpEarned ?? 0), 0)
+    const openRooms = challenges.filter((c) => c.status === "OPEN").length
+    const winRate =
+      matches.length > 0 ? Math.round((wins / matches.length) * 100) : 0
+    return { wins, xp, openRooms, winRate }
+  }, [matches, challenges])
+
+  const normalizedSearch = searchQuery.trim().toLowerCase()
+
+  const filteredMatches = useMemo(() => {
+    return matches.filter((m) => {
+      if (matchOutcomeFilter !== "ALL" && m.outcome !== matchOutcomeFilter) {
+        return false
+      }
+      if (!normalizedSearch) return true
+      return (
+        m.opponentName.toLowerCase().includes(normalizedSearch) ||
+        m.subjectName.toLowerCase().includes(normalizedSearch)
+      )
+    })
+  }, [matches, matchOutcomeFilter, normalizedSearch])
+
+  const filteredChallenges = useMemo(() => {
+    return challenges.filter((c) => {
+      if (roomStatusFilter !== "ALL" && c.status !== roomStatusFilter) {
+        return false
+      }
+      if (!normalizedSearch) return true
+      return (
+        c.examTitle.toLowerCase().includes(normalizedSearch) ||
+        c.hostName.toLowerCase().includes(normalizedSearch) ||
+        c.inviteCode.toLowerCase().includes(normalizedSearch)
+      )
+    })
+  }, [challenges, roomStatusFilter, normalizedSearch])
+
+  const filteredMnemonics = useMemo(() => {
+    if (!normalizedSearch) return mnemonics
+    return mnemonics.filter(
+      (m) =>
+        m.content.toLowerCase().includes(normalizedSearch) ||
+        m.authorName.toLowerCase().includes(normalizedSearch)
+    )
+  }, [mnemonics, normalizedSearch])
+
+  const filteredBattleTopics = useMemo(() => {
+    if (battleSubjectId === "ALL") return topics
+    return topics.filter((t) => t.subjectId === battleSubjectId)
+  }, [topics, battleSubjectId])
+
+  const activeFacetCount = [
+    roomStatusFilter !== "ALL",
+    matchOutcomeFilter !== "ALL",
+  ].filter(Boolean).length
+
+  const activeChips: ActiveFilterChip[] = []
+  if (section !== "ALL") {
+    const labelMap: Record<ArenaSection, string> = {
+      ALL: "All",
+      BATTLES: "1v1 Battles",
+      ROOMS: "Friend Rooms",
+      MNEMONICS: "Mnemonics",
+    }
+    activeChips.push({
+      key: "section",
+      label: `View: ${labelMap[section]}`,
+      onClear: () => setSection("ALL"),
+    })
+  }
+  if (roomStatusFilter !== "ALL") {
+    activeChips.push({
+      key: "roomStatus",
+      label: `Room: ${roomStatusFilter}`,
+      onClear: () => setRoomStatusFilter("ALL"),
+    })
+  }
+  if (matchOutcomeFilter !== "ALL") {
+    activeChips.push({
+      key: "matchOutcome",
+      label: `Outcome: ${matchOutcomeFilter}`,
+      onClear: () => setMatchOutcomeFilter("ALL"),
+    })
+  }
+  if (searchQuery.trim()) {
+    activeChips.push({
+      key: "search",
+      label: `Search: "${searchQuery.trim()}"`,
+      onClear: () => setSearchQuery(""),
+    })
+  }
+
+  const resetAllFilters = () => {
+    setSection("ALL")
+    setSearchQuery("")
+    setRoomStatusFilter("ALL")
+    setMatchOutcomeFilter("ALL")
+  }
+
   const reload = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.challenges.all }),
@@ -181,17 +313,13 @@ export function ChallengesClient({
     ])
   }
 
-  const filteredBattleTopics = useMemo(() => {
-    if (battleSubjectId === "ALL") return topics
-    return topics.filter((t) => t.subjectId === battleSubjectId)
-  }, [topics, battleSubjectId])
-
   const startMatchmaking = async () => {
     setMatching(true)
     setError("")
     try {
       const { data } = await api.post<{
         battleId: string
+        battleToken: string
         opponent: { name: string; handle: string }
         subjectName: string
         topicName: string
@@ -203,16 +331,22 @@ export function ChallengesClient({
         questionCount: battleQuestionCount,
       })
       setSetupOpen(false)
+      setSection("ALL")
       setActiveBattle({
         battleId: data.battleId,
+        battleToken: data.battleToken,
         opponent: data.opponent,
         subjectName: data.subjectName,
         topicName: data.topicName,
         questions: data.questions,
+        answers: [],
         currentIndex: 0,
         userScore: 0,
         opponentScore: 0,
         selectedKey: null,
+        correctKey: null,
+        explanation: null,
+        checkingAnswer: false,
         finished: false,
       })
     } catch (err) {
@@ -226,64 +360,106 @@ export function ChallengesClient({
     }
   }
 
-  const answerBattleQuestion = async (optionKey: string) => {
-    if (!activeBattle || activeBattle.selectedKey || activeBattle.finished) {
+  const answerBattleQuestion = async (
+    optionKey: QuestionOption["optionKey"]
+  ) => {
+    if (
+      !activeBattle ||
+      activeBattle.selectedKey ||
+      activeBattle.checkingAnswer ||
+      activeBattle.finished
+    ) {
       return
     }
     const q = activeBattle.questions[activeBattle.currentIndex]
     if (!q) return
 
-    const correctOpt = q.options.find((o) => o.isCorrect)
-    const userGotIt = correctOpt?.optionKey === optionKey
-    const seed =
-      (q.id.charCodeAt(q.id.length - 1) ?? 1) +
-      (activeBattle.battleId.charCodeAt(activeBattle.battleId.length - 1) ??
-        2) +
-      activeBattle.currentIndex
-    const opponentGotIt = seed % 3 !== 0
+    setActiveBattle((prev) =>
+      prev ? { ...prev, checkingAnswer: true, selectedKey: optionKey } : null
+    )
 
-    const nextUserScore = activeBattle.userScore + (userGotIt ? 1 : 0)
-    const nextOpponentScore =
-      activeBattle.opponentScore + (opponentGotIt ? 1 : 0)
-    const isLast =
-      activeBattle.currentIndex >= activeBattle.questions.length - 1
+    try {
+      const { data } = await api.post<{
+        correctOptionKey: QuestionOption["optionKey"]
+        isCorrect: boolean
+        explanation: string
+        opponentGotIt: boolean
+      }>("/battles", {
+        action: "ANSWER",
+        battleToken: activeBattle.battleToken,
+        questionId: q.id,
+        optionKey,
+      })
 
-    setActiveBattle({
-      ...activeBattle,
-      selectedKey: optionKey,
-      userScore: nextUserScore,
-      opponentScore: nextOpponentScore,
-    })
+      const nextUserScore = activeBattle.userScore + (data.isCorrect ? 1 : 0)
+      const nextOpponentScore =
+        activeBattle.opponentScore + (data.opponentGotIt ? 1 : 0)
+      const nextAnswers = [
+        ...activeBattle.answers,
+        { questionId: q.id, optionKey },
+      ]
+      const isLast =
+        activeBattle.currentIndex >= activeBattle.questions.length - 1
 
-    if (isLast) {
-      try {
-        const { data } = await api.post<{ match: BattleMatch }>("/battles", {
+      setActiveBattle((prev) =>
+        prev
+          ? {
+              ...prev,
+              checkingAnswer: false,
+              correctKey: data.correctOptionKey,
+              explanation: data.explanation,
+              userScore: nextUserScore,
+              opponentScore: nextOpponentScore,
+              answers: nextAnswers,
+            }
+          : null
+      )
+
+      if (isLast) {
+        const res = await api.post<{ match: BattleMatch }>("/battles", {
           action: "COMPLETE",
-          opponentName: activeBattle.opponent.name,
-          opponentHandle: activeBattle.opponent.handle,
-          subjectName: activeBattle.subjectName,
-          topicName: activeBattle.topicName,
-          questionCount: activeBattle.questions.length,
-          userScore: nextUserScore,
-          opponentScore: nextOpponentScore,
+          battleToken: activeBattle.battleToken,
+          answers: nextAnswers,
         })
         setActiveBattle((prev) =>
-          prev ? { ...prev, finished: true, recordedMatch: data.match } : null
+          prev
+            ? { ...prev, finished: true, recordedMatch: res.data.match }
+            : null
         )
         queryClient.setQueryData<BattleMatch[]>(["battles"], (prev) => [
-          data.match,
+          res.data.match,
           ...(prev ?? []),
         ])
-      } catch {
-        setActiveBattle((prev) => (prev ? { ...prev, finished: true } : null))
       }
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Unable to verify battle answer right now."
+      )
+      setActiveBattle((prev) =>
+        prev
+          ? {
+              ...prev,
+              checkingAnswer: false,
+              selectedKey: prev.correctKey ? prev.selectedKey : null,
+            }
+          : null
+      )
     }
   }
 
   const nextBattleQuestion = () => {
     setActiveBattle((prev) =>
       prev
-        ? { ...prev, currentIndex: prev.currentIndex + 1, selectedKey: null }
+        ? {
+            ...prev,
+            currentIndex: prev.currentIndex + 1,
+            selectedKey: null,
+            correctKey: null,
+            explanation: null,
+            checkingAnswer: false,
+          }
         : null
     )
   }
@@ -310,7 +486,8 @@ export function ChallengesClient({
   }
 
   const joinChallenge = async () => {
-    if (!inviteCode.trim()) return
+    if (!inviteCode.trim() || joining) return
+    setJoining(true)
     setError("")
     setMessage("")
     try {
@@ -322,6 +499,8 @@ export function ChallengesClient({
       await reload()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not join room.")
+    } finally {
+      setJoining(false)
     }
   }
 
@@ -342,40 +521,289 @@ export function ChallengesClient({
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-6" aria-label="Loading challenges">
-        <Skeleton className="h-56 w-full rounded-3xl" />
-        <Skeleton className="h-44 w-full rounded-3xl" />
+      <div
+        className="flex w-full min-w-0 flex-col gap-5"
+        role="status"
+        aria-label="Loading challenges"
+        aria-busy="true"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Skeleton className="h-11 w-80 rounded-lg" />
+          <Skeleton className="h-11 w-72 rounded-md" />
+        </div>
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-32 rounded-lg" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+          <Skeleton className="h-72 rounded-lg xl:col-span-8" />
+          <Skeleton className="h-72 rounded-lg xl:col-span-4" />
+        </div>
       </div>
     )
   }
 
+  const showBattles = section === "ALL" || section === "BATTLES"
+  const showRooms = section === "ALL" || section === "ROOMS"
+  const showMnemonics = section === "ALL" || section === "MNEMONICS"
+
   return (
-    <div className="flex min-w-0 flex-col gap-6 sm:gap-8">
-      <PageHeader title="Battle Arena" />
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      <h1 className="sr-only">Battle Arena</h1>
+
+      {(challengesQuery.isError ||
+        mnemonicsQuery.isError ||
+        examsQuery.isError ||
+        battlesQuery.isError ||
+        curriculumQuery.isError) && (
+        <QueryErrorAlert
+          title="Some arena data could not load"
+          description="Battles, friend rooms, or mnemonics are temporarily unavailable."
+          onRetry={() => {
+            if (challengesQuery.isError) void challengesQuery.refetch()
+            if (mnemonicsQuery.isError) void mnemonicsQuery.refetch()
+            if (examsQuery.isError) void examsQuery.refetch()
+            if (battlesQuery.isError) void battlesQuery.refetch()
+            if (curriculumQuery.isError) void curriculumQuery.refetch()
+          }}
+        />
+      )}
+
+      {/* Unified Filter Toolbar + Quick Battle CTA */}
+      <FilterToolbar
+        aria-label="Filter battle arena"
+        chips={activeChips}
+        onResetAll={resetAllFilters}
+      >
+        <FilterSegmentGroup
+          value={section}
+          onValueChange={(v) => setSection(v as ArenaSection)}
+          ariaLabel="Arena sections"
+          options={[
+            { value: "ALL", label: "All" },
+            { value: "BATTLES", label: "1v1 Battles", count: matches.length },
+            { value: "ROOMS", label: "Friend Rooms", count: challenges.length },
+            { value: "MNEMONICS", label: "Mnemonics", count: mnemonics.length },
+          ]}
+        />
+
+        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
+          <FilterSearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search rooms, matches, or tips..."
+            ariaLabel="Search battle arena"
+          />
+
+          <div className="flex items-center gap-2">
+            <FilterPopover
+              open={filtersOpen}
+              onOpenChange={setFiltersOpen}
+              activeCount={activeFacetCount}
+              title="Filter Arena"
+              onClear={() => {
+                setRoomStatusFilter("ALL")
+                setMatchOutcomeFilter("ALL")
+              }}
+            >
+              <FilterField label="Room Status">
+                <Select
+                  value={roomStatusFilter}
+                  onValueChange={setRoomStatusFilter}
+                >
+                  <SelectTrigger
+                    aria-label="Filter by room status"
+                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                  >
+                    <SelectValue placeholder="All Rooms" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All Rooms</SelectItem>
+                      <SelectItem value="OPEN">Open Rooms</SelectItem>
+                      <SelectItem value="CLOSED">Closed Rooms</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+
+              <FilterField label="Battle Outcome">
+                <Select
+                  value={matchOutcomeFilter}
+                  onValueChange={setMatchOutcomeFilter}
+                >
+                  <SelectTrigger
+                    aria-label="Filter by battle outcome"
+                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                  >
+                    <SelectValue placeholder="All Outcomes" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All Outcomes</SelectItem>
+                      <SelectItem value="WIN">Wins</SelectItem>
+                      <SelectItem value="LOSS">Losses</SelectItem>
+                      <SelectItem value="DRAW">Draws</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+            </FilterPopover>
+
+            <Button
+              type="button"
+              size="sm"
+              className="h-11 shrink-0 rounded-md px-5 text-sm font-extrabold sm:text-base"
+              onClick={() => setSetupOpen(true)}
+            >
+              <Swords data-icon="inline-start" aria-hidden="true" />
+              Quick Battle
+            </Button>
+          </div>
+        </div>
+      </FilterToolbar>
+
       {error && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
+        <Alert variant="destructive" role="alert" className="rounded-lg">
+          <AlertDescription className="text-sm font-bold sm:text-base">
+            {error}
+          </AlertDescription>
         </Alert>
       )}
       {message && (
-        <Alert className="bg-secondary text-foreground">
-          <AlertDescription className="font-medium">{message}</AlertDescription>
+        <Alert className="rounded-lg border-success/30 bg-success-subtle text-foreground">
+          <AlertDescription className="text-sm font-bold text-success sm:text-base">
+            {message}
+          </AlertDescription>
         </Alert>
       )}
 
+      {/* Bold Battle KPI Row */}
+      <section
+        aria-label="Battle statistics"
+        className="grid grid-cols-2 gap-4 xl:grid-cols-4"
+      >
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-sm font-extrabold text-muted-foreground">
+              Matches Played
+            </span>
+            <Swords
+              className="size-5 shrink-0 text-accent-text"
+              aria-hidden="true"
+            />
+          </div>
+          <p className="font-display text-3xl leading-none font-extrabold tracking-tight text-accent-text tabular-nums sm:text-4xl">
+            {matches.length}
+          </p>
+        </div>
+
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-sm font-extrabold text-muted-foreground">
+              Battles Won
+            </span>
+            <Trophy
+              className="size-5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="flex flex-wrap items-baseline gap-2">
+            <p className="font-display text-3xl leading-none font-extrabold tracking-tight text-warning tabular-nums sm:text-4xl">
+              {battleSummary.wins}
+            </p>
+            <span className="text-sm font-semibold text-muted-foreground">
+              {matches.length > 0
+                ? `${battleSummary.winRate}% win rate`
+                : "Play 1v1"}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-sm font-extrabold text-muted-foreground">
+              Battle XP
+            </span>
+            <Zap
+              className="size-5 shrink-0 text-success"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="flex flex-wrap items-baseline gap-1.5">
+            <p className="font-display text-3xl leading-none font-extrabold tracking-tight text-success tabular-nums sm:text-4xl">
+              {battleSummary.xp.toLocaleString()}
+            </p>
+            <span className="text-sm font-extrabold text-muted-foreground">
+              XP
+            </span>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-sm font-extrabold text-muted-foreground">
+              Open Rooms
+            </span>
+            <Users
+              className="size-5 shrink-0 text-foreground"
+              aria-hidden="true"
+            />
+          </div>
+          <p className="font-display text-3xl leading-none font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
+            {battleSummary.openRooms}
+          </p>
+        </div>
+      </section>
+
       {/* 1v1 Live Battle Arena Stage + Recent Matches */}
-      <section className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
-        <Card className="min-w-0 border-border/50 xl:col-span-8">
-          <CardHeader>
-            <CardTitle>1v1 Battle</CardTitle>
-          </CardHeader>
-          <CardContent>
+      {showBattles && (
+        <section
+          aria-label="1v1 Battle arena"
+          className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12"
+        >
+          <div className="flex min-w-0 flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6 xl:col-span-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Swords
+                  className="size-6 shrink-0 text-accent-text"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                  1v1 Battle Arena
+                </h2>
+                <Badge
+                  variant="outline"
+                  className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
+                >
+                  Practice Bot
+                </Badge>
+              </div>
+              {activeBattle && !activeBattle.finished && (
+                <Badge
+                  variant="accent"
+                  className="rounded-sm px-2.5 py-0.5 font-mono text-sm font-extrabold tabular-nums"
+                >
+                  Q{activeBattle.currentIndex + 1}/
+                  {activeBattle.questions.length}
+                </Badge>
+              )}
+            </div>
+
             {activeBattle ? (
               activeBattle.finished ? (
-                <div className="flex flex-col items-center gap-5 py-4 text-center">
+                <div className="flex flex-col items-center gap-4 border-t border-border/75 pt-6 pb-2 text-center">
                   <Badge
-                    variant="default"
-                    className="rounded-full px-4 py-1 text-xs"
+                    variant={
+                      activeBattle.userScore > activeBattle.opponentScore
+                        ? "success"
+                        : activeBattle.userScore < activeBattle.opponentScore
+                          ? "destructive"
+                          : "warning"
+                    }
+                    className="rounded-sm px-3 py-1 text-sm font-extrabold"
                   >
                     {activeBattle.userScore > activeBattle.opponentScore
                       ? "VICTORY"
@@ -383,29 +811,32 @@ export function ChallengesClient({
                         ? "DEFEAT"
                         : "DRAW"}
                   </Badge>
-                  <h2 className="text-3xl font-medium tracking-tight">
+                  <p className="font-display text-4xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-5xl">
                     {activeBattle.userScore} — {activeBattle.opponentScore}
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
+                  </p>
+                  <p className="text-sm font-semibold text-muted-foreground sm:text-base">
                     {currentUserName} vs {activeBattle.opponent.name} ·{" "}
                     {activeBattle.subjectName}
                     {activeBattle.recordedMatch
                       ? ` · +${activeBattle.recordedMatch.xpEarned} XP earned`
                       : ""}
                   </p>
-                  <div className="flex flex-wrap justify-center gap-3">
+                  <div className="flex flex-wrap justify-center gap-3 pt-2">
                     <Button
-                      className="rounded-full"
+                      size="sm"
+                      className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
                       onClick={() => {
                         setActiveBattle(null)
                         setSetupOpen(true)
                       }}
                     >
+                      <Swords data-icon="inline-start" aria-hidden="true" />
                       Play Again
                     </Button>
                     <Button
                       variant="outline"
-                      className="rounded-full"
+                      size="sm"
+                      className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
                       onClick={() => setActiveBattle(null)}
                     >
                       Back to Arena
@@ -422,83 +853,98 @@ export function ChallengesClient({
                       100
                   )
                   return (
-                    <div className="flex flex-col gap-5">
-                      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-secondary/50 px-4 py-4 text-sm">
-                        <div>
-                          <p className="font-medium text-foreground">
+                    <div className="flex flex-col gap-5 border-t border-border/75 pt-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-base font-extrabold text-foreground">
                             {currentUserName}
                           </p>
-                          <p className="font-mono text-xs text-muted-foreground">
+                          <p className="font-mono text-sm font-extrabold text-accent-text tabular-nums">
                             Score: {activeBattle.userScore}
                           </p>
                         </div>
                         <Badge
-                          variant="outline"
-                          className="rounded-full font-mono"
+                          variant="accent"
+                          className="rounded-sm px-3 py-1 text-sm font-extrabold"
                         >
-                          Q{activeBattle.currentIndex + 1}/
-                          {activeBattle.questions.length}
+                          {activeBattle.subjectName}
                         </Badge>
-                        <div className="text-right">
-                          <p className="font-medium text-foreground">
+                        <div className="min-w-0 text-right">
+                          <p className="truncate text-base font-extrabold text-foreground">
                             {activeBattle.opponent.name}
                           </p>
-                          <p className="font-mono text-xs text-muted-foreground">
+                          <p className="font-mono text-sm font-extrabold text-muted-foreground tabular-nums">
                             Score: {activeBattle.opponentScore}
                           </p>
                         </div>
                       </div>
 
-                      <Progress value={progressPct} label="Battle progress" />
+                      <Progress
+                        value={progressPct}
+                        label="Battle progress"
+                        className="h-2 rounded-sm"
+                      />
 
-                      <p className="text-lg study-copy font-medium text-foreground">
+                      <p className="font-display text-lg leading-relaxed font-extrabold wrap-anywhere text-pretty text-foreground sm:text-xl">
                         {q.statement}
                       </p>
 
-                      <div className="grid grid-cols-1 gap-3 2xl:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         {q.options.map((opt) => {
                           const isSelected =
                             activeBattle.selectedKey === opt.optionKey
-                          const revealed = Boolean(activeBattle.selectedKey)
+                          const revealed = Boolean(activeBattle.correctKey)
+                          const isCorrectRevealed =
+                            revealed && activeBattle.correctKey === opt.optionKey
+                          const isWrongSelected =
+                            revealed &&
+                            isSelected &&
+                            activeBattle.correctKey !== opt.optionKey
+
                           return (
                             <Button
                               key={opt.optionKey}
                               type="button"
-                              variant={
-                                revealed && opt.isCorrect
-                                  ? "default"
-                                  : isSelected
-                                    ? "destructive"
-                                    : "outline"
-                              }
-                              disabled={revealed}
+                              variant="outline"
+                              disabled={revealed || activeBattle.checkingAnswer}
                               onClick={() =>
                                 void answerBattleQuestion(opt.optionKey)
                               }
-                              className="h-auto min-h-14 justify-start gap-3 rounded-2xl px-5 py-4 text-left whitespace-normal"
+                              className={cn(
+                                "h-auto min-h-14 justify-start gap-3 rounded-md border px-4 py-3 text-left text-sm font-bold whitespace-normal transition-[background-color,border-color] duration-150 ease-out sm:text-base",
+                                isCorrectRevealed
+                                  ? "border-success/50 bg-success-subtle text-success opacity-100"
+                                  : isWrongSelected
+                                    ? "border-destructive/50 bg-destructive-subtle text-destructive-text opacity-100"
+                                    : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
+                              )}
                             >
-                              <span className="font-mono text-xs font-medium">
-                                {opt.optionKey}.
+                              <span className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-muted font-mono text-sm font-extrabold text-foreground">
+                                {opt.optionKey}
                               </span>
-                              <span>{opt.label}</span>
+                              <span className="leading-snug">{opt.label}</span>
                             </Button>
                           )
                         })}
                       </div>
 
-                      {activeBattle.selectedKey && (
-                        <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-border bg-secondary/40 p-4 sm:flex-row sm:items-center">
+                      {activeBattle.correctKey && (
+                        <div className="flex flex-col items-start justify-between gap-4 border-t border-border/75 pt-4 sm:flex-row sm:items-center">
                           <SafeRichText
                             as="p"
-                            className="text-sm study-copy text-muted-foreground"
-                            content={q.explanation}
+                            className="text-sm leading-relaxed font-semibold wrap-anywhere text-pretty text-muted-foreground sm:text-base"
+                            content={activeBattle.explanation ?? ""}
                           />
                           <Button
                             size="sm"
-                            className="shrink-0 rounded-full"
+                            className="h-11 shrink-0 rounded-md px-5 text-sm font-extrabold sm:text-base"
                             onClick={nextBattleQuestion}
                           >
                             Next Question
+                            <ArrowRight
+                              data-icon="inline-end"
+                              aria-hidden="true"
+                            />
                           </Button>
                         </div>
                       )}
@@ -507,237 +953,406 @@ export function ChallengesClient({
                 })()
               )
             ) : (
-              <div className="flex min-h-32 items-center">
+              <div className="flex flex-col justify-between gap-4 border-t border-border/75 pt-4 sm:flex-row sm:items-center">
+                <div className="flex min-w-0 items-start gap-3.5">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                    <Flame
+                      className="size-5"
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-base font-extrabold text-foreground sm:text-lg">
+                      Ready for a Head-to-Head Sprint?
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-muted-foreground sm:text-base">
+                      বিষয় ও প্রশ্নের সংখ্যা বেছে নিয়ে Practice Bot-এর সাথে দ্রুত
+                      ১ বনাম ১ কুইজ শুরু করো এবং XP অর্জন করো।
+                    </p>
+                  </div>
+                </div>
                 <Button
                   type="button"
-                  size="lg"
+                  size="sm"
+                  className="h-11 shrink-0 rounded-md px-5 text-sm font-extrabold sm:text-base"
                   onClick={() => setSetupOpen(true)}
                 >
-                  <Swords data-icon="inline-start" />
+                  <Swords data-icon="inline-start" aria-hidden="true" />
                   Start Matchmaking
                 </Button>
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
 
-        <Card className="min-w-0 border-border/50 xl:col-span-4">
-          <CardHeader>
-            <CardTitle className="text-base font-medium">
-              Recent Matches
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {matches.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-8 text-center">
-                <Trophy className="mb-2 size-6 text-muted-foreground" />
-                <p className="text-sm font-medium text-foreground">
-                  No recent matches
-                </p>
+          <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6 xl:col-span-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Trophy
+                  className="size-5 shrink-0 text-warning"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                  Recent Matches
+                </h2>
               </div>
+              {filteredMatches.length > 0 && (
+                <span className="text-sm font-extrabold text-muted-foreground tabular-nums">
+                  {filteredMatches.length}
+                </span>
+              )}
+            </div>
+
+            {filteredMatches.length === 0 ? (
+              <EmptyState
+                icon={<Trophy aria-hidden="true" />}
+                title={
+                  matches.length === 0
+                    ? "No recent matches"
+                    : "No matching battles"
+                }
+                description={
+                  matches.length === 0
+                    ? "Start a 1v1 battle to record your score and earn XP."
+                    : "Adjust your search or outcome filter to see past matches."
+                }
+                className="border-0 bg-transparent px-2 py-6"
+              />
             ) : (
-              matches.slice(0, 5).map((m) => (
-                <div
-                  key={m.id}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-secondary/40 px-3.5 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      vs {m.opponentName}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {m.subjectName} · {m.userScore}-{m.opponentScore}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <Badge
-                      variant={m.outcome === "WIN" ? "default" : "outline"}
-                      className="rounded-full text-xs"
-                    >
-                      {m.outcome}
-                    </Badge>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      +{m.xpEarned}
-                    </span>
-                  </div>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-      </section>
-
-      {/* Friend Challenge Rooms */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <Card className="border-border/50">
-          <CardHeader>
-            <CardTitle>Join by Invite Code</CardTitle>
-          </CardHeader>
-          <CardContent className="flex min-w-0 flex-col gap-3 2xl:flex-row">
-            <Input
-              placeholder="e.g. BCS47LIVE"
-              aria-label="Challenge invite code"
-              className="rounded-full"
-              value={inviteCode}
-              onChange={(e) => setInviteCode(e.target.value)}
-            />
-            <Button
-              onClick={() => void joinChallenge()}
-              className="w-full rounded-full sm:w-auto"
-            >
-              Join Room
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border/50">
-          <CardHeader>
-            <CardTitle>Create Challenge Room</CardTitle>
-          </CardHeader>
-          <CardContent className="flex min-w-0 flex-col gap-3 2xl:flex-row">
-            <Select value={selectedExamId} onValueChange={setSelectedExamId}>
-              <SelectTrigger
-                aria-label="Select exam for challenge"
-                className="h-11 w-full flex-1 rounded-full"
-              >
-                <SelectValue placeholder="Choose an exam" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {exams.map((exam) => (
-                    <SelectItem key={exam.id} value={exam.id}>
-                      {exam.title}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            <Button
-              onClick={() => void createChallenge()}
-              disabled={creating || !selectedExamId}
-              className="w-full rounded-full sm:w-auto"
-            >
-              {creating ? "Creating..." : "Create"}
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-
-      {challenges.length > 0 && (
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-          {challenges.map((c) => (
-            <Card key={c.id} className="border-border/50">
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="default" className="rounded-full font-mono">
-                      {c.inviteCode}
-                    </Badge>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => void copyCode(c.inviteCode)}
-                      aria-label={`Copy invite code ${c.inviteCode}`}
-                      className="size-8 rounded-full"
-                    >
-                      {copiedCode === c.inviteCode ? (
-                        <Check className="size-4" />
-                      ) : (
-                        <Copy className="size-4" />
-                      )}
-                    </Button>
-                  </div>
-                  <Badge
-                    variant={c.status === "OPEN" ? "secondary" : "outline"}
-                    className="rounded-full"
-                  >
-                    {c.status}
-                  </Badge>
-                </div>
-                <CardTitle className="pt-2">{c.examTitle}</CardTitle>
-                <CardDescription>
-                  Host: {c.hostName} · {c.entries.length} submitted
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3">
-                {c.entries.slice(0, 3).map((e, idx) => (
+              <div className="flex flex-col divide-y divide-border/75 border-t border-border/75">
+                {filteredMatches.slice(0, 6).map((m) => (
                   <div
-                    key={e.userId}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/60 px-4 py-3 text-sm"
+                    key={m.id}
+                    className="flex items-center justify-between gap-3 py-3.5 first:pt-4 last:pb-0"
                   >
-                    <span className="font-medium">
-                      #{idx + 1} {e.displayName}
-                    </span>
-                    <span className="font-mono font-medium text-foreground">
-                      {formatCentiMarks(e.finalScoreCenti)} pts
-                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-extrabold text-foreground sm:text-base">
+                        vs {m.opponentName}
+                      </p>
+                      <p className="truncate text-sm font-semibold text-muted-foreground tabular-nums">
+                        {m.subjectName} · {m.userScore}-{m.opponentScore}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Badge
+                        variant={
+                          m.outcome === "WIN"
+                            ? "success"
+                            : m.outcome === "LOSS"
+                              ? "destructive"
+                              : "warning"
+                        }
+                        className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                      >
+                        {m.outcome}
+                      </Badge>
+                      <span className="font-mono text-sm font-extrabold text-muted-foreground tabular-nums">
+                        +{m.xpEarned}
+                      </span>
+                    </div>
                   </div>
                 ))}
-                {c.status === "OPEN" && (
-                  <Button
-                    asChild
-                    size="lg"
-                    className="mt-1 w-full rounded-full"
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Friend Challenge Rooms */}
+      {showRooms && (
+        <>
+          <section
+            aria-label="Friend challenge rooms"
+            className="grid grid-cols-1 gap-5 xl:grid-cols-2"
+          >
+            <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+              <div className="flex items-start gap-3">
+                <Hash
+                  className="mt-0.5 size-6 shrink-0 text-accent-text"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                    Join by Invite Code
+                  </h2>
+                  <p className="mt-1 text-sm font-semibold text-muted-foreground sm:text-base">
+                    বন্ধুর পাঠানো ইনভাইট কোড দিয়ে সরাসরি রুমে যোগ দাও
+                  </p>
+                </div>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void joinChallenge()
+                }}
+                className="flex min-w-0 flex-col gap-3 border-t border-border/75 pt-4 sm:flex-row"
+              >
+                <Input
+                  placeholder="e.g. BCS47LIVE"
+                  aria-label="Challenge invite code"
+                  className="h-11 flex-1 rounded-md border-border bg-surface-elevated font-mono text-sm font-bold sm:text-base"
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value)}
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={joining}
+                  className="h-11 w-full rounded-md px-5 text-sm font-extrabold sm:w-auto sm:text-base"
+                >
+                  {joining && <Spinner data-icon="inline-start" />}
+                  Join Room
+                </Button>
+              </form>
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+              <div className="flex items-start gap-3">
+                <Plus
+                  className="mt-0.5 size-6 shrink-0 text-success"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                    Create Challenge Room
+                  </h2>
+                  <p className="mt-1 text-sm font-semibold text-muted-foreground sm:text-base">
+                    একটি মডেল টেস্ট নির্বাচন করে বন্ধুদের চ্যালেঞ্জ করো
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex min-w-0 flex-col gap-3 border-t border-border/75 pt-4 sm:flex-row">
+                <Select
+                  value={selectedExamId}
+                  onValueChange={setSelectedExamId}
+                >
+                  <SelectTrigger
+                    aria-label="Select exam for challenge"
+                    className="h-11 w-full flex-1 rounded-md text-sm font-bold sm:text-base"
                   >
-                    <Link href={`/exams/${c.examId}?challengeId=${c.id}`}>
-                      Compete Now
-                    </Link>
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                    <SelectValue placeholder="Choose an exam" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {exams.map((exam) => (
+                        <SelectItem key={exam.id} value={exam.id}>
+                          {exam.title}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => void createChallenge()}
+                  disabled={creating || !selectedExamId}
+                  className="h-11 w-full rounded-md px-5 text-sm font-extrabold sm:w-auto sm:text-base"
+                >
+                  {creating && <Spinner data-icon="inline-start" />}
+                  {creating ? "Creating..." : "Create"}
+                </Button>
+              </div>
+            </div>
+          </section>
+
+          {filteredChallenges.length > 0 ? (
+            <section
+              aria-label="Active challenge rooms"
+              className="grid grid-cols-1 gap-4 xl:grid-cols-2"
+            >
+              {filteredChallenges.map((c) => (
+                <article
+                  key={c.id}
+                  className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+                >
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          variant="default"
+                          className="rounded-sm px-2.5 py-0.5 font-mono text-sm font-extrabold"
+                        >
+                          {c.inviteCode}
+                        </Badge>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon-sm"
+                          onClick={() => void copyCode(c.inviteCode)}
+                          aria-label={`Copy invite code ${c.inviteCode}`}
+                          className="rounded-md"
+                        >
+                          {copiedCode === c.inviteCode ? <Check /> : <Copy />}
+                        </Button>
+                      </div>
+                      <Badge
+                        variant={c.status === "OPEN" ? "success" : "outline"}
+                        className="rounded-sm px-2.5 py-0.5 text-sm font-extrabold"
+                      >
+                        {c.status}
+                      </Badge>
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <h3 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                        {c.examTitle}
+                      </h3>
+                      <p className="text-sm font-semibold text-muted-foreground sm:text-base">
+                        Host: {c.hostName} · {c.entries.length} submitted
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-4 border-t border-border/75 pt-4">
+                    {c.entries.length > 0 && (
+                      <div className="flex flex-col divide-y divide-border/75">
+                        {c.entries.slice(0, 3).map((e, idx) => (
+                          <div
+                            key={e.userId}
+                            className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0 text-sm sm:text-base"
+                          >
+                            <span className="font-extrabold text-foreground">
+                              #{idx + 1} {e.displayName}
+                            </span>
+                            <span className="font-mono font-extrabold text-accent-text tabular-nums">
+                              {formatCentiMarks(e.finalScoreCenti)} pts
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {c.status === "OPEN" && (
+                      <Button
+                        asChild
+                        size="sm"
+                        className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
+                      >
+                        <Link href={`/exams/${c.examId}?challengeId=${c.id}`}>
+                          Compete Now
+                          <ArrowRight
+                            data-icon="inline-end"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </section>
+          ) : (
+            challenges.length > 0 && (
+              <EmptyState
+                icon={<Users aria-hidden="true" />}
+                title="No challenge rooms match your filters"
+                description="Try clearing your search or status filter."
+              />
+            )
+          )}
+        </>
       )}
 
       {/* Community Mnemonics Vault */}
-      {mnemonics.length > 0 && (
-        <Card className="border-border/50">
-          <CardHeader>
-            <CardTitle>Community Mnemonics</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {mnemonics.map((m) => (
-              <div
-                key={m.id}
-                className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-border/60 p-5"
-              >
-                <div className="flex flex-col gap-2">
-                  <p className="text-base leading-relaxed text-foreground">
-                    {m.content}
-                  </p>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span>By {m.authorName}</span>
-                    <Badge variant="outline">{m.status}</Badge>
-                  </div>
-                </div>
-                <Button
-                  variant={m.upvotedByMe ? "default" : "outline"}
-                  aria-label={`Upvote mnemonic by ${m.authorName}`}
-                  onClick={() => void toggleVote(m.id)}
-                  className="shrink-0 rounded-full"
+      {showMnemonics && (filteredMnemonics.length > 0 || section === "MNEMONICS") && (
+        <section
+          aria-label="Community mnemonics"
+          className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <BookMarked
+                className="size-6 shrink-0 text-accent-text"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+              <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                Community Mnemonics
+              </h2>
+            </div>
+            <span className="text-sm font-extrabold text-muted-foreground tabular-nums">
+              {filteredMnemonics.length} tips
+            </span>
+          </div>
+
+          {filteredMnemonics.length === 0 ? (
+            <EmptyState
+              icon={<BookMarked aria-hidden="true" />}
+              title="No mnemonics found"
+              description="Try another keyword or clear your search filter."
+              className="border-0 bg-transparent px-2 py-6"
+            />
+          ) : (
+            <div className="flex flex-col divide-y divide-border/75 border-t border-border/75">
+              {filteredMnemonics.map((m) => (
+                <div
+                  key={m.id}
+                  className="flex flex-wrap items-start justify-between gap-4 py-4 first:pt-4 last:pb-0"
                 >
-                  <ThumbsUp data-icon="inline-start" />
-                  {m.upvotesCount}
-                </Button>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <p className="text-base leading-relaxed font-bold text-foreground sm:text-lg">
+                      {m.content}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2.5 text-sm font-semibold text-muted-foreground">
+                      <span>By {m.authorName}</span>
+                      <Separator orientation="vertical" className="h-3.5" />
+                      <Badge
+                        variant="outline"
+                        className="rounded-sm px-2 py-0.5 text-xs font-extrabold sm:text-sm"
+                      >
+                        {m.status}
+                      </Badge>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={m.upvotedByMe ? "default" : "outline"}
+                    aria-label={`Upvote mnemonic by ${m.authorName}`}
+                    onClick={() => void toggleVote(m.id)}
+                    className="h-10 shrink-0 rounded-md px-4 text-sm font-extrabold tabular-nums"
+                  >
+                    <ThumbsUp data-icon="inline-start" aria-hidden="true" />
+                    {m.upvotesCount}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
-      {/* Battle setup */}
+      {/* Battle Setup Dialog */}
       <Dialog open={setupOpen} onOpenChange={setSetupOpen}>
-        <DialogContent className="rounded-3xl sm:max-w-md">
+        <DialogContent className="rounded-lg p-6 sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>1v1 Battle Matchmaking</DialogTitle>
+            <DialogTitle className="flex items-center gap-2.5 font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+              <Swords
+                className="size-5 shrink-0 text-accent-text"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+              1v1 Battle vs Practice Bot
+            </DialogTitle>
+            <DialogDescription className="text-sm font-semibold sm:text-base">
+              বিষয়, অধ্যায় ও প্রশ্নের সংখ্যা নির্বাচন করে ম্যাচ শুরু করো।
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-sm">Subject Selection</Label>
+          <FieldGroup className="gap-4">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              <Field>
+                <FieldLabel
+                  htmlFor="battle-subject-select"
+                  className="text-sm font-extrabold"
+                >
+                  Subject Selection
+                </FieldLabel>
                 <Select
                   value={battleSubjectId}
                   onValueChange={(v) => {
@@ -745,7 +1360,10 @@ export function ChallengesClient({
                     setBattleTopicId("ALL")
                   }}
                 >
-                  <SelectTrigger className="h-10 w-full rounded-full text-xs">
+                  <SelectTrigger
+                    id="battle-subject-select"
+                    className="h-11 w-full rounded-md text-sm font-bold"
+                  >
                     <SelectValue placeholder="All Subjects" />
                   </SelectTrigger>
                   <SelectContent>
@@ -759,12 +1377,20 @@ export function ChallengesClient({
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-              </div>
+              </Field>
 
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-sm">Subject Part</Label>
+              <Field>
+                <FieldLabel
+                  htmlFor="battle-part-select"
+                  className="text-sm font-extrabold"
+                >
+                  Subject Part
+                </FieldLabel>
                 <Select value={battlePart} onValueChange={setBattlePart}>
-                  <SelectTrigger className="h-10 w-full rounded-full text-xs">
+                  <SelectTrigger
+                    id="battle-part-select"
+                    className="h-11 w-full rounded-md text-sm font-bold"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -775,13 +1401,21 @@ export function ChallengesClient({
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-              </div>
+              </Field>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-sm">Chapter / Topic</Label>
+            <Field>
+              <FieldLabel
+                htmlFor="battle-topic-select"
+                className="text-sm font-extrabold"
+              >
+                Chapter / Topic
+              </FieldLabel>
               <Select value={battleTopicId} onValueChange={setBattleTopicId}>
-                <SelectTrigger className="h-10 w-full rounded-full text-xs">
+                <SelectTrigger
+                  id="battle-topic-select"
+                  className="h-11 w-full rounded-md text-sm font-bold"
+                >
                   <SelectValue placeholder="All Chapters" />
                 </SelectTrigger>
                 <SelectContent>
@@ -795,14 +1429,19 @@ export function ChallengesClient({
                   </SelectGroup>
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
 
-            <div className="flex flex-col gap-2.5 pt-1">
-              <div className="flex items-center justify-between text-xs">
-                <Label className="text-sm">Number of Questions</Label>
-                <span className="font-mono text-base font-medium text-foreground">
-                  {battleQuestionCount}
-                </span>
+            <Field>
+              <div className="flex items-center justify-between">
+                <FieldLabel className="text-sm font-extrabold">
+                  Number of Questions
+                </FieldLabel>
+                <Badge
+                  variant="accent"
+                  className="rounded-sm px-2.5 py-0.5 font-mono text-sm font-extrabold tabular-nums"
+                >
+                  {battleQuestionCount} Qs
+                </Badge>
               </div>
               <Slider
                 min={5}
@@ -811,21 +1450,26 @@ export function ChallengesClient({
                 value={[battleQuestionCount]}
                 onValueChange={(vals) => setBattleQuestionCount(vals[0] ?? 15)}
               />
-              <div className="flex justify-between text-xs text-muted-foreground">
+              <div className="flex justify-between text-sm font-bold text-muted-foreground tabular-nums">
                 <span>5</span>
                 <span>100</span>
               </div>
-            </div>
-          </div>
+            </Field>
+          </FieldGroup>
 
-          <DialogFooter className="pt-2">
+          <DialogFooter className="pt-3">
             <Button
               type="button"
-              size="lg"
-              className="h-11 w-full rounded-full font-medium"
+              size="sm"
+              className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
               disabled={matching}
               onClick={() => void startMatchmaking()}
             >
+              {matching ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <Swords data-icon="inline-start" aria-hidden="true" />
+              )}
               {matching ? "Finding Opponent..." : "Start Matchmaking"}
             </Button>
           </DialogFooter>

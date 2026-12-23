@@ -2,9 +2,19 @@ export type TargetTrack = "BCS" | "NTRCA" | "BANK" | "PRIMARY" | "GENERAL"
 export type ContentStatus =
   | "DRAFT"
   | "IN_REVIEW"
+  | "SCHEDULED"
+  | "LIVE"
   | "PUBLISHED"
   | "REJECTED"
   | "ARCHIVED"
+export type ExamArchiveAction = "ARCHIVED" | "RESTORED" | "AUTO_ARCHIVED"
+export type ArchiveSortOption =
+  | "newest"
+  | "oldest"
+  | "most_attempted"
+  | "popular"
+  | "highest_score"
+export type ArchiveAttemptFilter = "ALL" | "ATTEMPTED" | "UNATTEMPTED"
 export type ExamType =
   | "PRACTICE"
   | "LIVE_MODEL_TEST"
@@ -52,7 +62,74 @@ export interface VideoLesson {
   youtubeVideoId: string
   title: string
   durationSec: number
-  topicId: string
+  topicId: string | null
+}
+
+export interface StudyMaterialExamOption {
+  id: string
+  title: string
+  type: ExamType
+  categoryName: string
+  subjectId: string | null
+  subjectName: string | null
+  videoLessonId: string | null
+  requireVideoBeforeExam: boolean
+  minVideoWatchPercent: number
+  startsAtMs: number | null
+  endsAtMs: number | null
+}
+
+export interface StudyMaterialVideoItem extends VideoLesson {
+  subjectId: string | null
+  subjectName: string | null
+  topicName: string | null
+  linkedExams: Array<{
+    id: string
+    title: string
+    requireVideoBeforeExam: boolean
+    minVideoWatchPercent: number
+  }>
+}
+
+export interface StudyMaterialAttemptSummary {
+  attemptCount: number
+  inProgressCount: number
+  bestScoreCenti: number | null
+  lastAttemptAtMs: number | null
+  lastAttemptId: string | null
+  hasSealedResult: boolean
+}
+
+export interface StudyMaterialOverviewStats {
+  totalCompletedAttempts: number
+  uniqueExamsTaken: number
+  videosWatched: number
+  totalVideos: number
+}
+
+export interface UserVideoProgressSummary {
+  videoLessonId: string
+  watchedSec: number
+  durationSec: number
+  lastPositionSec: number
+  maxReachedSec: number
+  watchPercent: number
+  completedAtMs: number | null
+}
+
+export interface ExamVideoGateInfo {
+  examId: string
+  examTitle: string
+  durationMin: number
+  questionCount: number
+  marksPerCorrectCenti: number
+  negativeMarkCenti: number
+  hasActiveAttempt: boolean
+  requireVideoBeforeExam: boolean
+  minVideoWatchPercent: number
+  videoLesson: VideoLesson | null
+  progress: UserVideoProgressSummary | null
+  canStartExam: boolean
 }
 
 export interface ConfusionGroup {
@@ -136,6 +213,8 @@ export interface Exam {
   categoryId?: string | null
   categoryCode?: string
   categoryName?: string
+  subjectId?: string | null
+  subjectName?: string | null
   visibility: ExamVisibility
   ownerId?: string | null
   status: ContentStatus
@@ -143,11 +222,134 @@ export interface Exam {
   durationMin: number
   marksPerCorrectCenti: number
   negativeMarkCenti: number
+  difficulty?: number
+  archiveYear?: number | null
+  archiveSession?: string | null
+  archivedAtMs?: number | null
+  archivedById?: string | null
+  archiveReason?: string | null
+  questionCount?: number
+  totalAttempts?: number
+  rankedAttempts?: number
+  avgScoreCenti?: number
+  topScoreCenti?: number
+  bookmarkCount?: number
+  hasSolutions?: boolean
   shuffleQuestions: boolean
   shuffleOptions: boolean
   startsAtMs?: number | null
   endsAtMs?: number | null
+  videoLessonId?: string | null
+  videoLesson?: VideoLesson | null
+  videoWatchedPercent?: number | null
+  studyMaterialVideoCount?: number
+  requireVideoBeforeExam?: boolean
+  minVideoWatchPercent?: number
   questionIds: string[]
+}
+
+export interface ExamMeritEntry {
+  rank: number
+  userId: string
+  name: string
+  finalScoreCenti: number
+  totalCorrect: number
+  totalWrong: number
+  totalSkipped: number
+  durationSec: number
+  submittedAtMs: number | null
+  isCurrentUser: boolean
+}
+
+export interface ExamMeritList {
+  totalParticipants: number
+  userRank: number | null
+  percentile: number | null
+  avgScoreCenti: number
+  topScoreCenti: number
+  topScorers: ExamMeritEntry[]
+}
+
+export interface SealedAttemptReceipt {
+  id: string
+  userId: string
+  examId: string
+  examTitle: string
+  examType: ExamType
+  status: AttemptStatus
+  startedAtMs: number
+  expiresAtMs: number
+  submittedAtMs: number | null
+  durationSec: number
+  totalAnswered: number
+  totalSkipped: number
+  totalQuestions: number
+  tabSwitchCount: number
+}
+
+export interface ArchivedExamUserState {
+  attempted: boolean
+  attemptCount: number
+  bestScoreCenti: number | null
+  lastAttemptedAtMs: number | null
+  inProgressAttemptId: string | null
+  isBookmarked: boolean
+}
+
+export interface ArchivedExamItem {
+  id: string
+  title: string
+  slug: string
+  type: ExamType
+  targetTrack: TargetTrack
+  categoryId: string | null
+  categoryCode: string
+  categoryName: string
+  categoryColor: string
+  subjectId: string | null
+  subjectName: string | null
+  status: ContentStatus
+  difficulty: number
+  archiveYear: number | null
+  archiveSession: string | null
+  archivedAtMs: number
+  archiveReason: string | null
+  durationMin: number
+  marksPerCorrectCenti: number
+  negativeMarkCenti: number
+  questionCount: number
+  totalAttempts: number
+  rankedAttempts: number
+  avgScoreCenti: number
+  topScoreCenti: number
+  bookmarkCount: number
+  hasSolutions: boolean
+  startsAtMs: number | null
+  endsAtMs: number | null
+  userState: ArchivedExamUserState
+}
+
+export interface ArchiveFacets {
+  categories: Array<{ code: string; name: string; count: number }>
+  subjects: Array<{ id: string; name: string; count: number }>
+  years: Array<{ year: number; count: number }>
+  sessions: Array<{ session: string; count: number }>
+  totalArchived: number
+  attemptedByUser: number
+  bookmarkedByUser: number
+}
+
+export interface ExamArchiveEventDto {
+  id: string
+  examId: string
+  action: ExamArchiveAction
+  fromStatus: ContentStatus
+  toStatus: ContentStatus
+  reason: string | null
+  actorId: string | null
+  actorName: string | null
+  snapshotStats: Record<string, unknown> | null
+  createdAtMs: number
 }
 
 export interface LiveAttemptQuestion {
@@ -188,6 +390,8 @@ export interface ExamAttempt {
   examType: ExamType
   examRevisionVersion: number
   challengeId?: string | null
+  isRanked?: boolean
+  isArchivePractice?: boolean
   status: AttemptStatus
   marksPerCorrectCenti: number
   negativeMarkCenti: number

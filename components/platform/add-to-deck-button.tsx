@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/popover"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
+import { Spinner } from "@/components/ui/spinner"
 
 interface AddToDeckButtonProps {
   questionId: string
@@ -67,22 +69,22 @@ export function AddToDeckButton({
           title={inAnyDeck ? "Saved in Anki deck" : "Add to Anki deck"}
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-medium transition-all duration-200 active:scale-95",
+            "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border text-xs font-bold transition-[background-color,border-color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
             showLabel || inAnyDeck ? "h-8 px-2.5" : "size-8",
             inAnyDeck
-              ? "bg-primary/12 text-primary hover:bg-primary/18"
-              : "bg-secondary/65 text-muted-foreground hover:bg-secondary hover:text-foreground",
+              ? "border-primary/30 bg-accent text-accent-text hover:border-primary/50 hover:bg-accent/80"
+              : "border-border bg-muted/40 text-muted-foreground hover:border-primary/40 hover:bg-muted/70 hover:text-foreground",
             className
           )}
         >
-          <FolderPlus className="size-3.5" strokeWidth={2} aria-hidden="true" />
+          <FolderPlus className="size-3.5" strokeWidth={2.2} aria-hidden="true" />
           {showLabel ? (
             <span>
               {inAnyDeck ? `${effectiveDeckIds.length} Deck` : "Deck"}
             </span>
           ) : (
             inAnyDeck && (
-              <span className="text-[11px] font-semibold tabular-nums">
+              <span className="text-xs font-extrabold tabular-nums">
                 {effectiveDeckIds.length}
               </span>
             )
@@ -93,29 +95,31 @@ export function AddToDeckButton({
       <PopoverContent
         align="end"
         onClick={(e) => e.stopPropagation()}
-        className="w-72 rounded-2xl border-0 bg-card p-3.5 shadow-xl"
+        className="w-72 rounded-lg border border-border bg-popover p-3 shadow-md"
       >
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-semibold tracking-wide text-foreground">
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between px-0.5">
+            <span className="font-display text-xs font-extrabold tracking-tight text-foreground">
               Save to Anki Deck
             </span>
             <Link
               href="/practice"
               onClick={() => setOpen(false)}
-              className="text-[11px] font-medium text-primary hover:underline"
+              className="text-xs font-bold text-accent-text hover:underline"
             >
               Open Decks
             </Link>
           </div>
 
+          <Separator />
+
           <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
             {isLoading && decks.length === 0 ? (
-              <p className="px-2 py-3 text-xs text-muted-foreground">
+              <p className="px-2 py-2.5 text-xs font-medium text-muted-foreground">
                 Loading decks...
               </p>
             ) : decks.length === 0 ? (
-              <p className="rounded-xl bg-secondary/50 px-3 py-3 text-xs text-muted-foreground">
+              <p className="rounded-md border border-dashed border-border bg-muted/35 px-3 py-2.5 text-xs font-medium text-muted-foreground">
                 No decks yet. Create your first one below.
               </p>
             ) : (
@@ -134,25 +138,29 @@ export function AddToDeckButton({
                       toggleQuestionInDeck(deck.id, questionId, checked)
                     }
                     className={cn(
-                      "flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm transition-colors",
+                      "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-left text-sm transition-[background-color,border-color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
                       checked
-                        ? "bg-primary/10 font-medium text-primary"
-                        : "text-foreground hover:bg-secondary/70"
+                        ? "border-primary/30 bg-accent font-bold text-accent-text"
+                        : "border-transparent font-semibold text-foreground hover:border-border hover:bg-muted/50"
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <span
-                        className="size-2.5 shrink-0 rounded-full"
+                        className="size-2 shrink-0 rounded-full"
                         style={{ backgroundColor: dotColor }}
                       />
                       <span className="truncate">{deck.name}</span>
                     </span>
                     <span className="flex shrink-0 items-center gap-1.5">
-                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                      <span className="text-xs font-bold text-muted-foreground tabular-nums">
                         {deck.totalCards}
                       </span>
                       {checked && (
-                        <Check className="size-3.5 text-primary" strokeWidth={2.5} />
+                        <Check
+                          className="size-3.5 text-accent-text"
+                          strokeWidth={2.5}
+                          aria-hidden="true"
+                        />
                       )}
                     </span>
                   </button>
@@ -161,22 +169,25 @@ export function AddToDeckButton({
             )}
           </div>
 
-          <form onSubmit={(e) => void handleQuickCreate(e)} className="flex gap-1.5">
+          <form
+            onSubmit={(e) => void handleQuickCreate(e)}
+            className="flex items-center gap-1.5"
+          >
             <Input
               value={newDeckName}
               onChange={(e) => setNewDeckName(e.target.value)}
               placeholder="New deck name..."
               aria-label="New deck name"
-              className="h-9 rounded-full border-0 bg-secondary/70 px-3.5 text-xs focus-visible:ring-1"
+              className="h-8 rounded-md px-2.5 text-xs font-semibold"
             />
             <Button
               type="submit"
-              size="icon"
+              size="icon-xs"
               disabled={!newDeckName.trim() || isBusy}
               aria-label="Create deck and add"
-              className="size-9 shrink-0 rounded-full"
+              className="shrink-0 rounded-md"
             >
-              <Plus className="size-4" />
+              {isBusy ? <Spinner /> : <Plus aria-hidden="true" />}
             </Button>
           </form>
         </div>

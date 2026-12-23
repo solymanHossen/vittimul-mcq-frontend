@@ -226,7 +226,9 @@ describe("Unified Hub Modules & Mobile OTP API Suite", () => {
     expect(createdCat.code).toBe("HSC_SCI")
 
     // Public dynamic categories endpoint immediately exposes the new category
-    const pubRes = await publicCategoriesGet()
+    const pubRes = await publicCategoriesGet(
+      new NextRequest("http://localhost:3006/api/v1/categories")
+    )
     expect(pubRes.status).toBe(200)
     const pubCats = (await pubRes.json()).data.categories as Array<{
       id: string
@@ -310,7 +312,36 @@ describe("Unified Hub Modules & Mobile OTP API Suite", () => {
     expect(startBat.status).toBe(200)
     const batPayload = (await startBat.json()).data
     expect(batPayload.questions.length).toBeGreaterThan(0)
+    expect(batPayload.battleToken).toBeTruthy()
+    // Ensure answer keys & explanations are NOT leaked prior to answering
+    expect(batPayload.questions[0].explanation).toBeUndefined()
+    expect(batPayload.questions[0].options[0].isCorrect).toBeUndefined()
 
+    const firstQ = batPayload.questions[0]
+    const answerRes = await battlesPost(
+      new NextRequest("http://localhost:3006/api/v1/battles", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: "ANSWER",
+          battleToken: batPayload.battleToken,
+          questionId: firstQ.id,
+          optionKey: firstQ.options[0].optionKey,
+        }),
+      })
+    )
+    expect(answerRes.status).toBe(200)
+    expect((await answerRes.json()).data.correctOptionKey).toBeTruthy()
+
+    const answers = batPayload.questions.map(
+      (q: { id: string; options: Array<{ optionKey: string }> }) => ({
+        questionId: q.id,
+        optionKey: q.options[0].optionKey,
+      })
+    )
     const completeBat = await battlesPost(
       new NextRequest("http://localhost:3006/api/v1/battles", {
         method: "POST",
@@ -320,18 +351,32 @@ describe("Unified Hub Modules & Mobile OTP API Suite", () => {
         },
         body: JSON.stringify({
           action: "COMPLETE",
-          opponentName: batPayload.opponent.name,
-          opponentHandle: batPayload.opponent.handle,
-          subjectName: batPayload.subjectName,
-          topicName: batPayload.topicName,
-          questionCount: batPayload.questions.length,
-          userScore: 4,
-          opponentScore: 2,
+          battleToken: batPayload.battleToken,
+          answers,
         }),
       })
     )
     expect(completeBat.status).toBe(201)
-    expect((await completeBat.json()).data.match.outcome).toBe("WIN")
+    expect(["WIN", "LOSS", "DRAW"]).toContain(
+      (await completeBat.json()).data.match.outcome
+    )
+
+    // Replaying the same battleToken MUST be rejected (409)
+    const replayBat = await battlesPost(
+      new NextRequest("http://localhost:3006/api/v1/battles", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: "COMPLETE",
+          battleToken: batPayload.battleToken,
+          answers,
+        }),
+      })
+    )
+    expect(replayBat.status).toBe(409)
 
     const batList = await battlesGet(
       new NextRequest("http://localhost:3006/api/v1/battles", {

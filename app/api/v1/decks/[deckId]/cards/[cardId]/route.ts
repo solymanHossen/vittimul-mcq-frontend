@@ -176,7 +176,7 @@ async function handleUpdateDeckCard(
         })
       }
 
-      await tx.dailyLearningActivity.upsert({
+      const dailyActivity = await tx.dailyLearningActivity.upsert({
         where: { userId_day: { userId: auth.user.id, day: today } },
         create: {
           userId: auth.user.id,
@@ -190,12 +190,21 @@ async function handleUpdateDeckCard(
           questionsAnswered: { increment: 1 },
           reviewsCompleted: { increment: 1 },
         },
+        select: { reviewsCompleted: true },
       })
 
-      await tx.user.update({
-        where: { id: auth.user.id },
-        data: { contributorPoints: { increment: 2 } },
-      })
+      const wasDue =
+        card.lastReviewedAt === null || card.nextReviewAt.getTime() <= now
+      if (
+        card.questionId !== null &&
+        wasDue &&
+        dailyActivity.reviewsCompleted <= 60
+      ) {
+        await tx.user.update({
+          where: { id: auth.user.id },
+          data: { contributorPoints: { increment: 2 } },
+        })
+      }
     })
 
     return apiSuccess({ progress: updated }, "Card review saved.")

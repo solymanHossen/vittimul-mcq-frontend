@@ -2,31 +2,32 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { useTheme } from "next-themes"
 import { useQueryClient } from "@tanstack/react-query"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
-import { applyBrandColorToDocument } from "@/lib/brand-colors"
+import { cn } from "@/lib/utils"
 import { CategoryBrandIcon } from "@/lib/category-icons"
-import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
+import { YouTubeLessonPlayer } from "@/components/platform/youtube-lesson-player"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { formatCentiMarks, recordOptionSelection } from "@/lib/engine/scoring"
+import { formatResultCountdown } from "@/lib/live-exam-policy"
 import type {
   ExamAttempt,
+  ExamMeritList,
+  ExamVideoGateInfo,
   GradedAttemptQuestion,
   LiveAttemptQuestion,
   OptionKey,
+  SealedAttemptReceipt,
+  UserVideoProgressSummary,
 } from "@/types/domain"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Button } from "@/components/ui/button"
-import { PageHeader } from "@/components/ui/page-header"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
-import { StatCard } from "@/components/ui/stat-card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -35,18 +36,56 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PageHeader } from "@/components/ui/page-header"
 import {
-  Timer,
-  CheckCircle2,
-  XCircle,
+  FilterField,
+  FilterPopover,
+  FilterSearchInput,
+  FilterSegmentGroup,
+  FilterToolbar,
+  type ActiveFilterChip,
+  type FilterSegmentOption,
+} from "@/components/ui/filter-toolbar"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { Progress } from "@/components/ui/progress"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
+import { Switch } from "@/components/ui/switch"
+import {
   ArrowLeft,
-  HelpCircle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Clock,
+  Database,
+  FileText,
+  FilterX,
+  Lock,
   Maximize2,
   Minimize2,
-  RotateCcw,
-  Send,
-  Database,
+  PlayCircle,
+  RefreshCw,
+  ShieldCheck,
+  SlidersHorizontal,
+  Target,
+  Timer,
+  Trophy,
+  Unlock,
+  Users,
+  X,
 } from "lucide-react"
 
 interface StartAttemptResponse {
@@ -74,11 +113,15 @@ interface ReviewQuestionItem extends GradedAttemptQuestion {
   options?: ReviewOptionItem[]
 }
 
-interface SubmitAttemptResponse {
+interface PublishedSubmitResponse {
+  resultPublished?: true
+  resultReleaseAtMs?: number | null
+  participantCount?: number
   attempt: ExamAttempt & {
     gradedQuestions?: GradedAttemptQuestion[]
     review?: ReviewQuestionItem[]
   }
+  meritList?: ExamMeritList | null
   explanations?: Record<
     string,
     {
@@ -90,12 +133,35 @@ interface SubmitAttemptResponse {
   >
 }
 
+interface SealedSubmitResponse {
+  resultPublished: false
+  resultReleaseAtMs: number
+  participantCount: number
+  attempt: SealedAttemptReceipt
+  meritList?: null
+  explanations?: Record<string, never>
+}
+
+export type SubmitAttemptResponse =
+  | PublishedSubmitResponse
+  | SealedSubmitResponse
+
 type ResultFilter = "ALL" | "CORRECT" | "WRONG" | "SKIPPED"
+type LiveQuestionFilter = "ALL" | "UNANSWERED" | "ANSWERED" | "SAVED"
+
+const LIVE_FILTER_LABELS: Record<LiveQuestionFilter, string> = {
+  ALL: "All",
+  UNANSWERED: "Unanswered",
+  ANSWERED: "Answered",
+  SAVED: "Saved",
+}
 
 export function ExamRoomClient({
   examId,
   challengeId,
   examCategory,
+  initialVideoGate = null,
+  initialResult = null,
 }: {
   examId: string
   challengeId?: string
@@ -105,43 +171,137 @@ export function ExamRoomClient({
     brandColor: string
     brandIcon: string
   }
+  initialVideoGate?: ExamVideoGateInfo | null
+  initialResult?: SubmitAttemptResponse | null
 }) {
   const queryClient = useQueryClient()
-  const { resolvedTheme } = useTheme()
-  const { activeCategory } = useWorkspaceCategory()
-  const isDark = resolvedTheme === "dark"
+  const [videoGate, setVideoGate] = useState<ExamVideoGateInfo | null>(
+    initialVideoGate
+  )
+  const shouldShowPreExamVideo = Boolean(
+    !initialResult &&
+      initialVideoGate?.videoLesson &&
+      !initialVideoGate.hasActiveAttempt
+  )
+  const [examLaunched, setExamLaunched] = useState(
+    !shouldShowPreExamVideo && !initialResult
+  )
+  const [startingFromGate, setStartingFromGate] = useState(false)
+  const [rewatchDialogOpen, setRewatchDialogOpen] = useState(false)
+  const [checkingResult, setCheckingResult] = useState(false)
+  const [releaseNowMs, setReleaseNowMs] = useState(() => Date.now())
 
-  // Auto-brand the Exam Room to this specific exam's category brandColor
-  useEffect(() => {
-    if (!examCategory?.brandColor) return
-    applyBrandColorToDocument(examCategory.brandColor, isDark)
-    return () => {
-      applyBrandColorToDocument(activeCategory?.brandColor ?? null, isDark)
-    }
-  }, [examCategory?.brandColor, activeCategory?.brandColor, isDark])
-  const [attemptId, setAttemptId] = useState<string | null>(null)
-  const [examTitle, setExamTitle] = useState("")
-  const [marksPerCorrectCenti, setMarksPerCorrectCenti] = useState(100)
-  const [negativeMarkCenti, setNegativeMarkCenti] = useState(25)
+  const [attemptId, setAttemptId] = useState<string | null>(
+    initialResult?.attempt.id ?? null
+  )
+  const [examTitle, setExamTitle] = useState(
+    initialResult?.attempt.examTitle ?? initialVideoGate?.examTitle ?? ""
+  )
   const [questions, setQuestions] = useState<LiveAttemptQuestion[]>([])
   const [activeIdx, setActiveIdx] = useState(0)
   const [remainingSec, setRemainingSec] = useState(0)
   const [tabSwitches, setTabSwitches] = useState(0)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(
+    !shouldShowPreExamVideo && !initialResult
+  )
   const [submitting, setSubmitting] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [error, setError] = useState("")
-  const [result, setResult] = useState<SubmitAttemptResponse | null>(null)
+  const [result, setResult] = useState<SubmitAttemptResponse | null>(
+    initialResult
+  )
   const [resultFilter, setResultFilter] = useState<ResultFilter>("ALL")
+  const [resultSearch, setResultSearch] = useState("")
+  const [resultConfidence, setResultConfidence] = useState<
+    "ALL" | "SURE" | "GUESSED"
+  >("ALL")
+  const [resultSavedOnly, setResultSavedOnly] = useState(false)
+  const [showExplanations, setShowExplanations] = useState(true)
+  const [resultPopoverOpen, setResultPopoverOpen] = useState(false)
+  const [liveFilter, setLiveFilter] = useState<LiveQuestionFilter>("ALL")
+  const [filterPopoverOpen, setFilterPopoverOpen] = useState(false)
   const autoSubmittedRef = useRef(false)
+  const autoUnlockedRef = useRef(false)
   const { isBookmarked, toggleBookmark } = useQuestionBookmarks({
-    enabled: !loading && (questions.length > 0 || result !== null),
+    enabled:
+      !loading &&
+      (questions.length > 0 ||
+        (result !== null && result.resultPublished !== false)),
   })
 
+  const fetchExamResult = useCallback(async () => {
+    setCheckingResult(true)
+    setError("")
+    try {
+      const { data } = await api.get<SubmitAttemptResponse>(
+        `/exams/${examId}/result`
+      )
+      setResult(data)
+      setAttemptId(data.attempt.id)
+      setExamTitle(data.attempt.examTitle)
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Unable to check exam result right now."
+      )
+    } finally {
+      setCheckingResult(false)
+    }
+  }, [examId])
+
+  const handleStartExamClick = useCallback(async () => {
+    setStartingFromGate(true)
+    setError("")
+    try {
+      const { data } = await api.post<StartAttemptResponse>(
+        `/exams/${examId}/attempts`,
+        challengeId ? { challengeId } : undefined
+      )
+      setAttemptId(data.attempt.id)
+      setExamTitle(data.attempt.examTitle)
+      setQuestions(data.attempt.questions)
+      setRemainingSec(
+        Math.max(
+          1,
+          Math.round((data.attempt.expiresAtMs - Date.now()) / 1000)
+        )
+      )
+      setExamLaunched(true)
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.code === "LIVE_EXAM_ALREADY_SUBMITTED"
+      ) {
+        await fetchExamResult()
+      } else if (
+        err instanceof ApiError &&
+        err.code === "VIDEO_PREREQUISITE_REQUIRED"
+      ) {
+        try {
+          const gateRes = await api.get<{ gate: ExamVideoGateInfo }>(
+            `/exams/${examId}/video-gate${challengeId ? `?challengeId=${encodeURIComponent(challengeId)}` : ""}`
+          )
+          setVideoGate(gateRes.data.gate)
+        } catch {
+          setError(err.message)
+        }
+        setExamLaunched(false)
+      } else {
+        setError(
+          err instanceof ApiError ? err.message : "Failed to start exam."
+        )
+      }
+    } finally {
+      setStartingFromGate(false)
+    }
+  }, [examId, challengeId, fetchExamResult])
+
   useEffect(() => {
+    if (!examLaunched || attemptId || result) return
     let active = true
-    async function start() {
+    async function startInitial() {
       try {
         const { data } = await api.post<StartAttemptResponse>(
           `/exams/${examId}/attempts`,
@@ -150,8 +310,6 @@ export function ExamRoomClient({
         if (!active) return
         setAttemptId(data.attempt.id)
         setExamTitle(data.attempt.examTitle)
-        setMarksPerCorrectCenti(data.attempt.marksPerCorrectCenti)
-        setNegativeMarkCenti(data.attempt.negativeMarkCenti)
         setQuestions(data.attempt.questions)
         setRemainingSec(
           Math.max(
@@ -160,7 +318,37 @@ export function ExamRoomClient({
           )
         )
       } catch (err) {
-        if (active) {
+        if (!active) return
+        if (
+          err instanceof ApiError &&
+          err.code === "LIVE_EXAM_ALREADY_SUBMITTED"
+        ) {
+          try {
+            const res = await api.get<SubmitAttemptResponse>(
+              `/exams/${examId}/result`
+            )
+            if (active) {
+              setResult(res.data)
+              setAttemptId(res.data.attempt.id)
+              setExamTitle(res.data.attempt.examTitle)
+            }
+          } catch {
+            if (active) setError(err.message)
+          }
+        } else if (
+          err instanceof ApiError &&
+          err.code === "VIDEO_PREREQUISITE_REQUIRED"
+        ) {
+          try {
+            const gateRes = await api.get<{ gate: ExamVideoGateInfo }>(
+              `/exams/${examId}/video-gate${challengeId ? `?challengeId=${encodeURIComponent(challengeId)}` : ""}`
+            )
+            if (active) setVideoGate(gateRes.data.gate)
+          } catch {
+            if (active) setError(err.message)
+          }
+          setExamLaunched(false)
+        } else {
           setError(
             err instanceof ApiError ? err.message : "Failed to start exam."
           )
@@ -169,11 +357,51 @@ export function ExamRoomClient({
         if (active) setLoading(false)
       }
     }
-    void start()
+    void startInitial()
     return () => {
       active = false
     }
-  }, [examId, challengeId])
+  }, [examLaunched, attemptId, result, examId, challengeId])
+
+  // Live countdown ticker & automatic result unlock when Live Exam closes
+  const sealedReleaseAtMs =
+    result && result.resultPublished === false ? result.resultReleaseAtMs : null
+
+  useEffect(() => {
+    if (!sealedReleaseAtMs) {
+      autoUnlockedRef.current = false
+      return
+    }
+    const tick = () => {
+      const now = Date.now()
+      setReleaseNowMs(now)
+      if (now >= sealedReleaseAtMs && !autoUnlockedRef.current) {
+        autoUnlockedRef.current = true
+        void fetchExamResult()
+      }
+    }
+    tick()
+    const interval = setInterval(tick, 1000)
+    return () => clearInterval(interval)
+  }, [sealedReleaseAtMs, fetchExamResult])
+
+  const handleVideoProgressUpdate = useCallback(
+    (nextProgress: UserVideoProgressSummary) => {
+      setVideoGate((prev) => {
+        if (!prev) return prev
+        const unlocked =
+          !prev.requireVideoBeforeExam ||
+          prev.hasActiveAttempt ||
+          nextProgress.watchPercent >= prev.minVideoWatchPercent
+        return {
+          ...prev,
+          progress: nextProgress,
+          canStartExam: unlocked,
+        }
+      })
+    },
+    []
+  )
 
   // Track visibility / tab switches during live exam
   useEffect(() => {
@@ -333,15 +561,6 @@ export function ExamRoomClient({
     []
   )
 
-  const clearSelectionForQuestion = useCallback((qIndex: number) => {
-    setActiveIdx(qIndex)
-    setQuestions((prev) =>
-      prev.map((q, idx) =>
-        idx === qIndex ? { ...q, selectedOptionKey: null } : q
-      )
-    )
-  }, [])
-
   const jumpToQuestion = useCallback((idx: number) => {
     setActiveIdx(idx)
     const el = document.getElementById(`exam-question-${idx}`)
@@ -354,11 +573,26 @@ export function ExamRoomClient({
     () => questions.filter((q) => q.selectedOptionKey !== null).length,
     [questions]
   )
-  const guessedCount = useMemo(
-    () => questions.filter((q) => q.confidence === "GUESSED").length,
-    [questions]
+  const savedCount = useMemo(
+    () => questions.filter((q) => isBookmarked(q.questionId)).length,
+    [questions, isBookmarked]
   )
   const unansweredCount = Math.max(0, questions.length - answeredCount)
+
+  const visibleQuestions = useMemo(
+    () =>
+      questions
+        .map((question, originalIdx) => ({ question, originalIdx }))
+        .filter(({ question }) => {
+          if (liveFilter === "UNANSWERED")
+            return question.selectedOptionKey === null
+          if (liveFilter === "ANSWERED")
+            return question.selectedOptionKey !== null
+          if (liveFilter === "SAVED") return isBookmarked(question.questionId)
+          return true
+        }),
+    [questions, liveFilter, isBookmarked]
+  )
 
   const handleRequestSubmit = () => {
     if (unansweredCount === 0) {
@@ -370,6 +604,7 @@ export function ExamRoomClient({
 
   const jumpToFirstUnanswered = () => {
     setConfirmOpen(false)
+    setLiveFilter("UNANSWERED")
     const firstIdx = questions.findIndex((q) => q.selectedOptionKey === null)
     if (firstIdx >= 0) {
       setTimeout(() => jumpToQuestion(firstIdx), 50)
@@ -378,14 +613,307 @@ export function ExamRoomClient({
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-6" aria-label="Loading exam">
-        <Skeleton className="h-24 w-full rounded-2xl" />
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-          <div className="flex flex-col gap-4 xl:col-span-9">
-            <Skeleton className="h-64 rounded-2xl" />
-            <Skeleton className="h-64 rounded-2xl" />
+      <div
+        className="mx-auto flex w-full max-w-2xl flex-col gap-3"
+        role="status"
+        aria-label="Loading exam"
+        aria-busy="true"
+      >
+        <div className="overflow-hidden rounded-lg border border-border/60 bg-surface-elevated shadow-2xs">
+          <div className="flex items-center justify-between border-b border-border/50 px-5 py-3">
+            <Skeleton className="h-4 w-48 rounded-sm" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-7 w-14 rounded-md" />
+              <Skeleton className="h-8 w-20 rounded-md" />
+            </div>
           </div>
-          <Skeleton className="h-72 rounded-2xl xl:col-span-3" />
+          <div className="divide-y divide-border/50">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="flex flex-col gap-3 px-5 py-6 sm:px-7">
+                <Skeleton className="h-5 w-4/5 rounded-sm" />
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <Skeleton className="h-10 rounded-md" />
+                  <Skeleton className="h-10 rounded-md" />
+                  <Skeleton className="h-10 rounded-md" />
+                  <Skeleton className="h-10 rounded-md" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  /* Pre-Exam YouTube Video Lesson Classroom Gateway */
+  if (!examLaunched && videoGate?.videoLesson && !attemptId) {
+    const lesson = videoGate.videoLesson
+    const watchPct = videoGate.progress?.watchPercent ?? 0
+    const requiredPct = videoGate.minVideoWatchPercent
+    const isGated = videoGate.requireVideoBeforeExam
+    const canStart = videoGate.canStartExam
+    const remainingPct = Math.max(0, requiredPct - watchPct)
+
+    return (
+      <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-3.5">
+        <PageHeader
+          title={videoGate.examTitle}
+          subtitle="ভিডিও ক্লাসটি মনোযোগ দিয়ে দেখুন ও শুনুন, তারপর MCQ পরীক্ষায় অংশগ্রহণ করুন।"
+          icon={<PlayCircle aria-hidden="true" />}
+          badge={
+            examCategory ? (
+              <Badge className="gap-1.5 rounded-sm border border-category-badge-bg/25 bg-category-badge-subtle px-2 py-0.5 text-xs font-extrabold text-category-badge-subtle-fg">
+                <CategoryBrandIcon
+                  iconKey={examCategory.brandIcon}
+                  className="size-3.5"
+                />
+                {examCategory.name}
+              </Badge>
+            ) : undefined
+          }
+          actions={
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md font-bold"
+            >
+              <Link href="/exams">
+                <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+                Back to Exams
+              </Link>
+            </Button>
+          }
+        />
+
+        {/* 2-Step Watch → Exam Flow Indicator */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div
+            className={cn(
+              "flex items-center gap-3 rounded-lg border px-3.5 py-2.5 shadow-2xs",
+              watchPct >= requiredPct
+                ? "border-success/35 bg-success-subtle/60"
+                : "border-primary/35 bg-accent/55"
+            )}
+          >
+            <span
+              className={cn(
+                "flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-extrabold tabular-nums",
+                watchPct >= requiredPct
+                  ? "bg-success text-success-subtle"
+                  : "bg-primary text-primary-foreground"
+              )}
+            >
+              {watchPct >= requiredPct ? (
+                <Check className="size-4" aria-hidden="true" />
+              ) : (
+                "01"
+              )}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-extrabold text-foreground">
+                Step 1: Watch YouTube Lesson
+              </p>
+              <p className="truncate text-xs font-bold text-muted-foreground tabular-nums">
+                {watchPct >= requiredPct
+                  ? `Completed (${watchPct}%)`
+                  : isGated
+                    ? `${watchPct}% watched · Need ${requiredPct}% to unlock`
+                    : `${watchPct}% watched · Recommended before exam`}
+              </p>
+            </div>
+          </div>
+
+          <div
+            className={cn(
+              "flex items-center gap-3 rounded-lg border px-3.5 py-2.5 shadow-2xs",
+              canStart
+                ? "border-success/35 bg-surface-elevated"
+                : "border-border bg-muted/40"
+            )}
+          >
+            <span
+              className={cn(
+                "flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-extrabold tabular-nums",
+                canStart
+                  ? "bg-success-subtle text-success"
+                  : "bg-muted text-muted-foreground"
+              )}
+            >
+              {canStart ? (
+                <Unlock className="size-4" aria-hidden="true" />
+              ) : (
+                <Lock className="size-4" aria-hidden="true" />
+              )}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-extrabold text-foreground">
+                Step 2: Take MCQ Exam
+              </p>
+              <p className="truncate text-xs font-bold text-muted-foreground">
+                {canStart
+                  ? "Unlocked — Ready whenever you are!"
+                  : `Locked until you watch ${requiredPct}% of the lesson`}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {error && (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription className="font-bold">{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-12">
+          {/* Left: Interactive YouTube Video Classroom */}
+          <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">
+            <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                    <PlayCircle className="size-4.5" aria-hidden="true" />
+                  </span>
+                  <CardTitle className="truncate font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                    <h2>{lesson.title}</h2>
+                  </CardTitle>
+                </div>
+                <Badge
+                  variant={isGated ? "warning" : "accent"}
+                  className="shrink-0 rounded-sm px-2 py-0.5 text-xs font-extrabold"
+                >
+                  {isGated ? `Watch ${requiredPct}% Required` : "Video Lesson"}
+                </Badge>
+              </CardHeader>
+              <CardContent className="px-3.5 sm:px-4">
+                <YouTubeLessonPlayer
+                  video={lesson}
+                  initialProgress={videoGate.progress}
+                  requiredWatchPercent={requiredPct}
+                  requireWatch={isGated}
+                  onProgressChange={handleVideoProgressUpdate}
+                />
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Right: Exam Brief & Unlock Action Card */}
+          <Card className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs lg:col-span-4">
+            <CardHeader className="px-3.5 sm:px-4">
+              <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                <h2>Exam Readiness</h2>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3 px-3.5 sm:px-4">
+              <div className="grid grid-cols-2 gap-2 tabular-nums">
+                <div className="rounded-md border border-border bg-muted/35 p-2.5">
+                  <p className="text-xs font-bold text-muted-foreground">
+                    Questions
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-lg font-extrabold text-foreground">
+                    <FileText
+                      className="size-4 text-accent-text"
+                      aria-hidden="true"
+                    />
+                    {videoGate.questionCount}
+                  </p>
+                </div>
+                <div className="rounded-md border border-border bg-muted/35 p-2.5">
+                  <p className="text-xs font-bold text-muted-foreground">
+                    Duration
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-lg font-extrabold text-foreground">
+                    <Clock
+                      className="size-4 text-accent-text"
+                      aria-hidden="true"
+                    />
+                    {videoGate.durationMin}m
+                  </p>
+                </div>
+                <div className="rounded-md border border-border bg-muted/35 p-2.5">
+                  <p className="text-xs font-bold text-muted-foreground">
+                    Marking
+                  </p>
+                  <p className="mt-0.5 text-sm font-extrabold text-foreground">
+                    +{formatCentiMarks(videoGate.marksPerCorrectCenti)} / −
+                    {formatCentiMarks(videoGate.negativeMarkCenti)}
+                  </p>
+                </div>
+                <div className="rounded-md border border-border bg-muted/35 p-2.5">
+                  <p className="text-xs font-bold text-muted-foreground">
+                    Watch Gate
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1 text-sm font-extrabold text-foreground">
+                    <Target
+                      className="size-3.5 text-accent-text"
+                      aria-hidden="true"
+                    />
+                    {isGated ? `${requiredPct}% required` : "Optional"}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className={cn(
+                  "rounded-md border px-3 py-2.5 text-xs leading-relaxed font-bold",
+                  canStart
+                    ? "border-success/30 bg-success-subtle/70 text-success"
+                    : "border-warning/30 bg-warning-subtle/70 text-warning"
+                )}
+              >
+                {canStart ? (
+                  <p className="flex items-start gap-2">
+                    <CheckCircle2
+                      className="mt-0.5 size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {watchPct >= requiredPct
+                        ? "অভিনন্দন! ভিডিও ক্লাস দেখা সম্পন্ন হয়েছে — এখনই MCQ পরীক্ষা শুরু করতে পারবেন।"
+                        : "আপনি আগে ভিডিও ক্লাসটি দেখে নিতে পারেন অথবা সরাসরি MCQ পরীক্ষা শুরু করতে পারেন।"}
+                    </span>
+                  </p>
+                ) : (
+                  <p className="flex items-start gap-2">
+                    <Lock
+                      className="mt-0.5 size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      MCQ পরীক্ষা আনলক করতে ভিডিও ক্লাসটির আরও{" "}
+                      <strong className="tabular-nums">{remainingPct}%</strong>{" "}
+                      দেখুন ও শুনুন।
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              <Button
+                type="button"
+                size="default"
+                disabled={!canStart || startingFromGate}
+                onClick={() => void handleStartExamClick()}
+                className="h-10 w-full rounded-md text-sm font-extrabold"
+              >
+                {startingFromGate ? (
+                  <>
+                    <Spinner data-icon="inline-start" />
+                    Starting Exam…
+                  </>
+                ) : canStart ? (
+                  <>
+                    Start MCQ Exam
+                    <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                  </>
+                ) : (
+                  <>
+                    <Lock data-icon="inline-start" aria-hidden="true" />
+                    Watch {remainingPct}% More to Unlock
+                  </>
+                )}
+              </Button>
+            </CardContent>
+          </Card>
         </div>
       </div>
     )
@@ -393,13 +921,18 @@ export function ExamRoomClient({
 
   if (error && !attemptId) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
         <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription className="font-bold">{error}</AlertDescription>
         </Alert>
-        <Button asChild variant="outline" className="rounded-full">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="w-fit rounded-md font-bold"
+        >
           <Link href="/exams">
-            <ArrowLeft className="size-4" />
+            <ArrowLeft data-icon="inline-start" aria-hidden="true" />
             Back to Exams
           </Link>
         </Button>
@@ -407,9 +940,146 @@ export function ExamRoomClient({
     )
   }
 
+  /* Sealed Live Exam Waiting Room (Anti-Leak Result Pending View) */
+  if (result && result.resultPublished === false) {
+    const receipt = result.attempt
+    const remainingMs = Math.max(0, result.resultReleaseAtMs - releaseNowMs)
+    const releaseCountdown = formatResultCountdown(remainingMs)
+    const durationMin = Math.floor(receipt.durationSec / 60)
+    const durationRemSec = receipt.durationSec % 60
+    const durationLabel =
+      durationMin > 0 ? `${durationMin}m ${durationRemSec}s` : `${durationRemSec}s`
+
+    return (
+      <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-4 py-2">
+        <div className="overflow-hidden rounded-lg border border-border/60 bg-surface-elevated shadow-2xs">
+          {/* Header Banner */}
+          <div className="flex flex-col items-center gap-3 border-b border-border/50 px-5 py-7 text-center sm:px-8">
+            <span className="flex size-12 items-center justify-center rounded-full bg-success-subtle text-success">
+              <ShieldCheck
+                className="size-6"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+            </span>
+            <div className="flex flex-col gap-1.5">
+              <Badge className="mx-auto w-fit rounded-sm border border-success/30 bg-success-subtle px-2.5 py-0.5 text-xs font-bold text-success">
+                Live Exam Submitted · Answers Sealed
+              </Badge>
+              <h1 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                {receipt.examTitle}
+              </h1>
+              <p className="mx-auto max-w-lg text-sm leading-relaxed text-muted-foreground">
+                আপনার উত্তরপত্র সফলভাবে জমা হয়েছে। সবার লাইভ পরীক্ষা শেষ না হওয়া
+                পর্যন্ত সঠিক উত্তর, ব্যাখ্যা ও মেরিট লিস্ট গোপন রাখা হয়েছে যাতে
+                কোনো প্রশ্ন বা উত্তর ফাঁস না হয়।
+              </p>
+            </div>
+          </div>
+
+          {/* Live Result Release Countdown */}
+          <div className="flex flex-col items-center gap-2 border-b border-border/50 bg-accent/30 px-5 py-5 text-center sm:px-8">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-accent-text uppercase">
+              <Lock className="size-3.5" aria-hidden="true" />
+              Official Result &amp; Merit List Unlocks In
+            </span>
+            <p
+              aria-label="Time until result publication"
+              className="font-display text-3xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl"
+            >
+              {releaseCountdown}
+            </p>
+            <p className="text-xs font-semibold text-muted-foreground tabular-nums">
+              Publishes at{" "}
+              {new Date(result.resultReleaseAtMs).toLocaleString()} · Unlocks
+              automatically
+            </p>
+          </div>
+
+          {/* Non-Leaking Submission Receipt */}
+          <div className="grid grid-cols-2 divide-x divide-y divide-border/50 text-center sm:grid-cols-4 sm:divide-y-0">
+            <div className="px-4 py-4">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Answered
+              </p>
+              <p className="mt-1 text-lg font-extrabold text-foreground tabular-nums">
+                {receipt.totalAnswered} / {receipt.totalQuestions}
+              </p>
+            </div>
+            <div className="px-4 py-4">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Skipped
+              </p>
+              <p className="mt-1 text-lg font-extrabold text-foreground tabular-nums">
+                {receipt.totalSkipped}
+              </p>
+            </div>
+            <div className="px-4 py-4">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Time Taken
+              </p>
+              <p className="mt-1 text-lg font-extrabold text-foreground tabular-nums">
+                {durationLabel}
+              </p>
+            </div>
+            <div className="px-4 py-4">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Participants
+              </p>
+              <p className="mt-1 inline-flex items-center justify-center gap-1 text-lg font-extrabold text-foreground tabular-nums">
+                <Users className="size-4 text-accent-text" aria-hidden="true" />
+                {result.participantCount}
+              </p>
+            </div>
+          </div>
+
+          {error && (
+            <div className="border-t border-border/50 px-5 py-3">
+              <Alert variant="destructive" role="alert">
+                <AlertDescription className="text-sm font-semibold">
+                  {error}
+                </AlertDescription>
+              </Alert>
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border/50 px-5 py-4 sm:px-6">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md text-sm font-bold"
+            >
+              <Link href="/exams">
+                <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+                Back to Live Exams
+              </Link>
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              disabled={checkingResult}
+              onClick={() => void fetchExamResult()}
+              className="h-9 rounded-md text-sm font-bold"
+            >
+              <RefreshCw
+                data-icon="inline-start"
+                className={cn(checkingResult && "animate-spin")}
+                aria-hidden="true"
+              />
+              {checkingResult ? "Checking..." : "Check Result Status"}
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   /* Graded Result Summary View */
   if (result) {
-    const { attempt, explanations = {} } = result
+    const { attempt, explanations = {}, meritList = null } = result
     const gradedList: ReviewQuestionItem[] =
       Array.isArray(attempt.review) && attempt.review.length > 0
         ? attempt.review
@@ -422,124 +1092,512 @@ export function ExamRoomClient({
         ? Math.round((attempt.totalCorrect / totalAnswered) * 100)
         : 0
 
+    const formatElapsed = (sec: number) => {
+      const safe = Math.max(0, Math.round(sec))
+      if (safe < 60) return `${safe}s`
+      const m = Math.floor(safe / 60)
+      const s = safe % 60
+      return s > 0 ? `${m}m ${s}s` : `${m}m`
+    }
+
+    const searchNeedle = resultSearch.trim().toLowerCase()
     const filteredGraded = gradedList.filter((gq) => {
-      if (resultFilter === "CORRECT") return gq.isCorrect === true
-      if (resultFilter === "WRONG") return gq.isCorrect === false
-      if (resultFilter === "SKIPPED") return gq.isCorrect === null
+      if (resultFilter === "CORRECT" && gq.isCorrect !== true) return false
+      if (resultFilter === "WRONG" && gq.isCorrect !== false) return false
+      if (resultFilter === "SKIPPED" && gq.isCorrect !== null) return false
+      if (resultConfidence !== "ALL" && gq.confidence !== resultConfidence) {
+        return false
+      }
+      if (resultSavedOnly && !isBookmarked(gq.questionId)) return false
+      if (searchNeedle) {
+        const exp = explanations[gq.questionId]
+        const statement = (gq.statement || exp?.statement || "").toLowerCase()
+        const explanation = (
+          gq.explanation ||
+          exp?.explanation ||
+          ""
+        ).toLowerCase()
+        const opts = (gq.options ?? exp?.options ?? [])
+          .map((o) => o.label.toLowerCase())
+          .join(" ")
+        if (
+          !statement.includes(searchNeedle) &&
+          !explanation.includes(searchNeedle) &&
+          !opts.includes(searchNeedle)
+        ) {
+          return false
+        }
+      }
       return true
     })
 
+    const resultSegments: FilterSegmentOption[] = [
+      { value: "ALL", label: "All", count: gradedList.length },
+      { value: "CORRECT", label: "Correct", count: attempt.totalCorrect },
+      { value: "WRONG", label: "Wrong", count: attempt.totalWrong },
+      { value: "SKIPPED", label: "Skipped", count: attempt.totalSkipped },
+    ]
+
+    const resultPopoverCount = [
+      resultConfidence !== "ALL",
+      resultSavedOnly,
+      !showExplanations,
+    ].filter(Boolean).length
+
+    const resultChips: ActiveFilterChip[] = []
+    if (resultConfidence !== "ALL") {
+      resultChips.push({
+        key: "confidence",
+        label: `Confidence: ${resultConfidence === "SURE" ? "Sure" : "Guessed"}`,
+        onClear: () => setResultConfidence("ALL"),
+      })
+    }
+    if (resultSavedOnly) {
+      resultChips.push({
+        key: "saved",
+        label: "Saved only",
+        onClear: () => setResultSavedOnly(false),
+      })
+    }
+    if (!showExplanations) {
+      resultChips.push({
+        key: "explanations",
+        label: "Explanations hidden",
+        onClear: () => setShowExplanations(true),
+      })
+    }
+    if (searchNeedle) {
+      resultChips.push({
+        key: "search",
+        label: `Search: "${resultSearch.trim()}"`,
+        onClear: () => setResultSearch(""),
+      })
+    }
+
+    const resetResultFilters = () => {
+      setResultFilter("ALL")
+      setResultSearch("")
+      setResultConfidence("ALL")
+      setResultSavedOnly(false)
+      setShowExplanations(true)
+    }
+
     return (
-      <div className="flex flex-col gap-8">
-        <PageHeader title={attempt.examTitle}>
-          <Badge variant="outline">
-            Tab switches: {attempt.tabSwitchCount}
-          </Badge>
-        </PageHeader>
+      <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 pb-10">
+        {/* Clean Unified Result Summary Card */}
+        <section
+          aria-label="Exam score summary"
+          className="overflow-hidden rounded-lg border border-border/65 bg-surface-elevated shadow-2xs"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/50 px-5 py-4">
+            <div className="min-w-0 flex-1">
+              <h1 className="font-display text-lg leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-xl">
+                {attempt.examTitle}
+              </h1>
+              <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
+                <span>{attempt.totalCorrect} right</span>
+                <span aria-hidden="true">·</span>
+                <span>{attempt.totalWrong} wrong</span>
+                <span aria-hidden="true">·</span>
+                <span>{attempt.totalSkipped} skipped</span>
+                <span aria-hidden="true">·</span>
+                <span>{formatElapsed(attempt.durationSec)}</span>
+                {attempt.tabSwitchCount > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-warning">
+                      {attempt.tabSwitchCount} tab{" "}
+                      {attempt.tabSwitchCount === 1 ? "switch" : "switches"}
+                    </span>
+                  </>
+                )}
+              </p>
+            </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
-          <StatCard
-            label="Final Score"
-            value={formatCentiMarks(attempt.finalScoreCenti)}
-            unit="pts"
-            hint={`${attempt.totalCorrect} right · ${attempt.totalWrong} wrong · ${attempt.totalSkipped} skip`}
-          />
-          <StatCard
-            label="Without Guesses"
-            value={formatCentiMarks(attempt.whatIfNoGuessScoreCenti)}
-            unit="pts"
-          />
-          <StatCard
-            label="Changed Answer Loss"
-            value={`-${formatCentiMarks(attempt.secondThoughtLossCenti)}`}
-            unit="pts"
-          />
-          <StatCard
-            label="Accuracy"
-            value={`${accuracyPct}%`}
-            hint={`Time: ${attempt.durationSec}s`}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <ToggleGroup
-            type="single"
-            value={resultFilter}
-            onValueChange={(value) => {
-              if (value) setResultFilter(value as ResultFilter)
-            }}
-            className="flex-wrap"
-            aria-label="Filter graded questions"
-          >
-            {(
-              [
-                {
-                  key: "ALL",
-                  label: `All (${gradedList.length})`,
-                },
-                {
-                  key: "CORRECT",
-                  label: `Correct (${attempt.totalCorrect})`,
-                },
-                { key: "WRONG", label: `Wrong (${attempt.totalWrong})` },
-                {
-                  key: "SKIPPED",
-                  label: `Skipped (${attempt.totalSkipped})`,
-                },
-              ] as const
-            ).map((tab) => (
-              <ToggleGroupItem key={tab.key} value={tab.key}>
-                {tab.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline" className="rounded-full">
-              <Link href="/question-bank">
-                <Database className="size-4" />
-                Question Bank
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="rounded-full">
-              <Link href="/exams">
-                <ArrowLeft className="size-4" />
-                Back to Exams
-              </Link>
-            </Button>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {videoGate?.videoLesson && (
+                <Button
+                  type="button"
+                  variant="outline-primary"
+                  size="sm"
+                  onClick={() => setRewatchDialogOpen(true)}
+                  className="h-9 rounded-md font-bold"
+                >
+                  <PlayCircle data-icon="inline-start" aria-hidden="true" />
+                  Re-watch
+                </Button>
+              )}
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-9 rounded-md font-bold"
+              >
+                <Link href="/exams">
+                  <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+                  Back to Exams
+                </Link>
+              </Button>
+            </div>
           </div>
-        </div>
 
-        <div className="flex flex-col gap-4">
-          {filteredGraded.map((gq) => {
-            const exp = explanations[gq.questionId]
-            const statement = gq.statement || exp?.statement || ""
-            const explanation = gq.explanation || exp?.explanation || ""
-            const options = gq.options ?? exp?.options ?? []
-            return (
-              <Card key={gq.questionId} className="rounded-2xl">
-                <CardHeader className="pb-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="rounded-full">
-                        Q{gq.position}
-                      </Badge>
-                      <Badge variant="secondary" className="rounded-full">
-                        {gq.confidence}
-                      </Badge>
+          <div className="grid grid-cols-2 divide-y divide-border/50 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            <div className="px-5 py-3.5">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Final Score
+              </p>
+              <p className="mt-1 font-display text-xl font-extrabold text-accent-text tabular-nums sm:text-2xl">
+                {formatCentiMarks(attempt.finalScoreCenti)} pts
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+                {gradedList.length}{" "}
+                {gradedList.length === 1 ? "question" : "questions"}
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Accuracy
+              </p>
+              <p
+                className={cn(
+                  "mt-1 font-display text-xl font-extrabold tabular-nums sm:text-2xl",
+                  accuracyPct >= 70 ? "text-success" : "text-warning"
+                )}
+              >
+                {accuracyPct}%
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+                {attempt.totalCorrect}/{totalAnswered} answered
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Without Guesses
+              </p>
+              <p className="mt-1 font-display text-xl font-extrabold text-foreground tabular-nums sm:text-2xl">
+                {formatCentiMarks(attempt.whatIfNoGuessScoreCenti)} pts
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                Sure answers only
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5">
+              <p className="text-xs font-semibold text-muted-foreground">
+                Changed Loss
+              </p>
+              <p
+                className={cn(
+                  "mt-1 font-display text-xl font-extrabold tabular-nums sm:text-2xl",
+                  attempt.secondThoughtLossCenti > 0
+                    ? "text-warning"
+                    : "text-foreground"
+                )}
+              >
+                {attempt.secondThoughtLossCenti > 0
+                  ? `-${formatCentiMarks(attempt.secondThoughtLossCenti)} pts`
+                  : "0.00 pts"}
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                {attempt.secondThoughtLossCenti > 0
+                  ? "Switched off right"
+                  : "No answer loss"}
+              </p>
+            </div>
+          </div>
+
+          <Progress
+            value={accuracyPct}
+            label="Exam accuracy"
+            className="h-1 rounded-none"
+          />
+        </section>
+
+        {/* Official Live Exam Merit List (shown once live exam concludes / publishes) */}
+        {meritList && meritList.totalParticipants > 0 && (
+          <Card className="overflow-hidden rounded-lg border border-border/65 bg-surface-elevated py-0 shadow-2xs">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border/50 px-5 py-3.5">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
+                  <Trophy
+                    className="size-4"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </span>
+                <div>
+                  <CardTitle className="font-display text-base font-bold text-foreground">
+                    Official Live Merit List
+                  </CardTitle>
+                  <p className="text-xs font-medium text-muted-foreground tabular-nums">
+                    {meritList.totalParticipants} ranked{" "}
+                    {meritList.totalParticipants === 1
+                      ? "candidate"
+                      : "candidates"}{" "}
+                    · Top {formatCentiMarks(meritList.topScoreCenti)} pts · Avg{" "}
+                    {formatCentiMarks(meritList.avgScoreCenti)} pts
+                  </p>
+                </div>
+              </div>
+
+              {meritList.userRank !== null && (
+                <div className="flex items-center gap-2 tabular-nums">
+                  <Badge className="rounded-sm border border-primary/25 bg-accent px-2.5 py-0.5 text-xs font-bold text-accent-text">
+                    Rank #{meritList.userRank} / {meritList.totalParticipants}
+                  </Badge>
+                  {meritList.percentile !== null && (
+                    <Badge
+                      variant="outline"
+                      className="rounded-sm px-2 py-0.5 text-xs font-bold"
+                    >
+                      {meritList.percentile}th percentile
+                    </Badge>
+                  )}
+                </div>
+              )}
+            </CardHeader>
+
+            <CardContent className="p-0">
+              <ol className="divide-y divide-border/50">
+                {meritList.topScorers.map((entry) => (
+                  <li
+                    key={entry.userId}
+                    className={cn(
+                      "flex items-center justify-between gap-3 px-5 py-2.5 text-sm",
+                      entry.isCurrentUser && "bg-accent/45"
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={cn(
+                          "w-6 shrink-0 text-xs font-extrabold tabular-nums",
+                          entry.rank === 1
+                            ? "text-warning"
+                            : entry.rank <= 3
+                              ? "text-accent-text"
+                              : "text-muted-foreground"
+                        )}
+                      >
+                        #{entry.rank}
+                      </span>
+                      <span className="truncate font-bold text-foreground">
+                        {entry.name}
+                        {entry.isCurrentUser ? " (You)" : ""}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-medium">
-                        {gq.isCorrect === true && (
-                          <CheckCircle2 className="size-4 text-success" />
+                    <div className="flex shrink-0 items-center gap-3 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
+                      <span className="hidden sm:inline">
+                        {entry.totalCorrect}✓ · {entry.totalWrong}✗ ·{" "}
+                        {entry.durationSec}s
+                      </span>
+                      <span className="font-extrabold text-foreground">
+                        {formatCentiMarks(entry.finalScoreCenti)} pts
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Unified Filter Toolbar */}
+        <FilterToolbar
+          aria-label="Filter graded questions"
+          chips={resultChips}
+          onResetAll={resetResultFilters}
+        >
+          <FilterSegmentGroup
+            value={resultFilter}
+            onValueChange={(value) => setResultFilter(value as ResultFilter)}
+            options={resultSegments}
+            ariaLabel="Filter graded questions by outcome"
+          />
+
+          <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-end">
+            <FilterSearchInput
+              value={resultSearch}
+              onChange={setResultSearch}
+              placeholder="Search questions or explanations..."
+              ariaLabel="Search graded questions"
+            />
+
+            <FilterPopover
+              open={resultPopoverOpen}
+              onOpenChange={setResultPopoverOpen}
+              activeCount={resultPopoverCount}
+              title="Review Filters"
+              onClear={() => {
+                setResultConfidence("ALL")
+                setResultSavedOnly(false)
+                setShowExplanations(true)
+              }}
+            >
+              <FilterField label="Confidence">
+                <Select
+                  value={resultConfidence}
+                  onValueChange={(val) =>
+                    setResultConfidence(val as "ALL" | "SURE" | "GUESSED")
+                  }
+                >
+                  <SelectTrigger
+                    aria-label="Filter by confidence"
+                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                  >
+                    <SelectValue placeholder="All" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All Confidence</SelectItem>
+                      <SelectItem value="SURE">Sure Only</SelectItem>
+                      <SelectItem value="GUESSED">Guessed Only</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+
+              <FilterField label="Bookmarked">
+                <label className="flex h-10 cursor-pointer items-center justify-between gap-3 rounded-md border border-border bg-muted/35 px-3 text-sm font-bold text-foreground">
+                  <span>Saved questions only</span>
+                  <Switch
+                    checked={resultSavedOnly}
+                    onCheckedChange={setResultSavedOnly}
+                    aria-label="Saved questions only"
+                  />
+                </label>
+              </FilterField>
+
+              <FilterField label="Display">
+                <label className="flex h-10 cursor-pointer items-center justify-between gap-3 rounded-md border border-border bg-muted/35 px-3 text-sm font-bold text-foreground">
+                  <span>Show explanations</span>
+                  <Switch
+                    checked={showExplanations}
+                    onCheckedChange={setShowExplanations}
+                    aria-label="Show explanations"
+                  />
+                </label>
+              </FilterField>
+
+              <Separator />
+
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-9 w-full justify-between rounded-md px-3 text-xs font-bold"
+              >
+                <Link href="/question-bank">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Database className="size-3.5" aria-hidden="true" />
+                    Question Bank
+                  </span>
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
+              </Button>
+            </FilterPopover>
+          </div>
+        </FilterToolbar>
+
+        {videoGate?.videoLesson && (
+          <Dialog open={rewatchDialogOpen} onOpenChange={setRewatchDialogOpen}>
+            <DialogContent className="max-w-3xl rounded-lg p-5">
+              <DialogHeader>
+                <DialogTitle>{videoGate.videoLesson.title}</DialogTitle>
+                <DialogDescription>
+                  Re-watch the YouTube lesson to strengthen concepts from missed
+                  questions.
+                </DialogDescription>
+              </DialogHeader>
+              <YouTubeLessonPlayer
+                video={videoGate.videoLesson}
+                initialProgress={videoGate.progress}
+                requiredWatchPercent={videoGate.minVideoWatchPercent}
+                requireWatch={false}
+                onProgressChange={handleVideoProgressUpdate}
+              />
+            </DialogContent>
+          </Dialog>
+        )}
+
+        {/* Single Seamless Editorial Answer Review Paper */}
+        <section
+          aria-label="Answer review"
+          className="divide-y divide-border/55 overflow-hidden rounded-lg border border-border/65 bg-surface-elevated shadow-2xs"
+        >
+          {filteredGraded.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+              <p className="font-display text-base font-bold text-foreground">
+                No questions match this filter
+              </p>
+              <p className="text-sm font-medium text-muted-foreground">
+                Switch tabs or clear your search to view all reviewed questions.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 rounded-md font-bold"
+                onClick={resetResultFilters}
+              >
+                <FilterX data-icon="inline-start" aria-hidden="true" />
+                Reset Filters
+              </Button>
+            </div>
+          ) : (
+            filteredGraded.map((gq) => {
+              const exp = explanations[gq.questionId]
+              const statement = gq.statement || exp?.statement || ""
+              const explanation = gq.explanation || exp?.explanation || ""
+              const options = gq.options ?? exp?.options ?? []
+
+              return (
+                <article
+                  key={gq.questionId}
+                  className="px-5 py-5 sm:px-6"
+                >
+                  {/* Clean Question Header */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                      <span
+                        className={cn(
+                          "mt-0.5 shrink-0 font-display text-sm font-extrabold tabular-nums sm:text-base",
+                          gq.isCorrect === true
+                            ? "text-success"
+                            : gq.isCorrect === false
+                              ? "text-destructive-text"
+                              : "text-muted-foreground"
                         )}
-                        {gq.isCorrect === false && (
-                          <XCircle className="size-4 text-destructive" />
+                      >
+                        {String(gq.position).padStart(2, "0")}.
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <h2 className="text-sm leading-relaxed font-bold text-pretty wrap-anywhere text-foreground sm:text-base">
+                          {statement}
+                        </h2>
+                        {gq.confidence === "GUESSED" && (
+                          <span className="mt-1 inline-block text-xs font-semibold text-warning">
+                            Marked as guessed
+                          </span>
                         )}
-                        {gq.isCorrect === null && (
-                          <HelpCircle className="size-4 text-muted-foreground" />
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      <span
+                        className={cn(
+                          "mr-1 rounded-sm px-2 py-0.5 text-xs font-extrabold tabular-nums",
+                          gq.isCorrect === true
+                            ? "bg-success-subtle text-success"
+                            : gq.isCorrect === false
+                              ? "bg-destructive-subtle text-destructive-text"
+                              : "bg-muted/60 text-muted-foreground"
                         )}
-                        {formatCentiMarks(gq.awardedMarksCenti)} pts
+                      >
+                        {gq.isCorrect === null
+                          ? "Skipped"
+                          : `${formatCentiMarks(gq.awardedMarksCenti)} pts`}
                       </span>
                       <AddToDeckButton questionId={gq.questionId} />
                       <FavoriteQuestionButton
@@ -548,336 +1606,493 @@ export function ExamRoomClient({
                       />
                     </div>
                   </div>
-                  <CardTitle className="pt-2 text-lg study-copy tracking-normal">
-                    {statement}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-3 text-sm">
+
+                  {/* Calm Borderless Single-Column Option List */}
                   {options.length > 0 && (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <ul className="mt-3.5 flex flex-col gap-1.5 sm:pl-7">
                       {options.map((opt) => {
                         const isSelected =
                           gq.selectedOptionKey === opt.optionKey
                         const isRight =
                           opt.isCorrect || opt.optionKey === gq.correctOptionKey
+                        const isWrongPick = isSelected && !isRight
+
                         return (
-                          <div
+                          <li
                             key={opt.optionKey}
-                            className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-sm ${
+                            className={cn(
+                              "flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm",
                               isRight
-                                ? "border-success/50 bg-success-subtle font-medium text-success"
-                                : isSelected && !isRight
-                                  ? "border-destructive bg-destructive/10 text-destructive"
-                                  : "border-border bg-secondary/40 text-foreground"
-                            }`}
+                                ? "bg-success-subtle/75 font-semibold text-foreground"
+                                : isWrongPick
+                                  ? "bg-destructive-subtle/75 font-semibold text-foreground"
+                                  : "text-muted-foreground"
+                            )}
                           >
-                            <span className="flex items-center gap-2">
-                              <span className="font-mono text-xs font-medium">
-                                {opt.optionKey}.
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              <span
+                                className={cn(
+                                  "flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                                  isRight
+                                    ? "bg-success text-success-subtle"
+                                    : isWrongPick
+                                      ? "bg-destructive text-destructive-foreground"
+                                      : "border border-border/75 text-muted-foreground"
+                                )}
+                              >
+                                {isRight ? (
+                                  <Check
+                                    className="size-3"
+                                    strokeWidth={2.75}
+                                    aria-hidden="true"
+                                  />
+                                ) : isWrongPick ? (
+                                  <X
+                                    className="size-3"
+                                    strokeWidth={2.75}
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  opt.optionKey
+                                )}
                               </span>
-                              <span className="study-copy">{opt.label}</span>
+                              <span className="leading-snug text-pretty wrap-anywhere">
+                                {opt.label}
+                              </span>
                             </span>
+
                             {isRight && (
-                              <span className="text-xs font-medium">
-                                Correct
+                              <span className="shrink-0 text-xs font-bold text-success">
+                                {isSelected ? "Your answer ✓" : "Correct"}
                               </span>
                             )}
-                            {isSelected && !isRight && (
-                              <span className="text-xs font-medium">
-                                Your pick
+                            {isWrongPick && (
+                              <span className="shrink-0 text-xs font-bold text-destructive-text">
+                                Your answer
                               </span>
                             )}
-                          </div>
+                          </li>
                         )
                       })}
-                    </div>
+                    </ul>
                   )}
-                  <p className="text-muted-foreground">
-                    Your choice:{" "}
-                    <span className="font-medium text-foreground">
-                      {gq.selectedOptionKey ?? "Skipped"}
-                    </span>{" "}
-                    · Correct:{" "}
-                    <span className="font-medium text-foreground">
-                      {gq.correctOptionKey}
-                    </span>
-                  </p>
-                  {explanation && (
-                    <div className="rounded-xl border border-border bg-secondary/40 p-4 study-copy text-foreground">
+
+                  {/* Quiet Editorial Explanation Note */}
+                  {showExplanations && explanation && (
+                    <div className="mt-3.5 rounded-md border-l-2 border-primary/45 bg-muted/40 px-3.5 py-2.5 text-sm leading-relaxed text-pretty wrap-anywhere text-foreground sm:ml-7">
+                      <p className="mb-1 text-xs font-bold text-accent-text">
+                        Explanation
+                      </p>
                       <SafeRichText as="div" content={explanation} />
                     </div>
                   )}
-                </CardContent>
-              </Card>
-            )
-          })}
-        </div>
+                </article>
+              )
+            })
+          )}
+        </section>
       </div>
     )
   }
 
   const mins = String(Math.floor(remainingSec / 60)).padStart(2, "0")
   const secs = String(remainingSec % 60).padStart(2, "0")
-  const progressPct = Math.round(
+  const isLowTime = remainingSec <= 60
+  const completionPct = Math.round(
     (answeredCount / Math.max(1, questions.length)) * 100
   )
 
   return (
     <div
       data-fullscreen={isFullscreen ? "true" : "false"}
-      className={
+      className={cn(
+        "min-w-0",
         isFullscreen
-          ? "fixed inset-0 z-50 overflow-y-auto bg-background px-4 pt-6 pb-28 sm:px-6"
-          : "pb-24"
-      }
+          ? "fixed inset-0 z-50 overflow-y-auto bg-background px-4 py-5"
+          : "py-1 pb-10"
+      )}
     >
-      {/* Whisper-thin progress indicator (never looks like a second navbar) */}
-      <div
-        aria-hidden="true"
-        className={
-          isFullscreen
-            ? "fixed inset-x-0 top-0 z-50 h-1 bg-secondary/70"
-            : "sticky top-16 z-20 -mx-4 mb-5 h-1 bg-secondary/70 sm:-mx-6 lg:-mx-8"
-        }
-      >
-        <div
-          className="h-full bg-primary transition-[width] duration-300 ease-out"
-          style={{ width: `${progressPct}%` }}
-        />
-      </div>
-
-      <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-5">
-        {/* Clean Editorial Exam Paper Header (scrolls naturally) */}
-        <header className="flex items-start justify-between gap-4 px-1">
-          <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground sm:text-sm">
-              {examCategory && (
-                <span
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
-                  style={{
-                    backgroundColor: `${examCategory.brandColor}16`,
-                    color: examCategory.brandColor,
-                  }}
-                >
-                  <CategoryBrandIcon
-                    iconKey={examCategory.brandIcon}
-                    className="size-3.5"
-                  />
-                  {examCategory.name}
-                </span>
-              )}
-              <span className="tabular-nums">
-                {questions.length} Questions · +
-                {formatCentiMarks(marksPerCorrectCenti)} / -
-                {formatCentiMarks(negativeMarkCenti)}
+      {/* Single Seamless Editorial Exam Paper */}
+      <div className="mx-auto w-full max-w-2xl min-w-0 rounded-lg border border-border/60 bg-surface-elevated shadow-2xs">
+        {/* Seamless Sticky Paper Header */}
+        <header
+          className={cn(
+            "sticky z-20 rounded-t-lg border-b border-border/55 bg-surface-elevated/95 backdrop-blur-md",
+            isFullscreen ? "top-0" : "top-16"
+          )}
+        >
+          <div className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <h1 className="min-w-0 truncate font-display text-sm font-bold tracking-tight text-foreground">
+                {examTitle}
+              </h1>
+              <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
+                {answeredCount}/{questions.length}
               </span>
             </div>
-            <h1 className="text-xl leading-snug font-semibold tracking-tight wrap-anywhere text-foreground sm:text-2xl">
-              {examTitle}
-            </h1>
+
+            <div className="flex shrink-0 items-center gap-1">
+              {/* Quiet Borderless Timer */}
+              <div
+                aria-label="Remaining time"
+                className={cn(
+                  "inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-bold tabular-nums sm:text-sm",
+                  isLowTime
+                    ? "bg-destructive-subtle text-destructive-text"
+                    : "text-foreground"
+                )}
+              >
+                <Timer
+                  className={cn(
+                    "size-3.5 shrink-0",
+                    isLowTime ? "text-destructive-text" : "text-muted-foreground"
+                  )}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                <span>
+                  {mins}:{secs}
+                </span>
+              </div>
+
+              {/* Minimal Icon Filter Popover */}
+              <Popover
+                open={filterPopoverOpen}
+                onOpenChange={setFilterPopoverOpen}
+              >
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="ghost"
+                    title="Filter & Jump to Question"
+                    aria-label="Filter exam questions"
+                    className={cn(
+                      "relative size-8 rounded-md",
+                      liveFilter !== "ALL"
+                        ? "bg-accent text-accent-text hover:bg-accent"
+                        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                    )}
+                  >
+                    <SlidersHorizontal aria-hidden="true" />
+                    {liveFilter !== "ALL" && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary"
+                      />
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  className="w-72 gap-3 rounded-lg border border-border/70 bg-popover p-3.5 shadow-lg sm:w-80"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-sm font-bold text-foreground">
+                      Filter Questions
+                    </span>
+                    {liveFilter !== "ALL" && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        className="h-7 rounded-md px-2 text-xs font-bold text-accent-text"
+                        onClick={() => setLiveFilter("ALL")}
+                      >
+                        Reset
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        {
+                          value: "ALL",
+                          label: "All",
+                          count: questions.length,
+                        },
+                        {
+                          value: "UNANSWERED",
+                          label: "Unanswered",
+                          count: unansweredCount,
+                        },
+                        {
+                          value: "ANSWERED",
+                          label: "Answered",
+                          count: answeredCount,
+                        },
+                        {
+                          value: "SAVED",
+                          label: "Saved",
+                          count: savedCount,
+                        },
+                      ] as const
+                    ).map((item) => {
+                      const active = liveFilter === item.value
+                      return (
+                        <button
+                          key={item.value}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            setLiveFilter(item.value)
+                            setFilterPopoverOpen(false)
+                          }}
+                          className={cn(
+                            "flex items-center justify-between rounded-md border px-2.5 py-2 text-xs font-semibold transition-colors",
+                            active
+                              ? "border-primary/45 bg-accent/65 font-bold text-accent-text"
+                              : "border-transparent bg-muted/45 text-foreground hover:bg-muted/75"
+                          )}
+                        >
+                          <span>{item.label}</span>
+                          <span className="tabular-nums opacity-75">
+                            {item.count}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  {questions.length > 1 && (
+                    <>
+                      <Separator />
+                      <div className="flex flex-col gap-2">
+                        <span className="text-xs font-semibold text-muted-foreground">
+                          Jump to Question
+                        </span>
+                        <div className="grid max-h-40 grid-cols-6 gap-1.5 overflow-y-auto pr-0.5">
+                          {questions.map((q, idx) => {
+                            const isAns = q.selectedOptionKey !== null
+                            const isSaved = isBookmarked(q.questionId)
+                            return (
+                              <button
+                                key={q.questionId}
+                                type="button"
+                                onClick={() => {
+                                  setLiveFilter("ALL")
+                                  setFilterPopoverOpen(false)
+                                  setTimeout(() => jumpToQuestion(idx), 40)
+                                }}
+                                aria-label={`Jump to question ${idx + 1}`}
+                                className={cn(
+                                  "flex h-8 items-center justify-center rounded-sm border text-xs font-bold tabular-nums transition-colors",
+                                  isAns
+                                    ? "border-success/35 bg-success-subtle text-success"
+                                    : isSaved
+                                      ? "border-warning/35 bg-warning-subtle text-warning"
+                                      : "border-transparent bg-muted/45 text-foreground hover:bg-muted/75"
+                                )}
+                              >
+                                {idx + 1}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </PopoverContent>
+              </Popover>
+
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                className="size-8 rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+                aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+                aria-pressed={isFullscreen}
+                onClick={() => void toggleFullscreen()}
+              >
+                {isFullscreen ? (
+                  <Minimize2 aria-hidden="true" />
+                ) : (
+                  <Maximize2 aria-hidden="true" />
+                )}
+              </Button>
+
+              <Button
+                type="button"
+                size="xs"
+                onClick={handleRequestSubmit}
+                disabled={submitting}
+                className="ml-1 h-8 rounded-md px-3.5 text-xs font-bold sm:text-sm"
+              >
+                {submitting && <Spinner data-icon="inline-start" />}
+                {submitting ? "Submitting..." : "Submit"}
+              </Button>
+            </div>
           </div>
 
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            title={isFullscreen ? "Exit Fullscreen" : "Fullscreen Mode"}
-            aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen Mode"}
-            aria-pressed={isFullscreen}
-            onClick={() => void toggleFullscreen()}
-            className="size-10 shrink-0 rounded-full bg-card text-muted-foreground shadow-sm transition-all hover:bg-card hover:text-foreground hover:shadow-md"
-          >
-            {isFullscreen ? (
-              <Minimize2 className="size-4.5" />
-            ) : (
-              <Maximize2 className="size-4.5" />
-            )}
-          </Button>
+          {/* Razor-Thin Live Completion Line */}
+          <div aria-hidden="true" className="h-0.5 w-full bg-border/35">
+            <div
+              className="h-full bg-primary transition-[width] duration-300 ease-out"
+              style={{ width: `${completionPct}%` }}
+            />
+          </div>
         </header>
 
         {error && (
-          <Alert variant="destructive" role="alert">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+          <div className="border-b border-border/50 px-4 py-3 sm:px-6">
+            <Alert variant="destructive" role="alert">
+              <AlertDescription className="text-sm font-semibold">
+                {error}
+              </AlertDescription>
+            </Alert>
+          </div>
         )}
 
-        {/* Pure Centered Vertical Question List */}
-        <div className="flex flex-col gap-4">
-          {questions.map((q, idx) => {
-            const isAnswered = q.selectedOptionKey !== null
-            return (
-              <article
-                key={q.questionId}
-                id={`exam-question-${idx}`}
-                onClick={() => setActiveIdx(idx)}
-                className="scroll-mt-24 rounded-3xl bg-card p-5 shadow-sm transition-shadow sm:p-7"
-              >
-                <div className="mb-3.5 flex items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2.5 text-xs font-semibold tabular-nums transition-colors ${
-                        isAnswered
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-primary/12 text-primary"
-                      }`}
-                    >
-                      {String(idx + 1).padStart(2, "0")}
-                    </span>
-                    {q.examSourceNames[0] && (
-                      <span className="rounded-full bg-secondary/75 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                        {q.examSourceNames[0]}
+        {/* Subtle Active Filter Strip */}
+        {liveFilter !== "ALL" && (
+          <div className="flex items-center justify-between gap-2 border-b border-border/50 bg-accent/30 px-4 py-2 text-xs font-semibold text-foreground sm:px-6">
+            <span>
+              Showing{" "}
+              <strong className="font-bold tabular-nums">
+                {visibleQuestions.length}
+              </strong>{" "}
+              {LIVE_FILTER_LABELS[liveFilter].toLowerCase()}{" "}
+              {visibleQuestions.length === 1 ? "question" : "questions"}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="h-7 rounded-md px-2 text-xs font-bold text-accent-text"
+              onClick={() => setLiveFilter("ALL")}
+            >
+              <X data-icon="inline-start" aria-hidden="true" />
+              Show all
+            </Button>
+          </div>
+        )}
+
+        {/* Seamless Paper Questions List (Hairline Dividers, Zero Box Clutter) */}
+        {visibleQuestions.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+            <p className="text-sm font-semibold text-muted-foreground">
+              No {LIVE_FILTER_LABELS[liveFilter].toLowerCase()} questions.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md text-sm font-bold"
+              onClick={() => setLiveFilter("ALL")}
+            >
+              Show All Questions
+            </Button>
+          </div>
+        ) : (
+          <div className="divide-y divide-border/50">
+            {visibleQuestions.map(({ question: q, originalIdx: idx }) => {
+              const isAnswered = q.selectedOptionKey !== null
+              return (
+                <article
+                  key={q.questionId}
+                  id={`exam-question-${idx}`}
+                  onClick={() => setActiveIdx(idx)}
+                  onFocusCapture={() => setActiveIdx(idx)}
+                  className="scroll-mt-28 px-4 py-5 sm:px-6 sm:py-6"
+                >
+                  <div className="mb-3.5 flex items-start justify-between gap-3">
+                    <h2 className="flex min-w-0 flex-1 items-baseline gap-2 text-sm leading-relaxed font-semibold text-pretty wrap-anywhere text-foreground sm:text-base">
+                      <span
+                        className={cn(
+                          "shrink-0 text-xs font-bold tabular-nums sm:text-sm",
+                          isAnswered ? "text-primary" : "text-muted-foreground"
+                        )}
+                      >
+                        {String(idx + 1).padStart(2, "0")}.
                       </span>
-                    )}
+                      <span>{q.statement}</span>
+                    </h2>
+                    <div className="shrink-0 opacity-55 transition-opacity hover:opacity-100 focus-within:opacity-100">
+                      <FavoriteQuestionButton
+                        saved={isBookmarked(q.questionId)}
+                        onToggle={() => toggleBookmark(q.questionId)}
+                      />
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    {isAnswered && (
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          clearSelectionForQuestion(idx)
-                        }}
-                      >
-                        <RotateCcw className="size-3" />
-                        Clear
-                      </button>
-                    )}
-                    <AddToDeckButton questionId={q.questionId} />
-                    <FavoriteQuestionButton
-                      saved={isBookmarked(q.questionId)}
-                      onToggle={() => toggleBookmark(q.questionId)}
-                    />
-                  </div>
-                </div>
-
-                <h2 className="study-copy mb-5 text-lg leading-relaxed font-medium text-foreground sm:text-[20px]">
-                  {q.statement}
-                </h2>
-
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
-                  {q.optionOrder.map((opt) => {
-                    const selected = q.selectedOptionKey === opt.optionKey
-                    return (
-                      <button
-                        key={opt.optionKey}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          selectOptionForQuestion(idx, opt.optionKey)
-                        }}
-                        aria-pressed={selected}
-                        className={`flex min-h-13 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-[15px] transition-all duration-150 active:scale-[0.98] sm:text-base ${
-                          selected
-                            ? "bg-primary/12 font-semibold text-foreground ring-2 ring-primary"
-                            : "bg-secondary/55 font-normal text-foreground hover:bg-secondary"
-                        }`}
-                      >
-                        <span
-                          className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors ${
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
+                    {q.optionOrder.map((opt) => {
+                      const selected = q.selectedOptionKey === opt.optionKey
+                      return (
+                        <button
+                          key={opt.optionKey}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            selectOptionForQuestion(idx, opt.optionKey)
+                          }}
+                          aria-pressed={selected}
+                          className={cn(
+                            "group flex min-h-10 w-full items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-sm transition-[background-color,border-color,color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                             selected
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-card text-foreground shadow-xs"
-                          }`}
+                              ? "border-primary bg-accent/60 font-semibold text-foreground"
+                              : "border-border/55 bg-surface-elevated font-normal text-foreground hover:border-primary/35 hover:bg-muted/35"
+                          )}
                         >
-                          {opt.optionKey}
-                        </span>
-                        <span className="study-copy flex-1 leading-snug">
-                          {opt.label}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </article>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Minimal Floating Bottom Focus Dock (Thumb-Friendly, Zero Top-Menu Clutter) */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4 sm:bottom-6">
-        <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-card/95 p-1.5 pl-3.5 shadow-xl ring-1 ring-border/50 backdrop-blur-xl sm:gap-2.5 sm:pl-4">
-          <span
-            aria-label="Remaining time"
-            className={`inline-flex items-center gap-1.5 text-sm font-semibold tabular-nums sm:text-base ${
-              remainingSec <= 60 ? "text-destructive" : "text-foreground"
-            }`}
-          >
-            <Timer className="size-4 shrink-0 text-primary" />
-            {mins}:{secs}
-          </span>
-
-          <span
-            aria-hidden="true"
-            className="h-4 w-px bg-border/80"
-          />
-
-          <span className="text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
-            {answeredCount}/{questions.length}
-          </span>
-
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-            aria-label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-            aria-pressed={isFullscreen}
-            onClick={() => void toggleFullscreen()}
-            className="size-9 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
-          >
-            {isFullscreen ? (
-              <Minimize2 className="size-4" />
-            ) : (
-              <Maximize2 className="size-4" />
-            )}
-          </Button>
-
-          <Button
-            type="button"
-            size="sm"
-            className="h-9 rounded-full px-4 text-sm font-medium shadow-xs sm:px-5"
-            onClick={handleRequestSubmit}
-            disabled={submitting}
-          >
-            <Send className="size-3.5" />
-            {submitting ? "Submitting..." : "Submit"}
-          </Button>
-        </div>
+                          <span
+                            className={cn(
+                              "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold transition-colors",
+                              selected
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border/80 bg-transparent text-muted-foreground group-hover:border-primary/45 group-hover:text-foreground"
+                            )}
+                          >
+                            {opt.optionKey}
+                          </span>
+                          <span className="flex-1 leading-snug text-pretty wrap-anywhere">
+                            {opt.label}
+                          </span>
+                          {selected && (
+                            <Check
+                              className="size-4 shrink-0 text-primary"
+                              strokeWidth={2.5}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {/* Unanswered Questions Confirmation Dialog */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent className="rounded-2xl sm:max-w-md">
+        <DialogContent className="rounded-lg border border-border bg-surface-elevated p-5 sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Submit exam with unanswered questions?</DialogTitle>
-            <DialogDescription>
-              You have answered {answeredCount} of {questions.length} questions
-              ({unansweredCount} still unanswered). Once submitted, your answers
-              are locked and graded immediately.
+            <DialogTitle className="font-display text-lg font-extrabold">
+              Submit exam with unanswered questions?
+            </DialogTitle>
+            <DialogDescription className="text-sm font-medium">
+              You answered {answeredCount} of {questions.length} questions (
+              {unansweredCount} remaining). Submitting locks your answers for
+              immediate grading.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid grid-cols-3 gap-2 py-2 text-center">
-            <div className="rounded-xl border border-border bg-secondary/40 p-3">
-              <p className="text-lg font-medium text-foreground">
+          <div className="grid grid-cols-2 gap-2.5 py-1.5 text-center">
+            <div className="rounded-md border border-success/25 bg-success-subtle p-3">
+              <p className="text-xl font-extrabold text-success tabular-nums">
                 {answeredCount}
               </p>
-              <p className="text-xs text-muted-foreground">Answered</p>
+              <p className="text-xs font-bold text-success">Answered</p>
             </div>
-            <div className="rounded-xl border border-border bg-secondary/40 p-3">
-              <p className="text-lg font-medium text-foreground">
+            <div className="rounded-md border border-warning/25 bg-warning-subtle p-3">
+              <p className="text-xl font-extrabold text-warning tabular-nums">
                 {unansweredCount}
               </p>
-              <p className="text-xs text-muted-foreground">Unanswered</p>
-            </div>
-            <div className="rounded-xl border border-border bg-secondary/40 p-3">
-              <p className="text-lg font-medium text-foreground">
-                {guessedCount}
-              </p>
-              <p className="text-xs text-muted-foreground">Guessed</p>
+              <p className="text-xs font-bold text-warning">Unanswered</p>
             </div>
           </div>
 
@@ -885,17 +2100,20 @@ export function ExamRoomClient({
             <Button
               type="button"
               variant="outline"
-              className="rounded-full"
+              size="sm"
+              className="h-10 rounded-md px-4 text-sm font-bold"
               onClick={jumpToFirstUnanswered}
             >
               Review Unanswered
             </Button>
             <Button
               type="button"
-              className="rounded-full"
+              size="sm"
+              className="h-10 rounded-md px-4 text-sm font-extrabold"
               disabled={submitting}
               onClick={() => void performSubmit("SUBMITTED")}
             >
+              {submitting && <Spinner data-icon="inline-start" />}
               {submitting ? "Submitting..." : "Confirm & Submit"}
             </Button>
           </DialogFooter>

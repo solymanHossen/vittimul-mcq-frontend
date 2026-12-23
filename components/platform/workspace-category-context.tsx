@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useMemo } from "react"
 import { useTheme } from "next-themes"
 import {
   DEFAULT_BRAND_COLOR,
-  applyBrandColorToDocument,
+  applyCategoryBadgeTokensToDocument,
   normalizeHexColor,
 } from "@/lib/brand-colors"
 import type { ExamCategory } from "@/types/domain"
@@ -56,15 +56,15 @@ export function WorkspaceCategoryProvider({
     )
   }, [categories, selectedCode])
 
-  // Dynamically retheme the workspace CSS variables to the active category's DB brandColor
+  // Scope active category brand color strictly to category badges (keep core theme stable)
   useEffect(() => {
     if (isAdminPage || !activeCategory) {
-      applyBrandColorToDocument(null, isDark)
+      applyCategoryBadgeTokensToDocument(null, isDark)
     } else {
-      applyBrandColorToDocument(activeCategory.brandColor, isDark)
+      applyCategoryBadgeTokensToDocument(activeCategory.brandColor, isDark)
     }
     return () => {
-      applyBrandColorToDocument(null, isDark)
+      applyCategoryBadgeTokensToDocument(null, isDark)
     }
   }, [activeCategory, isAdminPage, isDark])
 
