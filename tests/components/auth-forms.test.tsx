@@ -291,6 +291,57 @@ describe("React Hook Form Auth Components", () => {
     expect(screen.getByText("654321")).toBeInTheDocument()
   })
 
+  it("LoginForm guides unverified email users to verify and resend OTP", async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: false,
+            message:
+              "Please verify your email address with the 6-digit OTP before signing in.",
+            code: "EMAIL_NOT_VERIFIED",
+          }),
+          { status: 403, headers: { "Content-Type": "application/json" } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: true,
+            message: "OTP sent",
+            data: { sent: true },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+
+    render(<LoginForm />)
+    await user.click(screen.getByRole("tab", { name: /password/i }))
+    await user.type(
+      screen.getByLabelText(/email address/i),
+      "solyman100200@gmail.com"
+    )
+    await user.type(screen.getByLabelText(/^password$/i), "Password123!")
+    await user.click(screen.getByRole("button", { name: /sign in/i }))
+
+    const verifyBtn = await screen.findByRole("button", {
+      name: /send otp & verify email/i,
+    })
+    expect(
+      screen.getByRole("link", { name: /i already have a code/i })
+    ).toHaveAttribute("href", "/verify-email?email=solyman100200%40gmail.com")
+
+    await user.click(verifyBtn)
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(mockPush).toHaveBeenCalledWith(
+        "/verify-email?email=solyman100200%40gmail.com&sent=true"
+      )
+    })
+  })
+
   it("AuthShell preserves login and shows unique imagery for other auth flows", () => {
     mockPathname = "/login"
     const { rerender } = render(

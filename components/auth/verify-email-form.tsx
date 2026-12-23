@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Controller, useForm } from "react-hook-form"
@@ -57,9 +57,28 @@ export function VerifyEmailForm() {
   const router = useRouter()
   const params = useSearchParams()
   const initialEmail = params.get("email") ?? ""
+  const initialSent = params.get("sent") === "true"
+  const deliveryFailed = params.get("deliveryFailed") === "true"
 
-  const [serverError, setServerError] = useState("")
-  const [infoMessage, setInfoMessage] = useState("")
+  const [serverError, setServerError] = useState(
+    deliveryFailed
+      ? "We could not send the verification email right now. Please tap Resend verification code below."
+      : ""
+  )
+  const [infoMessage, setInfoMessage] = useState(
+    initialSent
+      ? "A 6-digit verification code has been sent to your email. Please check your inbox and Spam folder."
+      : ""
+  )
+  const [resendCooldownSec, setResendCooldownSec] = useState(0)
+
+  useEffect(() => {
+    if (resendCooldownSec <= 0) return
+    const timer = window.setInterval(() => {
+      setResendCooldownSec((prev) => (prev > 1 ? prev - 1 : 0))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [resendCooldownSec])
   const [devOtpHint, setDevOtpHint] = useState(() => {
     if (typeof window === "undefined") return ""
     try {
@@ -109,6 +128,7 @@ export function VerifyEmailForm() {
   }
 
   const handleResend = async () => {
+    if (resending || resendCooldownSec > 0) return
     const email = getValues("email").trim()
     if (!email) {
       setServerError("Please enter your email address first.")
@@ -124,8 +144,9 @@ export function VerifyEmailForm() {
         { email }
       )
       setInfoMessage(
-        "A new 6-digit verification code has been sent to your email."
+        "A new 6-digit verification code has been sent to your email. Check your inbox and Spam folder."
       )
+      setResendCooldownSec(60)
       if (data.devVerificationOtp) {
         setDevOtpHint(data.devVerificationOtp)
       }
@@ -273,13 +294,17 @@ export function VerifyEmailForm() {
             variant="ghost"
             size="sm"
             onClick={handleResend}
-            disabled={resending}
+            disabled={resending || resendCooldownSec > 0}
           >
             <RefreshCw
               className={`size-4 ${resending ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
-            {resending ? "Sending new code..." : "Resend verification code"}
+            {resending
+              ? "Sending new code..."
+              : resendCooldownSec > 0
+                ? `Resend code in ${resendCooldownSec}s`
+                : "Resend verification code"}
           </Button>
 
           <Link
