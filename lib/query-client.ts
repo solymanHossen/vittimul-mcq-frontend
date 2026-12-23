@@ -115,6 +115,11 @@ export const queryKeys = {
   challenges: {
     all: ["challenges"] as const,
   },
+  quest: {
+    all: ["quest"] as const,
+    overview: (params: { subjectId?: string | null; category?: string }) =>
+      ["quest", "overview", params.subjectId ?? "HUB", params.category ?? "ALL"] as const,
+  },
   mnemonics: {
     all: ["mnemonics"] as const,
   },

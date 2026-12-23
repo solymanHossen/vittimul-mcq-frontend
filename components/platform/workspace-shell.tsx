@@ -83,6 +83,7 @@ import {
   CreditCard,
   User,
   Bookmark,
+  Gamepad2,
   type LucideIcon,
 } from "lucide-react"
 
@@ -113,6 +114,7 @@ interface ShellSummaryResponse {
 
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
+  "/quest": "Subject Quest",
   "/study-materials": "Study Materials",
   "/exams": "Live Exams",
   "/archive": "Exam Archive",
@@ -392,6 +394,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
       label: "Learn",
       items: [
         { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+        { href: "/quest", label: "Subject Quest", icon: Gamepad2 },
         { href: "/study-materials", label: "Study Materials", icon: BookOpen },
         { href: "/exams", label: "Live Exams", icon: Timer },
         { href: "/archive", label: "Exam Archive", icon: Archive },
@@ -747,7 +750,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   asChild
                   variant={activePlan.tier === "FREE" ? "outline" : "default"}
                   size="sm"
-                  className="hidden h-9 rounded-md px-3 text-xs font-bold shadow-2xs lg:inline-flex"
+                  className="hidden h-9 rounded-md px-3 text-sm font-extrabold shadow-2xs lg:inline-flex"
                 >
                   <Link href="/plans" title="Manage subscription plan">
                     <Crown data-icon="inline-start" aria-hidden="true" />
@@ -764,7 +767,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 variant="outline"
                 size="sm"
                 className={cn(
-                  "hidden h-9 rounded-md border-border bg-surface-elevated px-3 text-xs font-bold tabular-nums shadow-2xs xl:inline-flex",
+                  "hidden h-9 rounded-md border-border bg-surface-elevated px-3 text-sm font-extrabold tabular-nums shadow-2xs xl:inline-flex",
                   isAdminPage && "xl:hidden"
                 )}
               >
@@ -882,7 +885,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-9 gap-2 rounded-md border-border bg-surface-elevated pr-2.5 pl-1.5 text-xs font-bold text-foreground shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/50"
+                    className="h-9 gap-2 rounded-md border-border bg-surface-elevated pr-2.5 pl-1.5 text-sm font-extrabold text-foreground shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/50"
                     aria-label="Open account menu"
                   >
                     <Avatar className="size-6 rounded-sm after:hidden">
@@ -890,7 +893,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                         {initials}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="hidden max-w-28 truncate text-xs font-bold text-foreground xl:inline-block">
+                    <span className="hidden max-w-28 truncate text-sm font-extrabold text-foreground xl:inline-block">
                       {user.name?.split(" ")[0] || "Account"}
                     </span>
                     <ChevronDown
@@ -903,29 +906,29 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 <DropdownMenuContent
                   align="end"
                   sideOffset={6}
-                  className="w-64 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-popover p-1.5 shadow-lg ring-0"
+                  className="w-68 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-popover p-1.5 shadow-lg ring-0"
                 >
-                  {/* Compact flat identity header */}
-                  <DropdownMenuLabel className="px-2 py-2 font-normal">
-                    <div className="flex items-center gap-2.5">
-                      <Avatar className="size-9 shrink-0 rounded-md after:hidden">
-                        <AvatarFallback className="rounded-md bg-accent text-xs font-extrabold text-accent-text ring-1 ring-primary/15">
+                  {/* Compact bold identity header */}
+                  <DropdownMenuLabel className="px-2.5 py-2.5 font-normal">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="size-10 shrink-0 rounded-md after:hidden">
+                        <AvatarFallback className="rounded-md bg-accent text-sm font-extrabold text-accent-text ring-1 ring-primary/15">
                           {initials}
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="truncate font-display text-sm leading-tight font-bold tracking-tight text-foreground">
+                          <p className="truncate font-display text-base leading-tight font-extrabold tracking-tight text-foreground">
                             {user.name || "Your account"}
                           </p>
                           <Badge
                             variant="accent"
-                            className="shrink-0 px-1.5 py-0 text-xs leading-4 font-bold"
+                            className="shrink-0 px-1.5 py-0 text-xs leading-4 font-extrabold"
                           >
                             {isStaff ? "Admin" : "Student"}
                           </Badge>
                         </div>
-                        <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
+                        <p className="mt-0.5 truncate text-xs font-semibold text-muted-foreground">
                           {user.email}
                         </p>
                       </div>
@@ -935,14 +938,14 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   {!isAdminPage && (
                     <>
                       <DropdownMenuSeparator className="mx-1 my-1" />
-                      <DropdownMenuGroup className="grid grid-cols-2 gap-1 px-0.5 py-0.5">
+                      <DropdownMenuGroup className="grid grid-cols-2 gap-1.5 px-0.5 py-0.5">
                         <DropdownMenuItem
                           asChild
-                          className="h-8 cursor-pointer justify-center gap-1.5 rounded-md bg-muted/50 px-2 text-xs font-semibold text-foreground tabular-nums transition-colors focus:bg-muted focus:text-foreground"
+                          className="h-9 cursor-pointer justify-center gap-1.5 rounded-md bg-muted/50 px-2 text-sm font-extrabold text-foreground tabular-nums transition-colors focus:bg-muted focus:text-foreground"
                         >
                           <Link href="/leaderboard">
                             <Trophy
-                              className="size-3.5 text-accent-text"
+                              className="size-4 text-accent-text"
                               aria-hidden="true"
                             />
                             <span>{xp.toLocaleString()} XP</span>
@@ -950,14 +953,14 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           asChild
-                          className="h-8 cursor-pointer justify-center gap-1.5 rounded-md bg-muted/50 px-2 text-xs font-semibold text-foreground tabular-nums transition-colors focus:bg-muted focus:text-foreground"
+                          className="h-9 cursor-pointer justify-center gap-1.5 rounded-md bg-muted/50 px-2 text-sm font-extrabold text-foreground tabular-nums transition-colors focus:bg-muted focus:text-foreground"
                         >
                           <Link href="/analytics">
                             <Flame
-                              className="size-3.5 text-warning"
+                              className="size-4 text-warning"
                               aria-hidden="true"
                             />
-                            <span>{streakDays}d streak</span>
+                            <span>{streakDays}d</span>
                           </Link>
                         </DropdownMenuItem>
                       </DropdownMenuGroup>
@@ -970,7 +973,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                       <DropdownMenuGroup>
                         <DropdownMenuItem
                           asChild
-                          className="h-9 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-semibold text-accent-text focus:bg-accent focus:text-accent-text"
+                          className="h-10 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-extrabold text-accent-text focus:bg-accent focus:text-accent-text"
                         >
                           <Link href={isAdminPage ? "/dashboard" : "/admin"}>
                             {isAdminPage ? (
@@ -1002,8 +1005,8 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     <DropdownMenuItem
                       asChild
                       className={cn(
-                        "h-9 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-semibold text-foreground focus:bg-muted focus:text-foreground",
-                        pathname === "/profile" && "bg-muted/70"
+                        "h-10 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-bold text-foreground focus:bg-muted focus:text-foreground",
+                        pathname === "/profile" && "bg-muted/70 font-extrabold"
                       )}
                     >
                       <Link
@@ -1023,8 +1026,8 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     <DropdownMenuItem
                       asChild
                       className={cn(
-                        "h-9 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-semibold text-foreground focus:bg-muted focus:text-foreground",
-                        pathname === "/settings" && "bg-muted/70"
+                        "h-10 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-bold text-foreground focus:bg-muted focus:text-foreground",
+                        pathname === "/settings" && "bg-muted/70 font-extrabold"
                       )}
                     >
                       <Link
@@ -1044,8 +1047,8 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     <DropdownMenuItem
                       asChild
                       className={cn(
-                        "h-9 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-semibold text-foreground focus:bg-muted focus:text-foreground",
-                        pathname === "/plans" && "bg-muted/70"
+                        "h-10 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-bold text-foreground focus:bg-muted focus:text-foreground",
+                        pathname === "/plans" && "bg-muted/70 font-extrabold"
                       )}
                     >
                       <Link
@@ -1067,7 +1070,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                             variant={
                               activePlan.tier === "FREE" ? "outline" : "accent"
                             }
-                            className="max-w-20 shrink-0 truncate px-1.5 py-0 text-xs font-semibold"
+                            className="max-w-20 shrink-0 truncate px-1.5 py-0 text-xs font-extrabold"
                           >
                             {activePlan.tier === "FREE"
                               ? "Free"
@@ -1085,31 +1088,30 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                         <DropdownMenuItem
                           asChild
                           className={cn(
-                            "h-9 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-semibold text-foreground focus:bg-muted focus:text-foreground",
-                            pathname === "/study-materials" && "bg-muted/70"
+                            "h-10 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-bold text-foreground focus:bg-muted focus:text-foreground",
+                            pathname === "/quest" && "bg-muted/70 font-extrabold"
                           )}
                         >
                           <Link
-                            href="/study-materials"
+                            href="/quest"
                             aria-current={
-                              pathname === "/study-materials"
-                                ? "page"
-                                : undefined
+                              pathname === "/quest" ? "page" : undefined
                             }
                           >
-                            <BookOpen
+                            <Gamepad2
                               className="size-4 text-muted-foreground group-focus/dropdown-menu-item:text-foreground"
                               aria-hidden="true"
                             />
-                            <span>Study Materials</span>
+                            <span>Subject Quest</span>
                           </Link>
                         </DropdownMenuItem>
 
                         <DropdownMenuItem
                           asChild
                           className={cn(
-                            "h-9 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-semibold text-foreground focus:bg-muted focus:text-foreground",
-                            pathname === "/analytics" && "bg-muted/70"
+                            "h-10 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-bold text-foreground focus:bg-muted focus:text-foreground",
+                            pathname === "/analytics" &&
+                              "bg-muted/70 font-extrabold"
                           )}
                         >
                           <Link
@@ -1122,13 +1124,13 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                               className="size-4 text-muted-foreground group-focus/dropdown-menu-item:text-foreground"
                               aria-hidden="true"
                             />
-                            <span>Analytics &amp; History</span>
+                            <span>Analytics</span>
                           </Link>
                         </DropdownMenuItem>
 
                         <DropdownMenuItem
                           asChild
-                          className="h-9 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-semibold text-foreground focus:bg-muted focus:text-foreground"
+                          className="h-10 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-bold text-foreground focus:bg-muted focus:text-foreground"
                         >
                           <Link href="/practice?view=saved">
                             <Bookmark
@@ -1147,11 +1149,11 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     asChild
                     variant="destructive"
                     onSelect={(event) => event.preventDefault()}
-                    className="h-9 cursor-pointer justify-start gap-2.5 rounded-md px-2.5 py-0 data-[variant=destructive]:text-destructive-text data-[variant=destructive]:focus:bg-destructive-subtle data-[variant=destructive]:focus:text-destructive-text data-[variant=destructive]:*:[svg]:text-destructive-text"
+                    className="h-10 cursor-pointer justify-start gap-2.5 rounded-md px-2.5 py-0 data-[variant=destructive]:text-destructive-text data-[variant=destructive]:focus:bg-destructive-subtle data-[variant=destructive]:focus:text-destructive-text data-[variant=destructive]:*:[svg]:text-destructive-text"
                   >
                     <SignOutButton
                       variant="ghost"
-                      className="h-9 w-full justify-start gap-2.5 rounded-md px-2.5 py-0 text-sm font-semibold text-destructive-text transition-colors hover:bg-destructive-subtle hover:text-destructive-text"
+                      className="h-10 w-full justify-start gap-2.5 rounded-md px-2.5 py-0 text-sm font-extrabold text-destructive-text transition-colors hover:bg-destructive-subtle hover:text-destructive-text"
                     />
                   </DropdownMenuItem>
                 </DropdownMenuContent>
