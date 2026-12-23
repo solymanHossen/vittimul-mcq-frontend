@@ -7,7 +7,7 @@
  */
 import { existsSync } from "node:fs"
 import { dirname, resolve } from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
 // Keep libuv thread pool small inside shared hosting process limits
 process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || "2"
@@ -39,4 +39,4 @@ if (!existsSync(serverEntry)) {
   process.exit(1)
 }
 
-await import(serverEntry)
+await import(pathToFileURL(serverEntry).href)

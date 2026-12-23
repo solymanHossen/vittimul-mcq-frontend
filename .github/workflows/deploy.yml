@@ -1,4 +1,4 @@
-name: Build & Deploy to Hostinger (Shared Hosting)
+name: Build & Deploy to Hostinger (Node 24 + pnpm)
 
 on:
   push:
@@ -21,27 +21,30 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22 LTS
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
-          cache: "npm"
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
 
       - name: Validate schema & generate Prisma 7 Client
         run: |
-          npm run db:validate
-          npm run db:generate
+          pnpm run db:validate
+          pnpm run db:generate
 
       - name: Run typecheck, lint & test suite
         env:
           SKIP_ENV_VALIDATION: "1"
         run: |
-          npm run typecheck
-          node node_modules/.bin/eslint . --max-warnings=0
-          npm test
+          pnpm run typecheck
+          pnpm exec eslint . --max-warnings=0
+          pnpm test
 
       - name: Build Next.js standalone bundle
         env:
@@ -49,29 +52,31 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
           NODE_OPTIONS: "--max-old-space-size=1536"
           NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://vittimul.com' }}
-        run: npm run build
+        run: pnpm run build
 
       - name: Assemble deploy_bundle/ for Hostinger Shared Hosting
         run: |
           rm -rf deploy_bundle
-          cp -r .next/standalone deploy_bundle
+          cp -a .next/standalone deploy_bundle
           rm -f deploy_bundle/.env deploy_bundle/.env.*
           mkdir -p deploy_bundle/.next deploy_bundle/prisma deploy_bundle/scripts
-          cp -r .next/static deploy_bundle/.next/static
+          cp -a .next/static deploy_bundle/.next/static
           cp scripts/hostinger-start.mjs deploy_bundle/scripts/hostinger-start.mjs
           cp prisma.config.ts deploy_bundle/prisma.config.ts
           cp prisma/schema.prisma deploy_bundle/prisma/schema.prisma
-          cp -r prisma/migrations deploy_bundle/prisma/migrations
+          cp -a prisma/migrations deploy_bundle/prisma/migrations
           if [ -d public ]; then
-            cp -r public deploy_bundle/public
+            cp -a public deploy_bundle/public
           fi
           find deploy_bundle -name "*.map" -type f -delete
           find deploy_bundle -name ".DS_Store" -type f -delete
+          # Remove any pnpm-traced sharp/@img leftovers defensively
+          rm -rf deploy_bundle/node_modules/.pnpm/sharp@* deploy_bundle/node_modules/.pnpm/@img+*
           BUNDLE_MB=$(du -sm deploy_bundle | cut -f1)
           echo "Assembled deploy_bundle size: ${BUNDLE_MB} MB"
           du -sh deploy_bundle
-          if [ "$BUNDLE_MB" -gt 180 ]; then
-            echo "::warning::deploy_bundle is ${BUNDLE_MB} MB (>180 MB target for Hostinger shared hosting)"
+          if [ "$BUNDLE_MB" -gt 120 ]; then
+            echo "::warning::deploy_bundle is ${BUNDLE_MB} MB (>120 MB target for Hostinger shared hosting)"
           fi
 
       - name: Apply Prisma migrations from CI (when remote DATABASE_URL secret is set)
@@ -79,7 +84,7 @@ jobs:
         env:
           NODE_ENV: production
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: npm run db:deploy
+        run: pnpm run db:deploy
 
       - name: Upload staged bundle to Hostinger & restart Passenger
         env:

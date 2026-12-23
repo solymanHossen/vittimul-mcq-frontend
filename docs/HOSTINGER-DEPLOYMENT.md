@@ -1,12 +1,12 @@
-# Hostinger Premium Shared Web Hosting — A-to-Z Deployment Guide
+# Hostinger Premium Shared Web Hosting — A-to-Z Deployment Guide (Node.js 24 + pnpm)
 
-এই গাইডটি **Hostinger Premium Shared Web Hosting** (LiteSpeed + Phusion Passenger Node.js App Manager + Shared MySQL)-এ **Vittimul MCQ** নিরাপদে ডিপ্লয় ও CI/CD চালু করার সম্পূর্ণ ধাপ।
+এই গাইডটি **Hostinger Premium Shared Web Hosting** (LiteSpeed + Phusion Passenger Node.js Web App + Shared MySQL)-এ **Node.js 24.x** এবং **pnpm 10** দিয়ে **Vittimul MCQ** দ্রুত ও নিরাপদে ডিপ্লয় করার সম্পূর্ণ ধাপ।
 
 ---
 
 ## ১. ডিপ্লয়ের আগে জরুরি সিকিউরিটি কাজ (Local Terminal)
 
-`.env` ফাইলটি বর্তমানে Git history-তে ট্র্যাক করা আছে। ডিপ্লয়ের আগে অবশ্যই নিচের কাজগুলো **নিজের লোকাল টার্মিনালে** করুন:
+`.env` ফাইলটি বর্তমানে Git history-তে ট্র্যাক করা আছে। ডিপ্লয়ের আগে অবশ্যই নিজের লোকাল টার্মিনালে চালান:
 
 ```bash
 # 1. Git tracking থেকে .env বাদ দিন (লোকাল ফাইল মুছবে না)
@@ -22,30 +22,53 @@ git commit -m "chore: stop tracking .env file"
   node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
   ```
 - MySQL ডাটাবেস পাসওয়ার্ড পরিবর্তন করুন (Hostinger hPanel → Databases → MySQL Databases)।
-- (ঐচ্ছিক) যদি পুরোনো commit থেকেও `.env` মুছে ফেলতে চান, তাহলে `git filter-repo --path .env --invert-paths` ব্যবহার করুন।
+- (ঐচ্ছিক) পুরোনো commit history থেকেও `.env` সরাতে `git filter-repo --path .env --invert-paths` ব্যবহার করুন।
 
 ---
 
-## ২. Hostinger hPanel সেটআপ
+## ২. কেন Node 24 + pnpm? (প্রজেক্ট বিশ্লেষণ)
 
-### ২.১ MySQL ডাটাবেস তৈরি
+এই প্রজেক্টে এখন একক package manager ও runtime সেট করা হয়েছে:
+- **`.nvmrc` ও `.node-version`:** `24` (স্থানীয় মেশিন, GitHub Actions এবং Hostinger hPanel অটো-ডিটেকশন সব জায়গায় **Node.js 24.x**)।
+- **`package.json`:** `"packageManager": "pnpm@10.33.2"`, `"engines": { "node": ">=24 <25", "pnpm": ">=10" }`, এবং `pnpm.onlyBuiltDependencies` (`@prisma/engines`, `esbuild`, `prisma`, `unrs-resolver`)।
+- **`.npmrc`:** `node-linker=isolated`, `auto-install-peers=true`, `prefer-frozen-lockfile=true`।
+- **`isomorphic-dompurify` (`jsdom`) অপসারণ:** [lib/sanitize.ts](../lib/sanitize.ts) এখন zero-dependency allowlist sanitizer—ফলে install ও standalone bundle দুটোই অনেক হালকা ও দ্রুত।
+- **একক lockfile (`pnpm-lock.yaml`):** পুরোনো `package-lock.json` সরিয়ে দেওয়া হয়েছে যাতে Hostinger hPanel কনফিউজ না হয়ে সরাসরি **pnpm** শনাক্ত করে।
+
+---
+
+## ৩. কোন ডিপ্লয় পদ্ধতি বেছে নেবেন?
+
+### পদ্ধতি A (প্রস্তাবিত): GitHub Actions CI (`Node 24 + pnpm`) → Standalone Deploy
+- GitHub Actions-এ **Node 24 + pnpm 10** দিয়ে `pnpm install --frozen-lockfile` ও `pnpm run build` চলে।
+- Hostinger-এর shared hosting RAM/CPU খরচ করে `next build` চালাতে হয় না (OOM ঝুঁকি শূন্য)।
+- মাত্র **~46 MB** standalone bundle rsync হয়ে `scripts/hostinger-start.mjs` দিয়ে চলে।
+
+### পদ্ধতি B: Hostinger hPanel সরাসরি GitHub Connect (`pnpm build`)
+যদি আপনি সরাসরি Hostinger-এর Node.js Web App থেকে build চালাতে চান:
+1. **hPanel → Websites → Node.js Web App**-এ GitHub repo কানেক্ট করুন।
+2. **Node.js Version:** `24.x` (`.nvmrc` ও `engines` থেকে অটো-সিলেক্ট হবে; না হলে dropdown থেকে `24.x` বেছে নিন)।
+3. **Package Manager:** `pnpm` (`pnpm-lock.yaml` ও `packageManager` দেখে অটো-ডিটেক্ট হবে)।
+4. **Install Command:** `pnpm install --frozen-lockfile`।
+5. **Build Command:** `pnpm run build`।
+6. **Entry / Startup File:** `scripts/hostinger-start.mjs` (standalone ব্যবহার করলে) অথবা `next start`।
+
+> **গুরুত্বপূর্ণ সতর্কতা (Shared Hosting RAM):** `next build` (Turbopack + TypeScript check) সাধারণত **1.2–1.5 GB RAM** চায়। Hostinger Premium Shared Hosting-এ সরাসরি `pnpm build` দিলে যদি OOM / Killed এরর আসে, তাহলে সাথে সাথে **পদ্ধতি A (GitHub Actions)** ব্যবহার করুন—সেটাই সবচেয়ে দ্রুত, নির্ভরযোগ্য ও অপ্টিমাইজড।
+
+---
+
+## ৪. Hostinger hPanel MySQL ও Environment সেটআপ
+
+### ৪.১ MySQL ডাটাবেস তৈরি
 1. **hPanel → Databases → MySQL Databases**-এ যান।
 2. নতুন Database, Username এবং Strong Password তৈরি করুন।
-3. `DATABASE_URL` হবে:
+3. `DATABASE_URL`:
    ```text
    mysql://DB_USER:URL_ENCODED_PASSWORD@127.0.0.1:3306/DB_NAME
    ```
-   > **টিপ:** Shared Hosting-এ কানেকশন বাজেট সীমিত, তাই `DATABASE_CONNECTION_LIMIT=4` সেট করুন।
+   > **টিপ:** Shared Hosting-এ কানেকশন বাজেট সীমিত, তাই `DATABASE_CONNECTION_LIMIT=4` রাখুন।
 
-### ২.২ Node.js App তৈরি (Passenger)
-1. **hPanel → Advanced → Node.js** (বা Websites → Manage → Node.js Apps)-এ যান।
-2. **Node.js Version:** `22.x` নির্বাচন করুন।
-3. **Application Mode:** `Production`।
-4. **Application Root:** যেমন `domains/yourdomain.com/app` (এটিই হবে `HOSTINGER_APP_PATH`)।
-5. **Application Startup File:** `scripts/hostinger-start.mjs`।
-6. **Node Options (Memory Cap):** `--max-old-space-size=640` (shared hosting OOM এড়াতে)।
-
-### ২.৩ প্রোডাকশন `.env` ফাইল তৈরি (সার্ভারে)
+### ৪.২ প্রোডাকশন `.env` ফাইল তৈরি (সার্ভারে)
 SSH বা hPanel File Manager দিয়ে `$HOSTINGER_APP_PATH/.env` তৈরি করুন (permission `600`):
 
 ```env
@@ -74,7 +97,7 @@ MFS_NAGAD_NUMBER="01XXXXXXXXX"
 MFS_ROCKET_NUMBER="01XXXXXXXXX"
 PAYMENT_WEBHOOK_SECRET="REPLACE_WITH_STRONG_SECRET"
 
-# Optional distributed rate-limiter (recommended for multi-restart reliability)
+# Optional distributed rate-limiter (recommended)
 UPSTASH_REDIS_REST_URL=""
 UPSTASH_REDIS_REST_TOKEN=""
 
@@ -85,9 +108,9 @@ AI_TUTOR_MODEL="gemini-2.5-flash"
 
 ---
 
-## ৩. GitHub Actions CI/CD কনফিগারেশন
+## ৫. GitHub Actions CI/CD কনফিগারেশন (পদ্ধতি A)
 
-**GitHub Repo → Settings → Secrets and variables → Actions**-এ গিয়ে নিচের Secrets/Variables যোগ করুন:
+**GitHub Repo → Settings → Secrets and variables → Actions**-এ নিচেরগুলো যোগ করুন:
 
 ### Secrets
 | Name | উদাহরণ / বিবরণ |
@@ -98,7 +121,7 @@ AI_TUTOR_MODEL="gemini-2.5-flash"
 | `SSH_PRIVATE_KEY` | ডেপ্লয় SSH প্রাইভেট কী (`ssh-keygen -t ed25519 -C "github-hostinger"`) |
 | `SSH_KNOWN_HOSTS` | `ssh-keyscan -p 65002 -H YOUR_HOST` এর আউটপুট (MITM সুরক্ষা) |
 | `HOSTINGER_APP_PATH` | `/home/u123456789/domains/yourdomain.com/app` |
-| `DATABASE_URL` | (ঐচ্ছিক) Remote MySQL allowed থাকলে CI থেকেই migration চালাতে |
+| `DATABASE_URL` | (ঐচ্ছিক) Remote MySQL whitelist করা থাকলে CI থেকেই migration চালাতে |
 
 ### Variables
 | Name | মান |
@@ -108,35 +131,33 @@ AI_TUTOR_MODEL="gemini-2.5-flash"
 
 ---
 
-## ৪. CI/CD কীভাবে কাজ করে
+## ৬. CI/CD কীভাবে কাজ করে
 
 1. **Pull Request / Push (`ci.yml`):**
-   - `npm ci` → `db:validate` → `db:generate` → `typecheck` → `eslint --max-warnings=0` → `vitest run` → standalone `next build`।
-   - আলাদা **MySQL 8.0 service** job-এ সব migration `deploy`, `status`, এবং `migrate diff --exit-code` যাচাই করে।
+   - `pnpm/action-setup@v4` + **Node 24** (`.nvmrc`) + pnpm cache।
+   - `pnpm install --frozen-lockfile` → `db:validate` → `db:generate` → `typecheck` → `eslint --max-warnings=0` → `pnpm test` → standalone `pnpm run build`।
+   - আলাদা **MySQL 8.0** service job-এ সব migration `deploy`, `status`, ও `drift check` যাচাই করে।
 2. **Production Deploy (`deploy.yml` on `main`):**
    - `cancel-in-progress: false` (লাইভ ফাইল কখনো অর্ধেক সিঙ্ক অবস্থায় ভাঙবে না)।
-   - Quality gate পাস হলে standalone `deploy_bundle/` বানায় (jsdom/sharp বাদ, source map বাদ, unused images বাদ — ছোট bundle)।
+   - Quality gate পাস হলে standalone `deploy_bundle/` বানায় (jsdom/sharp/source map/unused images বাদ)।
    - প্রথমে `.staging/`-এ আপলোড করে, তারপর `.env*`, `.htaccess`, `tmp/` সুরক্ষিত রেখে live ফোল্ডারে সিঙ্ক করে।
-   - প্রয়োজন অনুযায়ী Prisma migration চালায়।
    - `tmp/restart.txt` আপডেট করে Phusion Passenger রিস্টার্ট করে।
-   - সবশেষে `https://yourdomain.com/api/v1/health` URL-এ ১২ বার retry করে HTTP `200` + `"status":"ok"` নিশ্চিত করে।
+   - সবশেষে `/api/v1/health` URL-এ ১২ বার retry করে HTTP `200` + `"status":"ok"` নিশ্চিত করে।
 
-> **মনে রাখবেন (Shared Hosting Limitation):** প্রথমবার বা যেসব নতুন migration যুক্ত করবেন, যদি standalone bundle-এ `prisma` CLI বাদ থাকে, তবে নিজের লোকাল পিসি থেকে অথবা Hostinger Remote MySQL whitelist চালু করে `npm run db:deploy` চালিয়ে নিন।
-
----
-
-## ৫. LiteSpeed `.htaccess` অপ্টিমাইজেশন
-
-[hostinger.htaccess.example](hostinger.htaccess.example) ফাইলের নিয়মগুলো Passenger-এর auto-generated ব্লকের **নিচে** যোগ করুন। এতে:
-- HTTPS redirect হবে
-- `.env`, `.sql`, `.map` ডাইরেক্ট অ্যাক্সেস ব্লক হবে
-- LiteSpeed gzip/brotli ও static asset cache চালু হবে
+> **মনে রাখবেন:** প্রথমবার বা নতুন migration যোগ করলে, যদি standalone bundle-এ `prisma` CLI না থাকে, তাহলে লোকাল মেশিন থেকে অথবা Remote MySQL whitelist করে `pnpm run db:deploy` চালিয়ে নিন।
 
 ---
 
-## ৬. সমস্যা সমাধান (Troubleshooting)
+## ৭. LiteSpeed `.htaccess` অপ্টিমাইজেশন
+
+[hostinger.htaccess.example](hostinger.htaccess.example) ফাইলের নিয়মগুলো Passenger-এর auto-generated ব্লকের **নিচে** যোগ করুন (HTTPS redirect, `.env`/`.sql`/`.map` ব্লক, LiteSpeed compression ও static asset immutable cache)।
+
+---
+
+## ৮. সমস্যা সমাধান (Troubleshooting)
 
 - **503 / Cold Start:** `tmp/restart.txt` আপডেট করে ১০–১৫ সেকেন্ড অপেক্ষা করুন; Hostinger hPanel → Node.js Logs দেখুন।
-- **Memory Limit Exceeded:** hPanel-এ Node heap `--max-old-space-size=640` এবং `.env`-এ `DATABASE_CONNECTION_LIMIT=4` আছে কি না নিশ্চিত করুন।
-- **Healthcheck 503 (`DATABASE_UNAVAILABLE`):** `.env`-এর `DATABASE_URL` সঠিক কি না এবং MySQL password URL-encoded কি না যাচাই করুন।
+- **Memory Limit Exceeded:** hPanel-এ Node heap `--max-old-space-size=640` এবং `.env`-এ `DATABASE_CONNECTION_LIMIT=4` নিশ্চিত করুন।
+- **Healthcheck 503 (`DATABASE_UNAVAILABLE`):** `.env`-এর `DATABASE_URL` সঠিক ও MySQL password URL-encoded কি না যাচাই করুন।
 - **OTP SMS যাচ্ছে না:** প্রোডাকশনে `SMS_PROVIDER=mock` বন্ধ থাকে (fail-closed)। `SMS_PROVIDER=bulksmsbd` (বা `twilio`) ও valid API key দিন।
+- **Hostinger-এ npm ব্যবহার করছে কেন?:** Git repo-তে `pnpm-lock.yaml` commit করা আছে এবং কোনো `package-lock.json` নেই কি না যাচাই করুন।

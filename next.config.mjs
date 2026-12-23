@@ -34,6 +34,8 @@ const nextConfig = {
     "*": [
       "node_modules/sharp/**/*",
       "node_modules/@img/**/*",
+      "node_modules/.pnpm/sharp@*/**/*",
+      "node_modules/.pnpm/@img+*/**/*",
       "node_modules/isomorphic-dompurify/**/*",
       "node_modules/jsdom/**/*",
       "node_modules/cssstyle/**/*",

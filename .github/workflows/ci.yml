@@ -23,32 +23,35 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22 LTS
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
-          cache: "npm"
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
 
       - name: Validate Prisma schema & generate client
         run: |
-          npm run db:validate
-          npm run db:generate
+          pnpm run db:validate
+          pnpm run db:generate
 
       - name: Typecheck
         env:
           SKIP_ENV_VALIDATION: "1"
-        run: npm run typecheck
+        run: pnpm run typecheck
 
       - name: Lint (zero warnings)
-        run: node node_modules/.bin/eslint . --max-warnings=0
+        run: pnpm exec eslint . --max-warnings=0
 
       - name: Run unit, API & component tests
         env:
           SKIP_ENV_VALIDATION: "1"
-        run: npm test
+        run: pnpm test
 
       - name: Verify standalone production build
         env:
@@ -56,15 +59,15 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
           NODE_OPTIONS: "--max-old-space-size=1536"
           NEXT_PUBLIC_APP_URL: "https://vittimul.com"
-        run: npm run build
+        run: pnpm run build
 
       - name: Verify standalone bundle excludes jsdom/sharp bloat
         run: |
           du -sh .next/standalone
-          if [ -d .next/standalone/node_modules/jsdom ]; then
+          if find .next/standalone/node_modules -maxdepth 2 -name "jsdom*" | grep -q .; then
             echo "::warning::jsdom was traced into standalone bundle"
           fi
-          if [ -d .next/standalone/node_modules/sharp ]; then
+          if find .next/standalone/node_modules -maxdepth 2 -name "sharp*" | grep -q .; then
             echo "::warning::sharp was traced into standalone bundle"
           fi
 
@@ -96,20 +99,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22 LTS
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
-          cache: "npm"
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
 
       - name: Generate Prisma client
-        run: npm run db:generate
+        run: pnpm run db:generate
 
       - name: Apply all migrations & verify zero drift against MySQL 8
         run: |
-          npm run db:migrate:deploy
-          npm run db:migrate:status
-          npm run db:migrate:check
+          pnpm run db:migrate:deploy
+          pnpm run db:migrate:status
+          pnpm run db:migrate:check
