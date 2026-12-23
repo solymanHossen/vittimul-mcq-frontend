@@ -1,13 +1,17 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ComponentProps, type MouseEvent } from "react"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/components/auth-provider"
 import { Button, type buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { LogOut } from "lucide-react"
 import type { VariantProps } from "class-variance-authority"
 
-interface SignOutButtonProps extends VariantProps<typeof buttonVariants> {
+interface SignOutButtonProps
+  extends
+    Omit<ComponentProps<typeof Button>, "variant" | "size" | "children">,
+    VariantProps<typeof buttonVariants> {
   className?: string
 }
 
@@ -15,12 +19,17 @@ export function SignOutButton({
   className,
   variant = "outline",
   size = "sm",
+  onClick,
+  disabled,
+  ...props
 }: SignOutButtonProps) {
   const [loading, setLoading] = useState(false)
   const { logout } = useAuth()
   const router = useRouter()
 
-  const handleSignOut = async () => {
+  const handleSignOut = async (event: MouseEvent<HTMLButtonElement>) => {
+    onClick?.(event)
+    if (loading) return
     setLoading(true)
     try {
       await logout()
@@ -37,10 +46,11 @@ export function SignOutButton({
       variant={variant}
       size={size}
       onClick={handleSignOut}
-      disabled={loading}
-      className={`gap-2 text-sm font-medium ${className ?? ""}`}
+      disabled={disabled || loading}
+      className={cn("gap-2 text-sm font-medium", className)}
+      {...props}
     >
-      <LogOut className="h-4 w-4" />
+      <LogOut data-icon="inline-start" aria-hidden="true" />
       {loading ? "Signing out..." : "Sign Out"}
     </Button>
   )

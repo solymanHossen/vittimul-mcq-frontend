@@ -615,7 +615,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                       </span>
                       <ChevronDown
                         data-icon="inline-end"
-                        className="text-muted-foreground"
+                        className="size-3.5 text-muted-foreground"
                         aria-hidden="true"
                       />
                     </Button>
@@ -740,13 +740,13 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 </DropdownMenu>
               </div>
 
-              {/* Plan Pill */}
+              {/* Plan Action */}
               {!isAdminPage && activePlan && (
                 <Button
                   asChild
                   variant={activePlan.tier === "FREE" ? "outline" : "default"}
                   size="sm"
-                  className="hidden h-9 rounded-full px-3.5 text-xs font-semibold lg:inline-flex"
+                  className="hidden h-9 rounded-md px-3 text-xs font-bold shadow-2xs lg:inline-flex"
                 >
                   <Link href="/plans" title="Manage subscription plan">
                     <Crown data-icon="inline-start" aria-hidden="true" />
@@ -757,13 +757,13 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 </Button>
               )}
 
-              {/* XP Pill */}
+              {/* XP Counter */}
               <Button
                 asChild
                 variant="outline"
                 size="sm"
                 className={cn(
-                  "hidden h-9 rounded-full border-border/80 bg-surface-elevated px-3.5 text-xs font-semibold tabular-nums shadow-2xs xl:inline-flex",
+                  "hidden h-9 rounded-md border-border bg-surface-elevated px-3 text-xs font-bold tabular-nums shadow-2xs xl:inline-flex",
                   isAdminPage && "xl:hidden"
                 )}
               >
@@ -784,19 +784,23 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     type="button"
                     variant="outline"
                     size="icon-sm"
-                    aria-label="Notifications"
-                    className="relative size-9 rounded-full border-border/80 bg-surface-elevated shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/50"
+                    aria-label={
+                      unreadCount > 0
+                        ? `Notifications (${unreadCount} unread)`
+                        : "Notifications"
+                    }
+                    className="relative size-9 rounded-md border-border bg-surface-elevated shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/50"
                   >
                     <Bell className="size-4" aria-hidden="true" />
                     {unreadCount > 0 && (
-                      <span className="absolute top-1.5 right-2 size-2 rounded-full bg-primary ring-2 ring-surface-elevated" />
+                      <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-surface-elevated" />
                     )}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent
                   align="end"
-                  sideOffset={8}
-                  className="w-84 max-w-[calc(100vw-2rem)] rounded-2xl border border-border/80 bg-popover p-3 shadow-xl"
+                  sideOffset={6}
+                  className="w-84 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-3 shadow-lg ring-0"
                 >
                   <div className="mb-2 flex items-center justify-between px-1">
                     <div className="flex items-center gap-2">
@@ -804,9 +808,12 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                         Notifications
                       </span>
                       {unreadCount > 0 && (
-                        <span className="rounded-full bg-primary/12 px-2 py-0.5 text-[11px] font-semibold text-primary tabular-nums">
+                        <Badge
+                          variant="accent"
+                          className="px-2 py-0 text-xs font-bold tabular-nums"
+                        >
                           {unreadCount} new
-                        </span>
+                        </Badge>
                       )}
                     </div>
                     {unreadCount > 0 && (
@@ -835,7 +842,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                             href={n.href}
                             onClick={() => setNotifOpen(false)}
                             className={cn(
-                              "flex flex-col gap-1 rounded-xl border p-3 transition-colors hover:border-primary/30 hover:bg-muted/60",
+                              "flex flex-col gap-1 rounded-md border p-3 transition-colors hover:border-primary/30 hover:bg-muted/60",
                               n.read
                                 ? "border-transparent"
                                 : "border-primary/20 bg-accent/35"
@@ -865,26 +872,28 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
 
               {/* Theme Toggle */}
               <ThemeToggle
-                className="size-9 rounded-full border border-border/80 bg-surface-elevated shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/50"
+                className="size-9 rounded-md border border-border bg-surface-elevated shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/50"
                 iconClassName="size-4"
               />
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
-                    variant="ghost"
-                    className="h-9.5 gap-2 rounded-full border border-border/80 bg-surface-elevated pr-2.5 pl-1 shadow-2xs transition-[background-color,border-color,box-shadow] duration-200 ease-out hover:border-primary/40 hover:bg-muted/40 hover:shadow-xs"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 gap-2 rounded-md border-border bg-surface-elevated pr-2.5 pl-1.5 text-xs font-bold text-foreground shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/50"
                     aria-label="Open account menu"
                   >
-                    <Avatar className="size-7.5 rounded-full">
-                      <AvatarFallback className="rounded-full bg-primary/12 text-xs font-bold text-primary dark:bg-primary/20">
+                    <Avatar className="size-6 rounded-sm after:hidden">
+                      <AvatarFallback className="rounded-sm bg-primary/12 text-xs leading-none font-extrabold text-accent-text">
                         {initials}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="hidden max-w-28 truncate text-xs font-semibold text-foreground xl:inline-block">
+                    <span className="hidden max-w-28 truncate text-xs font-bold text-foreground xl:inline-block">
                       {user.name?.split(" ")[0] || "Account"}
                     </span>
                     <ChevronDown
+                      data-icon="inline-end"
                       className="size-3.5 text-muted-foreground"
                       aria-hidden="true"
                     />
@@ -892,200 +901,237 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="end"
-                  sideOffset={8}
-                  className="w-76 rounded-2xl border border-border/80 bg-popover p-2 shadow-xl"
+                  sideOffset={6}
+                  className="w-72 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-popover p-1.5 shadow-lg ring-0"
                 >
-                  {/* Rich Profile Header */}
-                  <DropdownMenuLabel className="p-0 font-normal">
-                    <div className="rounded-xl border border-border/60 bg-muted/40 p-3">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="size-10 shrink-0 rounded-full ring-2 ring-background">
-                          <AvatarFallback className="rounded-full bg-primary text-sm font-bold text-primary-foreground">
-                            {initials}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-display text-sm font-bold tracking-tight text-foreground">
-                            {user.name || "Your account"}
-                          </p>
-                          <p className="truncate text-xs font-medium text-muted-foreground">
-                            {user.email}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                        <span
-                          className={cn(
-                            "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
-                            isStaff
-                              ? "bg-primary/12 text-primary dark:bg-primary/20"
-                              : "bg-accent text-accent-text"
-                          )}
-                        >
-                          {isStaff ? (
-                            <Shield className="size-3" aria-hidden="true" />
-                          ) : (
-                            <GraduationCap className="size-3" aria-hidden="true" />
-                          )}
-                          {isStaff ? "Administrator" : "Student workspace"}
+                  {/* Clean flat identity header (no nested border boxes, no clickable links inside DropdownMenuLabel) */}
+                  <DropdownMenuLabel className="px-2.5 pt-2.5 pb-2 font-normal">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="size-10 shrink-0 rounded-md after:hidden">
+                        <AvatarFallback className="rounded-md bg-accent text-sm font-extrabold text-accent-text ring-1 ring-primary/15">
+                          {initials}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-display text-sm leading-tight font-bold tracking-tight text-foreground">
+                          {user.name || "Your account"}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
+                          {user.email}
+                        </p>
+                        <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-accent-text">
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 rounded-full bg-accent-text"
+                          />
+                          {isStaff ? "Administrator" : "Student"}
                         </span>
-                        {activePlan && (
-                          <Link
-                            href="/plans"
-                            className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-surface-elevated px-2.5 py-0.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
-                          >
-                            <Crown
-                              className="size-3 text-warning"
-                              aria-hidden="true"
-                            />
-                            {activePlan.tier === "FREE"
-                              ? "Free Plan"
-                              : activePlan.name}
-                          </Link>
-                        )}
                       </div>
+                    </div>
+                  </DropdownMenuLabel>
 
-                      {!isAdminPage && (
-                        <div className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-border/60 pt-2.5">
-                          <Link
-                            href="/leaderboard"
-                            className="flex items-center gap-1.5 rounded-lg bg-surface-elevated px-2.5 py-1.5 text-xs font-semibold text-foreground tabular-nums transition-colors hover:bg-accent/50"
-                          >
+                  {!isAdminPage && (
+                    <>
+                      <DropdownMenuSeparator className="mx-1 my-1" />
+                      <DropdownMenuGroup className="grid grid-cols-2 divide-x divide-border">
+                        <DropdownMenuItem
+                          asChild
+                          className="cursor-pointer justify-center gap-1.5 rounded-md px-2 py-2 text-xs font-semibold text-foreground tabular-nums focus:bg-muted focus:text-foreground"
+                        >
+                          <Link href="/leaderboard">
                             <Trophy
-                              className="size-3.5 text-primary"
+                              className="size-3.5 text-accent-text"
                               aria-hidden="true"
                             />
                             <span>{xp.toLocaleString()} XP</span>
                           </Link>
-                          <Link
-                            href="/dashboard"
-                            className="flex items-center gap-1.5 rounded-lg bg-surface-elevated px-2.5 py-1.5 text-xs font-semibold text-foreground tabular-nums transition-colors hover:bg-warning-subtle/60"
-                          >
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          asChild
+                          className="cursor-pointer justify-center gap-1.5 rounded-md px-2 py-2 text-xs font-semibold text-foreground tabular-nums focus:bg-muted focus:text-foreground"
+                        >
+                          <Link href="/dashboard">
                             <Flame
                               className="size-3.5 text-warning"
                               aria-hidden="true"
                             />
                             <span>{streakDays}d streak</span>
                           </Link>
-                        </div>
-                      )}
-                    </div>
-                  </DropdownMenuLabel>
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
+                    </>
+                  )}
 
-                  <DropdownMenuGroup className="mt-1.5 flex flex-col gap-0.5">
-                    {isStaff && (
-                      <DropdownMenuItem
-                        asChild
-                        className="group cursor-pointer rounded-xl px-2.5 py-2 focus:bg-muted/70"
-                      >
-                        <Link
-                          href="/admin"
-                          className="flex items-center gap-3"
+                  {isStaff && (
+                    <>
+                      <DropdownMenuSeparator className="mx-1 my-1" />
+                      <DropdownMenuGroup>
+                        <DropdownMenuItem
+                          asChild
+                          className="group cursor-pointer rounded-md px-2.5 py-2 focus:bg-muted focus:text-foreground"
                         >
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                            <Shield className="size-4" aria-hidden="true" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-semibold text-foreground">
-                              Admin Studio
+                          <Link
+                            href="/admin"
+                            className="flex w-full items-center gap-3"
+                          >
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text transition-colors group-hover:ring-1 group-hover:ring-primary/25 group-focus/dropdown-menu-item:ring-1 group-focus/dropdown-menu-item:ring-primary/25">
+                              <Shield className="size-4" aria-hidden="true" />
                             </span>
-                            <span className="block text-[11px] font-medium text-muted-foreground">
-                              Manage exams, users &amp; content
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-sm leading-tight font-semibold text-foreground">
+                                Admin Studio
+                              </span>
+                              <span className="mt-0.5 block truncate text-xs font-medium text-muted-foreground">
+                                Manage exams, users &amp; content
+                              </span>
                             </span>
-                          </span>
-                          <ChevronRight
-                            className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
-                            aria-hidden="true"
-                          />
-                        </Link>
-                      </DropdownMenuItem>
-                    )}
+                            <ChevronRight
+                              className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground group-focus/dropdown-menu-item:translate-x-0.5 group-focus/dropdown-menu-item:text-foreground"
+                              aria-hidden="true"
+                            />
+                          </Link>
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
+                    </>
+                  )}
+
+                  <DropdownMenuSeparator className="mx-1 my-1" />
+
+                  <DropdownMenuGroup className="flex flex-col gap-0.5">
                     <DropdownMenuItem
                       asChild
-                      className="group cursor-pointer rounded-xl px-2.5 py-2 focus:bg-muted/70"
+                      className="group cursor-pointer rounded-md px-2.5 py-2 focus:bg-muted focus:text-foreground"
                     >
                       <Link
                         href="/dashboard"
-                        className="flex items-center gap-3"
+                        className="flex w-full items-center gap-3"
                       >
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-foreground transition-colors group-hover:bg-surface-elevated group-hover:text-accent-text group-focus/dropdown-menu-item:bg-surface-elevated group-focus/dropdown-menu-item:text-accent-text">
                           <GraduationCap
                             className="size-4"
                             aria-hidden="true"
                           />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold text-foreground">
-                            My learning
+                          <span className="block text-sm leading-tight font-semibold text-foreground">
+                            My Learning
                           </span>
-                          <span className="block text-[11px] font-medium text-muted-foreground">
-                            Courses, exams &amp; spaced review
+                          <span className="mt-0.5 block truncate text-xs font-medium text-muted-foreground">
+                            Courses, exams &amp; review
                           </span>
                         </span>
                         <ChevronRight
-                          className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                          className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground group-focus/dropdown-menu-item:translate-x-0.5 group-focus/dropdown-menu-item:text-foreground"
                           aria-hidden="true"
                         />
                       </Link>
                     </DropdownMenuItem>
+
                     <DropdownMenuItem
                       asChild
-                      className="group cursor-pointer rounded-xl px-2.5 py-2 focus:bg-muted/70"
+                      className="group cursor-pointer rounded-md px-2.5 py-2 focus:bg-muted focus:text-foreground"
                     >
                       <Link
                         href="/analytics"
-                        className="flex items-center gap-3"
+                        className="flex w-full items-center gap-3"
                       >
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-success-subtle text-success transition-colors group-hover:bg-success group-hover:text-white">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-foreground transition-colors group-hover:bg-surface-elevated group-hover:text-accent-text group-focus/dropdown-menu-item:bg-surface-elevated group-focus/dropdown-menu-item:text-accent-text">
                           <BarChart3 className="size-4" aria-hidden="true" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold text-foreground">
-                            My progress
+                          <span className="block text-sm leading-tight font-semibold text-foreground">
+                            My Progress
                           </span>
-                          <span className="block text-[11px] font-medium text-muted-foreground">
+                          <span className="mt-0.5 block truncate text-xs font-medium text-muted-foreground">
                             Accuracy, mastery &amp; history
                           </span>
                         </span>
                         <ChevronRight
-                          className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                          className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground group-focus/dropdown-menu-item:translate-x-0.5 group-focus/dropdown-menu-item:text-foreground"
                           aria-hidden="true"
                         />
                       </Link>
                     </DropdownMenuItem>
+
+                    {activePlan && (
+                      <DropdownMenuItem
+                        asChild
+                        className="group cursor-pointer rounded-md px-2.5 py-2 focus:bg-muted focus:text-foreground"
+                      >
+                        <Link
+                          href="/plans"
+                          className="flex w-full items-center gap-3"
+                        >
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-foreground transition-colors group-hover:bg-surface-elevated group-hover:text-accent-text group-focus/dropdown-menu-item:bg-surface-elevated group-focus/dropdown-menu-item:text-accent-text">
+                            <Crown className="size-4" aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center justify-between gap-2">
+                              <span className="text-sm leading-tight font-semibold text-foreground">
+                                Plans &amp; Billing
+                              </span>
+                              <Badge
+                                variant={
+                                  activePlan.tier === "FREE"
+                                    ? "outline"
+                                    : "accent"
+                                }
+                                className="max-w-24 truncate px-2 py-0 text-xs font-semibold"
+                              >
+                                {activePlan.tier === "FREE"
+                                  ? "Free"
+                                  : activePlan.name}
+                              </Badge>
+                            </span>
+                            <span className="mt-0.5 block truncate text-xs font-medium text-muted-foreground">
+                              {activePlan.tier === "FREE"
+                                ? "Upgrade for full access"
+                                : "Manage subscription"}
+                            </span>
+                          </span>
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
+
                     <DropdownMenuItem
                       asChild
-                      className="group cursor-pointer rounded-xl px-2.5 py-2 focus:bg-muted/70"
+                      className="group cursor-pointer rounded-md px-2.5 py-2 focus:bg-muted focus:text-foreground"
                     >
                       <Link
                         href="/profile"
-                        className="flex items-center gap-3"
+                        className="flex w-full items-center gap-3"
                       >
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-warning-subtle text-warning transition-colors group-hover:bg-warning group-hover:text-white">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-foreground transition-colors group-hover:bg-surface-elevated group-hover:text-accent-text group-focus/dropdown-menu-item:bg-surface-elevated group-focus/dropdown-menu-item:text-accent-text">
                           <UserCog className="size-4" aria-hidden="true" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold text-foreground">
+                          <span className="block text-sm leading-tight font-semibold text-foreground">
                             Profile &amp; Settings
                           </span>
-                          <span className="block text-[11px] font-medium text-muted-foreground">
+                          <span className="mt-0.5 block truncate text-xs font-medium text-muted-foreground">
                             Account, mobile &amp; security
                           </span>
                         </span>
                         <ChevronRight
-                          className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground"
+                          className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground group-focus/dropdown-menu-item:translate-x-0.5 group-focus/dropdown-menu-item:text-foreground"
                           aria-hidden="true"
                         />
                       </Link>
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
 
-                  <DropdownMenuSeparator className="my-1.5" />
-                  <SignOutButton
-                    variant="ghost"
-                    className="h-10 w-full justify-start rounded-xl px-3 font-semibold text-destructive-text transition-colors hover:bg-destructive-subtle/80 hover:text-destructive-text"
-                  />
+                  <DropdownMenuSeparator className="mx-1 my-1" />
+                  <DropdownMenuItem
+                    asChild
+                    variant="destructive"
+                    onSelect={(event) => event.preventDefault()}
+                    className="h-9.5 cursor-pointer justify-start gap-5 rounded-md px-4.5 py-0 data-[variant=destructive]:text-destructive-text data-[variant=destructive]:focus:bg-destructive-subtle data-[variant=destructive]:focus:text-destructive-text data-[variant=destructive]:*:[svg]:text-destructive-text"
+                  >
+                    <SignOutButton
+                      variant="ghost"
+                      className="h-9.5 w-full justify-start gap-5 rounded-md px-4.5 py-0 text-sm font-semibold text-destructive-text transition-colors hover:bg-destructive-subtle hover:text-destructive-text"
+                    />
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
