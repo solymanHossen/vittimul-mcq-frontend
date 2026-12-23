@@ -108,6 +108,8 @@ export function LoginForm() {
 
   const [activeTab, setActiveTab] = useState<AuthTab>(initialTab)
   const [serverError, setServerError] = useState("")
+  const [unverifiedEmail, setUnverifiedEmail] = useState("")
+  const [sendingVerifyOtp, setSendingVerifyOtp] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 
   const [dialCode, setDialCode] = useState("+880")
@@ -170,6 +172,7 @@ export function LoginForm() {
 
   const onPasswordSubmit = async (values: LoginInput) => {
     setServerError("")
+    setUnverifiedEmail("")
     try {
       const { data } = await api.post<LoginResponse>("/auth/login", values)
       setUser(data.user)
@@ -178,9 +181,45 @@ export function LoginForm() {
     } catch (error) {
       if (error instanceof ApiError) {
         setServerError(error.message)
+        if (error.code === "EMAIL_NOT_VERIFIED") {
+          setUnverifiedEmail(values.email.trim())
+        }
       } else {
         setServerError("Unable to sign in right now. Please try again.")
       }
+    }
+  }
+
+  const handleSendVerificationAndRedirect = async () => {
+    if (!unverifiedEmail || sendingVerifyOtp) return
+    setSendingVerifyOtp(true)
+    setServerError("")
+    try {
+      const { data } = await api.post<{ devVerificationOtp?: string }>(
+        "/auth/resend-verification",
+        { email: unverifiedEmail }
+      )
+      if (data?.devVerificationOtp) {
+        try {
+          window.sessionStorage.setItem(
+            "vittimul:devVerificationOtp",
+            data.devVerificationOtp
+          )
+        } catch {
+          // ignore storage restrictions
+        }
+      }
+      router.push(
+        `/verify-email?email=${encodeURIComponent(unverifiedEmail)}&sent=true`
+      )
+    } catch (error) {
+      setServerError(
+        error instanceof ApiError
+          ? error.message
+          : "Could not send a verification code right now. Please try again."
+      )
+    } finally {
+      setSendingVerifyOtp(false)
     }
   }
 
@@ -332,8 +371,38 @@ export function LoginForm() {
         )}
 
         {serverError && (
-          <Alert variant="destructive" role="alert">
+          <Alert variant="destructive" role="alert" className="flex flex-col gap-3">
             <AlertDescription>{serverError}</AlertDescription>
+            {unverifiedEmail && (
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleSendVerificationAndRedirect}
+                  disabled={sendingVerifyOtp}
+                  className="bg-primary font-bold text-primary-foreground hover:bg-primary/90"
+                >
+                  {sendingVerifyOtp && <Spinner data-icon="inline-start" />}
+                  {sendingVerifyOtp
+                    ? "Sending OTP..."
+                    : "Send OTP & Verify Email"}
+                  {!sendingVerifyOtp && <ArrowRight data-icon="inline-end" />}
+                </Button>
+                <Button
+                  asChild
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="border-border bg-background font-semibold text-foreground hover:bg-muted"
+                >
+                  <Link
+                    href={`/verify-email?email=${encodeURIComponent(unverifiedEmail)}`}
+                  >
+                    I already have a code
+                  </Link>
+                </Button>
+              </div>
+            )}
           </Alert>
         )}
 
@@ -462,6 +531,7 @@ export function LoginForm() {
             onValueChange={(val) => {
               setActiveTab(val as AuthTab)
               setServerError("")
+              setUnverifiedEmail("")
             }}
             className="flex flex-col gap-3.5 sm:gap-4"
           >

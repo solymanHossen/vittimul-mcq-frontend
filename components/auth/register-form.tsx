@@ -58,6 +58,7 @@ import { Spinner } from "@/components/ui/spinner"
 interface RegisterResponse {
   user: SafeUser
   requiresEmailVerification: boolean
+  emailSent?: boolean
   devVerificationOtp?: string
 }
 
@@ -136,6 +137,9 @@ export function RegisterForm() {
       })
 
       const search = new URLSearchParams({ email: data.user.email })
+      if (data.emailSent === false) {
+        search.set("deliveryFailed", "true")
+      }
       if (data.devVerificationOtp) {
         try {
           window.sessionStorage.setItem(
