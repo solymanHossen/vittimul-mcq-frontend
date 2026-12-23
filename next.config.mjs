@@ -23,6 +23,11 @@ const nextConfig = {
   compress: false,
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  typescript: {
+    // Full strict `tsc --noEmit` is enforced in GitHub Actions CI before merging to main.
+    // Skip duplicate type-checking inside Hostinger shared-hosting builds so the 640 MB heap cap never OOMs.
+    ignoreBuildErrors: process.env.SKIP_BUILD_TYPECHECK === "true",
+  },
   // Cap Next.js in-memory cache to 16 MB for 2 GB RAM shared hosting safety (default is 50 MB)
   cacheMaxMemorySize: 16 * 1024 * 1024,
   reactCompiler: true,

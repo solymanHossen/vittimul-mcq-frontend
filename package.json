@@ -13,9 +13,9 @@
   },
   "scripts": {
     "dev": "next dev -p 3006",
-    "build": "next build --webpack",
+    "build": "SKIP_BUILD_TYPECHECK=true next build --webpack",
     "build:turbopack": "next build --turbopack",
-    "build:hostinger": "next build --webpack && node scripts/prepare-standalone.mjs",
+    "build:hostinger": "SKIP_BUILD_TYPECHECK=true next build --webpack && node scripts/prepare-standalone.mjs",
     "start": "NODE_OPTIONS='--max-old-space-size=640' UV_THREADPOOL_SIZE=2 next start -p ${PORT:-3000}",
     "start:standalone": "NODE_OPTIONS='--max-old-space-size=640' UV_THREADPOOL_SIZE=2 node .next/standalone/server.js",
     "lint": "eslint",
