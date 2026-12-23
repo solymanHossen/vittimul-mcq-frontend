@@ -3,6 +3,7 @@ import { forgotPasswordSchema } from "@/lib/validators"
 import { db } from "@/lib/server/db"
 import { generateSecureToken, sha256 } from "@/lib/server/crypto"
 import { shouldExposeDevAuthHints } from "@/lib/server/auth-service"
+import { sendPasswordResetEmail } from "@/lib/server/email-service"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
@@ -64,12 +65,41 @@ async function handleForgotPassword(request: NextRequest) {
       expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
     })
 
+    const appBaseUrl = (
+      process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3006"
+    ).replace(/\/$/, "")
+    const resetUrl = `${appBaseUrl}/reset-password/${rawToken}`
+    const emailResult = await sendPasswordResetEmail({
+      to: user.email,
+      name: user.name,
+      resetUrl,
+      expiresInSeconds: RESET_TOKEN_TTL_MS / 1000,
+    })
+    if (!emailResult.delivered) {
+      await recordAuditEvent({
+        request,
+        action: "AUTH_EMAIL_DELIVERY_FAILED",
+        severity: "WARN",
+        actorUserId: user.id,
+        actorEmail: user.email,
+        metadata: {
+          endpoint: "/api/v1/auth/forgot-password",
+          provider: emailResult.provider,
+          error: emailResult.error ?? "unknown",
+        },
+      })
+    }
+
     await recordAuditEvent({
       request,
       action: "AUTH_PASSWORD_RESET_REQUESTED",
       severity: "INFO",
       actorUserId: user.id,
       actorEmail: user.email,
+      metadata: {
+        emailDelivered: emailResult.delivered,
+        emailProvider: emailResult.provider,
+      },
     })
 
     if (shouldExposeDevAuthHints()) {
