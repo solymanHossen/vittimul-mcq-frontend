@@ -90,10 +90,11 @@ jobs:
           pnpm run db:validate
           pnpm run db:generate
 
-      - name: Run typecheck, lint & test suite
+      - name: Generate Next.js types, typecheck, lint & test suite
         env:
           SKIP_ENV_VALIDATION: "1"
         run: |
+          pnpm exec next typegen
           pnpm run typecheck
           pnpm exec eslint . --max-warnings=0
           pnpm test
@@ -157,19 +158,31 @@ jobs:
           tar -xzf deploy_bundle.tar.gz -C deploy_bundle
           rm -f deploy_bundle.tar.gz
 
+      - name: Detect whether production migrations should run
+        id: migrate-check
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RUN_MIGRATIONS_OVER_SSH: ${{ vars.RUN_MIGRATIONS_OVER_SSH || 'false' }}
+        run: |
+          if [ "$RUN_MIGRATIONS_OVER_SSH" = "true" ] || [ -n "${DATABASE_URL:-}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Setup pnpm (for production migrations)
-        if: ${{ secrets.DATABASE_URL != '' || vars.RUN_MIGRATIONS_OVER_SSH == 'true' }}
+        if: steps.migrate-check.outputs.enabled == 'true'
         uses: pnpm/action-setup@v4
 
       - name: Setup Node.js 24 (for production migrations)
-        if: ${{ secrets.DATABASE_URL != '' || vars.RUN_MIGRATIONS_OVER_SSH == 'true' }}
+        if: steps.migrate-check.outputs.enabled == 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: ".nvmrc"
           cache: "pnpm"
 
       - name: Install dependencies (for Prisma migration runner)
-        if: ${{ secrets.DATABASE_URL != '' || vars.RUN_MIGRATIONS_OVER_SSH == 'true' }}
+        if: steps.migrate-check.outputs.enabled == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Prepare SSH credentials
@@ -198,7 +211,7 @@ jobs:
           chmod 644 ~/.ssh/known_hosts
 
       - name: Apply Prisma migrations (direct remote DB or encrypted SSH tunnel)
-        if: ${{ secrets.DATABASE_URL != '' || vars.RUN_MIGRATIONS_OVER_SSH == 'true' }}
+        if: steps.migrate-check.outputs.enabled == 'true'
         env:
           NODE_ENV: production
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

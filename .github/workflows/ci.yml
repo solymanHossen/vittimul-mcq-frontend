@@ -44,10 +44,12 @@ jobs:
           pnpm run db:validate
           pnpm run db:generate
 
-      - name: Typecheck
+      - name: Generate Next.js types & run typecheck
         env:
           SKIP_ENV_VALIDATION: "1"
-        run: pnpm run typecheck
+        run: |
+          pnpm exec next typegen
+          pnpm run typecheck
 
       - name: Lint (zero warnings)
         run: pnpm exec eslint . --max-warnings=0
