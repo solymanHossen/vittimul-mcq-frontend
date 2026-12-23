@@ -69,10 +69,10 @@ import {
   Trophy,
   BarChart3,
   Shield,
+  ShieldCheck,
   Bell,
   Flame,
   ChevronDown,
-  ChevronRight,
   Check,
   GraduationCap,
   FolderTree,
@@ -81,7 +81,8 @@ import {
   ScrollText,
   Crown,
   CreditCard,
-  UserCog,
+  User,
+  Bookmark,
   type LucideIcon,
 } from "lucide-react"
 
@@ -902,30 +903,31 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 <DropdownMenuContent
                   align="end"
                   sideOffset={6}
-                  className="w-72 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-popover p-1.5 shadow-lg ring-0"
+                  className="w-64 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-popover p-1.5 shadow-lg ring-0"
                 >
-                  {/* Clean flat identity header (no nested border boxes, no clickable links inside DropdownMenuLabel) */}
-                  <DropdownMenuLabel className="px-2.5 pt-2.5 pb-2 font-normal">
-                    <div className="flex items-center gap-3">
-                      <Avatar className="size-10 shrink-0 rounded-md after:hidden">
-                        <AvatarFallback className="rounded-md bg-accent text-sm font-extrabold text-accent-text ring-1 ring-primary/15">
+                  {/* Compact flat identity header */}
+                  <DropdownMenuLabel className="px-2 py-2 font-normal">
+                    <div className="flex items-center gap-2.5">
+                      <Avatar className="size-9 shrink-0 rounded-md after:hidden">
+                        <AvatarFallback className="rounded-md bg-accent text-xs font-extrabold text-accent-text ring-1 ring-primary/15">
                           {initials}
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-display text-sm leading-tight font-bold tracking-tight text-foreground">
-                          {user.name || "Your account"}
-                        </p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate font-display text-sm leading-tight font-bold tracking-tight text-foreground">
+                            {user.name || "Your account"}
+                          </p>
+                          <Badge
+                            variant="accent"
+                            className="shrink-0 px-1.5 py-0 text-xs leading-4 font-bold"
+                          >
+                            {isStaff ? "Admin" : "Student"}
+                          </Badge>
+                        </div>
                         <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
                           {user.email}
                         </p>
-                        <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-accent-text">
-                          <span
-                            aria-hidden="true"
-                            className="size-1.5 rounded-full bg-accent-text"
-                          />
-                          {isStaff ? "Administrator" : "Student"}
-                        </span>
                       </div>
                     </div>
                   </DropdownMenuLabel>
@@ -933,10 +935,10 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   {!isAdminPage && (
                     <>
                       <DropdownMenuSeparator className="mx-1 my-1" />
-                      <DropdownMenuGroup className="grid grid-cols-2 divide-x divide-border">
+                      <DropdownMenuGroup className="grid grid-cols-2 gap-1 px-0.5 py-0.5">
                         <DropdownMenuItem
                           asChild
-                          className="cursor-pointer justify-center gap-1.5 rounded-md px-2 py-2 text-xs font-semibold text-foreground tabular-nums focus:bg-muted focus:text-foreground"
+                          className="h-8 cursor-pointer justify-center gap-1.5 rounded-md bg-muted/50 px-2 text-xs font-semibold text-foreground tabular-nums transition-colors focus:bg-muted focus:text-foreground"
                         >
                           <Link href="/leaderboard">
                             <Trophy
@@ -948,9 +950,9 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           asChild
-                          className="cursor-pointer justify-center gap-1.5 rounded-md px-2 py-2 text-xs font-semibold text-foreground tabular-nums focus:bg-muted focus:text-foreground"
+                          className="h-8 cursor-pointer justify-center gap-1.5 rounded-md bg-muted/50 px-2 text-xs font-semibold text-foreground tabular-nums transition-colors focus:bg-muted focus:text-foreground"
                         >
-                          <Link href="/dashboard">
+                          <Link href="/analytics">
                             <Flame
                               className="size-3.5 text-warning"
                               aria-hidden="true"
@@ -968,27 +970,26 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                       <DropdownMenuGroup>
                         <DropdownMenuItem
                           asChild
-                          className="group cursor-pointer rounded-md px-2.5 py-2 focus:bg-muted focus:text-foreground"
+                          className="h-9 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-semibold text-accent-text focus:bg-accent focus:text-accent-text"
                         >
-                          <Link
-                            href="/admin"
-                            className="flex w-full items-center gap-3"
-                          >
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text transition-colors group-hover:ring-1 group-hover:ring-primary/25 group-focus/dropdown-menu-item:ring-1 group-focus/dropdown-menu-item:ring-primary/25">
-                              <Shield className="size-4" aria-hidden="true" />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-sm leading-tight font-semibold text-foreground">
-                                Admin Studio
-                              </span>
-                              <span className="mt-0.5 block truncate text-xs font-medium text-muted-foreground">
-                                Manage exams, users &amp; content
-                              </span>
-                            </span>
-                            <ChevronRight
-                              className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground group-focus/dropdown-menu-item:translate-x-0.5 group-focus/dropdown-menu-item:text-foreground"
-                              aria-hidden="true"
-                            />
+                          <Link href={isAdminPage ? "/dashboard" : "/admin"}>
+                            {isAdminPage ? (
+                              <>
+                                <LayoutDashboard
+                                  className="size-4"
+                                  aria-hidden="true"
+                                />
+                                <span>Student Dashboard</span>
+                              </>
+                            ) : (
+                              <>
+                                <Shield
+                                  className="size-4"
+                                  aria-hidden="true"
+                                />
+                                <span>Admin Studio</span>
+                              </>
+                            )}
                           </Link>
                         </DropdownMenuItem>
                       </DropdownMenuGroup>
@@ -1000,136 +1001,157 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   <DropdownMenuGroup className="flex flex-col gap-0.5">
                     <DropdownMenuItem
                       asChild
-                      className="group cursor-pointer rounded-md px-2.5 py-2 focus:bg-muted focus:text-foreground"
-                    >
-                      <Link
-                        href="/dashboard"
-                        className="flex w-full items-center gap-3"
-                      >
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-foreground transition-colors group-hover:bg-surface-elevated group-hover:text-accent-text group-focus/dropdown-menu-item:bg-surface-elevated group-focus/dropdown-menu-item:text-accent-text">
-                          <GraduationCap
-                            className="size-4"
-                            aria-hidden="true"
-                          />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm leading-tight font-semibold text-foreground">
-                            My Learning
-                          </span>
-                          <span className="mt-0.5 block truncate text-xs font-medium text-muted-foreground">
-                            Courses, exams &amp; review
-                          </span>
-                        </span>
-                        <ChevronRight
-                          className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground group-focus/dropdown-menu-item:translate-x-0.5 group-focus/dropdown-menu-item:text-foreground"
-                          aria-hidden="true"
-                        />
-                      </Link>
-                    </DropdownMenuItem>
-
-                    <DropdownMenuItem
-                      asChild
-                      className="group cursor-pointer rounded-md px-2.5 py-2 focus:bg-muted focus:text-foreground"
-                    >
-                      <Link
-                        href="/analytics"
-                        className="flex w-full items-center gap-3"
-                      >
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-foreground transition-colors group-hover:bg-surface-elevated group-hover:text-accent-text group-focus/dropdown-menu-item:bg-surface-elevated group-focus/dropdown-menu-item:text-accent-text">
-                          <BarChart3 className="size-4" aria-hidden="true" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm leading-tight font-semibold text-foreground">
-                            My Progress
-                          </span>
-                          <span className="mt-0.5 block truncate text-xs font-medium text-muted-foreground">
-                            Accuracy, mastery &amp; history
-                          </span>
-                        </span>
-                        <ChevronRight
-                          className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground group-focus/dropdown-menu-item:translate-x-0.5 group-focus/dropdown-menu-item:text-foreground"
-                          aria-hidden="true"
-                        />
-                      </Link>
-                    </DropdownMenuItem>
-
-                    {activePlan && (
-                      <DropdownMenuItem
-                        asChild
-                        className="group cursor-pointer rounded-md px-2.5 py-2 focus:bg-muted focus:text-foreground"
-                      >
-                        <Link
-                          href="/plans"
-                          className="flex w-full items-center gap-3"
-                        >
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-foreground transition-colors group-hover:bg-surface-elevated group-hover:text-accent-text group-focus/dropdown-menu-item:bg-surface-elevated group-focus/dropdown-menu-item:text-accent-text">
-                            <Crown className="size-4" aria-hidden="true" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="flex items-center justify-between gap-2">
-                              <span className="text-sm leading-tight font-semibold text-foreground">
-                                Plans &amp; Billing
-                              </span>
-                              <Badge
-                                variant={
-                                  activePlan.tier === "FREE"
-                                    ? "outline"
-                                    : "accent"
-                                }
-                                className="max-w-24 truncate px-2 py-0 text-xs font-semibold"
-                              >
-                                {activePlan.tier === "FREE"
-                                  ? "Free"
-                                  : activePlan.name}
-                              </Badge>
-                            </span>
-                            <span className="mt-0.5 block truncate text-xs font-medium text-muted-foreground">
-                              {activePlan.tier === "FREE"
-                                ? "Upgrade for full access"
-                                : "Manage subscription"}
-                            </span>
-                          </span>
-                        </Link>
-                      </DropdownMenuItem>
-                    )}
-
-                    <DropdownMenuItem
-                      asChild
-                      className="group cursor-pointer rounded-md px-2.5 py-2 focus:bg-muted focus:text-foreground"
+                      className={cn(
+                        "h-9 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-semibold text-foreground focus:bg-muted focus:text-foreground",
+                        pathname === "/profile" && "bg-muted/70"
+                      )}
                     >
                       <Link
                         href="/profile"
-                        className="flex w-full items-center gap-3"
+                        aria-current={
+                          pathname === "/profile" ? "page" : undefined
+                        }
                       >
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-foreground transition-colors group-hover:bg-surface-elevated group-hover:text-accent-text group-focus/dropdown-menu-item:bg-surface-elevated group-focus/dropdown-menu-item:text-accent-text">
-                          <UserCog className="size-4" aria-hidden="true" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm leading-tight font-semibold text-foreground">
-                            Profile &amp; Settings
-                          </span>
-                          <span className="mt-0.5 block truncate text-xs font-medium text-muted-foreground">
-                            Account, mobile &amp; security
-                          </span>
-                        </span>
-                        <ChevronRight
-                          className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground group-focus/dropdown-menu-item:translate-x-0.5 group-focus/dropdown-menu-item:text-foreground"
+                        <User
+                          className="size-4 text-muted-foreground group-focus/dropdown-menu-item:text-foreground"
                           aria-hidden="true"
                         />
+                        <span>Profile</span>
+                      </Link>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                      asChild
+                      className={cn(
+                        "h-9 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-semibold text-foreground focus:bg-muted focus:text-foreground",
+                        pathname === "/settings" && "bg-muted/70"
+                      )}
+                    >
+                      <Link
+                        href="/settings"
+                        aria-current={
+                          pathname === "/settings" ? "page" : undefined
+                        }
+                      >
+                        <ShieldCheck
+                          className="size-4 text-muted-foreground group-focus/dropdown-menu-item:text-foreground"
+                          aria-hidden="true"
+                        />
+                        <span>Settings &amp; Security</span>
+                      </Link>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                      asChild
+                      className={cn(
+                        "h-9 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-semibold text-foreground focus:bg-muted focus:text-foreground",
+                        pathname === "/plans" && "bg-muted/70"
+                      )}
+                    >
+                      <Link
+                        href="/plans"
+                        aria-current={
+                          pathname === "/plans" ? "page" : undefined
+                        }
+                        className="flex w-full items-center justify-between gap-2"
+                      >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <Crown
+                            className="size-4 text-muted-foreground group-focus/dropdown-menu-item:text-foreground"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">Plans &amp; Billing</span>
+                        </span>
+                        {activePlan && (
+                          <Badge
+                            variant={
+                              activePlan.tier === "FREE" ? "outline" : "accent"
+                            }
+                            className="max-w-20 shrink-0 truncate px-1.5 py-0 text-xs font-semibold"
+                          >
+                            {activePlan.tier === "FREE"
+                              ? "Free"
+                              : activePlan.name}
+                          </Badge>
+                        )}
                       </Link>
                     </DropdownMenuItem>
                   </DropdownMenuGroup>
+
+                  {!isAdminPage && (
+                    <>
+                      <DropdownMenuSeparator className="mx-1 my-1" />
+                      <DropdownMenuGroup className="flex flex-col gap-0.5">
+                        <DropdownMenuItem
+                          asChild
+                          className={cn(
+                            "h-9 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-semibold text-foreground focus:bg-muted focus:text-foreground",
+                            pathname === "/study-materials" && "bg-muted/70"
+                          )}
+                        >
+                          <Link
+                            href="/study-materials"
+                            aria-current={
+                              pathname === "/study-materials"
+                                ? "page"
+                                : undefined
+                            }
+                          >
+                            <BookOpen
+                              className="size-4 text-muted-foreground group-focus/dropdown-menu-item:text-foreground"
+                              aria-hidden="true"
+                            />
+                            <span>Study Materials</span>
+                          </Link>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem
+                          asChild
+                          className={cn(
+                            "h-9 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-semibold text-foreground focus:bg-muted focus:text-foreground",
+                            pathname === "/analytics" && "bg-muted/70"
+                          )}
+                        >
+                          <Link
+                            href="/analytics"
+                            aria-current={
+                              pathname === "/analytics" ? "page" : undefined
+                            }
+                          >
+                            <BarChart3
+                              className="size-4 text-muted-foreground group-focus/dropdown-menu-item:text-foreground"
+                              aria-hidden="true"
+                            />
+                            <span>Analytics &amp; History</span>
+                          </Link>
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem
+                          asChild
+                          className="h-9 cursor-pointer gap-2.5 rounded-md px-2.5 text-sm font-semibold text-foreground focus:bg-muted focus:text-foreground"
+                        >
+                          <Link href="/practice?view=saved">
+                            <Bookmark
+                              className="size-4 text-muted-foreground group-focus/dropdown-menu-item:text-foreground"
+                              aria-hidden="true"
+                            />
+                            <span>Saved Questions</span>
+                          </Link>
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
+                    </>
+                  )}
 
                   <DropdownMenuSeparator className="mx-1 my-1" />
                   <DropdownMenuItem
                     asChild
                     variant="destructive"
                     onSelect={(event) => event.preventDefault()}
-                    className="h-9.5 cursor-pointer justify-start gap-5 rounded-md px-4.5 py-0 data-[variant=destructive]:text-destructive-text data-[variant=destructive]:focus:bg-destructive-subtle data-[variant=destructive]:focus:text-destructive-text data-[variant=destructive]:*:[svg]:text-destructive-text"
+                    className="h-9 cursor-pointer justify-start gap-2.5 rounded-md px-2.5 py-0 data-[variant=destructive]:text-destructive-text data-[variant=destructive]:focus:bg-destructive-subtle data-[variant=destructive]:focus:text-destructive-text data-[variant=destructive]:*:[svg]:text-destructive-text"
                   >
                     <SignOutButton
                       variant="ghost"
-                      className="h-9.5 w-full justify-start gap-5 rounded-md px-4.5 py-0 text-sm font-semibold text-destructive-text transition-colors hover:bg-destructive-subtle hover:text-destructive-text"
+                      className="h-9 w-full justify-start gap-2.5 rounded-md px-2.5 py-0 text-sm font-semibold text-destructive-text transition-colors hover:bg-destructive-subtle hover:text-destructive-text"
                     />
                   </DropdownMenuItem>
                 </DropdownMenuContent>

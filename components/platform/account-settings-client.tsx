@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import {
@@ -75,11 +75,20 @@ export function AccountSettingsClient({
   user: initialUser,
   defaultTab = "profile",
 }: AccountSettingsClientProps) {
+  const pathname = usePathname()
   const router = useRouter()
   const queryClient = useQueryClient()
   const { setUser } = useAuth()
 
-  const [activeTab, setActiveTab] = useState<"profile" | "security">(defaultTab)
+  const [fallbackTab, setFallbackTab] = useState<"profile" | "security">(
+    defaultTab
+  )
+  const activeTab: "profile" | "security" =
+    pathname === "/settings"
+      ? "security"
+      : pathname === "/profile"
+        ? "profile"
+        : fallbackTab
   const [sessionSearch, setSessionSearch] = useState("")
 
   const [currentUser, setCurrentUser] = useState<SafeUser>(initialUser)
@@ -335,7 +344,7 @@ export function AccountSettingsClient({
       {/* Modern Identity Banner */}
       <section
         aria-label="Account identity"
-        className="relative isolate flex flex-col justify-between gap-5 overflow-hidden rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6 lg:flex-row lg:items-center"
+        className="relative isolate flex flex-col justify-between gap-5 overflow-hidden rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6 lg:flex-row lg:items-center"
       >
         <div
           aria-hidden="true"
@@ -343,8 +352,8 @@ export function AccountSettingsClient({
         />
 
         <div className="flex min-w-0 items-center gap-4">
-          <Avatar className="size-15 shrink-0 rounded-2xl ring-2 ring-primary/15 sm:size-16">
-            <AvatarFallback className="rounded-2xl bg-primary text-lg font-bold text-primary-foreground sm:text-xl">
+          <Avatar className="size-15 shrink-0 rounded-md after:hidden sm:size-16">
+            <AvatarFallback className="rounded-md bg-accent text-lg font-extrabold text-accent-text ring-1 ring-primary/15 sm:text-xl">
               {initials}
             </AvatarFallback>
           </Avatar>
@@ -355,7 +364,7 @@ export function AccountSettingsClient({
               </h2>
               <Badge
                 variant="accent"
-                className="gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                className="gap-1 px-2 py-0.5 text-xs font-semibold"
               >
                 {isStaff ? (
                   <Shield className="size-3" aria-hidden="true" />
@@ -374,7 +383,7 @@ export function AccountSettingsClient({
               {currentUser.phoneVerified && (
                 <Badge
                   variant="success"
-                  className="gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold"
+                  className="gap-1 px-2 py-0.5 text-xs font-semibold"
                 >
                   <Phone className="size-3" aria-hidden="true" />
                   Mobile Verified
@@ -383,7 +392,7 @@ export function AccountSettingsClient({
               {currentUser.emailVerified && !currentUser.isSyntheticEmail && (
                 <Badge
                   variant="success"
-                  className="gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold"
+                  className="gap-1 px-2 py-0.5 text-xs font-semibold"
                 >
                   <CheckCircle2 className="size-3" aria-hidden="true" />
                   Email Verified
@@ -394,26 +403,44 @@ export function AccountSettingsClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isStaff ? (
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md border-border bg-surface-elevated px-3.5 text-xs font-bold shadow-2xs hover:border-primary/40 hover:bg-muted/50 sm:text-sm"
+            >
+              <Link href="/admin">
+                <Shield
+                  data-icon="inline-start"
+                  className="text-accent-text"
+                  aria-hidden="true"
+                />
+                Admin Studio
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-md border-border bg-surface-elevated px-3.5 text-xs font-bold shadow-2xs hover:border-primary/40 hover:bg-muted/50 sm:text-sm"
+            >
+              <Link href="/study-materials">
+                <GraduationCap
+                  data-icon="inline-start"
+                  className="text-accent-text"
+                  aria-hidden="true"
+                />
+                Study Materials
+              </Link>
+            </Button>
+          )}
           <Button
             asChild
             variant="outline"
             size="sm"
-            className="h-9.5 rounded-full border-border/80 bg-background/80 px-4 text-xs font-semibold shadow-2xs hover:border-primary/40 hover:bg-muted/50 sm:text-sm"
-          >
-            <Link href="/dashboard">
-              <GraduationCap
-                data-icon="inline-start"
-                className="text-primary"
-                aria-hidden="true"
-              />
-              My learning
-            </Link>
-          </Button>
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="h-9.5 rounded-full border-border/80 bg-background/80 px-4 text-xs font-semibold shadow-2xs hover:border-primary/40 hover:bg-muted/50 sm:text-sm"
+            className="h-9 rounded-md border-border bg-surface-elevated px-3.5 text-xs font-bold shadow-2xs hover:border-primary/40 hover:bg-muted/50 sm:text-sm"
           >
             <Link href="/analytics">
               <BarChart3
@@ -421,7 +448,7 @@ export function AccountSettingsClient({
                 className="text-success"
                 aria-hidden="true"
               />
-              My progress
+              Analytics
             </Link>
           </Button>
         </div>
@@ -435,7 +462,13 @@ export function AccountSettingsClient({
       >
         <FilterSegmentGroup
           value={activeTab}
-          onValueChange={(v) => setActiveTab(v as "profile" | "security")}
+          onValueChange={(v) => {
+            const nextTab = v as "profile" | "security"
+            setFallbackTab(nextTab)
+            router.replace(nextTab === "security" ? "/settings" : "/profile", {
+              scroll: false,
+            })
+          }}
           ariaLabel="Account settings sections"
           options={[
             {
