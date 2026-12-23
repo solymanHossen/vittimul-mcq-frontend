@@ -14,6 +14,7 @@
   "scripts": {
     "dev": "next dev -p 3006",
     "build": "next build",
+    "build:hostinger": "next build && node scripts/prepare-standalone.mjs",
     "start": "NODE_OPTIONS='--max-old-space-size=640' UV_THREADPOOL_SIZE=2 next start -p 3006",
     "start:standalone": "NODE_OPTIONS='--max-old-space-size=640' UV_THREADPOOL_SIZE=2 node .next/standalone/server.js",
     "lint": "eslint",

@@ -9,29 +9,28 @@
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 </IfModule>
 
-# 2. Block direct access to secrets, dotfiles, Prisma schema & logs
-<FilesMatch "(^\.env|^\.git|prisma\.config\.ts|schema\.prisma|\.sql$|\.log$|\.map$)">
+# 2. Block direct web access to secrets, dotfiles, lockfiles, configs, scripts & logs
+<FilesMatch "(^\.env|^\.git|^\.npmrc|^\.nvmrc|^\.node-version|package\.json|pnpm-lock\.yaml|tsconfig\.json|prisma\.config\.ts|schema\.prisma|\.sql$|\.log$|\.map$)">
   Require all denied
 </FilesMatch>
+
+<IfModule mod_rewrite.c>
+  RewriteRule ^(scripts|prisma|\.prev_release|\.staging)/ - [F,L]
+</IfModule>
 
 # 3. Enable compression for HTML, CSS, JS, JSON, SVG (next.config sets compress: false for LiteSpeed)
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE text/plain text/html text/css application/javascript application/json image/svg+xml application/xml
 </IfModule>
 
-# 4. Long-lived immutable caching for hashed Next.js static assets
-<IfModule mod_expires.c>
-  ExpiresActive On
-  ExpiresByType text/css "access plus 1 year"
-  ExpiresByType application/javascript "access plus 1 year"
-  ExpiresByType image/webp "access plus 1 year"
-  ExpiresByType image/png "access plus 1 year"
-  ExpiresByType image/svg+xml "access plus 1 year"
-  ExpiresByType font/woff2 "access plus 1 year"
-</IfModule>
-
+# 4. Safe caching strategy:
+#    - Content-hashed /_next/static/* -> 1 year immutable
+#    - Unhashed /images/* & icons       -> 1 day with revalidation (never stale forever!)
 <IfModule mod_headers.c>
-  <FilesMatch "\.(css|js|webp|png|jpg|jpeg|svg|woff2)$">
-    Header set Cache-Control "public, max-age=31536000, immutable"
+  SetEnvIf Request_URI "^/_next/static/" IS_HASHED_STATIC=1
+  Header set Cache-Control "public, max-age=31536000, immutable" env=IS_HASHED_STATIC
+
+  <FilesMatch "\.(webp|png|jpg|jpeg|svg|ico)$">
+    Header set Cache-Control "public, max-age=86400, must-revalidate" env=!IS_HASHED_STATIC
   </FilesMatch>
 </IfModule>

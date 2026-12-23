@@ -6,16 +6,68 @@ on:
       - main
   workflow_dispatch:
 
-# Never cancel an active production rsync — aborting mid-sync can corrupt live files
+permissions:
+  contents: read
+
+# Never cancel an active production deploy — aborting mid-sync can corrupt live files
 concurrency:
   group: hostinger-prod-deploy
   cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
-    name: Quality Gate, Bundle & Deploy to Hostinger
+  mysql-migration-check:
+    name: Gate — MySQL 8 Migration & Drift Check
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: vittimul_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci_root_password"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      NODE_ENV: test
+      SKIP_ENV_VALIDATION: "1"
+      DATABASE_URL: "mysql://root:ci_root_password@127.0.0.1:3306/vittimul_ci"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm run db:generate
+
+      - name: Verify all migrations apply cleanly with zero drift
+        run: |
+          pnpm run db:migrate:deploy
+          pnpm run db:migrate:status
+          pnpm run db:migrate:check
+
+  build-bundle:
+    name: Gate — Verify & Build Standalone Bundle (Node 24 + pnpm)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -46,47 +98,81 @@ jobs:
           pnpm exec eslint . --max-warnings=0
           pnpm test
 
-      - name: Build Next.js standalone bundle
+      - name: Build & prepare runtime-only standalone bundle
         env:
           SKIP_ENV_VALIDATION: "1"
           NEXT_TELEMETRY_DISABLED: "1"
           NODE_OPTIONS: "--max-old-space-size=1536"
           NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://vittimul.com' }}
-        run: pnpm run build
+        run: pnpm run build:hostinger
 
-      - name: Assemble deploy_bundle/ for Hostinger Shared Hosting
+      - name: Assemble clean deploy_bundle/ (no dev deps, maps, or .env)
         run: |
-          rm -rf deploy_bundle
+          set -euo pipefail
+          rm -rf deploy_bundle deploy_bundle.tar.gz
           cp -a .next/standalone deploy_bundle
-          rm -f deploy_bundle/.env deploy_bundle/.env.*
-          mkdir -p deploy_bundle/.next deploy_bundle/prisma deploy_bundle/scripts
-          cp -a .next/static deploy_bundle/.next/static
+          mkdir -p deploy_bundle/scripts
           cp scripts/hostinger-start.mjs deploy_bundle/scripts/hostinger-start.mjs
-          cp prisma.config.ts deploy_bundle/prisma.config.ts
-          cp prisma/schema.prisma deploy_bundle/prisma/schema.prisma
-          cp -a prisma/migrations deploy_bundle/prisma/migrations
-          if [ -d public ]; then
-            cp -a public deploy_bundle/public
+          rm -f deploy_bundle/.env deploy_bundle/.env.*
+          if find deploy_bundle/node_modules -maxdepth 2 \( -name "jsdom*" -o -name "sharp*" -o -name "@img*" -o -name "isomorphic-dompurify*" \) | grep -q .; then
+            echo "::error::Excluded bloat package detected in deploy_bundle."
+            exit 1
           fi
-          find deploy_bundle -name "*.map" -type f -delete
-          find deploy_bundle -name ".DS_Store" -type f -delete
-          # Remove any pnpm-traced sharp/@img leftovers defensively
-          rm -rf deploy_bundle/node_modules/.pnpm/sharp@* deploy_bundle/node_modules/.pnpm/@img+*
           BUNDLE_MB=$(du -sm deploy_bundle | cut -f1)
           echo "Assembled deploy_bundle size: ${BUNDLE_MB} MB"
           du -sh deploy_bundle
-          if [ "$BUNDLE_MB" -gt 120 ]; then
-            echo "::warning::deploy_bundle is ${BUNDLE_MB} MB (>120 MB target for Hostinger shared hosting)"
+          if [ "$BUNDLE_MB" -gt 100 ]; then
+            echo "::warning::deploy_bundle is ${BUNDLE_MB} MB (>100 MB target for Hostinger shared hosting)"
           fi
+          tar -czf deploy_bundle.tar.gz -C deploy_bundle .
+          ls -lh deploy_bundle.tar.gz
 
-      - name: Apply Prisma migrations from CI (when remote DATABASE_URL secret is set)
-        if: ${{ secrets.DATABASE_URL != '' && vars.RUN_MIGRATIONS_OVER_SSH != 'true' }}
-        env:
-          NODE_ENV: production
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: pnpm run db:deploy
+      - name: Upload verified bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hostinger-deploy-bundle
+          path: deploy_bundle.tar.gz
+          retention-days: 1
+          if-no-files-found: error
 
-      - name: Upload staged bundle to Hostinger & restart Passenger
+  deploy:
+    name: Deploy to Hostinger (Migrate, Snapshot, Swap & Rollback)
+    needs: [mysql-migration-check, build-bundle]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download verified bundle artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: hostinger-deploy-bundle
+
+      - name: Extract deploy_bundle/
+        run: |
+          rm -rf deploy_bundle
+          mkdir -p deploy_bundle
+          tar -xzf deploy_bundle.tar.gz -C deploy_bundle
+          rm -f deploy_bundle.tar.gz
+
+      - name: Setup pnpm (for production migrations)
+        if: ${{ secrets.DATABASE_URL != '' || vars.RUN_MIGRATIONS_OVER_SSH == 'true' }}
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 24 (for production migrations)
+        if: ${{ secrets.DATABASE_URL != '' || vars.RUN_MIGRATIONS_OVER_SSH == 'true' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Install dependencies (for Prisma migration runner)
+        if: ${{ secrets.DATABASE_URL != '' || vars.RUN_MIGRATIONS_OVER_SSH == 'true' }}
+        run: pnpm install --frozen-lockfile
+
+      - name: Prepare SSH credentials
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_PORT: ${{ secrets.SSH_PORT || '65002' }}
@@ -94,19 +180,15 @@ jobs:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
           HOSTINGER_APP_PATH: ${{ secrets.HOSTINGER_APP_PATH }}
-          RUN_MIGRATIONS_OVER_SSH: ${{ vars.RUN_MIGRATIONS_OVER_SSH || 'false' }}
         run: |
           set -euo pipefail
-
           if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSH_PRIVATE_KEY" ] || [ -z "$HOSTINGER_APP_PATH" ]; then
             echo "::error::Missing required Hostinger SSH secrets (SSH_HOST, SSH_USER, SSH_PRIVATE_KEY, HOSTINGER_APP_PATH)."
             exit 1
           fi
-
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/hostinger_deploy_key
           chmod 600 ~/.ssh/hostinger_deploy_key
-
           if [ -n "$SSH_KNOWN_HOSTS" ]; then
             printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           else
@@ -115,67 +197,147 @@ jobs:
           fi
           chmod 644 ~/.ssh/known_hosts
 
+      - name: Apply Prisma migrations (direct remote DB or encrypted SSH tunnel)
+        if: ${{ secrets.DATABASE_URL != '' || vars.RUN_MIGRATIONS_OVER_SSH == 'true' }}
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SSH_DATABASE_URL: ${{ secrets.SSH_DATABASE_URL }}
+          RUN_MIGRATIONS_OVER_SSH: ${{ vars.RUN_MIGRATIONS_OVER_SSH || 'false' }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '65002' }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          set -euo pipefail
+          if [ "$RUN_MIGRATIONS_OVER_SSH" = "true" ]; then
+            if [ -z "$SSH_DATABASE_URL" ]; then
+              echo "::error::RUN_MIGRATIONS_OVER_SSH=true requires SSH_DATABASE_URL secret (e.g. mysql://USER:PASS@127.0.0.1:13306/DB_NAME)."
+              exit 1
+            fi
+            CTRL_SOCK="/tmp/hostinger_mysql_tunnel.sock"
+            rm -f "$CTRL_SOCK"
+            ssh -i ~/.ssh/hostinger_deploy_key -p "$SSH_PORT" \
+              -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+              -M -S "$CTRL_SOCK" -fNT -L 13306:127.0.0.1:3306 \
+              "$SSH_USER@$SSH_HOST"
+            trap 'ssh -S "$CTRL_SOCK" -O exit "$SSH_USER@$SSH_HOST" 2>/dev/null || true' EXIT
+            sleep 1
+            DATABASE_URL="$SSH_DATABASE_URL" pnpm run db:deploy
+          else
+            pnpm run db:deploy
+          fi
+
+      - name: Stage, snapshot rollback backup, swap & restart Passenger
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '65002' }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          HOSTINGER_APP_PATH: ${{ secrets.HOSTINGER_APP_PATH }}
+        run: |
+          set -euo pipefail
           SSH_CMD="ssh -i ~/.ssh/hostinger_deploy_key -p $SSH_PORT -o StrictHostKeyChecking=yes -o ConnectTimeout=20"
 
-          # 1. Ensure target directories exist & upload into .staging/ first
+          # 1. Upload into .staging/ first (never touches live files mid-transfer)
           $SSH_CMD "$SSH_USER@$SSH_HOST" \
             "mkdir -p '$HOSTINGER_APP_PATH/.staging' '$HOSTINGER_APP_PATH/tmp'"
 
           rsync -az --delete \
             --exclude='.env' \
             --exclude='.env.*' \
+            --exclude='.htaccess' \
+            --exclude='.prev_release/' \
             --exclude='tmp/' \
             -e "$SSH_CMD" \
             deploy_bundle/ "$SSH_USER@$SSH_HOST:$HOSTINGER_APP_PATH/.staging/"
 
-          # 2. Promote .staging/ into live app directory (preserving .env*, tmp/, .htaccess, .staging/)
+          # 2. Save hardlinked rollback snapshot (.prev_release/) then promote .staging/ -> live
           $SSH_CMD "$SSH_USER@$SSH_HOST" "
             set -euo pipefail
+            APP='$HOSTINGER_APP_PATH'
+            if [ -f \"\$APP/server.js\" ]; then
+              rm -rf \"\$APP/.prev_release\"
+              mkdir -p \"\$APP/.prev_release\"
+              rsync -a --link-dest=\"\$APP\" \
+                --exclude='.env' \
+                --exclude='.env.*' \
+                --exclude='.htaccess' \
+                --exclude='.staging/' \
+                --exclude='.prev_release/' \
+                --exclude='tmp/' \
+                \"\$APP/\" \"\$APP/.prev_release/\"
+            fi
             rsync -a --delete \
               --exclude='.env' \
               --exclude='.env.*' \
               --exclude='.htaccess' \
               --exclude='.staging/' \
+              --exclude='.prev_release/' \
               --exclude='tmp/' \
-              '$HOSTINGER_APP_PATH/.staging/' '$HOSTINGER_APP_PATH/'
-            rm -rf '$HOSTINGER_APP_PATH/.staging'
+              \"\$APP/.staging/\" \"\$APP/\"
+            rm -rf \"\$APP/.staging\"
+            mkdir -p \"\$APP/tmp\"
+            date -u +'%Y-%m-%dT%H:%M:%SZ' > \"\$APP/tmp/restart.txt\"
           "
 
-          # 3. Optional SSH-side migrations (recommended when Hostinger MySQL is localhost-only)
-          if [ "$RUN_MIGRATIONS_OVER_SSH" = "true" ]; then
-            $SSH_CMD "$SSH_USER@$SSH_HOST" "
-              set -euo pipefail
-              cd '$HOSTINGER_APP_PATH'
-              if [ -f .env ]; then set -a; source .env; set +a; fi
-              if [ -f node_modules/.bin/prisma ]; then
-                NODE_OPTIONS='--max-old-space-size=640' node node_modules/.bin/prisma migrate deploy
-              else
-                echo '::warning::prisma CLI not present inside standalone deploy; run migrations from CI or locally.'
-              fi
-            "
-          fi
-
-          # 4. Trigger Phusion Passenger graceful restart
-          $SSH_CMD "$SSH_USER@$SSH_HOST" \
-            "mkdir -p '$HOSTINGER_APP_PATH/tmp' && date -u +'%Y-%m-%dT%H:%M:%SZ' > '$HOSTINGER_APP_PATH/tmp/restart.txt'"
-
-      - name: Verify live production healthcheck
+      - name: Verify live production health & smoke routes (auto-rollback on failure)
         env:
           APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://vittimul.com' }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '65002' }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          HOSTINGER_APP_PATH: ${{ secrets.HOSTINGER_APP_PATH }}
         run: |
           set -euo pipefail
-          HEALTH_URL="${APP_URL%/}/api/v1/health"
-          echo "Checking $HEALTH_URL ..."
+          BASE="${APP_URL%/}"
+          HEALTH_URL="$BASE/api/v1/health"
+          echo "Verifying $HEALTH_URL ..."
+
+          ok=false
           for attempt in $(seq 1 12); do
-            if BODY=$(curl -fsS --max-time 15 "$HEALTH_URL" 2>/dev/null); then
-              echo "Attempt $attempt succeeded: $BODY"
-              if echo "$BODY" | grep -q '"status":"ok"'; then
-                echo "Production healthcheck passed."
-                exit 0
-              fi
+            if BODY=$(curl -fsS --max-time 15 "$HEALTH_URL" 2>/dev/null) && echo "$BODY" | grep -q '"status":"ok"'; then
+              echo "Healthcheck passed on attempt $attempt: $BODY"
+              ok=true
+              break
             fi
             echo "Attempt $attempt failed; waiting 5s for Passenger cold start..."
             sleep 5
           done
-          echo "::error::Production healthcheck failed after 12 attempts at $HEALTH_URL"
-          exit 1
+
+          if [ "$ok" = "true" ]; then
+            for path in "/api/health" "/" "/robots.txt"; do
+              CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 "$BASE$path")
+              echo "Smoke $path -> HTTP $CODE"
+              if [ "$CODE" -ne 200 ]; then
+                echo "::error::Smoke check failed for $path (HTTP $CODE)"
+                ok=false
+                break
+              fi
+            done
+          fi
+
+          if [ "$ok" != "true" ]; then
+            echo "::error::Production verification failed! Triggering automatic rollback from .prev_release/..."
+            SSH_CMD="ssh -i ~/.ssh/hostinger_deploy_key -p $SSH_PORT -o StrictHostKeyChecking=yes -o ConnectTimeout=20"
+            $SSH_CMD "$SSH_USER@$SSH_HOST" "
+              set -euo pipefail
+              APP='$HOSTINGER_APP_PATH'
+              if [ -f \"\$APP/.prev_release/server.js\" ]; then
+                rsync -a --delete \
+                  --exclude='.env' \
+                  --exclude='.env.*' \
+                  --exclude='.htaccess' \
+                  --exclude='.staging/' \
+                  --exclude='.prev_release/' \
+                  --exclude='tmp/' \
+                  \"\$APP/.prev_release/\" \"\$APP/\"
+                mkdir -p \"\$APP/tmp\"
+                date -u +'%Y-%m-%dT%H:%M:%SZ' > \"\$APP/tmp/restart.txt\"
+                echo 'Rollback completed and Passenger restarted.'
+              else
+                echo 'No .prev_release/ snapshot available to roll back.'
+              fi
+            "
+            exit 1
+          fi
+
+          echo "All production health & smoke checks passed."

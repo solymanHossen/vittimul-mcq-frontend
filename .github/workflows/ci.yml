@@ -1,4 +1,4 @@
-name: CI — Validate, Test & MySQL Migration Check
+name: CI — Validate, Test, Smoke & MySQL Migration Check
 
 on:
   pull_request:
@@ -6,8 +6,12 @@ on:
       - main
   push:
     branches:
-      - main
+      - development
+  workflow_call:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -15,7 +19,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Typecheck, Lint, Tests & Standalone Build
+    name: Typecheck, Lint, Tests, Build & Boot Smoke Test
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -53,23 +57,72 @@ jobs:
           SKIP_ENV_VALIDATION: "1"
         run: pnpm test
 
-      - name: Verify standalone production build
+      - name: Build & prepare standalone bundle (Node 24 + pnpm)
         env:
           SKIP_ENV_VALIDATION: "1"
           NEXT_TELEMETRY_DISABLED: "1"
           NODE_OPTIONS: "--max-old-space-size=1536"
           NEXT_PUBLIC_APP_URL: "https://vittimul.com"
-        run: pnpm run build
+        run: pnpm run build:hostinger
 
-      - name: Verify standalone bundle excludes jsdom/sharp bloat
+      - name: Enforce clean standalone bundle (no sharp/jsdom/.env/.map)
         run: |
+          set -euo pipefail
+          BUNDLE_MB=$(du -sm .next/standalone | cut -f1)
+          echo "Standalone bundle size: ${BUNDLE_MB} MB"
           du -sh .next/standalone
-          if find .next/standalone/node_modules -maxdepth 2 -name "jsdom*" | grep -q .; then
-            echo "::warning::jsdom was traced into standalone bundle"
+          if find .next/standalone/node_modules -maxdepth 2 \( -name "jsdom*" -o -name "sharp*" -o -name "@img*" -o -name "isomorphic-dompurify*" \) | grep -q .; then
+            echo "::error::Excluded bloat package traced into standalone bundle."
+            exit 1
           fi
-          if find .next/standalone/node_modules -maxdepth 2 -name "sharp*" | grep -q .; then
-            echo "::warning::sharp was traced into standalone bundle"
+          if find .next/standalone -maxdepth 1 -name ".env*" | grep -q .; then
+            echo "::error::.env file leaked into standalone bundle."
+            exit 1
           fi
+          if [ "$BUNDLE_MB" -gt 100 ]; then
+            echo "::warning::Standalone bundle is ${BUNDLE_MB} MB (>100 MB target for Hostinger shared hosting)"
+          fi
+
+      - name: Smoke-test Passenger startup script under Node 24
+        run: |
+          set -euo pipefail
+          mkdir -p .next/standalone/scripts
+          cp scripts/hostinger-start.mjs .next/standalone/scripts/hostinger-start.mjs
+          node -e '
+            const { spawn } = require("node:child_process");
+            const proc = spawn("node", ["scripts/hostinger-start.mjs"], {
+              cwd: ".next/standalone",
+              env: {
+                ...process.env,
+                NODE_ENV: "production",
+                PORT: "3099",
+                HOSTNAME: "127.0.0.1",
+                DATABASE_URL: "mysql://ci:ci@127.0.0.1:3306/ci",
+                AUTH_SECRET: "ci-smoke-secret-must-be-at-least-32-characters",
+                NEXT_PUBLIC_APP_URL: "https://vittimul.com",
+              },
+              stdio: ["ignore", "pipe", "pipe"],
+            });
+            let stderr = "";
+            proc.stderr.on("data", (d) => (stderr += d));
+            setTimeout(async () => {
+              let failed = false;
+              try {
+                for (const p of ["/api/health", "/", "/pricing", "/privacy", "/robots.txt", "/manifest.webmanifest"]) {
+                  const res = await fetch("http://127.0.0.1:3099" + p);
+                  console.log(res.status, p);
+                  if (res.status !== 200) failed = true;
+                }
+              } catch (err) {
+                console.error("Smoke test failed:", err);
+                failed = true;
+              } finally {
+                proc.kill("SIGTERM");
+                if (stderr.trim()) console.error("STDERR:", stderr);
+                process.exit(failed ? 1 : 0);
+              }
+            }, 3000);
+          '
 
   mysql-migration-check:
     name: MySQL 8 Migration & Drift Check
