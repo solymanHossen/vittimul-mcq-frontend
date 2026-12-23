@@ -3,14 +3,11 @@ import { db } from "@/lib/server/db"
 import { apiError, apiSuccess } from "@/lib/server/response"
 import { checkRateLimit, getClientIp, getRateLimitBackend, rateLimitHeaders, RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 
-export async function GET(request?: NextRequest) {
-  let rlHeaders: Record<string, string> | undefined
-  if (request) {
-    const rl = await checkRateLimit(`health:${getClientIp(request)}`, RATE_LIMIT_POLICIES.read)
-    rlHeaders = rateLimitHeaders(rl)
-    if (!rl.allowed) {
-      return apiError("Too many requests.", 429, "RATE_LIMITED", undefined, rlHeaders)
-    }
+export async function GET(request: NextRequest) {
+  const rl = await checkRateLimit(`health:${getClientIp(request)}`, RATE_LIMIT_POLICIES.read)
+  const rlHeaders = rateLimitHeaders(rl)
+  if (!rl.allowed) {
+    return apiError("Too many requests.", 429, "RATE_LIMITED", undefined, rlHeaders)
   }
 
   try {

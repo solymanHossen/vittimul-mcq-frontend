@@ -149,7 +149,7 @@ type RouteHandler<TContext = undefined, TResponse extends Response = Response> =
 export function withApiGuard<TResponse extends Response = NextResponse>(
   handler: () => Promise<TResponse>,
   options?: ApiGuardOptions
-): (request?: NextRequest) => Promise<NextResponse>
+): (request: NextRequest) => Promise<NextResponse>
 export function withApiGuard<TResponse extends Response = NextResponse>(
   handler: (request: NextRequest) => Promise<TResponse>,
   options?: ApiGuardOptions

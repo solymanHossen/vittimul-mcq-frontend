@@ -226,7 +226,9 @@ describe("Unified Hub Modules & Mobile OTP API Suite", () => {
     expect(createdCat.code).toBe("HSC_SCI")
 
     // Public dynamic categories endpoint immediately exposes the new category
-    const pubRes = await publicCategoriesGet()
+    const pubRes = await publicCategoriesGet(
+      new NextRequest("http://localhost:3006/api/v1/categories")
+    )
     expect(pubRes.status).toBe(200)
     const pubCats = (await pubRes.json()).data.categories as Array<{
       id: string
