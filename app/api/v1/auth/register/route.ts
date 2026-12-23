@@ -3,6 +3,7 @@ import { registerApiSchema } from "@/lib/validators"
 import { db, toSafeUser } from "@/lib/server/db"
 import { generateOtp, hashPassword, hmacOtpHash } from "@/lib/server/crypto"
 import { shouldExposeDevAuthHints } from "@/lib/server/auth-service"
+import { sendVerificationOtpEmail } from "@/lib/server/email-service"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
@@ -95,13 +96,39 @@ async function handleRegister(request: NextRequest) {
     expiresAt: new Date(Date.now() + OTP_TTL_MS),
   })
 
+  const emailResult = await sendVerificationOtpEmail({
+    to: user.email,
+    name: user.name,
+    otp,
+    expiresInSeconds: OTP_TTL_MS / 1000,
+  })
+
+  if (!emailResult.delivered) {
+    await recordAuditEvent({
+      request,
+      action: "AUTH_EMAIL_DELIVERY_FAILED",
+      severity: "WARN",
+      actorUserId: user.id,
+      actorEmail: user.email,
+      metadata: {
+        endpoint: "/api/v1/auth/register",
+        provider: emailResult.provider,
+        error: emailResult.error ?? "unknown",
+      },
+    })
+  }
+
   await recordAuditEvent({
     request,
     action: "AUTH_REGISTER",
     severity: "INFO",
     actorUserId: user.id,
     actorEmail: user.email,
-    metadata: { role: user.role },
+    metadata: {
+      role: user.role,
+      emailDelivered: emailResult.delivered,
+      emailProvider: emailResult.provider,
+    },
   })
 
   const includeDevPreview = shouldExposeDevAuthHints()
@@ -110,9 +137,12 @@ async function handleRegister(request: NextRequest) {
     {
       user: toSafeUser(user),
       requiresEmailVerification: true,
+      emailSent: emailResult.delivered,
       ...(includeDevPreview ? { devVerificationOtp: otp } : {}),
     },
-    "Account created successfully. Please verify your email with the 6-digit OTP.",
+    emailResult.delivered
+      ? "Account created successfully. Please verify your email with the 6-digit OTP."
+      : "Account created, but we could not send the verification email right now. Please try resending in a moment.",
     201
   )
 }
