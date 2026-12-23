@@ -95,7 +95,7 @@ export default function HomePage() {
       "@type": "Organization",
       name: "Vittimul MCQ",
       url: baseUrl,
-      logo: `${baseUrl}/images/vittimul-logo-mark.png`,
+      logo: `${baseUrl}/icons/icon-512.png`,
     },
     {
       "@context": "https://schema.org",
