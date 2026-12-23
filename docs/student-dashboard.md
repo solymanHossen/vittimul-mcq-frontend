@@ -1,7 +1,11 @@
 # Student dashboard
 
-The dashboard retains its original compact layout: a narrow daily-priority strip, four small metric tiles, three learning cards and the daily-output/leaderboard row. The compact structure uses larger bold page/section headings and metric values, while secondary descriptions keep a quieter weight. Primary actions have larger text; headings may wrap rather than collide with badges. Streak, live exams and the persisted daily goal remain in the existing header controls.
+The student dashboard uses short labels, large values and direct actions. Practice offers All topics or Weak topics, a 5/10/25-question selector, and one primary launch button. Customize supports a specific topic and 5/10/15/25 questions. Focus topics show real names and accuracy, with targeted practice. Continue Learning resumes an unfinished exam or opens study materials; Spaced Review shows the current due count.
 
-The expanded goal panel and larger card spacing were removed following the user’s preference for the previous design. Existing resume, weak-topic practice, sprint creation, goal editing and chart interactions retain their API contracts.
+The daily goal ring uses the current UTC day, matching the summary API. Goals persist locally and update immediately. Best scores and attempt accuracy exclude unfinished exams. Missing data is shown as unavailable rather than as completed work.
 
-The category-free title no longer assumes BCS. Review failures are reported instead of claiming all reviews are cleared, all four query errors participate in retry, and daily review completion is not inferred from lifetime answers. The mobile workspace header keeps the narrow-screen overflow fix. No global CSS changes are included.
+All four dashboard queries refresh every 60 seconds while the page is active, on mount, and on window focus when stale. The manual refresh button and error Retry refresh all queries. Practice creation has a duplicate-request guard and visible loading/error feedback. Customization remains open with its selections after a failed launch.
+
+Daily Output supports metric/range selection, day inspection and Arrow/Home/End navigation. Longer charts scroll inside their panel and keep the selected day visible. Leaderboard/recent activity remain interactive. The header track selector filters leaderboard data; mixed practice remains global unless a topic is selected.
+
+Layouts support mobile, desktop, light/dark themes, reduced motion and keyboard focus. Existing API contracts remain in use. Changes are local to dashboard components; no commit or push is part of this work.

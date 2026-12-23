@@ -10,12 +10,7 @@ import type { DailyOutputPoint, Exam } from "@/types/domain"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty"
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import {
   InputGroup,
@@ -26,13 +21,11 @@ import {
 import {
   Popover,
   PopoverContent,
-  PopoverDescription,
   PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Progress } from "@/components/ui/progress"
-import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -43,7 +36,6 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  Clock,
   Flame,
   Minus,
   Plus,
@@ -103,6 +95,7 @@ export function DashboardStatusBar({
   const [streakOpen, setStreakOpen] = useState(false)
   const [liveOpen, setLiveOpen] = useState(false)
   const [goalOpen, setGoalOpen] = useState(false)
+  const [goalError, setGoalError] = useState<string | null>(null)
 
   const [liveTab, setLiveTab] = useState<"LIVE" | "UPCOMING">("LIVE")
   const [showAllCategories, setShowAllCategories] = useState(false)
@@ -163,6 +156,7 @@ export function DashboardStatusBar({
 
   const applyGoal = (rawGoal: number, closeAfter = false) => {
     const clamped = clampDailyGoal(rawGoal)
+    setGoalError(null)
     onUpdateGoal(clamped)
     setCustomGoalDraft(String(clamped))
     toast.success(`Daily goal updated to ${clamped} questions`)
@@ -174,6 +168,7 @@ export function DashboardStatusBar({
   const handleStepGoal = (delta: number) => {
     const parsed = Number(customGoalDraft)
     const base = Number.isFinite(parsed) && parsed > 0 ? parsed : dailyGoal
+    setGoalError(null)
     const next = clampDailyGoal(base + delta)
     setCustomGoalDraft(String(next))
   }
@@ -186,9 +181,9 @@ export function DashboardStatusBar({
       parsed < MIN_DAILY_GOAL ||
       parsed > MAX_DAILY_GOAL
     ) {
-      toast.error(
-        `Enter a goal between ${MIN_DAILY_GOAL} and ${MAX_DAILY_GOAL} questions.`
-      )
+      const message = `Enter ${MIN_DAILY_GOAL}–${MAX_DAILY_GOAL} questions.`
+      setGoalError(message)
+      toast.error(message)
       return
     }
     applyGoal(parsed, true)
@@ -200,180 +195,146 @@ export function DashboardStatusBar({
     ? String(dailyGoal)
     : ""
 
+  const controlClass =
+    "h-11 gap-2 rounded-xl border-border/75 bg-surface-elevated px-3 text-sm font-medium shadow-none transition-colors hover:border-primary/30 hover:bg-accent/50 data-[state=open]:border-primary/30 data-[state=open]:bg-accent/50"
+  const popoverClass =
+    "max-h-(--radix-popover-content-available-height) w-[min(22rem,calc(100vw-2rem))] gap-5 overflow-y-auto rounded-2xl p-5"
+
   return (
     <div
       className="flex flex-wrap items-center gap-2"
       aria-label="Live study status controls"
     >
-      {/* 1. Interactive Streak Popover */}
       <Popover open={streakOpen} onOpenChange={setStreakOpen}>
         <PopoverTrigger asChild>
           <Button
             type="button"
             variant="outline"
-            size="sm"
             aria-label={`Study streak: ${streakDays} days`}
-            className={cn(
-              "h-10 rounded-md px-3.5 text-sm font-extrabold tabular-nums shadow-2xs",
-              streakDays > 0
-                ? "border-warning/35 bg-warning-subtle/80 text-warning hover:border-warning/55 hover:bg-warning-subtle hover:text-warning"
-                : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
-            )}
+            className={controlClass}
           >
-            <Flame data-icon="inline-start" aria-hidden="true" />
-            <span>{streakDays}d streak</span>
-            {streakAtRisk && (
-              <span
-                aria-hidden="true"
-                className="size-2 rounded-full bg-warning"
-              />
-            )}
+            <Flame className="size-4 text-warning" aria-hidden="true" />
+            <span className="tabular-nums">{streakDays}d streak</span>
             <ChevronDown
-              data-icon="inline-end"
-              className="opacity-70"
+              className="size-3.5 text-muted-foreground"
               aria-hidden="true"
             />
           </Button>
         </PopoverTrigger>
-
-        <PopoverContent align="end" className="w-80 gap-3 p-3.5">
-          <div className="flex items-start justify-between gap-2">
-            <PopoverHeader className="gap-0.5">
-              <PopoverTitle className="font-display text-sm font-bold text-foreground">
+        <PopoverContent align="end" className={popoverClass}>
+          <div className="flex items-center justify-between gap-3">
+            <PopoverHeader>
+              <PopoverTitle className="text-xl font-semibold tracking-tight">
                 Study Streak
               </PopoverTitle>
-              <PopoverDescription className="text-xs font-medium">
-                Consistency builds exam-day recall.
-              </PopoverDescription>
             </PopoverHeader>
             <Badge
               variant="outline"
               className={cn(
-                "shrink-0 px-2 py-0.5 text-xs font-bold",
+                "shrink-0 rounded-full px-2.5 py-1 text-xs font-medium",
                 streakSafeToday
-                  ? "border-success/30 bg-success-subtle text-success"
-                  : streakAtRisk
-                    ? "border-warning/35 bg-warning-subtle text-warning"
-                    : "border-border bg-muted text-muted-foreground"
+                  ? "border-success/25 bg-success-subtle text-success"
+                  : "border-border bg-muted text-muted-foreground"
               )}
             >
               {streakSafeToday
                 ? "Active today"
                 : streakAtRisk
-                  ? "At risk"
+                  ? "Keep it going"
                   : "Start today"}
             </Badge>
           </div>
-
-          <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/35 px-3 py-2.5">
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-display text-2xl leading-none font-bold text-warning tabular-nums">
-                {streakDays}
-              </span>
-              <span className="text-xs font-bold text-foreground">
+          <div className="flex items-end justify-between gap-3 rounded-2xl bg-muted/45 p-4">
+            <p className="text-5xl font-semibold tracking-tight text-warning tabular-nums">
+              {streakDays}
+              <span className="ml-2 text-base font-normal text-muted-foreground">
                 {streakDays === 1 ? "day" : "days"}
               </span>
-            </div>
-            <p className="text-right text-xs leading-snug font-medium text-muted-foreground">
-              {streakSafeToday
-                ? `${todaySolved} Qs solved today — safe!`
-                : "Solve 1 question today to extend."}
             </p>
+            <span className="pb-1 text-sm text-muted-foreground">
+              {activeDaysInWindow}/{lastSevenDays.length} active
+            </span>
           </div>
-
-          {/* 7-Day Activity Strip */}
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
-              <span>Last {lastSevenDays.length} days</span>
-              <span className="tabular-nums">
-                {activeDaysInWindow}/{lastSevenDays.length} active
-              </span>
-            </div>
-            <div className="grid grid-cols-7 gap-1">
-              {lastSevenDays.map((day, index) => {
-                const isToday = index === lastSevenDays.length - 1
-                const isActive = day.questionsSolved > 0
-                return (
-                  <div
-                    key={day.dateIso}
+          <div
+            className="grid grid-cols-7 gap-1.5"
+            aria-label="Recent study days"
+          >
+            {lastSevenDays.map((day) => {
+              const active = day.questionsSolved > 0
+              const isToday =
+                day.dateIso === new Date().toISOString().slice(0, 10)
+              return (
+                <div
+                  key={day.dateIso}
+                  aria-label={`${day.dateIso}: ${day.questionsSolved} questions`}
+                  className={cn(
+                    "flex flex-col items-center gap-2 rounded-xl py-2.5",
+                    isToday ? "bg-accent/60" : "bg-muted/30"
+                  )}
+                >
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {day.dayLabel}
+                  </span>
+                  <span
                     className={cn(
-                      "flex flex-col items-center gap-1 rounded-md border px-1 py-1.5 text-center",
-                      isToday
-                        ? "border-primary/45 bg-accent/55"
-                        : "border-border bg-surface-elevated"
+                      "flex size-6 items-center justify-center rounded-full",
+                      active
+                        ? "bg-success-subtle text-success"
+                        : "bg-muted text-muted-foreground"
                     )}
                   >
-                    <span className="text-xs leading-none font-bold text-muted-foreground tabular-nums">
-                      {day.dayLabel}
-                    </span>
-                    <span
-                      className={cn(
-                        "flex size-5 items-center justify-center rounded-sm",
-                        isActive
-                          ? "bg-success-subtle text-success"
-                          : "bg-muted text-muted-foreground"
-                      )}
-                    >
-                      {isActive ? (
-                        <Check
-                          className="size-3"
-                          strokeWidth={2.8}
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <span
-                          aria-hidden="true"
-                          className="size-1.5 rounded-full bg-muted-foreground/45"
-                        />
-                      )}
-                    </span>
-                    <span className="text-xs leading-none font-bold text-foreground tabular-nums">
-                      {day.questionsSolved}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
+                    {active ? (
+                      <Check className="size-3.5" aria-hidden="true" />
+                    ) : (
+                      <span
+                        className="size-1.5 rounded-full bg-current opacity-40"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+                </div>
+              )
+            })}
           </div>
-
-          <div className="grid grid-cols-3 gap-1.5 text-center">
-            <div className="rounded-md border border-border bg-surface-elevated px-2 py-1.5">
-              <p className="text-xs font-medium text-muted-foreground">Best</p>
-              <p className="text-sm font-bold text-foreground tabular-nums">
-                {bestDaySolved}Q
+          <div className="grid grid-cols-2 gap-4 border-t border-border/60 pt-4">
+            <div>
+              <p className="text-sm text-muted-foreground">Best day</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">
+                {bestDaySolved}
+                <span className="ml-1 text-sm font-normal text-muted-foreground">
+                  Qs
+                </span>
               </p>
             </div>
-            <div className="rounded-md border border-border bg-surface-elevated px-2 py-1.5">
-              <p className="text-xs font-medium text-muted-foreground">Today</p>
-              <p className="text-sm font-bold text-foreground tabular-nums">
-                {todaySolved}Q
-              </p>
-            </div>
-            <div className="rounded-md border border-border bg-surface-elevated px-2 py-1.5">
-              <p className="text-xs font-medium text-muted-foreground">Time</p>
-              <p className="text-sm font-bold text-foreground tabular-nums">
-                {windowMinutes}m
+            <div>
+              <p className="text-sm text-muted-foreground">Study time</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">
+                {windowMinutes}
+                <span className="ml-1 text-sm font-normal text-muted-foreground">
+                  min
+                </span>
               </p>
             </div>
           </div>
-
           {streakSafeToday ? (
             <Button
               asChild
               variant="outline"
-              size="sm"
-              className="h-9 w-full text-xs font-bold sm:text-sm"
+              className="h-11 w-full justify-between rounded-xl font-medium"
             >
-              <Link href="/analytics" onClick={() => setStreakOpen(false)}>
-                <BarChart2 data-icon="inline-start" aria-hidden="true" />
-                View Consistency Analytics
-                <ArrowRight data-icon="inline-end" aria-hidden="true" />
+              <Link
+                href="/analytics"
+                aria-label="View Consistency Analytics"
+                onClick={() => setStreakOpen(false)}
+              >
+                <BarChart2 className="size-4" aria-hidden="true" />
+                Analytics
+                <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             </Button>
           ) : (
             <Button
               type="button"
-              size="sm"
               disabled={launchingKey !== null}
               onClick={() => {
                 setStreakOpen(false)
@@ -382,110 +343,95 @@ export function DashboardStatusBar({
                   title: "5-Question Streak Sprint",
                 })
               }}
-              className="h-9 w-full text-xs font-bold sm:text-sm"
+              className="h-11 w-full justify-between rounded-xl font-medium"
             >
               {launchingKey === "streak_sprint" ? (
-                <Spinner data-icon="inline-start" />
+                <Spinner />
               ) : (
-                <Zap data-icon="inline-start" aria-hidden="true" />
+                <Zap className="size-4" aria-hidden="true" />
               )}
-              {streakDays > 0
-                ? "Protect Streak (5Q Sprint)"
-                : "Start 5Q Streak Sprint"}
-              <ArrowRight data-icon="inline-end" aria-hidden="true" />
+              Practice 5 questions
+              <ArrowRight className="size-4" aria-hidden="true" />
             </Button>
           )}
         </PopoverContent>
       </Popover>
 
-      {/* 2. Interactive Live Exams Quick-Join Popover */}
       <Popover
         open={liveOpen}
         onOpenChange={(open) => {
           setLiveOpen(open)
-          if (open) {
-            setShowAllCategories(false)
-          }
+          if (open) setShowAllCategories(false)
         }}
       >
         <PopoverTrigger asChild>
           <Button
             type="button"
             variant="outline"
-            size="sm"
             aria-label={`Live exams: ${displayedLiveCount} active`}
-            className={cn(
-              "h-10 rounded-md px-3.5 text-sm font-extrabold tabular-nums shadow-2xs",
-              displayedLiveCount > 0
-                ? "border-destructive/35 bg-destructive-subtle/80 text-destructive-text hover:border-destructive/55 hover:bg-destructive-subtle hover:text-destructive-text"
-                : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/40"
-            )}
+            className={controlClass}
           >
-            <Radio data-icon="inline-start" aria-hidden="true" />
-            <span>
+            <Radio
+              className="size-4 text-destructive-text"
+              aria-hidden="true"
+            />
+            <span className="tabular-nums">
               {displayedLiveCount > 0
                 ? `${displayedLiveCount} Live`
-                : "Live Exams"}
+                : "Live exams"}
             </span>
             <ChevronDown
-              data-icon="inline-end"
-              className="opacity-70"
+              className="size-3.5 text-muted-foreground"
               aria-hidden="true"
             />
           </Button>
         </PopoverTrigger>
-
-        <PopoverContent align="end" className="w-84 gap-3 p-3.5 sm:w-96">
+        <PopoverContent align="end" className={popoverClass}>
+          <PopoverHeader>
+            <PopoverTitle className="text-xl font-semibold tracking-tight">
+              Live exams
+            </PopoverTitle>
+            {effectiveTrack !== "ALL" && (
+              <span className="text-sm text-muted-foreground">
+                {effectiveTrack}
+              </span>
+            )}
+          </PopoverHeader>
           <Tabs
             value={liveTab}
             onValueChange={(value) => setLiveTab(value as "LIVE" | "UPCOMING")}
-            className="flex flex-col gap-2.5"
+            className="gap-4"
           >
-            <div className="flex items-start justify-between gap-2">
-              <PopoverHeader className="gap-0.5">
-                <PopoverTitle className="font-display text-sm font-bold text-foreground">
-                  Live Model Tests
-                </PopoverTitle>
-                <PopoverDescription className="text-xs font-medium">
-                  {effectiveTrack !== "ALL"
-                    ? `Filtered for ${effectiveTrack}`
-                    : "All exam categories"}
-                </PopoverDescription>
-              </PopoverHeader>
-
-              <TabsList className="min-h-7 shrink-0 rounded-md border border-border bg-muted/45 p-0.5">
-                <TabsTrigger
-                  value="LIVE"
-                  className="min-h-6 rounded-sm px-2 py-0.5 text-xs font-bold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs"
-                >
-                  Live
-                  {typeof liveTabCounts?.live === "number" && (
-                    <span className="tabular-nums">({liveTabCounts.live})</span>
-                  )}
-                </TabsTrigger>
-                <TabsTrigger
-                  value="UPCOMING"
-                  className="min-h-6 rounded-sm px-2 py-0.5 text-xs font-bold data-[state=active]:bg-surface-elevated data-[state=active]:text-foreground data-[state=active]:shadow-2xs"
-                >
-                  Upcoming
-                  {typeof liveTabCounts?.upcoming === "number" && (
-                    <span className="tabular-nums">
-                      ({liveTabCounts.upcoming})
-                    </span>
-                  )}
-                </TabsTrigger>
-              </TabsList>
-            </div>
-
+            <TabsList className="grid h-13 w-full grid-cols-2 rounded-xl border-0 bg-muted/60 p-1">
+              <TabsTrigger
+                value="LIVE"
+                className="h-11 rounded-lg text-sm font-medium"
+              >
+                Live
+                {typeof liveTabCounts?.live === "number" && (
+                  <span className="tabular-nums">({liveTabCounts.live})</span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger
+                value="UPCOMING"
+                className="h-11 rounded-lg text-sm font-medium"
+              >
+                Upcoming
+                {typeof liveTabCounts?.upcoming === "number" && (
+                  <span className="tabular-nums">
+                    ({liveTabCounts.upcoming})
+                  </span>
+                )}
+              </TabsTrigger>
+            </TabsList>
             {liveExamsQuery.isError ? (
               <Alert variant="destructive">
-                <AlertDescription className="flex items-center justify-between gap-2 text-xs font-medium">
-                  <span>Could not load exams right now.</span>
+                <AlertDescription className="flex items-center justify-between gap-3 text-sm">
+                  <span>Could not load exams.</span>
                   <Button
                     type="button"
                     variant="outline"
-                    size="xs"
-                    className="font-bold"
+                    className="h-11 rounded-xl px-3"
                     onClick={() => void liveExamsQuery.refetch()}
                   >
                     Retry
@@ -493,32 +439,30 @@ export function DashboardStatusBar({
                 </AlertDescription>
               </Alert>
             ) : liveExamsQuery.isPending && !liveExamsQuery.data ? (
-              <div className="flex flex-col gap-2" role="status">
+              <div className="space-y-2" role="status">
                 <span className="sr-only">Loading live exams…</span>
                 {Array.from({ length: 3 }).map((_, i) => (
-                  <Skeleton key={i} className="h-14 rounded-md" />
+                  <Skeleton key={i} className="h-20 rounded-xl" />
                 ))}
               </div>
             ) : (
-              <TabsContent value={liveTab} className="flex flex-col gap-1.5">
+              <TabsContent
+                value={liveTab}
+                className="m-0"
+                aria-busy={liveExamsQuery.isFetching}
+              >
                 {liveExams.length === 0 ? (
-                  <Empty className="border-0 py-3">
+                  <Empty className="rounded-xl border-0 bg-muted/30 px-4 py-6">
                     <EmptyHeader>
-                      <EmptyTitle className="text-sm font-bold">
+                      <EmptyTitle className="text-base font-medium">
                         No {liveTab === "LIVE" ? "live" : "upcoming"} exams
                       </EmptyTitle>
-                      <EmptyDescription className="text-xs font-medium">
-                        {effectiveTrack !== "ALL"
-                          ? `No ${liveTab.toLowerCase()} tests in ${effectiveTrack} right now.`
-                          : "Check back soon or browse archived model tests."}
-                      </EmptyDescription>
                     </EmptyHeader>
                     {effectiveTrack !== "ALL" && (
                       <Button
                         type="button"
                         variant="outline"
-                        size="xs"
-                        className="font-bold"
+                        className="h-11 rounded-xl"
                         onClick={() => setShowAllCategories(true)}
                       >
                         Show All Categories
@@ -526,7 +470,7 @@ export function DashboardStatusBar({
                     )}
                   </Empty>
                 ) : (
-                  <ul className="flex flex-col gap-1.5">
+                  <ul className="divide-y divide-border/60">
                     {liveExams.map((exam) => {
                       const isInProgress = inProgressExamIds.has(exam.id)
                       const questionTotal =
@@ -536,39 +480,22 @@ export function DashboardStatusBar({
                           <Link
                             href={`/exams/${exam.id}`}
                             onClick={() => setLiveOpen(false)}
-                            className="group flex items-center justify-between gap-2.5 rounded-md border border-border bg-muted/30 px-3 py-2 transition-colors duration-150 hover:border-primary/45 hover:bg-muted/60"
+                            className="group flex min-h-20 items-center gap-3 rounded-xl p-3 transition-colors hover:bg-muted/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                           >
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-xs font-bold text-foreground sm:text-sm">
+                              <p className="line-clamp-2 text-base leading-snug font-medium">
                                 {exam.title}
                               </p>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground tabular-nums">
-                                <span>{questionTotal} Qs</span>
-                                <span className="inline-flex items-center gap-1">
-                                  <Clock
-                                    className="size-3"
-                                    aria-hidden="true"
-                                  />
-                                  {exam.durationMin}m
-                                </span>
-                                {exam.categoryCode && (
-                                  <Badge
-                                    variant="outline"
-                                    className="h-4.5 px-1.5 py-0 text-xs font-bold"
-                                  >
-                                    {exam.categoryCode}
-                                  </Badge>
-                                )}
-                              </div>
+                              <p className="mt-1.5 text-sm text-muted-foreground tabular-nums">
+                                {questionTotal} Qs · {exam.durationMin} min
+                              </p>
                             </div>
-                            <Badge
+                            <span
                               className={cn(
-                                "shrink-0 px-2 py-0.5 text-xs font-bold",
+                                "shrink-0 rounded-full px-2.5 py-1 text-xs font-medium",
                                 isInProgress
-                                  ? "border border-primary/25 bg-accent text-accent-text"
-                                  : liveTab === "LIVE"
-                                    ? "border border-destructive/25 bg-destructive-subtle text-destructive-text"
-                                    : "border border-border bg-surface-elevated text-foreground"
+                                  ? "bg-accent text-accent-text"
+                                  : "bg-muted text-muted-foreground"
                               )}
                             >
                               {isInProgress
@@ -576,7 +503,7 @@ export function DashboardStatusBar({
                                 : liveTab === "LIVE"
                                   ? "Start"
                                   : "View"}
-                            </Badge>
+                            </span>
                           </Link>
                         </li>
                       )
@@ -586,29 +513,26 @@ export function DashboardStatusBar({
               </TabsContent>
             )}
           </Tabs>
-
-          <Separator />
-
           <Button
             asChild
-            size="sm"
-            className="h-9 w-full text-xs font-bold sm:text-sm"
+            variant="outline"
+            className="h-11 w-full justify-between rounded-xl font-medium"
           >
             <Link href="/exams" onClick={() => setLiveOpen(false)}>
-              Explore All Live Exams
-              <ArrowRight data-icon="inline-end" aria-hidden="true" />
+              All exams
+              <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </Button>
         </PopoverContent>
       </Popover>
 
-      {/* 3. Interactive Daily Goal Manager Popover */}
       <Popover
         open={goalOpen}
         onOpenChange={(open) => {
           setGoalOpen(open)
           if (open) {
             setCustomGoalDraft(String(dailyGoal))
+            setGoalError(null)
           }
         }}
       >
@@ -616,150 +540,97 @@ export function DashboardStatusBar({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             aria-label="Adjust daily question goal"
-            className={cn(
-              "h-10 gap-2 rounded-md border-border bg-surface-elevated px-3.5 text-sm font-extrabold text-foreground shadow-2xs hover:border-primary/45 hover:bg-muted/40",
-              goalReached &&
-                "border-success/40 bg-success-subtle/75 text-success hover:border-success/60 hover:bg-success-subtle hover:text-success"
-            )}
+            className={controlClass}
           >
             {goalReached ? (
               <CheckCircle2
-                data-icon="inline-start"
-                className="text-success"
+                className="size-4 text-success"
                 aria-hidden="true"
               />
             ) : (
               <Target
-                data-icon="inline-start"
-                className="text-accent-text"
+                className="size-4 text-muted-foreground"
                 aria-hidden="true"
               />
             )}
             <span className="tabular-nums">
               Goal {todaySolved}/{dailyGoal}
             </span>
-            <span
-              aria-hidden="true"
-              className="hidden h-2 w-12 overflow-hidden rounded-sm bg-border sm:inline-block"
-            >
-              <span
-                className={cn(
-                  "block h-full rounded-sm transition-[width] duration-200 ease-out",
-                  goalReached ? "bg-success" : "bg-primary"
-                )}
-                style={{ width: `${goalPct}%` }}
-              />
-            </span>
             <ChevronDown
-              data-icon="inline-end"
-              className="opacity-70"
+              className="size-3.5 text-muted-foreground"
               aria-hidden="true"
             />
           </Button>
         </PopoverTrigger>
-
-        <PopoverContent align="end" className="w-80 gap-3 p-3.5">
-          <div className="flex items-start justify-between gap-2">
-            <PopoverHeader className="gap-0.5">
-              <PopoverTitle className="font-display text-sm font-bold text-foreground">
-                Daily Question Goal
-              </PopoverTitle>
-              <PopoverDescription className="text-xs font-medium">
-                Set your target and finish today&apos;s quota.
-              </PopoverDescription>
-            </PopoverHeader>
-            <Badge
-              variant="outline"
-              className={cn(
-                "shrink-0 px-2 py-0.5 text-xs font-bold tabular-nums",
-                goalReached
-                  ? "border-success/30 bg-success-subtle text-success"
-                  : "border-primary/25 bg-accent text-accent-text"
-              )}
-            >
-              {goalReached ? "Completed" : `${goalPct}%`}
-            </Badge>
-          </div>
-
-          {/* Progress Summary */}
-          <div className="flex flex-col gap-2 rounded-md border border-border bg-muted/35 p-2.5">
-            <div className="flex items-baseline justify-between gap-2 tabular-nums">
-              <div className="flex items-baseline gap-1">
-                <span className="font-display text-xl leading-none font-bold text-foreground">
-                  {todaySolved}
+        <PopoverContent align="end" className={popoverClass}>
+          <PopoverHeader>
+            <PopoverTitle className="text-xl font-semibold tracking-tight">
+              Daily Question Goal
+            </PopoverTitle>
+          </PopoverHeader>
+          <div className="space-y-4 rounded-2xl bg-muted/45 p-4">
+            <div className="flex items-end justify-between gap-3">
+              <p className="text-4xl font-semibold tracking-tight tabular-nums">
+                {todaySolved}
+                <span className="ml-1 text-base font-normal text-muted-foreground">
+                  / {dailyGoal}
                 </span>
-                <span className="text-xs font-bold text-muted-foreground">
-                  / {dailyGoal} Qs
-                </span>
-              </div>
+              </p>
               <span
                 className={cn(
-                  "text-xs font-bold",
+                  "pb-1 text-sm",
                   goalReached ? "text-success" : "text-muted-foreground"
                 )}
               >
-                {goalReached
-                  ? "Target achieved!"
-                  : `${remainingQuestions} left today`}
+                {goalReached ? "Completed" : `${remainingQuestions} left`}
               </span>
             </div>
             <Progress
               value={goalPct}
               label="Daily goal progress"
-              className="h-2"
+              className="h-2 rounded-full"
               indicatorClassName={goalReached ? "bg-success" : "bg-primary"}
             />
-            <p className="text-xs font-medium text-muted-foreground tabular-nums">
-              {todayMinutes} min studied today
+            <p className="text-sm text-muted-foreground tabular-nums">
+              {todayMinutes} min today
             </p>
           </div>
-
-          {/* Quick Presets */}
-          <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-bold text-muted-foreground">
-              Quick targets
-            </span>
-            <ToggleGroup
-              type="single"
-              value={presetValue}
-              onValueChange={(value) => {
-                if (!value) return
-                applyGoal(Number(value), false)
-              }}
-              aria-label="Daily question target presets"
-              className="grid w-full grid-cols-4 gap-1.5"
-            >
-              {DAILY_GOAL_PRESETS.map((preset) => (
-                <ToggleGroupItem
-                  key={preset}
-                  value={String(preset)}
-                  variant="outline"
-                  size="sm"
-                  className="h-8 rounded-md px-0 text-xs font-bold tabular-nums data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-                >
-                  {preset}Q
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-
-          {/* Custom Goal Stepper + Form */}
-          <form onSubmit={handleSaveCustomGoal}>
-            <FieldGroup className="gap-1.5">
-              <Field className="gap-1.5">
+          <ToggleGroup
+            type="single"
+            value={presetValue}
+            onValueChange={(value) => {
+              if (value) applyGoal(Number(value), false)
+            }}
+            aria-label="Daily question target presets"
+            className="grid w-full grid-cols-4 gap-2"
+          >
+            {DAILY_GOAL_PRESETS.map((preset) => (
+              <ToggleGroupItem
+                key={preset}
+                value={String(preset)}
+                variant="outline"
+                className="h-11 rounded-xl px-0 text-base font-medium tabular-nums data-[state=on]:border-primary/35 data-[state=on]:bg-accent data-[state=on]:text-accent-text"
+              >
+                {preset}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          <form onSubmit={handleSaveCustomGoal} noValidate>
+            <FieldGroup className="gap-2">
+              <Field className="gap-2">
                 <FieldLabel
                   htmlFor="custom-daily-goal"
-                  className="text-xs font-bold text-muted-foreground"
+                  className="text-sm font-medium text-muted-foreground"
                 >
-                  Custom target ({MIN_DAILY_GOAL}–{MAX_DAILY_GOAL} Qs)
+                  Custom target
                 </FieldLabel>
-                <div className="flex items-center gap-1.5">
-                  <InputGroup className="h-9 flex-1 rounded-md border-border bg-surface-elevated">
-                    <InputGroupAddon align="inline-start">
+                <div className="flex items-center gap-2">
+                  <InputGroup className="h-12 min-w-0 flex-1 rounded-xl border-border bg-surface-elevated">
+                    <InputGroupAddon align="inline-start" className="pl-0.5">
                       <InputGroupButton
-                        size="icon-xs"
+                        size="icon-sm"
+                        className="size-11 rounded-lg"
                         aria-label="Decrease daily goal by 5"
                         onClick={() => handleStepGoal(-5)}
                       >
@@ -771,17 +642,23 @@ export function DashboardStatusBar({
                       type="number"
                       min={MIN_DAILY_GOAL}
                       max={MAX_DAILY_GOAL}
-                      step={5}
+                      step={1}
                       inputMode="numeric"
-                      value={customGoalDraft}
-                      onChange={(event) =>
-                        setCustomGoalDraft(event.target.value)
+                      aria-invalid={Boolean(goalError)}
+                      aria-describedby={
+                        goalError ? "daily-goal-error" : undefined
                       }
-                      className="text-center text-sm font-bold tabular-nums"
+                      value={customGoalDraft}
+                      onChange={(event) => {
+                        setCustomGoalDraft(event.target.value)
+                        setGoalError(null)
+                      }}
+                      className="min-w-0 text-center text-lg font-medium tabular-nums"
                     />
-                    <InputGroupAddon align="inline-end">
+                    <InputGroupAddon align="inline-end" className="pr-0.5">
                       <InputGroupButton
-                        size="icon-xs"
+                        size="icon-sm"
+                        className="size-11 rounded-lg"
                         aria-label="Increase daily goal by 5"
                         onClick={() => handleStepGoal(5)}
                       >
@@ -789,26 +666,28 @@ export function DashboardStatusBar({
                       </InputGroupButton>
                     </InputGroupAddon>
                   </InputGroup>
-
                   <Button
                     type="submit"
                     variant="outline"
-                    size="sm"
-                    className="h-9 shrink-0 px-3 text-xs font-bold"
+                    className="h-12 shrink-0 rounded-xl px-4 font-medium"
                   >
                     Save
                   </Button>
                 </div>
+                {goalError && (
+                  <p
+                    id="daily-goal-error"
+                    role="alert"
+                    className="text-sm text-destructive-text"
+                  >
+                    {goalError}
+                  </p>
+                )}
               </Field>
             </FieldGroup>
           </form>
-
-          <Separator />
-
-          {/* One-Click Practice Remaining CTA */}
           <Button
             type="button"
-            size="sm"
             disabled={launchingKey !== null}
             onClick={() => {
               setGoalOpen(false)
@@ -819,17 +698,17 @@ export function DashboardStatusBar({
                   : `Daily Goal Practice (${nextGoalBatch} Qs)`,
               })
             }}
-            className="h-9 w-full text-xs font-bold sm:text-sm"
+            className="h-12 w-full justify-between rounded-xl text-base font-medium"
           >
             {launchingKey === "goal_sprint" ? (
-              <Spinner data-icon="inline-start" />
+              <Spinner />
             ) : (
-              <Zap data-icon="inline-start" aria-hidden="true" />
+              <Zap className="size-4" aria-hidden="true" />
             )}
             {goalReached
               ? `Bonus ${nextGoalBatch}Q Sprint`
               : `Practice Next ${nextGoalBatch} Qs`}
-            <ArrowRight data-icon="inline-end" aria-hidden="true" />
+            <ArrowRight className="size-4" aria-hidden="true" />
           </Button>
         </PopoverContent>
       </Popover>

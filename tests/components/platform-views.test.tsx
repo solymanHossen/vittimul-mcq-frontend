@@ -40,7 +40,7 @@ describe("Platform Interactive UI Views", () => {
     mockPush.mockClear()
   })
 
-  it("DashboardHubClient renders KPIs, Today's Priority, weak-topic insights, Daily Output, and Leaderboard", async () => {
+  it("DashboardHubClient renders KPIs, practice actions, weak-topic insights, Daily Output, and Leaderboard", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input)
       if (url.endsWith("/api/v1/attempts")) {
@@ -117,7 +117,7 @@ describe("Platform Interactive UI Views", () => {
       await screen.findByRole("heading", { name: "Your learning dashboard" })
     ).toBeInTheDocument()
     expect(
-      screen.getByRole("heading", { name: "Today's Priority" })
+      screen.getByRole("heading", { name: "Spaced Review" })
     ).toBeInTheDocument()
     expect(
       screen.getByRole("link", { name: /review 3 questions/i })
@@ -129,12 +129,12 @@ describe("Platform Interactive UI Views", () => {
       screen.getByRole("link", { name: /resume unfinished exam/i })
     ).toHaveAttribute("href", "/exams/exam_bcs")
     expect(
-      screen.getByRole("heading", { name: "Improve Accuracy" })
+      screen.getByRole("heading", { name: "Focus topics" })
     ).toBeInTheDocument()
     expect(screen.getByText("Constitution of Bangladesh")).toBeInTheDocument()
     expect(screen.getByText("40%")).toBeInTheDocument()
     expect(
-      screen.getByRole("heading", { name: "Learning Cycle" })
+      screen.getByRole("heading", { name: "Today's goal" })
     ).toBeInTheDocument()
     expect(
       screen.getByRole("heading", { name: "Daily Output" })
@@ -143,7 +143,7 @@ describe("Platform Interactive UI Views", () => {
       screen.getByRole("heading", { name: "Leaderboard" })
     ).toBeInTheDocument()
     expect(await screen.findByText("Super Administrator")).toBeInTheDocument()
-    expect(screen.getAllByText("#10")).toHaveLength(2)
+    expect(screen.getByText("#10")).toBeInTheDocument()
     expect(
       screen.queryByRole("heading", { name: "Topic Mastery" })
     ).not.toBeInTheDocument()
@@ -311,7 +311,7 @@ describe("Platform Interactive UI Views", () => {
     ).toBeInTheDocument()
 
     // Switch to 2nd weak topic and launch targeted 10Q practice
-    await user.click(screen.getByRole("button", { name: /#2 50%/i }))
+    await user.click(screen.getByRole("radio", { name: /#2 50%/i }))
     expect(screen.getByText("English Prepositions")).toBeInTheDocument()
     await user.click(
       screen.getByRole("button", {
@@ -329,7 +329,7 @@ describe("Platform Interactive UI Views", () => {
 
     // Select 25Q instant sprint and launch
     await user.click(screen.getByRole("radio", { name: "25Q" }))
-    await user.click(screen.getByRole("button", { name: /^sprint$/i }))
+    await user.click(screen.getByRole("button", { name: /start practice sprint/i }))
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith("/exams/exam_sprint_25")
     })
@@ -451,7 +451,7 @@ describe("Platform Interactive UI Views", () => {
             },
             {
               dayLabel: "20",
-              dateIso: "2026-12-20",
+              dateIso: new Date().toISOString().slice(0, 10),
               questionsSolved: 4,
               accuracy: 60,
               minutesStudied: 3,
