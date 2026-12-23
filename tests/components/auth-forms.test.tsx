@@ -291,6 +291,29 @@ describe("React Hook Form Auth Components", () => {
     expect(screen.getByText("654321")).toBeInTheDocument()
   })
 
+  it("VerifyEmailForm auto-fills #otp hash fragment, strips hash, and provides Copy code button", async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    })
+    window.history.replaceState(null, "", "/verify-email?email=test%40example.com#otp=645480")
+
+    render(<VerifyEmailForm />)
+    expect(
+      await screen.findByText(/verification code loaded from your email/i)
+    ).toBeInTheDocument()
+    expect(window.location.hash).toBe("")
+
+    const copyBtn = await screen.findByRole("button", { name: /copy code/i })
+    await user.click(copyBtn)
+    expect(writeText).toHaveBeenCalledWith("645480")
+    expect(await screen.findByRole("button", { name: /copied!/i })).toBeInTheDocument()
+
+    window.history.replaceState(null, "", "/")
+  })
+
   it("LoginForm guides unverified email users to verify and resend OTP", async () => {
     const user = userEvent.setup()
     const fetchMock = vi

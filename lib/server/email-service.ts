@@ -110,52 +110,82 @@ function safeHttpUrl(url: string): string | null {
   }
 }
 
+function resolveAppBaseUrl(): string {
+  const candidate = (
+    process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://vittimul.com"
+  ).replace(/\/+$/, "")
+  return safeHttpUrl(candidate)?.replace(/\/+$/, "") || "https://vittimul.com"
+}
+
 function wrapEmailLayout(params: {
   preheader: string
+  eyebrow: string
   headingEn: string
   headingBn: string
   bodyHtml: string
-  footerNote: string
+  footerNoteEn: string
+  footerNoteBn: string
 }): string {
+  const appBaseUrl = resolveAppBaseUrl()
+  const logoUrl = `${appBaseUrl}/images/vittimul-logo-email.png`
+  const displayHost = (() => {
+    try {
+      return new URL(appBaseUrl).host
+    } catch {
+      return "vittimul.com"
+    }
+  })()
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="light only" />
   <title>${escapeHtml(params.headingEn)}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#f4f6f8;font-family:'Open Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
-  <span style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(params.preheader)}</span>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f6f8;padding:32px 16px;">
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:'Open Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;-webkit-font-smoothing:antialiased;">
+  <span style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all;">${escapeHtml(params.preheader)}</span>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f1f5f9;padding:32px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;box-shadow:0 4px 16px rgba(15,23,42,0.05);">
           <tr>
-            <td style="background:linear-gradient(135deg,#001e4f 0%,#0284c7 100%);padding:24px 32px;text-align:left;">
-              <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;color:#ffffff;line-height:1.2;">
-                Vittimul <span style="color:#bae6fd;">MCQ</span>
-              </div>
-              <div style="font-size:12px;color:#dbeafe;margin-top:4px;font-weight:600;">
+            <td style="height:5px;background:linear-gradient(90deg,#001e4f 0%,#0284c7 60%,#38bdf8 100%);font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:26px 32px 20px;background-color:#ffffff;border-bottom:1px solid #f1f5f9;">
+              <a href="${escapeHtml(appBaseUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;">
+                <img src="${escapeHtml(logoUrl)}" width="176" height="67" alt="Vittimul MCQ" style="display:block;border:0;outline:none;text-decoration:none;width:176px;max-width:100%;height:auto;margin:0 auto;font-size:20px;font-weight:800;color:#001e4f;" />
+              </a>
+              <div style="margin-top:6px;font-size:12px;font-weight:600;color:#64748b;letter-spacing:0.01em;">
                 ভিত্তিমূল — Live MCQ &amp; Exam Preparation
               </div>
             </td>
           </tr>
           <tr>
-            <td style="padding:32px;">
-              <h1 style="margin:0 0 6px;font-size:22px;font-weight:800;color:#0f172a;line-height:1.3;">
+            <td style="padding:28px 32px 32px;">
+              <div style="margin:0 0 14px;text-align:center;">
+                <span style="display:inline-block;padding:5px 12px;background-color:#f0f9ff;border:1px solid #bae6fd;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#0369a1;">
+                  ${escapeHtml(params.eyebrow)}
+                </span>
+              </div>
+              <h1 style="margin:0 0 6px;font-size:23px;font-weight:800;color:#0f172a;line-height:1.3;text-align:center;">
                 ${escapeHtml(params.headingEn)}
               </h1>
-              <p style="margin:0 0 20px;font-size:14px;font-weight:600;color:#475569;">
+              <p style="margin:0 0 22px;font-size:14px;font-weight:600;color:#475569;text-align:center;">
                 ${escapeHtml(params.headingBn)}
               </p>
               ${params.bodyHtml}
             </td>
           </tr>
           <tr>
-            <td style="padding:18px 32px;background-color:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.6;color:#64748b;">
-              ${escapeHtml(params.footerNote)}
-              <br />
-              © ${new Date().getFullYear()} Vittimul MCQ. This is an automated security email — please do not reply directly.
+            <td style="padding:20px 32px;background-color:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.6;color:#64748b;text-align:center;">
+              <p style="margin:0 0 4px;">${escapeHtml(params.footerNoteEn)}</p>
+              <p style="margin:0 0 12px;color:#94a3b8;">${escapeHtml(params.footerNoteBn)}</p>
+              <p style="margin:0;font-size:11px;color:#94a3b8;">
+                © ${new Date().getFullYear()} <a href="${escapeHtml(appBaseUrl)}" target="_blank" rel="noopener noreferrer" style="color:#0284c7;text-decoration:none;font-weight:600;">Vittimul MCQ</a> (${escapeHtml(displayHost)}) · Automated security email
+              </p>
             </td>
           </tr>
         </table>
@@ -449,40 +479,67 @@ export async function sendVerificationOtpEmail(params: {
   const greetingEn = safeName ? `Hi ${safeName},` : "Hello,"
   const greetingBn = safeName ? `প্রিয় ${safeName},` : "প্রিয় শিক্ষার্থী,"
   const otp = stripHeaderBreaks(params.otp)
+  const cleanTo = stripHeaderBreaks(params.to).toLowerCase()
+  const appBaseUrl = resolveAppBaseUrl()
+  // Put OTP inside URL hash fragment so browsers auto-fill & copy it without ever sending the code to HTTP server logs or Referer headers.
+  const verifyWithCopyUrl = `${appBaseUrl}/verify-email?email=${encodeURIComponent(cleanTo)}#otp=${encodeURIComponent(otp)}`
 
   const html = wrapEmailLayout({
     preheader: `Your Vittimul MCQ verification code is ${otp}. Valid for ${minutes} minutes.`,
+    eyebrow: "Email Verification • ইমেইল যাচাই",
     headingEn: "Verify your email address",
     headingBn: "আপনার ইমেইল যাচাই করুন",
     bodyHtml: `
-      <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#334155;">
-        ${escapeHtml(greetingEn)} use the 6-digit verification code below to activate your Vittimul MCQ account.
+      <p style="margin:0 0 10px;font-size:15px;line-height:1.6;color:#334155;text-align:center;">
+        ${escapeHtml(greetingEn)} use the 6-digit code below to activate your Vittimul MCQ account.
       </p>
-      <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#475569;">
+      <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#475569;text-align:center;">
         ${escapeHtml(greetingBn)} আপনার ভিত্তিমূল অ্যাকাউন্টটি চালু করতে নিচের ৬-সংখ্যার কোডটি ব্যবহার করুন।
       </p>
-      <div style="margin:0 0 24px;padding:20px;background-color:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;text-align:center;">
-        <div style="font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#0369a1;margin-bottom:8px;">
-          Verification Code / ভেরিফিকেশন কোড
-        </div>
-        <div style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:34px;font-weight:800;letter-spacing:0.24em;color:#001e4f;padding-left:0.24em;">
-          ${escapeHtml(otp)}
-        </div>
-      </div>
-      <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#475569;">
-        This code expires in <strong>${minutes} minutes</strong>. Never share this code with anyone.
-      </p>
-      <p style="margin:0;font-size:13px;line-height:1.6;color:#64748b;">
-        এই কোডটি <strong>${minutes} মিনিট</strong> কার্যকর থাকবে। কারও সাথে এই কোডটি শেয়ার করবেন না।
-      </p>`,
-    footerNote:
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;background-color:#f0f9ff;border:1.5px solid #bae6fd;border-radius:14px;">
+        <tr>
+          <td align="center" style="padding:22px 20px 18px;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#0369a1;margin-bottom:10px;">
+              Verification Code / ভেরিফিকেশন কোড
+            </div>
+            <div style="display:inline-block;padding:10px 22px;background-color:#ffffff;border:1px solid #e0f2fe;border-radius:10px;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:36px;font-weight:800;letter-spacing:0.26em;color:#001e4f;padding-left:calc(22px + 0.26em);user-select:all;-webkit-user-select:all;-moz-user-select:all;cursor:pointer;">${escapeHtml(otp)}</div>
+            <div style="margin-top:10px;font-size:12px;font-weight:600;color:#0369a1;">
+              Click/tap the code once to select &amp; copy &nbsp;•&nbsp; কোডে ক্লিক করলেই সিলেক্ট হবে
+            </div>
+          </td>
+        </tr>
+      </table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;">
+        <tr>
+          <td align="center">
+            <a href="${escapeHtml(verifyWithCopyUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:14px 30px;background-color:#0284c7;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;border-radius:10px;box-shadow:0 2px 6px rgba(2,132,199,0.28);">
+              Copy &amp; Verify Email &rarr;
+            </a>
+            <div style="margin-top:8px;font-size:11.5px;color:#64748b;">
+              Opens verification page with your code pre-filled &amp; a one-click Copy button
+            </div>
+          </td>
+        </tr>
+      </table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+        <tr>
+          <td style="padding:12px 16px;font-size:12.5px;line-height:1.55;color:#475569;text-align:center;">
+            <strong>Expires in ${minutes} minutes</strong> &nbsp;•&nbsp; Never share this code with anyone.<br />
+            <span style="color:#64748b;">এই কোডটি <strong>${minutes} মিনিট</strong> কার্যকর থাকবে। কারও সাথে শেয়ার করবেন না।</span>
+          </td>
+        </tr>
+      </table>`,
+    footerNoteEn:
       "If you did not create a Vittimul MCQ account, you can safely ignore this email.",
+    footerNoteBn:
+      "আপনি যদি এই অ্যাকাউন্টটি খুলে না থাকেন, তবে এই ইমেইলটি উপেক্ষা করুন।",
   })
 
   const text = [
-    "Vittimul MCQ — Email Verification",
+    "Vittimul MCQ — Email Verification / ইমেইল যাচাই",
     "",
     `${greetingEn} your 6-digit verification code is: ${otp}`,
+    `Verify instantly (pre-filled + copy button): ${verifyWithCopyUrl}`,
     `It expires in ${minutes} minutes. Never share this code with anyone.`,
     "",
     `${greetingBn} আপনার ভেরিফিকেশন কোড: ${otp} (${minutes} মিনিট কার্যকর থাকবে)।`,
@@ -491,7 +548,7 @@ export async function sendVerificationOtpEmail(params: {
   ].join("\n")
 
   return sendEmail({
-    to: params.to,
+    to: cleanTo,
     subject: `${otp} is your Vittimul MCQ verification code`,
     html,
     text,
@@ -520,33 +577,57 @@ export async function sendPasswordResetEmail(params: {
 
   const html = wrapEmailLayout({
     preheader: `Reset your Vittimul MCQ password. This link expires in ${minutes} minutes.`,
+    eyebrow: "Password Reset • পাসওয়ার্ড রিসেট",
     headingEn: "Reset your password",
     headingBn: "আপনার পাসওয়ার্ড রিসেট করুন",
     bodyHtml: `
-      <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#334155;">
-        ${escapeHtml(greetingEn)} we received a request to reset your Vittimul MCQ password. Click the button below to choose a new password.
+      <p style="margin:0 0 10px;font-size:15px;line-height:1.6;color:#334155;text-align:center;">
+        ${escapeHtml(greetingEn)} we received a request to reset your Vittimul MCQ password. Tap the button below to choose a new password.
       </p>
-      <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#475569;">
+      <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#475569;text-align:center;">
         ${escapeHtml(greetingBn)} নতুন পাসওয়ার্ড সেট করতে নিচের বাটনে ক্লিক করুন।
       </p>
-      <div style="margin:0 0 24px;text-align:center;">
-        <a href="${escapeHtml(safeUrl)}" style="display:inline-block;padding:14px 28px;background-color:#0284c7;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;border-radius:10px;">
-          Reset Password / পাসওয়ার্ড রিসেট
-        </a>
-      </div>
-      <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#475569;">
-        This link expires in <strong>${minutes} minutes</strong> and can only be used once.
-      </p>
-      <p style="margin:0;font-size:12px;line-height:1.6;color:#64748b;word-break:break-all;">
-        If the button does not work, copy and paste this link into your browser:<br />
-        <a href="${escapeHtml(safeUrl)}" style="color:#0284c7;">${escapeHtml(safeUrl)}</a>
-      </p>`,
-    footerNote:
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;">
+        <tr>
+          <td align="center">
+            <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:14px 32px;background-color:#0284c7;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;border-radius:10px;box-shadow:0 2px 6px rgba(2,132,199,0.28);">
+              Reset Password &rarr;
+            </a>
+            <div style="margin-top:8px;font-size:12px;font-weight:600;color:#475569;">
+              পাসওয়ার্ড রিসেট করতে উপরের বাটনে ক্লিক করুন
+            </div>
+          </td>
+        </tr>
+      </table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;background-color:#f0f9ff;border:1.5px solid #bae6fd;border-radius:12px;">
+        <tr>
+          <td style="padding:14px 16px;text-align:center;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#0369a1;margin-bottom:8px;">
+              Copy Reset Link / লিংক কপি করুন
+            </div>
+            <div style="padding:10px 12px;background-color:#ffffff;border:1px solid #e0f2fe;border-radius:8px;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:12px;line-height:1.5;color:#001e4f;word-break:break-all;user-select:all;-webkit-user-select:all;-moz-user-select:all;cursor:pointer;">${escapeHtml(safeUrl)}</div>
+            <div style="margin-top:7px;font-size:11.5px;font-weight:600;color:#0369a1;">
+              Click/tap the link box once to select &amp; copy &nbsp;•&nbsp; একবার ক্লিক করলেই পুরো লিংক সিলেক্ট হবে
+            </div>
+          </td>
+        </tr>
+      </table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+        <tr>
+          <td style="padding:12px 16px;font-size:12.5px;line-height:1.55;color:#475569;text-align:center;">
+            <strong>Expires in ${minutes} minutes</strong> &nbsp;•&nbsp; Single-use security link.<br />
+            <span style="color:#64748b;">এই লিংকটি <strong>${minutes} মিনিট</strong> কার্যকর থাকবে এবং মাত্র একবার ব্যবহারযোগ্য।</span>
+          </td>
+        </tr>
+      </table>`,
+    footerNoteEn:
       "If you did not request a password reset, no action is needed — your password remains unchanged.",
+    footerNoteBn:
+      "আপনি যদি পাসওয়ার্ড রিসেটের অনুরোধ না করে থাকেন, তবে কিছু করার প্রয়োজন নেই।",
   })
 
   const text = [
-    "Vittimul MCQ — Password Reset",
+    "Vittimul MCQ — Password Reset / পাসওয়ার্ড রিসেট",
     "",
     `${greetingEn} use this link to reset your password (expires in ${minutes} minutes):`,
     safeUrl,
