@@ -70,6 +70,9 @@ describe("Email delivery service", () => {
     expect(captured[0].html).toContain("&lt;script&gt;")
     expect(captured[0].subject).not.toMatch(/[\r\n]/)
     expect(captured[0].html).toContain("654321")
+    expect(captured[0].html).toContain("vittimul-logo-email.png")
+    expect(captured[0].html).toContain("user-select:all")
+    expect(captured[0].html).toContain("#otp=654321")
     expect(captured[0].text).toContain("654321")
   })
 
@@ -155,6 +158,9 @@ describe("Email delivery service", () => {
     const body = JSON.parse(String(init.body))
     expect(body.from).toBe('"Vittimul MCQ" <noreply@vittimul.com>')
     expect(body.html).toContain("https://vittimul.com/reset-password/abc123")
+    expect(body.html).toContain("vittimul-logo-email.png")
+    expect(body.html).toContain("user-select:all")
+    expect(body.html).toContain("Password Reset")
   })
 
   it("rejects non-http(s) password reset URLs", async () => {

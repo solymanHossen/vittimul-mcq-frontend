@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { Controller, useForm } from "react-hook-form"
+import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
+  Copy,
   Mail,
   MailCheck,
   RefreshCw,
@@ -94,6 +96,7 @@ export function VerifyEmailForm() {
     }
     return ""
   })
+  const [copiedOtp, setCopiedOtp] = useState(false)
   const [resending, setResending] = useState(false)
 
   const {
@@ -101,6 +104,7 @@ export function VerifyEmailForm() {
     handleSubmit,
     control,
     getValues,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<VerifyEmailInput>({
     resolver: zodResolver(verifyEmailSchema),
@@ -109,6 +113,43 @@ export function VerifyEmailForm() {
       otp: "",
     },
   })
+
+  const currentOtp = useWatch({ control, name: "otp" }) ?? ""
+
+  // Hydrate optional #otp=XXXXXX hash fragment client-side (avoids SSR mismatch & never sends OTP to server logs).
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const rawHash = window.location.hash
+    if (!rawHash) return
+    const hashParams = new URLSearchParams(rawHash.replace(/^#/, ""))
+    const hashOtp = hashParams.get("otp")?.trim() ?? ""
+    if (!/^\d{6}$/.test(hashOtp)) return
+
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + window.location.search
+    )
+    const id = window.setTimeout(() => {
+      setValue("otp", hashOtp, { shouldValidate: true })
+      setInfoMessage(
+        "Verification code loaded from your email. Click Verify email or Copy code."
+      )
+    }, 0)
+    return () => window.clearTimeout(id)
+  }, [setValue])
+
+  const handleCopyOtp = async () => {
+    const code = (currentOtp || devOtpHint).trim()
+    if (!/^\d{6}$/.test(code)) return
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopiedOtp(true)
+      window.setTimeout(() => setCopiedOtp(false), 2000)
+    } catch {
+      // Clipboard API may be unavailable on non-HTTPS origins; keep graceful no-op
+    }
+  }
 
   const onSubmit = async (values: VerifyEmailInput) => {
     setServerError("")
@@ -244,9 +285,30 @@ export function VerifyEmailForm() {
               data-invalid={Boolean(errors.otp) || undefined}
               data-disabled={isSubmitting || undefined}
             >
-              <FieldLabel htmlFor="otp" className={AUTH_LABEL_CLASS}>
-                6-digit verification code
-              </FieldLabel>
+              <div className="flex items-center justify-between gap-2">
+                <FieldLabel htmlFor="otp" className={AUTH_LABEL_CLASS}>
+                  6-digit verification code
+                </FieldLabel>
+                {/^\d{6}$/.test(currentOtp || devOtpHint) && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleCopyOtp}
+                    className="h-7 gap-1.5 rounded-lg px-2.5 text-xs font-bold"
+                  >
+                    {copiedOtp ? (
+                      <Check
+                        className="size-3.5 text-success"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Copy className="size-3.5" aria-hidden="true" />
+                    )}
+                    {copiedOtp ? "Copied!" : "Copy code"}
+                  </Button>
+                )}
+              </div>
               <div className="flex justify-center pt-0.5">
                 <Controller
                   name="otp"
