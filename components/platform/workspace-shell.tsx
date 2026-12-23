@@ -4,6 +4,7 @@ import * as React from "react"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { useTheme } from "next-themes"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { isAdminRole, isStaffRole } from "@/auth.config"
 import { BrandLogo, BrandLogoMark } from "@/components/brand-logo"
@@ -48,7 +49,11 @@ import {
 import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useWorkspaceStore } from "@/stores/use-workspace-store"
-import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
+import {
+  buildBrandColorTokens,
+  DEFAULT_BRAND_COLOR,
+  normalizeHexColor,
+} from "@/lib/brand-colors"
 import { CategoryBrandIcon } from "@/lib/category-icons"
 import { WorkspaceCategoryProvider } from "@/components/platform/workspace-category-context"
 import { cn, getInitials } from "@/lib/utils"
@@ -286,6 +291,7 @@ function WorkspaceSidebar({
 
 export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   const pathname = usePathname()
+  const { resolvedTheme } = useTheme()
   const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/")
   const queryClient = useQueryClient()
   const [notifOpen, setNotifOpen] = useState(false)
@@ -307,7 +313,12 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
     staleTime: 60 * 1000,
   })
 
-  const { data: categories = [] } = useQuery({
+  const {
+    data: categories = [],
+    isLoading: categoriesLoading,
+    isError: categoriesError,
+    refetch: refetchCategories,
+  } = useQuery({
     queryKey: queryKeys.categories,
     queryFn: async ({ signal }) => {
       const res = await api.get<{ categories: ExamCategory[] }>("/categories", {
@@ -538,6 +549,13 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           } as React.CSSProperties
         }
       >
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-foreground focus:shadow-md"
+        >
+          Skip to main content
+        </a>
+
         <WorkspaceSidebar
           isAdminPage={isAdminPage}
           pathname={pathname}
@@ -549,7 +567,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface-elevated px-4 transition-colors sm:px-5">
             <div className="flex min-w-0 items-center gap-2">
               <SidebarTrigger
-                className="-ml-1 size-9 rounded-md text-muted-foreground hover:bg-sidebar-hover hover:text-foreground"
+                className="-ml-1 min-h-11 min-w-11 rounded-md text-muted-foreground hover:bg-sidebar-hover hover:text-foreground sm:min-h-0 sm:min-w-0 sm:size-9"
                 aria-label="Toggle sidebar"
               />
               <Separator
@@ -663,12 +681,26 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                     </DropdownMenuGroup>
                     <DropdownMenuSeparator className="my-1" />
                     <DropdownMenuGroup className="flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto">
-                      {categories.length === 0 ? (
+                      {categoriesError ? (
+                        <DropdownMenuItem
+                          onClick={() => void refetchCategories()}
+                          className="cursor-pointer px-2.5 py-2 text-sm font-bold text-destructive-text"
+                        >
+                          Could not load categories — tap to retry
+                        </DropdownMenuItem>
+                      ) : categoriesLoading ? (
                         <DropdownMenuItem
                           disabled
                           className="px-2.5 py-2 text-sm font-semibold"
                         >
                           Loading categories...
+                        </DropdownMenuItem>
+                      ) : categories.length === 0 ? (
+                        <DropdownMenuItem
+                          disabled
+                          className="px-2.5 py-2 text-sm font-semibold"
+                        >
+                          No categories available
                         </DropdownMenuItem>
                       ) : (
                         categories.map((cat) => {
@@ -677,6 +709,10 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                             cat.brandColor,
                             DEFAULT_BRAND_COLOR
                           )
+                          const swatchTokens = buildBrandColorTokens(
+                            swatch,
+                            resolvedTheme === "dark" ? "dark" : "light"
+                          )
                           return (
                             <DropdownMenuItem
                               key={cat.id}
@@ -684,7 +720,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                               className="flex cursor-pointer items-center justify-between gap-2.5 rounded-md px-2.5 py-2 transition-colors"
                               style={
                                 isSelected
-                                  ? { backgroundColor: `${swatch}14` }
+                                  ? { backgroundColor: swatchTokens.accent }
                                   : undefined
                               }
                             >
@@ -695,12 +731,12 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                                   style={
                                     isSelected
                                       ? {
-                                          backgroundColor: swatch,
-                                          color: "var(--primary-foreground)",
+                                          backgroundColor: swatchTokens.primary,
+                                          color: swatchTokens.primaryForeground,
                                         }
                                       : {
-                                          backgroundColor: `${swatch}16`,
-                                          color: swatch,
+                                          backgroundColor: swatchTokens.accent,
+                                          color: swatchTokens.accentForeground,
                                         }
                                   }
                                 >
@@ -732,7 +768,9 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                                 <Check
                                   className="size-4 shrink-0"
                                   strokeWidth={2.4}
-                                  style={{ color: swatch }}
+                                  style={{
+                                    color: swatchTokens.accentForeground,
+                                  }}
                                 />
                               )}
                             </DropdownMenuItem>
@@ -1161,7 +1199,11 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
             </div>
           </header>
 
-          <div className="workspace-content flex w-full min-w-0 flex-1 flex-col gap-3.5 px-4 py-3.5 sm:px-5">
+          <div
+            id="main-content"
+            tabIndex={-1}
+            className="workspace-content flex w-full min-w-0 flex-1 flex-col gap-3.5 px-4 py-3.5 outline-none sm:px-5"
+          >
             {children}
           </div>
         </SidebarInset>

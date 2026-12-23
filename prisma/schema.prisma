@@ -793,6 +793,7 @@ model ExamAttempt {
   @@index([userId, examId, status, expiresAt])
   @@index([userId, examId, status, finalScoreCenti(sort: Desc)])
   @@index([examId, status, isRanked, finalScoreCenti(sort: Desc), durationSec(sort: Asc)])
+  @@index([examId, isRanked, status, finalScoreCenti(sort: Desc), durationSec(sort: Asc), submittedAt(sort: Asc)], map: "exam_attempts_merit_rank_idx")
   @@index([challengeId, status, finalScoreCenti(sort: Desc), durationSec(sort: Asc)])
   @@index([userId, startedAt(sort: Desc)])
   @@index([userId, submittedAt(sort: Desc)])
@@ -851,6 +852,7 @@ model UserQuestionProgress {
   @@index([userId, nextReviewAt])
   @@index([userId, mistakeCount(sort: Desc)])
   @@index([userId, isBookmarked])
+  @@index([userId, isBookmarked, updatedAt(sort: Desc)], map: "user_question_progress_bookmarks_idx")
   @@index([questionId])
   @@map("user_question_progress")
 }
@@ -1132,6 +1134,7 @@ model AiTutorMessage {
   session      AiTutorSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([sessionId, createdAt])
+  @@index([sessionId, role, createdAt])
   @@map("ai_tutor_messages")
 }
 
@@ -1380,6 +1383,8 @@ model PaymentOrder {
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt(sort: Desc)])
   @@index([couponId, userId])
+  @@index([userId, status])
+  @@index([userId, couponId, status])
   @@map("payment_orders")
 }
 

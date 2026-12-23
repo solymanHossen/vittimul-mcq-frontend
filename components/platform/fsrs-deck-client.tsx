@@ -31,6 +31,7 @@ import type {
 } from "@/types/domain"
 import type { StudyDeckSummary } from "@/types/study-deck"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -745,6 +746,20 @@ export function FsrsDeckClient({
     <div className="flex w-full min-w-0 flex-col gap-5">
       <h1 className="sr-only">Spaced Review</h1>
 
+      {(decksQuery.isError ||
+        reviewsQuery.isError ||
+        subjectsQuery.isError) && (
+        <QueryErrorAlert
+          title="Could not load spaced review data"
+          description="Your decks or review queue could not be loaded right now."
+          onRetry={() => {
+            if (decksQuery.isError) void decksQuery.refetch()
+            if (reviewsQuery.isError) void reviewsQuery.refetch()
+            if (subjectsQuery.isError) void subjectsQuery.refetch()
+          }}
+        />
+      )}
+
       {/* Unified Minimal Top Bar: View Tabs + Help + Primary CTA */}
       <FilterToolbar aria-label="Spaced review navigation">
         <Tabs
@@ -1224,16 +1239,7 @@ export function FsrsDeckClient({
                   return (
                     <article
                       key={deck.id}
-                      onClick={() => openDeck(deck.id, false, false)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault()
-                          openDeck(deck.id, false, false)
-                        }
-                      }}
-                      className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
+                      className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6"
                     >
                       {/* Top Row: Icon + Category + Pinned Options */}
                       <div className="flex flex-col gap-3">
@@ -1260,7 +1266,7 @@ export function FsrsDeckClient({
                             )}
                           </div>
 
-                          <div onClick={(e) => e.stopPropagation()}>
+                          <div>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button
@@ -1324,7 +1330,13 @@ export function FsrsDeckClient({
 
                         <div className="flex flex-col gap-1.5">
                           <h3 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
-                            {deck.name}
+                            <button
+                              type="button"
+                              onClick={() => openDeck(deck.id, false, false)}
+                              className="cursor-pointer rounded-sm text-left transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            >
+                              {deck.name}
+                            </button>
                           </h3>
                           {deck.description && (
                             <p className="line-clamp-2 text-sm font-semibold text-muted-foreground sm:text-base">
@@ -1379,7 +1391,7 @@ export function FsrsDeckClient({
                           />
                         </div>
 
-                        <div onClick={(e) => e.stopPropagation()}>
+                        <div>
                           {deck.totalCards > 0 ? (
                             <Button
                               type="button"

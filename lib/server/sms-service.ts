@@ -232,12 +232,22 @@ export function getSmsProvider(): SmsProviderAdapter {
 
   if (
     process.env.NODE_ENV === "production" &&
-    configured !== "mock" &&
-    configured !== "console"
+    process.env.ALLOW_MOCK_SMS !== "true"
   ) {
-    console.warn(
-      "[SMS_PROVIDER] SMS_PROVIDER is not configured in production; OTP SMS dispatch is operating in mock mode."
-    )
+    return {
+      name: "unconfigured",
+      async sendOtp(): Promise<SmsDispatchResult> {
+        console.error(
+          "[SMS_PROVIDER] SMS_PROVIDER is not configured for production; refusing to fake SMS delivery."
+        )
+        return {
+          delivered: false,
+          provider: "unconfigured",
+          error:
+            "SMS gateway is not configured in production. Contact support or sign in with email.",
+        }
+      },
+    }
   }
 
   return new MockSmsProvider()

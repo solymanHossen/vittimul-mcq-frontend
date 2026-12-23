@@ -18,6 +18,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
+import { QueryErrorAlert } from "@/components/ui/query-error-alert"
+import { toast } from "sonner"
 import {
   FilterSearchInput,
   FilterSegmentGroup,
@@ -165,6 +167,10 @@ export function MessagesClient({
           : prev
       )
     },
+    onError: (_err, variables) => {
+      setDraft((prev) => prev || variables.content)
+      toast.error("Message could not be sent. Your draft was restored.")
+    },
   })
 
   const sending = sendMutation.isPending
@@ -198,6 +204,14 @@ export function MessagesClient({
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
       <h1 className="sr-only">Messages</h1>
+
+      {messagesQuery.isError && (
+        <QueryErrorAlert
+          title="Could not load messages"
+          description="We could not reach your study inbox right now."
+          onRetry={() => void messagesQuery.refetch()}
+        />
+      )}
 
       {/* Unified Filter & Search Toolbar */}
       <FilterToolbar

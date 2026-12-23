@@ -333,22 +333,34 @@ export async function recordVideoWatchProgress(
       where: { userId_videoLessonId: { userId, videoLessonId } },
     })
 
-    // Enforce server wall-clock elapsed time between heartbeats to block rapid-fire spoofing
-    const HEARTBEAT_JITTER_SEC = 5
-    let acceptedDelta = safeDelta
+    // Enforce wall-clock cadence and total elapsed ceiling from first watch to block rapid-fire spoofing
+    const nowMs = Date.now()
+    const INITIAL_GRACE_SEC = 10
+    const prevWatched = existing?.watchedSec ?? 0
+    let acceptedDelta = Math.min(safeDelta, 15)
     if (existing) {
-      const elapsedSec = Math.max(
+      const elapsedSinceLastSec = Math.max(
         0,
-        Math.floor((Date.now() - existing.updatedAt.getTime()) / 1000)
+        Math.floor((nowMs - existing.updatedAt.getTime()) / 1000)
       )
-      acceptedDelta = Math.min(safeDelta, elapsedSec + HEARTBEAT_JITTER_SEC)
+      const elapsedSinceStartSec = Math.max(
+        0,
+        Math.floor((nowMs - existing.createdAt.getTime()) / 1000)
+      )
+      const totalAllowedBudget = Math.max(
+        0,
+        elapsedSinceStartSec + INITIAL_GRACE_SEC - prevWatched
+      )
+      acceptedDelta =
+        elapsedSinceLastSec < 2
+          ? 0
+          : Math.min(safeDelta, elapsedSinceLastSec + 1, totalAllowedBudget)
     }
 
     const effectiveDuration =
       video.durationSec > 0
         ? Math.max(video.durationSec, existing?.durationSec ?? 0, safePosition)
-        : Math.max(reportedDuration, existing?.durationSec ?? 0, safePosition)
-    const prevWatched = existing?.watchedSec ?? 0
+        : Math.max(60, reportedDuration, existing?.durationSec ?? 0, safePosition)
     const prevPercent = existing?.watchPercent ?? 0
     const nextWatchedRaw = prevWatched + acceptedDelta
     const nextWatched =

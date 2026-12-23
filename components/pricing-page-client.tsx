@@ -16,6 +16,7 @@ import {
 } from "@/lib/plans"
 import type { BillingCycle, SubscriptionPlanDto } from "@/types/plans"
 import { cn } from "@/lib/utils"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -42,10 +43,12 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 import {
+  AlertCircle,
   ArrowRight,
   Check,
   Lock,
   Minus,
+  RefreshCw,
   ShieldCheck,
   Wallet,
 } from "lucide-react"
@@ -76,7 +79,7 @@ export function PricingPageClient() {
   const isAuthenticated = status === "authenticated"
   const [selectedCycle, setSelectedCycle] = useState<BillingCycle>("YEARLY")
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.plans.catalog,
     queryFn: async ({ signal }) => {
       const res = await api.get<{ plans: SubscriptionPlanDto[] }>("/plans", {
@@ -100,7 +103,7 @@ export function PricingPageClient() {
           সহজ ও স্বচ্ছ সাবস্ক্রিপশন প্ল্যান
         </h1>
 
-        <div className="max-w-full overflow-x-auto rounded-full bg-card p-1.5 shadow-sm">
+        <div className="max-w-full overflow-x-auto rounded-lg border border-border/70 bg-card p-1.5 shadow-2xs">
           <ToggleGroup
             type="single"
             value={selectedCycle}
@@ -113,11 +116,11 @@ export function PricingPageClient() {
               <ToggleGroupItem
                 key={cycle}
                 value={cycle}
-                className="h-9 rounded-full border-0 px-4 text-xs font-medium data-[state=on]:bg-primary data-[state=on]:text-primary-foreground sm:text-sm"
+                className="h-9 rounded-md border-0 px-4 text-xs font-semibold data-[state=on]:bg-primary data-[state=on]:text-primary-foreground sm:text-sm"
               >
                 {BILLING_CYCLE_META[cycle].labelBn}
                 {cycle === "YEARLY" && (
-                  <span className="ml-1.5 rounded-full bg-primary-foreground/15 px-1.5 py-0.5 text-[10px] font-semibold">
+                  <span className="ml-1.5 rounded-sm bg-primary-foreground/15 px-1.5 py-0.5 text-[10px] font-bold">
                     -30%
                   </span>
                 )}
@@ -129,11 +132,30 @@ export function PricingPageClient() {
 
       {/* Borderless Elevated Plan Cards */}
       <section>
-        {isLoading ? (
+        {isError ? (
+          <Alert variant="destructive" className="mx-auto max-w-xl rounded-lg">
+            <AlertCircle aria-hidden="true" />
+            <AlertTitle>প্ল্যান লোড করা যায়নি</AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+              <span>
+                সাবস্ক্রিপশন প্ল্যান তথ্য আনতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void refetch()}
+              >
+                <RefreshCw data-icon="inline-start" />
+                আবার চেষ্টা করুন
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : isLoading ? (
           <div className="grid gap-6 lg:grid-cols-3">
-            <Skeleton className="h-[29rem] rounded-3xl" />
-            <Skeleton className="h-[29rem] rounded-3xl" />
-            <Skeleton className="h-[29rem] rounded-3xl" />
+            <Skeleton className="h-[29rem] rounded-lg" />
+            <Skeleton className="h-[29rem] rounded-lg" />
+            <Skeleton className="h-[29rem] rounded-lg" />
           </div>
         ) : (
           <div className="grid gap-6 lg:grid-cols-3">
@@ -196,10 +218,10 @@ export function PricingPageClient() {
 
                   <CardContent className="flex flex-1 flex-col gap-5">
                     <div className="flex flex-wrap gap-1.5">
-                      <span className="rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-foreground">
+                      <span className="rounded-sm bg-muted px-2.5 py-1 text-xs font-semibold text-foreground">
                         {formatLimitLabel(plan.dailyExamLimit, "Exams")}
                       </span>
-                      <span className="rounded-full bg-secondary/75 px-3 py-1 text-xs font-medium text-foreground">
+                      <span className="rounded-sm bg-muted px-2.5 py-1 text-xs font-semibold text-foreground">
                         {formatLimitLabel(plan.dailyAiTutorLimit, "AI Tutor")}
                       </span>
                     </div>
@@ -224,7 +246,7 @@ export function PricingPageClient() {
                     <Button
                       asChild
                       size="lg"
-                      className="mt-2 h-12 w-full rounded-full text-[15px] font-medium"
+                      className="mt-2 h-11 w-full rounded-md text-[15px] font-semibold"
                       variant={plan.isPopular ? "default" : "outline"}
                     >
                       <Link href={targetHref}>
@@ -263,9 +285,9 @@ export function PricingPageClient() {
         ].map(({ title, body, icon: Icon }) => (
           <div
             key={title}
-            className="flex items-center gap-4 rounded-2xl bg-linear-to-br from-card via-card to-primary/[0.045] p-5 shadow-sm"
+            className="flex items-center gap-4 rounded-lg border border-border/60 bg-card p-5 shadow-2xs"
           >
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-primary/12 text-primary">
               <Icon className="size-5" strokeWidth={1.85} aria-hidden="true" />
             </span>
             <div className="flex min-w-0 flex-col gap-0.5">
@@ -290,7 +312,7 @@ export function PricingPageClient() {
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-secondary/35 hover:bg-secondary/35">
+                    <TableRow className="bg-muted/60 hover:bg-muted/60">
                       <TableHead className="min-w-52 px-6 py-4">
                         ফিচার
                       </TableHead>

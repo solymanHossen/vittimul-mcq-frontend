@@ -12,7 +12,7 @@ interface SafeRichTextProps {
 
 /**
  * Renders plain text directly or sanitizes HTML/rich explanations via
- * isomorphic-dompurify before rendering so stored XSS cannot execute.
+ * strict allowlist sanitizer before rendering so stored XSS cannot execute.
  */
 export function SafeRichText({
   content,

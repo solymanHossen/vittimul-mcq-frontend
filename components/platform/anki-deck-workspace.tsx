@@ -18,6 +18,7 @@ import { AnkiDeckStudy } from "@/components/platform/anki-deck-study"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
+import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import {
   FilterSearchInput,
   FilterSegmentGroup,
@@ -249,6 +250,13 @@ export function AnkiDeckWorkspace({
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
+      {detailQuery.isError && (
+        <QueryErrorAlert
+          title="Could not load deck cards"
+          description="Please retry to load the cards inside this deck."
+          onRetry={() => void detailQuery.refetch()}
+        />
+      )}
       {/* Clean Full-Width Deck Drill-down Header */}
       <header className="flex flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
         <div className="flex w-full items-start justify-between gap-3">

@@ -227,23 +227,49 @@ export function resetRateLimiter(): void {
   warnedUpstashFallback = false
 }
 
+function extractRightmostForwardedIp(forwarded: string | null): string | null {
+  if (!forwarded) return null
+  const parts = forwarded
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+  if (parts.length === 0) return null
+  // Rightmost IP is appended by our edge reverse proxy (Hostinger LiteSpeed / Nginx) and cannot be spoofed by clients
+  return parts[parts.length - 1] ?? null
+}
+
 export function getClientIp(request: Request): string {
-  // Only trust reverse-proxy headers when explicitly behind a trusted proxy or in non-production
+  // Never collapse all production traffic into one "127.0.0.1" bucket unless TRUST_PROXY="false" explicitly.
+  // On Hostinger Shared Hosting (LiteSpeed) or Cloudflare, configure TRUSTED_PROXY_HEADER explicitly.
   const trustProxy =
     process.env.NODE_ENV !== "production" ||
-    process.env.TRUST_PROXY === "true"
+    process.env.TRUST_PROXY !== "false"
 
   if (trustProxy) {
-    const cfIp = request.headers.get("cf-connecting-ip")?.trim()
-    if (cfIp) return cfIp
+    const mode = (process.env.TRUSTED_PROXY_HEADER ?? "auto")
+      .trim()
+      .toLowerCase()
 
-    const realIp = request.headers.get("x-real-ip")?.trim()
-    if (realIp) return realIp
+    if (mode === "cf-connecting-ip") {
+      const cfIp = request.headers.get("cf-connecting-ip")?.trim()
+      if (cfIp) return cfIp
+    }
 
-    const forwarded = request.headers.get("x-forwarded-for")
-    if (forwarded) {
-      const first = forwarded.split(",")[0]?.trim()
-      if (first) return first
+    if (mode === "x-real-ip" || mode === "auto") {
+      const realIp = request.headers.get("x-real-ip")?.trim()
+      if (realIp) return realIp
+    }
+
+    if (mode === "x-forwarded-for" || mode === "auto") {
+      const xffIp = extractRightmostForwardedIp(
+        request.headers.get("x-forwarded-for")
+      )
+      if (xffIp) return xffIp
+    }
+
+    if (mode === "auto") {
+      const cfIp = request.headers.get("cf-connecting-ip")?.trim()
+      if (cfIp) return cfIp
     }
   }
 

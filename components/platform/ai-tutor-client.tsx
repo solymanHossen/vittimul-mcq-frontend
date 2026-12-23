@@ -11,6 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
+import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import {
   FilterSearchInput,
   FilterSegmentGroup,
@@ -66,6 +67,14 @@ interface AiTutorResponse {
 type SessionFilter = "ALL" | "ACTIVE"
 
 const EMPTY_SESSIONS: AiTutorSession[] = []
+
+function formatTutorPlainText(raw: string): string {
+  return raw
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/\$([^$]+)\$/g, "$1")
+    .trim()
+}
 
 export function AiTutorClient() {
   const queryClient = useQueryClient()
@@ -223,6 +232,14 @@ export function AiTutorClient() {
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
       <h1 className="sr-only">AI Tutor</h1>
+
+      {tutorQuery.isError && (
+        <QueryErrorAlert
+          title="Could not load study assistant sessions"
+          description="Your conversation history is temporarily unavailable."
+          onRetry={() => void tutorQuery.refetch()}
+        />
+      )}
 
       {/* Unified Filter Toolbar + Quota Badge + New Chat CTA */}
       <FilterToolbar
@@ -479,7 +496,9 @@ export function AiTutorClient() {
                           </Badge>
                         )}
                         <p className="leading-relaxed font-semibold wrap-anywhere text-pretty break-words whitespace-pre-line">
-                          {msg.content}
+                          {isUser
+                            ? msg.content
+                            : formatTutorPlainText(msg.content)}
                         </p>
                       </div>
                       {isUser && (

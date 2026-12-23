@@ -1,7 +1,12 @@
 import type { NextRequest } from "next/server"
 import { mobileOnboardingSchema } from "@/lib/validators"
 import { isSyntheticMobileEmail } from "@/lib/phone"
-import { authenticateRequest } from "@/lib/server/auth-service"
+import {
+  authenticateRequest,
+  detectClientType,
+  issueTokenPair,
+} from "@/lib/server/auth-service"
+import { setAuthCookies } from "@/lib/server/cookies"
 import { db, toSafeUser } from "@/lib/server/db"
 import { hashPassword } from "@/lib/server/crypto"
 import { recordAuditEvent } from "@/lib/server/audit"
@@ -25,6 +30,14 @@ async function handleOnboarding(request: NextRequest) {
   const { name, targetTrack, categoryId, email, password } = parsed.data
   const cleanEmail = email?.trim().toLowerCase() || undefined
   const cleanPassword = password?.trim() || undefined
+
+  if (cleanPassword && auth.user.hasPassword) {
+    return apiError(
+      "A password is already set on this account. Use Change Password in Settings & Security.",
+      403,
+      "PASSWORD_ALREADY_SET"
+    )
+  }
 
   if (cleanEmail && cleanEmail !== auth.user.email) {
     if (!isSyntheticMobileEmail(auth.user.email)) {
@@ -55,7 +68,8 @@ async function handleOnboarding(request: NextRequest) {
       : {}),
   }
 
-  if (cleanPassword) {
+  const settingInitialPassword = Boolean(cleanPassword && !auth.user.hasPassword)
+  if (settingInitialPassword && cleanPassword) {
     patch.passwordHash = await hashPassword(cleanPassword)
     patch.hasPassword = true
   }
@@ -63,6 +77,34 @@ async function handleOnboarding(request: NextRequest) {
   const updated = await db.users.update(auth.user.id, patch)
   if (!updated) {
     return apiError("User not found.", 404, "USER_NOT_FOUND")
+  }
+
+  let rotatedTokens: {
+    accessToken: string
+    refreshToken: string
+    hasBearerHeader: boolean
+    clientType: "WEB" | "MOBILE"
+  } | null = null
+
+  if (settingInitialPassword) {
+    await db.users.incrementTokenVersion(updated.id)
+    await db.refreshTokens.revokeAllForUser(updated.id)
+    const freshUser = (await db.users.findById(updated.id)) ?? updated
+    const authHeader = request.headers.get("authorization")
+    const hasBearerHeader = Boolean(
+      authHeader && authHeader.toLowerCase().startsWith("bearer ")
+    )
+    const clientType =
+      hasBearerHeader && detectClientType(request) === "MOBILE"
+        ? "MOBILE"
+        : "WEB"
+    const pair = await issueTokenPair(freshUser, { request, clientType })
+    rotatedTokens = {
+      accessToken: pair.accessToken,
+      refreshToken: pair.refreshToken,
+      hasBearerHeader,
+      clientType,
+    }
   }
 
   await recordAuditEvent({
@@ -78,10 +120,25 @@ async function handleOnboarding(request: NextRequest) {
     },
   })
 
-  return apiSuccess(
-    { user: toSafeUser(updated) },
+  const response = apiSuccess(
+    {
+      user: toSafeUser(updated),
+      ...(rotatedTokens?.hasBearerHeader
+        ? { accessToken: rotatedTokens.accessToken }
+        : {}),
+      ...(rotatedTokens?.clientType === "MOBILE"
+        ? { refreshToken: rotatedTokens.refreshToken }
+        : {}),
+    },
     "Profile setup completed successfully."
   )
+  if (rotatedTokens?.clientType === "WEB") {
+    setAuthCookies(response, {
+      accessToken: rotatedTokens.accessToken,
+      refreshToken: rotatedTokens.refreshToken,
+    })
+  }
+  return response
 }
 
 export const POST = withApiGuard(handleOnboarding, {

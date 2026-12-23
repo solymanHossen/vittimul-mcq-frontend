@@ -441,9 +441,23 @@ export function signWebhookPayload(rawBody: string, secret: string): string {
 export function verifyWebhookSignature(
   rawBody: string,
   signatureHeader: string | null,
-  secret: string
+  secret: string,
+  timestampHeader?: string | null
 ): boolean {
   if (!signatureHeader || !secret) return false
+  if (timestampHeader) {
+    const parsedTs = Number(timestampHeader)
+    const tsMs =
+      Number.isFinite(parsedTs) && parsedTs > 1_000_000_000_000
+        ? parsedTs
+        : parsedTs * 1000
+    if (
+      !Number.isFinite(tsMs) ||
+      Math.abs(Date.now() - tsMs) > 5 * 60 * 1000
+    ) {
+      return false
+    }
+  }
   const cleaned = signatureHeader
     .trim()
     .replace(/^sha256=/i, "")
@@ -1472,24 +1486,23 @@ export const planService = {
       }
     }
 
-    // 4. Prisma MySQL atomic transaction branch
-    if (isManualMfs) {
-      const pendingCount = await prisma.paymentOrder.count({
-        where: { userId: input.user.id, status: "UNDER_REVIEW" },
-      })
-      if (pendingCount >= MAX_PENDING_MANUAL_ORDERS_PER_USER) {
-        return {
-          ok: false,
-          status: 429,
-          code: "TOO_MANY_PENDING_ORDERS",
-          message:
-            "You already have pending payment verifications under review. Please wait for admin approval before submitting another.",
-        }
-      }
-    }
-
+    // 4. Prisma MySQL atomic transaction branch (serialized per user via FOR UPDATE lock)
     try {
       const created = await prisma.$transaction(async (tx) => {
+        // Lock user row to prevent parallel checkout requests bypassing pending-order or per-user coupon limits
+        await tx.$executeRaw`SELECT id FROM users WHERE id = ${input.user.id} FOR UPDATE`
+
+        if (isManualMfs) {
+          const pendingCount = await tx.paymentOrder.count({
+            where: { userId: input.user.id, status: "UNDER_REVIEW" },
+          })
+          if (pendingCount >= MAX_PENDING_MANUAL_ORDERS_PER_USER) {
+            throw Object.assign(new Error("TOO_MANY_PENDING_ORDERS"), {
+              appCode: "TOO_MANY_PENDING_ORDERS",
+            })
+          }
+        }
+
         if (isInstantZeroCost && quote.coupon) {
           const couponRow = await tx.promoCoupon.findUnique({
             where: { id: quote.coupon.id },
@@ -1657,6 +1670,15 @@ export const planService = {
       }
     } catch (error: unknown) {
       const err = error as { code?: string; appCode?: string; meta?: { target?: unknown } }
+      if (err.appCode === "TOO_MANY_PENDING_ORDERS") {
+        return {
+          ok: false,
+          status: 429,
+          code: "TOO_MANY_PENDING_ORDERS",
+          message:
+            "You already have pending payment verifications under review. Please wait for admin approval before submitting another.",
+        }
+      }
       if (err.appCode === "COUPON_EXHAUSTED") {
         return {
           ok: false,
@@ -1822,6 +1844,7 @@ export const planService = {
   async processPaymentWebhook(input: {
     rawBody: string
     signatureHeader: string | null
+    timestampHeader?: string | null
     request?: Request
   }): Promise<
     ServiceResult<{
@@ -1844,7 +1867,8 @@ export const planService = {
     const signatureValid = verifyWebhookSignature(
       input.rawBody,
       input.signatureHeader,
-      secret
+      secret,
+      input.timestampHeader
     )
     if (!signatureValid) {
       await recordAuditEvent({
@@ -2080,13 +2104,27 @@ export const planService = {
                 select: { maxRedemptions: true },
               })
               if (coupon && coupon.maxRedemptions !== null) {
-                await tx.promoCoupon.updateMany({
+                const bumped = await tx.promoCoupon.updateMany({
                   where: {
                     id: order.couponId,
                     redeemedCount: { lt: coupon.maxRedemptions },
                   },
                   data: { redeemedCount: { increment: 1 } },
                 })
+                if (bumped.count !== 1) {
+                  await tx.paymentOrder.update({
+                    where: { id: order.id },
+                    data: {
+                      status: "REJECTED",
+                      rejectionReason:
+                        "Coupon redemption cap reached before payment confirmation.",
+                    },
+                  })
+                  return {
+                    resultingStatus: "REJECTED" as PaymentOrderStatus,
+                    transitionedToPaid: false,
+                  }
+                }
               } else if (coupon) {
                 await tx.promoCoupon.updateMany({
                   where: { id: order.couponId },
@@ -2791,9 +2829,21 @@ export const planService = {
     pagination: PaginationMeta
   }> {
     const { page, pageSize, skip } = resolvePagination(input, 12, 50)
+    const VALID_PAYMENT_STATUSES = new Set<PaymentOrderStatus>([
+      "PENDING",
+      "UNDER_REVIEW",
+      "PAID",
+      "REJECTED",
+      "CANCELLED",
+      "REFUNDED",
+      "EXPIRED",
+    ])
+    const upperStatus = input.status?.trim().toUpperCase()
     const statusFilter =
-      input.status && input.status !== "ALL"
-        ? (input.status.toUpperCase() as PaymentOrderStatus)
+      upperStatus &&
+      upperStatus !== "ALL" &&
+      VALID_PAYMENT_STATUSES.has(upperStatus as PaymentOrderStatus)
+        ? (upperStatus as PaymentOrderStatus)
         : undefined
     const q = input.q?.trim().toLowerCase() || ""
 

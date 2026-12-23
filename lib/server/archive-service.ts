@@ -895,8 +895,9 @@ export const archiveService = {
           )
         : false
 
+      const solutionsLockedMem = !userId || hasLiveInProgress
       const qMap = new Map(state.questions.map((q) => [q.id, q]))
-      const questions = hasLiveInProgress
+      const questions = solutionsLockedMem
         ? []
         : raw.questionIds
             .map((qid, idx) => {
@@ -939,11 +940,12 @@ export const archiveService = {
       return {
         exam,
         userAttempts,
-        solutionsLocked: hasLiveInProgress,
-        ...(hasLiveInProgress
+        solutionsLocked: solutionsLockedMem,
+        ...(solutionsLockedMem
           ? {
-              solutionsLockReason:
-                "Solutions are locked while you have an active Live Model Test in progress.",
+              solutionsLockReason: !userId
+                ? "Sign in to view full archived exam solutions."
+                : "Solutions are locked while you have an active Live Model Test in progress.",
             }
           : {}),
         questions,
@@ -1009,14 +1011,17 @@ export const archiveService = {
               status: "IN_PROGRESS",
               isArchivePractice: false,
               expiresAt: { gt: new Date() },
-              exam: { type: "LIVE_MODEL_TEST", status: { in: ["PUBLISHED", "LIVE"] } },
+              exam: {
+                type: { in: ["LIVE_MODEL_TEST", "FRIEND_CHALLENGE"] },
+                status: { in: ["PUBLISHED", "LIVE"] },
+              },
             },
             select: { id: true },
           }),
         ])
       : [[], null, null]
 
-    const solutionsLocked = Boolean(activeLiveAttempt)
+    const solutionsLocked = !userId || Boolean(activeLiveAttempt)
 
     const latestRev = dbExam.revisions[0]
     const questions = solutionsLocked
@@ -1126,8 +1131,9 @@ export const archiveService = {
       solutionsLocked,
       ...(solutionsLocked
         ? {
-            solutionsLockReason:
-              "Solutions are locked while you have an active Live Model Test in progress.",
+            solutionsLockReason: !userId
+              ? "Sign in to view full archived exam solutions."
+              : "Solutions are locked while you have an active Live Model Test or Friend Challenge in progress.",
           }
         : {}),
       questions,
@@ -1139,7 +1145,8 @@ export const archiveService = {
         toStatus: ev.toStatus,
         reason: ev.reason,
         actorId: ev.actorId,
-        actorName: ev.actor?.name ?? ev.actor?.email ?? null,
+        actorName:
+          ev.actor?.name?.trim() || (ev.actorId ? "Administrator" : null),
         snapshotStats: (ev.snapshotStats as Record<string, unknown> | null) ?? null,
         createdAtMs: ev.createdAt.getTime(),
       })),
@@ -1191,7 +1198,12 @@ export const archiveService = {
     }
 
     const exists = await prisma.exam.findFirst({
-      where: { id: examId, deletedAt: null },
+      where: {
+        id: examId,
+        status: "ARCHIVED",
+        deletedAt: null,
+        OR: [{ visibility: "PUBLIC" }, { createdById: userId }],
+      },
       select: { id: true, bookmarkCount: true },
     })
     if (!exists) {

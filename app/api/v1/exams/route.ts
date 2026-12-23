@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
-import { hubDb } from "@/lib/server/hub-db"
+import { hubDb, isMemoryTestMode } from "@/lib/server/hub-db"
+import { getActiveExamLockState } from "@/lib/server/review-helpers"
 import { createCustomExamSchema } from "@/lib/validators/platform"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
@@ -51,6 +52,20 @@ async function handlePostExam(request: NextRequest) {
   const body = await parseValidatedBody(request, createCustomExamSchema)
   if (!body.ok) {
     return body.response
+  }
+
+  if (!isMemoryTestMode()) {
+    const { hasActiveRankedOrLive } = await getActiveExamLockState(
+      auth.user.id,
+      Date.now()
+    )
+    if (hasActiveRankedOrLive) {
+      return apiError(
+        "Custom drills are paused while a live or friend challenge exam is in progress.",
+        403,
+        "LIVE_EXAM_IN_PROGRESS"
+      )
+    }
   }
 
   const exam = await hubDb.exams.createCustom(auth.user.id, body.data)

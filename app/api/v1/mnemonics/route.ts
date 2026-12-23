@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto"
 import type { NextRequest } from "next/server"
 import { isStaffRole } from "@/auth.config"
-import { authenticateRequest, requireAuth } from "@/lib/server/auth-service"
+import { requireAuth } from "@/lib/server/auth-service"
 import { prisma } from "@/lib/server/prisma"
 import { isMemoryTestMode } from "@/lib/server/hub-db"
+import { getActiveExamLockState } from "@/lib/server/review-helpers"
 import { getPlatformState } from "@/lib/server/platform-store"
 import { createMnemonicSchema } from "@/lib/validators/platform"
 import { withApiGuard } from "@/lib/server/api-guard"
@@ -11,17 +12,17 @@ import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import { apiError, apiSuccess, parseValidatedBody } from "@/lib/server/response"
 
 async function handleGetMnemonics(request: NextRequest) {
-  const auth = await authenticateRequest(request)
+  const authResult = await requireAuth(request)
+  if (!authResult.ok) return authResult.response
+  const auth = authResult
   const questionId = request.nextUrl.searchParams.get("questionId")
-  const isStaff = isStaffRole(auth?.user.role)
+  const isStaff = isStaffRole(auth.user.role)
 
   if (isMemoryTestMode()) {
     const state = getPlatformState()
     let items = state.mnemonics.filter(
       (m) =>
-        m.status === "PUBLISHED" ||
-        isStaff ||
-        (auth && m.authorId === auth.user.id)
+        m.status === "PUBLISHED" || isStaff || m.authorId === auth.user.id
     )
     if (questionId) items = items.filter((m) => m.questionId === questionId)
     const formatted = items
@@ -33,29 +34,57 @@ async function handleGetMnemonics(request: NextRequest) {
         authorName: m.authorName,
         content: m.content,
         upvotesCount: m.upvotesCount,
-        upvotedByMe: auth ? m.voterIds.includes(auth.user.id) : false,
+        upvotedByMe: m.voterIds.includes(auth.user.id),
         status: m.status,
         createdAtMs: m.createdAtMs,
       }))
     return apiSuccess({ mnemonics: formatted }, "Mnemonics retrieved.")
   }
 
+  const { hasActiveRankedOrLive } = await getActiveExamLockState(
+    auth.user.id,
+    Date.now()
+  )
+  if (hasActiveRankedOrLive) {
+    return apiError(
+      "Mnemonics are paused while a live or friend challenge exam is in progress.",
+      403,
+      "LIVE_EXAM_IN_PROGRESS"
+    )
+  }
+
   const rows = await prisma.questionMnemonic.findMany({
     where: {
       deletedAt: null,
       ...(questionId ? { questionId } : {}),
+      question: {
+        deletedAt: null,
+        NOT: {
+          examQuestions: {
+            some: {
+              exam: {
+                type: "LIVE_MODEL_TEST",
+                status: { in: ["PUBLISHED", "LIVE", "SCHEDULED"] },
+                deletedAt: null,
+                OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }],
+              },
+            },
+          },
+        },
+      },
       ...(isStaff
         ? {}
         : {
-            OR: [
-              { status: "PUBLISHED" },
-              ...(auth ? [{ userId: auth.user.id }] : []),
-            ],
+            OR: [{ status: "PUBLISHED" }, { userId: auth.user.id }],
           }),
     },
     include: {
-      user: { select: { name: true, email: true } },
-      votes: { select: { userId: true } },
+      user: { select: { name: true } },
+      votes: {
+        where: { userId: auth.user.id },
+        select: { userId: true },
+        take: 1,
+      },
     },
     orderBy: { upvotesCount: "desc" },
     take: 40,
@@ -65,10 +94,10 @@ async function handleGetMnemonics(request: NextRequest) {
     id: m.id,
     questionId: m.questionId,
     authorId: m.userId,
-    authorName: m.user.name || m.user.email,
+    authorName: m.user.name?.trim() || "Aspirant",
     content: m.content,
     upvotesCount: m.upvotesCount,
-    upvotedByMe: auth ? m.votes.some((v) => v.userId === auth.user.id) : false,
+    upvotedByMe: m.votes.length > 0,
     status: m.status,
     createdAtMs: m.createdAt.getTime(),
   }))

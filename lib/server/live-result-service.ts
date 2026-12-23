@@ -1,5 +1,6 @@
 import "server-only"
 import { prisma } from "@/lib/server/prisma"
+import { getOrSetCache } from "@/lib/server/cache"
 import { isMemoryTestMode } from "@/lib/server/hub-db"
 import { getPlatformState } from "@/lib/server/platform-store"
 import { isLiveExamResultSealed } from "@/lib/live-exam-policy"
@@ -191,16 +192,16 @@ export async function getExamParticipantCount(examId: string): Promise<number> {
     return userIds.size
   }
 
-  const rows = await prisma.examAttempt.findMany({
-    where: {
-      examId,
-      status: { not: "IN_PROGRESS" },
-      isRanked: true,
-    },
-    select: { userId: true },
-    distinct: ["userId"],
+  return getOrSetCache(`exam:participants:${examId}`, 30, async () => {
+    const rows = await prisma.$queryRaw<Array<{ cnt: bigint | number }>>`
+      SELECT COUNT(DISTINCT userId) AS cnt
+      FROM exam_attempts
+      WHERE examId = ${examId}
+        AND status <> 'IN_PROGRESS'
+        AND isRanked = 1
+    `
+    return Number(rows[0]?.cnt ?? 0)
   })
-  return rows.length
 }
 
 export async function getLiveExamMeritList(
@@ -232,43 +233,141 @@ export async function getLiveExamMeritList(
     )
   }
 
-  const rows = await prisma.examAttempt.findMany({
-    where: {
-      examId,
-      status: { not: "IN_PROGRESS" },
-      isRanked: true,
-    },
-    select: {
-      userId: true,
-      finalScoreCenti: true,
-      totalCorrect: true,
-      totalWrong: true,
-      totalSkipped: true,
-      durationSec: true,
-      submittedAt: true,
-      user: { select: { name: true, email: true } },
-    },
-    orderBy: [
-      { finalScoreCenti: "desc" },
-      { durationSec: "asc" },
-      { submittedAt: "asc" },
-    ],
-    take: 500,
-  })
+  // Cache exam-wide aggregates + Top 10 merit list (eliminates 500-row truncation & exam-close stampedes)
+  const shared = await getOrSetCache(`merit:${examId}`, 45, async () => {
+    const [agg, topRows] = await Promise.all([
+      prisma.examAttempt.aggregate({
+        where: {
+          examId,
+          status: { not: "IN_PROGRESS" },
+          isRanked: true,
+        },
+        _count: { _all: true },
+        _avg: { finalScoreCenti: true },
+        _max: { finalScoreCenti: true },
+      }),
+      prisma.examAttempt.findMany({
+        where: {
+          examId,
+          status: { not: "IN_PROGRESS" },
+          isRanked: true,
+        },
+        select: {
+          userId: true,
+          finalScoreCenti: true,
+          totalCorrect: true,
+          totalWrong: true,
+          totalSkipped: true,
+          durationSec: true,
+          submittedAt: true,
+          user: { select: { name: true } },
+        },
+        orderBy: [
+          { finalScoreCenti: "desc" },
+          { durationSec: "asc" },
+          { submittedAt: "asc" },
+        ],
+        take: 10,
+      }),
+    ])
 
-  return computeMeritFromRows(
-    rows.map((r) => ({
+    const totalParticipants = agg._count._all
+    const avgScoreCenti =
+      typeof agg._avg.finalScoreCenti === "number"
+        ? Math.round(agg._avg.finalScoreCenti)
+        : 0
+    const topScoreCenti = agg._max.finalScoreCenti ?? 0
+    const topScorers = topRows.map((r, idx) => ({
+      rank: idx + 1,
       userId: r.userId,
-      name: r.user.name || r.user.email.split("@")[0] || "Candidate",
+      name: r.user.name?.trim() || "Candidate",
       finalScoreCenti: r.finalScoreCenti,
       totalCorrect: r.totalCorrect,
       totalWrong: r.totalWrong,
       totalSkipped: r.totalSkipped,
       durationSec: r.durationSec,
       submittedAtMs: r.submittedAt ? r.submittedAt.getTime() : null,
+    }))
+
+    return { totalParticipants, avgScoreCenti, topScoreCenti, topScorers }
+  })
+
+  if (shared.totalParticipants === 0) {
+    return {
+      totalParticipants: 0,
+      userRank: null,
+      percentile: null,
+      avgScoreCenti: 0,
+      topScoreCenti: 0,
+      topScorers: [],
+    }
+  }
+
+  let userRank: number | null = null
+  const inTop = shared.topScorers.find((s) => s.userId === currentUserId)
+  if (inTop) {
+    userRank = inTop.rank
+  } else {
+    const mine = await prisma.examAttempt.findFirst({
+      where: {
+        examId,
+        userId: currentUserId,
+        status: { not: "IN_PROGRESS" },
+        isRanked: true,
+      },
+      select: { finalScoreCenti: true, durationSec: true, submittedAt: true },
+      orderBy: [{ finalScoreCenti: "desc" }, { durationSec: "asc" }],
+    })
+    if (mine) {
+      const aheadCount = await prisma.examAttempt.count({
+        where: {
+          examId,
+          status: { not: "IN_PROGRESS" },
+          isRanked: true,
+          OR: [
+            { finalScoreCenti: { gt: mine.finalScoreCenti } },
+            {
+              finalScoreCenti: mine.finalScoreCenti,
+              durationSec: { lt: mine.durationSec },
+            },
+            ...(mine.submittedAt
+              ? [
+                  {
+                    finalScoreCenti: mine.finalScoreCenti,
+                    durationSec: mine.durationSec,
+                    submittedAt: { lt: mine.submittedAt },
+                  },
+                ]
+              : []),
+          ],
+        },
+      })
+      userRank = aheadCount + 1
+    }
+  }
+
+  const percentile =
+    userRank !== null
+      ? Number(
+          (
+            ((shared.totalParticipants - userRank + 1) /
+              shared.totalParticipants) *
+            100
+          ).toFixed(1)
+        )
+      : null
+
+  return {
+    totalParticipants: shared.totalParticipants,
+    userRank,
+    percentile,
+    avgScoreCenti: shared.avgScoreCenti,
+    topScoreCenti: shared.topScoreCenti,
+    topScorers: shared.topScorers.map((entry) => ({
+      ...entry,
+      isCurrentUser: entry.userId === currentUserId,
     })),
-    currentUserId
-  )
+  }
 }
 
 export async function getExamResultForUser(

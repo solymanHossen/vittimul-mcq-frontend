@@ -9,6 +9,7 @@ import type { LeaderboardEntry } from "@/types/domain"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/ui/empty-state"
+import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import {
   FilterField,
   FilterPopover,
@@ -190,6 +191,14 @@ export function LeaderboardClient() {
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
       <h1 className="sr-only">Leaderboard</h1>
+
+      {leaderboardQuery.isError && (
+        <QueryErrorAlert
+          title="Could not load leaderboard"
+          description="Ranking data is temporarily unavailable. Please retry."
+          onRetry={() => void leaderboardQuery.refetch()}
+        />
+      )}
 
       {/* Unified Filter Toolbar */}
       <FilterToolbar

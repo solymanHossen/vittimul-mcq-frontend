@@ -151,6 +151,49 @@ function getCompletedQuestStore(): Map<string, number> {
   return g.__vittimulCompletedQuests
 }
 
+interface QuestRuntimeState {
+  lockedAnswers: Map<string, "A" | "B" | "C" | "D">
+  fiftyFiftyUsed: number
+  mnemonicUsed: number
+  rescueHealed: boolean
+  expMs: number
+}
+
+function getQuestRuntimeStore(): Map<string, QuestRuntimeState> {
+  const g = globalThis as typeof globalThis & {
+    __vittimulQuestRuntime?: Map<string, QuestRuntimeState>
+  }
+  if (!g.__vittimulQuestRuntime) {
+    g.__vittimulQuestRuntime = new Map<string, QuestRuntimeState>()
+  }
+  return g.__vittimulQuestRuntime
+}
+
+function getOrCreateQuestRuntime(
+  questId: string,
+  expMs: number
+): QuestRuntimeState {
+  const store = getQuestRuntimeStore()
+  const nowMs = Date.now()
+  if (store.size > 5000) {
+    for (const [k, v] of store) {
+      if (v.expMs <= nowMs) store.delete(k)
+    }
+  }
+  let entry = store.get(questId)
+  if (!entry) {
+    entry = {
+      lockedAnswers: new Map(),
+      fiftyFiftyUsed: 0,
+      mnemonicUsed: 0,
+      rescueHealed: false,
+      expMs,
+    }
+    store.set(questId, entry)
+  }
+  return entry
+}
+
 function normalizeDifficulty(val: number): 1 | 2 | 3 {
   if (val <= 1) return 1
   if (val >= 3) return 3
@@ -568,19 +611,26 @@ export async function getQuestOverview(
       },
       _count: { _all: true },
     }),
-    prisma.userQuestionProgress.findMany({
-      where: {
-        userId,
-        question: { status: "PUBLISHED", deletedAt: null },
-      },
-      select: {
-        mistakeCount: true,
-        repetitions: true,
-        nextReviewAt: true,
-        lastReviewedAt: true,
-        question: { select: { topicId: true } },
-      },
-    }),
+    prisma.$queryRaw<
+      Array<{ topicId: string; dueCnt: bigint | number; mistakeCnt: bigint | number }>
+    >`
+      SELECT
+        q.topicId AS topicId,
+        SUM(
+          CASE
+            WHEN (uqp.lastReviewedAt IS NOT NULL OR uqp.repetitions > 0 OR uqp.mistakeCount > 0)
+              AND uqp.nextReviewAt <= ${new Date(nowMs)}
+            THEN 1 ELSE 0
+          END
+        ) AS dueCnt,
+        SUM(CASE WHEN uqp.mistakeCount > 0 THEN 1 ELSE 0 END) AS mistakeCnt
+      FROM user_question_progress uqp
+      INNER JOIN questions q ON q.id = uqp.questionId
+      WHERE uqp.userId = ${userId}
+        AND q.status = 'PUBLISHED'
+        AND q.deletedAt IS NULL
+      GROUP BY q.topicId
+    `,
   ])
 
   const qCountByTopic = new Map(
@@ -602,17 +652,10 @@ export async function getQuestOverview(
   const dueByTopic = new Map<string, number>()
   const mistakesByTopic = new Map<string, number>()
   for (const row of progressRows) {
-    const tid = row.question.topicId
-    if (row.mistakeCount > 0) {
-      mistakesByTopic.set(tid, (mistakesByTopic.get(tid) ?? 0) + 1)
-    }
-    const reviewed =
-      row.lastReviewedAt !== null ||
-      row.repetitions > 0 ||
-      row.mistakeCount > 0
-    if (reviewed && row.nextReviewAt.getTime() <= nowMs) {
-      dueByTopic.set(tid, (dueByTopic.get(tid) ?? 0) + 1)
-    }
+    const dueCnt = Number(row.dueCnt ?? 0)
+    const mistakeCnt = Number(row.mistakeCnt ?? 0)
+    if (dueCnt > 0) dueByTopic.set(row.topicId, dueCnt)
+    if (mistakeCnt > 0) mistakesByTopic.set(row.topicId, mistakeCnt)
   }
 
   const allTopicNodes: QuestTopicNode[] = prismaTopics.map((topic) => {
@@ -635,7 +678,7 @@ export async function getQuestOverview(
       return !pm || pm.masteryScore < 40
     })
 
-    const isConquered = masteryScore >= 75 && totalAnswered >= 5
+    const isConquered = masteryScore >= 75 && totalAnswered >= 3
     let status: QuestTopicStatus
     if (isConquered && dueCount > 0) {
       status = "SHIELD_WEAK"
@@ -1130,7 +1173,79 @@ export async function startQuestRun(
     }
   }
 
-  const defendShield = Boolean(input.defendShield)
+  // Verify prerequisite unlock for non-LEARN stages and validate defendShield server-side
+  if (input.stage !== "LEARN") {
+    let prereqIds: string[] = []
+    if (isMemoryTestMode()) {
+      prereqIds = getPlatformState()
+        .prerequisites.filter((p) => p.topicId === input.topicId)
+        .map((p) => p.prerequisiteId)
+      if (prereqIds.length > 0) {
+        const pmap = getUserProgressMap(userId)
+        const state = getPlatformState()
+        for (const pid of prereqIds) {
+          const qs = state.questions.filter(
+            (q) => q.topicId === pid && q.status === "PUBLISHED"
+          )
+          let ans = 0
+          let cor = 0
+          for (const q of qs) {
+            const p = pmap[q.id]
+            if (p && (p.lastReviewedAtMs != null || p.repetitions > 0 || p.mistakeCount > 0)) {
+              ans += Math.max(1, p.repetitions + p.mistakeCount)
+              cor += p.repetitions
+            }
+          }
+          const score = ans > 0 ? Math.round((cor / ans) * 100) : 0
+          if (score < 40) {
+            return {
+              ok: false,
+              status: 403,
+              code: "TOPIC_LOCKED",
+              message:
+                "Reach at least 40% mastery on the prerequisite topic before unlocking this stage.",
+            }
+          }
+        }
+      }
+    } else {
+      const prereqs = await prisma.topicPrerequisite.findMany({
+        where: { topicId: input.topicId },
+        select: { prerequisiteId: true },
+      })
+      prereqIds = prereqs.map((p) => p.prerequisiteId)
+      if (prereqIds.length > 0) {
+        const masteries = await prisma.userTopicMastery.findMany({
+          where: { userId, topicId: { in: prereqIds } },
+          select: { topicId: true, masteryScore: true },
+        })
+        const mMap = new Map(masteries.map((m) => [m.topicId, m.masteryScore]))
+        if (prereqIds.some((pid) => (mMap.get(pid) ?? 0) < 40)) {
+          return {
+            ok: false,
+            status: 403,
+            code: "TOPIC_LOCKED",
+            message:
+              "Reach at least 40% mastery on the prerequisite topic before unlocking this stage.",
+          }
+        }
+      }
+    }
+  }
+
+  let hasDueInTopic = false
+  for (const q of candidates.topicQuestions) {
+    const p = progressByQid.get(q.id)
+    if (
+      p &&
+      (p.lastReviewedAtMs !== null || p.repetitions > 0 || p.mistakeCount > 0) &&
+      p.nextReviewAtMs <= nowMs
+    ) {
+      hasDueInTopic = true
+      break
+    }
+  }
+  const defendShield = Boolean(input.defendShield && hasDueInTopic)
   const { selected, rescuePool } = selectStageQuestions({
     stage: input.stage,
     defendShield,
@@ -1220,7 +1335,17 @@ export async function getQuestHint(
     }
   }
 
+  const runtime = getOrCreateQuestRuntime(claims.questId, claims.expMs)
   if (hintType === "FIFTY_FIFTY") {
+    if (runtime.fiftyFiftyUsed >= 1) {
+      return {
+        ok: false,
+        status: 400,
+        code: "LIFELINE_EXHAUSTED",
+        message: "You have already used your 50/50 lifeline in this run.",
+      }
+    }
+    runtime.fiftyFiftyUsed += 1
     const wrongKeys = q.options
       .filter((o) => !o.isCorrect)
       .map((o) => o.optionKey)
@@ -1242,6 +1367,16 @@ export async function getQuestHint(
       },
     }
   }
+
+  if (runtime.mnemonicUsed >= 1) {
+    return {
+      ok: false,
+      status: 400,
+      code: "LIFELINE_EXHAUSTED",
+      message: "You have already used your Hint lifeline in this run.",
+    }
+  }
+  runtime.mnemonicUsed += 1
 
   return {
     ok: true,
@@ -1292,11 +1427,18 @@ export async function checkQuestAnswer(
     }
   }
 
+  // Lock the user's first submitted choice per (questId, questionId) to prevent answer-oracle probing
+  const runtime = getOrCreateQuestRuntime(claims.questId, claims.expMs)
+  const lockedKey = runtime.lockedAnswers.get(questionId) ?? optionKey
+  if (!runtime.lockedAnswers.has(questionId)) {
+    runtime.lockedAnswers.set(questionId, optionKey)
+  }
+
   return {
     ok: true,
     data: {
       questionId,
-      isCorrect: optionKey === correctOpt.optionKey,
+      isCorrect: lockedKey === correctOpt.optionKey,
       correctOptionKey: correctOpt.optionKey,
       explanation: q.explanation,
       mnemonic: q.mnemonic,
@@ -1383,6 +1525,10 @@ export async function verifyQuestRescue(
 
   const totalCount = feedback.length
   const healed = totalCount > 0 && correctCount >= Math.min(2, totalCount)
+  if (healed) {
+    const runtime = getOrCreateQuestRuntime(claims.questId, claims.expMs)
+    runtime.rescueHealed = true
+  }
 
   return {
     ok: true,
@@ -1432,8 +1578,8 @@ export async function completeQuestRun(
       message: "This quest run has already been completed.",
     }
   }
-  completedStore.set(claims.questId, claims.expMs)
 
+  const runtime = getOrCreateQuestRuntime(claims.questId, claims.expMs)
   const questionMap = await loadQuestionsByIds(claims.questionIds)
   const answerMap = new Map(
     submittedAnswers.map((a) => [a.questionId, a])
@@ -1458,7 +1604,9 @@ export async function completeQuestRun(
     if (!q || !correctOpt) continue
 
     const submitted = answerMap.get(qid)
-    const selectedKey = submitted?.optionKey ?? null
+    // Prefer server-locked first answer from ANSWER action so probing ANSWER can never cheat COMPLETE
+    const selectedKey =
+      runtime.lockedAnswers.get(qid) ?? submitted?.optionKey ?? null
     const timeSec = Math.max(
       2,
       Math.min(180, Math.round(submitted?.timeSpentSec ?? 15))
@@ -1498,8 +1646,11 @@ export async function completeQuestRun(
     totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0
   const config = STAGE_CONFIGS[claims.stage]
   const feverTriggered = maxCombo >= 5
-  const survivedHearts =
-    config.maxHearts === null || wrongCount < config.maxHearts + 1 // allows 1 rescue heal
+  const allowedHeartLosses =
+    config.maxHearts === null
+      ? Number.POSITIVE_INFINITY
+      : config.maxHearts + (runtime.rescueHealed ? 1 : 0)
+  const survivedHearts = wrongCount < allowedHeartLosses
   const passed = accuracyPercent >= config.passAccuracy && survivedHearts
   const bossDefeated = claims.stage === "BOSS" && passed
   const shieldRestored = claims.defendShield && accuracyPercent >= 60
@@ -1577,6 +1728,9 @@ export async function completeQuestRun(
       })
     }
 
+    completedStore.set(claims.questId, claims.expMs)
+    getQuestRuntimeStore().delete(claims.questId)
+
     return {
       ok: true,
       data: {
@@ -1616,32 +1770,31 @@ export async function completeQuestRun(
     existingProgressRows.map((r) => [r.questionId, r])
   )
 
-  const existingMastery = await prisma.userTopicMastery.findUnique({
-    where: { userId_topicId: { userId, topicId: claims.topicId } },
-  })
-
-  const nextTotalAnswered =
-    (existingMastery?.totalAnswered ?? 0) + gradedForFsrs.length
-  const nextTotalCorrect = (existingMastery?.totalCorrect ?? 0) + correctCount
-  const nextTotalTime = (existingMastery?.totalTimeSec ?? 0) + totalTimeSec
-  let nextMasteryScore =
-    nextTotalAnswered > 0
-      ? Math.round((nextTotalCorrect / nextTotalAnswered) * 100)
-      : accuracyPercent
-  if (bossDefeated) {
-    nextMasteryScore = Math.max(nextMasteryScore, 80)
-  } else if (claims.stage === "BLITZ" && passed) {
-    nextMasteryScore = Math.max(nextMasteryScore, 65)
-  }
-  nextMasteryScore = Math.max(0, Math.min(100, nextMasteryScore))
-  updatedMasteryScore = nextMasteryScore
-
   const today = new Date()
   today.setUTCHours(0, 0, 0, 0)
   const boundedStudySec = Math.max(15, Math.min(1800, totalTimeSec))
   const answeredCount = Math.min(50, gradedForFsrs.length)
 
-  await prisma.$transaction(async (tx) => {
+  updatedMasteryScore = await prisma.$transaction(async (tx) => {
+    const existingMastery = await tx.userTopicMastery.findUnique({
+      where: { userId_topicId: { userId, topicId: claims.topicId } },
+    })
+
+    const nextTotalAnswered =
+      (existingMastery?.totalAnswered ?? 0) + gradedForFsrs.length
+    const nextTotalCorrect = (existingMastery?.totalCorrect ?? 0) + correctCount
+    const nextTotalTime = (existingMastery?.totalTimeSec ?? 0) + totalTimeSec
+    let nextMasteryScore =
+      nextTotalAnswered > 0
+        ? Math.round((nextTotalCorrect / nextTotalAnswered) * 100)
+        : accuracyPercent
+    if (bossDefeated) {
+      nextMasteryScore = Math.max(nextMasteryScore, 80)
+    } else if (claims.stage === "BLITZ" && passed) {
+      nextMasteryScore = Math.max(nextMasteryScore, 65)
+    }
+    nextMasteryScore = Math.max(0, Math.min(100, nextMasteryScore))
+
     for (const item of gradedForFsrs) {
       const existing = existingProgressByQid.get(item.questionId)
       const currentState = existing
@@ -1754,11 +1907,17 @@ export async function completeQuestRun(
         },
       })
     }
+
+    return nextMasteryScore
   })
 
   if (xpEarned > 0) {
     void invalidateCacheByPrefix("leaderboard:")
   }
+
+  // Mark replay guard only after durable DB transaction succeeds
+  completedStore.set(claims.questId, claims.expMs)
+  getQuestRuntimeStore().delete(claims.questId)
 
   return {
     ok: true,

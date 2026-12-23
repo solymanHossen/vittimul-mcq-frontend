@@ -86,11 +86,35 @@ const START_PATHS = [
 ] as const
 
 export default function HomePage() {
+  const baseUrl =
+    process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
+    "https://vittimul.com"
+  const jsonLd = JSON.stringify([
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: "Vittimul MCQ",
+      url: baseUrl,
+      logo: `${baseUrl}/images/vittimul-logo-mark.png`,
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "Vittimul MCQ",
+      url: baseUrl,
+      inLanguage: ["bn", "en"],
+    },
+  ]).replace(/</g, "\\u003c")
+
   return (
     <div
       lang="bn"
       className="flex min-h-screen flex-col bg-background text-foreground"
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLd }}
+      />
       <Navbar locale="bn" />
       <main id="main-content" tabIndex={-1} className="flex-1">
         <LandingHero />

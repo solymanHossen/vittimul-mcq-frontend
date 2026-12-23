@@ -54,6 +54,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
+import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import {
   Field,
   FieldDescription,
@@ -173,7 +174,12 @@ export function PlansHubClient() {
   // Invoice receipt modal
   const [receiptOrder, setReceiptOrder] = useState<PaymentOrderDto | null>(null)
 
-  const { data: catalogData, isLoading: catalogLoading } = useQuery({
+  const {
+    data: catalogData,
+    isLoading: catalogLoading,
+    isError: catalogError,
+    refetch: refetchCatalog,
+  } = useQuery({
     queryKey: queryKeys.plans.catalog,
     queryFn: async ({ signal }) => {
       const res = await api.get<PlansCatalogResponse>("/plans", { signal })
@@ -182,7 +188,12 @@ export function PlansHubClient() {
     staleTime: 60 * 1000,
   })
 
-  const { data: billingData, isLoading: billingLoading } = useQuery({
+  const {
+    data: billingData,
+    isLoading: billingLoading,
+    isError: billingError,
+    refetch: refetchBilling,
+  } = useQuery({
     queryKey: queryKeys.plans.subscription({ page: ordersPage, pageSize: 8 }),
     queryFn: async ({ signal }) => {
       const res = await api.get<BillingSummaryResponse>(
@@ -510,6 +521,17 @@ export function PlansHubClient() {
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
       <h1 className="sr-only">Plans &amp; Billing</h1>
+
+      {(catalogError || billingError) && (
+        <QueryErrorAlert
+          title="Could not load billing information"
+          description="Plan details or invoice history could not be fetched right now."
+          onRetry={() => {
+            if (catalogError) void refetchCatalog()
+            if (billingError) void refetchBilling()
+          }}
+        />
+      )}
 
       {/* Row 1: Bold Active Plan + 3 Live Daily Quota KPI Cards */}
       {entitlements && currentPlan && (
@@ -1303,6 +1325,28 @@ export function PlansHubClient() {
                   </AlertDescription>
                 </Alert>
               )}
+
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                By submitting payment you agree to our{" "}
+                <a
+                  href="/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-foreground underline underline-offset-4 hover:text-primary"
+                >
+                  Terms
+                </a>{" "}
+                and{" "}
+                <a
+                  href="/refund-policy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-foreground underline underline-offset-4 hover:text-primary"
+                >
+                  Refund Policy
+                </a>
+                .
+              </p>
 
               <DialogFooter className="gap-2.5 pt-2">
                 <Button

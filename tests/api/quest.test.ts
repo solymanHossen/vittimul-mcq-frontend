@@ -61,9 +61,36 @@ describe("Subject Quest Game API", () => {
     expect(subjectBody.data.topics.length).toBeGreaterThan(0)
   })
 
-  it("runs a full server-verified Boss Fight with lifelines, rescue, FSRS sync, and replay protection", async () => {
+  it("runs a full server-verified Boss Fight with prerequisite gate, lifelines, rescue, FSRS sync, and replay protection", async () => {
     const state = getPlatformState()
-    const firstTopic = state.topics[0]
+    const lockedTopic = state.topics.find((t) =>
+      state.prerequisites.some((p) => p.topicId === t.id)
+    )
+    expect(lockedTopic).toBeDefined()
+
+    // 0. Reject BOSS stage on prerequisite-locked topic
+    const lockedRes = await questPost(
+      new NextRequest("http://localhost:3006/api/v1/quest", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: "START",
+          subjectId: lockedTopic!.subjectId,
+          topicId: lockedTopic!.id,
+          stage: "BOSS",
+        }),
+      })
+    )
+    expect(lockedRes.status).toBe(403)
+    const lockedBody = await lockedRes.json()
+    expect(lockedBody.code).toBe("TOPIC_LOCKED")
+
+    const firstTopic = state.topics.find(
+      (t) => !state.prerequisites.some((p) => p.topicId === t.id)
+    )!
     expect(firstTopic).toBeDefined()
 
     // 1. START BOSS stage and verify no answer/explanation leaks
@@ -127,6 +154,26 @@ describe("Subject Quest Game API", () => {
     const fiftyBody = await fiftyRes.json()
     expect(fiftyBody.data.eliminatedKeys.length).toBeGreaterThan(0)
     expect(fiftyBody.data.eliminatedKeys).not.toContain(trueKey)
+
+    // Repeat FIFTY_FIFTY in same run must be rejected
+    const secondFiftyRes = await questPost(
+      new NextRequest("http://localhost:3006/api/v1/quest", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: "HINT",
+          questToken,
+          questionId: firstQ.id,
+          hintType: "FIFTY_FIFTY",
+        }),
+      })
+    )
+    expect(secondFiftyRes.status).toBe(400)
+    const secondFiftyBody = await secondFiftyRes.json()
+    expect(secondFiftyBody.code).toBe("LIFELINE_EXHAUSTED")
 
     const hintRes = await questPost(
       new NextRequest("http://localhost:3006/api/v1/quest", {
@@ -279,5 +326,80 @@ describe("Subject Quest Game API", () => {
     expect(replayRes.status).toBe(409)
     const replayBody = await replayRes.json()
     expect(replayBody.code).toBe("QUEST_ALREADY_COMPLETED")
+  })
+
+  it("locks first submitted ANSWER server-side to block ANSWER->COMPLETE oracle tampering", async () => {
+    const state = getPlatformState()
+    const unlockedTopic = state.topics.find(
+      (t) => !state.prerequisites.some((p) => p.topicId === t.id)
+    )!
+
+    const startRes = await questPost(
+      new NextRequest("http://localhost:3006/api/v1/quest", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: "START",
+          subjectId: unlockedTopic.subjectId,
+          topicId: unlockedTopic.id,
+          stage: "LEARN",
+        }),
+      })
+    )
+    expect(startRes.status).toBe(200)
+    const startBody = await startRes.json()
+    const questToken = startBody.data.questToken as string
+    const questions = startBody.data.questions as Array<{ id: string }>
+    const firstQ = questions[0]
+    const refQ = state.questions.find((q) => q.id === firstQ.id)!
+    const wrongKey = refQ.options.find((o) => !o.isCorrect)!.optionKey
+
+    // Submit wrong answer during ANSWER check
+    const wrongAnsRes = await questPost(
+      new NextRequest("http://localhost:3006/api/v1/quest", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: "ANSWER",
+          questToken,
+          questionId: firstQ.id,
+          optionKey: wrongKey,
+        }),
+      })
+    )
+    expect(wrongAnsRes.status).toBe(200)
+    expect((await wrongAnsRes.json()).data.isCorrect).toBe(false)
+
+    // Attempt to tamper COMPLETE payload with all correct keys
+    const tamperedAnswers = questions.map((q) => {
+      const ref = state.questions.find((sq) => sq.id === q.id)!
+      const key = ref.options.find((o) => o.isCorrect)!.optionKey
+      return { questionId: q.id, optionKey: key, timeSpentSec: 5 }
+    })
+
+    const completeRes = await questPost(
+      new NextRequest("http://localhost:3006/api/v1/quest", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          action: "COMPLETE",
+          questToken,
+          answers: tamperedAnswers,
+        }),
+      })
+    )
+    expect(completeRes.status).toBe(201)
+    const completeBody = await completeRes.json()
+    // Locked wrong answer must prevent 100% score despite tampered COMPLETE payload
+    expect(completeBody.data.accuracyPercent).toBeLessThan(100)
   })
 })

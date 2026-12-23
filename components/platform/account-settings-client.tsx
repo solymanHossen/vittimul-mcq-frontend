@@ -502,11 +502,11 @@ export function AccountSettingsClient({
           {/* Personal Information Card */}
           <section
             aria-label="Personal information"
-            className="rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
+            className="rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
           >
             <form onSubmit={handleSaveProfile} className="flex flex-col gap-5">
               <div className="flex items-start gap-3.5">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
                   <User className="size-5" strokeWidth={2} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
@@ -522,7 +522,7 @@ export function AccountSettingsClient({
               <div className="border-t border-border/70 pt-5">
                 <FieldGroup className="gap-4">
                   {profileError && (
-                    <Alert variant="destructive" className="rounded-xl">
+                    <Alert variant="destructive" className="rounded-md">
                       <AlertDescription className="text-sm font-medium">
                         {profileError}
                       </AlertDescription>
@@ -541,7 +541,7 @@ export function AccountSettingsClient({
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Your display name"
-                      className="h-10.5 rounded-xl text-sm font-medium"
+                      className="h-10.5 rounded-md text-sm font-medium"
                       required
                     />
                   </Field>
@@ -560,7 +560,7 @@ export function AccountSettingsClient({
                           value={emailInput}
                           onChange={(e) => setEmailInput(e.target.value)}
                           placeholder="Add an email for account recovery"
-                          className="h-10.5 rounded-xl text-sm font-medium"
+                          className="h-10.5 rounded-md text-sm font-medium"
                         />
                         <p className="text-xs leading-relaxed text-muted-foreground">
                           Your account was created with Mobile OTP. Add an email
@@ -572,7 +572,7 @@ export function AccountSettingsClient({
                         <Input
                           id="profile-email"
                           value={currentUser.email}
-                          className="h-10.5 rounded-xl bg-muted/40 text-sm font-medium text-muted-foreground"
+                          className="h-10.5 rounded-md bg-muted/40 text-sm font-medium text-muted-foreground"
                           disabled
                           readOnly
                         />
@@ -602,10 +602,10 @@ export function AccountSettingsClient({
           {/* Mobile Number Verification Card */}
           <section
             aria-label="Mobile number verification"
-            className="flex flex-col gap-5 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
+            className="flex flex-col gap-5 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
           >
             <div className="flex items-start gap-3.5">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-success-subtle text-success">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-success-subtle text-success">
                 <Phone className="size-5" strokeWidth={2} aria-hidden="true" />
               </span>
               <div className="min-w-0">
@@ -621,7 +621,7 @@ export function AccountSettingsClient({
 
             <div className="flex flex-col gap-4 border-t border-border/70 pt-5">
               {phoneError && (
-                <Alert variant="destructive" className="rounded-xl">
+                <Alert variant="destructive" className="rounded-md">
                   <AlertDescription className="text-sm font-medium">
                     {phoneError}
                   </AlertDescription>
@@ -629,7 +629,7 @@ export function AccountSettingsClient({
               )}
 
               {!editingPhone ? (
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border/70 bg-muted/30 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-border/70 bg-muted/30 p-4">
                   <div className="flex flex-col gap-1">
                     <span className="font-display text-base font-bold text-foreground tabular-nums sm:text-lg">
                       {currentUser.phone
@@ -712,7 +712,7 @@ export function AccountSettingsClient({
                   className="flex flex-col gap-4"
                 >
                   {phoneDevOtp && (
-                    <Alert className="flex items-center justify-between rounded-xl border-primary/25 bg-accent/45 py-2.5 text-sm">
+                    <Alert className="flex items-center justify-between rounded-md border-primary/25 bg-accent/45 py-2.5 text-sm">
                       <span className="font-medium">
                         Dev OTP:{" "}
                         <strong className="font-mono font-bold">
@@ -804,14 +804,14 @@ export function AccountSettingsClient({
           <div className="flex min-w-0 flex-col gap-5">
             <section
               aria-label="Password management"
-              className="rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
+              className="rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
             >
               <form
                 onSubmit={handleChangePassword}
                 className="flex flex-col gap-5"
               >
                 <div className="flex items-start gap-3.5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
                     <KeyRound
                       className="size-5"
                       strokeWidth={2}
@@ -833,7 +833,7 @@ export function AccountSettingsClient({
                 <div className="border-t border-border/70 pt-5">
                   <FieldGroup className="gap-4">
                     {passwordError && (
-                      <Alert variant="destructive" className="rounded-xl">
+                      <Alert variant="destructive" className="rounded-md">
                         <AlertDescription className="text-sm font-medium">
                           {passwordError}
                         </AlertDescription>
@@ -854,7 +854,7 @@ export function AccountSettingsClient({
                             autoComplete="current-password"
                             value={currentPassword}
                             onChange={(e) => setCurrentPassword(e.target.value)}
-                            className="h-10.5 rounded-xl pr-10 text-sm font-medium"
+                            className="h-10.5 rounded-md pr-10 text-sm font-medium"
                             required
                           />
                           <button
@@ -891,7 +891,7 @@ export function AccountSettingsClient({
                           aria-describedby="new-password-requirements"
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
-                          className="h-10.5 rounded-xl pr-10 text-sm font-medium"
+                          className="h-10.5 rounded-md pr-10 text-sm font-medium"
                           required
                         />
                         <button
@@ -955,7 +955,7 @@ export function AccountSettingsClient({
                           autoComplete="new-password"
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
-                          className="h-10.5 rounded-xl pr-10 text-sm font-medium"
+                          className="h-10.5 rounded-md pr-10 text-sm font-medium"
                           required
                         />
                         <button
@@ -1001,9 +1001,9 @@ export function AccountSettingsClient({
             {!currentUser.isSyntheticEmail && (
               <section
                 aria-label="Primary email"
-                className="flex items-center gap-3.5 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
+                className="flex items-center gap-3.5 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
               >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
                   <Mail className="size-5" strokeWidth={2} aria-hidden="true" />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -1029,11 +1029,11 @@ export function AccountSettingsClient({
           {/* Right Column: Active Sessions & Devices */}
           <section
             aria-label="Active sessions and devices"
-            className="flex min-w-0 flex-col gap-5 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
+            className="flex min-w-0 flex-col gap-5 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3.5">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-subtle text-warning">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
                   <Laptop
                     className="size-5"
                     strokeWidth={2}
@@ -1063,11 +1063,11 @@ export function AccountSettingsClient({
             <div className="border-t border-border/70 pt-2">
               {sessionsQuery.isLoading ? (
                 <div className="flex flex-col gap-3 pt-2">
-                  <Skeleton className="h-16 w-full rounded-xl" />
-                  <Skeleton className="h-16 w-full rounded-xl" />
+                  <Skeleton className="h-16 w-full rounded-md" />
+                  <Skeleton className="h-16 w-full rounded-md" />
                 </div>
               ) : sessionsQuery.isError ? (
-                <Alert variant="destructive" className="mt-2 rounded-xl">
+                <Alert variant="destructive" className="mt-2 rounded-md">
                   <AlertDescription className="text-sm font-medium">
                     Unable to load active sessions right now.
                   </AlertDescription>
@@ -1097,7 +1097,7 @@ export function AccountSettingsClient({
                       <div className="flex min-w-0 items-center gap-3.5">
                         <span
                           className={cn(
-                            "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                            "flex size-10 shrink-0 items-center justify-center rounded-md",
                             sess.isCurrent
                               ? "bg-success-subtle text-success"
                               : "bg-accent text-accent-text"
@@ -1186,7 +1186,7 @@ export function AccountSettingsClient({
                     Revoke All Sessions
                   </Button>
                 </AlertDialogTrigger>
-                <AlertDialogContent className="rounded-2xl p-6">
+                <AlertDialogContent className="rounded-lg p-6">
                   <AlertDialogHeader>
                     <AlertDialogTitle className="font-display text-xl font-bold">
                       Sign out all devices?

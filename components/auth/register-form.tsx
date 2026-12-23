@@ -611,6 +611,23 @@ export function RegisterForm() {
       </CardContent>
 
       <CardFooter className="flex-col items-stretch gap-3 border-0 bg-transparent p-0">
+        <p className="text-center text-xs leading-relaxed text-muted-foreground">
+          By creating an account, you agree to our{" "}
+          <Link
+            href="/terms"
+            className="font-semibold text-foreground underline underline-offset-4 hover:text-primary"
+          >
+            Terms of Service
+          </Link>{" "}
+          and{" "}
+          <Link
+            href="/privacy"
+            className="font-semibold text-foreground underline underline-offset-4 hover:text-primary"
+          >
+            Privacy Policy
+          </Link>
+          .
+        </p>
         <p className="text-center text-sm text-muted-foreground sm:text-[15px]">
           Already have an account?{" "}
           <Link

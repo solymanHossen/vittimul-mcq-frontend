@@ -16,8 +16,8 @@ export function BrandLogoMark({
   return (
     <span
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center",
-        "dark:rounded-lg dark:bg-white dark:p-1",
+        "relative inline-flex shrink-0 items-center justify-center rounded-md",
+        "dark:bg-white/95 dark:p-1 dark:shadow-2xs",
         className
       )}
     >
@@ -51,8 +51,8 @@ export function BrandLogo({
       className={cn(
         "inline-flex shrink-0 items-center",
         onDarkSurface
-          ? "rounded-md bg-white px-1.5"
-          : "dark:rounded-md dark:bg-white dark:px-1.5",
+          ? "rounded-md bg-white/95 px-2 py-0.5 shadow-2xs"
+          : "dark:rounded-md dark:bg-white/95 dark:px-2 dark:py-0.5 dark:shadow-2xs",
         className
       )}
     >

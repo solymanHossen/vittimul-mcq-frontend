@@ -78,7 +78,7 @@ export function HeroGoalExplorer() {
       >
         <TabsList
           aria-labelledby="hero-goal-label"
-          className="grid w-full grid-cols-3 rounded-full bg-secondary/80 p-1.5"
+          className="grid w-full grid-cols-3 rounded-full bg-muted p-1.5"
         >
           {GOALS.map(({ value, label, icon: Icon }) => (
             <TabsTrigger
@@ -122,7 +122,7 @@ export function HeroGoalExplorer() {
                 asChild
                 variant="ghost"
                 size="lg"
-                className="h-12 rounded-full bg-secondary/80 px-5.5 text-sm font-medium text-foreground transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-primary/[0.1] hover:text-primary"
+                className="h-12 rounded-full bg-muted px-5.5 text-sm font-medium text-foreground transition-[background-color,border-color,color,box-shadow] duration-150 ease-out hover:bg-primary/[0.1] hover:text-primary"
               >
                 <Link href="#live-demo">
                   <CirclePlay className="size-4" data-icon="inline-start" />

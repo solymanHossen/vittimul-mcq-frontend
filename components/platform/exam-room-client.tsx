@@ -700,7 +700,7 @@ export function ExamRoomClient({
               className={cn(
                 "flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-extrabold tabular-nums",
                 watchPct >= requiredPct
-                  ? "bg-success text-primary-foreground"
+                  ? "bg-success text-success-subtle"
                   : "bg-primary text-primary-foreground"
               )}
             >
@@ -1634,7 +1634,7 @@ export function ExamRoomClient({
                                 className={cn(
                                   "flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold",
                                   isRight
-                                    ? "bg-success text-primary-foreground"
+                                    ? "bg-success text-success-subtle"
                                     : isWrongPick
                                       ? "bg-destructive text-destructive-foreground"
                                       : "border border-border/75 text-muted-foreground"
@@ -1994,6 +1994,7 @@ export function ExamRoomClient({
                   key={q.questionId}
                   id={`exam-question-${idx}`}
                   onClick={() => setActiveIdx(idx)}
+                  onFocusCapture={() => setActiveIdx(idx)}
                   className="scroll-mt-28 px-4 py-5 sm:px-6 sm:py-6"
                 >
                   <div className="mb-3.5 flex items-start justify-between gap-3">

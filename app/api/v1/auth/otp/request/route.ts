@@ -55,6 +55,13 @@ async function handleOtpRequest(request: NextRequest) {
 
   const { phone } = parsed.data
   const purpose = parsed.data.purpose ?? "AUTH"
+  if (purpose !== "AUTH" && purpose !== "REGISTER") {
+    return apiError(
+      "This OTP purpose requires an authenticated session.",
+      403,
+      "PURPOSE_REQUIRES_AUTH"
+    )
+  }
   const maskedPhone = maskPhoneNumber(phone)
 
   // Layered per-phone sliding-window rate limit (protects against distributed IP rotation)
@@ -82,17 +89,26 @@ async function handleOtpRequest(request: NextRequest) {
     )
   }
 
-  // Enforce resend cooldown on active unexpired challenges
-  const activeChallenge = await db.phoneOtpChallenges.findLatestActive(
-    phone,
-    purpose
-  )
+  // Enforce resend cooldown across both AUTH and REGISTER purposes so purpose rotation cannot bypass cooldown
+  const [authChallenge, registerChallenge] = await Promise.all([
+    db.phoneOtpChallenges.findLatestActive(phone, "AUTH"),
+    db.phoneOtpChallenges.findLatestActive(phone, "REGISTER"),
+  ])
   const now = Date.now()
-  if (
-    activeChallenge &&
-    new Date(activeChallenge.expiresAt).getTime() > now &&
-    new Date(activeChallenge.resendAvailableAt).getTime() > now
-  ) {
+  const activeChallenge = [authChallenge, registerChallenge]
+    .filter(
+      (c): c is NonNullable<typeof c> =>
+        Boolean(c) &&
+        new Date(c!.expiresAt).getTime() > now &&
+        new Date(c!.resendAvailableAt).getTime() > now
+    )
+    .sort(
+      (a, b) =>
+        new Date(b.resendAvailableAt).getTime() -
+        new Date(a.resendAvailableAt).getTime()
+    )[0]
+
+  if (activeChallenge) {
     const retryAfterSeconds = Math.max(
       1,
       Math.ceil(

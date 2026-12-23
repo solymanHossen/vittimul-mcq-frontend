@@ -44,12 +44,12 @@ async function handleGetChallenges(request: NextRequest) {
       ],
     },
     include: {
-      host: { select: { name: true, email: true } },
+      host: { select: { name: true } },
       exam: { select: { title: true, latestVersion: true } },
       participants: { select: { userId: true } },
       attempts: {
         where: { submittedAt: { not: null } },
-        include: { user: { select: { name: true, email: true } } },
+        include: { user: { select: { name: true } } },
         orderBy: [{ finalScoreCenti: "desc" }, { durationSec: "asc" }],
       },
     },
@@ -60,7 +60,7 @@ async function handleGetChallenges(request: NextRequest) {
   const challenges: FriendChallenge[] = rows.map((c) => ({
     id: c.id,
     hostId: c.hostId,
-    hostName: c.host.name || c.host.email,
+    hostName: c.host.name?.trim() || "Aspirant",
     examId: c.examId,
     examTitle: c.exam.title,
     examRevisionVersion: c.exam.latestVersion,
@@ -71,7 +71,7 @@ async function handleGetChallenges(request: NextRequest) {
     participantIds: c.participants.map((p) => p.userId),
     entries: c.attempts.map((a) => ({
       userId: a.userId,
-      displayName: a.user.name || a.user.email,
+      displayName: a.user.name?.trim() || "Aspirant",
       finalScoreCenti: a.finalScoreCenti,
       durationSec: a.durationSec,
       submittedAtMs: (a.submittedAt ?? a.startedAt).getTime(),
@@ -100,7 +100,10 @@ async function handlePostChallenge(request: NextRequest) {
   if (isMemoryTestMode()) {
     const state = getPlatformState()
     const exam = state.exams.find(
-      (e) => e.id === parsed.data.examId && e.status === "PUBLISHED"
+      (e) =>
+        e.id === parsed.data.examId &&
+        e.status === "PUBLISHED" &&
+        (e.visibility === "PUBLIC" || e.ownerId === auth.user.id)
     )
     if (!exam) {
       return apiError("Exam not found.", 404, "EXAM_NOT_FOUND")
@@ -108,7 +111,7 @@ async function handlePostChallenge(request: NextRequest) {
     const challenge: FriendChallenge = {
       id: `chl_${randomUUID().slice(0, 12)}`,
       hostId: auth.user.id,
-      hostName: auth.user.name || auth.user.email,
+      hostName: auth.user.name?.trim() || "Aspirant",
       examId: exam.id,
       examTitle: exam.title,
       examRevisionVersion: exam.latestVersion,
@@ -124,11 +127,21 @@ async function handlePostChallenge(request: NextRequest) {
   }
 
   const dbExam = await prisma.exam.findFirst({
-    where: { id: parsed.data.examId, status: "PUBLISHED", deletedAt: null },
+    where: {
+      id: parsed.data.examId,
+      status: "PUBLISHED",
+      type: { not: "LIVE_MODEL_TEST" },
+      deletedAt: null,
+      OR: [{ visibility: "PUBLIC" }, { createdById: auth.user.id }],
+    },
     include: { revisions: { orderBy: { version: "desc" }, take: 1 } },
   })
   if (!dbExam) {
-    return apiError("Exam not found.", 404, "EXAM_NOT_FOUND")
+    return apiError(
+      "Eligible exam not found. Active Live Model Tests cannot be cloned into friend challenges.",
+      404,
+      "EXAM_NOT_FOUND"
+    )
   }
 
   let revisionId = dbExam.revisions[0]?.id

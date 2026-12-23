@@ -171,7 +171,7 @@ export function LandingExams() {
                     className="size-3.5 text-primary"
                     aria-hidden="true"
                   />
-                  {bn.format(exam.questionIds.length)}টি প্রশ্ন
+                  {bn.format(exam.questionCount ?? exam.questionIds.length)}টি প্রশ্ন
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="size-3.5 text-primary" aria-hidden="true" />

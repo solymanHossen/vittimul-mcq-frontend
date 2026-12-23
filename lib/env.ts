@@ -16,9 +16,15 @@ export const env = createEnv({
     AUTH_SECRET: z.string().min(32),
     AUTH_REFRESH_SECRET: z.string().min(32).optional(),
     TRUST_PROXY: z.enum(["true", "false"]).optional(),
+    TRUSTED_PROXY_HEADER: z
+      .enum(["auto", "x-real-ip", "x-forwarded-for", "cf-connecting-ip"])
+      .optional(),
     UPSTASH_REDIS_REST_URL: z.string().url().optional(),
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
     ENABLE_DEV_AUTH_HINTS: z.enum(["true", "false"]).optional(),
+    ALLOW_MOCK_SMS: z.enum(["true", "false"]).optional(),
+    AI_TUTOR_API_KEY: z.string().min(1).optional(),
+    AI_TUTOR_MODEL: z.string().min(1).optional(),
     SMS_PROVIDER: z
       .enum(["mock", "console", "webhook", "bulksmsbd", "twilio"])
       .optional(),

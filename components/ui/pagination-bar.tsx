@@ -60,7 +60,7 @@ export function PaginationBar({
           size="sm"
           disabled={loading || page <= 1}
           onClick={() => onPageChange(page - 1)}
-          className="h-8 rounded-md border-border bg-surface-elevated px-2.5 text-xs font-extrabold hover:border-primary/40 hover:bg-muted/50 disabled:opacity-45"
+          className="h-10 rounded-md border-border bg-surface-elevated px-3 text-xs font-extrabold hover:border-primary/40 hover:bg-muted/50 disabled:opacity-45 sm:h-8 sm:px-2.5"
         >
           <ChevronLeft data-icon="inline-start" aria-hidden="true" />
           Prev
@@ -85,7 +85,7 @@ export function PaginationBar({
                 aria-current={item === page ? "page" : undefined}
                 onClick={() => onPageChange(item)}
                 className={cn(
-                  "size-8 rounded-md text-xs font-extrabold tabular-nums",
+                  "min-h-10 min-w-10 rounded-md text-xs font-extrabold tabular-nums sm:min-h-0 sm:min-w-0 sm:size-8",
                   item !== page &&
                     "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/50"
                 )}
@@ -102,7 +102,7 @@ export function PaginationBar({
           size="sm"
           disabled={loading || page >= totalPages}
           onClick={() => onPageChange(page + 1)}
-          className="h-8 rounded-md border-border bg-surface-elevated px-2.5 text-xs font-extrabold hover:border-primary/40 hover:bg-muted/50 disabled:opacity-45"
+          className="h-10 rounded-md border-border bg-surface-elevated px-3 text-xs font-extrabold hover:border-primary/40 hover:bg-muted/50 disabled:opacity-45 sm:h-8 sm:px-2.5"
         >
           Next
           <ChevronRight data-icon="inline-end" aria-hidden="true" />

@@ -28,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
+import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import {
   FilterField,
@@ -551,6 +552,24 @@ export function ChallengesClient({
     <div className="flex w-full min-w-0 flex-col gap-5">
       <h1 className="sr-only">Battle Arena</h1>
 
+      {(challengesQuery.isError ||
+        mnemonicsQuery.isError ||
+        examsQuery.isError ||
+        battlesQuery.isError ||
+        curriculumQuery.isError) && (
+        <QueryErrorAlert
+          title="Some arena data could not load"
+          description="Battles, friend rooms, or mnemonics are temporarily unavailable."
+          onRetry={() => {
+            if (challengesQuery.isError) void challengesQuery.refetch()
+            if (mnemonicsQuery.isError) void mnemonicsQuery.refetch()
+            if (examsQuery.isError) void examsQuery.refetch()
+            if (battlesQuery.isError) void battlesQuery.refetch()
+            if (curriculumQuery.isError) void curriculumQuery.refetch()
+          }}
+        />
+      )}
+
       {/* Unified Filter Toolbar + Quick Battle CTA */}
       <FilterToolbar
         aria-label="Filter battle arena"
@@ -753,8 +772,14 @@ export function ChallengesClient({
                   aria-hidden="true"
                 />
                 <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
-                  1v1 Live Battle
+                  1v1 Battle Arena
                 </h2>
+                <Badge
+                  variant="outline"
+                  className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
+                >
+                  Practice Bot
+                </Badge>
               </div>
               {activeBattle && !activeBattle.finished && (
                 <Badge
@@ -942,8 +967,8 @@ export function ChallengesClient({
                       Ready for a Head-to-Head Sprint?
                     </p>
                     <p className="mt-1 text-sm font-semibold text-muted-foreground sm:text-base">
-                      বিষয় ও প্রশ্নের সংখ্যা বেছে নিয়ে তাৎক্ষণিক ১ বনাম ১ কুইজ
-                      শুরু করো এবং XP অর্জন করো।
+                      বিষয় ও প্রশ্নের সংখ্যা বেছে নিয়ে Practice Bot-এর সাথে দ্রুত
+                      ১ বনাম ১ কুইজ শুরু করো এবং XP অর্জন করো।
                     </p>
                   </div>
                 </div>
@@ -1312,7 +1337,7 @@ export function ChallengesClient({
                 strokeWidth={2.2}
                 aria-hidden="true"
               />
-              1v1 Battle Matchmaking
+              1v1 Battle vs Practice Bot
             </DialogTitle>
             <DialogDescription className="text-sm font-semibold sm:text-base">
               বিষয়, অধ্যায় ও প্রশ্নের সংখ্যা নির্বাচন করে ম্যাচ শুরু করো।
@@ -1322,7 +1347,10 @@ export function ChallengesClient({
           <FieldGroup className="gap-4">
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <Field>
-                <FieldLabel className="text-sm font-extrabold">
+                <FieldLabel
+                  htmlFor="battle-subject-select"
+                  className="text-sm font-extrabold"
+                >
                   Subject Selection
                 </FieldLabel>
                 <Select
@@ -1332,7 +1360,10 @@ export function ChallengesClient({
                     setBattleTopicId("ALL")
                   }}
                 >
-                  <SelectTrigger className="h-11 w-full rounded-md text-sm font-bold">
+                  <SelectTrigger
+                    id="battle-subject-select"
+                    className="h-11 w-full rounded-md text-sm font-bold"
+                  >
                     <SelectValue placeholder="All Subjects" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1349,11 +1380,17 @@ export function ChallengesClient({
               </Field>
 
               <Field>
-                <FieldLabel className="text-sm font-extrabold">
+                <FieldLabel
+                  htmlFor="battle-part-select"
+                  className="text-sm font-extrabold"
+                >
                   Subject Part
                 </FieldLabel>
                 <Select value={battlePart} onValueChange={setBattlePart}>
-                  <SelectTrigger className="h-11 w-full rounded-md text-sm font-bold">
+                  <SelectTrigger
+                    id="battle-part-select"
+                    className="h-11 w-full rounded-md text-sm font-bold"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1368,11 +1405,17 @@ export function ChallengesClient({
             </div>
 
             <Field>
-              <FieldLabel className="text-sm font-extrabold">
+              <FieldLabel
+                htmlFor="battle-topic-select"
+                className="text-sm font-extrabold"
+              >
                 Chapter / Topic
               </FieldLabel>
               <Select value={battleTopicId} onValueChange={setBattleTopicId}>
-                <SelectTrigger className="h-11 w-full rounded-md text-sm font-bold">
+                <SelectTrigger
+                  id="battle-topic-select"
+                  className="h-11 w-full rounded-md text-sm font-bold"
+                >
                   <SelectValue placeholder="All Chapters" />
                 </SelectTrigger>
                 <SelectContent>

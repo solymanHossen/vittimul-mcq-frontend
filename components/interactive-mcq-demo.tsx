@@ -178,7 +178,7 @@ export function InteractiveMcqDemo() {
             className={cn(
               "inline-flex items-center gap-1.5 rounded-lg px-3 py-2 font-bold tabular-nums transition-colors duration-200",
               secondsLeft < 10
-                ? "bg-destructive-subtle text-destructive"
+                ? "bg-destructive-subtle text-destructive-text"
                 : "bg-background text-foreground/75"
             )}
           >
@@ -251,7 +251,7 @@ export function InteractiveMcqDemo() {
                       (isCorrect
                         ? "border-success/40 bg-success-subtle text-success"
                         : isChosen
-                          ? "border-destructive/40 bg-destructive-subtle text-destructive"
+                          ? "border-destructive/40 bg-destructive-subtle text-destructive-text"
                           : "border-transparent bg-muted/40 text-muted-foreground"),
                     isSubmitted && "cursor-default"
                   )}
@@ -274,7 +274,7 @@ export function InteractiveMcqDemo() {
                         (isCorrect
                           ? "bg-success-subtle text-success"
                           : isChosen
-                            ? "bg-destructive-subtle text-destructive"
+                            ? "bg-destructive-subtle text-destructive-text"
                             : "bg-card/80 text-muted-foreground")
                     )}
                   >

@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
+import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import {
   FilterField,
@@ -343,6 +344,14 @@ export function CommunityClient({
     <div className="flex w-full min-w-0 flex-col gap-5">
       <h1 className="sr-only">Community</h1>
 
+      {feedQuery.isError && (
+        <QueryErrorAlert
+          title="Could not load community feed"
+          description="Posts and quick study cards could not be loaded right now."
+          onRetry={() => void feedQuery.refetch()}
+        />
+      )}
+
       {/* Unified Filter Toolbar + Share a Reel CTA */}
       <FilterToolbar
         aria-label="Filter community feed"
@@ -432,7 +441,7 @@ export function CommunityClient({
               onClick={() => setReelModalOpen(true)}
             >
               <Plus data-icon="inline-start" aria-hidden="true" />
-              Share a Reel
+              Share Study Card
             </Button>
           </div>
         </div>
@@ -486,9 +495,9 @@ export function CommunityClient({
             </form>
           </section>
 
-          {/* Study Reels Strip */}
+          {/* Quick Study Cards Strip */}
           <section
-            aria-label="Study reels"
+            aria-label="Quick study cards"
             className="flex min-w-0 gap-3 overflow-x-auto pb-1"
           >
             <button
@@ -500,7 +509,7 @@ export function CommunityClient({
                 <Plus className="size-5" aria-hidden="true" />
               </span>
               <span className="text-sm leading-snug font-extrabold text-foreground">
-                Share a Reel
+                Add Study Card
               </span>
             </button>
 
@@ -879,7 +888,7 @@ export function CommunityClient({
           </section>
         </aside>
 
-        {/* Share a Study Reel Dialog */}
+        {/* Share a Quick Study Card Dialog */}
         <Dialog open={reelModalOpen} onOpenChange={setReelModalOpen}>
           <DialogContent className="rounded-lg p-6 sm:max-w-lg">
             <DialogHeader>
@@ -888,7 +897,7 @@ export function CommunityClient({
                   className="size-5 shrink-0 text-accent-text"
                   aria-hidden="true"
                 />
-                Share a Study Reel
+                Share a Quick Study Card
               </DialogTitle>
               <DialogDescription className="text-sm font-semibold sm:text-base">
                 সহপাঠীদের জন্য ৩০ সেকেন্ডের মনে রাখার শর্টকাট বা টিপস শেয়ার করো।
@@ -956,7 +965,7 @@ export function CommunityClient({
                 onClick={() => void handleCreateReel()}
               >
                 {creatingReel && <Spinner data-icon="inline-start" />}
-                Publish Reel
+                Publish Study Card
               </Button>
             </DialogFooter>
           </DialogContent>

@@ -1,0 +1,37 @@
+# Hostinger LiteSpeed (.htaccess) template for Vittimul MCQ
+# Place inside your domain's public_html/ (or app root when managed by Passenger).
+# Do NOT overwrite the Passenger block that Hostinger hPanel auto-generates!
+
+# 1. Force HTTPS
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# 2. Block direct access to secrets, dotfiles, Prisma schema & logs
+<FilesMatch "(^\.env|^\.git|prisma\.config\.ts|schema\.prisma|\.sql$|\.log$|\.map$)">
+  Require all denied
+</FilesMatch>
+
+# 3. Enable compression for HTML, CSS, JS, JSON, SVG (next.config sets compress: false for LiteSpeed)
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/plain text/html text/css application/javascript application/json image/svg+xml application/xml
+</IfModule>
+
+# 4. Long-lived immutable caching for hashed Next.js static assets
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType image/webp "access plus 1 year"
+  ExpiresByType image/png "access plus 1 year"
+  ExpiresByType image/svg+xml "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js|webp|png|jpg|jpeg|svg|woff2)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>

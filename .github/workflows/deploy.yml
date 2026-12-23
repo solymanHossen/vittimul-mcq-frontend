@@ -1,4 +1,4 @@
-name: Build & Deploy to Hostinger
+name: Build & Deploy to Hostinger (Shared Hosting)
 
 on:
   push:
@@ -6,13 +6,16 @@ on:
       - main
   workflow_dispatch:
 
+# Never cancel an active production rsync — aborting mid-sync can corrupt live files
 concurrency:
   group: hostinger-prod-deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy:
+    name: Quality Gate, Bundle & Deploy to Hostinger
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -32,35 +35,30 @@ jobs:
           npm run db:validate
           npm run db:generate
 
-      - name: Run typecheck, lint & tests
+      - name: Run typecheck, lint & test suite
         env:
           SKIP_ENV_VALIDATION: "1"
         run: |
           npm run typecheck
-          npm run lint
+          node node_modules/.bin/eslint . --max-warnings=0
           npm test
 
       - name: Build Next.js standalone bundle
         env:
           SKIP_ENV_VALIDATION: "1"
           NEXT_TELEMETRY_DISABLED: "1"
+          NODE_OPTIONS: "--max-old-space-size=1536"
           NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://vittimul.com' }}
         run: npm run build
 
-      - name: Apply Prisma migrations to production DB (when DATABASE_URL secret is configured)
-        if: ${{ secrets.DATABASE_URL != '' }}
-        env:
-          NODE_ENV: production
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: npm run db:deploy
-
-      - name: Assemble deploy_bundle/
+      - name: Assemble deploy_bundle/ for Hostinger Shared Hosting
         run: |
           rm -rf deploy_bundle
           cp -r .next/standalone deploy_bundle
           rm -f deploy_bundle/.env deploy_bundle/.env.*
-          mkdir -p deploy_bundle/.next deploy_bundle/prisma
+          mkdir -p deploy_bundle/.next deploy_bundle/prisma deploy_bundle/scripts
           cp -r .next/static deploy_bundle/.next/static
+          cp scripts/hostinger-start.mjs deploy_bundle/scripts/hostinger-start.mjs
           cp prisma.config.ts deploy_bundle/prisma.config.ts
           cp prisma/schema.prisma deploy_bundle/prisma/schema.prisma
           cp -r prisma/migrations deploy_bundle/prisma/migrations
@@ -68,27 +66,111 @@ jobs:
             cp -r public deploy_bundle/public
           fi
           find deploy_bundle -name "*.map" -type f -delete
+          find deploy_bundle -name ".DS_Store" -type f -delete
+          BUNDLE_MB=$(du -sm deploy_bundle | cut -f1)
+          echo "Assembled deploy_bundle size: ${BUNDLE_MB} MB"
           du -sh deploy_bundle
+          if [ "$BUNDLE_MB" -gt 180 ]; then
+            echo "::warning::deploy_bundle is ${BUNDLE_MB} MB (>180 MB target for Hostinger shared hosting)"
+          fi
 
-      - name: Deploy deploy_bundle/ to Hostinger via rsync + SSH
+      - name: Apply Prisma migrations from CI (when remote DATABASE_URL secret is set)
+        if: ${{ secrets.DATABASE_URL != '' && vars.RUN_MIGRATIONS_OVER_SSH != 'true' }}
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run db:deploy
+
+      - name: Upload staged bundle to Hostinger & restart Passenger
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_PORT: ${{ secrets.SSH_PORT || '65002' }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
           HOSTINGER_APP_PATH: ${{ secrets.HOSTINGER_APP_PATH }}
+          RUN_MIGRATIONS_OVER_SSH: ${{ vars.RUN_MIGRATIONS_OVER_SSH || 'false' }}
         run: |
+          set -euo pipefail
+
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSH_PRIVATE_KEY" ] || [ -z "$HOSTINGER_APP_PATH" ]; then
+            echo "::error::Missing required Hostinger SSH secrets (SSH_HOST, SSH_USER, SSH_PRIVATE_KEY, HOSTINGER_APP_PATH)."
+            exit 1
+          fi
+
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/hostinger_deploy_key
           chmod 600 ~/.ssh/hostinger_deploy_key
-          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
 
-          rsync -avz --delete \
+          if [ -n "$SSH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::SSH_KNOWN_HOSTS secret is not set; using ssh-keyscan fallback. Pin SSH_KNOWN_HOSTS in GitHub Secrets for strict MITM protection."
+            ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" > ~/.ssh/known_hosts
+          fi
+          chmod 644 ~/.ssh/known_hosts
+
+          SSH_CMD="ssh -i ~/.ssh/hostinger_deploy_key -p $SSH_PORT -o StrictHostKeyChecking=yes -o ConnectTimeout=20"
+
+          # 1. Ensure target directories exist & upload into .staging/ first
+          $SSH_CMD "$SSH_USER@$SSH_HOST" \
+            "mkdir -p '$HOSTINGER_APP_PATH/.staging' '$HOSTINGER_APP_PATH/tmp'"
+
+          rsync -az --delete \
             --exclude='.env' \
             --exclude='.env.*' \
             --exclude='tmp/' \
-            -e "ssh -i ~/.ssh/hostinger_deploy_key -p $SSH_PORT -o StrictHostKeyChecking=yes" \
-            deploy_bundle/ "$SSH_USER@$SSH_HOST:$HOSTINGER_APP_PATH/"
+            -e "$SSH_CMD" \
+            deploy_bundle/ "$SSH_USER@$SSH_HOST:$HOSTINGER_APP_PATH/.staging/"
 
-          ssh -i ~/.ssh/hostinger_deploy_key -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" \
-            "mkdir -p '$HOSTINGER_APP_PATH/tmp' && touch '$HOSTINGER_APP_PATH/tmp/restart.txt'"
+          # 2. Promote .staging/ into live app directory (preserving .env*, tmp/, .htaccess, .staging/)
+          $SSH_CMD "$SSH_USER@$SSH_HOST" "
+            set -euo pipefail
+            rsync -a --delete \
+              --exclude='.env' \
+              --exclude='.env.*' \
+              --exclude='.htaccess' \
+              --exclude='.staging/' \
+              --exclude='tmp/' \
+              '$HOSTINGER_APP_PATH/.staging/' '$HOSTINGER_APP_PATH/'
+            rm -rf '$HOSTINGER_APP_PATH/.staging'
+          "
+
+          # 3. Optional SSH-side migrations (recommended when Hostinger MySQL is localhost-only)
+          if [ "$RUN_MIGRATIONS_OVER_SSH" = "true" ]; then
+            $SSH_CMD "$SSH_USER@$SSH_HOST" "
+              set -euo pipefail
+              cd '$HOSTINGER_APP_PATH'
+              if [ -f .env ]; then set -a; source .env; set +a; fi
+              if [ -f node_modules/.bin/prisma ]; then
+                NODE_OPTIONS='--max-old-space-size=640' node node_modules/.bin/prisma migrate deploy
+              else
+                echo '::warning::prisma CLI not present inside standalone deploy; run migrations from CI or locally.'
+              fi
+            "
+          fi
+
+          # 4. Trigger Phusion Passenger graceful restart
+          $SSH_CMD "$SSH_USER@$SSH_HOST" \
+            "mkdir -p '$HOSTINGER_APP_PATH/tmp' && date -u +'%Y-%m-%dT%H:%M:%SZ' > '$HOSTINGER_APP_PATH/tmp/restart.txt'"
+
+      - name: Verify live production healthcheck
+        env:
+          APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://vittimul.com' }}
+        run: |
+          set -euo pipefail
+          HEALTH_URL="${APP_URL%/}/api/v1/health"
+          echo "Checking $HEALTH_URL ..."
+          for attempt in $(seq 1 12); do
+            if BODY=$(curl -fsS --max-time 15 "$HEALTH_URL" 2>/dev/null); then
+              echo "Attempt $attempt succeeded: $BODY"
+              if echo "$BODY" | grep -q '"status":"ok"'; then
+                echo "Production healthcheck passed."
+                exit 0
+              fi
+            fi
+            echo "Attempt $attempt failed; waiting 5s for Passenger cold start..."
+            sleep 5
+          done
+          echo "::error::Production healthcheck failed after 12 attempts at $HEALTH_URL"
+          exit 1

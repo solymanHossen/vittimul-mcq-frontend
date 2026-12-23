@@ -23,6 +23,7 @@ const FOOTER_GROUPS = [
   {
     title: "সঙ্গে থাকুন",
     links: [
+      { label: "প্ল্যান ও সাবস্ক্রিপশন", href: "/pricing" },
       { label: "লার্নিং কমিউনিটি", href: "/community" },
       { label: "লগইন", href: "/login" },
       { label: "আমার পড়াশোনা", href: "/dashboard" },
@@ -109,8 +110,33 @@ export function LandingFooter() {
               ))}
             </div>
           </div>
-          <div className="flex flex-col justify-between gap-3 py-5 text-sm leading-relaxed text-brand-navy-foreground/70 sm:flex-row sm:items-center">
-            <p>© 2026 ভিত্তিমূল MCQ। সর্বস্বত্ব সংরক্ষিত।</p>
+          <div className="flex flex-col justify-between gap-4 border-t border-brand-navy-foreground/10 py-5 text-sm leading-relaxed text-brand-navy-foreground/75 sm:flex-row sm:items-center">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <p>© {new Date().getFullYear()} ভিত্তিমূল MCQ। সর্বস্বত্ব সংরক্ষিত।</p>
+              <nav
+                aria-label="আইনগত নীতিমালা"
+                className="flex flex-wrap items-center gap-x-4 gap-y-1"
+              >
+                <Link
+                  href="/privacy"
+                  className="underline-offset-4 transition-colors hover:text-brand-sky hover:underline"
+                >
+                  গোপনীয়তা নীতি
+                </Link>
+                <Link
+                  href="/terms"
+                  className="underline-offset-4 transition-colors hover:text-brand-sky hover:underline"
+                >
+                  শর্তাবলি
+                </Link>
+                <Link
+                  href="/refund-policy"
+                  className="underline-offset-4 transition-colors hover:text-brand-sky hover:underline"
+                >
+                  রিফান্ড নীতি
+                </Link>
+              </nav>
+            </div>
             <a
               href="#main-content"
               className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md py-2 transition-colors hover:text-brand-sky"

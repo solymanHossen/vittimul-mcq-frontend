@@ -1201,16 +1201,20 @@ export const db = {
         const state = await ensureMemory()
         const record = state.phoneOtpChallenges.find((o) => o.id === id)
         if (!record) return 0
-        record.failedAttempts += 1
+        record.failedAttempts = Math.min(127, record.failedAttempts + 1)
         return record.failedAttempts
       }
 
-      const updated = await prisma.phoneOtpChallenge.update({
-        where: { id },
+      // Guard against MySQL signed TINYINT overflow (max 127)
+      await prisma.phoneOtpChallenge.updateMany({
+        where: { id, failedAttempts: { lt: 127 } },
         data: { failedAttempts: { increment: 1 } },
+      })
+      const current = await prisma.phoneOtpChallenge.findUnique({
+        where: { id },
         select: { failedAttempts: true },
       })
-      return updated.failedAttempts
+      return current?.failedAttempts ?? 0
     },
 
     async markUsed(id: string): Promise<void> {
@@ -1341,16 +1345,20 @@ export const db = {
         const state = await ensureMemory()
         const record = state.mobileLoginOtps.find((o) => o.id === id)
         if (!record) return 0
-        record.failedAttempts += 1
+        record.failedAttempts = Math.min(127, record.failedAttempts + 1)
         return record.failedAttempts
       }
 
-      const updated = await prisma.authChallenge.update({
-        where: { id },
+      // Guard against MySQL signed TINYINT overflow (max 127)
+      await prisma.authChallenge.updateMany({
+        where: { id, failedAttempts: { lt: 127 } },
         data: { failedAttempts: { increment: 1 } },
+      })
+      const current = await prisma.authChallenge.findUnique({
+        where: { id },
         select: { failedAttempts: true },
       })
-      return updated.failedAttempts
+      return current?.failedAttempts ?? 0
     },
 
     async markUsed(id: string): Promise<void> {

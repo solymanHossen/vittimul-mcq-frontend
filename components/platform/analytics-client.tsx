@@ -12,6 +12,7 @@ import type { DailyOutputPoint, Exam, TopicMastery } from "@/types/domain"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
+import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import {
   FilterField,
   FilterPopover,
@@ -304,17 +305,17 @@ export function AnalyticsClient() {
         aria-busy="true"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Skeleton className="h-11 w-80 rounded-xl" />
-          <Skeleton className="h-11 w-72 rounded-xl" />
+          <Skeleton className="h-11 w-80 rounded-lg" />
+          <Skeleton className="h-11 w-72 rounded-lg" />
         </div>
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-32 rounded-2xl" />
+            <Skeleton key={i} className="h-32 rounded-lg" />
           ))}
         </div>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <Skeleton className="h-72 rounded-2xl lg:col-span-7" />
-          <Skeleton className="h-72 rounded-2xl lg:col-span-5" />
+          <Skeleton className="h-72 rounded-lg lg:col-span-7" />
+          <Skeleton className="h-72 rounded-lg lg:col-span-5" />
         </div>
       </div>
     )
@@ -362,6 +363,22 @@ export function AnalyticsClient() {
     <div className="flex w-full min-w-0 flex-col gap-5">
       <h1 className="sr-only">Analytics</h1>
 
+      {(attemptsQuery.isError ||
+        curriculumQuery.isError ||
+        reviewsQuery.isError ||
+        summaryQuery.isError) && (
+        <QueryErrorAlert
+          title="Some analytics could not load"
+          description="Part of your performance data is temporarily unavailable."
+          onRetry={() => {
+            if (attemptsQuery.isError) void attemptsQuery.refetch()
+            if (curriculumQuery.isError) void curriculumQuery.refetch()
+            if (reviewsQuery.isError) void reviewsQuery.refetch()
+            if (summaryQuery.isError) void summaryQuery.refetch()
+          }}
+        />
+      )}
+
       {/* Unified Filter Toolbar + Fix-It Drill CTA */}
       <FilterToolbar
         aria-label="Filter analytics"
@@ -407,7 +424,7 @@ export function AnalyticsClient() {
                 <Select value={subjectFilter} onValueChange={setSubjectFilter}>
                   <SelectTrigger
                     aria-label="Filter by subject"
-                    className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
                   >
                     <SelectValue placeholder="All Subjects" />
                   </SelectTrigger>
@@ -431,7 +448,7 @@ export function AnalyticsClient() {
                 >
                   <SelectTrigger
                     aria-label="Select daily output chart metric"
-                    className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
                   >
                     <SelectValue placeholder="Questions Solved" />
                   </SelectTrigger>
@@ -471,7 +488,7 @@ export function AnalyticsClient() {
         aria-label="Performance"
         className="grid grid-cols-2 gap-3.5 xl:grid-cols-4 xl:gap-4"
       >
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
               Accuracy
@@ -479,7 +496,7 @@ export function AnalyticsClient() {
             <span
               aria-hidden="true"
               className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-xl",
+                "flex size-9 shrink-0 items-center justify-center rounded-md",
                 accuracyTone.iconWrap
               )}
             >
@@ -503,14 +520,14 @@ export function AnalyticsClient() {
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
               Average Score
             </span>
             <span
               aria-hidden="true"
-              className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text"
+              className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text"
             >
               <Award className="size-4.5" strokeWidth={2} />
             </span>
@@ -536,7 +553,7 @@ export function AnalyticsClient() {
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
               Guess Loss
@@ -544,7 +561,7 @@ export function AnalyticsClient() {
             <span
               aria-hidden="true"
               className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-xl",
+                "flex size-9 shrink-0 items-center justify-center rounded-md",
                 stats.totalGuessGainCenti > 0
                   ? "bg-warning-subtle text-warning"
                   : "bg-success-subtle text-success"
@@ -575,7 +592,7 @@ export function AnalyticsClient() {
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
+        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
               Due Reviews
@@ -583,7 +600,7 @@ export function AnalyticsClient() {
             <span
               aria-hidden="true"
               className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-xl",
+                "flex size-9 shrink-0 items-center justify-center rounded-md",
                 dueCount > 0
                   ? "bg-warning-subtle text-warning"
                   : "bg-success-subtle text-success"
@@ -613,10 +630,10 @@ export function AnalyticsClient() {
         aria-label="Activity and score diagnostics"
         className="grid grid-cols-1 gap-5 lg:grid-cols-12"
       >
-        <div className="flex min-w-0 flex-col gap-5 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6 lg:col-span-7">
+        <div className="flex min-w-0 flex-col gap-5 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
                 <BarChart2
                   className="size-5"
                   strokeWidth={2}
@@ -659,7 +676,7 @@ export function AnalyticsClient() {
           ) : (
             <div className="flex flex-col gap-4 border-t border-border/70 pt-4">
               {activePoint && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/35 px-3.5 py-2.5 text-xs sm:text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/35 px-3.5 py-2.5 text-xs sm:text-sm">
                   <div className="flex items-center gap-2.5 font-semibold text-foreground tabular-nums">
                     <span>{activePoint.dateIso}</span>
                     <Separator
@@ -719,7 +736,7 @@ export function AnalyticsClient() {
                               aria-label={`${point.dateIso}: ${point.questionsSolved} questions, ${point.minutesStudied} minutes, ${point.accuracy}% accuracy`}
                               onClick={() => setSelectedDateIso(point.dateIso)}
                               className={cn(
-                                "relative flex h-full min-w-0 flex-1 flex-col items-center gap-1.5 rounded-xl transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                "relative flex h-full min-w-0 flex-1 flex-col items-center gap-1.5 rounded-md transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                 isSelected && "bg-accent/35"
                               )}
                             >
@@ -785,10 +802,10 @@ export function AnalyticsClient() {
         </div>
 
         {/* Score Diagnostics Card */}
-        <div className="flex min-w-0 flex-col justify-between gap-5 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6 lg:col-span-5">
+        <div className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6 lg:col-span-5">
           <div className="flex flex-col gap-4">
             <div className="flex items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-subtle text-warning">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
                 <AlertTriangle
                   className="size-5"
                   strokeWidth={2}
@@ -801,7 +818,7 @@ export function AnalyticsClient() {
             </div>
 
             <dl className="flex flex-col gap-3 border-t border-border/70 pt-4">
-              <div className="flex flex-col gap-1.5 rounded-xl border border-border/70 border-l-4 border-l-warning bg-muted/25 px-4 py-3.5">
+              <div className="flex flex-col gap-1.5 rounded-md border border-border/70 border-l-4 border-l-warning bg-muted/25 px-4 py-3.5">
                 <dt className="text-xs font-semibold text-muted-foreground sm:text-sm">
                   Loss from low-confidence guesses
                 </dt>
@@ -812,7 +829,7 @@ export function AnalyticsClient() {
                   </span>
                 </dd>
               </div>
-              <div className="flex flex-col gap-1.5 rounded-xl border border-border/70 border-l-4 border-l-destructive bg-muted/25 px-4 py-3.5">
+              <div className="flex flex-col gap-1.5 rounded-md border border-border/70 border-l-4 border-l-destructive bg-muted/25 px-4 py-3.5">
                 <dt className="text-xs font-semibold text-muted-foreground sm:text-sm">
                   Loss from changed answers
                 </dt>
@@ -850,10 +867,10 @@ export function AnalyticsClient() {
         aria-label="Topics and attempts"
       >
         {/* Topic Mastery Card */}
-        <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6">
+        <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-success-subtle text-success">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-success-subtle text-success">
                 <Target className="size-5" strokeWidth={2} aria-hidden="true" />
               </span>
               <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
@@ -928,10 +945,10 @@ export function AnalyticsClient() {
         </div>
 
         {/* Recent Attempts Card */}
-        <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6">
+        <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
                 <History
                   className="size-5"
                   strokeWidth={2}
@@ -982,7 +999,7 @@ export function AnalyticsClient() {
                 <Link
                   key={att.id}
                   href={`/exams/${att.examId}`}
-                  className="group flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3 transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/45 hover:shadow-2xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="group flex items-center justify-between gap-3 rounded-md border border-border/60 bg-muted/20 px-4 py-3 transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/45 hover:shadow-2xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-accent-text sm:text-base">
