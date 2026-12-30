@@ -52,8 +52,13 @@ export function verifySameOriginRequest(request: Request): boolean {
 
   const originHeader = request.headers.get("origin")
   const refererHeader = request.headers.get("referer")
-  if (originHeader === "null") {
-    return false
+  if (originHeader !== null) {
+    if (originHeader === "null" || !originHeader.trim()) {
+      return false
+    }
+    if (!extractOrigin(originHeader)) {
+      return false
+    }
   }
 
   const parsedSource = originHeader

@@ -111,12 +111,13 @@ const PEER_SEEDS: Array<{
 ]
 
 async function main() {
+  const isProduction = process.env.NODE_ENV === "production"
   if (
-    process.env.NODE_ENV === "production" &&
+    isProduction &&
     process.env.ALLOW_PRODUCTION_SEED !== "true"
   ) {
     throw new Error(
-      "Refusing to run demo database seeder in production. Set ALLOW_PRODUCTION_SEED=true and strong SEED_*_PASSWORD env vars if intentional."
+      "Refusing to run demo database seeder in production. Set ALLOW_PRODUCTION_SEED=true and strong 12+ char SEED_*_PASSWORD env vars if intentional."
     )
   }
 
@@ -124,13 +125,23 @@ async function main() {
   const studentPassword = process.env.SEED_STUDENT_PASSWORD?.trim()
   const peerPassword = process.env.SEED_PEER_PASSWORD?.trim()
 
-  if (
-    process.env.NODE_ENV === "production" &&
-    (!adminPassword || adminPassword.length < 12)
-  ) {
-    throw new Error(
-      "SEED_ADMIN_PASSWORD (min 12 chars) is required when seeding in production."
-    )
+  if (isProduction) {
+    const requiredVars: Array<[string, string | undefined]> = [
+      ["SEED_ADMIN_PASSWORD", adminPassword],
+      ["SEED_STUDENT_PASSWORD", studentPassword],
+      ["SEED_PEER_PASSWORD", peerPassword],
+      ["SEED_SUPER_ADMIN_PASSWORD", process.env.SEED_SUPER_ADMIN_PASSWORD?.trim()],
+      ["SEED_TEACHER_PASSWORD", process.env.SEED_TEACHER_PASSWORD?.trim()],
+      ["SEED_MODERATOR_PASSWORD", process.env.SEED_MODERATOR_PASSWORD?.trim()],
+    ]
+    const missingOrWeak = requiredVars
+      .filter(([, val]) => !val || val.length < 12)
+      .map(([name]) => name)
+    if (missingOrWeak.length > 0) {
+      throw new Error(
+        `Production seeding refused: strong (12+ char) env passwords required for ${missingOrWeak.join(", ")}.`
+      )
+    }
   }
 
   console.log("Seeding full Vittimul MCQ MySQL database with real Bangla & BCS/Admission content...")
@@ -1819,36 +1830,39 @@ async function main() {
     seededPlansByCode.set(planDef.code, row.id)
   }
 
-  for (const couponDef of DEFAULT_PROMO_COUPONS) {
-    await prisma.promoCoupon.upsert({
-      where: { code: couponDef.code },
-      update: {
-        title: couponDef.title,
-        discountType: couponDef.discountType,
-        discountValue: couponDef.discountValue,
-        minOrderPaisa: couponDef.minOrderPaisa,
-        maxDiscountPaisa: couponDef.maxDiscountPaisa,
-        maxRedemptions: couponDef.maxRedemptions,
-        maxPerUser: couponDef.maxPerUser,
-        isActive: couponDef.isActive,
-      },
-      create: {
-        code: couponDef.code,
-        title: couponDef.title,
-        discountType: couponDef.discountType,
-        discountValue: couponDef.discountValue,
-        minOrderPaisa: couponDef.minOrderPaisa,
-        maxDiscountPaisa: couponDef.maxDiscountPaisa,
-        applicablePlanCodes: couponDef.applicablePlanCodes ?? undefined,
-        maxRedemptions: couponDef.maxRedemptions,
-        maxPerUser: couponDef.maxPerUser,
-        expiresAt: couponDef.expiresInDays
-          ? new Date(Date.now() + couponDef.expiresInDays * 86_400_000)
-          : null,
-        isActive: couponDef.isActive,
-        createdById: admin.id,
-      },
-    })
+  // Never seed public/demo promotional coupons (e.g. 100% free SCHOLAR100) in production.
+  if (!isProduction) {
+    for (const couponDef of DEFAULT_PROMO_COUPONS) {
+      await prisma.promoCoupon.upsert({
+        where: { code: couponDef.code },
+        update: {
+          title: couponDef.title,
+          discountType: couponDef.discountType,
+          discountValue: couponDef.discountValue,
+          minOrderPaisa: couponDef.minOrderPaisa,
+          maxDiscountPaisa: couponDef.maxDiscountPaisa,
+          maxRedemptions: couponDef.maxRedemptions,
+          maxPerUser: couponDef.maxPerUser,
+          isActive: couponDef.isActive,
+        },
+        create: {
+          code: couponDef.code,
+          title: couponDef.title,
+          discountType: couponDef.discountType,
+          discountValue: couponDef.discountValue,
+          minOrderPaisa: couponDef.minOrderPaisa,
+          maxDiscountPaisa: couponDef.maxDiscountPaisa,
+          applicablePlanCodes: couponDef.applicablePlanCodes ?? undefined,
+          maxRedemptions: couponDef.maxRedemptions,
+          maxPerUser: couponDef.maxPerUser,
+          expiresAt: couponDef.expiresInDays
+            ? new Date(Date.now() + couponDef.expiresInDays * 86_400_000)
+            : null,
+          isActive: couponDef.isActive,
+          createdById: admin.id,
+        },
+      })
+    }
   }
 
   const proPlanId = seededPlansByCode.get("PRO")

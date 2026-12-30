@@ -1,7 +1,7 @@
 import { networkInterfaces } from "node:os"
 import { dirname } from "node:path"
 import { fileURLToPath } from "node:url"
-import { APP_CSP, getBaseSecurityHeaders } from "./lib/security-headers.mjs"
+import { getAppCsp, getBaseSecurityHeaders } from "./lib/security-headers.mjs"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -47,6 +47,14 @@ const nextConfig = {
       "node_modules/parse5/**/*",
       "node_modules/html-encoding-sniffer/**/*",
       "node_modules/ws/**/*",
+      "node_modules/babel-plugin-react-compiler/**/*",
+      "node_modules/@babel/**/*",
+      "node_modules/caniuse-lite/**/*",
+      "node_modules/postcss/**/*",
+      "node_modules/source-map-js/**/*",
+      "node_modules/.pnpm/babel-plugin-react-compiler@*/**/*",
+      "node_modules/.pnpm/@babel+*/**/*",
+      "node_modules/.pnpm/caniuse-lite@*/**/*",
       "tests/**/*",
       "docs/**/*",
       "prisma/seed*.ts",
@@ -57,12 +65,13 @@ const nextConfig = {
     root: __dirname,
   },
   async headers() {
+    const isProduction = process.env.NODE_ENV === "production"
     return [
       {
         source: "/(.*)",
         headers: [
-          ...getBaseSecurityHeaders(process.env.NODE_ENV === "production"),
-          { key: "Content-Security-Policy", value: APP_CSP },
+          ...getBaseSecurityHeaders(isProduction),
+          { key: "Content-Security-Policy", value: getAppCsp(isProduction) },
         ],
       },
     ]

@@ -1,20 +1,17 @@
-"use client"
-
-import { Suspense } from "react"
-import { useSearchParams } from "next/navigation"
+import type { Metadata } from "next"
 import { ResetPasswordForm } from "@/components/auth/reset-password-form"
-import { AuthLoading } from "@/components/auth/auth-loading"
 
-function ResetPasswordQueryContent() {
-  const params = useSearchParams()
-  const token = params.get("token") ?? ""
-  return <ResetPasswordForm token={token} />
+export const metadata: Metadata = {
+  title: "Reset Password",
+  description: "Set a new password for your Vittimul MCQ account.",
 }
 
-export default function ResetPasswordPage() {
-  return (
-    <Suspense fallback={<AuthLoading />}>
-      <ResetPasswordQueryContent />
-    </Suspense>
-  )
+export default async function ResetPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string | string[] }>
+}) {
+  const params = await searchParams
+  const token = typeof params.token === "string" ? params.token : ""
+  return <ResetPasswordForm token={token} />
 }

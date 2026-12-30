@@ -77,7 +77,11 @@ interface MobileVerifyResponse {
 
 type RegisterTab = "email" | "mobile"
 
-export function RegisterForm() {
+export function RegisterForm({
+  smsEnabled = true,
+}: {
+  smsEnabled?: boolean
+}) {
   const router = useRouter()
   const { setUser } = useAuth()
   const [activeTab, setActiveTab] = useState<RegisterTab>("email")
@@ -88,6 +92,7 @@ export function RegisterForm() {
   const [dialCode, setDialCode] = useState("+880")
   const [rawPhone, setRawPhone] = useState("")
   const [mobileName, setMobileName] = useState("")
+  const [mobileNameError, setMobileNameError] = useState("")
   const [mobileStep, setMobileStep] = useState<"details" | "otp">("details")
   const [verifiedPhone, setVerifiedPhone] = useState("")
   const [maskedPhone, setMaskedPhone] = useState("")
@@ -162,8 +167,9 @@ export function RegisterForm() {
 
   const onMobileRequestOtp = async (values: MobileOtpRequestInput) => {
     setServerError("")
+    setMobileNameError("")
     if (mobileName.trim().length < 2) {
-      setServerError("Please enter your full name (at least 2 characters).")
+      setMobileNameError("Please enter your full name (at least 2 characters).")
       return
     }
     try {
@@ -395,14 +401,33 @@ export function RegisterForm() {
           </TabsContent>
 
           <TabsContent value="mobile" className="mt-0">
-            {mobileStep === "details" ? (
+            {!smsEnabled ? (
+              <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/40 p-4 text-center">
+                <p className="text-sm font-semibold text-foreground">
+                  Mobile SMS OTP is currently unavailable
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Create your account with Email &amp; Password — you will
+                  receive your 6-digit verification code right away.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setActiveTab("email")}
+                  className="mx-auto font-bold"
+                >
+                  Use Email &amp; Password
+                  <ArrowRight data-icon="inline-end" />
+                </Button>
+              </div>
+            ) : mobileStep === "details" ? (
               <form
                 onSubmit={mobileRequestForm.handleSubmit(onMobileRequestOtp)}
                 noValidate
                 className="flex flex-col gap-4"
               >
                 <FieldGroup className="gap-3.5 sm:gap-4">
-                  <Field>
+                  <Field data-invalid={Boolean(mobileNameError) || undefined}>
                     <FieldLabel
                       htmlFor="register-mobile-name"
                       className={AUTH_LABEL_CLASS}
@@ -414,10 +439,19 @@ export function RegisterForm() {
                       placeholder="Your full name"
                       autoComplete="name"
                       value={mobileName}
-                      onChange={(e) => setMobileName(e.target.value)}
+                      onChange={(e) => {
+                        setMobileName(e.target.value)
+                        if (mobileNameError) setMobileNameError("")
+                      }}
+                      aria-invalid={Boolean(mobileNameError)}
                       disabled={mobileRequestForm.formState.isSubmitting}
                       icon={<User aria-hidden="true" />}
                     />
+                    {mobileNameError && (
+                      <p role="alert" className="pl-1 text-xs font-medium text-destructive-text">
+                        {mobileNameError}
+                      </p>
+                    )}
                   </Field>
 
                   <Field

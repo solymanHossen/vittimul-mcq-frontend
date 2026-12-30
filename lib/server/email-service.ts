@@ -110,7 +110,7 @@ function safeHttpUrl(url: string): string | null {
   }
 }
 
-function resolveAppBaseUrl(): string {
+export function resolveAppBaseUrl(): string {
   const candidate = (
     process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://vittimul.com"
   ).replace(/\/+$/, "")

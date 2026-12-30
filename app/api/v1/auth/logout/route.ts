@@ -7,20 +7,16 @@ import { clearAuthCookies } from "@/lib/server/cookies"
 import { recordAuditEvent } from "@/lib/server/audit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
-import { apiSuccess } from "@/lib/server/response"
+import { apiSuccess, parseOptionalJsonBody } from "@/lib/server/response"
 
 async function handleLogout(request: NextRequest) {
   let actorUserId: string | null = null
   let bodyToken: string | undefined
 
-  const rawBody = await request.text()
-  if (rawBody.trim().length > 0) {
-    try {
-      const parsed = logoutRequestSchema.safeParse(JSON.parse(rawBody))
-      if (parsed.success) bodyToken = parsed.data.refreshToken
-    } catch {
-      // Ignore malformed optional body on logout
-    }
+  const optionalBody = await parseOptionalJsonBody(request)
+  if (optionalBody.ok && Object.keys(optionalBody.data).length > 0) {
+    const parsed = logoutRequestSchema.safeParse(optionalBody.data)
+    if (parsed.success) bodyToken = parsed.data.refreshToken
   }
 
   const refreshToken = extractRefreshToken(request, bodyToken)

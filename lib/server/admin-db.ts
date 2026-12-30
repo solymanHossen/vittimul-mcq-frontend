@@ -1,7 +1,7 @@
 import "server-only"
 import { randomUUID } from "node:crypto"
 import { prisma } from "@/lib/server/prisma"
-import { invalidateCacheByPrefix } from "@/lib/server/cache"
+import { getOrSetCache, invalidateCacheByPrefix } from "@/lib/server/cache"
 import { isMemoryTestMode } from "@/lib/server/hub-db"
 import { resolveOrUpsertVideoLesson } from "@/lib/server/video-gate-service"
 import { db } from "@/lib/server/db"
@@ -382,14 +382,16 @@ export const adminDb = {
             _count: { select: { topics: { where: { deletedAt: null } } } },
           },
           orderBy: { order: "asc" },
+          take: 200,
         }),
         prisma.topic.findMany({
-          where: { deletedAt: null },
+          where: { deletedAt: null, subject: { deletedAt: null } },
           include: {
             subject: { select: { name: true } },
             _count: { select: { questions: { where: { deletedAt: null } } } },
           },
           orderBy: [{ subjectId: "asc" }, { order: "asc" }],
+          take: 1000,
         }),
         prisma.videoLesson.findMany({
           include: {
@@ -474,10 +476,29 @@ export const adminDb = {
       })
       if (!existing) return false
 
-      await prisma.subject.update({
-        where: { id },
-        data: { deletedAt: new Date(), activeMarker: null },
+      const now = new Date()
+      await prisma.$transaction(async (tx) => {
+        const topicRows = await tx.topic.findMany({
+          where: { subjectId: id, deletedAt: null },
+          select: { id: true },
+        })
+        const topicIds = topicRows.map((t) => t.id)
+        if (topicIds.length > 0) {
+          await tx.question.updateMany({
+            where: { topicId: { in: topicIds }, deletedAt: null },
+            data: { deletedAt: now, activeMarker: null },
+          })
+          await tx.topic.updateMany({
+            where: { id: { in: topicIds }, deletedAt: null },
+            data: { deletedAt: now, activeMarker: null },
+          })
+        }
+        await tx.subject.update({
+          where: { id },
+          data: { deletedAt: now, activeMarker: null },
+        })
       })
+      void invalidateCacheByPrefix("admin:overview")
       return true
     },
 
@@ -1102,6 +1123,7 @@ export const adminDb = {
           },
         },
         orderBy: [{ path: "asc" }, { order: "asc" }],
+        take: 300,
       })
 
       return {
@@ -1293,16 +1315,39 @@ export const adminDb = {
       })
       if (!existing) return false
 
-      await prisma.questionBankFolder.update({
-        where: { id },
-        data: { deletedAt: new Date() },
-      })
-      if (existing.parentId) {
-        await prisma.questionBankFolder.updateMany({
-          where: { id: existing.parentId, childFolderCount: { gt: 0 } },
-          data: { childFolderCount: { decrement: 1 } },
+      const now = new Date()
+      await prisma.$transaction(async (tx) => {
+        const descendants = await tx.questionBankFolder.findMany({
+          where: {
+            deletedAt: null,
+            OR: [
+              { id },
+              ...(existing.path
+                ? [{ path: { startsWith: existing.path } }]
+                : []),
+            ],
+          },
+          select: { id: true },
         })
-      }
+        const folderIds = descendants.map((d) => d.id)
+        if (folderIds.length > 0) {
+          await tx.questionBankPaper.updateMany({
+            where: { folderId: { in: folderIds }, deletedAt: null },
+            data: { deletedAt: now },
+          })
+          await tx.questionBankFolder.updateMany({
+            where: { id: { in: folderIds }, deletedAt: null },
+            data: { deletedAt: now },
+          })
+        }
+        if (existing.parentId) {
+          await tx.questionBankFolder.updateMany({
+            where: { id: existing.parentId, childFolderCount: { gt: 0 } },
+            data: { childFolderCount: { decrement: 1 } },
+          })
+        }
+      })
+      void invalidateCacheByPrefix("admin:overview")
       return true
     },
 
@@ -2008,6 +2053,8 @@ export const adminDb = {
         data: { endsAt: targetDate },
       })
       void invalidateCacheByPrefix("exams:")
+      void invalidateCacheByPrefix(`merit:${examId}`)
+      void invalidateCacheByPrefix(`exam:participants:${examId}`)
       return { ok: true, endsAtMs: targetDate ? targetDate.getTime() : null }
     },
 
@@ -2287,7 +2334,10 @@ export const adminDb = {
           }
         }
         if (
-          existingMem.role === "SUPER_ADMIN" &&
+          (existingMem.role === "SUPER_ADMIN" ||
+            existingMem.role === "ADMIN" ||
+            input.role === "ADMIN" ||
+            input.role === "SUPER_ADMIN") &&
           input.actorRole &&
           input.actorRole !== "SUPER_ADMIN"
         ) {
@@ -2295,7 +2345,8 @@ export const adminDb = {
             ok: false,
             status: 403,
             code: "SUPER_ADMIN_PROTECTED",
-            message: "Only a Super Admin can modify another Super Admin.",
+            message:
+              "Only a Super Admin can assign or modify Admin or Super Admin accounts.",
           }
         }
         const shouldRevoke =
@@ -2351,7 +2402,10 @@ export const adminDb = {
       }
 
       if (
-        existing.role === "SUPER_ADMIN" &&
+        (existing.role === "SUPER_ADMIN" ||
+          existing.role === "ADMIN" ||
+          input.role === "ADMIN" ||
+          input.role === "SUPER_ADMIN") &&
         input.actorRole &&
         input.actorRole !== "SUPER_ADMIN"
       ) {
@@ -2359,7 +2413,8 @@ export const adminDb = {
           ok: false,
           status: 403,
           code: "SUPER_ADMIN_PROTECTED",
-          message: "Only a Super Admin can modify another Super Admin.",
+          message:
+            "Only a Super Admin can assign or modify Admin or Super Admin accounts.",
         }
       }
 
@@ -2629,52 +2684,49 @@ export const adminDb = {
       }
     }
 
-    const [
-      totalUsers,
-      activeCategories,
-      totalSubjects,
-      totalTopics,
-      publishedQuestions,
-      draftQuestions,
-      totalFolders,
-      totalTestSets,
-      liveExams,
-      totalAttempts,
-      pendingReports,
-    ] = await Promise.all([
-      prisma.user.count({ where: { deletedAt: null } }),
-      prisma.examCategory.count({ where: { isActive: true, deletedAt: null } }),
-      prisma.subject.count({ where: { deletedAt: null } }),
-      prisma.topic.count({ where: { deletedAt: null } }),
-      prisma.question.count({ where: { status: "PUBLISHED", deletedAt: null } }),
-      prisma.question.count({
-        where: { status: { not: "PUBLISHED" }, deletedAt: null },
-      }),
-      prisma.questionBankFolder.count({ where: { deletedAt: null } }),
-      prisma.questionBankPaper.count({ where: { deletedAt: null } }),
-      prisma.exam.count({
-        where: {
-          status: "PUBLISHED",
-          deletedAt: null,
-          questionBankPapers: { none: {} },
-        },
-      }),
-      prisma.examAttempt.count(),
-      prisma.questionReport.count({ where: { status: "PENDING" } }),
-    ])
+    return getOrSetCache("admin:overview", 30, async () => {
+      const [row] = await prisma.$queryRaw<
+        Array<{
+          totalUsers: bigint | number
+          activeCategories: bigint | number
+          totalSubjects: bigint | number
+          totalTopics: bigint | number
+          publishedQuestions: bigint | number
+          draftQuestions: bigint | number
+          totalFolders: bigint | number
+          totalTestSets: bigint | number
+          liveExams: bigint | number
+          totalAttempts: bigint | number
+          pendingReports: bigint | number
+        }>
+      >`
+        SELECT
+          (SELECT COUNT(*) FROM users WHERE deletedAt IS NULL) AS totalUsers,
+          (SELECT COUNT(*) FROM exam_categories WHERE isActive = 1 AND deletedAt IS NULL) AS activeCategories,
+          (SELECT COUNT(*) FROM subjects WHERE deletedAt IS NULL) AS totalSubjects,
+          (SELECT COUNT(*) FROM topics WHERE deletedAt IS NULL) AS totalTopics,
+          (SELECT COUNT(*) FROM questions WHERE status = 'PUBLISHED' AND deletedAt IS NULL) AS publishedQuestions,
+          (SELECT COUNT(*) FROM questions WHERE status <> 'PUBLISHED' AND deletedAt IS NULL) AS draftQuestions,
+          (SELECT COUNT(*) FROM question_bank_folders WHERE deletedAt IS NULL) AS totalFolders,
+          (SELECT COUNT(*) FROM question_bank_papers WHERE deletedAt IS NULL) AS totalTestSets,
+          (SELECT COUNT(*) FROM exams e WHERE e.status = 'PUBLISHED' AND e.deletedAt IS NULL AND NOT EXISTS (SELECT 1 FROM question_bank_papers p WHERE p.examId = e.id)) AS liveExams,
+          (SELECT COUNT(*) FROM exam_attempts) AS totalAttempts,
+          (SELECT COUNT(*) FROM question_reports WHERE status = 'PENDING') AS pendingReports
+      `
 
-    return {
-      totalUsers,
-      activeCategories,
-      totalSubjects,
-      totalTopics,
-      publishedQuestions,
-      draftQuestions,
-      totalFolders,
-      totalTestSets,
-      liveExams,
-      totalAttempts,
-      pendingReports,
-    }
+      return {
+        totalUsers: Number(row?.totalUsers ?? 0),
+        activeCategories: Number(row?.activeCategories ?? 0),
+        totalSubjects: Number(row?.totalSubjects ?? 0),
+        totalTopics: Number(row?.totalTopics ?? 0),
+        publishedQuestions: Number(row?.publishedQuestions ?? 0),
+        draftQuestions: Number(row?.draftQuestions ?? 0),
+        totalFolders: Number(row?.totalFolders ?? 0),
+        totalTestSets: Number(row?.totalTestSets ?? 0),
+        liveExams: Number(row?.liveExams ?? 0),
+        totalAttempts: Number(row?.totalAttempts ?? 0),
+        pendingReports: Number(row?.pendingReports ?? 0),
+      }
+    })
   },
 }

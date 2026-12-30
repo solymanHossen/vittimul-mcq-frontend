@@ -8,7 +8,14 @@ import {
   getHubState,
   pushUserNotification,
 } from "@/lib/server/hub-store"
-import { buildCategoryQuestionWhere } from "@/lib/server/review-helpers"
+import {
+  buildCategoryQuestionWhere,
+  excludeReservedLiveExamQuestionsWhere,
+} from "@/lib/server/review-helpers"
+import {
+  bumpDailyActivityPrisma,
+  getDhakaDayKey,
+} from "@/lib/server/hub-db"
 import {
   createInitialProgress,
   scheduleFsrsReview,
@@ -107,8 +114,27 @@ function isMemoryTestMode(): boolean {
   )
 }
 
-function utcDayKey(nowMs: number = Date.now()): string {
-  return new Date(nowMs).toISOString().slice(0, 10)
+const MAX_QUEST_STORE_ENTRIES = 5000
+
+function evictExpiredAndCap<V>(
+  store: Map<string, V>,
+  isExpired: (key: string, val: V) => boolean,
+  maxSize: number = MAX_QUEST_STORE_ENTRIES
+): void {
+  if (store.size > maxSize) {
+    for (const [k, v] of store) {
+      if (isExpired(k, v)) store.delete(k)
+    }
+  }
+  while (store.size >= maxSize) {
+    const oldestKey = store.keys().next().value
+    if (oldestKey === undefined) break
+    store.delete(oldestKey)
+  }
+}
+
+function dhakaDayKey(nowMs: number = Date.now()): string {
+  return getDhakaDayKey(nowMs)
 }
 
 function getDailyRunStore(): Map<string, number> {
@@ -123,18 +149,14 @@ function getDailyRunStore(): Map<string, number> {
 
 function getDailyRunsUsed(userId: string): number {
   const store = getDailyRunStore()
-  const key = `${userId}:${utcDayKey()}`
+  const key = `${userId}:${dhakaDayKey()}`
   return store.get(key) ?? 0
 }
 
 function incrementDailyRunsUsed(userId: string): number {
   const store = getDailyRunStore()
-  const today = utcDayKey()
-  if (store.size > 5000) {
-    for (const k of store.keys()) {
-      if (!k.endsWith(today)) store.delete(k)
-    }
-  }
+  const today = dhakaDayKey()
+  evictExpiredAndCap(store, (k) => !k.endsWith(`:${today}`))
   const key = `${userId}:${today}`
   const next = (store.get(key) ?? 0) + 1
   store.set(key, next)
@@ -155,6 +177,7 @@ interface QuestRuntimeState {
   lockedAnswers: Map<string, "A" | "B" | "C" | "D">
   fiftyFiftyUsed: number
   mnemonicUsed: number
+  rescueAttempted: boolean
   rescueHealed: boolean
   expMs: number
 }
@@ -175,17 +198,14 @@ function getOrCreateQuestRuntime(
 ): QuestRuntimeState {
   const store = getQuestRuntimeStore()
   const nowMs = Date.now()
-  if (store.size > 5000) {
-    for (const [k, v] of store) {
-      if (v.expMs <= nowMs) store.delete(k)
-    }
-  }
   let entry = store.get(questId)
   if (!entry) {
+    evictExpiredAndCap(store, (_k, v) => v.expMs <= nowMs)
     entry = {
       lockedAnswers: new Map(),
       fiftyFiftyUsed: 0,
       mnemonicUsed: 0,
+      rescueAttempted: false,
       rescueHealed: false,
       expMs,
     }
@@ -538,6 +558,7 @@ export async function getQuestOverview(
 
   // Prisma production path
   const categoryWhere = buildCategoryQuestionWhere(categoryFilter)
+  const todayKey = dhakaDayKey(nowMs)
 
   const [
     prismaSubjects,
@@ -549,11 +570,13 @@ export async function getQuestOverview(
     questionCounts,
     confusionCounts,
     progressRows,
+    durableDailyRunsUsed,
   ] = await Promise.all([
     prisma.subject.findMany({
       where: { deletedAt: null },
       orderBy: [{ order: "asc" }, { name: "asc" }],
       select: { id: true, name: true, slug: true, order: true },
+      take: 100,
     }),
     prisma.topic.findMany({
       where: { deletedAt: null, subject: { deletedAt: null } },
@@ -566,9 +589,11 @@ export async function getQuestOverview(
         description: true,
         order: true,
       },
+      take: 500,
     }),
     prisma.topicPrerequisite.findMany({
       select: { topicId: true, prerequisiteId: true },
+      take: 1000,
     }),
     prisma.userTopicMastery.findMany({
       where: { userId },
@@ -578,6 +603,7 @@ export async function getQuestOverview(
         totalCorrect: true,
         masteryScore: true,
       },
+      take: 500,
     }),
     prisma.user.findUnique({
       where: { id: userId },
@@ -597,7 +623,10 @@ export async function getQuestOverview(
       where: {
         status: "PUBLISHED",
         deletedAt: null,
-        ...(categoryWhere ?? {}),
+        AND: [
+          excludeReservedLiveExamQuestionsWhere(),
+          ...(categoryWhere ? [categoryWhere] : []),
+        ],
       },
       _count: { _all: true },
     }),
@@ -607,7 +636,10 @@ export async function getQuestOverview(
         status: "PUBLISHED",
         deletedAt: null,
         confusionGroupId: { not: null },
-        ...(categoryWhere ?? {}),
+        AND: [
+          excludeReservedLiveExamQuestionsWhere(),
+          ...(categoryWhere ? [categoryWhere] : []),
+        ],
       },
       _count: { _all: true },
     }),
@@ -631,6 +663,9 @@ export async function getQuestOverview(
         AND q.deletedAt IS NULL
       GROUP BY q.topicId
     `,
+    prisma.questRun.count({
+      where: { userId, dayKey: todayKey },
+    }),
   ])
 
   const qCountByTopic = new Map(
@@ -791,7 +826,7 @@ export async function getQuestOverview(
       ).length,
       totalTopics: allTopicNodes.length,
       dueShields: allTopicNodes.filter((t) => t.status === "SHIELD_WEAK").length,
-      dailyRunsUsed: getDailyRunsUsed(userId),
+      dailyRunsUsed: durableDailyRunsUsed,
       dailyXpCapRuns: DAILY_XP_CAP_RUNS,
     },
   }
@@ -947,12 +982,14 @@ async function loadCandidateQuestions(
   })
   if (!topic) return null
 
+  const reservedGuard = excludeReservedLiveExamQuestionsWhere()
   const [topicRows, fallbackRows] = await Promise.all([
     prisma.question.findMany({
       where: {
         topicId,
         status: "PUBLISHED",
         deletedAt: null,
+        ...reservedGuard,
       },
       take: 60,
       select: { id: true },
@@ -963,6 +1000,7 @@ async function loadCandidateQuestions(
         topicId: { not: topicId },
         status: "PUBLISHED",
         deletedAt: null,
+        ...reservedGuard,
       },
       take: 30,
       select: { id: true },
@@ -1500,6 +1538,17 @@ export async function verifyQuestRescue(
     }
   }
 
+  const runtime = getOrCreateQuestRuntime(claims.questId, claims.expMs)
+  if (runtime.rescueAttempted) {
+    return {
+      ok: false,
+      status: 409,
+      code: "RESCUE_ALREADY_USED",
+      message: "Heart rescue can only be attempted once per quest run.",
+    }
+  }
+  runtime.rescueAttempted = true
+
   const map = await loadQuestionsByIds(claims.rescueQuestionIds)
   const ansByQid = new Map(answers.map((a) => [a.questionId, a.optionKey]))
   const feedback: QuestAnswerFeedback[] = []
@@ -1526,7 +1575,6 @@ export async function verifyQuestRescue(
   const totalCount = feedback.length
   const healed = totalCount > 0 && correctCount >= Math.min(2, totalCount)
   if (healed) {
-    const runtime = getOrCreateQuestRuntime(claims.questId, claims.expMs)
     runtime.rescueHealed = true
   }
 
@@ -1565,11 +1613,7 @@ export async function completeQuestRun(
 
   const completedStore = getCompletedQuestStore()
   const nowMs = Date.now()
-  if (completedStore.size > 5000) {
-    for (const [k, exp] of completedStore) {
-      if (exp <= nowMs) completedStore.delete(k)
-    }
-  }
+  evictExpiredAndCap(completedStore, (_k, exp) => exp <= nowMs)
   if (completedStore.has(claims.questId)) {
     return {
       ok: false,
@@ -1672,11 +1716,6 @@ export async function completeQuestRun(
     (feverTriggered ? 10 : 0) +
     (shieldRestored ? 15 : 0)
 
-  const runsUsedBefore = getDailyRunsUsed(userId)
-  incrementDailyRunsUsed(userId)
-  const xpCapped = runsUsedBefore >= DAILY_XP_CAP_RUNS
-  const xpEarned = xpCapped ? 0 : rawXp
-
   const nextStageOrder: QuestStageId[] = ["LEARN", "PRACTICE", "BLITZ", "BOSS"]
   const currentIdx = nextStageOrder.indexOf(claims.stage)
   const nextRecommendedStage: QuestStageId | null =
@@ -1687,6 +1726,10 @@ export async function completeQuestRun(
   let updatedMasteryScore = accuracyPercent
 
   if (isMemoryTestMode()) {
+    const runsUsedBefore = getDailyRunsUsed(userId)
+    incrementDailyRunsUsed(userId)
+    const xpCapped = runsUsedBefore >= DAILY_XP_CAP_RUNS
+    const xpEarned = xpCapped ? 0 : rawXp
     const progressMap = getUserProgressMap(userId)
     for (const item of gradedForFsrs) {
       const prev =
@@ -1759,7 +1802,8 @@ export async function completeQuestRun(
     }
   }
 
-  // Prisma persistence: FSRS progress, TopicMastery, DailyLearningActivity, XP
+  // Prisma durable persistence: QuestRun PK prevents cross-restart replay,
+  // durable daily XP cap via quest_runs table, plus FSRS + mastery + Dhaka activity/streak sync.
   const existingProgressRows = await prisma.userQuestionProgress.findMany({
     where: {
       userId,
@@ -1770,146 +1814,182 @@ export async function completeQuestRun(
     existingProgressRows.map((r) => [r.questionId, r])
   )
 
-  const today = new Date()
-  today.setUTCHours(0, 0, 0, 0)
+  const todayKey = dhakaDayKey(nowMs)
   const boundedStudySec = Math.max(15, Math.min(1800, totalTimeSec))
   const answeredCount = Math.min(50, gradedForFsrs.length)
 
-  updatedMasteryScore = await prisma.$transaction(async (tx) => {
-    const existingMastery = await tx.userTopicMastery.findUnique({
-      where: { userId_topicId: { userId, topicId: claims.topicId } },
-    })
+  let xpEarned = 0
+  let xpCapped = false
 
-    const nextTotalAnswered =
-      (existingMastery?.totalAnswered ?? 0) + gradedForFsrs.length
-    const nextTotalCorrect = (existingMastery?.totalCorrect ?? 0) + correctCount
-    const nextTotalTime = (existingMastery?.totalTimeSec ?? 0) + totalTimeSec
-    let nextMasteryScore =
-      nextTotalAnswered > 0
-        ? Math.round((nextTotalCorrect / nextTotalAnswered) * 100)
-        : accuracyPercent
-    if (bossDefeated) {
-      nextMasteryScore = Math.max(nextMasteryScore, 80)
-    } else if (claims.stage === "BLITZ" && passed) {
-      nextMasteryScore = Math.max(nextMasteryScore, 65)
-    }
-    nextMasteryScore = Math.max(0, Math.min(100, nextMasteryScore))
-
-    for (const item of gradedForFsrs) {
-      const existing = existingProgressByQid.get(item.questionId)
-      const currentState = existing
-        ? {
-            questionId: existing.questionId,
-            schedulerVersion: existing.schedulerVersion,
-            repetitions: existing.repetitions,
-            intervalDays: existing.intervalDays,
-            easeFactor: existing.easeFactor,
-            stability: existing.stability,
-            difficulty: existing.difficulty,
-            mistakeCount: existing.mistakeCount,
-            isBookmarked: existing.isBookmarked,
-            personalNote: existing.personalNote ?? "",
-            nextReviewAtMs: existing.nextReviewAt.getTime(),
-            lastReviewedAtMs: existing.lastReviewedAt?.getTime() ?? null,
-          }
-        : createInitialProgress(item.questionId, nowMs)
-
-      const rating = item.isCorrect ? (item.fastCombo ? 4 : 3) : 1
-      const scheduled = scheduleFsrsReview(currentState, rating, nowMs)
-
-      await tx.userQuestionProgress.upsert({
-        where: { userId_questionId: { userId, questionId: item.questionId } },
-        create: {
-          userId,
-          questionId: item.questionId,
-          schedulerVersion: scheduled.schedulerVersion,
-          repetitions: scheduled.repetitions,
-          intervalDays: scheduled.intervalDays,
-          easeFactor: scheduled.easeFactor,
-          stability: scheduled.stability,
-          difficulty: scheduled.difficulty,
-          mistakeCount: scheduled.mistakeCount,
-          nextReviewAt: new Date(scheduled.nextReviewAtMs),
-          lastReviewedAt: new Date(nowMs),
-          lastSeenAt: new Date(nowMs),
-        },
-        update: {
-          schedulerVersion: scheduled.schedulerVersion,
-          repetitions: scheduled.repetitions,
-          intervalDays: scheduled.intervalDays,
-          easeFactor: scheduled.easeFactor,
-          stability: scheduled.stability,
-          difficulty: scheduled.difficulty,
-          mistakeCount: scheduled.mistakeCount,
-          nextReviewAt: new Date(scheduled.nextReviewAtMs),
-          lastReviewedAt: new Date(nowMs),
-          lastSeenAt: new Date(nowMs),
-        },
+  try {
+    const txRes = await prisma.$transaction(async (tx) => {
+      const durableRunsBefore = await tx.questRun.count({
+        where: { userId, dayKey: todayKey },
       })
-    }
+      const capped = durableRunsBefore >= DAILY_XP_CAP_RUNS
+      const awarded = capped ? 0 : rawXp
 
-    await tx.userTopicMastery.upsert({
-      where: { userId_topicId: { userId, topicId: claims.topicId } },
-      create: {
-        userId,
-        topicId: claims.topicId,
-        totalAnswered: nextTotalAnswered,
-        totalCorrect: nextTotalCorrect,
-        totalTimeSec: nextTotalTime,
-        masteryScore: nextMasteryScore,
-        calculatedAt: new Date(nowMs),
-      },
-      update: {
-        totalAnswered: nextTotalAnswered,
-        totalCorrect: nextTotalCorrect,
-        totalTimeSec: nextTotalTime,
-        masteryScore: nextMasteryScore,
-        calculatedAt: new Date(nowMs),
-      },
-    })
-
-    if (answeredCount > 0) {
-      await tx.dailyLearningActivity.upsert({
-        where: { userId_day: { userId, day: today } },
-        create: {
-          userId,
-          day: today,
-          studySec: boundedStudySec,
-          questionsAnswered: answeredCount,
-          reviewsCompleted: answeredCount,
-        },
-        update: {
-          studySec: { increment: boundedStudySec },
-          questionsAnswered: { increment: answeredCount },
-          reviewsCompleted: { increment: answeredCount },
-        },
-      })
-    }
-
-    await tx.user.update({
-      where: { id: userId },
-      data: {
-        ...(xpEarned > 0 ? { contributorPoints: { increment: xpEarned } } : {}),
-        lastActiveAt: new Date(nowMs),
-      },
-    })
-
-    if (bossDefeated || shieldRestored) {
-      await tx.notification.create({
+      // Durable single-use replay guard via PK on quest_runs
+      await tx.questRun.create({
         data: {
+          id: claims.questId,
           userId,
-          type: "QUEST_COMPLETE",
-          title: bossDefeated
-            ? `Topic Conquered: ${claims.topicName}`
-            : `Shield Restored: ${claims.topicName}`,
-          body: `${accuracyPercent}% accuracy in ${claims.subjectName}${xpEarned > 0 ? ` (+${xpEarned} XP)` : ""}.`,
-          data: { href: `/quest?subject=${claims.subjectId}` },
+          subjectId: claims.subjectId,
+          topicId: claims.topicId,
+          mode: claims.stage,
+          dayKey: todayKey,
+          xpAwarded: awarded,
+          accuracyPct: Math.max(0, Math.min(100, accuracyPercent)),
+          completedAt: new Date(nowMs),
         },
       })
-    }
 
-    return nextMasteryScore
-  })
+      const existingMastery = await tx.userTopicMastery.findUnique({
+        where: { userId_topicId: { userId, topicId: claims.topicId } },
+      })
+
+      const nextTotalAnswered =
+        (existingMastery?.totalAnswered ?? 0) + gradedForFsrs.length
+      const nextTotalCorrect =
+        (existingMastery?.totalCorrect ?? 0) + correctCount
+      const nextTotalTime = (existingMastery?.totalTimeSec ?? 0) + totalTimeSec
+      let nextMasteryScore =
+        nextTotalAnswered > 0
+          ? Math.round((nextTotalCorrect / nextTotalAnswered) * 100)
+          : accuracyPercent
+      if (bossDefeated) {
+        nextMasteryScore = Math.max(nextMasteryScore, 80)
+      } else if (claims.stage === "BLITZ" && passed) {
+        nextMasteryScore = Math.max(nextMasteryScore, 65)
+      }
+      nextMasteryScore = Math.max(0, Math.min(100, nextMasteryScore))
+
+      for (const item of gradedForFsrs) {
+        const existing = existingProgressByQid.get(item.questionId)
+        const currentState = existing
+          ? {
+              questionId: existing.questionId,
+              schedulerVersion: existing.schedulerVersion,
+              repetitions: existing.repetitions,
+              intervalDays: existing.intervalDays,
+              easeFactor: existing.easeFactor,
+              stability: existing.stability,
+              difficulty: existing.difficulty,
+              mistakeCount: existing.mistakeCount,
+              isBookmarked: existing.isBookmarked,
+              personalNote: existing.personalNote ?? "",
+              nextReviewAtMs: existing.nextReviewAt.getTime(),
+              lastReviewedAtMs: existing.lastReviewedAt?.getTime() ?? null,
+            }
+          : createInitialProgress(item.questionId, nowMs)
+
+        const rating = item.isCorrect ? (item.fastCombo ? 4 : 3) : 1
+        const scheduled = scheduleFsrsReview(currentState, rating, nowMs)
+
+        await tx.userQuestionProgress.upsert({
+          where: { userId_questionId: { userId, questionId: item.questionId } },
+          create: {
+            userId,
+            questionId: item.questionId,
+            schedulerVersion: scheduled.schedulerVersion,
+            repetitions: scheduled.repetitions,
+            intervalDays: scheduled.intervalDays,
+            easeFactor: scheduled.easeFactor,
+            stability: scheduled.stability,
+            difficulty: scheduled.difficulty,
+            mistakeCount: scheduled.mistakeCount,
+            nextReviewAt: new Date(scheduled.nextReviewAtMs),
+            lastReviewedAt: new Date(nowMs),
+            lastSeenAt: new Date(nowMs),
+          },
+          update: {
+            schedulerVersion: scheduled.schedulerVersion,
+            repetitions: scheduled.repetitions,
+            intervalDays: scheduled.intervalDays,
+            easeFactor: scheduled.easeFactor,
+            stability: scheduled.stability,
+            difficulty: scheduled.difficulty,
+            mistakeCount: scheduled.mistakeCount,
+            nextReviewAt: new Date(scheduled.nextReviewAtMs),
+            lastReviewedAt: new Date(nowMs),
+            lastSeenAt: new Date(nowMs),
+          },
+        })
+      }
+
+      await tx.userTopicMastery.upsert({
+        where: { userId_topicId: { userId, topicId: claims.topicId } },
+        create: {
+          userId,
+          topicId: claims.topicId,
+          totalAnswered: nextTotalAnswered,
+          totalCorrect: nextTotalCorrect,
+          totalTimeSec: nextTotalTime,
+          masteryScore: nextMasteryScore,
+          calculatedAt: new Date(nowMs),
+        },
+        update: {
+          totalAnswered: nextTotalAnswered,
+          totalCorrect: nextTotalCorrect,
+          totalTimeSec: nextTotalTime,
+          masteryScore: nextMasteryScore,
+          calculatedAt: new Date(nowMs),
+        },
+      })
+
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          ...(awarded > 0 ? { contributorPoints: { increment: awarded } } : {}),
+          lastActiveAt: new Date(nowMs),
+        },
+      })
+
+      if (bossDefeated || shieldRestored) {
+        await tx.notification.create({
+          data: {
+            userId,
+            type: "QUEST_COMPLETE",
+            title: bossDefeated
+              ? `Topic Conquered: ${claims.topicName}`
+              : `Shield Restored: ${claims.topicName}`,
+            body: `${accuracyPercent}% accuracy in ${claims.subjectName}${awarded > 0 ? ` (+${awarded} XP)` : ""}.`,
+            data: { href: `/quest?subject=${claims.subjectId}` },
+          },
+        })
+      }
+
+      return { nextMasteryScore, awarded, capped }
+    })
+
+    updatedMasteryScore = txRes.nextMasteryScore
+    xpEarned = txRes.awarded
+    xpCapped = txRes.capped
+  } catch (err) {
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      (err as { code?: string }).code === "P2002"
+    ) {
+      return {
+        ok: false,
+        status: 409,
+        code: "QUEST_ALREADY_COMPLETED",
+        message: "This quest run has already been completed.",
+      }
+    }
+    throw err
+  }
+
+  if (answeredCount > 0) {
+    await bumpDailyActivityPrisma(
+      userId,
+      answeredCount,
+      boundedStudySec,
+      answeredCount
+    )
+  }
 
   if (xpEarned > 0) {
     void invalidateCacheByPrefix("leaderboard:")

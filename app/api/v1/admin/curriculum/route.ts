@@ -120,6 +120,14 @@ async function handleDeleteCurriculum(request: NextRequest) {
   if (!ok) {
     return apiError("Item not found.", 404, "NOT_FOUND")
   }
+  await recordAuditEvent({
+    request,
+    action: `ADMIN_${entity}_DELETED`,
+    severity: "WARN",
+    actorUserId: auth.user.id,
+    actorEmail: auth.user.email,
+    metadata: { entity, id },
+  })
   return apiSuccess({ deleted: true, id }, `${entity} deleted.`)
 }
 

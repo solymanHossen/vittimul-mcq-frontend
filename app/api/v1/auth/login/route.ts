@@ -191,10 +191,13 @@ async function handleLogin(request: NextRequest) {
     metadata: { role: user.role, clientType },
   })
 
+  const includeJsonAccessToken =
+    clientType === "MOBILE" || process.env.NODE_ENV !== "production"
+
   const response = apiSuccess(
     {
       user: toSafeUser(user),
-      accessToken: tokens.accessToken,
+      ...(includeJsonAccessToken ? { accessToken: tokens.accessToken } : {}),
       expiresIn: tokens.expiresIn,
       sessionId: tokens.sessionId,
       ...(clientType === "MOBILE"

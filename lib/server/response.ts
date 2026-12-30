@@ -170,3 +170,44 @@ export async function parseValidatedBody<T>(
 
   return { ok: true, data: parsed.data }
 }
+
+/**
+ * Parses an optional JSON request body while enforcing the same 64 KB cap.
+ * Empty bodies resolve to `{ ok: true, data: {} }`.
+ */
+export async function parseOptionalJsonBody(
+  request: Request
+): Promise<
+  | { ok: true; data: Record<string, unknown> }
+  | { ok: false; response: NextResponse<ApiErrorResponse> }
+> {
+  try {
+    const text = await request.text()
+    if (!text.trim()) {
+      return { ok: true, data: {} }
+    }
+    if (Buffer.byteLength(text, "utf8") > MAX_JSON_BYTES) {
+      return {
+        ok: false,
+        response: apiError(
+          "Request payload is too large.",
+          413,
+          "PAYLOAD_TOO_LARGE"
+        ),
+      }
+    }
+    const parsed: unknown = JSON.parse(text)
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {
+        ok: false,
+        response: apiError("Invalid JSON request body.", 400, "INVALID_JSON"),
+      }
+    }
+    return { ok: true, data: parsed as Record<string, unknown> }
+  } catch {
+    return {
+      ok: false,
+      response: apiError("Invalid JSON request body.", 400, "INVALID_JSON"),
+    }
+  }
+}

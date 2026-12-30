@@ -9,6 +9,7 @@ import {
   apiError,
   apiSuccess,
   apiValidationError,
+  parseOptionalJsonBody,
 } from "@/lib/server/response"
 
 interface RouteContext {
@@ -24,15 +25,9 @@ async function handleRestoreExam(request: NextRequest, context: RouteContext) {
 
   const { examId } = await context.params
 
-  let payload: Record<string, unknown> = {}
-  const rawBody = await request.text()
-  if (rawBody.trim().length > 0) {
-    try {
-      payload = JSON.parse(rawBody) as Record<string, unknown>
-    } catch {
-      return apiError("Invalid JSON request body.", 400, "INVALID_JSON")
-    }
-  }
+  const body = await parseOptionalJsonBody(request)
+  if (!body.ok) return body.response
+  const payload = body.data
 
   const parsed = restoreExamActionSchema.safeParse(payload)
   if (!parsed.success) {

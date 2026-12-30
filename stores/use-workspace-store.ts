@@ -15,6 +15,7 @@ interface WorkspaceStoreState {
   toggleExamReminder: (examId: string) => boolean
   dismissReviewGuide: () => void
   setHasHydrated: (value: boolean) => void
+  reset: () => void
 }
 
 function readLegacyTrackCode(): string | null {
@@ -60,6 +61,22 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
       dismissReviewGuide: () => set({ hideReviewGuide: true }),
 
       setHasHydrated: (value: boolean) => set({ hasHydrated: value }),
+
+      reset: () => {
+        set({
+          selectedCategoryCode: "ALL",
+          remindedExamIds: [],
+          hideReviewGuide: false,
+        })
+        if (typeof window !== "undefined") {
+          try {
+            window.localStorage.removeItem(LEGACY_TRACK_STORAGE_KEY)
+            window.localStorage.removeItem(STORE_STORAGE_KEY)
+          } catch {
+            // ignore storage errors
+          }
+        }
+      },
     }),
     {
       name: STORE_STORAGE_KEY,

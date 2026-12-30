@@ -3,7 +3,10 @@ import { forgotPasswordSchema } from "@/lib/validators"
 import { db } from "@/lib/server/db"
 import { generateSecureToken, sha256 } from "@/lib/server/crypto"
 import { shouldExposeDevAuthHints } from "@/lib/server/auth-service"
-import { sendPasswordResetEmail } from "@/lib/server/email-service"
+import {
+  resolveAppBaseUrl,
+  sendPasswordResetEmail,
+} from "@/lib/server/email-service"
 import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { recordAuditEvent } from "@/lib/server/audit"
@@ -65,9 +68,7 @@ async function handleForgotPassword(request: NextRequest) {
       expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
     })
 
-    const appBaseUrl = (
-      process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3006"
-    ).replace(/\/$/, "")
+    const appBaseUrl = resolveAppBaseUrl()
     const resetUrl = `${appBaseUrl}/reset-password/${rawToken}`
     const emailResult = await sendPasswordResetEmail({
       to: user.email,

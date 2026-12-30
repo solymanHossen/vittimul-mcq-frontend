@@ -472,9 +472,9 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               label: "Curriculum",
               icon: BookOpen,
             },
-            { href: "/admin/users", label: "People", icon: Users },
             ...(isAdmin
               ? [
+                  { href: "/admin/users", label: "People", icon: Users },
                   {
                     href: "/admin/billing",
                     label: "Plans & Billing",
@@ -487,11 +487,15 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               label: "Moderation",
               icon: ClipboardCheck,
             },
-            {
-              href: "/admin/audit",
-              label: "Activity Log",
-              icon: ScrollText,
-            },
+            ...(isAdmin
+              ? [
+                  {
+                    href: "/admin/audit",
+                    label: "Activity Log",
+                    icon: ScrollText,
+                  },
+                ]
+              : []),
           ],
         },
         {
@@ -963,7 +967,17 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                             variant="accent"
                             className="shrink-0 px-1.5 py-0 text-xs leading-4 font-extrabold"
                           >
-                            {isStaff ? "Admin" : "Student"}
+                            {user.role === "SUPER_ADMIN"
+                              ? "Super Admin"
+                              : user.role === "ADMIN"
+                                ? "Admin"
+                                : user.role === "TEACHER"
+                                  ? "Teacher"
+                                  : user.role === "INSTRUCTOR"
+                                    ? "Instructor"
+                                    : user.role === "MODERATOR"
+                                      ? "Moderator"
+                                      : "Student"}
                           </Badge>
                         </div>
                         <p className="mt-0.5 truncate text-xs font-semibold text-muted-foreground">

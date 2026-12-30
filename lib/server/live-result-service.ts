@@ -239,7 +239,7 @@ export async function getLiveExamMeritList(
       prisma.examAttempt.aggregate({
         where: {
           examId,
-          status: { not: "IN_PROGRESS" },
+          status: { in: ["SUBMITTED", "AUTO_SUBMITTED"] },
           isRanked: true,
         },
         _count: { _all: true },
@@ -249,7 +249,7 @@ export async function getLiveExamMeritList(
       prisma.examAttempt.findMany({
         where: {
           examId,
-          status: { not: "IN_PROGRESS" },
+          status: { in: ["SUBMITTED", "AUTO_SUBMITTED"] },
           isRanked: true,
         },
         select: {
@@ -312,7 +312,7 @@ export async function getLiveExamMeritList(
       where: {
         examId,
         userId: currentUserId,
-        status: { not: "IN_PROGRESS" },
+        status: { in: ["SUBMITTED", "AUTO_SUBMITTED"] },
         isRanked: true,
       },
       select: { finalScoreCenti: true, durationSec: true, submittedAt: true },
@@ -322,7 +322,7 @@ export async function getLiveExamMeritList(
       const aheadCount = await prisma.examAttempt.count({
         where: {
           examId,
-          status: { not: "IN_PROGRESS" },
+          status: { in: ["SUBMITTED", "AUTO_SUBMITTED"] },
           isRanked: true,
           OR: [
             { finalScoreCenti: { gt: mine.finalScoreCenti } },

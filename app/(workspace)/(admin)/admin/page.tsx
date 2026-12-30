@@ -38,6 +38,7 @@ export default async function AdminOverviewPage({
       initialTab="overview"
       pageMode
       currentUserId={session.user.id}
+      currentUserRole={session.user.role}
     />
   )
 }

@@ -46,13 +46,13 @@ async function handleJoinChallenge(request: NextRequest, context: RouteContext) 
   const dbChallenge = await prisma.friendChallenge.findUnique({
     where: { inviteCode: normalized },
     include: {
-      host: { select: { name: true, email: true } },
-      exam: { select: { title: true, latestVersion: true } },
+      host: { select: { name: true } },
+      exam: { select: { title: true, latestVersion: true, deletedAt: true } },
       participants: { select: { userId: true } },
     },
   })
 
-  if (!dbChallenge) {
+  if (!dbChallenge || dbChallenge.exam.deletedAt) {
     return apiError(
       "Challenge room not found for that invite code.",
       404,

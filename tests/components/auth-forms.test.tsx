@@ -135,6 +135,7 @@ describe("React Hook Form Auth Components", () => {
 
     render(<LoginForm />)
 
+    await user.click(screen.getByRole("tab", { name: /mobile otp/i }))
     await user.type(screen.getByLabelText(/mobile number/i), "1700000001")
     await user.click(screen.getByRole("button", { name: /send otp/i }))
 
@@ -148,6 +149,24 @@ describe("React Hook Form Auth Components", () => {
       )
       expect(mockPush).toHaveBeenCalledWith("/dashboard")
     })
+  })
+
+  it("LoginForm defaults to Email & Password and shows clean fallback when SMS OTP is disabled", async () => {
+    const user = userEvent.setup()
+    render(<LoginForm smsEnabled={false} />)
+
+    // Email & Password tab is active by default
+    expect(screen.getByLabelText(/email address/i)).toBeInTheDocument()
+
+    // Switching to Mobile OTP shows unavailable notice with switch-back CTA
+    await user.click(screen.getByRole("tab", { name: /mobile otp/i }))
+    expect(
+      screen.getByText(/mobile sms otp is currently unavailable/i)
+    ).toBeInTheDocument()
+    await user.click(
+      screen.getByRole("button", { name: /use email & password/i })
+    )
+    expect(screen.getByLabelText(/email address/i)).toBeInTheDocument()
   })
 
   it("RegisterForm validates password confirmation mismatch and submits valid registration", async () => {

@@ -162,6 +162,7 @@ export function DashboardHubClient() {
   )
 
   const [outputDays, setOutputDays] = useState<"7" | "14" | "30">("7")
+  const [mountNowMs] = useState(() => Date.now())
   const [selectedWeakTopicId, setSelectedWeakTopicId] = useState<string | null>(
     null
   )
@@ -405,21 +406,27 @@ export function DashboardHubClient() {
     )
   }
 
+  const getDhakaIso = (offsetDays = 0) => {
+    const shifted = new Date(mountNowMs + 6 * 60 * 60 * 1000)
+    shifted.setUTCDate(shifted.getUTCDate() - offsetDays)
+    return shifted.toISOString().slice(0, 10)
+  }
+  const todayDhakaIso = getDhakaIso(0)
+
   const dailyOutput: DailyOutputPoint[] = summary.dailyOutput?.length
     ? summary.dailyOutput
     : Array.from({ length: Number(outputDays) }, (_, index) => {
-        const date = new Date()
-        date.setUTCDate(date.getUTCDate() - (Number(outputDays) - 1 - index))
+        const iso = getDhakaIso(Number(outputDays) - 1 - index)
         return {
-          dayLabel: String(date.getUTCDate()).padStart(2, "0"),
-          dateIso: date.toISOString().slice(0, 10),
+          dayLabel: iso.slice(8, 10),
+          dateIso: iso,
           questionsSolved: 0,
           accuracy: 0,
           minutesStudied: 0,
         }
       })
   const todayPoint = dailyOutput.find(
-    (point) => point.dateIso === new Date().toISOString().slice(0, 10)
+    (point) => point.dateIso === todayDhakaIso
   )
   const todaySolved = todayPoint?.questionsSolved ?? 0
   const todayMinutes = todayPoint?.minutesStudied ?? 0

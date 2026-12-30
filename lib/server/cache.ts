@@ -12,6 +12,7 @@ const MAX_MEMORY_ENTRIES = 200
 const MAX_MEMORY_BYTES = 8 * 1024 * 1024 // 8 MB hard RAM ceiling for 2GB shared servers
 const MAX_SINGLE_ENTRY_BYTES = 512 * 1024 // Skip caching oversized payloads (> 512 KB)
 const memoryCache = new Map<string, MemoryCacheEntry>()
+const inFlightLoads = new Map<string, Promise<unknown>>()
 let currentMemoryBytes = 0
 let cachedRedis: Redis | null = null
 let cachedSignature: string | null = null
@@ -60,7 +61,8 @@ function pruneMemoryCache(now: number): void {
 
 /**
  * Shared read-through JSON cache powered by Upstash Redis when configured,
- * with a bounded in-memory TTL fallback (capped at 250 entries for 2GB RAM safety).
+ * with a bounded in-memory LRU TTL fallback (capped at 200 entries / 8 MB)
+ * and singleflight promise coalescing to prevent DB stampedes.
  */
 export async function getOrSetCache<T>(
   key: string,
@@ -73,49 +75,69 @@ export async function getOrSetCache<T>(
   }
 
   const namespacedKey = `vittimul:cache:${key}`
-  const redis = getRedisClient()
-  if (redis) {
-    try {
-      const hit = await redis.get<T>(namespacedKey)
-      if (hit !== null && hit !== undefined) {
-        return hit
-      }
-      const fresh = await loader()
-      await redis.set(namespacedKey, fresh, { ex: ttlSeconds }).catch(() => {})
-      return fresh
-    } catch {
-      // Fall through cleanly to local bounded cache / direct loader
-    }
-  }
-
   const now = Date.now()
   const memHit = memoryCache.get(namespacedKey)
   if (memHit && memHit.expiresAt > now) {
     try {
+      // Refresh insertion order for true LRU behavior
+      memoryCache.delete(namespacedKey)
+      memoryCache.set(namespacedKey, memHit)
       return JSON.parse(memHit.value) as T
     } catch {
       deleteMemoryEntry(namespacedKey)
     }
   }
 
-  const fresh = await loader()
-  try {
-    const serialized = JSON.stringify(fresh)
-    const bytes = Buffer.byteLength(serialized, "utf8")
-    if (bytes <= MAX_SINGLE_ENTRY_BYTES) {
-      deleteMemoryEntry(namespacedKey)
-      memoryCache.set(namespacedKey, {
-        value: serialized,
-        bytes,
-        expiresAt: now + ttlSeconds * 1000,
-      })
-      currentMemoryBytes += bytes
-      pruneMemoryCache(now)
-    }
-  } catch {
-    // Ignore unserializable values cleanly
+  const existingLoad = inFlightLoads.get(namespacedKey)
+  if (existingLoad) {
+    return existingLoad as Promise<T>
   }
-  return fresh
+
+  const loadPromise = (async (): Promise<T> => {
+    const redis = getRedisClient()
+    if (redis) {
+      try {
+        const hit = await redis.get<T>(namespacedKey)
+        if (hit !== null && hit !== undefined) {
+          return hit
+        }
+      } catch {
+        // Fall through cleanly to direct loader
+      }
+    }
+
+    const fresh = await loader()
+
+    if (redis) {
+      await redis.set(namespacedKey, fresh, { ex: ttlSeconds }).catch(() => {})
+    }
+
+    try {
+      const serialized = JSON.stringify(fresh)
+      const bytes = Buffer.byteLength(serialized, "utf8")
+      if (bytes <= MAX_SINGLE_ENTRY_BYTES) {
+        deleteMemoryEntry(namespacedKey)
+        memoryCache.set(namespacedKey, {
+          value: serialized,
+          bytes,
+          expiresAt: Date.now() + ttlSeconds * 1000,
+        })
+        currentMemoryBytes += bytes
+        pruneMemoryCache(Date.now())
+      }
+    } catch {
+      // Ignore unserializable values cleanly
+    }
+
+    return fresh
+  })()
+
+  inFlightLoads.set(namespacedKey, loadPromise)
+  try {
+    return await loadPromise
+  } finally {
+    inFlightLoads.delete(namespacedKey)
+  }
 }
 
 export async function invalidateCacheByPrefix(prefix: string): Promise<void> {

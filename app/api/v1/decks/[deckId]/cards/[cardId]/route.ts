@@ -1,7 +1,11 @@
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { prisma } from "@/lib/server/prisma"
-import { isMemoryTestMode } from "@/lib/server/hub-db"
+import {
+  bumpDailyActivityPrisma,
+  getDhakaDateForDb,
+  isMemoryTestMode,
+} from "@/lib/server/hub-db"
 import { getActiveExamLockState } from "@/lib/server/review-helpers"
 import {
   deleteMemoryDeckCard,
@@ -122,8 +126,7 @@ async function handleUpdateDeckCard(
     }
 
     const updated = scheduleFsrsReview(current, body.data.rating, now)
-    const today = new Date()
-    today.setUTCHours(0, 0, 0, 0)
+    const today = getDhakaDateForDb(now)
 
     await prisma.$transaction(async (tx) => {
       await tx.studyDeckCard.update({
@@ -176,20 +179,8 @@ async function handleUpdateDeckCard(
         })
       }
 
-      const dailyActivity = await tx.dailyLearningActivity.upsert({
+      const existingDaily = await tx.dailyLearningActivity.findUnique({
         where: { userId_day: { userId: auth.user.id, day: today } },
-        create: {
-          userId: auth.user.id,
-          day: today,
-          studySec: 25,
-          questionsAnswered: 1,
-          reviewsCompleted: 1,
-        },
-        update: {
-          studySec: { increment: 25 },
-          questionsAnswered: { increment: 1 },
-          reviewsCompleted: { increment: 1 },
-        },
         select: { reviewsCompleted: true },
       })
 
@@ -198,7 +189,7 @@ async function handleUpdateDeckCard(
       if (
         card.questionId !== null &&
         wasDue &&
-        dailyActivity.reviewsCompleted <= 60
+        (existingDaily?.reviewsCompleted ?? 0) < 60
       ) {
         await tx.user.update({
           where: { id: auth.user.id },
@@ -206,6 +197,8 @@ async function handleUpdateDeckCard(
         })
       }
     })
+
+    await bumpDailyActivityPrisma(auth.user.id, 1, 25, 1)
 
     return apiSuccess({ progress: updated }, "Card review saved.")
   }

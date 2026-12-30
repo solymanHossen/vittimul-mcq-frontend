@@ -34,7 +34,7 @@ function resolvePrismaBin(): { command: string; prefixArgs: string[] } {
   if (existsSync(localBin)) {
     return { command: localBin, prefixArgs: [] }
   }
-  return { command: "npx", prefixArgs: ["--no-install", "prisma"] }
+  return { command: "pnpm", prefixArgs: ["exec", "prisma"] }
 }
 
 function runPrisma(prismaArgs: string[], label: string): number {
@@ -106,7 +106,7 @@ function main() {
     )
     if (diffCode === 2) {
       console.error(
-        "✖ Schema drift detected! Live database differs from prisma/schema.prisma. Run `npm run db:migrate:diff` to inspect."
+        "✖ Schema drift detected! Live database differs from prisma/schema.prisma. Run `pnpm run db:migrate:diff` to inspect."
       )
       process.exit(1)
     }
@@ -120,7 +120,7 @@ function main() {
   // Optional idempotent seed for fresh environments (never auto-run in prod unless --seed explicitly passed)
   if (shouldSeed) {
     console.log("\n▶ Optional: Running idempotent database seed")
-    const seedRes = spawnSync("npm", ["run", "db:seed"], {
+    const seedRes = spawnSync("pnpm", ["run", "db:seed"], {
       stdio: "inherit",
       env: process.env,
       shell: process.platform === "win32",

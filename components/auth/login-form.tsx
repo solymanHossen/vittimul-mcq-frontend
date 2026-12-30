@@ -89,7 +89,7 @@ const TARGET_TRACK_OPTIONS = [
   { value: "GENERAL", label: "General / Admission" },
 ] as const
 
-export function LoginForm() {
+export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
   const router = useRouter()
   const params = useSearchParams()
   const { setUser } = useAuth()
@@ -100,11 +100,8 @@ export function LoginForm() {
   const prefilledEmail = params.get("email") ?? ""
   const rawCallbackUrl = params.get("callbackUrl")
 
-  // Automatically focus Email & Password tab when returning from email verification or password reset
-  const initialTab: AuthTab =
-    isRegistered || isVerified || isReset || Boolean(prefilledEmail)
-      ? "password"
-      : "mobile"
+  // Default to Email & Password so users land on the verified primary sign-in method
+  const initialTab: AuthTab = "password"
 
   const [activeTab, setActiveTab] = useState<AuthTab>(initialTab)
   const [serverError, setServerError] = useState("")
@@ -537,21 +534,40 @@ export function LoginForm() {
           >
             <TabsList className="grid min-h-12 w-full grid-cols-2 rounded-xl bg-accent/55 p-1 sm:min-h-13">
               <TabsTrigger
-                value="mobile"
-                className="min-h-10 rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:min-h-11 sm:text-[15px]"
-              >
-                Mobile OTP
-              </TabsTrigger>
-              <TabsTrigger
                 value="password"
                 className="min-h-10 rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:min-h-11 sm:text-[15px]"
               >
                 Email &amp; Password
               </TabsTrigger>
+              <TabsTrigger
+                value="mobile"
+                className="min-h-10 rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:min-h-11 sm:text-[15px]"
+              >
+                Mobile OTP
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="mobile" className="mt-0">
-              {otpStep === "phone" ? (
+              {!smsEnabled ? (
+                <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/40 p-4 text-center">
+                  <p className="text-sm font-semibold text-foreground">
+                    Mobile SMS OTP is currently unavailable
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Please sign in with your Email &amp; Password to access your
+                    account immediately.
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setActiveTab("password")}
+                    className="mx-auto font-bold"
+                  >
+                    Use Email &amp; Password
+                    <ArrowRight data-icon="inline-end" />
+                  </Button>
+                </div>
+              ) : otpStep === "phone" ? (
                 <form
                   onSubmit={phoneForm.handleSubmit(onRequestOtp)}
                   noValidate

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import type { AiTutorSession } from "@/types/domain"
@@ -85,6 +86,7 @@ export function AiTutorClient() {
   const [sending, setSending] = useState(false)
   const [creatingSession, setCreatingSession] = useState(false)
   const [limitError, setLimitError] = useState<string | null>(null)
+  const [isQuotaError, setIsQuotaError] = useState(false)
 
   const tutorQuery = useQuery({
     queryKey: queryKeys.aiTutor.all,
@@ -161,6 +163,12 @@ export function AiTutorClient() {
           : { sessions: [res.data.session], usageCount: 0, dailyLimit: 50 }
       )
       setActiveSessionId(res.data.session.id)
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Could not start a new chat session."
+      )
     } finally {
       setCreatingSession(false)
     }
@@ -171,6 +179,7 @@ export function AiTutorClient() {
     if (!content || sending) return
     setSending(true)
     setLimitError(null)
+    setIsQuotaError(false)
     setPrompt("")
     try {
       const res = await api.post<{ session: AiTutorSession }>("/ai-tutor", {
@@ -200,8 +209,14 @@ export function AiTutorClient() {
     } catch (err) {
       setPrompt(content)
       if (err instanceof ApiError) {
+        const quotaHit =
+          err.statusCode === 429 ||
+          Boolean(err.code && err.code.includes("LIMIT")) ||
+          Boolean(err.code && err.code.includes("QUOTA"))
+        setIsQuotaError(quotaHit)
         setLimitError(err.message)
       } else {
+        setIsQuotaError(false)
         setLimitError("Could not send message. Please try again.")
       }
     } finally {
@@ -300,18 +315,20 @@ export function AiTutorClient() {
         <Alert variant="destructive" className="rounded-lg">
           <Crown aria-hidden="true" />
           <AlertTitle className="text-base font-extrabold">
-            AI Tutor Limit Reached
+            {isQuotaError ? "AI Tutor Limit Reached" : "Unable to Send Message"}
           </AlertTitle>
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-sm font-semibold sm:text-base">
             <span>{limitError}</span>
-            <Button
-              asChild
-              size="sm"
-              variant="outline"
-              className="h-9 rounded-md px-4 text-sm font-extrabold"
-            >
-              <Link href="/plans">Upgrade Plan</Link>
-            </Button>
+            {isQuotaError && (
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="h-9 rounded-md px-4 text-sm font-extrabold"
+              >
+                <Link href="/plans">Upgrade Plan</Link>
+              </Button>
+            )}
           </AlertDescription>
         </Alert>
       )}

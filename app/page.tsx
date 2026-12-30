@@ -33,7 +33,21 @@ const description =
 export const metadata: Metadata = {
   title: { absolute: title },
   description,
-  openGraph: { title, description, type: "website", locale: "bn_BD" },
+  alternates: { canonical: "/" },
+  openGraph: {
+    title,
+    description,
+    type: "website",
+    locale: "bn_BD",
+    images: [
+      {
+        url: "/images/og-vittimul.png",
+        width: 1200,
+        height: 630,
+        alt: "Vittimul MCQ — Live MCQ & Competitive Exam Preparation Platform",
+      },
+    ],
+  },
 }
 
 const FAQ = [
@@ -129,7 +143,7 @@ export default function HomePage() {
                 >
                   আপনি আজ কী করতে চান?
                 </h2>
-                <p className="text-sm font-medium text-foreground/60">
+                <p className="text-sm font-medium text-muted-foreground">
                   নিজের প্রয়োজন অনুযায়ী শুরু করুন
                 </p>
               </div>

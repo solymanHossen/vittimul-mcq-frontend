@@ -222,11 +222,11 @@ model User {
   studyDecks           StudyDeck[]
   studyDeckCards       StudyDeckCard[]
   videoProgress        UserVideoProgress[]
+  questRuns            QuestRun[]
   categoryRef          ExamCategory?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@unique([email, activeMarker])
   @@unique([phone, activeMarker])
-  @@index([phone])
   @@index([role, deletedAt])
   @@index([isActive, role, deletedAt])
   @@index([targetTrack, deletedAt])
@@ -252,9 +252,7 @@ model RefreshToken {
   revokedAt     DateTime?
   createdAt     DateTime  @default(now())
 
-  @@index([userId])
   @@index([userId, revokedAt, expiresAt])
-  @@index([familyId])
   @@index([familyId, revokedAt])
   @@index([expiresAt])
   @@map("refresh_tokens")
@@ -291,7 +289,6 @@ model VerificationOtp {
   attempts  Int       @default(0)
   createdAt DateTime  @default(now())
 
-  @@index([email, usedAt])
   @@index([email, usedAt, createdAt(sort: Desc)])
   @@index([expiresAt])
   @@map("verification_otps")
@@ -506,12 +503,10 @@ model Question {
   @@index([topicId, status, deletedAt, difficulty])
   @@index([videoId, isVideoCheckpoint, videoStartSec])
   @@index([confusionGroupId])
-  @@index([status, deletedAt])
   @@index([status, deletedAt, createdAt(sort: Desc)])
   @@index([deletedAt, createdAt(sort: Desc), id(sort: Desc)])
   @@index([createdById])
   @@index([reviewedById])
-  @@fulltext([statement])
   @@map("questions")
 }
 
@@ -637,7 +632,6 @@ model Exam {
   @@index([videoLessonId])
   @@index([createdById])
   @@index([archivedById])
-  @@fulltext([title])
   @@map("exams")
 }
 
@@ -792,7 +786,6 @@ model ExamAttempt {
   @@unique([userId, examId, attemptNumber])
   @@index([userId, examId, status, expiresAt])
   @@index([userId, examId, status, finalScoreCenti(sort: Desc)])
-  @@index([examId, status, isRanked, finalScoreCenti(sort: Desc), durationSec(sort: Asc)])
   @@index([examId, isRanked, status, finalScoreCenti(sort: Desc), durationSec(sort: Asc), submittedAt(sort: Asc)], map: "exam_attempts_merit_rank_idx")
   @@index([challengeId, status, finalScoreCenti(sort: Desc), durationSec(sort: Asc)])
   @@index([userId, startedAt(sort: Desc)])
@@ -851,7 +844,6 @@ model UserQuestionProgress {
   @@unique([userId, questionId])
   @@index([userId, nextReviewAt])
   @@index([userId, mistakeCount(sort: Desc)])
-  @@index([userId, isBookmarked])
   @@index([userId, isBookmarked, updatedAt(sort: Desc)], map: "user_question_progress_bookmarks_idx")
   @@index([questionId])
   @@map("user_question_progress")
@@ -898,8 +890,8 @@ model DailyLearningActivity {
   userId            String   @db.VarChar(30)
   day               DateTime @db.Date
   studySec          Int      @default(0)
-  questionsAnswered Int      @default(0) @db.SmallInt
-  reviewsCompleted  Int      @default(0) @db.SmallInt
+  questionsAnswered Int      @default(0)
+  reviewsCompleted  Int      @default(0)
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, day])
@@ -986,11 +978,8 @@ model AuditLog {
   metadata    Json
 
   @@index([timestamp])
-  @@index([action])
   @@index([action, timestamp(sort: Desc)])
-  @@index([severity])
   @@index([severity, timestamp(sort: Desc)])
-  @@index([actorUserId])
   @@index([actorUserId, timestamp(sort: Desc)])
   @@index([actorEmail])
   @@map("audit_logs")
@@ -1109,6 +1098,23 @@ model BattleMatch {
   @@index([userId, playedAt(sort: Desc)])
   @@index([userId, outcome])
   @@map("battle_matches")
+}
+
+model QuestRun {
+  id          String   @id @db.VarChar(64)
+  userId      String   @db.VarChar(30)
+  subjectId   String   @db.VarChar(30)
+  topicId     String?  @db.VarChar(30)
+  mode        String   @db.VarChar(24)
+  dayKey      String   @db.VarChar(16)
+  xpAwarded   Int      @default(0)
+  accuracyPct Int      @default(0) @db.TinyInt
+  completedAt DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, dayKey])
+  @@index([userId, completedAt(sort: Desc)])
+  @@map("quest_runs")
 }
 
 model AiTutorSession {

@@ -12,24 +12,21 @@ import { clearAuthCookies, REFRESH_TOKEN_COOKIE, setAuthCookies } from "@/lib/se
 import { recordAuditEvent } from "@/lib/server/audit"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
-import { apiError, apiSuccess } from "@/lib/server/response"
+import { apiError, apiSuccess, parseOptionalJsonBody } from "@/lib/server/response"
 
 async function handleRefresh(request: NextRequest) {
   let bodyToken: string | undefined
   let explicitClientType: "WEB" | "MOBILE" | undefined
   let explicitDeviceName: string | undefined
 
-  const rawBody = await request.text()
-  if (rawBody.trim().length > 0) {
-    try {
-      const parsed = refreshTokenRequestSchema.safeParse(JSON.parse(rawBody))
-      if (parsed.success) {
-        bodyToken = parsed.data.refreshToken
-        explicitClientType = parsed.data.clientType
-        explicitDeviceName = parsed.data.deviceName
-      }
-    } catch {
-      return apiError("Invalid JSON request body.", 400, "INVALID_JSON")
+  const optionalBody = await parseOptionalJsonBody(request)
+  if (!optionalBody.ok) return optionalBody.response
+  if (Object.keys(optionalBody.data).length > 0) {
+    const parsed = refreshTokenRequestSchema.safeParse(optionalBody.data)
+    if (parsed.success) {
+      bodyToken = parsed.data.refreshToken
+      explicitClientType = parsed.data.clientType
+      explicitDeviceName = parsed.data.deviceName
     }
   }
 

@@ -16,6 +16,7 @@ export default function RefundPolicyPage() {
       <Navbar locale="bn" />
       <main
         id="main-content"
+        tabIndex={-1}
         className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-4 py-12 sm:px-6 lg:px-8"
       >
         <header className="flex flex-col gap-3 border-b border-border pb-6">

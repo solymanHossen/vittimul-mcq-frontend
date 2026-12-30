@@ -5,7 +5,7 @@ import { prisma } from "./prisma"
 import { getPlatformState } from "./platform-store"
 import { getHubState } from "./hub-store"
 import { hubDb } from "./hub-db"
-import { invalidateCacheByPrefix } from "./cache"
+import { getOrSetCache, invalidateCacheByPrefix } from "./cache"
 import type {
   ArchiveFacets,
   ArchiveSortOption,
@@ -34,6 +34,7 @@ function isMemoryTestMode(): boolean {
 interface ArchiveCursorPayload {
   sort: ArchiveSortOption
   v: number | string
+  v2?: number
   id: string
 }
 
@@ -571,12 +572,40 @@ export const archiveService = {
         })
       } else if (sort === "popular") {
         const val = Number(decodedCursor.v)
-        andConditions.push({
-          OR: [
-            { bookmarkCount: { lt: val } },
-            { AND: [{ bookmarkCount: val }, { id: { lt: decodedCursor.id } }] },
-          ],
-        })
+        const val2 =
+          typeof decodedCursor.v2 === "number" ? decodedCursor.v2 : null
+        andConditions.push(
+          val2 !== null
+            ? {
+                OR: [
+                  { bookmarkCount: { lt: val } },
+                  {
+                    AND: [
+                      { bookmarkCount: val },
+                      { totalAttempts: { lt: val2 } },
+                    ],
+                  },
+                  {
+                    AND: [
+                      { bookmarkCount: val },
+                      { totalAttempts: val2 },
+                      { id: { lt: decodedCursor.id } },
+                    ],
+                  },
+                ],
+              }
+            : {
+                OR: [
+                  { bookmarkCount: { lt: val } },
+                  {
+                    AND: [
+                      { bookmarkCount: val },
+                      { id: { lt: decodedCursor.id } },
+                    ],
+                  },
+                ],
+              }
+        )
       } else if (sort === "highest_score") {
         const val = Number(decodedCursor.v)
         andConditions.push({
@@ -608,7 +637,7 @@ export const archiveService = {
       ],
     }
 
-    const [rows, facetRows, userAttemptedTotal, userBookmarkedTotal] =
+    const [rows, cachedFacets, userAttemptedTotal, userBookmarkedTotal] =
       await Promise.all([
         prisma.exam.findMany({
           where: {
@@ -651,19 +680,123 @@ export const archiveService = {
           orderBy,
           take: limit + 1,
         }),
-        // Lightweight facet metadata scan on archived exams only
-        prisma.exam.findMany({
-          where: basePublicWhere,
-          select: {
-            categoryId: true,
-            targetTrack: true,
-            subjectId: true,
-            archiveYear: true,
-            archiveSession: true,
-            categoryRef: { select: { code: true, name: true } },
-            subjectRef: { select: { id: true, name: true } },
-          },
-          take: 500,
+        // Cached SQL-grouped facet counts (avoids scanning 500 uncached rows per request)
+        getOrSetCache("archive:facets:public", 60, async () => {
+          const publicOnlyWhere: Prisma.ExamWhereInput = {
+            status: "ARCHIVED",
+            deletedAt: null,
+            visibility: "PUBLIC",
+          }
+          const [
+            totalArchived,
+            catGroups,
+            subjGroups,
+            yearGroups,
+            sessionGroups,
+          ] = await Promise.all([
+            prisma.exam.count({ where: publicOnlyWhere }),
+            prisma.exam.groupBy({
+              by: ["categoryId", "targetTrack"],
+              where: publicOnlyWhere,
+              _count: { _all: true },
+            }),
+            prisma.exam.groupBy({
+              by: ["subjectId"],
+              where: { ...publicOnlyWhere, subjectId: { not: null } },
+              _count: { _all: true },
+            }),
+            prisma.exam.groupBy({
+              by: ["archiveYear"],
+              where: { ...publicOnlyWhere, archiveYear: { not: null } },
+              _count: { _all: true },
+            }),
+            prisma.exam.groupBy({
+              by: ["archiveSession"],
+              where: { ...publicOnlyWhere, archiveSession: { not: null } },
+              _count: { _all: true },
+            }),
+          ])
+
+          const catIds = Array.from(
+            new Set(
+              catGroups
+                .map((g) => g.categoryId)
+                .filter((id): id is string => Boolean(id))
+            )
+          )
+          const subjIds = Array.from(
+            new Set(
+              subjGroups
+                .map((g) => g.subjectId)
+                .filter((id): id is string => Boolean(id))
+            )
+          )
+          const [cats, subjs] = await Promise.all([
+            catIds.length > 0
+              ? prisma.examCategory.findMany({
+                  where: { id: { in: catIds } },
+                  select: { id: true, code: true, name: true },
+                })
+              : Promise.resolve([]),
+            subjIds.length > 0
+              ? prisma.subject.findMany({
+                  where: { id: { in: subjIds }, deletedAt: null },
+                  select: { id: true, name: true },
+                })
+              : Promise.resolve([]),
+          ])
+          const catById = new Map(cats.map((c) => [c.id, c]))
+          const subjById = new Map(subjs.map((s) => [s.id, s]))
+
+          const catMap = new Map<
+            string,
+            { code: string; name: string; count: number }
+          >()
+          for (const g of catGroups) {
+            const cat = g.categoryId ? catById.get(g.categoryId) : undefined
+            const code = cat?.code ?? g.targetTrack
+            const name = cat?.name ?? g.targetTrack
+            const prev = catMap.get(code)
+            catMap.set(code, {
+              code,
+              name,
+              count: (prev?.count ?? 0) + g._count._all,
+            })
+          }
+
+          const subjects = subjGroups
+            .map((g) => {
+              const s = g.subjectId ? subjById.get(g.subjectId) : undefined
+              if (!s) return null
+              return { id: s.id, name: s.name, count: g._count._all }
+            })
+            .filter((x): x is NonNullable<typeof x> => x !== null)
+            .sort((a, b) => b.count - a.count)
+
+          const years = yearGroups
+            .filter((g): g is typeof g & { archiveYear: number } =>
+              typeof g.archiveYear === "number"
+            )
+            .map((g) => ({ year: g.archiveYear, count: g._count._all }))
+            .sort((a, b) => b.year - a.year)
+
+          const sessions = sessionGroups
+            .filter((g): g is typeof g & { archiveSession: string } =>
+              Boolean(g.archiveSession)
+            )
+            .map((g) => ({ session: g.archiveSession, count: g._count._all }))
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 20)
+
+          return {
+            categories: Array.from(catMap.values()).sort(
+              (a, b) => b.count - a.count
+            ),
+            subjects,
+            years,
+            sessions,
+            totalArchived,
+          }
         }),
         userId
           ? prisma.exam.count({
@@ -812,52 +945,13 @@ export const archiveService = {
       nextCursor = encodeArchiveCursor({
         sort,
         v: cursorVal,
+        ...(sort === "popular" ? { v2: last.totalAttempts } : {}),
         id: last.id,
       })
     }
 
-    // Build facets cleanly
-    const catMap = new Map<string, { code: string; name: string; count: number }>()
-    const subjMap = new Map<string, { id: string; name: string; count: number }>()
-    const yearMap = new Map<number, number>()
-    const sessionMap = new Map<string, number>()
-
-    for (const f of facetRows) {
-      const code = f.categoryRef?.code ?? f.targetTrack
-      const name = f.categoryRef?.name ?? f.targetTrack
-      const prevCat = catMap.get(code)
-      catMap.set(code, { code, name, count: (prevCat?.count ?? 0) + 1 })
-
-      if (f.subjectRef) {
-        const prevSubj = subjMap.get(f.subjectRef.id)
-        subjMap.set(f.subjectRef.id, {
-          id: f.subjectRef.id,
-          name: f.subjectRef.name,
-          count: (prevSubj?.count ?? 0) + 1,
-        })
-      }
-      if (f.archiveYear) {
-        yearMap.set(f.archiveYear, (yearMap.get(f.archiveYear) ?? 0) + 1)
-      }
-      if (f.archiveSession) {
-        sessionMap.set(
-          f.archiveSession,
-          (sessionMap.get(f.archiveSession) ?? 0) + 1
-        )
-      }
-    }
-
     const facets: ArchiveFacets = {
-      categories: Array.from(catMap.values()).sort((a, b) => b.count - a.count),
-      subjects: Array.from(subjMap.values()).sort((a, b) => b.count - a.count),
-      years: Array.from(yearMap.entries())
-        .map(([year, count]) => ({ year, count }))
-        .sort((a, b) => b.year - a.year),
-      sessions: Array.from(sessionMap.entries())
-        .map(([session, count]) => ({ session, count }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 20),
-      totalArchived: facetRows.length,
+      ...cachedFacets,
       attemptedByUser: userAttemptedTotal,
       bookmarkedByUser: userBookmarkedTotal,
     }
@@ -979,6 +1073,7 @@ export const archiveService = {
           },
         },
         draftQuestions: {
+          where: { question: { deletedAt: null } },
           orderBy: { order: "asc" },
           include: {
             question: { include: { options: { orderBy: { order: "asc" } } } },
@@ -1159,6 +1254,7 @@ export const archiveService = {
   async startArchivePractice(userId: string, examId: string) {
     return hubDb.attempts.startForExam(userId, examId, null, {
       allowArchivePractice: true,
+      requireArchivedOnly: true,
     })
   },
 

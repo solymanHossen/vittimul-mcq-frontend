@@ -33,9 +33,6 @@ const appBaseUrl =
 
 export const metadata: Metadata = {
   metadataBase: new URL(appBaseUrl),
-  alternates: {
-    canonical: "/",
-  },
   title: {
     default: "Vittimul MCQ — Live MCQ & Exam Preparation Platform",
     template: "%s | Vittimul MCQ",
@@ -62,10 +59,10 @@ export const metadata: Metadata = {
     locale: "bn_BD",
     images: [
       {
-        url: "/images/vittimul-students-app-hero.webp",
+        url: "/images/og-vittimul.png",
         width: 1200,
         height: 630,
-        alt: "Vittimul MCQ — Exam Preparation Platform",
+        alt: "Vittimul MCQ — Live MCQ & Competitive Exam Preparation Platform",
       },
     ],
   },
@@ -74,7 +71,7 @@ export const metadata: Metadata = {
     title: "Vittimul MCQ — Live MCQ & Exam Preparation Platform",
     description:
       "Prepare for BCS, Bank, NTRCA, and competitive exams with live model tests, spaced review, and analytics.",
-    images: ["/images/vittimul-students-app-hero.webp"],
+    images: ["/images/og-vittimul.png"],
   },
 }
 

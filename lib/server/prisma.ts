@@ -3,7 +3,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb"
 import { PrismaClient } from "@/lib/generated/prisma/client"
 import { env } from "@/lib/env"
 
-const PRISMA_CLIENT_REVISION = "v11_video_gate_and_hardened_pool"
+const PRISMA_CLIENT_REVISION = "v12_mariadb_collation_and_quest_runs"
 
 const globalForPrisma = globalThis as unknown as {
   __vittimulPrisma?: PrismaClient
@@ -64,6 +64,10 @@ function createPrismaClient(): PrismaClient {
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     database: url.pathname.replace(/^\//, ""),
+    collation: "UTF8MB4_UNICODE_CI",
+    // MariaDB 12 defaults session collation to utf8mb4_uca1400_ai_ci on prepared LIKE CONCAT('%', ?, '%'),
+    // which causes Error 1267 against utf8mb4_unicode_ci tables unless SET NAMES runs on each connection.
+    initSql: "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci",
     connectionLimit: getPoolLimit(),
     minimumIdle: 0,
     connectTimeout: 10_000,
@@ -103,7 +107,8 @@ function isFreshClient(client: PrismaClient | undefined): boolean {
       c.phoneOtpChallenge &&
       c.examArchiveEvent &&
       c.examBookmark &&
-      c.userVideoProgress
+      c.userVideoProgress &&
+      c.questRun
   )
 }
 

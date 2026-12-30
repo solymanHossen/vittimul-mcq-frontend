@@ -5,6 +5,7 @@ import { prisma } from "@/lib/server/prisma"
 import { getOrSetCache, invalidateCacheByPrefix } from "@/lib/server/cache"
 import { getPlatformState, getUserProgressMap } from "@/lib/server/platform-store"
 import { getVideoProgressMapForUser } from "@/lib/server/video-gate-service"
+import { excludeReservedLiveExamQuestionsWhere } from "@/lib/server/review-helpers"
 import {
   computeBattleOpponentCorrect,
   signBattleSession,
@@ -74,12 +75,12 @@ export function isMemoryTestMode(): boolean {
   )
 }
 
-function makeHandle(name: string | null | undefined, email: string): string {
-  const base = (name || email.split("@")[0] || "user")
+function makeHandle(name: string | null | undefined): string {
+  const base = (name || "aspirant")
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "")
     .slice(0, 14)
-  return `@${base || "user"}`
+  return `@${base || "aspirant"}`
 }
 
 function asStringArray(value: unknown): string[] {
@@ -89,14 +90,46 @@ function asStringArray(value: unknown): string[] {
   return []
 }
 
-async function bumpDailyActivityPrisma(
+const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000
+
+/**
+ * Returns the Asia/Dhaka (UTC+6, no DST) calendar date as UTC midnight for Prisma `@db.Date` columns.
+ */
+export function getDhakaDateForDb(nowMs: number = Date.now()): Date {
+  const shifted = new Date(nowMs + DHAKA_OFFSET_MS)
+  return new Date(
+    Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate())
+  )
+}
+
+export function getDhakaDayKey(nowMs: number = Date.now()): string {
+  return getDhakaDateForDb(nowMs).toISOString().slice(0, 10)
+}
+
+function evictMapFifo<V>(
+  map: Map<string, V>,
+  isExpired: (val: V) => boolean,
+  maxSize = 5000
+): void {
+  if (map.size > maxSize) {
+    for (const [k, v] of map) {
+      if (isExpired(v)) map.delete(k)
+    }
+  }
+  while (map.size >= maxSize) {
+    const oldestKey = map.keys().next().value
+    if (oldestKey === undefined) break
+    map.delete(oldestKey)
+  }
+}
+
+export async function bumpDailyActivityPrisma(
   userId: string,
   questionsAnswered: number,
   studySec: number,
   reviewsCompleted = 0
 ): Promise<void> {
-  const today = new Date()
-  today.setUTCHours(0, 0, 0, 0)
+  const today = getDhakaDateForDb()
   const safeQ = Math.max(0, Math.min(500, Math.round(questionsAnswered)))
   const safeRev = Math.max(0, Math.min(500, Math.round(reviewsCompleted)))
   const safeSec = Math.max(0, Math.min(7200, Math.round(studySec)))
@@ -117,7 +150,7 @@ async function bumpDailyActivityPrisma(
     },
   })
 
-  // Keep User.streakDays synchronized with actual consecutive DailyLearningActivity days
+  // Keep User.streakDays synchronized with actual consecutive DailyLearningActivity days (Asia/Dhaka)
   if (safeQ > 0 || safeRev > 0) {
     const activeDays = await prisma.dailyLearningActivity.findMany({
       where: {
@@ -210,12 +243,15 @@ async function loadPrismaQuestionsWithOptions(filter?: {
       ...(filter?.ids ? { id: { in: filter.ids } } : {}),
       ...(filter?.topicId ? { topicId: filter.topicId } : {}),
       ...(filter?.difficulty ? { difficulty: filter.difficulty } : {}),
-      ...(filter?.subjectId
-        ? { topic: { subjectId: filter.subjectId } }
-        : {}),
-      ...(filter?.subjectIds && filter.subjectIds.length > 0
-        ? { topic: { subjectId: { in: filter.subjectIds } } }
-        : {}),
+      topic: {
+        deletedAt: null,
+        subject: { deletedAt: null },
+        ...(filter?.subjectId ? { subjectId: filter.subjectId } : {}),
+        ...(filter?.subjectIds && filter.subjectIds.length > 0
+          ? { subjectId: { in: filter.subjectIds } }
+          : {}),
+      },
+      ...(!filter?.ids ? excludeReservedLiveExamQuestionsWhere() : {}),
     },
     include: {
       options: { orderBy: { order: "asc" } },
@@ -1129,7 +1165,12 @@ export const hubDb = {
           : Promise.resolve([]),
         prisma.topicPrerequisite.findMany({ take: 500 }),
         prisma.confusionGroup.findMany({
-          include: { questions: { select: { id: true } } },
+          include: {
+            questions: {
+              where: { status: "PUBLISHED", deletedAt: null },
+              select: { id: true },
+            },
+          },
           take: 24,
         }),
         userId
@@ -1159,13 +1200,13 @@ export const hubDb = {
                           },
                         },
                       },
-                      take: 25,
+                      take: 15,
                     },
                   },
                 },
               },
               orderBy: { startedAt: "desc" },
-              take: 250,
+              take: 80,
             })
           : Promise.resolve([]),
       ])
@@ -1475,9 +1516,8 @@ export const hubDb = {
                 topicId: true,
               },
             },
-            draftQuestions: {
-              select: { questionId: true },
-              orderBy: { order: "asc" },
+            _count: {
+              select: { draftQuestions: true },
             },
           },
           orderBy: { createdAt: "desc" },
@@ -1569,12 +1609,8 @@ export const hubDb = {
             studyMaterialVideoCount: vidSet.size,
             requireVideoBeforeExam: e.requireVideoBeforeExam,
             minVideoWatchPercent: e.minVideoWatchPercent,
-            questionCount: e.questionCount || e.draftQuestions.length,
-            questionIds:
-              e.type === "LIVE_MODEL_TEST" &&
-              (!e.endsAt || e.endsAt.getTime() > Date.now())
-                ? []
-                : e.draftQuestions.map((dq) => dq.questionId),
+            questionCount: e.questionCount || e._count.draftQuestions,
+            questionIds: [],
           }
         })
       }
@@ -1759,9 +1795,8 @@ export const hubDb = {
                 topicId: true,
               },
             },
-            draftQuestions: {
-              select: { questionId: true },
-              orderBy: { order: "asc" },
+            _count: {
+              select: { draftQuestions: true },
             },
           },
           orderBy: { createdAt: "desc" },
@@ -1864,12 +1899,8 @@ export const hubDb = {
             studyMaterialVideoCount: vidSet.size,
             requireVideoBeforeExam: e.requireVideoBeforeExam,
             minVideoWatchPercent: e.minVideoWatchPercent,
-            questionCount: e.questionCount || e.draftQuestions.length,
-            questionIds:
-              e.type === "LIVE_MODEL_TEST" &&
-              (!e.endsAt || e.endsAt.getTime() > Date.now())
-                ? []
-                : e.draftQuestions.map((dq) => dq.questionId),
+            questionCount: e.questionCount || e._count.draftQuestions,
+            questionIds: [],
           }
         }),
         total,
@@ -2314,12 +2345,13 @@ export const hubDb = {
       userId: string,
       examId: string,
       challengeId: string | null,
-      options?: { allowArchivePractice?: boolean }
+      options?: { allowArchivePractice?: boolean; requireArchivedOnly?: boolean }
     ): Promise<
       | { ok: true; attempt: ExamAttempt; exam: Exam; resumed?: boolean }
       | { ok: false; status: number; code: string; message: string }
     > {
       const allowArchivePractice = options?.allowArchivePractice ?? true
+      const requireArchivedOnly = options?.requireArchivedOnly ?? false
       if (isMemoryTestMode()) {
         const state = getPlatformState()
         const exam = state.exams.find(
@@ -2336,6 +2368,14 @@ export const hubDb = {
             status: 404,
             code: "EXAM_NOT_FOUND",
             message: "Exam not found.",
+          }
+        }
+        if (requireArchivedOnly && exam.status !== "ARCHIVED") {
+          return {
+            ok: false,
+            status: 400,
+            code: "EXAM_NOT_ARCHIVED",
+            message: "Only archived exams can be launched in archive practice mode.",
           }
         }
         const isArchivePractice = exam.status === "ARCHIVED"
@@ -2489,6 +2529,15 @@ export const hubDb = {
           status: 404,
           code: "EXAM_NOT_FOUND",
           message: "Exam not found.",
+        }
+      }
+
+      if (requireArchivedOnly && dbExam.status !== "ARCHIVED") {
+        return {
+          ok: false,
+          status: 400,
+          code: "EXAM_NOT_ARCHIVED",
+          message: "Only archived exams can be launched in archive practice mode.",
         }
       }
 
@@ -2810,12 +2859,6 @@ export const hubDb = {
       )
 
       // 4. Atomically create lightweight ExamAttempt + compact normalized AttemptQuestion rows
-      const latestAttempt = await prisma.examAttempt.findFirst({
-        where: { userId, examId: dbExam.id },
-        orderBy: { attemptNumber: "desc" },
-        select: { attemptNumber: true },
-      })
-      const nextAttemptNumber = (latestAttempt?.attemptNumber ?? 0) + 1
       const activeSlotKey = `${userId}:${dbExam.id}:${validChallengeId ?? "std"}`
 
       try {
@@ -2831,6 +2874,13 @@ export const hubDb = {
               activeSlot: null,
             },
           })
+
+          const latestAttempt = await tx.examAttempt.findFirst({
+            where: { userId, examId: dbExam.id },
+            orderBy: { attemptNumber: "desc" },
+            select: { attemptNumber: true },
+          })
+          const nextAttemptNumber = (latestAttempt?.attemptNumber ?? 0) + 1
 
           const att = await tx.examAttempt.create({
             data: {
@@ -2892,6 +2942,7 @@ export const hubDb = {
             where: {
               userId,
               examId: dbExam.id,
+              challengeId: validChallengeId,
               status: "IN_PROGRESS",
             },
             include: attemptQuestionInclude,
@@ -3242,12 +3293,27 @@ export const hubDb = {
         challengeId: dbAttempt.challengeId,
       })
 
-      // Map existing AttemptQuestion row IDs by questionId for fast normalized persistence
-      const attemptQIdByQuestionId = new Map<string, bigint>()
+      // Map existing AttemptQuestion rows by questionId for 1-query bulk normalized persistence
+      const attemptQRowByQuestionId = new Map<
+        string,
+        {
+          id: bigint
+          attemptId: string
+          revisionQuestionId: string
+          position: number
+          optionOrder: unknown
+        }
+      >()
       for (const aq of dbAttempt.questions) {
-        attemptQIdByQuestionId.set(
+        attemptQRowByQuestionId.set(
           aq.revisionQuestion.questionRevision.questionId,
-          aq.id
+          {
+            id: aq.id,
+            attemptId: aq.attemptId,
+            revisionQuestionId: aq.revisionQuestionId,
+            position: aq.position,
+            optionOrder: aq.optionOrder,
+          }
         )
       }
 
@@ -3302,24 +3368,50 @@ export const hubDb = {
             return { claimed: false as const }
           }
 
-          // Persist normalized AttemptQuestion answers + awarded marks
+          // Bulk persist normalized AttemptQuestion answers + awarded marks in 1 SQL round-trip
+          const attemptQValues: Prisma.Sql[] = []
           for (const gq of graded.gradedQuestions) {
-            const aqId = attemptQIdByQuestionId.get(gq.questionId)
-            if (!aqId) continue
+            const aqRow = attemptQRowByQuestionId.get(gq.questionId)
+            if (!aqRow) continue
             const ans = answerByQid.get(gq.questionId)
-            await tx.attemptQuestion.update({
-              where: { id: aqId },
-              data: {
-                selectedOptionKey: gq.selectedOptionKey,
-                firstSelectedOptionKey: gq.firstSelectedOptionKey,
-                eliminatedOptionKeys: ans?.eliminatedOptionKeys ?? [],
-                confidence: gq.confidence,
-                isCorrect: gq.isCorrect,
-                awardedMarksCenti: gq.awardedMarksCenti,
-                timeSpentSec: gq.timeSpentSec,
-                changedCount: gq.changedCount,
-              },
-            })
+            attemptQValues.push(
+              Prisma.sql`(
+                ${aqRow.id},
+                ${aqRow.attemptId},
+                ${aqRow.revisionQuestionId},
+                ${aqRow.position},
+                ${JSON.stringify(aqRow.optionOrder ?? [])},
+                ${gq.selectedOptionKey},
+                ${gq.firstSelectedOptionKey},
+                ${JSON.stringify(ans?.eliminatedOptionKeys ?? [])},
+                ${gq.confidence},
+                ${gq.isCorrect},
+                ${gq.awardedMarksCenti},
+                ${gq.timeSpentSec},
+                ${gq.changedCount},
+                NOW()
+              )`
+            )
+          }
+          if (attemptQValues.length > 0) {
+            await tx.$executeRaw`
+              INSERT INTO attempt_questions (
+                id, attemptId, revisionQuestionId, position, optionOrder,
+                selectedOptionKey, firstSelectedOptionKey, eliminatedOptionKeys,
+                confidence, isCorrect, awardedMarksCenti, timeSpentSec, changedCount, updatedAt
+              )
+              VALUES ${Prisma.join(attemptQValues)}
+              ON DUPLICATE KEY UPDATE
+                selectedOptionKey = VALUES(selectedOptionKey),
+                firstSelectedOptionKey = VALUES(firstSelectedOptionKey),
+                eliminatedOptionKeys = VALUES(eliminatedOptionKeys),
+                confidence = VALUES(confidence),
+                isCorrect = VALUES(isCorrect),
+                awardedMarksCenti = VALUES(awardedMarksCenti),
+                timeSpentSec = VALUES(timeSpentSec),
+                changedCount = VALUES(changedCount),
+                updatedAt = NOW()
+            `
           }
 
           // Single batched read for existing FSRS progress inside transaction
@@ -3338,6 +3430,8 @@ export const hubDb = {
             { answered: number; correct: number; timeSec: number }
           >()
           const qStatsValues: Prisma.Sql[] = []
+          const fsrsValues: Prisma.Sql[] = []
+          const submittedAtDate = new Date(submittedAtMs)
 
           for (const gq of answeredGraded) {
             const prev = prevProgressByQid.get(gq.questionId)
@@ -3371,36 +3465,24 @@ export const hubDb = {
               submittedAtMs
             )
 
-            await tx.userQuestionProgress.upsert({
-              where: {
-                userId_questionId: { userId, questionId: gq.questionId },
-              },
-              create: {
-                userId,
-                questionId: gq.questionId,
-                schedulerVersion: next.schedulerVersion,
-                repetitions: next.repetitions,
-                intervalDays: next.intervalDays,
-                easeFactor: next.easeFactor,
-                stability: next.stability,
-                difficulty: next.difficulty,
-                mistakeCount: next.mistakeCount,
-                isBookmarked: next.isBookmarked,
-                personalNote: next.personalNote,
-                nextReviewAt: new Date(next.nextReviewAtMs),
-                lastReviewedAt: new Date(submittedAtMs),
-              },
-              update: {
-                repetitions: next.repetitions,
-                intervalDays: next.intervalDays,
-                easeFactor: next.easeFactor,
-                stability: next.stability,
-                difficulty: next.difficulty,
-                mistakeCount: next.mistakeCount,
-                nextReviewAt: new Date(next.nextReviewAtMs),
-                lastReviewedAt: new Date(submittedAtMs),
-              },
-            })
+            fsrsValues.push(
+              Prisma.sql`(
+                ${userId},
+                ${gq.questionId},
+                ${next.schedulerVersion},
+                ${next.repetitions},
+                ${next.intervalDays},
+                ${next.easeFactor},
+                ${next.stability},
+                ${next.difficulty},
+                ${next.mistakeCount},
+                ${next.isBookmarked ? 1 : 0},
+                ${next.personalNote},
+                ${new Date(next.nextReviewAtMs)},
+                ${submittedAtDate},
+                NOW()
+              )`
+            )
 
             const timeDelta = Math.max(1, gq.timeSpentSec)
             qStatsValues.push(
@@ -3421,6 +3503,28 @@ export const hubDb = {
             }
           }
 
+          // Single atomic bulk upsert for UserQuestionProgress (replaces N sequential upserts)
+          if (fsrsValues.length > 0) {
+            await tx.$executeRaw`
+              INSERT INTO user_question_progress (
+                userId, questionId, schedulerVersion, repetitions, intervalDays,
+                easeFactor, stability, difficulty, mistakeCount, isBookmarked,
+                personalNote, nextReviewAt, lastReviewedAt, updatedAt
+              )
+              VALUES ${Prisma.join(fsrsValues)}
+              ON DUPLICATE KEY UPDATE
+                repetitions = VALUES(repetitions),
+                intervalDays = VALUES(intervalDays),
+                easeFactor = VALUES(easeFactor),
+                stability = VALUES(stability),
+                difficulty = VALUES(difficulty),
+                mistakeCount = VALUES(mistakeCount),
+                nextReviewAt = VALUES(nextReviewAt),
+                lastReviewedAt = VALUES(lastReviewedAt),
+                updatedAt = NOW()
+            `
+          }
+
           // Single atomic bulk upsert for QuestionStats (replaces N sequential round-trips)
           if (qStatsValues.length > 0) {
             await tx.$executeRaw`
@@ -3433,19 +3537,6 @@ export const hubDb = {
                 updatedAt = NOW()
             `
           }
-
-          // Atomic Exam summary stats update (note: MySQL evaluates assignments left-to-right,
-          // so avgScoreCenti MUST be updated before totalAttempts is incremented).
-          const rankedInc = dbAttempt.isRanked ? 1 : 0
-          await tx.$executeRaw`
-            UPDATE exams
-            SET
-              avgScoreCenti = ROUND((avgScoreCenti * totalAttempts + ${graded.finalScoreCenti}) / (totalAttempts + 1)),
-              topScoreCenti = GREATEST(topScoreCenti, ${graded.finalScoreCenti}),
-              totalAttempts = totalAttempts + 1,
-              rankedAttempts = rankedAttempts + ${rankedInc}
-            WHERE id = ${dbAttempt.exam.id}
-          `
 
           // Single atomic bulk upsert for UserTopicMastery (eliminates concurrent lost-update races)
           const masteryValues = Array.from(topicAgg.entries()).map(
@@ -3514,13 +3605,29 @@ export const hubDb = {
         }
       }
 
-      await bumpDailyActivityPrisma(
-        userId,
-        graded.totalCorrect + graded.totalWrong,
-        graded.durationSec
-      )
+      // Run Exam aggregate counters outside the hot attempt transaction to avoid serializing
+      // concurrent live-exam submissions on the single exams row lock.
+      const rankedInc = dbAttempt.isRanked ? 1 : 0
+      await Promise.all([
+        prisma.$executeRaw`
+          UPDATE exams
+          SET
+            avgScoreCenti = ROUND((avgScoreCenti * totalAttempts + ${graded.finalScoreCenti}) / (totalAttempts + 1)),
+            topScoreCenti = GREATEST(topScoreCenti, ${graded.finalScoreCenti}),
+            totalAttempts = totalAttempts + 1,
+            rankedAttempts = rankedAttempts + ${rankedInc}
+          WHERE id = ${dbAttempt.exam.id}
+        `,
+        bumpDailyActivityPrisma(
+          userId,
+          graded.totalCorrect + graded.totalWrong,
+          graded.durationSec
+        ),
+      ])
 
       void invalidateCacheByPrefix("leaderboard:")
+      void invalidateCacheByPrefix(`merit:${dbAttempt.exam.id}`)
+      void invalidateCacheByPrefix(`exam:participants:${dbAttempt.exam.id}`)
       return {
         ok: true,
         graded,
@@ -4102,7 +4209,7 @@ export const hubDb = {
       }
 
       const dbPaper = await prisma.questionBankPaper.findFirst({
-        where: { id: paperId, deletedAt: null },
+        where: { id: paperId, deletedAt: null, folder: { deletedAt: null } },
         include: {
           folder: {
             include: {
@@ -4147,9 +4254,14 @@ export const hubDb = {
           where: {
             status: "PUBLISHED",
             deletedAt: null,
-            ...(subjectIds.length > 0
-              ? { topic: { subjectId: { in: subjectIds } } }
-              : {}),
+            ...excludeReservedLiveExamQuestionsWhere(),
+            topic: {
+              deletedAt: null,
+              subject: { deletedAt: null },
+              ...(subjectIds.length > 0
+                ? { subjectId: { in: subjectIds } }
+                : {}),
+            },
           },
           include: {
             options: { orderBy: { order: "asc" } },
@@ -4163,7 +4275,12 @@ export const hubDb = {
 
       if (dbQuestions.length === 0) {
         dbQuestions = await prisma.question.findMany({
-          where: { status: "PUBLISHED", deletedAt: null },
+          where: {
+            status: "PUBLISHED",
+            deletedAt: null,
+            ...excludeReservedLiveExamQuestionsWhere(),
+            topic: { deletedAt: null, subject: { deletedAt: null } },
+          },
           include: {
             options: { orderBy: { order: "asc" } },
             topic: { include: { subject: true } },
@@ -4351,10 +4468,14 @@ export const hubDb = {
 
       const [subjectRow, topicRow] = await Promise.all([
         input.subjectId
-          ? prisma.subject.findUnique({ where: { id: input.subjectId } })
+          ? prisma.subject.findFirst({
+              where: { id: input.subjectId, deletedAt: null },
+            })
           : Promise.resolve(null),
         input.topicId
-          ? prisma.topic.findUnique({ where: { id: input.topicId } })
+          ? prisma.topic.findFirst({
+              where: { id: input.topicId, deletedAt: null },
+            })
           : Promise.resolve(null),
       ])
 
@@ -4485,14 +4606,10 @@ export const hubDb = {
       const lockStore =
         battleLockRef.__vittimulBattleLockedAnswers ??
         (battleLockRef.__vittimulBattleLockedAnswers = new Map())
-      if (lockStore.size > 5000) {
-        const now = Date.now()
-        for (const [k, v] of lockStore) {
-          if (v.expMs <= now) lockStore.delete(k)
-        }
-      }
       let lockEntry = lockStore.get(claims.battleId)
       if (!lockEntry) {
+        const now = Date.now()
+        evictMapFifo(lockStore, (v) => v.expMs <= now)
         lockEntry = { answers: new Map(), expMs: claims.expMs }
         lockStore.set(claims.battleId, lockEntry)
       }
@@ -4544,11 +4661,7 @@ export const hubDb = {
         globalRef.__vittimulCompletedBattles ??
         (globalRef.__vittimulCompletedBattles = new Map<string, number>())
       const nowMs = Date.now()
-      if (completedMap.size > 5000) {
-        for (const [k, exp] of completedMap) {
-          if (exp <= nowMs) completedMap.delete(k)
-        }
-      }
+      evictMapFifo(completedMap, (exp) => exp <= nowMs)
       if (completedMap.has(claims.battleId)) {
         return {
           ok: false,
@@ -4654,9 +4767,8 @@ export const hubDb = {
         return { ok: true, match }
       }
 
-      // Cap XP-awarding battles per UTC day to prevent infinite leaderboard farming
-      const dayStart = new Date()
-      dayStart.setUTCHours(0, 0, 0, 0)
+      // Cap XP-awarding battles per Asia/Dhaka day to prevent infinite leaderboard farming
+      const dayStart = getDhakaDateForDb()
       const battlesToday = await prisma.battleMatch.count({
         where: { userId, playedAt: { gte: dayStart } },
       })
@@ -4787,7 +4899,9 @@ export const hubDb = {
 
       let rows = await prisma.aiTutorSession.findMany({
         where: { userId },
-        include: { messages: { orderBy: { createdAt: "asc" } } },
+        include: {
+          messages: { orderBy: { createdAt: "desc" }, take: 60 },
+        },
         orderBy: { updatedAt: "desc" },
         take: 30,
       })
@@ -4806,7 +4920,7 @@ export const hubDb = {
         title: s.title,
         createdAtMs: s.createdAt.getTime(),
         updatedAtMs: s.updatedAt.getTime(),
-        messages: s.messages.map((m) => ({
+        messages: [...s.messages].reverse().map((m) => ({
           id: m.id,
           role: m.role as "user" | "assistant",
           content: m.content,
@@ -4901,7 +5015,10 @@ export const hubDb = {
       let dbSession = sessionId
         ? await prisma.aiTutorSession.findFirst({
             where: { id: sessionId, userId },
-            include: { messages: { orderBy: { createdAt: "asc" } } },
+            select: {
+              id: true,
+              _count: { select: { messages: true } },
+            },
           })
         : null
 
@@ -4909,33 +5026,49 @@ export const hubDb = {
         message.length > 42 ? `${message.slice(0, 42)}…` : message
 
       if (!dbSession) {
-        dbSession = await prisma.aiTutorSession.create({
+        const created = await prisma.aiTutorSession.create({
           data: { userId, title: titleSnippet },
-          include: { messages: true },
+          select: { id: true },
         })
-      } else if (dbSession.messages.length === 0) {
+        dbSession = { id: created.id, _count: { messages: 0 } }
+      } else if (dbSession._count.messages === 0) {
         await prisma.aiTutorSession.update({
           where: { id: dbSession.id },
           data: { title: titleSnippet },
         })
       }
 
-      // Ground response in curriculum questions first; optionally enhance via Gemini API when configured
+      // Reserve the user message BEFORE calling any external AI provider so concurrent
+      // requests immediately count against daily AI_TUTOR quota.
+      await prisma.aiTutorMessage.create({
+        data: {
+          sessionId: dbSession.id,
+          role: "user",
+          content: message,
+        },
+      })
+
+      // Ground response in live MySQL curriculum questions (never read demo memory store in production)
       const lower = message.toLowerCase()
       const keywords = lower
         .split(/\s+/)
+        .map((w) => w.replace(/[^\p{L}\p{N}-]/gu, ""))
         .filter((w) => w.length >= 4)
         .slice(0, 4)
 
-      let generated = generateLocalTutorReply(message)
-      if (
-        keywords.length > 0 &&
-        generated.relatedTopic === "General Academic Assistant"
-      ) {
+      let generated: { relatedTopic: string; reply: string } = {
+        relatedTopic: "General Academic Assistant",
+        reply:
+          "I checked your curriculum bank and did not find an exact question match yet. Try including specific topic keywords (e.g. a chapter name, legal article, grammar rule, or math concept) or open Question Bank & Study Materials for full explanations.",
+      }
+
+      if (keywords.length > 0) {
         const matchedQ = await prisma.question.findFirst({
           where: {
             status: "PUBLISHED",
             deletedAt: null,
+            ...excludeReservedLiveExamQuestionsWhere(),
+            topic: { deletedAt: null, subject: { deletedAt: null } },
             OR: keywords.map((kw) => ({ statement: { contains: kw } })),
           },
           include: {
@@ -4961,11 +5094,14 @@ export const hubDb = {
       const aiApiKey = process.env.AI_TUTOR_API_KEY
       if (aiApiKey) {
         try {
-          const model = process.env.AI_TUTOR_MODEL || "gemini-2.0-flash"
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(aiApiKey)}`
+          const model = process.env.AI_TUTOR_MODEL || "gemini-2.5-flash"
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
           const aiRes = await fetch(endpoint, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": aiApiKey,
+            },
             signal: AbortSignal.timeout(12_000),
             body: JSON.stringify({
               systemInstruction: {
@@ -4974,6 +5110,9 @@ export const hubDb = {
                     text: "You are Vittimul Study Assistant helping Bangladeshi BCS, Bank, NTRCA, and admission exam aspirants. Respond clearly in concise plain text (no raw Markdown hashes or LaTeX syntax). Match the user's language (Bangla or English).",
                   },
                 ],
+              },
+              generationConfig: {
+                maxOutputTokens: 1024,
               },
               contents: [{ role: "user", parts: [{ text: message }] }],
             }),
@@ -4996,25 +5135,16 @@ export const hubDb = {
             }
           }
         } catch {
-          // Graceful fallback to local curriculum assistant
+          // Graceful fallback to MySQL curriculum assistant
         }
       }
 
-      const dayStart = new Date()
-      dayStart.setUTCHours(0, 0, 0, 0)
+      const dayStart = getDhakaDateForDb()
       const assistantMsgsToday = await prisma.aiTutorMessage.count({
         where: {
           session: { userId },
           role: "assistant",
           createdAt: { gte: dayStart },
-        },
-      })
-
-      await prisma.aiTutorMessage.create({
-        data: {
-          sessionId: dbSession.id,
-          role: "user",
-          content: message,
         },
       })
 
@@ -5037,7 +5167,9 @@ export const hubDb = {
 
       const refreshed = await prisma.aiTutorSession.findUniqueOrThrow({
         where: { id: dbSession.id },
-        include: { messages: { orderBy: { createdAt: "asc" } } },
+        include: {
+          messages: { orderBy: { createdAt: "desc" }, take: 60 },
+        },
       })
 
       const session: AiTutorSession = {
@@ -5046,7 +5178,7 @@ export const hubDb = {
         title: refreshed.title,
         createdAtMs: refreshed.createdAt.getTime(),
         updatedAtMs: refreshed.updatedAt.getTime(),
-        messages: refreshed.messages.map((m) => ({
+        messages: [...refreshed.messages].reverse().map((m) => ({
           id: m.id,
           role: m.role as "user" | "assistant",
           content: m.content,
@@ -5093,27 +5225,30 @@ export const hubDb = {
         await Promise.all([
           prisma.communityPost.findMany({
             include: {
-              author: { select: { id: true, name: true, email: true } },
-              likes: { select: { userId: true } },
-              bookmarks: { select: { userId: true } },
+              author: { select: { id: true, name: true } },
+              likes: { where: { userId }, select: { userId: true } },
+              bookmarks: { where: { userId }, select: { userId: true } },
+              _count: { select: { likes: true } },
               comments: {
                 include: {
-                  author: { select: { id: true, name: true, email: true } },
+                  author: { select: { id: true, name: true } },
                 },
-                orderBy: { createdAt: "asc" },
+                orderBy: { createdAt: "desc" },
+                take: 20,
               },
             },
             orderBy: { createdAt: "desc" },
-            take: 40,
+            take: tag ? 80 : 40,
           }),
           prisma.studyReel.findMany({
-            include: { author: { select: { name: true, email: true } } },
+            include: { author: { select: { name: true } } },
             orderBy: { createdAt: "desc" },
             take: 20,
           }),
           prisma.userFollow.findMany({
             where: { followerId: userId },
             select: { followingId: true },
+            take: 500,
           }),
           prisma.userFollow.count({ where: { followingId: userId } }),
           prisma.user.findMany({
@@ -5127,7 +5262,6 @@ export const hubDb = {
             select: {
               id: true,
               name: true,
-              email: true,
               targetTrack: true,
               contributorPoints: true,
               role: true,
@@ -5135,26 +5269,32 @@ export const hubDb = {
           }),
         ])
 
-      const mappedPosts: CommunityPost[] = postRows.map((p) => ({
-        id: p.id,
-        authorId: p.authorId,
-        authorName: p.author.name || p.author.email.split("@")[0] || "Aspirant",
-        authorHandle: makeHandle(p.author.name, p.author.email),
-        authorBadge: p.authorBadge,
-        content: p.content,
-        tags: asStringArray(p.tags),
-        likedBy: p.likes.map((l) => l.userId),
-        bookmarkedBy: p.bookmarks.map((b) => b.userId),
-        comments: p.comments.map((c) => ({
-          id: c.id,
-          authorId: c.authorId,
-          authorName:
-            c.author.name || c.author.email.split("@")[0] || "Aspirant",
-          content: c.content,
-          createdAtMs: c.createdAt.getTime(),
-        })),
-        createdAtMs: p.createdAt.getTime(),
-      }))
+      const mappedPosts: CommunityPost[] = postRows.map((p) => {
+        const likedByMe = p.likes.length > 0
+        const bookmarkedByMe = p.bookmarks.length > 0
+        return {
+          id: p.id,
+          authorId: p.authorId,
+          authorName: p.author.name || "Aspirant",
+          authorHandle: makeHandle(p.author.name),
+          authorBadge: p.authorBadge,
+          content: p.content,
+          tags: asStringArray(p.tags),
+          likedBy: likedByMe ? [userId] : [],
+          likeCount: p._count.likes,
+          likedByMe,
+          bookmarkedBy: bookmarkedByMe ? [userId] : [],
+          bookmarkedByMe,
+          comments: [...p.comments].reverse().map((c) => ({
+            id: c.id,
+            authorId: c.authorId,
+            authorName: c.author.name || "Aspirant",
+            content: c.content,
+            createdAtMs: c.createdAt.getTime(),
+          })),
+          createdAtMs: p.createdAt.getTime(),
+        }
+      })
 
       const tagCounts = new Map<string, number>()
       for (const p of mappedPosts) {
@@ -5169,14 +5309,16 @@ export const hubDb = {
         .map(([k]) => k)
 
       const posts = tag
-        ? mappedPosts.filter((p) =>
-            p.tags.some((t) => t.toLowerCase() === tag.toLowerCase())
-          )
+        ? mappedPosts
+            .filter((p) =>
+              p.tags.some((t) => t.toLowerCase() === tag.toLowerCase())
+            )
+            .slice(0, 40)
         : mappedPosts
 
       const reels: StudyReel[] = reelRows.map((r) => ({
         id: r.id,
-        authorName: r.author.name || r.author.email.split("@")[0] || "Aspirant",
+        authorName: r.author.name || "Aspirant",
         subject: r.subject,
         title: r.title,
         tip: r.tip,
@@ -5187,9 +5329,12 @@ export const hubDb = {
 
       const risingStars: RisingStar[] = topUsers.map((u) => ({
         id: u.id,
-        name: u.name || u.email.split("@")[0] || "Aspirant",
-        handle: makeHandle(u.name, u.email),
-        badge: u.role === "ADMIN" ? "Mentor" : `${u.targetTrack} Explorer`,
+        name: u.name || "Aspirant",
+        handle: makeHandle(u.name),
+        badge:
+          u.role === "ADMIN" || u.role === "SUPER_ADMIN"
+            ? "Mentor"
+            : `${u.targetTrack} Explorer`,
         points: u.contributorPoints,
         track: u.targetTrack,
       }))
@@ -5199,10 +5344,7 @@ export const hubDb = {
       return {
         posts,
         reels,
-        trendingTags:
-          trendingTags.length > 0
-            ? trendingTags
-            : ["vittimul", "bcs", "notes", "english"],
+        trendingTags,
         risingStars,
         followingIds,
         followersCount: followerCount,
@@ -5228,7 +5370,7 @@ export const hubDb = {
           id: `post_${randomUUID().slice(0, 10)}`,
           authorId: user.id,
           authorName,
-          authorHandle: makeHandle(user.name, user.email),
+          authorHandle: makeHandle(user.name),
           authorBadge: user.role === "ADMIN" ? "Mentor" : "Aspirant",
           content,
           tags: finalTags,
@@ -5271,7 +5413,7 @@ export const hubDb = {
           created.author.name ||
           created.author.email.split("@")[0] ||
           "Aspirant",
-        authorHandle: makeHandle(created.author.name, created.author.email),
+        authorHandle: makeHandle(created.author.name),
         authorBadge: created.authorBadge,
         content: created.content,
         tags: asStringArray(created.tags),
@@ -5360,33 +5502,24 @@ export const hubDb = {
       }
 
       if (userId !== targetUserId) {
-        const existing = await prisma.userFollow.findUnique({
-          where: {
-            followerId_followingId: {
-              followerId: userId,
-              followingId: targetUserId,
-            },
-          },
-        })
-        if (existing) {
-          await prisma.userFollow.delete({
-            where: {
-              followerId_followingId: {
-                followerId: userId,
-                followingId: targetUserId,
-              },
-            },
+        try {
+          const deleted = await prisma.userFollow.deleteMany({
+            where: { followerId: userId, followingId: targetUserId },
           })
-        } else {
-          const targetExists = await prisma.user.findFirst({
-            where: { id: targetUserId, isActive: true, deletedAt: null },
-            select: { id: true },
-          })
-          if (targetExists) {
-            await prisma.userFollow.create({
-              data: { followerId: userId, followingId: targetUserId },
+          if (deleted.count === 0) {
+            const targetExists = await prisma.user.findFirst({
+              where: { id: targetUserId, isActive: true, deletedAt: null },
+              select: { id: true },
             })
+            if (targetExists) {
+              await prisma.userFollow.create({
+                data: { followerId: userId, followingId: targetUserId },
+              })
+            }
           }
+        } catch (err) {
+          const code = (err as { code?: string })?.code
+          if (code !== "P2002" && code !== "P2025") throw err
         }
       }
 
@@ -5435,26 +5568,30 @@ export const hubDb = {
       if (!exists) return null
 
       if (action === "TOGGLE_LIKE") {
-        const liked = await prisma.communityPostLike.findUnique({
-          where: { postId_userId: { postId, userId } },
-        })
-        if (liked) {
-          await prisma.communityPostLike.delete({
-            where: { postId_userId: { postId, userId } },
+        try {
+          const deleted = await prisma.communityPostLike.deleteMany({
+            where: { postId, userId },
           })
-        } else {
-          await prisma.communityPostLike.create({ data: { postId, userId } })
+          if (deleted.count === 0) {
+            await prisma.communityPostLike.create({ data: { postId, userId } })
+          }
+        } catch (err) {
+          const code = (err as { code?: string })?.code
+          if (code !== "P2002" && code !== "P2025") throw err
         }
       } else if (action === "TOGGLE_BOOKMARK") {
-        const marked = await prisma.communityPostBookmark.findUnique({
-          where: { postId_userId: { postId, userId } },
-        })
-        if (marked) {
-          await prisma.communityPostBookmark.delete({
-            where: { postId_userId: { postId, userId } },
+        try {
+          const deleted = await prisma.communityPostBookmark.deleteMany({
+            where: { postId, userId },
           })
-        } else {
-          await prisma.communityPostBookmark.create({ data: { postId, userId } })
+          if (deleted.count === 0) {
+            await prisma.communityPostBookmark.create({
+              data: { postId, userId },
+            })
+          }
+        } catch (err) {
+          const code = (err as { code?: string })?.code
+          if (code !== "P2002" && code !== "P2025") throw err
         }
       } else if (commentContent) {
         await prisma.communityComment.create({
@@ -5465,34 +5602,38 @@ export const hubDb = {
       const updated = await prisma.communityPost.findUniqueOrThrow({
         where: { id: postId },
         include: {
-          author: { select: { name: true, email: true } },
-          likes: { select: { userId: true } },
-          bookmarks: { select: { userId: true } },
+          author: { select: { name: true } },
+          likes: { where: { userId }, select: { userId: true } },
+          bookmarks: { where: { userId }, select: { userId: true } },
+          _count: { select: { likes: true } },
           comments: {
-            include: { author: { select: { name: true, email: true } } },
-            orderBy: { createdAt: "asc" },
+            include: { author: { select: { name: true } } },
+            orderBy: { createdAt: "desc" },
+            take: 20,
           },
         },
       })
 
+      const likedByMe = updated.likes.length > 0
+      const bookmarkedByMe = updated.bookmarks.length > 0
+
       return {
         id: updated.id,
         authorId: updated.authorId,
-        authorName:
-          updated.author.name ||
-          updated.author.email.split("@")[0] ||
-          "Aspirant",
-        authorHandle: makeHandle(updated.author.name, updated.author.email),
+        authorName: updated.author.name || "Aspirant",
+        authorHandle: makeHandle(updated.author.name),
         authorBadge: updated.authorBadge,
         content: updated.content,
         tags: asStringArray(updated.tags),
-        likedBy: updated.likes.map((l) => l.userId),
-        bookmarkedBy: updated.bookmarks.map((b) => b.userId),
-        comments: updated.comments.map((c) => ({
+        likedBy: likedByMe ? [userId] : [],
+        likeCount: updated._count.likes,
+        likedByMe,
+        bookmarkedBy: bookmarkedByMe ? [userId] : [],
+        bookmarkedByMe,
+        comments: [...updated.comments].reverse().map((c) => ({
           id: c.id,
           authorId: c.authorId,
-          authorName:
-            c.author.name || c.author.email.split("@")[0] || "Aspirant",
+          authorName: c.author.name || "Aspirant",
           content: c.content,
           createdAtMs: c.createdAt.getTime(),
         })),
@@ -5514,63 +5655,12 @@ export const hubDb = {
         )
       }
 
-      let rows = await prisma.chatThread.findMany({
+      const rows = await prisma.chatThread.findMany({
         where: { ownerId: userId },
-        include: { messages: { orderBy: { createdAt: "asc" }, take: 60 } },
+        include: { messages: { orderBy: { createdAt: "desc" }, take: 60 } },
         orderBy: { updatedAt: "desc" },
         take: 40,
       })
-
-      if (rows.length === 0) {
-        await prisma.chatThread.create({
-          data: {
-            ownerId: userId,
-            participantName: "47th BCS Study Room",
-            participantHandle: "@bcs-47-circle",
-            participantBadge: "Study Group • Active",
-            online: true,
-            isGroup: true,
-            lastMessagePreview:
-              "Welcome! Share doubts, shortcuts, and exam prep tips here.",
-            unreadCount: 1,
-            messages: {
-              create: [
-                {
-                  senderName: "Baizid Hossen",
-                  content:
-                    "Welcome to the 47th BCS Study Room! Drop any Constitution, English, or Math question you want to discuss.",
-                },
-              ],
-            },
-          },
-        })
-        await prisma.chatThread.create({
-          data: {
-            ownerId: userId,
-            participantName: "Baizid Hossen",
-            participantHandle: "@baizid",
-            participantBadge: "BCS Top 1%",
-            online: true,
-            isGroup: false,
-            lastMessagePreview: "Ready for a quick 1v1 English rematch?",
-            unreadCount: 0,
-            messages: {
-              create: [
-                {
-                  senderName: "Baizid Hossen",
-                  content: "Ready for a quick 1v1 English rematch?",
-                },
-              ],
-            },
-          },
-        })
-
-        rows = await prisma.chatThread.findMany({
-          where: { ownerId: userId },
-          include: { messages: { orderBy: { createdAt: "asc" } } },
-          orderBy: { updatedAt: "desc" },
-        })
-      }
 
       const mapped: ChatThread[] = rows.map((t) => ({
         id: t.id,
@@ -5581,7 +5671,7 @@ export const hubDb = {
         isGroup: t.isGroup,
         lastMessagePreview: t.lastMessagePreview,
         unreadCount: t.unreadCount,
-        messages: t.messages.map((m) => ({
+        messages: [...t.messages].reverse().map((m) => ({
           id: m.id,
           senderId: m.senderId ?? "peer",
           senderName: m.senderName,
@@ -5642,7 +5732,7 @@ export const hubDb = {
           lastMessagePreview: content.slice(0, 250),
           unreadCount: 0,
         },
-        include: { messages: { orderBy: { createdAt: "asc" } } },
+        include: { messages: { orderBy: { createdAt: "desc" }, take: 60 } },
       })
 
       return {
@@ -5655,7 +5745,7 @@ export const hubDb = {
           isGroup: updated.isGroup,
           lastMessagePreview: updated.lastMessagePreview,
           unreadCount: updated.unreadCount,
-          messages: updated.messages.map((m) => ({
+          messages: [...updated.messages].reverse().map((m) => ({
             id: m.id,
             senderId: m.senderId ?? "peer",
             senderName: m.senderName,
@@ -5723,23 +5813,9 @@ export const hubDb = {
               select: {
                 id: true,
                 name: true,
-                email: true,
                 targetTrack: true,
                 contributorPoints: true,
                 streakDays: true,
-                attempts: {
-                  where: { submittedAt: { not: null } },
-                  select: { totalCorrect: true, totalWrong: true },
-                  take: 50,
-                },
-                battleMatches: {
-                  select: {
-                    outcome: true,
-                    userScore: true,
-                    questionCount: true,
-                  },
-                  take: 50,
-                },
               },
               orderBy: { contributorPoints: "desc" },
               take: takeLimit,
@@ -5755,40 +5831,73 @@ export const hubDb = {
             select: {
               id: true,
               name: true,
-              email: true,
               targetTrack: true,
               contributorPoints: true,
               streakDays: true,
-              attempts: {
-                where: { submittedAt: { not: null } },
-                select: { totalCorrect: true, totalWrong: true },
-                take: 50,
-              },
-              battleMatches: {
-                select: {
-                  outcome: true,
-                  userScore: true,
-                  questionCount: true,
-                },
-                take: 50,
-              },
             },
           })
         : null
 
+      const allStatUserIds = Array.from(
+        new Set([
+          ...users.map((u) => u.id),
+          ...(currentUserRow ? [currentUserRow.id] : []),
+        ])
+      )
+
+      const [attemptAggs, battleAggs] =
+        allStatUserIds.length > 0
+          ? await Promise.all([
+              prisma.$queryRaw<
+                Array<{
+                  userId: string
+                  examsTaken: bigint | number
+                  totalCorrect: bigint | number
+                  totalWrong: bigint | number
+                }>
+              >`
+                SELECT
+                  userId,
+                  COUNT(*) AS examsTaken,
+                  COALESCE(SUM(totalCorrect), 0) AS totalCorrect,
+                  COALESCE(SUM(totalWrong), 0) AS totalWrong
+                FROM exam_attempts
+                WHERE userId IN (${Prisma.join(allStatUserIds)})
+                  AND submittedAt IS NOT NULL
+                GROUP BY userId
+              `,
+              prisma.$queryRaw<
+                Array<{
+                  userId: string
+                  battlesWon: bigint | number
+                  userScoreSum: bigint | number
+                  questionCountSum: bigint | number
+                }>
+              >`
+                SELECT
+                  userId,
+                  SUM(CASE WHEN outcome = 'WIN' THEN 1 ELSE 0 END) AS battlesWon,
+                  COALESCE(SUM(userScore), 0) AS userScoreSum,
+                  COALESCE(SUM(questionCount), 0) AS questionCountSum
+                FROM battle_matches
+                WHERE userId IN (${Prisma.join(allStatUserIds)})
+                GROUP BY userId
+              `,
+            ])
+          : [[], []]
+
+      const attByUser = new Map(attemptAggs.map((a) => [a.userId, a]))
+      const batByUser = new Map(battleAggs.map((b) => [b.userId, b]))
+
       const mapUserToEntry = (
         u: (typeof users)[number]
       ): LeaderboardEntry => {
-        const attCorrect = u.attempts.reduce((s, a) => s + a.totalCorrect, 0)
-        const attTotal = u.attempts.reduce(
-          (s, a) => s + a.totalCorrect + a.totalWrong,
-          0
-        )
-        const batCorrect = u.battleMatches.reduce((s, b) => s + b.userScore, 0)
-        const batTotal = u.battleMatches.reduce(
-          (s, b) => s + b.questionCount,
-          0
-        )
+        const att = attByUser.get(u.id)
+        const bat = batByUser.get(u.id)
+        const attCorrect = Number(att?.totalCorrect ?? 0)
+        const attTotal = attCorrect + Number(att?.totalWrong ?? 0)
+        const batCorrect = Number(bat?.userScoreSum ?? 0)
+        const batTotal = Number(bat?.questionCountSum ?? 0)
         const answered = attTotal + batTotal
         const accuracy =
           answered > 0
@@ -5797,13 +5906,13 @@ export const hubDb = {
 
         return {
           userId: u.id,
-          name: u.name || u.email.split("@")[0] || "Aspirant",
-          handle: makeHandle(u.name, u.email),
+          name: u.name || "Aspirant",
+          handle: makeHandle(u.name),
           track: u.targetTrack,
           points: Math.max(1, u.contributorPoints),
           accuracy,
-          examsTaken: u.attempts.length,
-          battlesWon: u.battleMatches.filter((b) => b.outcome === "WIN").length,
+          examsTaken: Number(att?.examsTaken ?? 0),
+          battlesWon: Number(bat?.battlesWon ?? 0),
           streakDays: Math.max(1, u.streakDays),
         }
       }
@@ -5818,7 +5927,7 @@ export const hubDb = {
             : {
                 userId: currentUser.id,
                 name: currentUser.name || currentUser.email,
-                handle: makeHandle(currentUser.name, currentUser.email),
+                handle: makeHandle(currentUser.name),
                 track: "BCS",
                 points: 1,
                 accuracy: 0,
@@ -5941,8 +6050,8 @@ export const hubDb = {
         }
       }
 
-      const startDay = new Date()
-      startDay.setUTCHours(0, 0, 0, 0)
+      const todayDhaka = getDhakaDateForDb()
+      const startDay = new Date(todayDhaka)
       startDay.setUTCDate(startDay.getUTCDate() - (safeDays - 1))
 
       const [
@@ -5995,10 +6104,8 @@ export const hubDb = {
         activityRows.map((r) => [r.day.toISOString().slice(0, 10), r])
       )
       const dailyOutput: DailyOutputPoint[] = []
-      const now = new Date()
       for (let offset = safeDays - 1; offset >= 0; offset--) {
-        const d = new Date(now)
-        d.setUTCHours(0, 0, 0, 0)
+        const d = new Date(todayDhaka)
         d.setUTCDate(d.getUTCDate() - offset)
         const iso = d.toISOString().slice(0, 10)
         const row = byIso.get(iso)

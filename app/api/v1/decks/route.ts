@@ -5,7 +5,6 @@ import { isMemoryTestMode } from "@/lib/server/hub-db"
 import { createStudyDeckSchema } from "@/lib/validators/platform"
 import { normalizeHexColor, DEFAULT_BRAND_COLOR } from "@/lib/brand-colors"
 import { normalizeBrandIcon } from "@/lib/category-icons"
-import { classifyDeckCardState } from "@/lib/server/review-helpers"
 import {
   createMemoryDeck,
   getMemoryDeckMemberships,
@@ -18,7 +17,7 @@ import {
   apiSuccess,
   parseValidatedBody,
 } from "@/lib/server/response"
-import type { Prisma } from "@/lib/generated/prisma/client"
+import { Prisma } from "@/lib/generated/prisma/client"
 import type { StudyDeckSummary } from "@/types/study-deck"
 
 async function handleGetDecks(request: NextRequest) {
@@ -106,34 +105,45 @@ async function handleGetDecks(request: NextRequest) {
       : {}),
   }
 
-  const nowMs = Date.now()
+  const nowDate = new Date()
   const deckRows = await prisma.studyDeck.findMany({
     where: whereClause,
     orderBy: { updatedAt: "desc" },
     include: {
       category: { select: { id: true, name: true, code: true } },
-      cards: {
-        select: {
-          lastReviewedAt: true,
-          repetitions: true,
-          mistakeCount: true,
-          nextReviewAt: true,
-        },
-      },
     },
     take: 100,
   })
 
+  const deckIds = deckRows.map((d) => d.id)
+  const cardCounts =
+    deckIds.length > 0
+      ? await prisma.$queryRaw<
+          Array<{
+            deckId: string
+            totalCards: bigint | number
+            newCount: bigint | number
+            learningCount: bigint | number
+            dueCount: bigint | number
+          }>
+        >`
+          SELECT
+            deckId,
+            COUNT(*) AS totalCards,
+            SUM(CASE WHEN lastReviewedAt IS NULL AND repetitions = 0 AND mistakeCount = 0 THEN 1 ELSE 0 END) AS newCount,
+            SUM(CASE WHEN (lastReviewedAt IS NOT NULL OR repetitions > 0 OR mistakeCount > 0) AND mistakeCount > 0 AND repetitions = 0 THEN 1 ELSE 0 END) AS learningCount,
+            SUM(CASE WHEN (lastReviewedAt IS NOT NULL OR repetitions > 0 OR mistakeCount > 0) AND NOT (mistakeCount > 0 AND repetitions = 0) AND nextReviewAt <= ${nowDate} THEN 1 ELSE 0 END) AS dueCount
+          FROM study_deck_cards
+          WHERE userId = ${auth.user.id}
+            AND deckId IN (${Prisma.join(deckIds)})
+          GROUP BY deckId
+        `
+      : []
+
+  const countsByDeck = new Map(cardCounts.map((c) => [c.deckId, c]))
+
   const decks: StudyDeckSummary[] = deckRows.map((d) => {
-    let newCount = 0
-    let learningCount = 0
-    let dueCount = 0
-    for (const c of d.cards) {
-      const state = classifyDeckCardState(c, nowMs)
-      if (state === "NEW") newCount += 1
-      else if (state === "RELEARN") learningCount += 1
-      else if (state === "DUE") dueCount += 1
-    }
+    const agg = countsByDeck.get(d.id)
     return {
       id: d.id,
       name: d.name,
@@ -143,10 +153,10 @@ async function handleGetDecks(request: NextRequest) {
       categoryId: d.categoryId,
       categoryName: d.category?.name ?? null,
       categoryCode: d.category?.code ?? null,
-      newCount,
-      learningCount,
-      dueCount,
-      totalCards: d.cards.length,
+      newCount: Number(agg?.newCount ?? 0),
+      learningCount: Number(agg?.learningCount ?? 0),
+      dueCount: Number(agg?.dueCount ?? 0),
+      totalCards: Number(agg?.totalCards ?? 0),
       updatedAt: d.updatedAt.toISOString(),
     }
   })

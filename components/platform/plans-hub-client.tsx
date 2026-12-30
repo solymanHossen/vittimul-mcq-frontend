@@ -1201,6 +1201,18 @@ export function PlansHubClient() {
                     {checkoutPlan.name} immediately with no waiting time.
                   </AlertDescription>
                 </Alert>
+              ) : mfsOptions.length === 0 ? (
+                <Alert className="rounded-lg border-warning/30 bg-warning-subtle">
+                  <Wallet className="text-warning" aria-hidden="true" />
+                  <AlertTitle className="text-base font-extrabold text-foreground">
+                    Mobile Payment Temporarily Unavailable
+                  </AlertTitle>
+                  <AlertDescription className="text-sm font-semibold text-muted-foreground sm:text-base">
+                    Manual bKash / Nagad / Rocket merchant accounts are
+                    currently being configured. You can still activate a plan
+                    instantly with a 100% promo code, or check back shortly.
+                  </AlertDescription>
+                </Alert>
               ) : (
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col gap-2">
@@ -1208,17 +1220,23 @@ export function PlansHubClient() {
                       Payment Method
                     </span>
                     <FilterSegmentGroup
-                      value={mfsMethod}
+                      value={activeMfs?.method ?? mfsMethod}
                       onValueChange={(v) =>
                         setMfsMethod(v as "BKASH" | "NAGAD" | "ROCKET")
                       }
                       ariaLabel="Mobile financial service method"
-                      className="grid w-full grid-cols-3"
-                      options={[
-                        { value: "BKASH", label: "bKash" },
-                        { value: "NAGAD", label: "Nagad" },
-                        { value: "ROCKET", label: "Rocket" },
-                      ]}
+                      className={cn(
+                        "grid w-full",
+                        mfsOptions.length === 1
+                          ? "grid-cols-1"
+                          : mfsOptions.length === 2
+                            ? "grid-cols-2"
+                            : "grid-cols-3"
+                      )}
+                      options={mfsOptions.map((opt) => ({
+                        value: opt.method,
+                        label: opt.label,
+                      }))}
                     />
                   </div>
 
@@ -1362,7 +1380,10 @@ export function PlansHubClient() {
                   type="submit"
                   size="sm"
                   className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
-                  disabled={checkoutMutation.isPending}
+                  disabled={
+                    checkoutMutation.isPending ||
+                    (!isInstantActivation && mfsOptions.length === 0)
+                  }
                 >
                   {checkoutMutation.isPending && (
                     <Spinner data-icon="inline-start" />
