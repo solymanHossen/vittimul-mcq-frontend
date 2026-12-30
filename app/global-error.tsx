@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
-import Link from "next/link"
+import "./globals.css"
 
 export default function GlobalError({
   error,
@@ -16,29 +16,105 @@ export default function GlobalError({
 
   return (
     <html lang="en">
-      <body className="flex min-h-screen items-center justify-center bg-[#f4f6f8] p-6 font-sans text-[#1e293b] antialiased">
-        <main className="w-full max-w-lg rounded-lg border border-[#d6dce2] bg-white p-8 text-center shadow-sm">
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0f172a]">
+      <head>
+        <title>Unexpected Error | Vittimul MCQ</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+      </head>
+      <body
+        style={{
+          margin: 0,
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: "#f4f6f8",
+          padding: "1.5rem",
+          fontFamily: "system-ui, -apple-system, sans-serif",
+          color: "#1e293b",
+        }}
+      >
+        <main
+          style={{
+            width: "100%",
+            maxWidth: "32rem",
+            borderRadius: "0.75rem",
+            border: "1px solid #d6dce2",
+            backgroundColor: "#ffffff",
+            padding: "2rem",
+            textAlign: "center",
+            boxShadow: "0 2px 8px rgba(15, 23, 42, 0.06)",
+          }}
+        >
+          <h1
+            style={{
+              margin: 0,
+              fontSize: "1.5rem",
+              fontWeight: 800,
+              color: "#0f172a",
+            }}
+          >
             Vittimul MCQ hit an unexpected error
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-[#475569]">
+          <p
+            style={{
+              marginTop: "0.75rem",
+              fontSize: "0.9375rem",
+              lineHeight: 1.6,
+              color: "#475569",
+            }}
+          >
             Please try reloading the application. Your exam history and study
             progress are safely stored on the server.
           </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <div
+            style={{
+              marginTop: "1.5rem",
+              display: "flex",
+              flexWrap: "wrap",
+              justifyContent: "center",
+              gap: "0.75rem",
+            }}
+          >
             <button
               type="button"
               onClick={() => retry()}
-              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-md bg-[#0369a1] px-5 text-sm font-bold text-white hover:bg-[#075985]"
+              style={{
+                display: "inline-flex",
+                height: "2.5rem",
+                cursor: "pointer",
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: "0.5rem",
+                border: "none",
+                backgroundColor: "#0369a1",
+                padding: "0 1.25rem",
+                fontSize: "0.875rem",
+                fontWeight: 700,
+                color: "#ffffff",
+              }}
             >
               Try again
             </button>
-            <Link
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a
               href="/"
-              className="inline-flex h-10 items-center justify-center rounded-md border border-[#cbd5e1] bg-white px-5 text-sm font-bold text-[#0f172a] hover:bg-[#f1f5f9]"
+              style={{
+                display: "inline-flex",
+                height: "2.5rem",
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: "0.5rem",
+                border: "1px solid #cbd5e1",
+                backgroundColor: "#ffffff",
+                padding: "0 1.25rem",
+                fontSize: "0.875rem",
+                fontWeight: 700,
+                color: "#0f172a",
+                textDecoration: "none",
+              }}
             >
               Back to home
-            </Link>
+            </a>
           </div>
         </main>
       </body>

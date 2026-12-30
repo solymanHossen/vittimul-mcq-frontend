@@ -13,12 +13,16 @@ interface SignOutButtonProps
     Omit<ComponentProps<typeof Button>, "variant" | "size" | "children">,
     VariantProps<typeof buttonVariants> {
   className?: string
+  label?: string
+  loadingLabel?: string
 }
 
 export function SignOutButton({
   className,
   variant = "outline",
   size = "sm",
+  label = "Sign Out",
+  loadingLabel = "Signing out...",
   onClick,
   disabled,
   ...props
@@ -51,7 +55,7 @@ export function SignOutButton({
       {...props}
     >
       <LogOut data-icon="inline-start" aria-hidden="true" />
-      {loading ? "Signing out..." : "Sign Out"}
+      {loading ? loadingLabel : label}
     </Button>
   )
 }

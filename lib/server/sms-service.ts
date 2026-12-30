@@ -123,15 +123,18 @@ class BulkSmsBdProvider implements SmsProviderAdapter {
     }
 
     try {
-      const params = new URLSearchParams({
+      const form = new URLSearchParams({
         api_key: apiKey,
         type: "text",
         number: input.phone.replace(/^\+/, ""),
         senderid: senderId,
         message: buildOtpMessage(input),
       })
-      const res = await fetch(`${apiUrl}?${params.toString()}`, {
-        method: "GET",
+      // Send API key and OTP in POST body rather than URL query params to avoid proxy/access-log leakage
+      const res = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: form.toString(),
         signal: AbortSignal.timeout(8_000),
       })
       if (!res.ok) {

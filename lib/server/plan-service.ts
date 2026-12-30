@@ -352,13 +352,48 @@ export function setMemoryUsageOverride(
 // ---------------------------------------------------------------------------
 // Merchant info, formatting, and crypto helpers
 // ---------------------------------------------------------------------------
-export function getMfsMerchantOptions(): MfsMerchantOption[] {
-  const bkash = env.MFS_BKASH_NUMBER || "01700000001"
-  const nagad = env.MFS_NAGAD_NUMBER || "01700000002"
-  const rocket = env.MFS_ROCKET_NUMBER || "01700000003"
+const PLACEHOLDER_MFS_NUMBERS = new Set([
+  "01700000001",
+  "01700000002",
+  "01700000003",
+])
+const BD_LOCAL_MOBILE_RE = /^01[3-9]\d{8}$/
 
-  return [
-    {
+function resolveConfiguredMfsNumber(
+  rawValue: string | undefined,
+  devFallback: string
+): string | null {
+  const cleaned = (rawValue ?? "").replace(/\D/g, "")
+  const isProd = process.env.NODE_ENV === "production"
+  if (cleaned) {
+    if (!BD_LOCAL_MOBILE_RE.test(cleaned)) {
+      return isProd ? null : devFallback
+    }
+    if (isProd && PLACEHOLDER_MFS_NUMBERS.has(cleaned)) {
+      return null
+    }
+    return cleaned
+  }
+  return isProd ? null : devFallback
+}
+
+export function getMfsMerchantOptions(): MfsMerchantOption[] {
+  const bkash = resolveConfiguredMfsNumber(
+    process.env.MFS_BKASH_NUMBER ?? env.MFS_BKASH_NUMBER,
+    "01700000001"
+  )
+  const nagad = resolveConfiguredMfsNumber(
+    process.env.MFS_NAGAD_NUMBER ?? env.MFS_NAGAD_NUMBER,
+    "01700000002"
+  )
+  const rocket = resolveConfiguredMfsNumber(
+    process.env.MFS_ROCKET_NUMBER ?? env.MFS_ROCKET_NUMBER,
+    "01700000003"
+  )
+
+  const options: MfsMerchantOption[] = []
+  if (bkash) {
+    options.push({
       method: "BKASH",
       label: "bKash",
       accountNumber: bkash,
@@ -368,8 +403,10 @@ export function getMfsMerchantOptions(): MfsMerchantOption[] {
         "রেফারেন্সে আপনার ইমেইল বা প্ল্যানের নাম লিখুন।",
         "লেনদেন শেষে প্রাপ্ত Transaction ID (TrxID) ও আপনার bKash নম্বর নিচে জমা দিন।",
       ],
-    },
-    {
+    })
+  }
+  if (nagad) {
+    options.push({
       method: "NAGAD",
       label: "Nagad",
       accountNumber: nagad,
@@ -379,8 +416,10 @@ export function getMfsMerchantOptions(): MfsMerchantOption[] {
         "সফল লেনদেনের পর প্রাপ্ত TxnID কপি করুন।",
         "আপনার Nagad নম্বর এবং TxnID নিচের ফর্মে জমা দিন।",
       ],
-    },
-    {
+    })
+  }
+  if (rocket) {
+    options.push({
       method: "ROCKET",
       label: "Rocket",
       accountNumber: rocket,
@@ -390,8 +429,9 @@ export function getMfsMerchantOptions(): MfsMerchantOption[] {
         "SMS-এ প্রাপ্ত Transaction ID (TrxID) সংরক্ষণ করুন।",
         "আপনার Rocket নম্বর ও TrxID নিচে লিখে সাবমিট করুন।",
       ],
-    },
-  ]
+    })
+  }
+  return options
 }
 
 function resolvePagination(
@@ -434,8 +474,13 @@ export function getDhakaStartOfToday(now = new Date()): Date {
   return new Date(startShifted - dhakaOffsetMs)
 }
 
-export function signWebhookPayload(rawBody: string, secret: string): string {
-  return createHmac("sha256", secret).update(rawBody, "utf8").digest("hex")
+export function signWebhookPayload(
+  rawBody: string,
+  secret: string,
+  timestampHeader?: string | null
+): string {
+  const payload = timestampHeader ? `${timestampHeader}.${rawBody}` : rawBody
+  return createHmac("sha256", secret).update(payload, "utf8").digest("hex")
 }
 
 export function verifyWebhookSignature(
@@ -445,8 +490,16 @@ export function verifyWebhookSignature(
   timestampHeader?: string | null
 ): boolean {
   if (!signatureHeader || !secret) return false
-  if (timestampHeader) {
-    const parsedTs = Number(timestampHeader)
+
+  // Require replay-protected signed timestamp in production
+  const isProd = process.env.NODE_ENV === "production"
+  if (isProd && !timestampHeader?.trim()) {
+    return false
+  }
+
+  const trimmedTs = timestampHeader?.trim() || null
+  if (trimmedTs) {
+    const parsedTs = Number(trimmedTs)
     const tsMs =
       Number.isFinite(parsedTs) && parsedTs > 1_000_000_000_000
         ? parsedTs
@@ -463,7 +516,8 @@ export function verifyWebhookSignature(
     .replace(/^sha256=/i, "")
     .toLowerCase()
   if (!/^[a-f0-9]{64}$/.test(cleaned)) return false
-  const expected = signWebhookPayload(rawBody, secret)
+
+  const expected = signWebhookPayload(rawBody, secret, trimmedTs)
   const a = Buffer.from(cleaned, "hex")
   const b = Buffer.from(expected, "hex")
   if (a.length !== b.length) return false
@@ -726,9 +780,15 @@ export function evaluateCouponForOrder(input: {
   return { ok: true, discountPaisa }
 }
 
+let defaultPlansEnsured = false
+
 async function ensureDefaultPlansPrisma(): Promise<void> {
+  if (defaultPlansEnsured) return
   const count = await prisma.subscriptionPlan.count()
-  if (count > 0) return
+  if (count > 0) {
+    defaultPlansEnsured = true
+    return
+  }
 
   for (const plan of DEFAULT_SUBSCRIPTION_PLANS) {
     await prisma.subscriptionPlan.upsert({
@@ -763,6 +823,7 @@ async function ensureDefaultPlansPrisma(): Promise<void> {
       },
     })
   }
+  defaultPlansEnsured = true
 }
 
 async function getDailyUsage(userId: string): Promise<DailyUsageSnapshot> {
@@ -934,22 +995,11 @@ export const planService = {
     await ensureDefaultPlansPrisma()
     const now = new Date()
 
-    // Lazily expire elapsed subscriptions for this user
-    await prisma.userSubscription.updateMany({
-      where: {
-        userId: user.id,
-        status: "ACTIVE",
-        currentPeriodEnd: { lte: now },
-      },
-      data: { status: "EXPIRED" },
-    })
-
-    const [activeSub, fallbackFree] = await Promise.all([
+    const [latestActiveSub, fallbackFree] = await Promise.all([
       prisma.userSubscription.findFirst({
         where: {
           userId: user.id,
           status: "ACTIVE",
-          OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gt: now } }],
         },
         include: { plan: true },
         orderBy: { createdAt: "desc" },
@@ -959,6 +1009,24 @@ export const planService = {
         orderBy: { sortOrder: "asc" },
       }),
     ])
+
+    // Lazily expire ONLY when an expired ACTIVE row is actually encountered (avoids write-on-every-read!)
+    let activeSub = latestActiveSub
+    if (
+      activeSub &&
+      activeSub.currentPeriodEnd &&
+      activeSub.currentPeriodEnd <= now
+    ) {
+      await prisma.userSubscription.updateMany({
+        where: {
+          userId: user.id,
+          status: "ACTIVE",
+          currentPeriodEnd: { lte: now },
+        },
+        data: { status: "EXPIRED" },
+      })
+      activeSub = null
+    }
 
     const rawPlan =
       activeSub?.plan ??
@@ -1017,12 +1085,48 @@ export const planService = {
     id: string
     role?: string | null
   }): Promise<{ code: string; name: string; tier: PlanTier }> {
-    const snap = await this.getUserEntitlements(user)
-    return {
-      code: snap.plan.code,
-      name: snap.plan.name,
-      tier: snap.plan.tier,
+    if (isMemoryTestMode()) {
+      const snap = await this.getUserEntitlements(user)
+      return {
+        code: snap.plan.code,
+        name: snap.plan.name,
+        tier: snap.plan.tier,
+      }
     }
+
+    await ensureDefaultPlansPrisma()
+    const now = new Date()
+    const activeSub = await prisma.userSubscription.findFirst({
+      where: {
+        userId: user.id,
+        status: "ACTIVE",
+        OR: [{ currentPeriodEnd: null }, { currentPeriodEnd: { gt: now } }],
+      },
+      select: {
+        plan: { select: { code: true, name: true, tier: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    })
+    if (activeSub?.plan) {
+      return {
+        code: activeSub.plan.code,
+        name: activeSub.plan.name,
+        tier: activeSub.plan.tier as PlanTier,
+      }
+    }
+
+    const freePlan = await prisma.subscriptionPlan.findFirst({
+      where: { tier: "FREE", isActive: true },
+      select: { code: true, name: true, tier: true },
+      orderBy: { sortOrder: "asc" },
+    })
+    return freePlan
+      ? {
+          code: freePlan.code,
+          name: freePlan.name,
+          tier: freePlan.tier as PlanTier,
+        }
+      : { code: "FREE", name: "Free", tier: "FREE" }
   },
 
   async assertDailyQuota(
@@ -1320,6 +1424,22 @@ export const planService = {
       effectivePaymentMethod === "NAGAD" ||
       effectivePaymentMethod === "ROCKET"
 
+    if (isManualMfs) {
+      const configuredMfs = getMfsMerchantOptions()
+      const methodConfigured = configuredMfs.some(
+        (opt) => opt.method === effectivePaymentMethod
+      )
+      if (!methodConfigured) {
+        return {
+          ok: false,
+          status: 503,
+          code: "MFS_NOT_CONFIGURED",
+          message:
+            "This mobile payment channel is temporarily unavailable. Please try another method or contact support.",
+        }
+      }
+    }
+
     if (isManualMfs && (!input.senderNumber || !input.transactionId)) {
       return {
         ok: false,
@@ -1545,23 +1665,39 @@ export const planService = {
             })
           }
         } else if (quote.coupon) {
-          // Also guard maxPerUser on paid/manual MFS orders inside the transaction
+          // Re-validate coupon eligibility and per-user caps inside the transaction for paid/manual MFS orders
           const couponRow = await tx.promoCoupon.findUnique({
             where: { id: quote.coupon.id },
           })
-          if (couponRow) {
-            const txUserRedemptions = await tx.paymentOrder.count({
-              where: {
-                userId: input.user.id,
-                couponId: couponRow.id,
-                status: { notIn: ["REJECTED", "CANCELLED", "EXPIRED"] },
-              },
+          if (
+            !couponRow ||
+            !couponRow.isActive ||
+            (couponRow.startsAt && couponRow.startsAt > now) ||
+            (couponRow.expiresAt && couponRow.expiresAt < now)
+          ) {
+            throw Object.assign(new Error("COUPON_INVALID"), {
+              appCode: "COUPON_EXHAUSTED",
             })
-            if (txUserRedemptions >= couponRow.maxPerUser) {
-              throw Object.assign(new Error("COUPON_USER_LIMIT"), {
-                appCode: "COUPON_USER_LIMIT",
-              })
-            }
+          }
+          if (
+            couponRow.maxRedemptions !== null &&
+            couponRow.redeemedCount >= couponRow.maxRedemptions
+          ) {
+            throw Object.assign(new Error("COUPON_EXHAUSTED"), {
+              appCode: "COUPON_EXHAUSTED",
+            })
+          }
+          const txUserRedemptions = await tx.paymentOrder.count({
+            where: {
+              userId: input.user.id,
+              couponId: couponRow.id,
+              status: { notIn: ["REJECTED", "CANCELLED", "EXPIRED"] },
+            },
+          })
+          if (txUserRedemptions >= couponRow.maxPerUser) {
+            throw Object.assign(new Error("COUPON_USER_LIMIT"), {
+              appCode: "COUPON_USER_LIMIT",
+            })
           }
         }
 
@@ -2112,18 +2248,18 @@ export const planService = {
                   data: { redeemedCount: { increment: 1 } },
                 })
                 if (bumped.count !== 1) {
+                  // Route paid gateway callback hitting coupon cap to UNDER_REVIEW for manual reconciliation
+                  // and fall through to persist PaymentWebhookEvent idempotency!
                   await tx.paymentOrder.update({
                     where: { id: order.id },
                     data: {
-                      status: "REJECTED",
+                      status: "UNDER_REVIEW",
                       rejectionReason:
-                        "Coupon redemption cap reached before payment confirmation.",
+                        "Paid via gateway after coupon redemption cap reached — queued for admin reconciliation.",
                     },
                   })
-                  return {
-                    resultingStatus: "REJECTED" as PaymentOrderStatus,
-                    transitionedToPaid: false,
-                  }
+                  resultingStatus = "UNDER_REVIEW"
+                  transitionedToPaid = false
                 }
               } else if (coupon) {
                 await tx.promoCoupon.updateMany({
@@ -2132,27 +2268,29 @@ export const planService = {
                 })
               }
             }
-            await tx.userSubscription.updateMany({
-              where: { userId: order.userId, status: "ACTIVE" },
-              data: { status: "CANCELLED", cancelledAt: now },
-            })
-            await tx.userSubscription.create({
-              data: {
-                userId: order.userId,
-                planId: order.planId,
-                status: "ACTIVE",
-                billingCycle: order.billingCycle,
-                startedAt: now,
-                currentPeriodStart: now,
-                currentPeriodEnd: computeSubscriptionEndDate(
-                  now,
-                  order.billingCycle,
-                  order.plan.tier
-                ),
-                sourceOrderId: order.id,
-                notes: `Gateway ${payload.provider} (${payload.gatewayReference})`,
-              },
-            })
+            if (transitionedToPaid) {
+              await tx.userSubscription.updateMany({
+                where: { userId: order.userId, status: "ACTIVE" },
+                data: { status: "CANCELLED", cancelledAt: now },
+              })
+              await tx.userSubscription.create({
+                data: {
+                  userId: order.userId,
+                  planId: order.planId,
+                  status: "ACTIVE",
+                  billingCycle: order.billingCycle,
+                  startedAt: now,
+                  currentPeriodStart: now,
+                  currentPeriodEnd: computeSubscriptionEndDate(
+                    now,
+                    order.billingCycle,
+                    order.plan.tier
+                  ),
+                  sourceOrderId: order.id,
+                  notes: `Gateway ${payload.provider} (${payload.gatewayReference})`,
+                },
+              })
+            }
           }
         } else if (payload.eventType === "PAYMENT_FAILED") {
           const failed = await tx.paymentOrder.updateMany({
@@ -3361,8 +3499,8 @@ export const planService = {
     }
 
     const [targetUser, plan] = await Promise.all([
-      prisma.user.findUnique({
-        where: { email },
+      prisma.user.findFirst({
+        where: { email, deletedAt: null },
         select: { id: true, email: true, name: true },
       }),
       prisma.subscriptionPlan.findFirst({

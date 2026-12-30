@@ -55,7 +55,12 @@ export function isAdminRole(role?: string | null): boolean {
 }
 
 export function isStaffRole(role?: string | null): boolean {
-  return isAdminRole(role) || role === "TEACHER"
+  return (
+    isAdminRole(role) ||
+    role === "TEACHER" ||
+    role === "INSTRUCTOR" ||
+    role === "MODERATOR"
+  )
 }
 
 export function getDefaultWorkspaceRoute(role?: string | null): string {

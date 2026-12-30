@@ -1,4 +1,7 @@
+import type { Metadata } from "next"
 import { QuickPracticeClient } from "@/components/platform/quick-practice-client"
+
+export const metadata: Metadata = { title: "Quick Practice" }
 
 export default async function QuickPracticePage({
   searchParams,

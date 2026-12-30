@@ -61,29 +61,53 @@ async function handleVoteMnemonic(request: NextRequest, context: RouteContext) {
     )
   }
 
-  const existing = await prisma.questionMnemonicVote.findUnique({
-    where: { mnemonicId_userId: { mnemonicId: id, userId: auth.user.id } },
-  })
-
-  let upvotedByMe: boolean
-  let nextCount: number
-  if (existing) {
-    await prisma.questionMnemonicVote.delete({
-      where: { mnemonicId_userId: { mnemonicId: id, userId: auth.user.id } },
+  const { upvotedByMe, nextCount } = await prisma.$transaction(async (tx) => {
+    const deleted = await tx.questionMnemonicVote.deleteMany({
+      where: { mnemonicId: id, userId: auth.user.id },
     })
-    nextCount = Math.max(0, mnemonic.upvotesCount - 1)
-    upvotedByMe = false
-  } else {
-    await prisma.questionMnemonicVote.create({
-      data: { mnemonicId: id, userId: auth.user.id },
-    })
-    nextCount = mnemonic.upvotesCount + 1
-    upvotedByMe = true
-  }
 
-  await prisma.questionMnemonic.update({
-    where: { id },
-    data: { upvotesCount: nextCount },
+    if (deleted.count > 0) {
+      const updated = await tx.questionMnemonic.update({
+        where: { id },
+        data: {
+          upvotesCount: { decrement: 1 },
+        },
+        select: { upvotesCount: true },
+      })
+      if (updated.upvotesCount < 0) {
+        await tx.questionMnemonic.update({
+          where: { id },
+          data: { upvotesCount: 0 },
+        })
+        return { upvotedByMe: false, nextCount: 0 }
+      }
+      return { upvotedByMe: false, nextCount: updated.upvotesCount }
+    }
+
+    try {
+      await tx.questionMnemonicVote.create({
+        data: { mnemonicId: id, userId: auth.user.id },
+      })
+      const updated = await tx.questionMnemonic.update({
+        where: { id },
+        data: { upvotesCount: { increment: 1 } },
+        select: { upvotesCount: true },
+      })
+      return { upvotedByMe: true, nextCount: updated.upvotesCount }
+    } catch (err) {
+      const code = (err as { code?: string })?.code
+      if (code === "P2002") {
+        const current = await tx.questionMnemonic.findUnique({
+          where: { id },
+          select: { upvotesCount: true },
+        })
+        return {
+          upvotedByMe: true,
+          nextCount: current?.upvotesCount ?? mnemonic.upvotesCount,
+        }
+      }
+      throw err
+    }
   })
 
   return apiSuccess(

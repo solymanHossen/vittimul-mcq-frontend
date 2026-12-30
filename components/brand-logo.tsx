@@ -1,5 +1,6 @@
 import Image from "next/image"
-import logo from "@/public/images/vittimul-logo.png"
+import logo from "@/public/images/vittimul-logo.webp"
+import logoIcon from "@/public/images/vittimul-logo-icon.png"
 import { cn } from "@/lib/utils"
 
 interface BrandLogoProps {
@@ -16,18 +17,18 @@ export function BrandLogoMark({
   return (
     <span
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center rounded-md",
+        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md",
         "dark:bg-white/95 dark:p-1 dark:shadow-2xs",
         className
       )}
     >
       <Image
-        src={logo}
+        src={logoIcon}
         alt=""
         aria-hidden="true"
         fill
         sizes="56px"
-        className="object-cover object-left"
+        className="object-contain"
       />
     </span>
   )
@@ -59,8 +60,8 @@ export function BrandLogo({
       <Image
         src={logo}
         alt="Vittimul MCQ"
-        width={2007}
-        height={783}
+        width={640}
+        height={250}
         priority
         sizes={imageSizes}
         className={cn("w-auto object-contain", heightClass)}

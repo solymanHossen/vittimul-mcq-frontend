@@ -4,7 +4,8 @@ import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { useQuery } from "@tanstack/react-query"
-import api from "@/lib/api"
+import { toast } from "sonner"
+import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
 import { formatCentiMarks } from "@/lib/engine/scoring"
@@ -36,7 +37,6 @@ import { Spinner } from "@/components/ui/spinner"
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import {
@@ -291,6 +291,12 @@ export function AnalyticsClient() {
         maxQuestions: 6,
       })
       router.push(`/exams/${res.data.exam.id}`)
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Could not start Fix-It Sprint right now."
+      )
     } finally {
       setLaunching(false)
     }
@@ -718,8 +724,7 @@ export function AnalyticsClient() {
                     <Separator className="bg-border" />
                   </div>
 
-                  <TooltipProvider delayDuration={120}>
-                    {dailyOutput.map((point, idx) => {
+                  {dailyOutput.map((point, idx) => {
                       const isSelected = activePoint?.dateIso === point.dateIso
                       const isLatest = idx === dailyOutput.length - 1
                       const val = getMetricValue(point)
@@ -794,7 +799,6 @@ export function AnalyticsClient() {
                         </Tooltip>
                       )
                     })}
-                  </TooltipProvider>
                 </div>
               </div>
             </div>

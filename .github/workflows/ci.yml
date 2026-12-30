@@ -1,4 +1,4 @@
-name: CI — Validate, Test, Smoke & MySQL Migration Check
+name: CI — Validate, Test, Smoke & DB Migration Checks
 
 on:
   pull_request:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Typecheck, Lint, Tests, Build & Boot Smoke Test
+    name: Typecheck, Lint, Tests, Audit, Build & Boot Smoke Test
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -38,6 +38,9 @@ jobs:
 
       - name: Install dependencies (frozen lockfile)
         run: pnpm install --frozen-lockfile
+
+      - name: Production dependency CVE audit (high/critical)
+        run: pnpm audit --prod --audit-level=high
 
       - name: Validate Prisma schema & generate client
         run: |
@@ -101,29 +104,40 @@ jobs:
                 HOSTNAME: "127.0.0.1",
                 DATABASE_URL: "mysql://ci:ci@127.0.0.1:3306/ci",
                 AUTH_SECRET: "ci-smoke-secret-must-be-at-least-32-characters",
+                AUTH_REFRESH_SECRET: "ci-refresh-secret-must-be-at-least-32-characters",
                 NEXT_PUBLIC_APP_URL: "https://vittimul.com",
               },
               stdio: ["ignore", "pipe", "pipe"],
             });
             let stderr = "";
             proc.stderr.on("data", (d) => (stderr += d));
-            setTimeout(async () => {
-              let failed = false;
-              try {
+            const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+            (async () => {
+              let ready = false;
+              for (let i = 0; i < 40; i++) {
+                try {
+                  const res = await fetch("http://127.0.0.1:3099/api/health");
+                  if (res.status === 200) {
+                    ready = true;
+                    break;
+                  }
+                } catch {}
+                await sleep(500);
+              }
+              let failed = !ready;
+              if (!ready) {
+                console.error("Smoke test timed out waiting for /api/health");
+              } else {
                 for (const p of ["/api/health", "/", "/pricing", "/privacy", "/robots.txt", "/manifest.webmanifest"]) {
                   const res = await fetch("http://127.0.0.1:3099" + p);
                   console.log(res.status, p);
                   if (res.status !== 200) failed = true;
                 }
-              } catch (err) {
-                console.error("Smoke test failed:", err);
-                failed = true;
-              } finally {
-                proc.kill("SIGTERM");
-                if (stderr.trim()) console.error("STDERR:", stderr);
-                process.exit(failed ? 1 : 0);
               }
-            }, 3000);
+              proc.kill("SIGTERM");
+              if (stderr.trim()) console.error("STDERR:", stderr);
+              process.exit(failed ? 1 : 0);
+            })();
           '
 
   mysql-migration-check:
@@ -174,3 +188,79 @@ jobs:
           pnpm run db:migrate:deploy
           pnpm run db:migrate:status
           pnpm run db:migrate:check
+
+  mariadb-12-compat-check:
+    name: MariaDB 12 Migration & Collation Compatibility Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      mariadb:
+        image: mariadb:12
+        env:
+          MARIADB_ROOT_PASSWORD: ci_root_password
+          MARIADB_DATABASE: vittimul_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      NODE_ENV: test
+      SKIP_ENV_VALIDATION: "1"
+      DATABASE_URL: "mysql://root:ci_root_password@127.0.0.1:3306/vittimul_ci"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm run db:generate
+
+      - name: Apply all migrations on MariaDB 12 & verify UTF8MB4_UNICODE_CI LIKE queries
+        run: |
+          pnpm run db:migrate:deploy
+          pnpm run db:migrate:status
+          pnpm exec tsx -e '
+            import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+            import { PrismaClient } from "./lib/generated/prisma/client";
+            const url = new URL(process.env.DATABASE_URL!);
+            const adapter = new PrismaMariaDb({
+              host: url.hostname,
+              port: Number(url.port || 3306),
+              user: decodeURIComponent(url.username),
+              password: decodeURIComponent(url.password),
+              database: url.pathname.replace(/^\//, ""),
+              connectionLimit: 2,
+              collation: "UTF8MB4_UNICODE_CI",
+              initSql: "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci",
+            });
+            (async () => {
+              const prisma = new PrismaClient({ adapter });
+              try {
+                const [exams, questions, folders] = await Promise.all([
+                  prisma.exam.findMany({ where: { title: { contains: "BCS" } }, take: 5 }),
+                  prisma.question.findMany({ where: { statement: { contains: "বাংলা" } }, take: 5 }),
+                  prisma.questionBankFolder.findMany({ where: { name: { contains: "Primary" } }, take: 5 }),
+                ]);
+                console.log("MariaDB 12 collation LIKE check passed:", { exams: exams.length, questions: questions.length, folders: folders.length });
+              } finally {
+                await prisma.$disconnect();
+              }
+            })().catch((err) => { console.error(err); process.exit(1); });
+          '

@@ -55,6 +55,30 @@ export function buildCategoryQuestionWhere(
   return { OR: orClauses }
 }
 
+/**
+ * Excludes published questions reserved for upcoming (SCHEDULED) or currently
+ * sealed (PUBLISHED/LIVE with endsAt null or in the future) LIVE_MODEL_TEST exams
+ * so study endpoints can never leak active live exam answer keys.
+ */
+export function excludeReservedLiveExamQuestionsWhere(
+  now: Date = new Date()
+): Prisma.QuestionWhereInput {
+  return {
+    NOT: {
+      examQuestions: {
+        some: {
+          exam: {
+            type: "LIVE_MODEL_TEST",
+            status: { in: ["PUBLISHED", "LIVE", "SCHEDULED"] },
+            deletedAt: null,
+            OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+          },
+        },
+      },
+    },
+  }
+}
+
 export async function getActiveExamLockState(userId: string, nowMs: number) {
   const activeAttempts = await prisma.examAttempt.findMany({
     where: {

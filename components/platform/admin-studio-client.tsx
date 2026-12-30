@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import api, { ApiError } from "@/lib/api"
+import { isAdminRole } from "@/auth.config"
 import { queryKeys } from "@/lib/query-client"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
@@ -393,11 +394,14 @@ export function AdminStudioClient({
   initialTab = "questions",
   pageMode = false,
   currentUserId,
+  currentUserRole,
 }: {
   initialTab?: string
   pageMode?: boolean
   currentUserId?: string
+  currentUserRole?: string
 }) {
+  const canAccessAdminOnly = !currentUserRole || isAdminRole(currentUserRole)
   const router = useRouter()
   const [tabSelection, setTabSelection] = useState({
     source: initialTab,
@@ -574,7 +578,8 @@ export function AdminStudioClient({
     const needReports =
       scope === "ALL" || scope === "OVERVIEW" || scope === "REPORTS"
     const needAudit =
-      scope === "ALL" || scope === "OVERVIEW" || scope === "AUDIT"
+      canAccessAdminOnly &&
+      (scope === "ALL" || scope === "OVERVIEW" || scope === "AUDIT")
     const needOverview = scope === "ALL" || scope === "OVERVIEW"
     const needCategories =
       scope === "ALL" ||
@@ -591,7 +596,8 @@ export function AdminStudioClient({
     const needQuestionBank = scope === "ALL" || scope === "QUESTION_BANK"
     const needExams =
       scope === "ALL" || scope === "OVERVIEW" || scope === "EXAMS"
-    const needUsers = scope === "ALL" || scope === "OVERVIEW"
+    const needUsers =
+      canAccessAdminOnly && (scope === "ALL" || scope === "OVERVIEW")
 
     const tasks: Array<Promise<void>> = []
     let hadError = false
@@ -743,7 +749,7 @@ export function AdminStudioClient({
         ? "Some admin sections could not be loaded. Refresh to try again."
         : ""
     )
-  }, [activeTab, pageMode])
+  }, [activeTab, pageMode, canAccessAdminOnly])
 
   useEffect(() => {
     let active = true

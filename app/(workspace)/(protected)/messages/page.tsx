@@ -1,6 +1,9 @@
+import type { Metadata } from "next"
 import { auth } from "@/auth"
 import { redirect } from "next/navigation"
 import { MessagesClient } from "@/components/platform/messages-client"
+
+export const metadata: Metadata = { title: "Messages" }
 
 export default async function MessagesPage() {
   const session = await auth()

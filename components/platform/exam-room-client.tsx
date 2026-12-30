@@ -194,6 +194,7 @@ export function ExamRoomClient({
   const [attemptId, setAttemptId] = useState<string | null>(
     initialResult?.attempt.id ?? null
   )
+  const [expiresAtMs, setExpiresAtMs] = useState<number | null>(null)
   const [examTitle, setExamTitle] = useState(
     initialResult?.attempt.examTitle ?? initialVideoGate?.examTitle ?? ""
   )
@@ -223,6 +224,51 @@ export function ExamRoomClient({
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false)
   const autoSubmittedRef = useRef(false)
   const autoUnlockedRef = useRef(false)
+  const activeIdxRef = useRef(activeIdx)
+  useEffect(() => {
+    activeIdxRef.current = activeIdx
+  }, [activeIdx])
+
+  const hydrateAttemptQuestions = useCallback(
+    (id: string, serverQuestions: LiveAttemptQuestion[]) => {
+      if (typeof window === "undefined") return serverQuestions
+      try {
+        const raw = window.sessionStorage.getItem(`vittimul:exam-draft:${id}`)
+        if (!raw) return serverQuestions
+        const parsed = JSON.parse(raw) as Record<
+          string,
+          Pick<
+            LiveAttemptQuestion,
+            | "selectedOptionKey"
+            | "firstSelectedOptionKey"
+            | "eliminatedOptionKeys"
+            | "confidence"
+            | "timeSpentSec"
+            | "changedCount"
+          >
+        >
+        return serverQuestions.map((q) => {
+          const saved = parsed[q.questionId]
+          if (!saved || q.selectedOptionKey !== null) return q
+          return {
+            ...q,
+            selectedOptionKey: saved.selectedOptionKey ?? q.selectedOptionKey,
+            firstSelectedOptionKey:
+              saved.firstSelectedOptionKey ?? q.firstSelectedOptionKey,
+            eliminatedOptionKeys: Array.isArray(saved.eliminatedOptionKeys)
+              ? saved.eliminatedOptionKeys
+              : q.eliminatedOptionKeys,
+            confidence: saved.confidence ?? q.confidence,
+            timeSpentSec: Math.max(q.timeSpentSec, saved.timeSpentSec ?? 0),
+            changedCount: Math.max(q.changedCount, saved.changedCount ?? 0),
+          }
+        })
+      } catch {
+        return serverQuestions
+      }
+    },
+    []
+  )
   const { isBookmarked, toggleBookmark } = useQuestionBookmarks({
     enabled:
       !loading &&
@@ -260,12 +306,15 @@ export function ExamRoomClient({
         challengeId ? { challengeId } : undefined
       )
       setAttemptId(data.attempt.id)
+      setExpiresAtMs(data.attempt.expiresAtMs)
       setExamTitle(data.attempt.examTitle)
-      setQuestions(data.attempt.questions)
+      setQuestions(
+        hydrateAttemptQuestions(data.attempt.id, data.attempt.questions)
+      )
       setRemainingSec(
         Math.max(
           1,
-          Math.round((data.attempt.expiresAtMs - Date.now()) / 1000)
+          Math.ceil((data.attempt.expiresAtMs - Date.now()) / 1000)
         )
       )
       setExamLaunched(true)
@@ -296,7 +345,7 @@ export function ExamRoomClient({
     } finally {
       setStartingFromGate(false)
     }
-  }, [examId, challengeId, fetchExamResult])
+  }, [examId, challengeId, fetchExamResult, hydrateAttemptQuestions])
 
   useEffect(() => {
     if (!examLaunched || attemptId || result) return
@@ -309,12 +358,15 @@ export function ExamRoomClient({
         )
         if (!active) return
         setAttemptId(data.attempt.id)
+        setExpiresAtMs(data.attempt.expiresAtMs)
         setExamTitle(data.attempt.examTitle)
-        setQuestions(data.attempt.questions)
+        setQuestions(
+          hydrateAttemptQuestions(data.attempt.id, data.attempt.questions)
+        )
         setRemainingSec(
           Math.max(
             1,
-            Math.round((data.attempt.expiresAtMs - Date.now()) / 1000)
+            Math.ceil((data.attempt.expiresAtMs - Date.now()) / 1000)
           )
         )
       } catch (err) {
@@ -361,7 +413,14 @@ export function ExamRoomClient({
     return () => {
       active = false
     }
-  }, [examLaunched, attemptId, result, examId, challengeId])
+  }, [
+    examLaunched,
+    attemptId,
+    result,
+    examId,
+    challengeId,
+    hydrateAttemptQuestions,
+  ])
 
   // Live countdown ticker & automatic result unlock when Live Exam closes
   const sealedReleaseAtMs =
@@ -491,6 +550,11 @@ export function ExamRoomClient({
         )
         setIsFullscreen(false)
         await exitNativeFullscreen()
+        try {
+          window.sessionStorage.removeItem(`vittimul:exam-draft:${attemptId}`)
+        } catch {
+          // ignore storage errors
+        }
         setResult(data)
         void Promise.all([
           queryClient.invalidateQueries({ queryKey: queryKeys.attempts.all }),
@@ -521,33 +585,102 @@ export function ExamRoomClient({
     ]
   )
 
-  // Countdown timer + per-question time spent tracker + auto-submit on timeout
+  const performSubmitRef = useRef(performSubmit)
+  const questionsLengthRef = useRef(questions.length)
   useEffect(() => {
-    if (!attemptId || result) return
-    if (remainingSec <= 0) {
-      if (!autoSubmittedRef.current && questions.length > 0) {
-        autoSubmittedRef.current = true
-        void performSubmit("AUTO_SUBMITTED")
+    performSubmitRef.current = performSubmit
+  }, [performSubmit])
+  useEffect(() => {
+    questionsLengthRef.current = questions.length
+  }, [questions.length])
+
+  // Persist in-progress answer drafts to sessionStorage so accidental refresh never loses work
+  useEffect(() => {
+    if (!attemptId || result || questions.length === 0) return
+    try {
+      const draft: Record<
+        string,
+        Pick<
+          LiveAttemptQuestion,
+          | "selectedOptionKey"
+          | "firstSelectedOptionKey"
+          | "eliminatedOptionKeys"
+          | "confidence"
+          | "timeSpentSec"
+          | "changedCount"
+        >
+      > = {}
+      for (const q of questions) {
+        if (
+          q.selectedOptionKey !== null ||
+          q.eliminatedOptionKeys.length > 0 ||
+          q.timeSpentSec > 0
+        ) {
+          draft[q.questionId] = {
+            selectedOptionKey: q.selectedOptionKey,
+            firstSelectedOptionKey: q.firstSelectedOptionKey,
+            eliminatedOptionKeys: q.eliminatedOptionKeys,
+            confidence: q.confidence,
+            timeSpentSec: q.timeSpentSec,
+            changedCount: q.changedCount,
+          }
+        }
       }
-      return
-    }
-    const timer = setInterval(() => {
-      setRemainingSec((s) => Math.max(0, s - 1))
-      setQuestions((prev) =>
-        prev.map((q, idx) =>
-          idx === activeIdx ? { ...q, timeSpentSec: q.timeSpentSec + 1 } : q
-        )
+      window.sessionStorage.setItem(
+        `vittimul:exam-draft:${attemptId}`,
+        JSON.stringify(draft)
       )
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [
-    attemptId,
-    result,
-    remainingSec,
-    activeIdx,
-    questions.length,
-    performSubmit,
-  ])
+    } catch {
+      // ignore storage quota/restrictions
+    }
+  }, [attemptId, result, questions])
+
+  // Warn before closing or navigating away while an exam attempt is active
+  useEffect(() => {
+    if (!attemptId || result || submitting) return
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ""
+    }
+    window.addEventListener("beforeunload", onBeforeUnload)
+    return () => window.removeEventListener("beforeunload", onBeforeUnload)
+  }, [attemptId, result, submitting])
+
+  // Drift-free countdown timer derived from expiresAtMs + per-question time tracker + auto-submit
+  useEffect(() => {
+    if (!attemptId || !expiresAtMs || result) return
+
+    const syncClock = (incrementQuestionSec: boolean) => {
+      const nextRemaining = Math.max(
+        0,
+        Math.ceil((expiresAtMs - Date.now()) / 1000)
+      )
+      setRemainingSec(nextRemaining)
+
+      if (nextRemaining <= 0) {
+        if (!autoSubmittedRef.current && questionsLengthRef.current > 0) {
+          autoSubmittedRef.current = true
+          void performSubmitRef.current("AUTO_SUBMITTED")
+        }
+        return
+      }
+
+      if (incrementQuestionSec) {
+        const currentActiveIdx = activeIdxRef.current
+        setQuestions((prev) =>
+          prev.map((q, idx) =>
+            idx === currentActiveIdx
+              ? { ...q, timeSpentSec: q.timeSpentSec + 1 }
+              : q
+          )
+        )
+      }
+    }
+
+    syncClock(false)
+    const timer = window.setInterval(() => syncClock(true), 1000)
+    return () => window.clearInterval(timer)
+  }, [attemptId, expiresAtMs, result])
 
   const selectOptionForQuestion = useCallback(
     (qIndex: number, key: OptionKey) => {

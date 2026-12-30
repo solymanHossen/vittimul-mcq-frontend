@@ -105,7 +105,7 @@ describe("Auth Forms Negative & Resilience Tests", () => {
 
   it("RegisterForm surfaces 409 duplicate email error and blocks weak passwords client-side", async () => {
     const user = userEvent.setup()
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
         JSON.stringify({
           success: false,
@@ -122,8 +122,22 @@ describe("Auth Forms Negative & Resilience Tests", () => {
       screen.getByLabelText(/email address/i),
       "student@vittimul.com"
     )
-    await user.type(screen.getByLabelText(/^password$/i), "StrongPass1")
-    await user.type(screen.getByLabelText(/confirm password/i), "StrongPass1")
+    // Weak password must be blocked client-side without firing fetch
+    const pwInput = screen.getByLabelText(/^password$/i)
+    const confirmInput = screen.getByLabelText(/confirm password/i)
+    await user.type(pwInput, "weak")
+    await user.type(confirmInput, "weak")
+    await user.click(screen.getByRole("button", { name: /create account/i }))
+    expect(
+      await screen.findByText(/at least 8 characters/i)
+    ).toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    // Now supply a strong password to verify server 409 duplicate email handling
+    await user.clear(pwInput)
+    await user.clear(confirmInput)
+    await user.type(pwInput, "StrongPass1")
+    await user.type(confirmInput, "StrongPass1")
     await user.click(screen.getByRole("button", { name: /create account/i }))
 
     expect(await screen.findByText(/already exists/i)).toBeInTheDocument()

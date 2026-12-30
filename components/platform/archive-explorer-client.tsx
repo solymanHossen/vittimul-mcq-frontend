@@ -732,8 +732,16 @@ export function ArchiveExplorerClient({
       ) : displayedItems.length === 0 ? (
         <EmptyState
           icon={<Archive aria-hidden="true" />}
-          title="No archived exams match your filters"
-          description="Try clearing one or more filters or broadening your search query."
+          title={
+            activeChips.length > 0
+              ? "No archived exams match your filters"
+              : "No archived exams yet"
+          }
+          description={
+            activeChips.length > 0
+              ? "Try clearing one or more filters or broadening your search query."
+              : "Concluded live exams and past model tests will appear here once archived."
+          }
           action={
             activeChips.length > 0 ? (
               <Button

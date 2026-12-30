@@ -9,7 +9,7 @@ import {
 } from "./auth.config"
 import { ACCESS_TOKEN_COOKIE } from "@/lib/server/cookies"
 import { verifyAccessToken } from "@/lib/server/jwt-verify"
-import { APP_CSP, getBaseSecurityHeaders } from "@/lib/security-headers.mjs"
+import { getAppCsp, getBaseSecurityHeaders } from "@/lib/security-headers.mjs"
 import {
   checkRateLimit,
   getClientIp,
@@ -27,13 +27,12 @@ function applySecurityHeaders(
   response: NextResponse,
   isApi = false
 ): NextResponse {
-  for (const { key, value } of getBaseSecurityHeaders(
-    process.env.NODE_ENV === "production"
-  )) {
+  const isProd = process.env.NODE_ENV === "production"
+  for (const { key, value } of getBaseSecurityHeaders(isProd)) {
     response.headers.set(key, value)
   }
   if (!isApi && !response.headers.has("Content-Security-Policy")) {
-    response.headers.set("Content-Security-Policy", APP_CSP)
+    response.headers.set("Content-Security-Policy", getAppCsp(isProd))
   }
   return response
 }
@@ -169,6 +168,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/api/:path*",
     "/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|css|js)).*)",
   ],
 }

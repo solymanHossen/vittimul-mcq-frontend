@@ -98,19 +98,22 @@ export function getRateLimitBackend(): "upstash" | "memory" {
   return getUpstashCredentials() ? "upstash" : "memory"
 }
 
-function pruneExpiredBuckets(now: number): void {
-  if (ephemeralCache.size > MAX_EPHEMERAL_ENTRIES) {
-    for (const [key, expiresAt] of ephemeralCache.entries()) {
-      if (expiresAt <= now) {
-        ephemeralCache.delete(key)
-      }
-    }
-    while (ephemeralCache.size > MAX_EPHEMERAL_ENTRIES) {
-      const oldestKey = ephemeralCache.keys().next().value
-      if (oldestKey === undefined) break
-      ephemeralCache.delete(oldestKey)
+function pruneEphemeralCache(now: number): void {
+  if (ephemeralCache.size <= MAX_EPHEMERAL_ENTRIES) return
+  for (const [key, expiresAt] of ephemeralCache.entries()) {
+    if (expiresAt <= now) {
+      ephemeralCache.delete(key)
     }
   }
+  while (ephemeralCache.size > MAX_EPHEMERAL_ENTRIES) {
+    const oldestKey = ephemeralCache.keys().next().value
+    if (oldestKey === undefined) break
+    ephemeralCache.delete(oldestKey)
+  }
+}
+
+function pruneExpiredBuckets(now: number): void {
+  pruneEphemeralCache(now)
 
   if (buckets.size <= MAX_BUCKET_COUNT) return
   for (const [key, entry] of buckets.entries()) {
@@ -178,8 +181,10 @@ export async function checkRateLimit(
   const upstash = getUpstashRatelimiter(options)
   if (upstash) {
     try {
+      pruneEphemeralCache(Date.now())
       const response = await upstash.limit(key)
       void response.pending.catch(() => {})
+      pruneEphemeralCache(Date.now())
       const retryAfterSeconds = response.success
         ? 0
         : Math.max(1, Math.ceil((response.reset - Date.now()) / 1000))
@@ -227,6 +232,22 @@ export function resetRateLimiter(): void {
   warnedUpstashFallback = false
 }
 
+const IPV4_RE =
+  /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/
+const IPV6_RE = /^[0-9a-fA-F:]{2,45}(?:%\w+)?$/
+
+function sanitizeIpAddress(candidate: string | null | undefined): string | null {
+  if (!candidate) return null
+  const trimmed = candidate.trim().replace(/^\[|\]$/g, "")
+  if (!trimmed || trimmed.length > 64) return null
+  if (IPV4_RE.test(trimmed)) return trimmed
+  // Accept standard IPv6 literals (must contain at least two colons)
+  if (trimmed.includes(":") && IPV6_RE.test(trimmed)) {
+    return trimmed.toLowerCase()
+  }
+  return null
+}
+
 function extractRightmostForwardedIp(forwarded: string | null): string | null {
   if (!forwarded) return null
   const parts = forwarded
@@ -235,7 +256,7 @@ function extractRightmostForwardedIp(forwarded: string | null): string | null {
     .filter(Boolean)
   if (parts.length === 0) return null
   // Rightmost IP is appended by our edge reverse proxy (Hostinger LiteSpeed / Nginx) and cannot be spoofed by clients
-  return parts[parts.length - 1] ?? null
+  return sanitizeIpAddress(parts[parts.length - 1])
 }
 
 export function getClientIp(request: Request): string {
@@ -251,25 +272,33 @@ export function getClientIp(request: Request): string {
       .toLowerCase()
 
     if (mode === "cf-connecting-ip") {
-      const cfIp = request.headers.get("cf-connecting-ip")?.trim()
+      const cfIp = sanitizeIpAddress(request.headers.get("cf-connecting-ip"))
       if (cfIp) return cfIp
     }
 
-    if (mode === "x-real-ip" || mode === "auto") {
-      const realIp = request.headers.get("x-real-ip")?.trim()
+    if (mode === "x-real-ip") {
+      const realIp = sanitizeIpAddress(request.headers.get("x-real-ip"))
       if (realIp) return realIp
     }
 
-    if (mode === "x-forwarded-for" || mode === "auto") {
+    if (mode === "x-forwarded-for") {
       const xffIp = extractRightmostForwardedIp(
         request.headers.get("x-forwarded-for")
       )
       if (xffIp) return xffIp
     }
 
+    // In "auto" mode prefer proxy-overwritten headers (Cloudflare / rightmost X-Forwarded-For)
+    // before X-Real-IP, which some edge proxies do not strip from client requests.
     if (mode === "auto") {
-      const cfIp = request.headers.get("cf-connecting-ip")?.trim()
+      const cfIp = sanitizeIpAddress(request.headers.get("cf-connecting-ip"))
       if (cfIp) return cfIp
+      const xffIp = extractRightmostForwardedIp(
+        request.headers.get("x-forwarded-for")
+      )
+      if (xffIp) return xffIp
+      const realIp = sanitizeIpAddress(request.headers.get("x-real-ip"))
+      if (realIp) return realIp
     }
   }
 

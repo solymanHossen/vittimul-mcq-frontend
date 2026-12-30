@@ -593,7 +593,10 @@ export interface CommunityPost {
   content: string
   tags: string[]
   likedBy: string[]
+  likeCount?: number
+  likedByMe?: boolean
   bookmarkedBy: string[]
+  bookmarkedByMe?: boolean
   comments: CommunityComment[]
   createdAtMs: number
 }

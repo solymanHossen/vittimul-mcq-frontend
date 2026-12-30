@@ -51,20 +51,20 @@ export function AuthInput({
   return (
     <InputGroup
       className={cn(
-        "h-13 rounded-xl border border-border bg-background px-2 shadow-none transition-colors duration-200 focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/20 hover:border-primary/45 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-3 has-[[data-slot][aria-invalid=true]]:ring-destructive/15 sm:h-14",
+        "h-13 rounded-xl border border-input bg-background px-2 shadow-none transition-colors duration-200 focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/20 hover:border-primary/45 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-3 has-[[data-slot][aria-invalid=true]]:ring-destructive/15 sm:h-14",
         className
       )}
     >
       {icon && (
         <InputGroupAddon
           align="inline-start"
-          className="pl-2.5 text-foreground/50 transition-colors group-focus-within/input-group:text-primary [&>svg:not([class*='size-'])]:size-[19px]"
+          className="pl-2.5 text-muted-foreground transition-colors group-focus-within/input-group:text-primary [&>svg:not([class*='size-'])]:size-[19px]"
         >
           {icon}
         </InputGroupAddon>
       )}
       <InputGroupInput
-        className="h-full px-2.5 text-base font-medium text-foreground placeholder:font-normal placeholder:text-foreground/45"
+        className="h-full px-2.5 text-base font-medium text-foreground placeholder:font-normal placeholder:text-muted-foreground"
         {...props}
       />
       {endAdornment && (

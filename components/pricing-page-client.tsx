@@ -91,6 +91,14 @@ export function PricingPageClient() {
   })
 
   const plans = data?.plans ?? []
+  const maxYearlySavings = plans.reduce((max, plan) => {
+    const savings = computeCycleSavingsPercent(
+      plan.monthlyPricePaisa,
+      getPlanPriceForCycle(plan, "YEARLY"),
+      "YEARLY"
+    )
+    return Math.max(max, savings)
+  }, 0)
 
   return (
     <div
@@ -119,9 +127,9 @@ export function PricingPageClient() {
                 className="h-9 rounded-md border-0 px-4 text-xs font-semibold data-[state=on]:bg-primary data-[state=on]:text-primary-foreground sm:text-sm"
               >
                 {BILLING_CYCLE_META[cycle].labelBn}
-                {cycle === "YEARLY" && (
+                {cycle === "YEARLY" && maxYearlySavings > 0 && (
                   <span className="ml-1.5 rounded-sm bg-primary-foreground/15 px-1.5 py-0.5 text-[10px] font-bold">
-                    -30%
+                    -{maxYearlySavings}%
                   </span>
                 )}
               </ToggleGroupItem>
@@ -157,6 +165,14 @@ export function PricingPageClient() {
             <Skeleton className="h-[29rem] rounded-lg" />
             <Skeleton className="h-[29rem] rounded-lg" />
           </div>
+        ) : plans.length === 0 ? (
+          <Alert className="mx-auto max-w-xl rounded-lg">
+            <AlertCircle aria-hidden="true" />
+            <AlertTitle>প্ল্যান আপডেট হচ্ছে</AlertTitle>
+            <AlertDescription>
+              সাবস্ক্রিপশন প্ল্যানগুলো শীঘ্রই প্রকাশ করা হবে। এখন ফ্রি অ্যাকাউন্ট তৈরি করে প্রস্তুতি শুরু করতে পারেন।
+            </AlertDescription>
+          </Alert>
         ) : (
           <div className="grid gap-6 lg:grid-cols-3">
             {plans.map((plan) => {
@@ -398,14 +414,18 @@ export function PricingPageClient() {
                                 <Check
                                   className="size-3.5"
                                   strokeWidth={2.5}
-                                  aria-label="Included"
+                                  aria-hidden="true"
                                 />
+                                <span className="sr-only">Included</span>
                               </span>
                             ) : (
-                              <Minus
-                                className="mx-auto size-4 text-muted-foreground/60"
-                                aria-label="Not included"
-                              />
+                              <>
+                                <Minus
+                                  className="mx-auto size-4 text-muted-foreground/60"
+                                  aria-hidden="true"
+                                />
+                                <span className="sr-only">Not included</span>
+                              </>
                             )}
                           </TableCell>
                         ))}

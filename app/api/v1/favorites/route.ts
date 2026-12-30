@@ -8,6 +8,7 @@ import {
 } from "@/lib/server/platform-store"
 import {
   buildCategoryQuestionWhere,
+  excludeReservedLiveExamQuestionsWhere,
   getActiveExamLockState,
 } from "@/lib/server/review-helpers"
 import {
@@ -133,7 +134,10 @@ async function handleGetFavorites(request: NextRequest) {
     ...(lockedQuestionIds.length > 0
       ? { id: { notIn: lockedQuestionIds } }
       : {}),
-    ...(categoryWhere ? { AND: [categoryWhere] } : {}),
+    AND: [
+      excludeReservedLiveExamQuestionsWhere(new Date(now)),
+      ...(categoryWhere ? [categoryWhere] : []),
+    ],
     ...(q
       ? {
           OR: [

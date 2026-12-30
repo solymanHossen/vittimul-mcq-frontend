@@ -69,7 +69,9 @@ function ThemeHotkey() {
         return
       }
 
-      if (event.metaKey || event.ctrlKey || event.altKey) {
+      // Require Alt+Shift+D so single-key shortcuts (e.g. Option D in MCQ/Quest rooms)
+      // never collide and WCAG 2.1 SC 2.1.4 (Character Key Shortcuts) is satisfied.
+      if (!event.altKey || !event.shiftKey || event.metaKey || event.ctrlKey) {
         return
       }
 

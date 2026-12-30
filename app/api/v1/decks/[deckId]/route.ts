@@ -94,14 +94,17 @@ async function handleGetDeckDetail(
     where: {
       deckId: deckRow.id,
       userId: auth.user.id,
-      ...(lockedQuestionIds.length > 0
-        ? {
-            OR: [
-              { questionId: null },
-              { questionId: { notIn: lockedQuestionIds } },
-            ],
-          }
-        : {}),
+      OR: [
+        { questionId: null },
+        {
+          question: {
+            deletedAt: null,
+            ...(lockedQuestionIds.length > 0
+              ? { id: { notIn: lockedQuestionIds } }
+              : {}),
+          },
+        },
+      ],
     },
     orderBy:
       view === "study"

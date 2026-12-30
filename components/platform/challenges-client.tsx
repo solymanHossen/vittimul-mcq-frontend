@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
@@ -515,8 +516,16 @@ export function ChallengesClient({
   }
 
   const toggleVote = async (id: string) => {
-    await api.post(`/mnemonics/${id}/vote`)
-    await reload()
+    try {
+      await api.post(`/mnemonics/${id}/vote`)
+      await reload()
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Could not update mnemonic vote right now."
+      )
+    }
   }
 
   if (loading) {

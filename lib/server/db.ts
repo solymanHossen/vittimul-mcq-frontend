@@ -368,7 +368,9 @@ export const db = {
         const state = await ensureMemory()
         return state.users.find((u) => u.email === normalized) ?? null
       }
-      const user = await prisma.user.findUnique({ where: { email: normalized } })
+      const user = await prisma.user.findFirst({
+        where: { email: normalized, deletedAt: null },
+      })
       return user ? mapPrismaUser(user) : null
     },
 
@@ -659,10 +661,10 @@ export const db = {
       }
 
       return prisma.$transaction(async (tx) => {
-        const current = await tx.user.findUnique({
-          where: { id },
-          select: { failedLoginAttempts: true, lockedUntil: true },
-        })
+        const rows = await tx.$queryRaw<
+          Array<{ failedLoginAttempts: number; lockedUntil: Date | null }>
+        >`SELECT failedLoginAttempts, lockedUntil FROM users WHERE id = ${id} FOR UPDATE`
+        const current = rows[0]
         if (!current) return { failedAttempts: 0, locked: false }
 
         const expiredLock =
@@ -1086,12 +1088,16 @@ export const db = {
     }): Promise<StoredPhoneOtpChallenge> {
       const normalized = normalizePhoneNumber(input.phone)
       const now = new Date()
+      const purposesToInvalidate: SmsOtpPurpose[] =
+        input.purpose === "AUTH" || input.purpose === "REGISTER"
+          ? ["AUTH", "REGISTER"]
+          : [input.purpose]
       if (isMemoryTestMode()) {
         const state = await ensureMemory()
         for (const item of state.phoneOtpChallenges) {
           if (
             item.phone === normalized &&
-            item.purpose === input.purpose &&
+            purposesToInvalidate.includes(item.purpose) &&
             !item.consumedAt
           ) {
             item.consumedAt = now.toISOString()
@@ -1120,7 +1126,7 @@ export const db = {
         await tx.phoneOtpChallenge.updateMany({
           where: {
             phone: normalized,
-            purpose: input.purpose,
+            purpose: { in: purposesToInvalidate },
             consumedAt: null,
           },
           data: { consumedAt: now },

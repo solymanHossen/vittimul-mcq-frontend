@@ -6,7 +6,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import api from "@/lib/api"
+import { toast } from "sonner"
+import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn, getInitials } from "@/lib/utils"
 import type { CommunityPost, RisingStar, StudyReel } from "@/types/domain"
@@ -162,7 +163,10 @@ export function CommunityClient({
     })
 
     if (sortBy === "likes") {
-      return [...filtered].sort((a, b) => b.likedBy.length - a.likedBy.length)
+      return [...filtered].sort(
+        (a, b) =>
+          (b.likeCount ?? b.likedBy.length) - (a.likeCount ?? a.likedBy.length)
+      )
     }
     if (sortBy === "comments") {
       return [...filtered].sort((a, b) => b.comments.length - a.comments.length)
@@ -223,9 +227,9 @@ export function CommunityClient({
     if (!postText.trim() || posting) return
     setPosting(true)
     try {
-      const hashtags = Array.from(postText.matchAll(/#([a-zA-Z0-9_-]+)/g)).map(
-        (m) => m[1]!
-      )
+      const hashtags = Array.from(
+        postText.matchAll(/#([\p{L}\p{N}_-]+)/gu)
+      ).map((m) => m[1]!)
       const res = await api.post<{ post: CommunityPost }>("/community", {
         action: "CREATE_POST",
         content: postText.trim(),
@@ -236,6 +240,12 @@ export function CommunityClient({
         posts: [res.data.post, ...prev.posts],
       }))
       setPostText("")
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Could not publish your post right now."
+      )
     } finally {
       setPosting(false)
     }
@@ -266,56 +276,86 @@ export function CommunityClient({
       setReelTitle("")
       setReelTip("")
       setReelModalOpen(false)
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Could not publish study card right now."
+      )
     } finally {
       setCreatingReel(false)
     }
   }
 
   const toggleLike = async (postId: string) => {
-    const res = await api.post<{ post: CommunityPost }>("/community", {
-      action: "TOGGLE_LIKE",
-      postId,
-    })
-    updateFeedCache((prev) => ({
-      ...prev,
-      posts: prev.posts.map((p) => (p.id === postId ? res.data.post : p)),
-    }))
+    try {
+      const res = await api.post<{ post: CommunityPost }>("/community", {
+        action: "TOGGLE_LIKE",
+        postId,
+      })
+      updateFeedCache((prev) => ({
+        ...prev,
+        posts: prev.posts.map((p) => (p.id === postId ? res.data.post : p)),
+      }))
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Could not update like."
+      )
+    }
   }
 
   const toggleBookmark = async (postId: string) => {
-    const res = await api.post<{ post: CommunityPost }>("/community", {
-      action: "TOGGLE_BOOKMARK",
-      postId,
-    })
-    updateFeedCache((prev) => ({
-      ...prev,
-      posts: prev.posts.map((p) => (p.id === postId ? res.data.post : p)),
-    }))
+    try {
+      const res = await api.post<{ post: CommunityPost }>("/community", {
+        action: "TOGGLE_BOOKMARK",
+        postId,
+      })
+      updateFeedCache((prev) => ({
+        ...prev,
+        posts: prev.posts.map((p) => (p.id === postId ? res.data.post : p)),
+      }))
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Could not update bookmark."
+      )
+    }
   }
 
   const addComment = async (postId: string) => {
     if (!commentText.trim()) return
-    const res = await api.post<{ post: CommunityPost }>("/community", {
-      action: "ADD_COMMENT",
-      postId,
-      content: commentText.trim(),
-    })
-    updateFeedCache((prev) => ({
-      ...prev,
-      posts: prev.posts.map((p) => (p.id === postId ? res.data.post : p)),
-    }))
-    setCommentText("")
+    try {
+      const res = await api.post<{ post: CommunityPost }>("/community", {
+        action: "ADD_COMMENT",
+        postId,
+        content: commentText.trim(),
+      })
+      updateFeedCache((prev) => ({
+        ...prev,
+        posts: prev.posts.map((p) => (p.id === postId ? res.data.post : p)),
+      }))
+      setCommentText("")
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Could not post comment."
+      )
+    }
   }
 
   const toggleFollow = async (targetUserId: string) => {
-    const res = await api.post<{ followingIds: string[] }>("/community", {
-      action: "TOGGLE_FOLLOW",
-      targetUserId,
-    })
-    updateFeedCache((prev) => ({
-      ...prev,
-      followingIds: res.data.followingIds ?? [],
-    }))
+    try {
+      const res = await api.post<{ followingIds: string[] }>("/community", {
+        action: "TOGGLE_FOLLOW",
+        targetUserId,
+      })
+      updateFeedCache((prev) => ({
+        ...prev,
+        followingIds: res.data.followingIds ?? [],
+      }))
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "Could not update follow."
+      )
+    }
   }
 
   if (loading) {
@@ -651,6 +691,12 @@ export function CommunityClient({
                         type="button"
                         variant="ghost"
                         size="sm"
+                        aria-label={
+                          isLiked
+                            ? `Unlike post (${post.likeCount ?? post.likedBy.length})`
+                            : `Like post (${post.likeCount ?? post.likedBy.length})`
+                        }
+                        aria-pressed={isLiked}
                         className={cn(
                           "h-10 rounded-md px-3.5 text-sm font-extrabold tabular-nums",
                           isLiked &&
@@ -663,13 +709,15 @@ export function CommunityClient({
                           data-icon="inline-start"
                           aria-hidden="true"
                         />
-                        {post.likedBy.length}
+                        {post.likeCount ?? post.likedBy.length}
                       </Button>
 
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
+                        aria-label={`Toggle comments (${post.comments.length})`}
+                        aria-expanded={openCommentsId === post.id}
                         className={cn(
                           "h-10 rounded-md px-3.5 text-sm font-extrabold tabular-nums",
                           openCommentsId === post.id &&
@@ -693,7 +741,8 @@ export function CommunityClient({
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="Bookmark post"
+                      aria-label={isBookmarked ? "Remove bookmark" : "Bookmark post"}
+                      aria-pressed={isBookmarked}
                       className={cn(
                         "size-10 rounded-md",
                         isBookmarked && "bg-accent text-accent-text"
@@ -702,6 +751,7 @@ export function CommunityClient({
                     >
                       <Bookmark
                         className={cn(isBookmarked && "fill-current")}
+                        aria-hidden="true"
                       />
                     </Button>
                   </div>
@@ -792,100 +842,104 @@ export function CommunityClient({
             </div>
           </section>
 
-          <section
-            aria-label="Trending tags"
-            className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
-          >
-            <div className="flex items-center justify-between gap-2">
+          {trendingTags.length > 0 && (
+            <section
+              aria-label="Trending tags"
+              className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Hash
+                    className="size-5 shrink-0 text-accent-text"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                  <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                    Trending Tags
+                  </h2>
+                </div>
+                <span className="text-sm font-extrabold text-muted-foreground tabular-nums">
+                  {trendingTags.length}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2 border-t border-border/75 pt-4">
+                {trendingTags.map((tag) => {
+                  const isActive = activeTag === tag
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setActiveTag(isActive ? "" : tag)}
+                      className={cn(
+                        "inline-flex h-9 items-center rounded-md border px-3 text-sm font-extrabold transition-[background-color,border-color] duration-150 ease-out",
+                        isActive
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-muted/40 text-foreground hover:border-primary/40 hover:bg-muted/60"
+                      )}
+                    >
+                      #{tag}
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          )}
+
+          {risingStars.length > 0 && (
+            <section
+              aria-label="Rising stars"
+              className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+            >
               <div className="flex items-center gap-2.5">
-                <Hash
-                  className="size-5 shrink-0 text-accent-text"
+                <Flame
+                  className="size-5 shrink-0 text-warning"
                   strokeWidth={2.2}
                   aria-hidden="true"
                 />
                 <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
-                  Trending Tags
+                  Rising Stars
                 </h2>
               </div>
-              <span className="text-sm font-extrabold text-muted-foreground tabular-nums">
-                {trendingTags.length}
-              </span>
-            </div>
 
-            <div className="flex flex-wrap gap-2 border-t border-border/75 pt-4">
-              {trendingTags.map((tag) => {
-                const isActive = activeTag === tag
-                return (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => setActiveTag(isActive ? "" : tag)}
-                    className={cn(
-                      "inline-flex h-9 items-center rounded-md border px-3 text-sm font-extrabold transition-[background-color,border-color] duration-150 ease-out",
-                      isActive
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-muted/40 text-foreground hover:border-primary/40 hover:bg-muted/60"
-                    )}
-                  >
-                    #{tag}
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-
-          <section
-            aria-label="Rising stars"
-            className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
-          >
-            <div className="flex items-center gap-2.5">
-              <Flame
-                className="size-5 shrink-0 text-warning"
-                strokeWidth={2.2}
-                aria-hidden="true"
-              />
-              <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
-                Rising Stars
-              </h2>
-            </div>
-
-            <div className="flex flex-col divide-y divide-border/75 border-t border-border/75">
-              {risingStars.map((star) => {
-                const isFollowing = followingIds.includes(star.id)
-                return (
-                  <div
-                    key={star.id}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-4 last:pb-0"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Avatar className="size-10 shrink-0 rounded-md after:rounded-md">
-                        <AvatarFallback className="rounded-md bg-muted text-sm font-extrabold text-foreground">
-                          {getInitials(star.name)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0">
-                        <p className="truncate text-base font-extrabold text-foreground">
-                          {star.name}
-                        </p>
-                        <p className="truncate text-xs font-extrabold tracking-wide text-muted-foreground uppercase sm:text-sm">
-                          {star.badge}
-                        </p>
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={isFollowing ? "outline" : "default"}
-                      className="h-9 rounded-md px-3.5 text-sm font-extrabold"
-                      onClick={() => void toggleFollow(star.id)}
+              <div className="flex flex-col divide-y divide-border/75 border-t border-border/75">
+                {risingStars.map((star) => {
+                  const isFollowing = followingIds.includes(star.id)
+                  return (
+                    <div
+                      key={star.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-4 last:pb-0"
                     >
-                      {isFollowing ? "Following" : "Follow"}
-                    </Button>
-                  </div>
-                )
-              })}
-            </div>
-          </section>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Avatar className="size-10 shrink-0 rounded-md after:rounded-md">
+                          <AvatarFallback className="rounded-md bg-muted text-sm font-extrabold text-foreground">
+                            {getInitials(star.name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <p className="truncate text-base font-extrabold text-foreground">
+                            {star.name}
+                          </p>
+                          <p className="truncate text-xs font-extrabold tracking-wide text-muted-foreground uppercase sm:text-sm">
+                            {star.badge}
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={isFollowing ? "outline" : "default"}
+                        className="h-9 rounded-md px-3.5 text-sm font-extrabold"
+                        onClick={() => void toggleFollow(star.id)}
+                      >
+                        {isFollowing ? "Following" : "Follow"}
+                      </Button>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          )}
         </aside>
 
         {/* Share a Quick Study Card Dialog */}

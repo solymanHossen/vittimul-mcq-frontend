@@ -270,13 +270,9 @@ export function LandingQuestionBank() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="inline-flex items-center gap-2">
-                    <span className="text-sm font-semibold text-foreground/60">
+                    <span className="text-sm font-semibold text-muted-foreground">
                       {label}
                     </span>
-                    <span
-                      className="size-1 rounded-full bg-border"
-                      aria-hidden="true"
-                    />
                   </span>
                   <span className="mt-1 block text-xl leading-snug font-extrabold text-foreground transition-colors group-hover:text-foreground sm:text-2xl">
                     {name}

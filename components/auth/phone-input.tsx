@@ -38,7 +38,7 @@ export function PhoneInput({
   return (
     <InputGroup
       className={cn(
-        "h-13 rounded-xl border border-border bg-background px-2 shadow-none transition-colors duration-200 focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/20 hover:border-primary/45 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-3 has-[[data-slot][aria-invalid=true]]:ring-destructive/15 sm:h-14",
+        "h-13 rounded-xl border border-input bg-background px-2 shadow-none transition-colors duration-200 focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/20 hover:border-primary/45 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-3 has-[[data-slot][aria-invalid=true]]:ring-destructive/15 sm:h-14",
         className
       )}
     >
@@ -86,7 +86,7 @@ export function PhoneInput({
           const raw = e.target.value
           onValueChange(raw, normalizePhoneNumber(raw, dialCode))
         }}
-        className="h-full px-2.5 text-base font-medium text-foreground placeholder:font-normal placeholder:text-foreground/45"
+        className="h-full px-2.5 text-base font-medium text-foreground placeholder:font-normal placeholder:text-muted-foreground"
         {...props}
       />
     </InputGroup>

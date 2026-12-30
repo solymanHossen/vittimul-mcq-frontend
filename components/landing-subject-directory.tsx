@@ -207,7 +207,7 @@ export function LandingSubjectDirectory() {
         <div className="flex min-h-12 items-center gap-2 rounded-xl border border-foreground/20 bg-card px-4 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40 sm:w-72">
           <Search
             aria-hidden="true"
-            className="size-4 shrink-0 text-foreground/50"
+            className="size-4 shrink-0 text-muted-foreground"
           />
           <label htmlFor="subject-search" className="sr-only">
             বিষয় খুঁজুন
@@ -218,7 +218,7 @@ export function LandingSubjectDirectory() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="বিষয় খুঁজুন…"
-            className="min-w-0 flex-1 bg-transparent py-3 text-base text-foreground outline-none placeholder:text-foreground/50"
+            className="min-w-0 flex-1 bg-transparent py-3 text-base text-foreground outline-none placeholder:text-muted-foreground"
           />
           {search && (
             <button

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
+import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { cn, getInitials } from "@/lib/utils"
 import type { LeaderboardEntry } from "@/types/domain"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -45,13 +46,12 @@ import {
   Zap,
 } from "lucide-react"
 
-const TRACK_TABS = [
-  "ALL",
-  "BCS",
-  "DU Science",
-  "BANK",
-  "Medical",
-  "NTRCA",
+const DEFAULT_TRACK_TABS = [
+  { value: "ALL", label: "All Tracks" },
+  { value: "BCS", label: "BCS" },
+  { value: "BANK", label: "BANK" },
+  { value: "NTRCA", label: "NTRCA" },
+  { value: "PRIMARY", label: "PRIMARY" },
 ] as const
 
 const EMPTY_ENTRIES: LeaderboardEntry[] = []
@@ -84,11 +84,29 @@ function getRankVisual(index: number) {
 }
 
 export function LeaderboardClient() {
+  const { categories } = useWorkspaceCategory()
   const [track, setTrack] = useState<string>("ALL")
   const [searchQuery, setSearchQuery] = useState("")
   const [minAccuracy, setMinAccuracy] = useState("ALL")
   const [sortBy, setSortBy] = useState<LeaderboardSort>("points")
   const [filtersOpen, setFiltersOpen] = useState(false)
+
+  const trackOptions = useMemo(() => {
+    if (!categories || categories.length === 0) {
+      return [...DEFAULT_TRACK_TABS]
+    }
+    const seen = new Set<string>(["ALL"])
+    const dynamic: Array<{ value: string; label: string }> = [
+      { value: "ALL", label: "All Tracks" },
+    ]
+    for (const cat of categories) {
+      const code = cat.code.trim()
+      if (!code || seen.has(code)) continue
+      seen.add(code)
+      dynamic.push({ value: code, label: cat.name })
+    }
+    return dynamic.slice(0, 7)
+  }, [categories])
 
   const leaderboardQuery = useQuery({
     queryKey: [...queryKeys.leaderboard.all, track] as const,
@@ -210,10 +228,7 @@ export function LeaderboardClient() {
           value={track}
           onValueChange={setTrack}
           ariaLabel="Ranking track"
-          options={TRACK_TABS.map((item) => ({
-            value: item,
-            label: item === "ALL" ? "All Tracks" : item,
-          }))}
+          options={trackOptions}
         />
 
         <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-xl xl:justify-end">

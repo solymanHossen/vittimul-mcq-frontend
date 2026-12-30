@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto"
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { prisma } from "@/lib/server/prisma"
-import { isMemoryTestMode } from "@/lib/server/hub-db"
+import {
+  bumpDailyActivityPrisma,
+  getDhakaDateForDb,
+  isMemoryTestMode,
+} from "@/lib/server/hub-db"
 import {
   getPlatformState,
   getUserProgressMap,
@@ -25,6 +29,7 @@ import {
   apiSuccess,
   parseValidatedBody,
 } from "@/lib/server/response"
+import { excludeReservedLiveExamQuestionsWhere } from "@/lib/server/review-helpers"
 import type { Prisma, TargetTrack as PrismaTargetTrack } from "@/lib/generated/prisma/client"
 import type { OptionKey, UserQuestionProgress } from "@/types/domain"
 
@@ -341,7 +346,10 @@ async function handleGetReviews(request: NextRequest) {
     ...(lockedQuestionIds.length > 0
       ? { id: { notIn: lockedQuestionIds } }
       : {}),
-    ...(categoryWhere ? { AND: [categoryWhere] } : {}),
+    AND: [
+      excludeReservedLiveExamQuestionsWhere(new Date(now)),
+      ...(categoryWhere ? [categoryWhere] : []),
+    ],
   }
 
   const reviewedProgressCondition: Prisma.UserQuestionProgressWhereInput = {
@@ -669,76 +677,85 @@ async function handlePostReview(request: NextRequest) {
   }
 
   const updated = scheduleFsrsReview(current, parsed.data.rating, now)
-
-  await prisma.userQuestionProgress.upsert({
-    where: {
-      userId_questionId: { userId: auth.user.id, questionId: question.id },
-    },
-    create: {
-      userId: auth.user.id,
-      questionId: question.id,
-      schedulerVersion: updated.schedulerVersion,
-      repetitions: updated.repetitions,
-      intervalDays: updated.intervalDays,
-      easeFactor: updated.easeFactor,
-      stability: updated.stability,
-      difficulty: updated.difficulty,
-      mistakeCount: updated.mistakeCount,
-      isBookmarked: updated.isBookmarked,
-      personalNote: updated.personalNote,
-      nextReviewAt: new Date(updated.nextReviewAtMs),
-      lastReviewedAt: new Date(now),
-    },
-    update: {
-      repetitions: updated.repetitions,
-      intervalDays: updated.intervalDays,
-      easeFactor: updated.easeFactor,
-      stability: updated.stability,
-      difficulty: updated.difficulty,
-      mistakeCount: updated.mistakeCount,
-      nextReviewAt: new Date(updated.nextReviewAtMs),
-      lastReviewedAt: new Date(now),
-    },
-  })
-
-  await prisma.reviewEvent.create({
-    data: {
-      userId: auth.user.id,
-      questionId: question.id,
-      eventKey,
-      rating: parsed.data.rating,
-      schedulerVersion: FSRS_SCHEDULER_VERSION,
-      beforeState: { intervalDays: current.intervalDays },
-      afterState: { intervalDays: updated.intervalDays },
-    },
-  })
-
-  const today = new Date()
-  today.setUTCHours(0, 0, 0, 0)
+  const today = getDhakaDateForDb(now)
   const wasDueForXp =
     current.lastReviewedAtMs === null || current.nextReviewAtMs <= now
-  const dailyActivity = await prisma.dailyLearningActivity.upsert({
-    where: { userId_day: { userId: auth.user.id, day: today } },
-    create: {
-      userId: auth.user.id,
-      day: today,
-      studySec: 30,
-      questionsAnswered: 1,
-      reviewsCompleted: 1,
-    },
-    update: {
-      studySec: { increment: 30 },
-      questionsAnswered: { increment: 1 },
-      reviewsCompleted: { increment: 1 },
-    },
-    select: { reviewsCompleted: true },
-  })
-  if (wasDueForXp && dailyActivity.reviewsCompleted <= 60) {
-    await prisma.user.update({
-      where: { id: auth.user.id },
-      data: { contributorPoints: { increment: 3 } },
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      // Insert ReviewEvent FIRST inside transaction so unique eventKey blocks concurrent duplicates atomically
+      await tx.reviewEvent.create({
+        data: {
+          userId: auth.user.id,
+          questionId: question.id,
+          eventKey,
+          rating: parsed.data.rating,
+          schedulerVersion: FSRS_SCHEDULER_VERSION,
+          beforeState: { intervalDays: current.intervalDays },
+          afterState: { intervalDays: updated.intervalDays },
+        },
+      })
+
+      await tx.userQuestionProgress.upsert({
+        where: {
+          userId_questionId: { userId: auth.user.id, questionId: question.id },
+        },
+        create: {
+          userId: auth.user.id,
+          questionId: question.id,
+          schedulerVersion: updated.schedulerVersion,
+          repetitions: updated.repetitions,
+          intervalDays: updated.intervalDays,
+          easeFactor: updated.easeFactor,
+          stability: updated.stability,
+          difficulty: updated.difficulty,
+          mistakeCount: updated.mistakeCount,
+          isBookmarked: updated.isBookmarked,
+          personalNote: updated.personalNote,
+          nextReviewAt: new Date(updated.nextReviewAtMs),
+          lastReviewedAt: new Date(now),
+        },
+        update: {
+          repetitions: updated.repetitions,
+          intervalDays: updated.intervalDays,
+          easeFactor: updated.easeFactor,
+          stability: updated.stability,
+          difficulty: updated.difficulty,
+          mistakeCount: updated.mistakeCount,
+          nextReviewAt: new Date(updated.nextReviewAtMs),
+          lastReviewedAt: new Date(now),
+        },
+      })
+
+      if (wasDueForXp) {
+        const existingDaily = await tx.dailyLearningActivity.findUnique({
+          where: { userId_day: { userId: auth.user.id, day: today } },
+          select: { reviewsCompleted: true },
+        })
+        if ((existingDaily?.reviewsCompleted ?? 0) < 60) {
+          await tx.user.update({
+            where: { id: auth.user.id },
+            data: { contributorPoints: { increment: 3 } },
+          })
+        }
+      }
     })
+  } catch (err) {
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      (err as { code?: string }).code === "P2002"
+    ) {
+      return apiSuccess(
+        { deduplicated: true, progress: current },
+        "Duplicate review event ignored (idempotent)."
+      )
+    }
+    throw err
   }
+
+  await bumpDailyActivityPrisma(auth.user.id, 1, 30, 1)
 
   return apiSuccess(
     { deduplicated: false, progress: updated },

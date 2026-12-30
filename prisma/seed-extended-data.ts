@@ -509,9 +509,15 @@ export async function seedExtendedPlatformData(ctx: ExtendedSeedContext) {
 
   // 1. Seed Staff Role Accounts (TEACHER, MODERATOR, SUPER_ADMIN)
   const staffIds = new Map<string, string>()
+  const isProd = process.env.NODE_ENV === "production"
   for (const staff of EXTENDED_STAFF_USERS) {
-    const rawPassword =
-      process.env[staff.envPasswordKey]?.trim() || staff.defaultPassword
+    const envPass = process.env[staff.envPasswordKey]?.trim()
+    if (isProd && (!envPass || envPass.length < 12)) {
+      throw new Error(
+        `Refusing to seed ${staff.email} with weak default password in production. Set ${staff.envPasswordKey} (min 12 chars).`
+      )
+    }
+    const rawPassword = envPass || staff.defaultPassword
     const passwordHash = await hashPassword(rawPassword)
     const categoryId = categoryIdByCode.get(staff.targetTrack) ?? null
     const user = await prisma.user.upsert({

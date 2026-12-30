@@ -1,27 +1,20 @@
 import type { MetadataRoute } from "next"
+import { authRoutes, protectedRoutes } from "@/auth.config"
 
 export default function robots(): MetadataRoute.Robots {
   const baseUrl =
     process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
     "https://vittimul.com"
 
+  const disallow = Array.from(
+    new Set(["/api", "/admin", ...authRoutes, ...protectedRoutes])
+  )
+
   return {
     rules: {
       userAgent: "*",
       allow: ["/", "/pricing", "/privacy", "/terms", "/refund-policy"],
-      disallow: [
-        "/api/",
-        "/admin/",
-        "/reset-password/",
-        "/verify-email/",
-        "/dashboard/",
-        "/exams/",
-        "/quest/",
-        "/settings/",
-        "/profile/",
-        "/plans/",
-        "/messages/",
-      ],
+      disallow,
     },
     sitemap: `${baseUrl}/sitemap.xml`,
   }

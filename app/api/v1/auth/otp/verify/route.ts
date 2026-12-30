@@ -21,8 +21,6 @@ import {
 } from "@/lib/server/response"
 
 const MAX_OTP_ATTEMPTS = 5
-const MAX_ACCOUNT_FAILED_ATTEMPTS = 5
-const ACCOUNT_LOCKOUT_MS = 15 * 60 * 1000
 
 async function handleOtpVerify(request: NextRequest) {
   const ip = getClientIp(request)
@@ -78,9 +76,64 @@ async function handleOtpVerify(request: NextRequest) {
     )
   }
 
+  // Look up active phone-scoped OTP challenge FIRST (prevents account-state enumeration & cross-channel lockout DoS)
+  const challenge =
+    (await db.phoneOtpChallenges.findLatestActive(phone, "AUTH")) ??
+    (await db.phoneOtpChallenges.findLatestActive(phone, "REGISTER"))
+
+  if (!challenge) {
+    await recordAuditEvent({
+      request,
+      action: "AUTH_MOBILE_OTP_FAILED",
+      severity: "WARN",
+      metadata: { maskedPhone, reason: "OTP_NOT_FOUND" },
+    })
+    return apiError(
+      "Invalid or expired verification code. Please request a new code.",
+      401,
+      "INVALID_OTP"
+    )
+  }
+
+  if (new Date(challenge.expiresAt).getTime() <= Date.now()) {
+    await db.phoneOtpChallenges.markUsed(challenge.id)
+    return apiError(
+      "Verification code has expired. Please request a new one.",
+      400,
+      "OTP_EXPIRED"
+    )
+  }
+
+  const maxAttempts = challenge.maxAttempts || MAX_OTP_ATTEMPTS
+  if (challenge.failedAttempts >= maxAttempts) {
+    await db.phoneOtpChallenges.markUsed(challenge.id)
+    return apiError(
+      "Too many invalid code attempts. Please request a new verification code.",
+      429,
+      "OTP_ATTEMPTS_EXCEEDED"
+    )
+  }
+
+  const isMatch = verifyOtpHash(otp, challenge.otpHash, challenge.otpSalt)
+  if (!isMatch) {
+    const attempts = await db.phoneOtpChallenges.incrementAttempts(challenge.id)
+    if (attempts >= maxAttempts) {
+      await db.phoneOtpChallenges.markUsed(challenge.id)
+    }
+    await recordAuditEvent({
+      request,
+      action: "AUTH_MOBILE_OTP_FAILED",
+      severity: "WARN",
+      metadata: { maskedPhone, attempts },
+    })
+    return apiError("Invalid verification code. Please try again.", 401, "INVALID_OTP")
+  }
+
+  // Only inspect existing account status AFTER OTP possession is proven
   const existingUser = await db.users.findByPhone(phone)
   if (existingUser) {
     if (!existingUser.isActive) {
+      await db.phoneOtpChallenges.markUsed(challenge.id)
       await recordAuditEvent({
         request,
         action: "AUTH_MOBILE_OTP_FAILED",
@@ -122,69 +175,6 @@ async function handleOtpVerify(request: NextRequest) {
         { "Retry-After": String(retryAfterSeconds) }
       )
     }
-  }
-
-  // Look up active phone-scoped OTP challenge (AUTH or REGISTER purpose)
-  const challenge =
-    (await db.phoneOtpChallenges.findLatestActive(phone, "AUTH")) ??
-    (await db.phoneOtpChallenges.findLatestActive(phone, "REGISTER"))
-
-  if (!challenge) {
-    await recordAuditEvent({
-      request,
-      action: "AUTH_MOBILE_OTP_FAILED",
-      severity: "WARN",
-      actorUserId: existingUser?.id ?? null,
-      metadata: { maskedPhone, reason: "OTP_NOT_FOUND" },
-    })
-    return apiError(
-      "Invalid or expired verification code. Please request a new code.",
-      401,
-      "INVALID_OTP"
-    )
-  }
-
-  if (new Date(challenge.expiresAt).getTime() <= Date.now()) {
-    await db.phoneOtpChallenges.markUsed(challenge.id)
-    return apiError(
-      "Verification code has expired. Please request a new one.",
-      400,
-      "OTP_EXPIRED"
-    )
-  }
-
-  const maxAttempts = challenge.maxAttempts || MAX_OTP_ATTEMPTS
-  if (challenge.failedAttempts >= maxAttempts) {
-    await db.phoneOtpChallenges.markUsed(challenge.id)
-    return apiError(
-      "Too many invalid code attempts. Please request a new verification code.",
-      429,
-      "OTP_ATTEMPTS_EXCEEDED"
-    )
-  }
-
-  const isMatch = verifyOtpHash(otp, challenge.otpHash, challenge.otpSalt)
-  if (!isMatch) {
-    const attempts = await db.phoneOtpChallenges.incrementAttempts(challenge.id)
-    if (attempts >= maxAttempts) {
-      await db.phoneOtpChallenges.markUsed(challenge.id)
-    }
-    if (existingUser) {
-      await db.users.recordFailedLogin(
-        existingUser.id,
-        MAX_ACCOUNT_FAILED_ATTEMPTS,
-        ACCOUNT_LOCKOUT_MS
-      )
-    }
-    await recordAuditEvent({
-      request,
-      action: "AUTH_MOBILE_OTP_FAILED",
-      severity: "WARN",
-      actorUserId: existingUser?.id ?? null,
-      actorEmail: existingUser?.email ?? null,
-      metadata: { maskedPhone, attempts },
-    })
-    return apiError("Invalid verification code. Please try again.", 401, "INVALID_OTP")
   }
 
   // Atomic single-use consumption — prevents concurrent OTP replay race
@@ -255,10 +245,12 @@ async function handleOtpVerify(request: NextRequest) {
   })
 
   const requiresOnboarding = !user.onboardingCompleted
+  const includeJsonAccessToken =
+    clientType === "MOBILE" || process.env.NODE_ENV !== "production"
   const response = apiSuccess(
     {
       user: toSafeUser(user),
-      accessToken: tokens.accessToken,
+      ...(includeJsonAccessToken ? { accessToken: tokens.accessToken } : {}),
       expiresIn: tokens.expiresIn,
       sessionId: tokens.sessionId,
       isNewUser,

@@ -25,7 +25,13 @@ async function handleGetSummary(request: NextRequest) {
 
   const track = request.nextUrl.searchParams.get("track") ?? undefined
   const rawDays = Number(request.nextUrl.searchParams.get("days"))
-  const days = rawDays === 14 || rawDays === 30 ? rawDays : 7
+  let days: 7 | 14 | 30 = rawDays === 14 || rawDays === 30 ? rawDays : 7
+  if (days > 7) {
+    const snap = await planService.getUserEntitlements(auth.user)
+    if (!snap.isStaffBypass && !snap.entitlements.canAccessDetailedAnalytics) {
+      days = 7
+    }
+  }
   const summary = await hubDb.workspace.getSummary(auth.user, track, days)
   return apiSuccess(summary, "Workspace summary retrieved.")
 }

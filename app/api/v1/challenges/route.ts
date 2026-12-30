@@ -38,6 +38,7 @@ async function handleGetChallenges(request: NextRequest) {
 
   const rows = await prisma.friendChallenge.findMany({
     where: {
+      exam: { deletedAt: null },
       OR: [
         { hostId: auth.user.id },
         { participants: { some: { userId: auth.user.id } } },

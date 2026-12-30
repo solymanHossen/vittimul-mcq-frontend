@@ -69,6 +69,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
           { label: "Questions", href: "#features" },
           { label: "Demo", href: "#live-demo" },
           { label: "Exams", href: "#upcoming-exams" },
+          { label: "Premium", href: "/pricing" },
           { label: "Help", href: "#how-it-works" },
         ]
       : NAV_LINKS
@@ -104,7 +105,7 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-4 focus:rounded-full focus:bg-primary focus:px-5 focus:py-3 focus:text-primary-foreground"
       >
-        Skip to main content
+        {isBn ? "মূল অংশে যান" : "Skip to main content"}
       </a>
 
       <div className="mx-auto w-full max-w-(--site-container-max) px-4 sm:px-6 lg:px-8 flex h-full items-center justify-between gap-3">
@@ -174,6 +175,8 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                 </Button>
                 <SignOutButton
                   variant="ghost"
+                  label={isBn ? "লগ আউট" : "Sign Out"}
+                  loadingLabel={isBn ? "লগ আউট হচ্ছে..." : "Signing out..."}
                   className="h-9.5 rounded-full bg-card px-4 text-sm shadow-xs xl:h-10"
                 />
               </>

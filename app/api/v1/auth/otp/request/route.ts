@@ -226,7 +226,7 @@ async function handleOtpRequest(request: NextRequest) {
       resendAfterSeconds: Math.floor(RESEND_COOLDOWN_MS / 1000),
       ...(shouldExposeDevAuthHints() ? { devOtp: otp } : {}),
     },
-    "Verification code sent to your mobile number."
+    "If this mobile number is eligible, a 6-digit verification code has been sent."
   )
 }
 

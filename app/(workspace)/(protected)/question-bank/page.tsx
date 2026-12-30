@@ -1,4 +1,7 @@
+import type { Metadata } from "next"
 import { QuestionBankClient } from "@/components/platform/question-bank-client"
+
+export const metadata: Metadata = { title: "Question Bank" }
 
 export default async function QuestionBankPage({
   searchParams,

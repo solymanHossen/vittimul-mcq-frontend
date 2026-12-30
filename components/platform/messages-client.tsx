@@ -273,12 +273,12 @@ export function MessagesClient({
                     title={
                       search || threadFilter !== "ALL"
                         ? "No matching conversations"
-                        : "No conversations yet"
+                        : "Direct messaging is quiet"
                     }
                     description={
                       search || threadFilter !== "ALL"
                         ? "Try clearing your search or conversation filter."
-                        : "Connect with study peers from Community to start chatting."
+                        : "Your study group and peer conversations will appear here as you join exam discussions."
                     }
                     className="border-0 bg-transparent py-8"
                   />

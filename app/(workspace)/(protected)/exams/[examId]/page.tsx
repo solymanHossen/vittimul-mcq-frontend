@@ -1,5 +1,8 @@
+import type { Metadata } from "next"
 import { auth } from "@/auth"
 import { ExamRoomClient } from "@/components/platform/exam-room-client"
+
+export const metadata: Metadata = { title: "Exam Room" }
 import { prisma } from "@/lib/server/prisma"
 import { getExamVideoGateForUser } from "@/lib/server/video-gate-service"
 import {

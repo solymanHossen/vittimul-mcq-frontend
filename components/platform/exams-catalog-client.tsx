@@ -58,6 +58,20 @@ interface ExamsCatalogClientProps {
 
 type ExamTab = "LIVE" | "UPCOMING" | "ALL"
 
+const EXAM_SCHEDULE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+  timeZone: "Asia/Dhaka",
+})
+
+function formatExamSchedule(ms: number): string {
+  return `${EXAM_SCHEDULE_FORMATTER.format(new Date(ms))} BST`
+}
+
 export function ExamsCatalogClient({
   exams: initialExams,
 }: ExamsCatalogClientProps) {
@@ -268,14 +282,20 @@ export function ExamsCatalogClient({
             )
           }
           title={
-            tab === "UPCOMING"
-              ? "No upcoming exams"
-              : "No matching exams found"
+            activeChips.length > 0
+              ? "No matching exams found"
+              : tab === "UPCOMING"
+                ? "No upcoming exams scheduled yet"
+                : tab === "LIVE"
+                  ? "No live exams running right now"
+                  : "No exams published yet"
           }
           description={
-            activeCategory
-              ? `No exams in ${activeCategory.name} right now.`
-              : "Try switching status tabs or clearing your search."
+            activeChips.length > 0
+              ? activeCategory
+                ? `No exams in ${activeCategory.name} match your filters right now.`
+                : "Try switching status tabs or clearing your search."
+              : "New live model tests and practice exams will appear here once published."
           }
           action={
             activeChips.length > 0 ? (
@@ -419,9 +439,7 @@ export function ExamsCatalogClient({
                           className="size-4 shrink-0"
                           aria-hidden="true"
                         />
-                        <span>
-                          {new Date(exam.startsAtMs).toLocaleString()}
-                        </span>
+                        <span>{formatExamSchedule(exam.startsAtMs)}</span>
                       </p>
                     )}
                     {isLive && isResultSealed && exam.endsAtMs && (
@@ -432,7 +450,7 @@ export function ExamsCatalogClient({
                         />
                         <span>
                           Result &amp; answers publish{" "}
-                          {new Date(exam.endsAtMs).toLocaleString()}
+                          {formatExamSchedule(exam.endsAtMs)}
                         </span>
                       </p>
                     )}

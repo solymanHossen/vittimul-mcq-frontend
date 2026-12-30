@@ -1,3 +1,5 @@
+import type { SafeUser } from "@/types/auth"
+
 export class ApiError extends Error {
   statusCode: number
   code?: string
@@ -24,6 +26,58 @@ export class ApiError extends Error {
       status: statusCode,
     }
   }
+}
+
+const NON_REFRESHABLE_AUTH_PATHS = new Set([
+  "/auth/login",
+  "/auth/register",
+  "/auth/refresh",
+  "/auth/logout",
+  "/auth/otp/request",
+  "/auth/otp/verify",
+  "/auth/forgot-password",
+  "/auth/reset-password",
+  "/auth/verify-email",
+  "/auth/resend-verification",
+])
+
+let inFlightSessionRefresh: Promise<SafeUser | null> | null = null
+
+/**
+ * Single-flight silent refresh mutex shared across all API requests and AuthProvider.
+ * Guarantees at most one concurrent POST /api/v1/auth/refresh call per tab so
+ * refresh-token rotation never triggers false reuse-detection revocations.
+ */
+export async function refreshAuthSession(): Promise<SafeUser | null> {
+  if (typeof window === "undefined") return null
+  if (inFlightSessionRefresh) {
+    return inFlightSessionRefresh
+  }
+
+  inFlightSessionRefresh = (async () => {
+    try {
+      const response = await fetch(resolveApiUrl("/auth/refresh"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        credentials: "include",
+      })
+      if (!response.ok) return null
+      const json = (await response.json().catch(() => null)) as
+        | { data?: { user?: SafeUser } }
+        | null
+      return json?.data?.user ?? null
+    } catch {
+      return null
+    } finally {
+      inFlightSessionRefresh = null
+    }
+  })()
+
+  return inFlightSessionRefresh
 }
 
 function resolveApiUrl(path: string): string {
@@ -68,6 +122,7 @@ function extractErrorDetails(
 
 interface RequestOptions extends RequestInit {
   token?: string
+  skipAuthRefresh?: boolean
 }
 
 async function request<T>(
@@ -76,7 +131,9 @@ async function request<T>(
   body?: unknown,
   options?: RequestOptions
 ): Promise<{ data: T; message?: string }> {
-  const url = resolveApiUrl(path)
+  const cleanPath = path.startsWith("/") ? path : `/${path}`
+  const pathWithoutQuery = cleanPath.split("?")[0] ?? cleanPath
+  const url = resolveApiUrl(cleanPath)
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -88,14 +145,31 @@ async function request<T>(
     headers["Authorization"] = `Bearer ${options.token}`
   }
 
-  const response = await fetch(url, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    cache: options?.cache ?? "no-store",
-    credentials: "include",
-    signal: options?.signal,
-  })
+  const executeFetch = () =>
+    fetch(url, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      cache: options?.cache ?? "no-store",
+      credentials: "include",
+      signal: options?.signal,
+    })
+
+  let response = await executeFetch()
+
+  // Transparently refresh expired 15-minute access cookie and replay once
+  if (
+    response.status === 401 &&
+    typeof window !== "undefined" &&
+    !options?.skipAuthRefresh &&
+    !options?.token &&
+    !NON_REFRESHABLE_AUTH_PATHS.has(pathWithoutQuery)
+  ) {
+    const refreshedUser = await refreshAuthSession()
+    if (refreshedUser && !options?.signal?.aborted) {
+      response = await executeFetch()
+    }
+  }
 
   const json = await response.json().catch(() => null)
 

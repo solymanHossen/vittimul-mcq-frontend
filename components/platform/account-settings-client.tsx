@@ -30,6 +30,7 @@ import { queryKeys } from "@/lib/query-client"
 import { formatPhoneDisplay, normalizePhoneNumber } from "@/lib/phone"
 import { cn, getInitials } from "@/lib/utils"
 import { useAuth } from "@/components/auth-provider"
+import { useWorkspaceStore } from "@/stores/use-workspace-store"
 import type { ActiveSessionInfo, SafeUser } from "@/types/auth"
 import { PhoneInput } from "@/components/auth/phone-input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -324,7 +325,9 @@ export function AccountSettingsClient({
     setRevokingAll(true)
     try {
       await api.post("/auth/logout-all")
+      useWorkspaceStore.getState().reset()
       queryClient.clear()
+      setUser(null)
       toast.success("Signed out from all devices.")
       router.push("/login")
       router.refresh()
@@ -371,7 +374,17 @@ export function AccountSettingsClient({
                 ) : (
                   <User className="size-3" aria-hidden="true" />
                 )}
-                {isStaff ? "Administrator" : currentUser.role}
+                {currentUser.role === "SUPER_ADMIN"
+                  ? "Super Admin"
+                  : currentUser.role === "ADMIN"
+                    ? "Administrator"
+                    : currentUser.role === "TEACHER"
+                      ? "Teacher"
+                      : currentUser.role === "INSTRUCTOR"
+                        ? "Instructor"
+                        : currentUser.role === "MODERATOR"
+                          ? "Moderator"
+                          : "Student"}
               </Badge>
             </div>
             <p className="truncate text-sm font-medium text-muted-foreground">
