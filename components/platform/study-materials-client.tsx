@@ -1,5 +1,7 @@
 "use client"
 
+import { CONTENT_CARD } from "@/lib/content-card"
+
 import { CategoryBadge } from "@/components/ui/category-badge"
 
 import { useCallback, useMemo, useState } from "react"
@@ -767,7 +769,7 @@ export function StudyMaterialsClient() {
             return (
               <Card
                 key={topic.id}
-                className="flex min-w-0 flex-col justify-between gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs"
+                className={CONTENT_CARD.root}
               >
                 <div className="flex flex-col gap-3.5">
                   <div className="flex items-start justify-between gap-3">
@@ -1380,7 +1382,7 @@ export function StudyMaterialsClient() {
           <div className="flex flex-col gap-2.5">
             <div
               className={cn(
-                "divide-y divide-border/55 overflow-hidden rounded-lg border border-border/75 bg-surface-elevated shadow-2xs transition-opacity",
+                "flex flex-col gap-3 transition-opacity",
                 fetching && "opacity-60"
               )}
             >
@@ -1410,7 +1412,7 @@ export function StudyMaterialsClient() {
                 return (
                   <article
                     key={video.id}
-                    className="flex flex-col gap-3.5 p-4 transition-colors duration-150 hover:bg-muted/25 sm:flex-row sm:items-center sm:gap-5"
+                    className={cn(CONTENT_CARD.root, "sm:flex-row sm:items-center sm:gap-4")}
                   >
                     {/* Clickable 16:9 YouTube Thumbnail */}
                     <button
@@ -1463,7 +1465,7 @@ export function StudyMaterialsClient() {
                         <button
                           type="button"
                           onClick={() => openVideoFromList(video)}
-                          className="text-left font-display text-base leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          className={cn(CONTENT_CARD.title, "text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring")}
                         >
                           {video.title}
                         </button>
@@ -1692,7 +1694,7 @@ export function StudyMaterialsClient() {
                   key={subject.id}
                   type="button"
                   onClick={() => setSelectedSubjectId(subject.id)}
-                  className="group flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/35 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
+                  className={cn(CONTENT_CARD.root, CONTENT_CARD.interactive)}
                 >
                   <div className="flex flex-col gap-4">
                     <div className="flex items-start justify-between gap-3">
@@ -1713,7 +1715,7 @@ export function StudyMaterialsClient() {
                         (allSubjectVideosWatched ? (
                           <Badge
                             variant="success"
-                            className="shrink-0 gap-1 rounded-sm px-2.5 py-1 text-xs font-extrabold tabular-nums"
+                            className="shrink-0 gap-1 rounded-md px-2.5 py-1 text-[13px] font-medium tabular-nums"
                           >
                             <CheckCircle2
                               className="size-3.5"
@@ -1724,7 +1726,7 @@ export function StudyMaterialsClient() {
                         ) : (
                           <Badge
                             variant="outline"
-                            className="shrink-0 gap-1.5 rounded-sm border-border bg-muted/40 px-2.5 py-1 text-xs font-extrabold text-foreground tabular-nums"
+                            className="shrink-0 gap-1.5 rounded-md border-border bg-muted/40 px-2.5 py-1 text-[13px] font-medium text-foreground tabular-nums"
                           >
                             <Play className="size-3" aria-hidden="true" />
                             {subject.watchedCount > 0
@@ -1734,7 +1736,7 @@ export function StudyMaterialsClient() {
                         ))}
                     </div>
 
-                    <h2 className="line-clamp-2 font-display text-base leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg">
+                    <h2 className={cn(CONTENT_CARD.title, "line-clamp-2")}>
                       {subject.name}
                     </h2>
                   </div>

@@ -1,5 +1,7 @@
 "use client"
 
+import { CONTENT_CARD } from "@/lib/content-card"
+
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -402,7 +404,7 @@ export function ExamsCatalogClient({
             return (
               <article
                 key={exam.id}
-                className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-2xs transition-[border-color,box-shadow] duration-150 hover:border-primary/30 hover:shadow-sm"
+                className={CONTENT_CARD.root}
               >
                 <div className="flex flex-col gap-2.5">
                   {/* Top Row: Category + Status pinned cleanly */}
@@ -480,7 +482,7 @@ export function ExamsCatalogClient({
 
                   {/* Title & Schedule Subtitle */}
                   <div className="flex flex-col gap-1.5">
-                    <h2 className="line-clamp-2 font-display text-lg leading-snug sm:text-xl font-semibold tracking-tight text-pretty wrap-anywhere text-foreground">
+                    <h2 className={cn(CONTENT_CARD.title, "line-clamp-2")}>
                       {exam.title}
                     </h2>
                     {exam.subjectName && (
@@ -520,7 +522,7 @@ export function ExamsCatalogClient({
                 <div className="mt-auto flex flex-col gap-3">
                   <dl
                     aria-label="Exam details"
-                    className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg bg-muted/45 px-3 py-2 text-sm text-muted-foreground tabular-nums"
+                    className={cn(CONTENT_CARD.meta, CONTENT_CARD.metaRow)}
                   >
                     <div className="flex items-center gap-1.5">
                       <dt>

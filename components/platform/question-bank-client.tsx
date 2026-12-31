@@ -1,5 +1,8 @@
 "use client"
 
+import { CONTENT_CARD } from "@/lib/content-card"
+import { CategoryBadge } from "@/components/ui/category-badge"
+
 import { Fragment, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -996,7 +999,7 @@ export function QuestionBankClient({
                 <Link
                   key={child.id}
                   href={`/question-bank/${child.id}`}
-                  className="group flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/35 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
+                  className={cn(CONTENT_CARD.root, CONTENT_CARD.interactive)}
                 >
                   <div className="flex flex-col gap-4">
                     <div className="flex w-full items-center justify-between gap-3">
@@ -1009,26 +1012,26 @@ export function QuestionBankClient({
                       </span>
                       <Badge
                         variant="outline"
-                        className="rounded-sm border-border bg-muted/45 px-2.5 py-0.5 font-mono text-xs font-extrabold text-muted-foreground sm:text-sm"
+                        className="rounded-md border-border bg-muted/45 px-2.5 py-0.5 font-mono text-[13px] font-medium text-muted-foreground"
                       >
                         {child.shortCode}
                       </Badge>
                     </div>
 
-                    <h3 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
+                    <h3 className={cn(CONTENT_CARD.title, "line-clamp-2")}>
                       {child.name}
                     </h3>
                   </div>
 
-                  <div className="flex items-center justify-between gap-3 border-t border-border/75 pt-4 text-sm font-semibold text-muted-foreground tabular-nums sm:text-base">
+                  <div className={cn(CONTENT_CARD.meta, CONTENT_CARD.metaRow)}>
                     <span>
-                      <strong className="font-extrabold text-foreground">
+                      <strong className="font-semibold text-foreground">
                         {child.paperCount}
                       </strong>{" "}
                       {child.paperCount === 1 ? "set" : "sets"}
                     </span>
                     <ArrowRight
-                      className="size-5 text-muted-foreground transition-colors duration-150 group-hover:text-accent-text"
+                      className="size-5 text-muted-foreground transition-colors duration-150 group-hover:text-muted-foreground"
                       strokeWidth={2.2}
                       aria-hidden="true"
                     />
@@ -1049,18 +1052,19 @@ export function QuestionBankClient({
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {filteredPapers.map((paper) => {
                 const isLaunching = launchingPaperId === paper.id
+                const paperCategory = categories.find((category) => category.id === folderView.folder.categoryId || category.code === folderView.folder.category)
                 return (
                   <article
                     key={paper.id}
-                    className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6"
+                    className={CONTENT_CARD.root}
                   >
                     <div className="flex flex-col gap-3">
                       <div className="flex w-full items-center justify-between gap-3">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                           {paper.unitCode ? (
-                            <Badge className="rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text sm:text-sm">
+                            <CategoryBadge brandColor={paperCategory?.brandColor} className="rounded-md text-[13px]">
                               {paper.unitCode}
-                            </Badge>
+                            </CategoryBadge>
                           ) : (
                             <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
                               <FileText
@@ -1096,11 +1100,11 @@ export function QuestionBankClient({
                       </div>
 
                       <div className="flex flex-col gap-1.5">
-                        <h3 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
+                        <h3 className={cn(CONTENT_CARD.title, "line-clamp-2")}>
                           {paper.title}
                         </h3>
                         {paper.subtitle && (
-                          <p className="line-clamp-1 text-sm font-semibold text-muted-foreground sm:text-base">
+                          <p className="line-clamp-1 text-sm font-semibold text-muted-foreground">
                             {paper.subtitle}
                           </p>
                         )}
@@ -1108,14 +1112,14 @@ export function QuestionBankClient({
                     </div>
 
                     <div className="mt-auto flex flex-col gap-4">
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/75 pt-4 text-sm tabular-nums sm:text-base">
+                      <div className={cn(CONTENT_CARD.meta, CONTENT_CARD.metaGrid)}>
                         <div className="flex items-center gap-2 font-semibold text-muted-foreground">
                           <FileText
-                            className="size-4 shrink-0 text-accent-text"
+                            className="size-4 shrink-0 text-muted-foreground"
                             aria-hidden="true"
                           />
                           <span>
-                            <strong className="font-extrabold text-foreground">
+                            <strong className="font-semibold text-foreground">
                               {paper.questionCount}
                             </strong>{" "}
                             MCQs
@@ -1123,11 +1127,11 @@ export function QuestionBankClient({
                         </div>
                         <div className="flex items-center gap-2 font-semibold text-muted-foreground">
                           <Clock
-                            className="size-4 shrink-0 text-accent-text"
+                            className="size-4 shrink-0 text-muted-foreground"
                             aria-hidden="true"
                           />
                           <span>
-                            <strong className="font-extrabold text-foreground">
+                            <strong className="font-semibold text-foreground">
                               {paper.durationMin}
                             </strong>{" "}
                             min
@@ -1140,7 +1144,7 @@ export function QuestionBankClient({
                           <Button
                             asChild
                             size="sm"
-                            className="h-11 flex-1 rounded-md text-sm font-extrabold sm:text-base"
+                            className="h-10 flex-1 rounded-lg text-sm font-semibold"
                           >
                             <Link href={`/exams/${paper.examId}`}>
                               <Play
@@ -1154,7 +1158,7 @@ export function QuestionBankClient({
                           <Button
                             type="button"
                             size="sm"
-                            className="h-11 flex-1 rounded-md text-sm font-extrabold sm:text-base"
+                            className="h-10 flex-1 rounded-lg text-sm font-semibold"
                             disabled={isLaunching}
                             onClick={() => void handleStartPaperExam(paper)}
                           >
@@ -1173,7 +1177,7 @@ export function QuestionBankClient({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-11 rounded-md px-4 text-sm font-extrabold sm:text-base"
+                          className="h-10 rounded-lg px-4 text-sm font-semibold"
                           title="Read questions in study mode"
                           onClick={() => void openPaperStudy(paper)}
                         >
@@ -1360,23 +1364,23 @@ export function QuestionBankClient({
                     topicId: t.topicId,
                   })
                 }}
-                className="group flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/35"
+                className={cn(CONTENT_CARD.root, CONTENT_CARD.interactive)}
               >
                 <div className="flex flex-col gap-1.5">
                   <Badge
                     variant="accent"
-                    className="w-fit rounded-sm text-xs font-extrabold"
+                    className="w-fit rounded-md text-[13px] font-medium"
                   >
                     {t.subjectName}
                   </Badge>
-                  <h2 className="font-display text-lg font-extrabold text-foreground">
+                  <h2 className={cn(CONTENT_CARD.title)}>
                     {t.topicName}
                   </h2>
                 </div>
-                <div className="flex items-center justify-between border-t border-border/60 pt-3 text-sm font-bold text-muted-foreground tabular-nums">
+                <div className={cn(CONTENT_CARD.meta, CONTENT_CARD.metaRow)}>
                   <span>{t.questionCount} MCQs</span>
                   <ArrowRight
-                    className="size-4 transition-colors group-hover:text-accent-text"
+                    className="size-4 transition-colors group-hover:text-muted-foreground"
                     aria-hidden="true"
                   />
                 </div>
@@ -1438,13 +1442,13 @@ export function QuestionBankClient({
                     authority: auth.authority,
                   })
                 }}
-                className="group flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/35"
+                className={cn(CONTENT_CARD.root, CONTENT_CARD.interactive)}
               >
                 <div className="flex flex-col gap-2">
                   <span className="flex size-10 items-center justify-center rounded-lg bg-accent text-accent-text">
                     <Building2 className="size-5" aria-hidden="true" />
                   </span>
-                  <h2 className="font-display text-lg font-extrabold text-foreground">
+                  <h2 className={cn(CONTENT_CARD.title)}>
                     {auth.authority}
                   </h2>
                   <div className="flex flex-wrap gap-1">
@@ -1452,17 +1456,17 @@ export function QuestionBankClient({
                       <Badge
                         key={src}
                         variant="outline"
-                        className="rounded-sm text-[11px] font-semibold"
+                        className="rounded-md text-[13px] font-semibold"
                       >
                         {src}
                       </Badge>
                     ))}
                   </div>
                 </div>
-                <div className="flex items-center justify-between border-t border-border/60 pt-3 text-sm font-bold text-muted-foreground tabular-nums">
+                <div className={cn(CONTENT_CARD.meta, CONTENT_CARD.metaRow)}>
                   <span>{auth.questionCount} MCQs</span>
                   <ArrowRight
-                    className="size-4 transition-colors group-hover:text-accent-text"
+                    className="size-4 transition-colors group-hover:text-muted-foreground"
                     aria-hidden="true"
                   />
                 </div>
@@ -1515,7 +1519,7 @@ export function QuestionBankClient({
               <Link
                 key={folder.id}
                 href={`/question-bank/${folder.id}`}
-                className="group flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/35 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
+                className={cn(CONTENT_CARD.root, CONTENT_CARD.interactive)}
               >
                 <div className="flex flex-col gap-4">
                   <div className="flex w-full items-center justify-between gap-3">
@@ -1528,40 +1532,40 @@ export function QuestionBankClient({
                     </span>
                     <Badge
                       variant="outline"
-                      className="rounded-sm border-border bg-muted/45 px-2.5 py-0.5 font-mono text-xs font-extrabold text-muted-foreground sm:text-sm"
+                      className="rounded-md border-border bg-muted/45 px-2.5 py-0.5 font-mono text-[13px] font-medium text-muted-foreground"
                     >
                       {folder.shortCode}
                     </Badge>
                   </div>
 
                   <div className="flex flex-col gap-2">
-                    <h2 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
+                    <h2 className={cn(CONTENT_CARD.title, "line-clamp-2")}>
                       {folder.name}
                     </h2>
                     {folder.categoryName && (
-                      <Badge className="w-fit gap-1.5 rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text sm:text-sm">
+                      <CategoryBadge brandColor={folderCat?.brandColor} className="w-fit gap-1.5 rounded-md text-[13px]">
                         <CategoryBrandIcon
                           iconKey={folderCat?.brandIcon}
                           className="size-3.5"
                         />
                         {folder.categoryName}
-                      </Badge>
+                      </CategoryBadge>
                     )}
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 border-t border-border/75 pt-4 text-sm font-semibold text-muted-foreground tabular-nums sm:text-base">
+                <div className={cn(CONTENT_CARD.meta, CONTENT_CARD.metaRow)}>
                   <span>
                     {(folder.childFolderCount ?? 0) > 0
                       ? `${folder.childFolderCount} folders · `
                       : ""}
-                    <strong className="font-extrabold text-foreground">
+                    <strong className="font-semibold text-foreground">
                       {folder.paperCount}
                     </strong>{" "}
                     {folder.paperCount === 1 ? "set" : "sets"}
                   </span>
                   <ArrowRight
-                    className="size-5 text-muted-foreground transition-colors duration-150 group-hover:text-accent-text"
+                    className="size-5 text-muted-foreground transition-colors duration-150 group-hover:text-muted-foreground"
                     strokeWidth={2.2}
                     aria-hidden="true"
                   />

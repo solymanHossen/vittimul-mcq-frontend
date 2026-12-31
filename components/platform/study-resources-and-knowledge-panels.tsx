@@ -1,5 +1,8 @@
 "use client"
 
+import { CONTENT_CARD } from "@/lib/content-card"
+import { CategoryBadge } from "@/components/ui/category-badge"
+
 import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -80,7 +83,7 @@ export function StudyResourcesPanel({
 }: {
   examIdFilter?: string
 }) {
-  const { selectedCode } = useWorkspaceCategory()
+  const { selectedCode, categories } = useWorkspaceCategory()
   const [kind, setKind] = useState<StudyResourceKind | "ALL">("ALL")
   const [search, setSearch] = useState("")
   const [activeResource, setActiveResource] = useState<StudyResourceDto | null>(
@@ -226,32 +229,29 @@ export function StudyResourcesPanel({
             return (
               <article
                 key={res.id}
-                className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface-elevated p-5 shadow-2xs transition-colors hover:border-primary/40"
+                className={CONTENT_CARD.root}
               >
                 <div className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge
                         variant={res.kind === "OMR_SHEET" ? "warning" : "accent"}
-                        className="rounded-sm text-xs font-extrabold"
+                        className="rounded-md text-[13px] font-medium"
                       >
                         {RESOURCE_KIND_LABELS[res.kind]}
                       </Badge>
                       {res.isFree && (
                         <Badge
                           variant="success"
-                          className="rounded-sm text-xs font-bold"
+                          className="rounded-md text-[13px] font-medium"
                         >
                           Free
                         </Badge>
                       )}
                       {res.categoryName && (
-                        <Badge
-                          variant="outline"
-                          className="rounded-sm text-xs font-semibold"
-                        >
+                        <CategoryBadge brandColor={categories.find((category) => category.name === res.categoryName)?.brandColor} className="rounded-md text-[13px]">
                           {res.categoryName}
-                        </Badge>
+                        </CategoryBadge>
                       )}
                     </div>
                     <span className="text-xs font-bold text-muted-foreground tabular-nums">
@@ -259,22 +259,22 @@ export function StudyResourcesPanel({
                     </span>
                   </div>
 
-                  <h3 className="font-display text-base font-extrabold text-foreground">
+                  <h3 className={cn(CONTENT_CARD.title)}>
                     {res.title}
                   </h3>
                   {res.description && (
-                    <p className="line-clamp-2 text-xs leading-relaxed font-medium text-muted-foreground">
+                    <p className="line-clamp-2 text-sm leading-relaxed font-medium text-muted-foreground">
                       {res.description}
                     </p>
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
+                <div className={CONTENT_CARD.actions}>
                   {res.isLocked ? (
                     <Button
                       asChild
                       size="sm"
-                      className="h-9 flex-1 rounded-md text-xs font-extrabold"
+                      className="h-10 flex-1 rounded-lg text-sm font-semibold"
                     >
                       <a href="/plans">Pro প্ল্যানে আনলক করুন</a>
                     </Button>
@@ -283,7 +283,7 @@ export function StudyResourcesPanel({
                       type="button"
                       size="sm"
                       onClick={() => setOmrOpen(true)}
-                      className="h-9 flex-1 rounded-md text-xs font-extrabold"
+                      className="h-10 flex-1 rounded-lg text-sm font-semibold"
                     >
                       <Printer data-icon="inline-start" aria-hidden="true" />
                       Print / Save OMR
@@ -293,7 +293,7 @@ export function StudyResourcesPanel({
                       type="button"
                       size="sm"
                       onClick={() => setActiveResource(res)}
-                      className="h-9 flex-1 rounded-md text-xs font-extrabold"
+                      className="h-10 flex-1 rounded-lg text-sm font-semibold"
                     >
                       <BookOpen data-icon="inline-start" aria-hidden="true" />
                       পড়ুন (Open Sheet)
@@ -305,7 +305,7 @@ export function StudyResourcesPanel({
                       asChild
                       variant="outline"
                       size="sm"
-                      className="h-9 rounded-md px-3 text-xs font-bold"
+                      className="h-10 rounded-lg px-3 text-sm font-semibold"
                     >
                       <a
                         href={res.fileUrl!}
@@ -327,7 +327,7 @@ export function StudyResourcesPanel({
                       variant={saved ? "secondary" : "outline"}
                       size="sm"
                       onClick={() => toggleOffline(res)}
-                      className="h-9 rounded-md px-3 text-xs font-bold"
+                      className="h-10 rounded-lg px-3 text-sm font-semibold"
                     >
                       {saved ? (
                         <>
@@ -492,13 +492,13 @@ export function KnowledgeHubPanel() {
             return (
               <article
                 key={entry.id}
-                className="flex flex-col gap-3 rounded-xl border border-border bg-surface-elevated p-5 shadow-2xs"
+                className={CONTENT_CARD.root}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <Badge
                       variant={meta.badgeVariant}
-                      className="rounded-sm text-xs font-extrabold"
+                      className="rounded-md text-[13px] font-medium"
                     >
                       {entry.kind === "CORRECTION" ? (
                         <ShieldAlert
@@ -516,7 +516,7 @@ export function KnowledgeHubPanel() {
                     {entry.categoryTag && (
                       <Badge
                         variant="outline"
-                        className="rounded-sm text-xs font-semibold"
+                        className="rounded-md text-[13px] font-semibold"
                       >
                         {entry.categoryTag}
                       </Badge>
@@ -530,12 +530,12 @@ export function KnowledgeHubPanel() {
                   )}
                 </div>
 
-                <h3 className="font-display text-base font-extrabold text-foreground">
+                <h3 className={cn(CONTENT_CARD.title)}>
                   {entry.title}
                 </h3>
 
                 {entry.summary && (
-                  <p className="text-xs font-semibold text-muted-foreground">
+                  <p className="text-sm font-semibold text-muted-foreground">
                     {entry.summary}
                   </p>
                 )}
@@ -599,33 +599,33 @@ export function OfflinePacksPanel() {
         {packs.map((pack) => (
           <article
             key={pack.id}
-            className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface-elevated p-5 shadow-2xs"
+            className={CONTENT_CARD.root}
           >
             <div>
               <div className="mb-2 flex items-center justify-between gap-2">
-                <Badge variant="success" className="rounded-sm text-xs font-bold">
+                <Badge variant="success" className="rounded-md text-[13px] font-medium">
                   Offline Ready
                 </Badge>
                 <span className="text-xs font-semibold text-muted-foreground">
                   {new Date(pack.savedAtMs).toLocaleDateString("en-GB")}
                 </span>
               </div>
-              <h3 className="font-display text-base font-extrabold text-foreground">
+              <h3 className={cn(CONTENT_CARD.title)}>
                 {pack.title}
               </h3>
               {pack.subtitle && (
-                <p className="mt-1 line-clamp-2 text-xs font-medium text-muted-foreground">
+                <p className="mt-1 line-clamp-2 text-sm font-medium text-muted-foreground">
                   {pack.subtitle}
                 </p>
               )}
             </div>
 
-            <div className="flex items-center gap-2 border-t border-border/60 pt-3">
+            <div className={CONTENT_CARD.actions}>
               <Button
                 type="button"
                 size="sm"
                 onClick={() => setActivePack(pack)}
-                className="h-9 flex-1 rounded-md text-xs font-extrabold"
+                className="h-10 flex-1 rounded-lg text-sm font-semibold"
               >
                 <BookOpen data-icon="inline-start" aria-hidden="true" />
                 Open Offline
@@ -640,7 +640,7 @@ export function OfflinePacksPanel() {
                   setPacks(listOfflinePacks())
                   toast.success("অফলাইন প্যাক মুছে ফেলা হয়েছে।")
                 }}
-                className="size-9 rounded-md text-muted-foreground hover:text-destructive-text"
+                className="size-9 rounded-lg text-muted-foreground hover:text-destructive-text"
               >
                 <Trash2 className="size-4" aria-hidden="true" />
               </Button>

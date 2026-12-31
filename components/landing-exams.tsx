@@ -1,5 +1,7 @@
 "use client"
 
+import { CONTENT_CARD } from "@/lib/content-card"
+
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import {
@@ -132,7 +134,7 @@ export function LandingExams() {
         return (
           <article
             key={exam.id}
-            className="group flex h-full flex-col rounded-[1.4rem] border border-border bg-surface-elevated p-4 shadow-sm transition-[background-color,border-color,box-shadow] transition-[transform,box-shadow,background-color] duration-150 ease-out hover:border-primary/40 hover:shadow-md sm:p-5"
+            className={cn(CONTENT_CARD.root, "group", "h-full")}
           >
             <div className="flex flex-1 flex-col">
               {/* Top row: category pill + live/upcoming status pill */}
@@ -147,7 +149,7 @@ export function LandingExams() {
                 </CategoryBadge>
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold",
+                    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-semibold",
                     isScheduled
                       ? "bg-warning-subtle text-warning"
                       : "bg-success-subtle text-success"
@@ -164,39 +166,39 @@ export function LandingExams() {
                 </span>
               </div>
 
-              <h3 className="mt-3 text-2xl leading-[1.5] font-bold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-foreground xl:text-2xl">
+              <h3 className={cn(CONTENT_CARD.title, "mt-3")}>
                 {exam.title}
               </h3>
 
               {/* Metadata pills */}
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-base font-medium text-muted-foreground tabular-nums">
+              <div className={cn(CONTENT_CARD.meta, CONTENT_CARD.metaRow, "mt-3")}>
                 <span className="inline-flex items-center gap-1.5">
                   <FileText
-                    className="size-3.5 text-primary"
+                    className="size-4 text-muted-foreground"
                     aria-hidden="true"
                   />
                   {bn.format(exam.questionCount ?? exam.questionIds.length)}টি
                   প্রশ্ন
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Clock className="size-3.5 text-primary" aria-hidden="true" />
+                  <Clock className="size-4 text-muted-foreground" aria-hidden="true" />
                   {bn.format(exam.durationMin)} মিনিট
                 </span>
               </div>
 
               {/* Schedule strip */}
-              <div className="mt-4 flex flex-1 items-start gap-2 rounded-2xl bg-accent/50 px-3.5 py-2.5 text-base leading-relaxed text-pretty text-muted-foreground">
+              <div className="mt-3 flex flex-1 items-start gap-2 text-sm leading-relaxed text-pretty text-muted-foreground">
                 <CalendarDays
-                  className="mt-0.5 size-3.5 shrink-0 text-primary"
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />
                 <span>{formattedSchedule}</span>
               </div>
 
-              <div className="mt-5">
+              <div className="mt-3">
                 <Link
                   href={`/exams/${exam.id}`}
-                  className="group/btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-6 text-[14.5px] font-semibold text-accent-foreground transition-colors duration-200 ease-out group-hover:bg-accent group-hover:text-foreground"
+                  className="group/btn inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <span>পরীক্ষার বিস্তারিত</span>
                   <ArrowRight

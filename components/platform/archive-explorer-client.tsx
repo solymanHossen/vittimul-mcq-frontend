@@ -1,5 +1,7 @@
 "use client"
 
+import { CONTENT_CARD } from "@/lib/content-card"
+
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -837,7 +839,7 @@ export function ArchiveExplorerClient({
               return (
                 <article
                   key={item.id}
-                  className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6"
+                  className={CONTENT_CARD.root}
                 >
                   {/* Top Meta + Title */}
                   <div className="flex flex-col gap-3">
@@ -871,7 +873,7 @@ export function ArchiveExplorerClient({
                         {item.supportsOmr !== false && (
                           <Badge
                             variant="warning"
-                            className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
+                            className="rounded-md px-2 py-0.5 text-[13px] font-medium"
                           >
                             OMR
                           </Badge>
@@ -906,7 +908,7 @@ export function ArchiveExplorerClient({
                     </div>
 
                     <div className="flex flex-col gap-1">
-                      <h2 className="line-clamp-2 font-display text-base leading-snug font-bold tracking-tight wrap-anywhere text-pretty text-foreground sm:text-lg">
+                      <h2 className={cn(CONTENT_CARD.title, "line-clamp-2")}>
                         {item.title}
                       </h2>
                       <p className="truncate text-sm font-medium text-muted-foreground">
@@ -919,7 +921,7 @@ export function ArchiveExplorerClient({
                       item.userState.bestScoreCenti !== null) && (
                       <div className="flex flex-wrap items-center gap-2">
                         {item.userState.attempted && (
-                          <Badge className="gap-1.5 rounded-sm border border-success/30 bg-success-subtle px-2.5 py-0.5 text-xs font-extrabold text-success tabular-nums sm:text-sm">
+                          <Badge className="gap-1.5 rounded-md border border-success/30 bg-success-subtle px-2.5 py-0.5 text-[13px] font-medium text-success tabular-nums">
                             <CheckCircle2
                               className="size-3.5"
                               aria-hidden="true"
@@ -928,7 +930,7 @@ export function ArchiveExplorerClient({
                           </Badge>
                         )}
                         {item.userState.bestScoreCenti !== null && (
-                          <Badge className="gap-1.5 rounded-sm border border-primary/25 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text tabular-nums sm:text-sm">
+                          <Badge className="gap-1.5 rounded-md border border-primary/25 bg-accent px-2.5 py-0.5 text-[13px] font-medium text-accent-text tabular-nums">
                             <Award className="size-3.5" aria-hidden="true" />
                             Best {formatCenti(item.userState.bestScoreCenti)}
                           </Badge>
@@ -939,14 +941,14 @@ export function ArchiveExplorerClient({
 
                   {/* Clean Borderless Metadata + Actions */}
                   <div className="mt-auto flex flex-col gap-4">
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/75 pt-3.5 text-sm tabular-nums">
+                    <div className={cn(CONTENT_CARD.meta, CONTENT_CARD.metaGrid)}>
                       <div className="flex items-center gap-2 font-semibold text-muted-foreground">
                         <FileText
-                          className="size-4 shrink-0 text-accent-text"
+                          className="size-4 shrink-0 text-muted-foreground"
                           aria-hidden="true"
                         />
                         <span>
-                          <strong className="font-extrabold text-foreground">
+                          <strong className="font-semibold text-foreground">
                             {item.questionCount}
                           </strong>{" "}
                           MCQs
@@ -954,11 +956,11 @@ export function ArchiveExplorerClient({
                       </div>
                       <div className="flex items-center gap-2 font-semibold text-muted-foreground">
                         <Clock
-                          className="size-4 shrink-0 text-accent-text"
+                          className="size-4 shrink-0 text-muted-foreground"
                           aria-hidden="true"
                         />
                         <span>
-                          <strong className="font-extrabold text-foreground">
+                          <strong className="font-semibold text-foreground">
                             {item.durationMin}
                           </strong>{" "}
                           min
@@ -966,11 +968,11 @@ export function ArchiveExplorerClient({
                       </div>
                       <div className="flex items-center gap-2 font-semibold text-muted-foreground">
                         <Users
-                          className="size-4 shrink-0 text-accent-text"
+                          className="size-4 shrink-0 text-muted-foreground"
                           aria-hidden="true"
                         />
                         <span>
-                          <strong className="font-extrabold text-foreground">
+                          <strong className="font-semibold text-foreground">
                             {item.totalAttempts.toLocaleString()}
                           </strong>{" "}
                           attempts
@@ -978,12 +980,12 @@ export function ArchiveExplorerClient({
                       </div>
                       <div className="flex items-center gap-2 font-semibold text-muted-foreground">
                         <Trophy
-                          className="size-4 shrink-0 text-warning"
+                          className="size-4 shrink-0 text-muted-foreground"
                           aria-hidden="true"
                         />
                         <span>
                           Top{" "}
-                          <strong className="font-extrabold text-foreground">
+                          <strong className="font-semibold text-foreground">
                             {formatCenti(item.topScoreCenti)}
                           </strong>
                         </span>
@@ -994,7 +996,7 @@ export function ArchiveExplorerClient({
                       <Button
                         asChild
                         size="sm"
-                        className="h-10 flex-1 rounded-md text-sm font-bold"
+                        className="h-10 flex-1 rounded-lg text-sm font-semibold"
                       >
                         <Link href={`/exams/${item.id}`}>
                           {hasInProgress ? (
@@ -1029,7 +1031,7 @@ export function ArchiveExplorerClient({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-10 rounded-md px-3.5 text-sm font-bold"
+                        className="h-10 rounded-lg px-3.5 text-sm font-semibold"
                         onClick={() => {
                           setPreviewExamId(item.id)
                           if (!checkedExamIds.has(item.id)) {

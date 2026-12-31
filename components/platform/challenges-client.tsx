@@ -1,5 +1,7 @@
 "use client"
 
+import { CONTENT_CARD } from "@/lib/content-card"
+
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { Controller, useWatch } from "react-hook-form"
@@ -1330,14 +1332,14 @@ export function ChallengesClient({
               {filteredChallenges.map((c) => (
                 <article
                   key={c.id}
-                  className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+                  className={CONTENT_CARD.root}
                 >
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Badge
                           variant="default"
-                          className="rounded-sm px-2.5 py-0.5 font-mono text-sm font-extrabold"
+                          className="rounded-md px-2.5 py-0.5 font-mono text-sm font-medium"
                         >
                           {c.inviteCode}
                         </Badge>
@@ -1347,24 +1349,24 @@ export function ChallengesClient({
                           size="icon-sm"
                           onClick={() => void copyCode(c.inviteCode)}
                           aria-label={`Copy invite code ${c.inviteCode}`}
-                          className="rounded-md"
+                          className="rounded-lg"
                         >
                           {copiedCode === c.inviteCode ? <Check /> : <Copy />}
                         </Button>
                       </div>
                       <Badge
                         variant={c.status === "OPEN" ? "success" : "outline"}
-                        className="rounded-sm px-2.5 py-0.5 text-sm font-extrabold"
+                        className="rounded-md px-2.5 py-0.5 text-sm font-medium"
                       >
                         {c.status}
                       </Badge>
                     </div>
 
                     <div className="flex flex-col gap-1">
-                      <h3 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                      <h3 className={cn(CONTENT_CARD.title)}>
                         {c.examTitle}
                       </h3>
-                      <p className="text-sm font-semibold text-muted-foreground sm:text-base">
+                      <p className="text-sm font-semibold text-muted-foreground">
                         Host: {c.hostName} · {c.entries.length} submitted
                       </p>
                     </div>
@@ -1392,7 +1394,7 @@ export function ChallengesClient({
                       <Button
                         asChild
                         size="sm"
-                        className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
+                        className="h-10 w-full rounded-lg text-sm font-semibold"
                       >
                         <Link href={`/exams/${c.examId}?challengeId=${c.id}`}>
                           Compete Now
