@@ -16,9 +16,30 @@ import { useWorkspaceCategory } from "@/components/platform/workspace-category-c
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
+import {
+  AskAiQuestionButton,
+  PlayQuestionAudioButton,
+  QuestionAnalyticsButton,
+  ReadingComfortPopover,
+  ReportQuestionButton,
+} from "@/components/platform/question-tools"
+import {
+  AudioStudyPlayer,
+  type AudioQuestionItem,
+} from "@/components/platform/audio-study-player"
+import {
+  formatOptionKeyLabel,
+  formatQuestionNumber,
+  readingFontClass,
+  readingSurfaceClass,
+} from "@/lib/bangla"
+import { isSavedOffline, removeOfflinePack, saveOfflinePack } from "@/lib/offline-cache"
+import { useWorkspaceStore } from "@/stores/use-workspace-store"
+import { toast } from "sonner"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyState } from "@/components/ui/empty-state"
 import {
   FilterSearchInput,
@@ -41,9 +62,11 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Building2,
   CheckCircle2,
   ChevronRight,
   Clock,
+  CloudDownload,
   Database,
   Eye,
   EyeOff,
@@ -51,8 +74,11 @@ import {
   FilterX,
   Folder,
   FolderOpen,
+  Layers,
   Play,
+  Volume2,
 } from "lucide-react"
+import type { QuestionCrowdStats } from "@/types/domain"
 
 interface PaperQuestionItem {
   id: string
@@ -63,6 +89,7 @@ interface PaperQuestionItem {
   subjectName: string
   examSourceNames: string[]
   options: QuestionOption[]
+  crowdStats?: QuestionCrowdStats
 }
 
 interface QuestionBankClientProps {
@@ -72,6 +99,7 @@ interface QuestionBankClientProps {
 }
 
 type FolderSectionFilter = "ALL" | "FOLDERS" | "PAPERS"
+type RootBankLens = "EXAMS" | "TOPICS" | "AUTHORITIES"
 
 export function QuestionBankClient({
   folderId,
@@ -114,6 +142,96 @@ export function QuestionBankClient({
   const [revealedIds, setRevealedIds] = useState<string[]>([])
   const [revealAll, setRevealAll] = useState(false)
   const [launchingPaperId, setLaunchingPaperId] = useState<string | null>(null)
+  const [rootLens, setRootLens] = useState<RootBankLens>("EXAMS")
+  const [lensReader, setLensReader] = useState<{
+    title: string
+    subtitle: string
+    topicId?: string
+    authority?: string
+  } | null>(null)
+  const [selectedAudioIds, setSelectedAudioIds] = useState<string[]>([])
+  const [audioQueue, setAudioQueue] = useState<AudioQuestionItem[] | null>(null)
+  const [audioStartIndex, setAudioStartIndex] = useState(0)
+  const [offlineTick, setOfflineTick] = useState(0)
+  const optionLabelStyle = useWorkspaceStore((s) => s.optionLabelStyle)
+  const readingTheme = useWorkspaceStore((s) => s.readingTheme)
+  const readingFontScale = useWorkspaceStore((s) => s.readingFontScale)
+
+  const lensesQuery = useQuery({
+    queryKey: ["question-bank-lenses", rootLens, debouncedSearch],
+    enabled: !folderId && rootLens !== "EXAMS",
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({
+        lens: rootLens === "TOPICS" ? "topics" : "authorities",
+      })
+      if (debouncedSearch) params.set("q", debouncedSearch)
+      const res = await api.get<{
+        topics: Array<{
+          topicId: string
+          topicName: string
+          subjectId: string
+          subjectName: string
+          questionCount: number
+        }>
+        authorities: Array<{
+          authority: string
+          sourceNames: string[]
+          questionCount: number
+        }>
+      }>(`/question-bank?${params.toString()}`, { signal })
+      return res.data
+    },
+  })
+
+  const lensQuestionsQuery = useQuery({
+    queryKey: [
+      "question-bank-lens-questions",
+      lensReader?.topicId ?? "",
+      lensReader?.authority ?? "",
+    ],
+    enabled: Boolean(lensReader),
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams()
+      if (lensReader?.topicId) params.set("topicId", lensReader.topicId)
+      if (lensReader?.authority) params.set("authority", lensReader.authority)
+      const res = await api.get<{ questions: PaperQuestionItem[] }>(
+        `/question-bank?${params.toString()}`,
+        { signal }
+      )
+      return res.data.questions ?? []
+    },
+  })
+
+  const readPaperQuery = useQuery({
+    queryKey: queryKeys.readStatus.type("PAPER"),
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ checkedIds: string[] }>(
+        "/read-status?entityType=PAPER",
+        { signal }
+      )
+      return res.data.checkedIds ?? []
+    },
+  })
+  const [checkedPaperOverrides, setCheckedPaperOverrides] = useState<
+    Record<string, boolean>
+  >({})
+  const isPaperChecked = (paperId: string) => {
+    if (paperId in checkedPaperOverrides) return Boolean(checkedPaperOverrides[paperId])
+    return (readPaperQuery.data ?? []).includes(paperId)
+  }
+  const markPaperChecked = async (paperId: string, checked: boolean) => {
+    setCheckedPaperOverrides((prev) => ({ ...prev, [paperId]: checked }))
+    try {
+      await api.post("/read-status", {
+        entityType: "PAPER",
+        entityId: paperId,
+        checked,
+      })
+    } catch {
+      // non-blocking
+    }
+  }
 
   const vaultQuery = useQuery({
     queryKey: queryKeys.questionBank.list({
@@ -239,6 +357,10 @@ export function QuestionBankClient({
     setActionError("")
     setRevealedIds([])
     setRevealAll(false)
+    setSelectedAudioIds([])
+    if (!isPaperChecked(paper.id)) {
+      void markPaperChecked(paper.id, true)
+    }
   }
 
   const closePaperStudy = () => {
@@ -250,16 +372,6 @@ export function QuestionBankClient({
     setRevealedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     )
-  }
-
-  const handleToggleRevealAll = () => {
-    if (revealAll) {
-      setRevealAll(false)
-      setRevealedIds([])
-    } else {
-      setRevealAll(true)
-      setRevealedIds(paperQuestions.map((q) => q.id))
-    }
   }
 
   /**
@@ -336,11 +448,33 @@ export function QuestionBankClient({
     )
   }
 
-  /* Study Mode: Clean Full-Width Paper Reader */
-  if (activePaper) {
-    const isLaunchingActive = launchingPaperId === activePaper.id
+  /* Study Mode: Clean Full-Width Paper OR Topic/Authority Reader */
+  if (activePaper || lensReader) {
+    const isLaunchingActive = activePaper
+      ? launchingPaperId === activePaper.id
+      : false
+    const readerTitle = activePaper?.title ?? lensReader?.title ?? "Study Set"
+    const readerQuestions = activePaper
+      ? paperQuestions
+      : (lensQuestionsQuery.data ?? [])
+    const readerLoading = activePaper
+      ? loadingPaper
+      : lensQuestionsQuery.isPending
+    const offlineKey = activePaper ? `paper:${activePaper.id}` : null
+    const paperOfflineSaved = offlineKey ? isSavedOffline(offlineKey) : false
+
+    const toAudio = (q: PaperQuestionItem): AudioQuestionItem => ({
+      id: q.id,
+      statement: q.statement,
+      correctLabel: q.options.find((o) => o.isCorrect)?.label,
+      explanation: q.explanation,
+    })
+
     return (
-      <div className="flex w-full min-w-0 flex-col gap-5 pb-8">
+      <div
+        className="flex w-full min-w-0 flex-col gap-5 pb-12"
+        data-offline-tick={offlineTick}
+      >
         <header className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:flex-row sm:items-center sm:p-6">
           <div className="flex min-w-0 items-start gap-3">
             <Button
@@ -349,35 +483,97 @@ export function QuestionBankClient({
               size="icon"
               className="mt-0.5 shrink-0 rounded-md"
               aria-label="Back to folder"
-              onClick={closePaperStudy}
+              onClick={() => {
+                closePaperStudy()
+                setLensReader(null)
+                setSelectedAudioIds([])
+              }}
             >
               <ArrowLeft aria-hidden="true" />
             </Button>
             <div className="flex min-w-0 flex-col gap-1">
               <h1 className="font-display text-2xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-3xl">
-                {activePaper.title}
+                {readerTitle}
               </h1>
               <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-muted-foreground tabular-nums sm:text-base">
-                {activePaper.unitCode && (
+                {activePaper?.unitCode && (
                   <Badge className="rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text sm:text-sm">
                     {activePaper.unitCode}
                   </Badge>
                 )}
                 <span>
-                  {activePaper.year} · {activePaper.durationMin} min ·{" "}
-                  {paperQuestions.length} MCQs
+                  {activePaper
+                    ? `${activePaper.year} · ${activePaper.durationMin} min · ${readerQuestions.length} MCQs`
+                    : `${lensReader?.subtitle ?? ""} · ${readerQuestions.length} MCQs`}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <ReadingComfortPopover compact />
+            {selectedAudioIds.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const picked = readerQuestions
+                    .filter((q) => selectedAudioIds.includes(q.id))
+                    .map(toAudio)
+                  if (picked.length > 0) {
+                    setAudioQueue(picked)
+                    setAudioStartIndex(0)
+                  }
+                }}
+                className="h-10 rounded-md px-3 text-xs font-extrabold text-accent-text"
+              >
+                <Volume2 data-icon="inline-start" aria-hidden="true" />
+                Play ({selectedAudioIds.length})
+              </Button>
+            )}
+            {activePaper && offlineKey && (
+              <Button
+                type="button"
+                variant={paperOfflineSaved ? "secondary" : "outline"}
+                size="sm"
+                onClick={() => {
+                  if (paperOfflineSaved) {
+                    removeOfflinePack(offlineKey)
+                    toast.success("অফলাইন সেভ থেকে সরানো হয়েছে।")
+                  } else {
+                    saveOfflinePack({
+                      id: offlineKey,
+                      kind: "PAPER",
+                      title: activePaper.title,
+                      subtitle: `${activePaper.year} · ${readerQuestions.length} MCQs`,
+                      questionCount: readerQuestions.length,
+                      payload: readerQuestions,
+                    })
+                    toast.success("অফলাইন পড়ার জন্য সেভ হয়েছে!")
+                  }
+                  setOfflineTick((t) => t + 1)
+                }}
+                className="h-10 rounded-md px-3 text-xs font-extrabold"
+              >
+                <CloudDownload data-icon="inline-start" aria-hidden="true" />
+                {paperOfflineSaved ? "Offline ✓" : "Save Offline"}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="h-11 rounded-md px-4 text-sm font-extrabold sm:text-base"
-              onClick={handleToggleRevealAll}
+              className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+              onClick={() => {
+                if (revealAll) {
+                  setRevealAll(false)
+                  setRevealedIds([])
+                } else {
+                  setRevealAll(true)
+                  setRevealedIds(readerQuestions.map((q) => q.id))
+                }
+              }}
             >
               {revealAll ? (
                 <>
@@ -391,20 +587,22 @@ export function QuestionBankClient({
                 </>
               )}
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
-              disabled={isLaunchingActive}
-              onClick={() => void handleStartPaperExam(activePaper)}
-            >
-              {isLaunchingActive ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <Play data-icon="inline-start" aria-hidden="true" />
-              )}
-              {isLaunchingActive ? "Starting..." : "Start Exam"}
-            </Button>
+            {activePaper && (
+              <Button
+                type="button"
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
+                disabled={isLaunchingActive}
+                onClick={() => void handleStartPaperExam(activePaper)}
+              >
+                {isLaunchingActive ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Play data-icon="inline-start" aria-hidden="true" />
+                )}
+                {isLaunchingActive ? "Starting..." : "Start Exam"}
+              </Button>
+            )}
           </div>
         </header>
 
@@ -416,7 +614,7 @@ export function QuestionBankClient({
           </Alert>
         )}
 
-        {loadingPaper ? (
+        {readerLoading ? (
           <div className="flex flex-col gap-4" role="status">
             {Array.from({ length: 4 }).map((_, i) => (
               <Skeleton
@@ -427,17 +625,38 @@ export function QuestionBankClient({
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            {paperQuestions.map((q, index) => {
+            {readerQuestions.map((q, index) => {
               const revealed = revealedIds.includes(q.id)
+              const checkedForAudio = selectedAudioIds.includes(q.id)
+              const correctOpt = q.options.find((o) => o.isCorrect)
               return (
                 <article
                   key={q.id}
-                  className="flex flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+                  className={cn(
+                    "flex flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6",
+                    readingSurfaceClass(readingTheme),
+                    checkedForAudio && "border-primary/45 bg-accent/25"
+                  )}
                 >
                   <div className="flex w-full flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
+                      <Checkbox
+                        checked={checkedForAudio}
+                        aria-label={`Select question ${index + 1} for audio`}
+                        onCheckedChange={(checked) => {
+                          setSelectedAudioIds((prev) =>
+                            checked
+                              ? [...prev, q.id]
+                              : prev.filter((id) => id !== q.id)
+                          )
+                        }}
+                      />
                       <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-sm border border-primary/20 bg-accent px-2.5 text-sm font-extrabold text-accent-text tabular-nums">
-                        {String(index + 1).padStart(2, "0")}
+                        {formatQuestionNumber(
+                          index + 1,
+                          optionLabelStyle,
+                          q.statement
+                        )}
                       </span>
                       {q.topicName && (
                         <Badge
@@ -448,7 +667,26 @@ export function QuestionBankClient({
                         </Badge>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <QuestionAnalyticsButton
+                        questionId={q.id}
+                        initialStats={q.crowdStats}
+                        statementHint={q.statement}
+                      />
+                      <PlayQuestionAudioButton
+                        onPlay={() => {
+                          setAudioQueue(readerQuestions.map(toAudio))
+                          setAudioStartIndex(index)
+                        }}
+                      />
+                      <AskAiQuestionButton
+                        statement={q.statement}
+                        correctLabel={correctOpt?.label}
+                      />
+                      <ReportQuestionButton
+                        questionId={q.id}
+                        statementPreview={q.statement}
+                      />
                       <AddToDeckButton questionId={q.id} />
                       <FavoriteQuestionButton
                         saved={isBookmarked(q.id)}
@@ -458,7 +696,7 @@ export function QuestionBankClient({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-9 rounded-md px-3 text-sm font-extrabold text-foreground"
+                        className="ml-1 h-9 rounded-md px-3 text-sm font-extrabold text-foreground"
                         onClick={() => toggleReveal(q.id)}
                       >
                         {revealed ? (
@@ -479,7 +717,16 @@ export function QuestionBankClient({
                     </div>
                   </div>
 
-                  <p className="font-display text-xl leading-relaxed font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
+                  <p
+                    className={cn(
+                      "font-display font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground",
+                      readingFontScale === "LG"
+                        ? "text-xl sm:text-2xl leading-relaxed"
+                        : readingFontScale === "SM"
+                          ? "text-base sm:text-lg leading-relaxed"
+                          : "text-lg sm:text-xl leading-relaxed"
+                    )}
+                  >
                     {q.statement}
                   </p>
 
@@ -504,7 +751,11 @@ export function QuestionBankClient({
                                 : "border border-border bg-surface-elevated text-foreground"
                             )}
                           >
-                            {opt.optionKey}
+                            {formatOptionKeyLabel(
+                              opt.optionKey,
+                              optionLabelStyle,
+                              q.statement
+                            )}
                           </span>
                           <span className="flex-1 leading-snug text-pretty wrap-anywhere">
                             {opt.label}
@@ -521,7 +772,12 @@ export function QuestionBankClient({
                   </div>
 
                   {revealed && q.explanation && (
-                    <div className="rounded-md border border-primary/20 bg-accent/45 p-4 text-sm leading-relaxed text-pretty wrap-anywhere text-foreground sm:text-base">
+                    <div
+                      className={cn(
+                        "rounded-md border border-primary/20 bg-accent/45 p-4 text-pretty wrap-anywhere text-foreground",
+                        readingFontClass(readingFontScale)
+                      )}
+                    >
                       <span className="font-extrabold text-accent-text">
                         Explanation:{" "}
                       </span>
@@ -532,6 +788,14 @@ export function QuestionBankClient({
               )
             })}
           </div>
+        )}
+
+        {audioQueue && (
+          <AudioStudyPlayer
+            queue={audioQueue}
+            startIndex={audioStartIndex}
+            onClose={() => setAudioQueue(null)}
+          />
         )}
       </div>
     )
@@ -954,12 +1218,38 @@ export function QuestionBankClient({
     <div className="flex w-full min-w-0 flex-col gap-5">
       <h1 className="sr-only">Question Bank</h1>
 
+      {/* Multi-Lens Job Solution Switcher: By Exam | Topic Guru | Authority/Faculty */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <FilterSegmentGroup
+          value={rootLens}
+          onValueChange={(v) => setRootLens(v as RootBankLens)}
+          options={[
+            {
+              value: "EXAMS",
+              label: "By Exam (Job Solution)",
+              icon: <Folder className="size-3.5" aria-hidden="true" />,
+            },
+            {
+              value: "TOPICS",
+              label: "By Topic (Topic Guru)",
+              icon: <Layers className="size-3.5" aria-hidden="true" />,
+            },
+            {
+              value: "AUTHORITIES",
+              label: "By Authority / Faculty",
+              icon: <Building2 className="size-3.5" aria-hidden="true" />,
+            },
+          ]}
+          ariaLabel="Switch question bank browsing lens"
+        />
+      </div>
+
       <FilterToolbar
         aria-label="Filter question banks"
-        chips={rootChips}
+        chips={rootLens === "EXAMS" ? rootChips : []}
         onResetAll={resetRootFilters}
       >
-        {categories.length > 0 ? (
+        {rootLens === "EXAMS" && categories.length > 0 ? (
           <FilterSegmentGroup
             value={selectedCategory || "ALL"}
             onValueChange={setSelectedCategory}
@@ -974,11 +1264,126 @@ export function QuestionBankClient({
           <FilterSearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Search question banks in English or বাংলা..."
+            placeholder="Search question banks, topics, or authorities..."
             ariaLabel="Search question banks"
           />
         </div>
       </FilterToolbar>
+
+      {rootLens === "TOPICS" ? (
+        lensesQuery.isLoading ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Skeleton className="h-32 rounded-xl" />
+            <Skeleton className="h-32 rounded-xl" />
+            <Skeleton className="h-32 rounded-xl" />
+          </div>
+        ) : (lensesQuery.data?.topics ?? []).length === 0 ? (
+          <EmptyState
+            icon={<Layers aria-hidden="true" />}
+            title="No topics found"
+            description="Try a different search keyword."
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {(lensesQuery.data?.topics ?? []).map((t) => (
+              <button
+                key={t.topicId}
+                type="button"
+                onClick={() => {
+                  setRevealedIds([])
+                  setRevealAll(false)
+                  setLensReader({
+                    title: t.topicName,
+                    subtitle: `${t.subjectName} · Topic Guru`,
+                    topicId: t.topicId,
+                  })
+                }}
+                className="group flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/35"
+              >
+                <div className="flex flex-col gap-1.5">
+                  <Badge
+                    variant="accent"
+                    className="w-fit rounded-sm text-xs font-extrabold"
+                  >
+                    {t.subjectName}
+                  </Badge>
+                  <h2 className="font-display text-lg font-extrabold text-foreground">
+                    {t.topicName}
+                  </h2>
+                </div>
+                <div className="flex items-center justify-between border-t border-border/60 pt-3 text-sm font-bold text-muted-foreground tabular-nums">
+                  <span>{t.questionCount} MCQs</span>
+                  <ArrowRight
+                    className="size-4 transition-colors group-hover:text-accent-text"
+                    aria-hidden="true"
+                  />
+                </div>
+              </button>
+            ))}
+          </div>
+        )
+      ) : rootLens === "AUTHORITIES" ? (
+        lensesQuery.isLoading ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Skeleton className="h-36 rounded-xl" />
+            <Skeleton className="h-36 rounded-xl" />
+            <Skeleton className="h-36 rounded-xl" />
+          </div>
+        ) : (lensesQuery.data?.authorities ?? []).length === 0 ? (
+          <EmptyState
+            icon={<Building2 aria-hidden="true" />}
+            title="No exam authorities found"
+            description="Try clearing your search filter."
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {(lensesQuery.data?.authorities ?? []).map((auth) => (
+              <button
+                key={auth.authority}
+                type="button"
+                onClick={() => {
+                  setRevealedIds([])
+                  setRevealAll(false)
+                  setLensReader({
+                    title: auth.authority,
+                    subtitle: "Authority / Faculty Job Solution",
+                    authority: auth.authority,
+                  })
+                }}
+                className="group flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/35"
+              >
+                <div className="flex flex-col gap-2">
+                  <span className="flex size-10 items-center justify-center rounded-lg bg-accent text-accent-text">
+                    <Building2 className="size-5" aria-hidden="true" />
+                  </span>
+                  <h2 className="font-display text-lg font-extrabold text-foreground">
+                    {auth.authority}
+                  </h2>
+                  <div className="flex flex-wrap gap-1">
+                    {auth.sourceNames.slice(0, 3).map((src) => (
+                      <Badge
+                        key={src}
+                        variant="outline"
+                        className="rounded-sm text-[11px] font-semibold"
+                      >
+                        {src}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between border-t border-border/60 pt-3 text-sm font-bold text-muted-foreground tabular-nums">
+                  <span>{auth.questionCount} MCQs</span>
+                  <ArrowRight
+                    className="size-4 transition-colors group-hover:text-accent-text"
+                    aria-hidden="true"
+                  />
+                </div>
+              </button>
+            ))}
+          </div>
+        )
+      ) : (
+      <>
 
       {loadError && (
         <Alert variant="destructive" role="alert">
@@ -1084,6 +1489,8 @@ export function QuestionBankClient({
         onPageChange={setPage}
         loading={fetching}
       />
+      </>
+      )}
     </div>
   )
 }

@@ -2345,13 +2345,18 @@ export const hubDb = {
       userId: string,
       examId: string,
       challengeId: string | null,
-      options?: { allowArchivePractice?: boolean; requireArchivedOnly?: boolean }
+      options?: {
+        allowArchivePractice?: boolean
+        requireArchivedOnly?: boolean
+        examMode?: "IN_APP" | "OMR"
+      }
     ): Promise<
       | { ok: true; attempt: ExamAttempt; exam: Exam; resumed?: boolean }
       | { ok: false; status: number; code: string; message: string }
     > {
       const allowArchivePractice = options?.allowArchivePractice ?? true
       const requireArchivedOnly = options?.requireArchivedOnly ?? false
+      const examMode = options?.examMode === "OMR" ? "OMR" : "IN_APP"
       if (isMemoryTestMode()) {
         const state = getPlatformState()
         const exam = state.exams.find(
@@ -2475,12 +2480,17 @@ export const hubDb = {
           state.questions,
           seed
         )
+        const extraOmrMin =
+          examMode === "OMR" && exam.supportsOmr !== false
+            ? (exam.omrExtraMin ?? 15)
+            : 0
         const attempt: ExamAttempt = {
           id: `att_${randomUUID().slice(0, 12)}`,
           userId,
           examId: exam.id,
           examTitle: exam.title,
           examType: exam.type,
+          examMode,
           examRevisionVersion: exam.latestVersion,
           challengeId,
           isRanked,
@@ -2489,7 +2499,7 @@ export const hubDb = {
           marksPerCorrectCenti: exam.marksPerCorrectCenti,
           negativeMarkCenti: exam.negativeMarkCenti,
           startedAtMs: now,
-          expiresAtMs: now + exam.durationMin * 60 * 1000,
+          expiresAtMs: now + (exam.durationMin + extraOmrMin) * 60 * 1000,
           submittedAtMs: null,
           durationSec: 0,
           totalCorrect: 0,
@@ -2882,6 +2892,8 @@ export const hubDb = {
           })
           const nextAttemptNumber = (latestAttempt?.attemptNumber ?? 0) + 1
 
+          const extraOmrMin =
+            examMode === "OMR" && dbExam.supportsOmr ? dbExam.omrExtraMin : 0
           const att = await tx.examAttempt.create({
             data: {
               userId,
@@ -2891,10 +2903,13 @@ export const hubDb = {
               attemptNumber: nextAttemptNumber,
               isRanked,
               isArchivePractice,
+              examMode,
               activeSlot: activeSlotKey,
               status: "IN_PROGRESS",
               startedAt: new Date(now),
-              expiresAt: new Date(now + dbExam.durationMin * 60 * 1000),
+              expiresAt: new Date(
+                now + (dbExam.durationMin + extraOmrMin) * 60 * 1000
+              ),
               proctoringEvents: {
                 seed,
                 schema: "normalized-v1",
@@ -3065,6 +3080,20 @@ export const hubDb = {
 
         const progressMap = getUserProgressMap(userId)
         for (const gq of graded.gradedQuestions) {
+          const memQ = state.questions.find((q) => q.id === gq.questionId)
+          if (memQ) {
+            if (gq.isCorrect === null) {
+              memQ.stats.totalSkipped = (memQ.stats.totalSkipped ?? 0) + 1
+            } else {
+              memQ.stats.totalAttempts += 1
+              if (gq.isCorrect) memQ.stats.totalCorrect += 1
+              if (gq.selectedOptionKey) {
+                const oc = memQ.stats.optionCounts ?? {}
+                oc[gq.selectedOptionKey] = (oc[gq.selectedOptionKey] ?? 0) + 1
+                memQ.stats.optionCounts = oc
+              }
+            }
+          }
           if (gq.isCorrect === null) continue
           const current =
             progressMap[gq.questionId] ??
@@ -3486,7 +3515,7 @@ export const hubDb = {
 
             const timeDelta = Math.max(1, gq.timeSpentSec)
             qStatsValues.push(
-              Prisma.sql`(${gq.questionId}, 1, ${gq.isCorrect ? 1 : 0}, ${timeDelta}, NOW())`
+              Prisma.sql`(${gq.questionId}, 1, ${gq.isCorrect ? 1 : 0}, 0, ${timeDelta}, NOW())`
             )
 
             const qObj = questionsById.get(gq.questionId)
@@ -3525,14 +3554,24 @@ export const hubDb = {
             `
           }
 
+          // Include skipped questions in QuestionStats too for accurate crowd analytics
+          const skippedStatsValues: Prisma.Sql[] = graded.gradedQuestions
+            .filter((gq) => gq.isCorrect === null)
+            .map((gq) => Prisma.sql`(${gq.questionId}, 0, 0, 1, 0, NOW())`)
+
           // Single atomic bulk upsert for QuestionStats (replaces N sequential round-trips)
-          if (qStatsValues.length > 0) {
+          const allStatsValues = [
+            ...qStatsValues,
+            ...skippedStatsValues,
+          ]
+          if (allStatsValues.length > 0) {
             await tx.$executeRaw`
-              INSERT INTO question_stats (questionId, totalAttempts, totalCorrect, totalTimeSec, updatedAt)
-              VALUES ${Prisma.join(qStatsValues)}
+              INSERT INTO question_stats (questionId, totalAttempts, totalCorrect, totalSkipped, totalTimeSec, updatedAt)
+              VALUES ${Prisma.join(allStatsValues)}
               ON DUPLICATE KEY UPDATE
                 totalAttempts = totalAttempts + VALUES(totalAttempts),
                 totalCorrect = totalCorrect + VALUES(totalCorrect),
+                totalSkipped = totalSkipped + VALUES(totalSkipped),
                 totalTimeSec = totalTimeSec + VALUES(totalTimeSec),
                 updatedAt = NOW()
             `
@@ -5989,28 +6028,66 @@ export const hubDb = {
 
   workspace: {
     async getShellSummary(currentUser: { id: string; name: string | null; email: string }) {
+      const computeStudentCode = (id: string) => {
+        let h = 0
+        for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
+        return `VM-${1000 + (h % 9000)}`
+      }
       if (isMemoryTestMode()) {
         const lb = buildLeaderboard(currentUser)
+        const platform = getPlatformState()
         const notifications = getUserNotifications(currentUser.id)
+        const activeLiveCategoryCodes = Array.from(
+          new Set(
+            platform.exams
+              .filter(
+                (e) =>
+                  e.type === "LIVE_MODEL_TEST" &&
+                  (e.status === "PUBLISHED" || e.status === "LIVE")
+              )
+              .map((e) => (e.categoryCode ?? e.targetTrack).toUpperCase())
+          )
+        )
         return {
           xp: lb.currentUserEntry.points,
           streakDays: lb.currentUserEntry.streakDays,
+          studentCode: computeStudentCode(currentUser.id),
+          activeLiveCategoryCodes,
           notifications,
           unreadNotificationCount: notifications.filter((n) => !n.read).length,
         }
       }
 
-      const [userRow, notifications] = await Promise.all([
+      const [userRow, notifications, liveExams] = await Promise.all([
         prisma.user.findUnique({
           where: { id: currentUser.id },
-          select: { contributorPoints: true, streakDays: true },
+          select: { contributorPoints: true, streakDays: true, studentCode: true },
         }),
         ensureStarterNotificationsPrisma(currentUser.id),
+        prisma.exam.findMany({
+          where: {
+            deletedAt: null,
+            type: "LIVE_MODEL_TEST",
+            status: { in: ["PUBLISHED", "LIVE"] },
+          },
+          select: { targetTrack: true, categoryRef: { select: { code: true } } },
+          take: 50,
+        }),
       ])
+
+      const activeLiveCategoryCodes = Array.from(
+        new Set(
+          liveExams.map((e) =>
+            (e.categoryRef?.code ?? e.targetTrack).toUpperCase()
+          )
+        )
+      )
 
       return {
         xp: Math.max(1, userRow?.contributorPoints ?? 1),
         streakDays: Math.max(1, userRow?.streakDays ?? 1),
+        studentCode: userRow?.studentCode ?? computeStudentCode(currentUser.id),
+        activeLiveCategoryCodes,
         notifications,
         unreadNotificationCount: notifications.filter((n) => !n.read).length,
       }

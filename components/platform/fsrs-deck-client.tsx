@@ -20,6 +20,7 @@ import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
 import { DeckFormDialog } from "@/components/platform/anki-deck-dialogs"
 import { AnkiDeckWorkspace } from "@/components/platform/anki-deck-workspace"
 import { FavoritesClient } from "@/components/platform/favorites-client"
+import { WrongUnansweredPanel } from "@/components/platform/wrong-unanswered-panel"
 import type {
   FsrsRating,
   OptionKey,
@@ -147,10 +148,10 @@ const EMPTY_DECKS: StudyDeckSummary[] = []
 const EMPTY_SUBJECTS: Subject[] = []
 
 const STARTER_DECK_NAMES = [
-  "Important Questions",
-  "English Grammar",
-  "Tricky Mistakes",
-  "Quick Formulas",
+  "Vocabulary Booster Pro (BCS & Bank)",
+  "English Idioms & Prepositions",
+  "বাংলা বাগধারা ও সমার্থক শব্দ",
+  "Tricky Mistakes & Formulas",
 ] as const
 
 const MODE_TABS: Array<{
@@ -290,14 +291,14 @@ export function FsrsDeckClient({
 }: {
   initialDeckId?: string
   initialMode?: ReviewDeckMode
-  initialView?: "decks" | "review" | "saved"
+  initialView?: "decks" | "review" | "saved" | "wrong"
 } = {}) {
   const queryClient = useQueryClient()
   const { categories, selectedCode, activeCategory, setSelectedCode } =
     useWorkspaceCategory()
   const { toggleBookmark } = useQuestionBookmarks({ enabled: false })
 
-  const [view, setView] = useState<"decks" | "review" | "saved">(
+  const [view, setView] = useState<"decks" | "review" | "saved" | "wrong">(
     initialMode ? "review" : initialView
   )
   const [activeDeckId, setActiveDeckId] = useState<string | null>(
@@ -763,7 +764,7 @@ export function FsrsDeckClient({
     })
   }
 
-  const selectView = (next: "decks" | "review" | "saved") => {
+  const selectView = (next: "decks" | "review" | "saved" | "wrong") => {
     if (next === "decks" && view !== "decks") {
       setMode("TODAY")
       setSubjectId("ALL")
@@ -857,22 +858,28 @@ export function FsrsDeckClient({
           onValueChange={(next) => selectView(next as typeof view)}
           aria-label="Practice views"
         >
-          <TabsList className="grid h-14 w-full grid-cols-3 rounded-2xl border-0 bg-muted/60 p-1 sm:max-w-md">
+          <TabsList className="grid h-14 w-full grid-cols-4 rounded-2xl border-0 bg-muted/60 p-1 sm:max-w-xl">
             <TabsTrigger
               value="decks"
-              className="h-12 rounded-xl text-sm font-medium sm:text-base"
+              className="h-12 rounded-xl text-xs font-medium sm:text-sm"
             >
               My Decks
             </TabsTrigger>
             <TabsTrigger
               value="review"
-              className="h-12 rounded-xl text-sm font-medium sm:text-base"
+              className="h-12 rounded-xl text-xs font-medium sm:text-sm"
             >
               Review
             </TabsTrigger>
             <TabsTrigger
+              value="wrong"
+              className="h-12 rounded-xl text-xs font-medium sm:text-sm"
+            >
+              Wrong Bank
+            </TabsTrigger>
+            <TabsTrigger
               value="saved"
-              className="h-12 rounded-xl text-sm font-medium sm:text-base"
+              className="h-12 rounded-xl text-xs font-medium sm:text-sm"
             >
               Saved
             </TabsTrigger>
@@ -1265,6 +1272,8 @@ export function FsrsDeckClient({
             )}
           </section>
         </div>
+      ) : view === "wrong" ? (
+        <WrongUnansweredPanel />
       ) : view === "saved" ? (
         <FavoritesClient
           embedded

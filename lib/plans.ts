@@ -36,6 +36,13 @@ export const BILLING_CYCLE_META: Record<
     months: 3,
     durationDays: 90,
   },
+  SEMI_ANNUAL: {
+    label: "6 Months",
+    labelBn: "ষান্মাসিক",
+    shortLabel: "/6 mo",
+    months: 6,
+    durationDays: 180,
+  },
   YEARLY: {
     label: "Yearly",
     labelBn: "বার্ষিক",
@@ -103,6 +110,7 @@ export function getPlanPriceForCycle(
     SubscriptionPlanDto,
     | "monthlyPricePaisa"
     | "quarterlyPricePaisa"
+    | "semiAnnualPricePaisa"
     | "yearlyPricePaisa"
     | "lifetimePricePaisa"
   >,
@@ -113,6 +121,12 @@ export function getPlanPriceForCycle(
       return plan.monthlyPricePaisa
     case "QUARTERLY":
       return plan.quarterlyPricePaisa
+    case "SEMI_ANNUAL":
+      return (
+        plan.semiAnnualPricePaisa ||
+        Math.round(plan.monthlyPricePaisa * 5.2) ||
+        Math.round(plan.yearlyPricePaisa * 0.65)
+      )
     case "YEARLY":
       return plan.yearlyPricePaisa
     case "LIFETIME":

@@ -5,6 +5,13 @@ import {
   getExamParticipantCount,
   getLiveExamMeritList,
 } from "@/lib/server/live-result-service"
+import {
+  buildQuestionCrowdStats,
+  buildSubjectMarkSheet,
+} from "@/lib/server/ecosystem-service"
+import { prisma } from "@/lib/server/prisma"
+import { getPlatformState } from "@/lib/server/platform-store"
+import { isMemoryTestMode } from "@/lib/server/hub-db"
 import { isLiveExamResultSealed } from "@/lib/live-exam-policy"
 import { submitAttemptSchema } from "@/lib/validators/platform"
 import { withApiGuard } from "@/lib/server/api-guard"
@@ -91,11 +98,45 @@ async function handleSubmitAttempt(request: NextRequest, context: RouteContext) 
     }
   > = {}
 
+  // Resolve subject lookup so we can render the Subject-Wise Mark Sheet immediately on submit
+  const topicSubjectMap = new Map<string, { subjectId: string; subjectName: string }>()
+  if (isMemoryTestMode()) {
+    const state = getPlatformState()
+    const subById = new Map(state.subjects.map((s) => [s.id, s.name]))
+    for (const t of state.topics) {
+      topicSubjectMap.set(t.id, {
+        subjectId: t.subjectId,
+        subjectName: subById.get(t.subjectId) ?? "General",
+      })
+    }
+  } else {
+    const topicIds = Array.from(
+      new Set(
+        graded.gradedQuestions
+          .map((gq) => questionsById.get(gq.questionId)?.topicId)
+          .filter((id): id is string => Boolean(id))
+      )
+    )
+    if (topicIds.length > 0) {
+      const topicRows = await prisma.topic.findMany({
+        where: { id: { in: topicIds } },
+        select: { id: true, subject: { select: { id: true, name: true } } },
+      })
+      for (const tr of topicRows) {
+        topicSubjectMap.set(tr.id, {
+          subjectId: tr.subject.id,
+          subjectName: tr.subject.name,
+        })
+      }
+    }
+  }
+
   const enrichedReview = graded.gradedQuestions.map((gq) => {
     const q = questionsById.get(gq.questionId)
     const statement = q?.statement ?? ""
     const explanation = q?.explanation ?? ""
     const options = q?.options ?? []
+    const subInfo = q?.topicId ? topicSubjectMap.get(q.topicId) : undefined
     explanations[gq.questionId] = {
       statement,
       explanation,
@@ -110,14 +151,36 @@ async function handleSubmitAttempt(request: NextRequest, context: RouteContext) 
       ...gq,
       statement,
       explanation,
+      subjectId: subInfo?.subjectId ?? "general",
+      subjectName: subInfo?.subjectName ?? "General",
       options,
       examSourceNames: q?.examSourceNames ?? [],
+      crowdStats: buildQuestionCrowdStats({
+        totalAttempts: q?.stats?.totalAttempts ?? 0,
+        totalCorrect: q?.stats?.totalCorrect ?? 0,
+        totalSkipped: q?.stats?.totalSkipped ?? 0,
+        optionCounts: q?.stats?.optionCounts,
+        correctOptionKey: gq.correctOptionKey,
+      }),
     }
   })
 
+  const subjectMarkSheet = buildSubjectMarkSheet(
+    enrichedReview.map((r) => ({
+      subjectId: r.subjectId,
+      subjectName: r.subjectName,
+      isCorrect: r.isCorrect,
+      awardedMarksCenti: r.awardedMarksCenti,
+    }))
+  )
+
   const meritList =
-    graded.examType === "LIVE_MODEL_TEST"
-      ? await getLiveExamMeritList(graded.examId, auth.user.id)
+    graded.examType === "LIVE_MODEL_TEST" || graded.isArchivePractice
+      ? await getLiveExamMeritList(graded.examId, auth.user.id, {
+          hypotheticalScoreCenti: graded.finalScoreCenti,
+          hypotheticalDurationSec: graded.durationSec,
+          isArchivePractice: Boolean(graded.isArchivePractice),
+        })
       : null
 
   return apiSuccess(
@@ -131,6 +194,7 @@ async function handleSubmitAttempt(request: NextRequest, context: RouteContext) 
         examId: graded.examId,
         examTitle: graded.examTitle,
         examType: graded.examType,
+        examMode: graded.examMode ?? "IN_APP",
         examRevisionVersion: graded.examRevisionVersion,
         status: graded.status,
         marksPerCorrectCenti: graded.marksPerCorrectCenti,
@@ -146,6 +210,7 @@ async function handleSubmitAttempt(request: NextRequest, context: RouteContext) 
         whatIfNoGuessScoreCenti: graded.whatIfNoGuessScoreCenti,
         secondThoughtLossCenti: graded.secondThoughtLossCenti,
         tabSwitchCount: graded.tabSwitchCount,
+        subjectMarkSheet,
         gradedQuestions: graded.gradedQuestions,
         review: enrichedReview,
       },

@@ -55,7 +55,9 @@ import {
   normalizeHexColor,
 } from "@/lib/brand-colors"
 import { CategoryBrandIcon } from "@/lib/category-icons"
+import { buildShortStudentCode } from "@/lib/bangla"
 import { WorkspaceCategoryProvider } from "@/components/platform/workspace-category-context"
+import { SmartSearchDialog } from "@/components/platform/smart-search-dialog"
 import { cn, getInitials } from "@/lib/utils"
 import type { SafeUser } from "@/types/auth"
 import type { ExamCategory, WorkspaceNotification } from "@/types/domain"
@@ -89,6 +91,7 @@ import {
   User,
   Bookmark,
   Gamepad2,
+  Search,
   type LucideIcon,
 } from "lucide-react"
 
@@ -109,6 +112,8 @@ interface NavGroup {
 interface ShellSummaryResponse {
   xp: number
   streakDays: number
+  studentCode?: string
+  activeLiveCategoryCodes?: string[]
   notifications: WorkspaceNotification[]
   plan?: {
     code: string
@@ -295,6 +300,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/")
   const queryClient = useQueryClient()
   const [notifOpen, setNotifOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
 
   const hasHydrated = useWorkspaceStore((s) => s.hasHydrated)
   const storedTrack = useWorkspaceStore((s) => s.selectedCategoryCode)
@@ -332,6 +338,17 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   const xp = typeof shellSummary?.xp === "number" ? shellSummary.xp : 0
   const streakDays =
     typeof shellSummary?.streakDays === "number" ? shellSummary.streakDays : 0
+  const studentCode =
+    shellSummary?.studentCode ??
+    user.studentCode ??
+    buildShortStudentCode(user.id)
+  const activeLiveCategorySet = React.useMemo(
+    () =>
+      new Set(
+        (shellSummary?.activeLiveCategoryCodes ?? []).map((c) => c.toUpperCase())
+      ),
+    [shellSummary?.activeLiveCategoryCodes]
+  )
   const notifications = Array.isArray(shellSummary?.notifications)
     ? shellSummary.notifications
     : []
@@ -584,6 +601,23 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
             </div>
 
             <div className="flex items-center gap-2">
+              {!isAdminPage && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label="Smart Search (Ctrl+K)"
+                  onClick={() => setSearchOpen(true)}
+                  className="h-9 gap-2 rounded-md border-border bg-surface-elevated px-2.5 text-xs font-bold text-muted-foreground shadow-2xs transition-colors hover:border-primary/40 hover:bg-sidebar-hover hover:text-foreground"
+                >
+                  <Search className="size-4" aria-hidden="true" />
+                  <span className="hidden md:inline">Smart Search</span>
+                  <kbd className="hidden rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground lg:inline-block">
+                    ⌘K
+                  </kbd>
+                </Button>
+              )}
+
               {isStaff && (
                 <Button
                   asChild
@@ -753,13 +787,21 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                                 <span className="flex min-w-0 flex-col">
                                   <span
                                     className={cn(
-                                      "truncate text-sm leading-snug text-foreground",
+                                      "flex items-center gap-1.5 truncate text-sm leading-snug text-foreground",
                                       isSelected
                                         ? "font-extrabold"
                                         : "font-bold"
                                     )}
                                   >
-                                    {cat.name}
+                                    <span className="truncate">{cat.name}</span>
+                                    {activeLiveCategorySet.has(
+                                      cat.code.toUpperCase()
+                                    ) && (
+                                      <span
+                                        title="Live exam running"
+                                        className="size-2 shrink-0 rounded-full bg-destructive"
+                                      />
+                                    )}
                                   </span>
                                   {cat.description && (
                                     <span className="truncate text-xs font-semibold text-muted-foreground">
@@ -982,6 +1024,9 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                         </div>
                         <p className="mt-0.5 truncate text-xs font-semibold text-muted-foreground">
                           {user.email}
+                        </p>
+                        <p className="mt-0.5 font-mono text-[11px] font-extrabold text-accent-text">
+                          ID: {studentCode}
                         </p>
                       </div>
                     </div>
@@ -1216,10 +1261,79 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           <div
             id="main-content"
             tabIndex={-1}
-            className="workspace-content flex w-full min-w-0 flex-1 flex-col gap-3.5 px-4 py-3.5 outline-none sm:px-5"
+            className="workspace-content flex w-full min-w-0 flex-1 flex-col gap-3.5 px-4 py-3.5 pb-20 outline-none sm:px-5 md:pb-5"
           >
             {children}
           </div>
+
+          {/* Mobile-First 5-Tab Bottom Navigation Bar */}
+          {!isAdminPage && (
+            <nav
+              aria-label="Mobile quick navigation"
+              className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-border bg-surface-elevated/95 px-2 backdrop-blur-md md:hidden"
+            >
+              {(
+                [
+                  {
+                    href: "/dashboard",
+                    label: "Home",
+                    icon: LayoutDashboard,
+                    active: pathname === "/dashboard",
+                  },
+                  {
+                    href: "/exams",
+                    label: "Exams",
+                    icon: Timer,
+                    active:
+                      pathname === "/exams" || pathname.startsWith("/exams/"),
+                  },
+                  {
+                    href: "/question-bank",
+                    label: "Bank",
+                    icon: Database,
+                    active:
+                      pathname === "/question-bank" ||
+                      pathname.startsWith("/question-bank/"),
+                  },
+                  {
+                    href: "/study-materials",
+                    label: "Study",
+                    icon: BookOpen,
+                    active:
+                      pathname === "/study-materials" ||
+                      pathname === "/practice",
+                  },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon
+                return (
+                  <Link
+                    key={tab.href}
+                    href={tab.href}
+                    className={cn(
+                      "flex min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1.5 text-[11px] font-bold transition-colors",
+                      tab.active
+                        ? "text-accent-text font-extrabold"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Icon className="size-5" aria-hidden="true" />
+                    <span>{tab.label}</span>
+                  </Link>
+                )
+              })}
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                className="flex min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1.5 text-[11px] font-bold text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <Search className="size-5" aria-hidden="true" />
+                <span>Search</span>
+              </button>
+            </nav>
+          )}
+
+          <SmartSearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
         </SidebarInset>
       </SidebarProvider>
     </WorkspaceCategoryProvider>

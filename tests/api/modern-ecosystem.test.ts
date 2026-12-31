@@ -1,0 +1,250 @@
+import { beforeEach, describe, expect, it } from "vitest"
+import { NextRequest } from "next/server"
+import { POST as loginPost } from "@/app/api/v1/auth/login/route"
+import { db } from "@/lib/server/db"
+import { resetPlatformState } from "@/lib/server/platform-store"
+import { resetRateLimiter } from "@/lib/server/rate-limit"
+import { resetEcosystemMemoryStore } from "@/lib/server/ecosystem-service"
+import { GET as getSearch } from "@/app/api/v1/search/route"
+import { GET as getRoutine } from "@/app/api/v1/routine/route"
+import {
+  GET as getMistakes,
+  POST as postMistakeRetest,
+} from "@/app/api/v1/mistakes/route"
+import { GET as getResults } from "@/app/api/v1/results/route"
+import { GET as getResources } from "@/app/api/v1/study-resources/route"
+import { GET as getKnowledge } from "@/app/api/v1/knowledge/route"
+import {
+  GET as getReadStatus,
+  POST as postReadStatus,
+} from "@/app/api/v1/read-status/route"
+import { GET as getQuestionStats } from "@/app/api/v1/questions/[questionId]/stats/route"
+import { GET as getQuestionBank } from "@/app/api/v1/question-bank/route"
+import { POST as startAttempt } from "@/app/api/v1/exams/[examId]/attempts/route"
+import { POST as submitAttempt } from "@/app/api/v1/attempts/[attemptId]/submit/route"
+import {
+  buildShortStudentCode,
+  formatOptionKeyLabel,
+  formatQuestionNumber,
+} from "@/lib/bangla"
+
+async function loginStudent(): Promise<string> {
+  const res = await loginPost(
+    new NextRequest("http://localhost:3006/api/v1/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "student@vittimul.com",
+        password: "Student123!",
+      }),
+    })
+  )
+  return (await res.json()).data.accessToken as string
+}
+
+function makeAuthedRequest(
+  url: string,
+  token: string,
+  options?: { method?: string; body?: unknown }
+) {
+  return new NextRequest(url, {
+    method: options?.method ?? "GET",
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(options?.body ? { "content-type": "application/json" } : {}),
+    },
+    ...(options?.body ? { body: JSON.stringify(options.body) } : {}),
+  })
+}
+
+describe("Modern Exam & Study Ecosystem APIs", () => {
+  let token = ""
+
+  beforeEach(async () => {
+    resetRateLimiter()
+    await db.reset({ seed: true })
+    resetPlatformState()
+    resetEcosystemMemoryStore()
+    token = await loginStudent()
+  })
+
+  it("supports OMR exam mode with extra time, Subject-Wise Mark Sheet, Cutoff, Crowd Stats, Mistakes Bank, and Central Results", async () => {
+    // 1. Start attempt in OMR mode
+    const startReq = makeAuthedRequest(
+      "http://localhost/api/v1/exams/exam_bcs_47_live/attempts",
+      token,
+      { method: "POST", body: { examMode: "OMR" } }
+    )
+    const startRes = await startAttempt(startReq, {
+      params: Promise.resolve({ examId: "exam_bcs_47_live" }),
+    })
+    expect(startRes.status).toBe(201)
+    const startJson = await startRes.json()
+    expect(startJson.data.attempt.examMode).toBe("OMR")
+    const attempt = startJson.data.attempt
+    expect(attempt.questions.length).toBeGreaterThan(0)
+
+    // 2. Submit answers (answer 1st correctly or wrongly, skip last)
+    const answers = attempt.questions.map(
+      (q: { questionId: string }, idx: number) => ({
+        questionId: q.questionId,
+        selectedOptionKey: idx === 0 ? "B" : idx === 1 ? "A" : null,
+        firstSelectedOptionKey: idx === 0 ? "B" : idx === 1 ? "A" : null,
+        eliminatedOptionKeys: [],
+        confidence: "SURE" as const,
+        timeSpentSec: 12,
+        changedCount: 0,
+      })
+    )
+
+    const submitReq = makeAuthedRequest(
+      `http://localhost/api/v1/attempts/${attempt.id}/submit`,
+      token,
+      {
+        method: "POST",
+        body: { status: "SUBMITTED", tabSwitchCount: 0, answers },
+      }
+    )
+    const submitRes = await submitAttempt(submitReq, {
+      params: Promise.resolve({ attemptId: attempt.id }),
+    })
+    expect(submitRes.status).toBe(200)
+    const submitJson = await submitRes.json()
+    expect(submitJson.data.resultPublished).toBe(true)
+    expect(Array.isArray(submitJson.data.attempt.subjectMarkSheet)).toBe(true)
+    expect(submitJson.data.attempt.subjectMarkSheet.length).toBeGreaterThan(0)
+    expect(submitJson.data.attempt.review[0].crowdStats).toBeDefined()
+    expect(
+      submitJson.data.attempt.review[0].crowdStats.totalRespondents
+    ).toBeGreaterThan(0)
+    expect(typeof submitJson.data.meritList.cutoffMarkCenti).toBe("number")
+    expect(typeof submitJson.data.meritList.passedCount).toBe("number")
+
+    // 3. Per-question stats endpoint
+    const qId = attempt.questions[0].questionId as string
+    const statsRes = await getQuestionStats(
+      makeAuthedRequest(
+        `http://localhost/api/v1/questions/${qId}/stats`,
+        token
+      ),
+      { params: Promise.resolve({ questionId: qId }) }
+    )
+    expect(statsRes.status).toBe(200)
+    const statsJson = await statsRes.json()
+    expect(statsJson.data.stats.totalRespondents).toBeGreaterThan(0)
+
+    // 4. Mistakes & Unanswered bank + 1-click retest
+    const mistakesRes = await getMistakes(
+      makeAuthedRequest(
+        "http://localhost/api/v1/mistakes?outcome=ALL&scope=ALL",
+        token
+      )
+    )
+    expect(mistakesRes.status).toBe(200)
+    const mistakesJson = await mistakesRes.json()
+    expect(mistakesJson.data.items.length).toBeGreaterThan(0)
+
+    const retestRes = await postMistakeRetest(
+      makeAuthedRequest("http://localhost/api/v1/mistakes", token, {
+        method: "POST",
+        body: { scope: "ALL", maxQuestions: 5 },
+      })
+    )
+    expect(retestRes.status).toBe(201)
+    const retestJson = await retestRes.json()
+    expect(retestJson.data.exam.id).toBeTruthy()
+
+    // 5. Central Results history
+    const resultsRes = await getResults(
+      makeAuthedRequest("http://localhost/api/v1/results", token)
+    )
+    expect(resultsRes.status).toBe(200)
+    const resultsJson = await resultsRes.json()
+    expect(resultsJson.data.results.length).toBeGreaterThan(0)
+    expect(resultsJson.data.results[0].subjectPreview.length).toBeGreaterThan(0)
+  })
+
+  it("returns Routine calendar, Smart Search hits, Study Resources, Knowledge Hub, Multi-Lens Bank, and Checked Read Status", async () => {
+    // Routine & Today's Agenda
+    const routineRes = await getRoutine(
+      makeAuthedRequest("http://localhost/api/v1/routine", token)
+    )
+    expect(routineRes.status).toBe(200)
+    const routineJson = await routineRes.json()
+    expect(routineJson.data.todayAgenda).toBeDefined()
+    expect(Array.isArray(routineJson.data.items)).toBe(true)
+
+    // Global Smart Search
+    const searchRes = await getSearch(
+      makeAuthedRequest(
+        "http://localhost/api/v1/search?q=%E0%A6%B8%E0%A6%82%E0%A6%AC%E0%A6%BF%E0%A6%A7%E0%A6%BE%E0%A6%A8&scope=ALL",
+        token
+      )
+    )
+    expect(searchRes.status).toBe(200)
+    const searchJson = await searchRes.json()
+    expect(searchJson.data.questions.length).toBeGreaterThan(0)
+
+    // Study Resources (PDFs, Syllabus, OMR)
+    const resourcesRes = await getResources(
+      makeAuthedRequest("http://localhost/api/v1/study-resources", token)
+    )
+    expect(resourcesRes.status).toBe(200)
+    const resourcesJson = await resourcesRes.json()
+    expect(resourcesJson.data.resources.length).toBeGreaterThanOrEqual(4)
+
+    // Knowledge Hub (Dynamic Info, Current Affairs, Encyclopedia, Corrections)
+    const knowledgeRes = await getKnowledge(
+      makeAuthedRequest("http://localhost/api/v1/knowledge", token)
+    )
+    expect(knowledgeRes.status).toBe(200)
+    const knowledgeJson = await knowledgeRes.json()
+    expect(knowledgeJson.data.entries.length).toBeGreaterThanOrEqual(4)
+
+    // Multi-Lens Question Bank (Topic Guru + Authorities)
+    const topicsRes = await getQuestionBank(
+      makeAuthedRequest(
+        "http://localhost/api/v1/question-bank?lens=topics",
+        token
+      )
+    )
+    expect(topicsRes.status).toBe(200)
+    const topicsJson = await topicsRes.json()
+    expect(topicsJson.data.topics.length).toBeGreaterThan(0)
+
+    const authRes = await getQuestionBank(
+      makeAuthedRequest(
+        "http://localhost/api/v1/question-bank?lens=authorities",
+        token
+      )
+    )
+    expect(authRes.status).toBe(200)
+    const authJson = await authRes.json()
+    expect(authJson.data.authorities.length).toBeGreaterThan(0)
+
+    // Checked / Unchecked read-status toggle
+    const setRes = await postReadStatus(
+      makeAuthedRequest("http://localhost/api/v1/read-status", token, {
+        method: "POST",
+        body: { entityType: "EXAM", entityId: "exam_bcs_47_live", checked: true },
+      })
+    )
+    expect(setRes.status).toBe(200)
+    const getRes = await getReadStatus(
+      makeAuthedRequest(
+        "http://localhost/api/v1/read-status?entityType=EXAM",
+        token
+      )
+    )
+    const getJson = await getRes.json()
+    expect(getJson.data.checkedIds).toContain("exam_bcs_47_live")
+  })
+
+  it("formats Bangla option labels, numerals, and short student IDs cleanly", () => {
+    expect(formatOptionKeyLabel("B", "BANGLA")).toBe("খ")
+    expect(formatOptionKeyLabel("C", "AUTO", "বাংলাদেশের সংবিধান")).toBe("গ")
+    expect(formatOptionKeyLabel("C", "AUTO", "English Grammar")).toBe("C")
+    expect(formatQuestionNumber(12, "BANGLA")).toBe("১২)")
+    expect(buildShortStudentCode("usr_demo_student")).toMatch(/^VM-\d{4}$/)
+  })
+})

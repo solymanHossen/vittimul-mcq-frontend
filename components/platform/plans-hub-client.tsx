@@ -121,7 +121,13 @@ interface BillingSummaryResponse {
 
 type OrderStatusFilter = "ALL" | "PAID" | "PENDING" | "REJECTED"
 
-const CYCLES: BillingCycle[] = ["MONTHLY", "QUARTERLY", "YEARLY", "LIFETIME"]
+const CYCLES: BillingCycle[] = [
+  "MONTHLY",
+  "QUARTERLY",
+  "SEMI_ANNUAL",
+  "YEARLY",
+  "LIFETIME",
+]
 const EMPTY_PLANS: SubscriptionPlanDto[] = []
 const EMPTY_ORDERS: PaymentOrderDto[] = []
 const EMPTY_MFS_OPTIONS: MfsMerchantOption[] = []

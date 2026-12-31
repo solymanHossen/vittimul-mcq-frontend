@@ -3,6 +3,12 @@
 import { create } from "zustand"
 import { createJSONStorage, persist } from "zustand/middleware"
 
+import type {
+  OptionLabelStyle,
+  ReadingFontScale,
+  ReadingTheme,
+} from "@/lib/bangla"
+
 const LEGACY_TRACK_STORAGE_KEY = "vittimul:selectedTrack"
 const STORE_STORAGE_KEY = "vittimul:workspace-store"
 
@@ -10,10 +16,16 @@ interface WorkspaceStoreState {
   selectedCategoryCode: string
   remindedExamIds: string[]
   hideReviewGuide: boolean
+  optionLabelStyle: OptionLabelStyle
+  readingTheme: ReadingTheme
+  readingFontScale: ReadingFontScale
   hasHydrated: boolean
   setSelectedCategoryCode: (code: string) => void
   toggleExamReminder: (examId: string) => boolean
   dismissReviewGuide: () => void
+  setOptionLabelStyle: (style: OptionLabelStyle) => void
+  setReadingTheme: (theme: ReadingTheme) => void
+  setReadingFontScale: (scale: ReadingFontScale) => void
   setHasHydrated: (value: boolean) => void
   reset: () => void
 }
@@ -34,6 +46,9 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
       selectedCategoryCode: "ALL",
       remindedExamIds: [],
       hideReviewGuide: false,
+      optionLabelStyle: "AUTO",
+      readingTheme: "DEFAULT",
+      readingFontScale: "MD",
       hasHydrated: false,
 
       setSelectedCategoryCode: (code: string) => {
@@ -60,6 +75,12 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
 
       dismissReviewGuide: () => set({ hideReviewGuide: true }),
 
+      setOptionLabelStyle: (style) => set({ optionLabelStyle: style }),
+
+      setReadingTheme: (theme) => set({ readingTheme: theme }),
+
+      setReadingFontScale: (scale) => set({ readingFontScale: scale }),
+
       setHasHydrated: (value: boolean) => set({ hasHydrated: value }),
 
       reset: () => {
@@ -85,6 +106,9 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
         selectedCategoryCode: state.selectedCategoryCode,
         remindedExamIds: state.remindedExamIds,
         hideReviewGuide: state.hideReviewGuide,
+        optionLabelStyle: state.optionLabelStyle,
+        readingTheme: state.readingTheme,
+        readingFontScale: state.readingFontScale,
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return

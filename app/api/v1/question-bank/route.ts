@@ -2,6 +2,10 @@ import type { NextRequest } from "next/server"
 import { z } from "zod"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
+import {
+  getQuestionBankLenses,
+  getQuestionsByTopicOrAuthority,
+} from "@/lib/server/ecosystem-service"
 import { getActiveExamLockState } from "@/lib/server/review-helpers"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
@@ -25,7 +29,39 @@ async function handleGetQuestionBank(request: NextRequest) {
 
   const folderId = request.nextUrl.searchParams.get("folderId") ?? undefined
   const paperId = request.nextUrl.searchParams.get("paperId") ?? undefined
+  const lens = (request.nextUrl.searchParams.get("lens") ?? "").trim().toLowerCase()
+  const topicId = request.nextUrl.searchParams.get("topicId") ?? undefined
+  const authority = request.nextUrl.searchParams.get("authority") ?? undefined
   const q = (request.nextUrl.searchParams.get("q") ?? "").trim() || undefined
+
+  if (topicId || authority) {
+    const isMemoryTest =
+      (process.env.NODE_ENV === "test" || Boolean(process.env.VITEST)) &&
+      process.env.USE_PRISMA_IN_TESTS !== "true"
+    if (!isMemoryTest) {
+      const { hasActiveRankedOrLive } = await getActiveExamLockState(
+        auth.user.id,
+        Date.now()
+      )
+      if (hasActiveRankedOrLive) {
+        return apiError(
+          "Question Bank solutions are paused while a live or friend challenge exam is in progress.",
+          403,
+          "LIVE_EXAM_IN_PROGRESS"
+        )
+      }
+    }
+    const questions = await getQuestionsByTopicOrAuthority({
+      topicId,
+      authority,
+    })
+    return apiSuccess({ questions }, "Filtered question bank items retrieved.")
+  }
+
+  if (lens === "topics" || lens === "authorities") {
+    const lenses = await getQuestionBankLenses({ q })
+    return apiSuccess(lenses, "Question bank lenses retrieved.")
+  }
 
   if (paperId) {
     const isMemoryTest =

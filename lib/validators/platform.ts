@@ -24,6 +24,7 @@ export const videoWatchProgressSchema = z.object({
 
 export const startAttemptSchema = z.object({
   challengeId: z.string().regex(SAFE_ID).optional().nullable(),
+  examMode: z.enum(["IN_APP", "OMR"]).optional().default("IN_APP"),
 })
 
 export const submitAttemptSchema = z

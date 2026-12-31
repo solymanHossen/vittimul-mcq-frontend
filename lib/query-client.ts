@@ -132,6 +132,37 @@ export const queryKeys = {
     subscription: (params?: { page?: number; pageSize?: number }) =>
       ["plans", "subscription", params ?? {}] as const,
   },
+  routine: {
+    all: ["routine"] as const,
+    list: (params: Record<string, unknown>) =>
+      ["routine", "list", params] as const,
+  },
+  mistakes: {
+    all: ["mistakes"] as const,
+    list: (params: Record<string, unknown>) =>
+      ["mistakes", "list", params] as const,
+  },
+  results: {
+    all: ["results"] as const,
+    list: (params: Record<string, unknown>) =>
+      ["results", "list", params] as const,
+  },
+  studyResources: {
+    all: ["study-resources"] as const,
+    list: (params: Record<string, unknown>) =>
+      ["study-resources", "list", params] as const,
+  },
+  knowledge: {
+    all: ["knowledge"] as const,
+    list: (params: Record<string, unknown>) =>
+      ["knowledge", "list", params] as const,
+  },
+  readStatus: {
+    all: ["read-status"] as const,
+    type: (entityType: string) => ["read-status", entityType] as const,
+  },
+  smartSearch: (q: string, scope: string) =>
+    ["smart-search", q, scope] as const,
   admin: {
     all: ["admin"] as const,
     users: (params: { q?: string; page?: number; pageSize?: number }) =>

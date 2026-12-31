@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { hubDb } from "@/lib/server/hub-db"
+import { getRoutineAndTodayAgenda } from "@/lib/server/ecosystem-service"
 import { planService } from "@/lib/server/plan-service"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
@@ -32,8 +33,14 @@ async function handleGetSummary(request: NextRequest) {
       days = 7
     }
   }
-  const summary = await hubDb.workspace.getSummary(auth.user, track, days)
-  return apiSuccess(summary, "Workspace summary retrieved.")
+  const [summary, routine] = await Promise.all([
+    hubDb.workspace.getSummary(auth.user, track, days),
+    getRoutineAndTodayAgenda(auth.user.id, { view: "TODAY" }),
+  ])
+  return apiSuccess(
+    { ...summary, todayAgenda: routine.todayAgenda },
+    "Workspace summary retrieved."
+  )
 }
 
 export const GET = withApiGuard(handleGetSummary, {

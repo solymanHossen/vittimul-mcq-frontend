@@ -12,6 +12,11 @@ import { getSubjectVisual } from "@/lib/subject-icons"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import { formatVideoDuration, getYouTubeThumbnailUrl } from "@/lib/youtube"
 import { YouTubeLessonPlayer } from "@/components/platform/youtube-lesson-player"
+import {
+  KnowledgeHubPanel,
+  OfflinePacksPanel,
+  StudyResourcesPanel,
+} from "@/components/platform/study-resources-and-knowledge-panels"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
@@ -78,17 +83,20 @@ import {
   ChevronRight,
   ClipboardCheck,
   Clock,
+  CloudDownload,
+  FileText,
   FilterX,
   GitBranch,
   History,
   Layers,
   Lock,
+  Newspaper,
   Play,
   PlayCircle,
   Video,
 } from "lucide-react"
 
-type StudyViewMode = "VIDEOS" | "SUBJECTS"
+type StudyViewMode = "VIDEOS" | "RESOURCES" | "KNOWLEDGE" | "SUBJECTS" | "OFFLINE"
 type WatchStatusFilter = "ALL" | "UNWATCHED" | "WATCHED"
 type AttemptStatusFilter = "ALL" | "ATTEMPTED" | "UNATTEMPTED"
 
@@ -149,7 +157,13 @@ export function StudyMaterialsClient() {
       ? rawAttempt
       : "ALL"
   const rawView = (searchParams.get("view") ?? "").trim().toUpperCase()
-  const view: StudyViewMode = rawView === "SUBJECTS" ? "SUBJECTS" : "VIDEOS"
+  const view: StudyViewMode =
+    rawView === "SUBJECTS" ||
+    rawView === "RESOURCES" ||
+    rawView === "KNOWLEDGE" ||
+    rawView === "OFFLINE"
+      ? (rawView as StudyViewMode)
+      : "VIDEOS"
 
   const [search, setSearch] = useState(() => (searchParams.get("q") ?? "").trim())
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -185,7 +199,7 @@ export function StudyMaterialsClient() {
       const targetQ = next.q !== undefined ? next.q : search.trim()
 
       const params = new URLSearchParams()
-      if (targetView === "SUBJECTS") params.set("view", "subjects")
+      if (targetView !== "VIDEOS") params.set("view", targetView.toLowerCase())
       if (targetExam && targetExam !== "ALL") params.set("examId", targetExam)
       if (targetSubject && targetSubject !== "ALL") {
         params.set("subjectId", targetSubject)
@@ -484,10 +498,25 @@ export function StudyMaterialsClient() {
         icon: <PlayCircle className="size-4" aria-hidden="true" />,
       },
       {
+        value: "RESOURCES",
+        label: "PDFs & OMR",
+        icon: <FileText className="size-4" aria-hidden="true" />,
+      },
+      {
+        value: "KNOWLEDGE",
+        label: "Dynamic & Errata",
+        icon: <Newspaper className="size-4" aria-hidden="true" />,
+      },
+      {
         value: "SUBJECTS",
         label: "Subjects",
         count: data?.pagination?.total ?? subjects.length,
         icon: <BookOpen className="size-4" aria-hidden="true" />,
+      },
+      {
+        value: "OFFLINE",
+        label: "Offline",
+        icon: <CloudDownload className="size-4" aria-hidden="true" />,
       },
     ],
     [allVideoItems.length, data?.pagination?.total, subjects.length]
@@ -1294,8 +1323,14 @@ export function StudyMaterialsClient() {
         </section>
       )}
 
-      {/* VIDEOS PLAYLIST VIEW */}
-      {view === "VIDEOS" ? (
+      {/* VIDEOS / RESOURCES / KNOWLEDGE / OFFLINE / SUBJECTS VIEWS */}
+      {view === "RESOURCES" ? (
+        <StudyResourcesPanel examIdFilter={examFilter} />
+      ) : view === "KNOWLEDGE" ? (
+        <KnowledgeHubPanel />
+      ) : view === "OFFLINE" ? (
+        <OfflinePacksPanel />
+      ) : view === "VIDEOS" ? (
         filteredVideoItems.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border bg-surface-elevated py-10 shadow-2xs">
             <Empty>

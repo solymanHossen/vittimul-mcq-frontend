@@ -53,7 +53,13 @@ import {
   Wallet,
 } from "lucide-react"
 
-const CYCLES: BillingCycle[] = ["MONTHLY", "QUARTERLY", "YEARLY", "LIFETIME"]
+const CYCLES: BillingCycle[] = [
+  "MONTHLY",
+  "QUARTERLY",
+  "SEMI_ANNUAL",
+  "YEARLY",
+  "LIFETIME",
+]
 
 const PRICING_FAQ = [
   {

@@ -28,6 +28,7 @@ import api, { ApiError } from "@/lib/api"
 import { isStaffRole } from "@/auth.config"
 import { queryKeys } from "@/lib/query-client"
 import { formatPhoneDisplay, normalizePhoneNumber } from "@/lib/phone"
+import { buildShortStudentCode } from "@/lib/bangla"
 import { cn, getInitials } from "@/lib/utils"
 import { useAuth } from "@/components/auth-provider"
 import { useWorkspaceStore } from "@/stores/use-workspace-store"
@@ -178,6 +179,10 @@ export function AccountSettingsClient({
   }
 
   const initials = getInitials(name, currentUser.email)
+  const studentCode =
+    currentUser.studentCode ?? buildShortStudentCode(currentUser.id)
+  const referralCode =
+    currentUser.referralCode ?? studentCode.replace("-", "")
   const hasPassword = currentUser.hasPassword !== false
   const isStaff = isStaffRole(currentUser.role)
 
@@ -610,6 +615,68 @@ export function AccountSettingsClient({
                 </Button>
               </div>
             </form>
+          </section>
+
+          {/* Student ID & Referral Program Card */}
+          <section
+            aria-label="Student ID and referral program"
+            className="grid grid-cols-1 gap-4 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:grid-cols-2 sm:p-6"
+          >
+            <div className="flex flex-col justify-between gap-3 rounded-lg border border-border/70 bg-muted/30 p-4">
+              <div>
+                <p className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+                  Student ID
+                </p>
+                <p className="mt-1 font-mono text-2xl font-extrabold text-accent-text">
+                  {studentCode}
+                </p>
+                <p className="mt-1 text-xs font-medium text-muted-foreground">
+                  সাপোর্ট বা পেমেন্ট ভেরিফিকেশনের সময় এই শর্ট আইডি ব্যবহার করুন।
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(studentCode)
+                  toast.success(`Student ID ${studentCode} copied!`)
+                }}
+                className="w-fit rounded-md text-xs font-extrabold"
+              >
+                Copy Student ID
+              </Button>
+            </div>
+
+            <div className="flex flex-col justify-between gap-3 rounded-lg border border-primary/20 bg-accent/35 p-4">
+              <div>
+                <p className="text-xs font-extrabold tracking-wide text-accent-text uppercase">
+                  Referral Program
+                </p>
+                <p className="mt-1 font-mono text-lg font-extrabold text-foreground">
+                  Code: {referralCode}
+                </p>
+                <p className="mt-1 text-xs font-medium text-muted-foreground">
+                  বন্ধুদের ইনভাইট করুন — প্রথম সাবস্ক্রিপশনে উভয়েই বোনাস প্রিমিয়াম
+                  সুবিধা পাবেন।
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  const link =
+                    typeof window !== "undefined"
+                      ? `${window.location.origin}/register?ref=${referralCode}`
+                      : `/register?ref=${referralCode}`
+                  void navigator.clipboard?.writeText(link)
+                  toast.success("Referral invite link copied!")
+                }}
+                className="w-fit rounded-md text-xs font-extrabold"
+              >
+                Copy Referral Link
+              </Button>
+            </div>
           </section>
 
           {/* Mobile Number Verification Card */}

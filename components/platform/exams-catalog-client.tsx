@@ -2,10 +2,15 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useWorkspaceStore } from "@/stores/use-workspace-store"
+import {
+  CentralResultsPanel,
+  ExamRoutinePanel,
+} from "@/components/platform/routine-and-results-panels"
 import { cn } from "@/lib/utils"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
@@ -56,7 +61,7 @@ interface ExamsCatalogClientProps {
   exams: Exam[]
 }
 
-type ExamTab = "LIVE" | "UPCOMING" | "ALL"
+type ExamTab = "LIVE" | "ROUTINE" | "UPCOMING" | "RESULTS" | "ALL"
 
 const EXAM_SCHEDULE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
@@ -82,7 +87,16 @@ export function ExamsCatalogClient({
     setSelectedCode,
     getCategoryForExam,
   } = useWorkspaceCategory()
-  const [tab, setTab] = useState<ExamTab>("LIVE")
+  const searchParams = useSearchParams()
+  const rawInitialTab = (searchParams.get("tab") ?? "").trim().toUpperCase()
+  const resolvedInitialTab: ExamTab =
+    rawInitialTab === "ROUTINE" ||
+    rawInitialTab === "UPCOMING" ||
+    rawInitialTab === "RESULTS" ||
+    rawInitialTab === "ALL"
+      ? (rawInitialTab as ExamTab)
+      : "LIVE"
+  const [tab, setTab] = useState<ExamTab>(resolvedInitialTab)
   const [search, setSearch] = useState("")
   const [filtersOpen, setFiltersOpen] = useState(false)
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
@@ -105,19 +119,22 @@ export function ExamsCatalogClient({
     return { live, upcoming, all: initialExams.length }
   }, [initialExams, nowMs])
 
+  const isCatalogTab = tab === "LIVE" || tab === "UPCOMING" || tab === "ALL"
+
   const examsQuery = useQuery({
     queryKey: queryKeys.exams.list({
       category: selectedCode,
-      status: tab,
+      status: isCatalogTab ? tab : "LIVE",
       q: debouncedSearch,
       page,
       pageSize: 9,
     }),
+    enabled: isCatalogTab,
     queryFn: async ({ signal }) => {
       const params = new URLSearchParams()
       if (selectedCode && selectedCode !== "ALL")
         params.set("track", selectedCode)
-      params.set("tab", tab)
+      params.set("tab", isCatalogTab ? tab : "LIVE")
       if (debouncedSearch) params.set("q", debouncedSearch)
       params.set("page", String(page))
       params.set("pageSize", "9")
@@ -156,9 +173,17 @@ export function ExamsCatalogClient({
         ),
       },
       {
+        value: "ROUTINE",
+        label: "Routine",
+      },
+      {
         value: "UPCOMING",
         label: "Upcoming",
         count: counts.upcoming,
+      },
+      {
+        value: "RESULTS",
+        label: "My Results",
       },
       {
         value: "ALL",
@@ -198,7 +223,7 @@ export function ExamsCatalogClient({
 
       <FilterToolbar
         aria-label="Filter live exams"
-        chips={activeChips}
+        chips={isCatalogTab ? activeChips : []}
         onResetAll={resetAllFilters}
       >
         <FilterSegmentGroup
@@ -208,6 +233,7 @@ export function ExamsCatalogClient({
           ariaLabel="Filter exams by status"
         />
 
+        {isCatalogTab && (
         <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
           <FilterSearchInput
             value={search}
@@ -250,7 +276,15 @@ export function ExamsCatalogClient({
             </FilterPopover>
           )}
         </div>
+        )}
       </FilterToolbar>
+
+      {tab === "ROUTINE" ? (
+        <ExamRoutinePanel />
+      ) : tab === "RESULTS" ? (
+        <CentralResultsPanel />
+      ) : (
+      <>
 
       {examsQuery.isError && (
         <Alert variant="destructive" role="alert">
@@ -579,6 +613,8 @@ export function ExamsCatalogClient({
         onPageChange={setPage}
         loading={loading}
       />
+      </>
+      )}
     </div>
   )
 }

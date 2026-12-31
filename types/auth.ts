@@ -20,6 +20,8 @@ export interface SafeUser {
   isSyntheticEmail?: boolean
   targetTrack?: string
   categoryId?: string | null
+  studentCode?: string | null
+  referralCode?: string | null
   name: string | null
   role: UserRole
   isActive: boolean

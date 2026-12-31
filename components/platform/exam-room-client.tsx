@@ -11,17 +11,39 @@ import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
 import { YouTubeLessonPlayer } from "@/components/platform/youtube-lesson-player"
+import {
+  AskAiQuestionButton,
+  PlayQuestionAudioButton,
+  PrintableOmrDialog,
+  QuestionAnalyticsButton,
+  ReadingComfortPopover,
+  ReportQuestionButton,
+} from "@/components/platform/question-tools"
+import {
+  AudioStudyPlayer,
+  type AudioQuestionItem,
+} from "@/components/platform/audio-study-player"
+import {
+  formatOptionKeyLabel,
+  formatQuestionNumber,
+  readingFontClass,
+  readingSurfaceClass,
+} from "@/lib/bangla"
+import { useWorkspaceStore } from "@/stores/use-workspace-store"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { formatCentiMarks, recordOptionSelection } from "@/lib/engine/scoring"
 import { formatResultCountdown } from "@/lib/live-exam-policy"
 import type {
   ExamAttempt,
   ExamMeritList,
+  ExamModeType,
   ExamVideoGateInfo,
   GradedAttemptQuestion,
   LiveAttemptQuestion,
   OptionKey,
+  QuestionCrowdStats,
   SealedAttemptReceipt,
+  SubjectMarkSheetRow,
   UserVideoProgressSummary,
 } from "@/types/domain"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -65,8 +87,17 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
   ArrowLeft,
   ArrowRight,
+  Bell,
   Check,
   CheckCircle2,
   Clock,
@@ -77,6 +108,7 @@ import {
   Maximize2,
   Minimize2,
   PlayCircle,
+  Printer,
   RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
@@ -93,6 +125,7 @@ interface StartAttemptResponse {
     id: string
     examId: string
     examTitle: string
+    examMode?: ExamModeType
     durationMin: number
     marksPerCorrectCenti: number
     negativeMarkCenti: number
@@ -110,7 +143,9 @@ interface ReviewOptionItem {
 interface ReviewQuestionItem extends GradedAttemptQuestion {
   statement?: string
   explanation?: string
+  subjectName?: string
   options?: ReviewOptionItem[]
+  crowdStats?: QuestionCrowdStats
 }
 
 interface PublishedSubmitResponse {
@@ -118,6 +153,7 @@ interface PublishedSubmitResponse {
   resultReleaseAtMs?: number | null
   participantCount?: number
   attempt: ExamAttempt & {
+    subjectMarkSheet?: SubjectMarkSheetRow[]
     gradedQuestions?: GradedAttemptQuestion[]
     review?: ReviewQuestionItem[]
   }
@@ -159,12 +195,14 @@ const LIVE_FILTER_LABELS: Record<LiveQuestionFilter, string> = {
 export function ExamRoomClient({
   examId,
   challengeId,
+  initialExamMode = "IN_APP",
   examCategory,
   initialVideoGate = null,
   initialResult = null,
 }: {
   examId: string
   challengeId?: string
+  initialExamMode?: ExamModeType
   examCategory?: {
     name: string
     code: string
@@ -175,6 +213,21 @@ export function ExamRoomClient({
   initialResult?: SubmitAttemptResponse | null
 }) {
   const queryClient = useQueryClient()
+  const optionLabelStyle = useWorkspaceStore((s) => s.optionLabelStyle)
+  const readingTheme = useWorkspaceStore((s) => s.readingTheme)
+  const readingFontScale = useWorkspaceStore((s) => s.readingFontScale)
+  const [selectedExamMode, setSelectedExamMode] =
+    useState<ExamModeType>(initialExamMode)
+  const [marksPerCorrectCenti, setMarksPerCorrectCenti] = useState<number>(
+    initialVideoGate?.marksPerCorrectCenti ?? 100
+  )
+  const [negativeMarkCenti, setNegativeMarkCenti] = useState<number>(
+    initialVideoGate?.negativeMarkCenti ?? 50
+  )
+  const [markingBannerDismissed, setMarkingBannerDismissed] = useState(false)
+  const [omrSheetOpen, setOmrSheetOpen] = useState(false)
+  const [audioQueue, setAudioQueue] = useState<AudioQuestionItem[] | null>(null)
+  const [audioStartIndex, setAudioStartIndex] = useState(0)
   const [videoGate, setVideoGate] = useState<ExamVideoGateInfo | null>(
     initialVideoGate
   )
@@ -303,11 +356,23 @@ export function ExamRoomClient({
     try {
       const { data } = await api.post<StartAttemptResponse>(
         `/exams/${examId}/attempts`,
-        challengeId ? { challengeId } : undefined
+        {
+          ...(challengeId ? { challengeId } : {}),
+          examMode: selectedExamMode,
+        }
       )
       setAttemptId(data.attempt.id)
       setExpiresAtMs(data.attempt.expiresAtMs)
       setExamTitle(data.attempt.examTitle)
+      if (typeof data.attempt.marksPerCorrectCenti === "number") {
+        setMarksPerCorrectCenti(data.attempt.marksPerCorrectCenti)
+      }
+      if (typeof data.attempt.negativeMarkCenti === "number") {
+        setNegativeMarkCenti(data.attempt.negativeMarkCenti)
+      }
+      if (data.attempt.examMode) {
+        setSelectedExamMode(data.attempt.examMode)
+      }
       setQuestions(
         hydrateAttemptQuestions(data.attempt.id, data.attempt.questions)
       )
@@ -345,7 +410,13 @@ export function ExamRoomClient({
     } finally {
       setStartingFromGate(false)
     }
-  }, [examId, challengeId, fetchExamResult, hydrateAttemptQuestions])
+  }, [
+    examId,
+    challengeId,
+    selectedExamMode,
+    fetchExamResult,
+    hydrateAttemptQuestions,
+  ])
 
   useEffect(() => {
     if (!examLaunched || attemptId || result) return
@@ -354,12 +425,26 @@ export function ExamRoomClient({
       try {
         const { data } = await api.post<StartAttemptResponse>(
           `/exams/${examId}/attempts`,
-          challengeId ? { challengeId } : undefined
+          challengeId || selectedExamMode === "OMR"
+            ? {
+                ...(challengeId ? { challengeId } : {}),
+                ...(selectedExamMode === "OMR" ? { examMode: "OMR" } : {}),
+              }
+            : undefined
         )
         if (!active) return
         setAttemptId(data.attempt.id)
         setExpiresAtMs(data.attempt.expiresAtMs)
         setExamTitle(data.attempt.examTitle)
+        if (typeof data.attempt.marksPerCorrectCenti === "number") {
+          setMarksPerCorrectCenti(data.attempt.marksPerCorrectCenti)
+        }
+        if (typeof data.attempt.negativeMarkCenti === "number") {
+          setNegativeMarkCenti(data.attempt.negativeMarkCenti)
+        }
+        if (data.attempt.examMode) {
+          setSelectedExamMode(data.attempt.examMode)
+        }
         setQuestions(
           hydrateAttemptQuestions(data.attempt.id, data.attempt.questions)
         )
@@ -419,6 +504,7 @@ export function ExamRoomClient({
     result,
     examId,
     challengeId,
+    selectedExamMode,
     hydrateAttemptQuestions,
   ])
 
@@ -1021,6 +1107,57 @@ export function ExamRoomClient({
                 )}
               </div>
 
+              {/* In-App vs OMR Exam Mode Choice */}
+              <div className="flex flex-col gap-1.5 rounded-md border border-border bg-muted/30 p-3">
+                <span className="text-xs font-extrabold text-foreground">
+                  আপনি কীভাবে পরীক্ষা দিতে চান?
+                </span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedExamMode("IN_APP")}
+                    className={cn(
+                      "rounded-md border px-2.5 py-2 text-left text-xs font-bold transition-colors",
+                      selectedExamMode === "IN_APP"
+                        ? "border-primary bg-accent text-accent-text"
+                        : "border-border bg-surface-elevated text-foreground hover:bg-muted/50"
+                    )}
+                  >
+                    <div>In-App</div>
+                    <div className="text-[11px] font-semibold opacity-75">
+                      {videoGate.durationMin}m
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedExamMode("OMR")}
+                    className={cn(
+                      "rounded-md border px-2.5 py-2 text-left text-xs font-bold transition-colors",
+                      selectedExamMode === "OMR"
+                        ? "border-primary bg-accent text-accent-text"
+                        : "border-border bg-surface-elevated text-foreground hover:bg-muted/50"
+                    )}
+                  >
+                    <div>OMR Mode</div>
+                    <div className="text-[11px] font-semibold opacity-75">
+                      {videoGate.durationMin + 15}m (+15m)
+                    </div>
+                  </button>
+                </div>
+                {selectedExamMode === "OMR" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => setOmrSheetOpen(true)}
+                    className="mt-1 h-8 w-full rounded-md text-xs font-bold"
+                  >
+                    <Printer data-icon="inline-start" aria-hidden="true" />
+                    Printable OMR Sheet
+                  </Button>
+                )}
+              </div>
+
               <Button
                 type="button"
                 size="default"
@@ -1348,6 +1485,7 @@ export function ExamRoomClient({
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <ReadingComfortPopover compact />
               {videoGate?.videoLesson && (
                 <Button
                   type="button"
@@ -1447,6 +1585,144 @@ export function ExamRoomClient({
             className="h-1 rounded-none"
           />
         </section>
+
+        {/* Competitive Cutoff & Rank Benchmark Strip */}
+        {meritList && (meritList.cutoffMarkCenti !== undefined || meritList.totalParticipants > 0) && (
+          <section
+            aria-label="Competitive benchmark"
+            className="grid grid-cols-2 gap-3 rounded-lg border border-border/65 bg-surface-elevated p-4 shadow-2xs sm:grid-cols-4"
+          >
+            <div className="rounded-md bg-muted/40 px-3 py-2.5 text-center">
+              <p className="text-xs font-semibold text-muted-foreground">
+                মোট পরীক্ষার্থী
+              </p>
+              <p className="mt-1 font-display text-lg font-extrabold text-foreground tabular-nums">
+                {meritList.totalParticipants.toLocaleString()}
+              </p>
+            </div>
+            <div className="rounded-md bg-success-subtle/60 px-3 py-2.5 text-center">
+              <p className="text-xs font-semibold text-success">
+                উত্তীর্ণ হয়েছে
+              </p>
+              <p className="mt-1 font-display text-lg font-extrabold text-success tabular-nums">
+                {(meritList.passedCount ?? 0).toLocaleString()}
+              </p>
+            </div>
+            <div className="rounded-md bg-accent/60 px-3 py-2.5 text-center">
+              <p className="text-xs font-semibold text-accent-text">
+                কাট মার্ক (Cutoff)
+              </p>
+              <p className="mt-1 font-display text-lg font-extrabold text-accent-text tabular-nums">
+                {typeof meritList.cutoffMarkCenti === "number"
+                  ? formatCentiMarks(meritList.cutoffMarkCenti)
+                  : "—"}
+              </p>
+            </div>
+            <div
+              className={cn(
+                "rounded-md px-3 py-2.5 text-center",
+                meritList.userPassed === true
+                  ? "bg-success-subtle/75"
+                  : meritList.userPassed === false
+                    ? "bg-warning-subtle/75"
+                    : "bg-muted/40"
+              )}
+            >
+              <p className="text-xs font-semibold text-foreground">
+                {meritList.isHypothetical
+                  ? "আপনার অবস্থান হতো"
+                  : "আপনার অবস্থান"}
+              </p>
+              <p className="mt-1 font-display text-lg font-extrabold text-foreground tabular-nums">
+                {meritList.userRank !== null
+                  ? `#${meritList.userRank.toLocaleString()}`
+                  : meritList.hypotheticalRank !== null &&
+                      meritList.hypotheticalRank !== undefined
+                    ? `#${meritList.hypotheticalRank.toLocaleString()}`
+                    : "—"}
+              </p>
+              {meritList.userPassed !== null &&
+                meritList.userPassed !== undefined && (
+                  <p
+                    className={cn(
+                      "text-[11px] font-bold",
+                      meritList.userPassed ? "text-success" : "text-warning"
+                    )}
+                  >
+                    {meritList.userPassed ? "Passed Cutoff ✓" : "Below Cutoff"}
+                  </p>
+                )}
+            </div>
+          </section>
+        )}
+
+        {/* Subject-Wise Mark Sheet Table */}
+        {Array.isArray(attempt.subjectMarkSheet) &&
+          attempt.subjectMarkSheet.length > 0 && (
+            <Card className="overflow-hidden rounded-lg border border-border/65 bg-surface-elevated py-0 shadow-2xs">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/50 px-5 py-3.5">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2
+                    className="size-4 text-success"
+                    aria-hidden="true"
+                  />
+                  <CardTitle className="font-display text-base font-bold text-foreground">
+                    Subject-Wise Mark Sheet (বিষয়ভিত্তিক মার্কশিট)
+                  </CardTitle>
+                </div>
+                <Badge
+                  variant="outline"
+                  className="rounded-sm text-xs font-bold tabular-nums"
+                >
+                  {attempt.subjectMarkSheet.length} subjects
+                </Badge>
+              </CardHeader>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/35">
+                      <TableHead className="px-4 font-extrabold">
+                        বিষয় (Subject)
+                      </TableHead>
+                      <TableHead className="text-center font-extrabold text-success">
+                        সঠিক
+                      </TableHead>
+                      <TableHead className="text-center font-extrabold text-destructive-text">
+                        ভুল
+                      </TableHead>
+                      <TableHead className="hidden text-center font-extrabold sm:table-cell">
+                        স্কিপড
+                      </TableHead>
+                      <TableHead className="px-4 text-right font-extrabold">
+                        মার্ক
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="tabular-nums">
+                    {attempt.subjectMarkSheet.map((row) => (
+                      <TableRow key={row.subjectId}>
+                        <TableCell className="px-4 font-bold text-foreground">
+                          {row.subjectName}
+                        </TableCell>
+                        <TableCell className="text-center font-bold text-success">
+                          {row.correct}
+                        </TableCell>
+                        <TableCell className="text-center font-bold text-destructive-text">
+                          {row.wrong}
+                        </TableCell>
+                        <TableCell className="hidden text-center font-semibold text-muted-foreground sm:table-cell">
+                          {row.skipped}
+                        </TableCell>
+                        <TableCell className="px-4 text-right font-extrabold text-foreground">
+                          {formatCentiMarks(row.marksCenti)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
 
         {/* Official Live Exam Merit List (shown once live exam concludes / publishes) */}
         {meritList && meritList.totalParticipants > 0 && (
@@ -1657,7 +1933,10 @@ export function ExamRoomClient({
         {/* Single Seamless Editorial Answer Review Paper */}
         <section
           aria-label="Answer review"
-          className="divide-y divide-border/55 overflow-hidden rounded-lg border border-border/65 bg-surface-elevated shadow-2xs"
+          className={cn(
+            "divide-y divide-border/55 overflow-hidden rounded-lg border border-border/65 bg-surface-elevated shadow-2xs",
+            readingSurfaceClass(readingTheme)
+          )}
         >
           {filteredGraded.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
@@ -1717,7 +1996,7 @@ export function ExamRoomClient({
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-0.5">
                       <span
                         className={cn(
                           "mr-1 rounded-sm px-2 py-0.5 text-xs font-extrabold tabular-nums",
@@ -1732,6 +2011,52 @@ export function ExamRoomClient({
                           ? "Skipped"
                           : `${formatCentiMarks(gq.awardedMarksCenti)} pts`}
                       </span>
+                      <QuestionAnalyticsButton
+                        questionId={gq.questionId}
+                        initialStats={gq.crowdStats}
+                        statementHint={statement}
+                      />
+                      <PlayQuestionAudioButton
+                        onPlay={() => {
+                          const allAudio: AudioQuestionItem[] =
+                            filteredGraded.map((item) => {
+                              const itemExp = explanations[item.questionId]
+                              const itemOpts =
+                                item.options ?? itemExp?.options ?? []
+                              const rightOpt = itemOpts.find(
+                                (o) =>
+                                  o.isCorrect ||
+                                  o.optionKey === item.correctOptionKey
+                              )
+                              return {
+                                id: item.questionId,
+                                statement:
+                                  item.statement || itemExp?.statement || "",
+                                correctLabel: rightOpt?.label,
+                                explanation:
+                                  item.explanation || itemExp?.explanation || "",
+                              }
+                            })
+                          const idx = allAudio.findIndex(
+                            (a) => a.id === gq.questionId
+                          )
+                          setAudioQueue(allAudio)
+                          setAudioStartIndex(Math.max(0, idx))
+                        }}
+                      />
+                      <AskAiQuestionButton
+                        statement={statement}
+                        correctLabel={
+                          options.find(
+                            (o) =>
+                              o.isCorrect || o.optionKey === gq.correctOptionKey
+                          )?.label
+                        }
+                      />
+                      <ReportQuestionButton
+                        questionId={gq.questionId}
+                        statementPreview={statement}
+                      />
                       <AddToDeckButton questionId={gq.questionId} />
                       <FavoriteQuestionButton
                         saved={isBookmarked(gq.questionId)}
@@ -1786,7 +2111,11 @@ export function ExamRoomClient({
                                     aria-hidden="true"
                                   />
                                 ) : (
-                                  opt.optionKey
+                                  formatOptionKeyLabel(
+                                    opt.optionKey,
+                                    optionLabelStyle,
+                                    statement
+                                  )
                                 )}
                               </span>
                               <span className="leading-snug text-pretty wrap-anywhere">
@@ -1812,7 +2141,12 @@ export function ExamRoomClient({
 
                   {/* Quiet Editorial Explanation Note */}
                   {showExplanations && explanation && (
-                    <div className="mt-3.5 rounded-md border-l-2 border-primary/45 bg-muted/40 px-3.5 py-2.5 text-sm leading-relaxed text-pretty wrap-anywhere text-foreground sm:ml-7">
+                    <div
+                      className={cn(
+                        "mt-3.5 rounded-md border-l-2 border-primary/45 bg-muted/40 px-3.5 py-2.5 text-pretty wrap-anywhere text-foreground sm:ml-7",
+                        readingFontClass(readingFontScale)
+                      )}
+                    >
                       <p className="mb-1 text-xs font-bold text-accent-text">
                         Explanation
                       </p>
@@ -1824,6 +2158,14 @@ export function ExamRoomClient({
             })
           )}
         </section>
+
+        {audioQueue && (
+          <AudioStudyPlayer
+            queue={audioQueue}
+            startIndex={audioStartIndex}
+            onClose={() => setAudioQueue(null)}
+          />
+        )}
       </div>
     )
   }
@@ -2029,6 +2371,8 @@ export function ExamRoomClient({
                 </PopoverContent>
               </Popover>
 
+              <ReadingComfortPopover compact />
+
               <Button
                 type="button"
                 size="icon-xs"
@@ -2075,6 +2419,46 @@ export function ExamRoomClient({
                 {error}
               </AlertDescription>
             </Alert>
+          </div>
+        )}
+
+        {/* Dismissible Marking Scheme Notice Banner */}
+        {!markingBannerDismissed && (
+          <div className="flex items-center justify-between gap-2 border-b border-warning/25 bg-warning-subtle/60 px-4 py-2 text-xs font-bold text-warning sm:px-6">
+            <span className="flex items-center gap-2">
+              <Bell className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                প্রতি প্রশ্নের মান +{formatCentiMarks(marksPerCorrectCenti)}
+                {negativeMarkCenti > 0
+                  ? ` ও ভুল উত্তরের জন্য −${formatCentiMarks(negativeMarkCenti)} কাটা যাবে।`
+                  : " (কোনো নেগেটিভ মার্কিং নেই)।"}
+                {selectedExamMode === "OMR" ? " · OMR Mode Active" : ""}
+              </span>
+            </span>
+            <div className="flex shrink-0 items-center gap-1">
+              {selectedExamMode === "OMR" && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => setOmrSheetOpen(true)}
+                  className="h-6 rounded-sm px-2 text-xs font-extrabold text-warning hover:bg-warning/15"
+                >
+                  <Printer className="size-3" aria-hidden="true" />
+                  OMR
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Dismiss marking notice"
+                onClick={() => setMarkingBannerDismissed(true)}
+                className="size-6 rounded-sm text-warning hover:bg-warning/15"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </Button>
+            </div>
           </div>
         )}
 
@@ -2138,7 +2522,11 @@ export function ExamRoomClient({
                           isAnswered ? "text-primary" : "text-muted-foreground"
                         )}
                       >
-                        {String(idx + 1).padStart(2, "0")}.
+                        {formatQuestionNumber(
+                          idx + 1,
+                          optionLabelStyle,
+                          q.statement
+                        )}
                       </span>
                       <span>{q.statement}</span>
                     </h2>
@@ -2177,7 +2565,11 @@ export function ExamRoomClient({
                                 : "border-border/80 bg-transparent text-muted-foreground group-hover:border-primary/45 group-hover:text-foreground"
                             )}
                           >
-                            {opt.optionKey}
+                            {formatOptionKeyLabel(
+                              opt.optionKey,
+                              optionLabelStyle,
+                              q.statement
+                            )}
                           </span>
                           <span className="flex-1 leading-snug text-pretty wrap-anywhere">
                             {opt.label}
@@ -2252,6 +2644,12 @@ export function ExamRoomClient({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <PrintableOmrDialog
+        open={omrSheetOpen}
+        onOpenChange={setOmrSheetOpen}
+        totalQuestions={Math.max(20, questions.length || videoGate?.questionCount || 200)}
+        examTitle={examTitle || "Vittimul MCQ OMR Sheet"}
+      />
     </div>
   )
 }

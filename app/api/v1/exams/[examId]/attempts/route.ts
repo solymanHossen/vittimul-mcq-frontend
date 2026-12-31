@@ -25,6 +25,7 @@ async function handleStartAttempt(request: NextRequest, context: RouteContext) {
   const { examId } = await context.params
 
   let challengeId: string | null = null
+  let examMode: "IN_APP" | "OMR" = "IN_APP"
   const rawBody = await request.text()
   if (rawBody.trim().length > 0) {
     if (Buffer.byteLength(rawBody, "utf8") > 64 * 1024) {
@@ -44,6 +45,7 @@ async function handleStartAttempt(request: NextRequest, context: RouteContext) {
       return apiValidationError(parsed.error)
     }
     challengeId = parsed.data.challengeId ?? null
+    examMode = parsed.data.examMode ?? "IN_APP"
   }
 
   const isResuming = await hubDb.attempts.hasActiveInProgress(
@@ -73,7 +75,8 @@ async function handleStartAttempt(request: NextRequest, context: RouteContext) {
   const result = await hubDb.attempts.startForExam(
     auth.user.id,
     examId,
-    challengeId
+    challengeId,
+    { examMode }
   )
   if (!result.ok) {
     return apiError(result.message, result.status, result.code)
@@ -87,6 +90,7 @@ async function handleStartAttempt(request: NextRequest, context: RouteContext) {
         examId: attempt.examId,
         examTitle: attempt.examTitle,
         examType: attempt.examType,
+        examMode: attempt.examMode ?? examMode,
         isRanked: attempt.isRanked ?? true,
         isArchivePractice: attempt.isArchivePractice ?? false,
         status: attempt.status,

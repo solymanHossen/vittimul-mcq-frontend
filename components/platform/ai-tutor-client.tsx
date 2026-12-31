@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
@@ -79,10 +80,12 @@ function formatTutorPlainText(raw: string): string {
 
 export function AiTutorClient() {
   const queryClient = useQueryClient()
+  const searchParams = useSearchParams()
+  const initialQueryPrompt = (searchParams.get("q") ?? "").trim()
   const [activeSessionId, setActiveSessionId] = useState<string>("")
   const [sessionFilter, setSessionFilter] = useState<SessionFilter>("ALL")
   const [searchQuery, setSearchQuery] = useState("")
-  const [prompt, setPrompt] = useState("")
+  const [prompt, setPrompt] = useState(initialQueryPrompt)
   const [sending, setSending] = useState(false)
   const [creatingSession, setCreatingSession] = useState(false)
   const [limitError, setLimitError] = useState<string | null>(null)

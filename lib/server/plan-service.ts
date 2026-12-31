@@ -48,8 +48,11 @@ export interface SeedPlanDefinition {
   accentColor: string
   monthlyPricePaisa: number
   quarterlyPricePaisa: number
+  semiAnnualPricePaisa?: number
   yearlyPricePaisa: number
   lifetimePricePaisa: number
+  allowedCategoryCodes?: string[] | null
+  includesVideos?: boolean
   dailyExamLimit: number | null
   dailyAiTutorLimit: number | null
   maxFriendChallengesPerDay: number | null
@@ -92,8 +95,11 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SeedPlanDefinition[] = [
     accentColor: "#475569",
     monthlyPricePaisa: 0,
     quarterlyPricePaisa: 0,
+    semiAnnualPricePaisa: 0,
     yearlyPricePaisa: 0,
     lifetimePricePaisa: 0,
+    allowedCategoryCodes: null,
+    includesVideos: false,
     dailyExamLimit: 5,
     dailyAiTutorLimit: 5,
     maxFriendChallengesPerDay: 2,
@@ -126,8 +132,11 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SeedPlanDefinition[] = [
     accentColor: "#2563EB",
     monthlyPricePaisa: 29900,
     quarterlyPricePaisa: 79900,
+    semiAnnualPricePaisa: 149900,
     yearlyPricePaisa: 249900,
     lifetimePricePaisa: 499900,
+    allowedCategoryCodes: null,
+    includesVideos: true,
     dailyExamLimit: null,
     dailyAiTutorLimit: 50,
     maxFriendChallengesPerDay: 15,
@@ -161,8 +170,11 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SeedPlanDefinition[] = [
     accentColor: "#7C3AED",
     monthlyPricePaisa: 59900,
     quarterlyPricePaisa: 159900,
+    semiAnnualPricePaisa: 299900,
     yearlyPricePaisa: 499900,
     lifetimePricePaisa: 899900,
+    allowedCategoryCodes: null,
+    includesVideos: true,
     dailyExamLimit: null,
     dailyAiTutorLimit: null,
     maxFriendChallengesPerDay: null,
@@ -561,8 +573,13 @@ function mapPrismaPlan(
     accentColor: row.accentColor,
     monthlyPricePaisa: row.monthlyPricePaisa,
     quarterlyPricePaisa: row.quarterlyPricePaisa,
+    semiAnnualPricePaisa: row.semiAnnualPricePaisa,
     yearlyPricePaisa: row.yearlyPricePaisa,
     lifetimePricePaisa: row.lifetimePricePaisa,
+    allowedCategoryCodes: Array.isArray(row.allowedCategoryCodes)
+      ? row.allowedCategoryCodes.filter((c): c is string => typeof c === "string")
+      : null,
+    includesVideos: row.includesVideos,
     currency: row.currency,
     dailyExamLimit: row.dailyExamLimit,
     dailyAiTutorLimit: row.dailyAiTutorLimit,
@@ -805,8 +822,10 @@ async function ensureDefaultPlansPrisma(): Promise<void> {
         accentColor: plan.accentColor,
         monthlyPricePaisa: plan.monthlyPricePaisa,
         quarterlyPricePaisa: plan.quarterlyPricePaisa,
+        semiAnnualPricePaisa: plan.semiAnnualPricePaisa ?? 0,
         yearlyPricePaisa: plan.yearlyPricePaisa,
         lifetimePricePaisa: plan.lifetimePricePaisa,
+        includesVideos: plan.includesVideos ?? true,
         dailyExamLimit: plan.dailyExamLimit,
         dailyAiTutorLimit: plan.dailyAiTutorLimit,
         maxFriendChallengesPerDay: plan.maxFriendChallengesPerDay,

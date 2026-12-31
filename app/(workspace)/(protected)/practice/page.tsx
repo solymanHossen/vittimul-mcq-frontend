@@ -60,12 +60,14 @@ async function PracticeContent({
       : undefined
   const rawView =
     typeof params.view === "string" ? params.view.trim().toLowerCase() : ""
-  const initialView: "decks" | "review" | "saved" =
+  const initialView: "decks" | "review" | "saved" | "wrong" =
     initialMode || rawView === "review"
       ? "review"
-      : rawView === "saved" || rawView === "favorites"
-        ? "saved"
-        : "decks"
+      : rawView === "wrong" || rawView === "mistakes"
+        ? "wrong"
+        : rawView === "saved" || rawView === "favorites"
+          ? "saved"
+          : "decks"
 
   return (
     <FsrsDeckClient

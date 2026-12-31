@@ -186,6 +186,8 @@ export interface Question {
   stats: {
     totalAttempts: number
     totalCorrect: number
+    totalSkipped?: number
+    optionCounts?: Partial<Record<OptionKey, number>>
     avgTimeSec: number
   }
 }
@@ -222,6 +224,12 @@ export interface Exam {
   durationMin: number
   marksPerCorrectCenti: number
   negativeMarkCenti: number
+  cutoffMarkCenti?: number | null
+  syllabusSummary?: string | null
+  supportsOmr?: boolean
+  omrExtraMin?: number
+  seasonTag?: string | null
+  studyResourceCount?: number
   difficulty?: number
   archiveYear?: number | null
   archiveSession?: string | null
@@ -267,7 +275,197 @@ export interface ExamMeritList {
   percentile: number | null
   avgScoreCenti: number
   topScoreCenti: number
+  cutoffMarkCenti?: number | null
+  passedCount?: number
+  userPassed?: boolean | null
+  hypotheticalRank?: number | null
+  isHypothetical?: boolean
   topScorers: ExamMeritEntry[]
+}
+
+export interface SubjectMarkSheetRow {
+  subjectId: string
+  subjectName: string
+  totalQuestions: number
+  correct: number
+  wrong: number
+  skipped: number
+  marksCenti: number
+  accuracyPct: number
+}
+
+export interface QuestionCrowdStats {
+  totalRespondents: number
+  totalCorrect: number
+  totalWrong: number
+  totalSkipped: number
+  correctPct: number
+  wrongPct: number
+  skippedPct: number
+  optionCounts: Record<OptionKey, number>
+}
+
+export type ExamModeType = "IN_APP" | "OMR"
+export type StudyResourceKind =
+  | "PDF_LECTURE"
+  | "SYLLABUS"
+  | "OMR_SHEET"
+  | "STUDY_NOTE"
+export type KnowledgeEntryKind =
+  | "DYNAMIC_INFO"
+  | "CURRENT_AFFAIRS"
+  | "ENCYCLOPEDIA"
+  | "CORRECTION"
+
+export interface StudyResourceDto {
+  id: string
+  title: string
+  description: string | null
+  kind: StudyResourceKind
+  fileUrl: string | null
+  contentMd: string | null
+  pageCount: number
+  isFree: boolean
+  categoryId: string | null
+  categoryName: string | null
+  subjectId: string | null
+  subjectName: string | null
+  topicId: string | null
+  topicName: string | null
+  examId: string | null
+  examTitle: string | null
+  order: number
+  createdAtMs: number
+}
+
+export interface KnowledgeEntryDto {
+  id: string
+  kind: KnowledgeEntryKind
+  title: string
+  summary: string | null
+  content: string
+  categoryTag: string | null
+  subjectId: string | null
+  subjectName: string | null
+  linkedQuestionId: string | null
+  linkedExamId: string | null
+  effectiveDateMs: number | null
+  verifiedAtMs: number | null
+  isPinned: boolean
+  createdAtMs: number
+}
+
+export interface TodayAgendaSummary {
+  dateIso: string
+  totalLiveExams: number
+  remainingLiveExams: number
+  totalMarks: number
+  totalDurationMin: number
+  totalVideoClasses: number
+}
+
+export interface RoutineExamItem {
+  id: string
+  title: string
+  type: ExamType
+  status: ContentStatus
+  scheduleStatus: "LIVE" | "UPCOMING" | "COMPLETED"
+  dateIso: string
+  startsAtMs: number | null
+  endsAtMs: number | null
+  durationMin: number
+  totalMarks: number
+  questionCount: number
+  marksPerCorrectCenti: number
+  negativeMarkCenti: number
+  categoryId: string | null
+  categoryCode: string
+  categoryName: string
+  subjectId: string | null
+  subjectName: string | null
+  syllabusSummary: string | null
+  seasonTag: string | null
+  supportsOmr: boolean
+  omrExtraMin: number
+  studyMaterialCount: number
+  hasVideo: boolean
+  userAttempted: boolean
+  userInProgress: boolean
+}
+
+export interface WrongUnansweredItem {
+  questionId: string
+  outcome: "WRONG" | "UNANSWERED" | "CORRECT"
+  statement: string
+  explanation: string
+  options: Array<{ optionKey: OptionKey; label: string; isCorrect: boolean }>
+  selectedOptionKey: OptionKey | null
+  correctOptionKey: OptionKey
+  subjectId: string
+  subjectName: string
+  topicId: string
+  topicName: string
+  examId: string
+  examTitle: string
+  examType: ExamType
+  examSourceNames: string[]
+  attemptedAtMs: number
+  crowdStats: QuestionCrowdStats
+}
+
+export interface CentralResultItem {
+  attemptId: string
+  examId: string
+  examTitle: string
+  examType: ExamType
+  categoryName: string
+  submittedAtMs: number
+  durationSec: number
+  totalQuestions: number
+  totalCorrect: number
+  totalWrong: number
+  totalSkipped: number
+  finalScoreCenti: number
+  accuracyPct: number
+  cutoffMarkCenti: number | null
+  passed: boolean | null
+  rank: number | null
+  totalParticipants: number
+  isHypothetical: boolean
+  isArchivePractice: boolean
+  examMode: ExamModeType
+  subjectPreview: Array<{
+    subjectName: string
+    marksCenti: number
+    correct: number
+    wrong: number
+  }>
+}
+
+export interface GlobalSearchResponse {
+  query: string
+  solutionsLocked?: boolean
+  questions: Array<{
+    id: string
+    statement: string
+    explanation: string
+    subjectName: string
+    topicName: string
+    examSourceNames: string[]
+    options: Array<{ optionKey: OptionKey; label: string; isCorrect: boolean }>
+    crowdStats: QuestionCrowdStats
+  }>
+  exams: Array<{
+    id: string
+    title: string
+    type: ExamType
+    status: ContentStatus
+    categoryName: string
+    durationMin: number
+    questionCount: number
+  }>
+  resources: StudyResourceDto[]
+  knowledge: KnowledgeEntryDto[]
 }
 
 export interface SealedAttemptReceipt {
@@ -294,6 +492,7 @@ export interface ArchivedExamUserState {
   lastAttemptedAtMs: number | null
   inProgressAttemptId: string | null
   isBookmarked: boolean
+  isChecked?: boolean
 }
 
 export interface ArchivedExamItem {
@@ -392,6 +591,7 @@ export interface ExamAttempt {
   challengeId?: string | null
   isRanked?: boolean
   isArchivePractice?: boolean
+  examMode?: ExamModeType
   status: AttemptStatus
   marksPerCorrectCenti: number
   negativeMarkCenti: number

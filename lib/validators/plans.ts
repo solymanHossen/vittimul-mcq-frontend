@@ -12,6 +12,7 @@ export const planTierSchema = z.enum(["FREE", "PRO", "ULTIMATE"])
 export const billingCycleSchema = z.enum([
   "MONTHLY",
   "QUARTERLY",
+  "SEMI_ANNUAL",
   "YEARLY",
   "LIFETIME",
 ])
@@ -146,8 +147,11 @@ export const adminCreatePlanSchema = z.object({
   accentColor: z.string().trim().regex(HEX_COLOR_REGEX).default("#2563EB"),
   monthlyPricePaisa: z.number().int().min(0).max(50_000_000),
   quarterlyPricePaisa: z.number().int().min(0).max(50_000_000),
+  semiAnnualPricePaisa: z.number().int().min(0).max(50_000_000).optional(),
   yearlyPricePaisa: z.number().int().min(0).max(50_000_000),
   lifetimePricePaisa: z.number().int().min(0).max(100_000_000),
+  allowedCategoryCodes: z.array(z.string().trim().min(1).max(32)).nullable().optional(),
+  includesVideos: z.boolean().optional(),
   dailyExamLimit: optionalLimitSchema,
   dailyAiTutorLimit: optionalLimitSchema,
   maxFriendChallengesPerDay: optionalLimitSchema,

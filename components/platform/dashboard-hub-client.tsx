@@ -20,6 +20,7 @@ import type {
   DailyOutputPoint,
   Exam,
   LeaderboardEntry,
+  TodayAgendaSummary,
   Topic,
   TopicMastery,
 } from "@/types/domain"
@@ -97,6 +98,7 @@ interface WorkspaceSummaryData {
   topLeaderboard?: LeaderboardEntry[]
   currentUserEntry?: LeaderboardEntry
   recentActivities?: RecentActivityItem[]
+  todayAgenda?: TodayAgendaSummary
 }
 
 const EMPTY_ATTEMPTS: AttemptSummary[] = []
@@ -517,6 +519,51 @@ export function DashboardHubClient() {
           onUpdateGoal={persistDailyGoal}
           onLaunchPractice={handleLaunchPractice}
         />
+        {summary.todayAgenda && summary.todayAgenda.totalLiveExams > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-surface-elevated px-4 py-3 text-xs font-bold shadow-2xs sm:px-5 sm:text-sm">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
+              <span className="font-extrabold text-accent-text">
+                Today&apos;s Live Agenda:
+              </span>
+              <span className="text-foreground">
+                <strong>{summary.todayAgenda.totalLiveExams}</strong> Exams (
+                {summary.todayAgenda.remainingLiveExams} remaining)
+              </span>
+              <span className="text-muted-foreground">
+                {summary.todayAgenda.totalMarks} marks ·{" "}
+                {summary.todayAgenda.totalDurationMin}m
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                asChild
+                variant="outline"
+                size="xs"
+                className="h-8 rounded-lg px-2.5 text-xs font-extrabold"
+              >
+                <Link href="/exams?tab=routine">Routine</Link>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                size="xs"
+                className="h-8 rounded-lg px-2.5 text-xs font-extrabold"
+              >
+                <Link href="/practice?view=wrong">Wrong Bank</Link>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                size="xs"
+                className="h-8 rounded-lg px-2.5 text-xs font-extrabold"
+              >
+                <Link href="/study-materials?view=knowledge">
+                  Dynamic Info
+                </Link>
+              </Button>
+            </div>
+          </div>
+        )}
       </header>
       <span role="status" aria-live="polite" className="sr-only">
         {launchingKey

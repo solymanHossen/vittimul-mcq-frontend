@@ -4,15 +4,22 @@ import { getOrSetCache } from "@/lib/server/cache"
 import { isMemoryTestMode } from "@/lib/server/hub-db"
 import { getPlatformState } from "@/lib/server/platform-store"
 import { isLiveExamResultSealed } from "@/lib/live-exam-policy"
+import {
+  buildQuestionCrowdStats,
+  buildSubjectMarkSheet,
+} from "@/lib/server/ecosystem-service"
 import type {
   AttemptStatus,
   ConfidenceLevel,
   ExamMeritEntry,
   ExamMeritList,
+  ExamModeType,
   ExamType,
   OptionKey,
+  QuestionCrowdStats,
   QuestionOption,
   SealedAttemptReceipt,
+  SubjectMarkSheetRow,
 } from "@/types/domain"
 
 export interface ExamReviewOption {
@@ -35,8 +42,11 @@ export interface ExamReviewItem {
   changedCount: number
   statement: string
   explanation: string
+  subjectId?: string
+  subjectName?: string
   options: ExamReviewOption[]
   examSourceNames: string[]
+  crowdStats?: QuestionCrowdStats
 }
 
 export interface PublishedExamAttemptPayload {
@@ -45,6 +55,7 @@ export interface PublishedExamAttemptPayload {
   examId: string
   examTitle: string
   examType: ExamType
+  examMode?: ExamModeType
   examRevisionVersion: number
   status: AttemptStatus
   marksPerCorrectCenti: number
@@ -60,6 +71,7 @@ export interface PublishedExamAttemptPayload {
   whatIfNoGuessScoreCenti: number
   secondThoughtLossCenti: number
   tabSwitchCount: number
+  subjectMarkSheet?: SubjectMarkSheetRow[]
   gradedQuestions: ExamReviewItem[]
   review: ExamReviewItem[]
 }
@@ -109,7 +121,13 @@ function computeMeritFromRows(
     durationSec: number
     submittedAtMs: number | null
   }>,
-  currentUserId: string
+  currentUserId: string,
+  options?: {
+    cutoffMarkCenti?: number | null
+    hypotheticalScoreCenti?: number | null
+    hypotheticalDurationSec?: number | null
+    isArchivePractice?: boolean
+  }
 ): ExamMeritList | null {
   if (rows.length === 0) return null
 
@@ -141,12 +159,22 @@ function computeMeritFromRows(
   const totalScore = sorted.reduce((sum, r) => sum + r.finalScoreCenti, 0)
   const avgScoreCenti = Math.round(totalScore / totalParticipants)
   const topScoreCenti = sorted[0]?.finalScoreCenti ?? 0
+  const cutoffMarkCenti =
+    options?.cutoffMarkCenti ??
+    (topScoreCenti > 0 ? Math.round(topScoreCenti * 0.6) : 0)
+  const passedCount = sorted.filter(
+    (r) => r.finalScoreCenti >= cutoffMarkCenti
+  ).length
 
   let userRank: number | null = null
+  let userScoreForCutoff: number | null = null
   const ranked: ExamMeritEntry[] = sorted.map((row, idx) => {
     const rank = idx + 1
     const isCurrentUser = row.userId === currentUserId
-    if (isCurrentUser) userRank = rank
+    if (isCurrentUser) {
+      userRank = rank
+      userScoreForCutoff = row.finalScoreCenti
+    }
     return {
       rank,
       userId: row.userId,
@@ -161,13 +189,30 @@ function computeMeritFromRows(
     }
   })
 
+  let hypotheticalRank: number | null = null
+  const isHypothetical = Boolean(
+    options?.isArchivePractice || (userRank === null && typeof options?.hypotheticalScoreCenti === "number")
+  )
+  if (typeof options?.hypotheticalScoreCenti === "number") {
+    const score = options.hypotheticalScoreCenti
+    const dur = options.hypotheticalDurationSec ?? 0
+    const ahead = sorted.filter(
+      (r) =>
+        r.finalScoreCenti > score ||
+        (r.finalScoreCenti === score && r.durationSec < dur)
+    ).length
+    hypotheticalRank = ahead + 1
+    if (userScoreForCutoff === null) userScoreForCutoff = score
+  }
+
+  const effectiveRank = userRank ?? hypotheticalRank
   const percentile =
-    userRank !== null
+    effectiveRank !== null
       ? totalParticipants <= 1
         ? 100
         : Math.max(
             1,
-            Math.round(((totalParticipants - userRank) / totalParticipants) * 100)
+            Math.round(((totalParticipants - effectiveRank) / totalParticipants) * 100)
           )
       : null
 
@@ -177,6 +222,12 @@ function computeMeritFromRows(
     percentile,
     avgScoreCenti,
     topScoreCenti,
+    cutoffMarkCenti,
+    passedCount,
+    userPassed:
+      userScoreForCutoff !== null ? userScoreForCutoff >= cutoffMarkCenti : null,
+    hypotheticalRank,
+    isHypothetical,
     topScorers: ranked.slice(0, 10),
   }
 }
@@ -206,18 +257,32 @@ export async function getExamParticipantCount(examId: string): Promise<number> {
 
 export async function getLiveExamMeritList(
   examId: string,
-  currentUserId: string
+  currentUserId: string,
+  options?: {
+    hypotheticalScoreCenti?: number | null
+    hypotheticalDurationSec?: number | null
+    isArchivePractice?: boolean
+    cutoffOverrideCenti?: number | null
+  }
 ): Promise<ExamMeritList | null> {
   if (isMemoryTestMode()) {
     const state = getPlatformState()
     const exam = state.exams.find((e) => e.id === examId)
-    if (!exam || exam.type !== "LIVE_MODEL_TEST") return null
+    if (!exam) return null
     const submitted = state.attempts.filter(
       (a) =>
         a.examId === examId &&
         a.status !== "IN_PROGRESS" &&
         a.isRanked !== false
     )
+    if (submitted.length === 0 && exam.type !== "LIVE_MODEL_TEST") return null
+    const totalMaxCenti =
+      (exam.questionCount ?? exam.questionIds.length) * exam.marksPerCorrectCenti
+    const cutoff =
+      options?.cutoffOverrideCenti ??
+      exam.cutoffMarkCenti ??
+      (totalMaxCenti > 0 ? Math.round(totalMaxCenti * 0.6) : null)
+
     return computeMeritFromRows(
       submitted.map((a) => ({
         userId: a.userId,
@@ -229,13 +294,27 @@ export async function getLiveExamMeritList(
         durationSec: a.durationSec,
         submittedAtMs: a.submittedAtMs,
       })),
-      currentUserId
+      currentUserId,
+      {
+        cutoffMarkCenti: cutoff,
+        hypotheticalScoreCenti: options?.hypotheticalScoreCenti,
+        hypotheticalDurationSec: options?.hypotheticalDurationSec,
+        isArchivePractice: options?.isArchivePractice,
+      }
     )
   }
 
   // Cache exam-wide aggregates + Top 10 merit list (eliminates 500-row truncation & exam-close stampedes)
-  const shared = await getOrSetCache(`merit:${examId}`, 45, async () => {
-    const [agg, topRows] = await Promise.all([
+  const shared = await getOrSetCache(`merit:v2:${examId}`, 45, async () => {
+    const [examMeta, agg, topRows] = await Promise.all([
+      prisma.exam.findFirst({
+        where: { id: examId },
+        select: {
+          cutoffMarkCenti: true,
+          questionCount: true,
+          marksPerCorrectCenti: true,
+        },
+      }),
       prisma.examAttempt.aggregate({
         where: {
           examId,
@@ -277,6 +356,23 @@ export async function getLiveExamMeritList(
         ? Math.round(agg._avg.finalScoreCenti)
         : 0
     const topScoreCenti = agg._max.finalScoreCenti ?? 0
+    const fallbackCutoff =
+      examMeta && examMeta.questionCount > 0
+        ? Math.round(examMeta.questionCount * examMeta.marksPerCorrectCenti * 0.6)
+        : Math.round(topScoreCenti * 0.6)
+    const cutoffMarkCenti = examMeta?.cutoffMarkCenti ?? fallbackCutoff
+    const passedCount =
+      totalParticipants > 0
+        ? await prisma.examAttempt.count({
+            where: {
+              examId,
+              status: { in: ["SUBMITTED", "AUTO_SUBMITTED"] },
+              isRanked: true,
+              finalScoreCenti: { gte: cutoffMarkCenti },
+            },
+          })
+        : 0
+
     const topScorers = topRows.map((r, idx) => ({
       rank: idx + 1,
       userId: r.userId,
@@ -289,24 +385,43 @@ export async function getLiveExamMeritList(
       submittedAtMs: r.submittedAt ? r.submittedAt.getTime() : null,
     }))
 
-    return { totalParticipants, avgScoreCenti, topScoreCenti, topScorers }
+    return {
+      totalParticipants,
+      avgScoreCenti,
+      topScoreCenti,
+      cutoffMarkCenti,
+      passedCount,
+      topScorers,
+    }
   })
 
   if (shared.totalParticipants === 0) {
+    const cutoff = options?.cutoffOverrideCenti ?? shared.cutoffMarkCenti ?? 0
+    const userPassed =
+      typeof options?.hypotheticalScoreCenti === "number"
+        ? options.hypotheticalScoreCenti >= cutoff
+        : null
     return {
       totalParticipants: 0,
       userRank: null,
       percentile: null,
       avgScoreCenti: 0,
       topScoreCenti: 0,
+      cutoffMarkCenti: cutoff,
+      passedCount: 0,
+      userPassed,
+      hypotheticalRank: null,
+      isHypothetical: Boolean(options?.isArchivePractice),
       topScorers: [],
     }
   }
 
   let userRank: number | null = null
+  let userScoreCenti: number | null = null
   const inTop = shared.topScorers.find((s) => s.userId === currentUserId)
   if (inTop) {
     userRank = inTop.rank
+    userScoreCenti = inTop.finalScoreCenti
   } else {
     const mine = await prisma.examAttempt.findFirst({
       where: {
@@ -319,6 +434,7 @@ export async function getLiveExamMeritList(
       orderBy: [{ finalScoreCenti: "desc" }, { durationSec: "asc" }],
     })
     if (mine) {
+      userScoreCenti = mine.finalScoreCenti
       const aheadCount = await prisma.examAttempt.count({
         where: {
           examId,
@@ -346,11 +462,39 @@ export async function getLiveExamMeritList(
     }
   }
 
+  let hypotheticalRank: number | null = null
+  const isHypothetical = Boolean(
+    options?.isArchivePractice ||
+      (userRank === null && typeof options?.hypotheticalScoreCenti === "number")
+  )
+  if (typeof options?.hypotheticalScoreCenti === "number") {
+    const score = options.hypotheticalScoreCenti
+    const dur = options.hypotheticalDurationSec ?? 0
+    const aheadCount = await prisma.examAttempt.count({
+      where: {
+        examId,
+        status: { in: ["SUBMITTED", "AUTO_SUBMITTED"] },
+        isRanked: true,
+        OR: [
+          { finalScoreCenti: { gt: score } },
+          {
+            finalScoreCenti: score,
+            durationSec: { lt: dur },
+          },
+        ],
+      },
+    })
+    hypotheticalRank = aheadCount + 1
+    if (userScoreCenti === null) userScoreCenti = score
+  }
+
+  const cutoffMarkCenti = options?.cutoffOverrideCenti ?? shared.cutoffMarkCenti
+  const effectiveRank = userRank ?? hypotheticalRank
   const percentile =
-    userRank !== null
+    effectiveRank !== null
       ? Number(
           (
-            ((shared.totalParticipants - userRank + 1) /
+            ((shared.totalParticipants - effectiveRank + 1) /
               shared.totalParticipants) *
             100
           ).toFixed(1)
@@ -363,6 +507,12 @@ export async function getLiveExamMeritList(
     percentile,
     avgScoreCenti: shared.avgScoreCenti,
     topScoreCenti: shared.topScoreCenti,
+    cutoffMarkCenti,
+    passedCount: shared.passedCount,
+    userPassed:
+      userScoreCenti !== null ? userScoreCenti >= cutoffMarkCenti : null,
+    hypotheticalRank,
+    isHypothetical,
     topScorers: shared.topScorers.map((entry) => ({
       ...entry,
       isCurrentUser: entry.userId === currentUserId,
@@ -445,6 +595,8 @@ export async function getExamResultForUser(
     }
 
     const questionsById = new Map(state.questions.map((q) => [q.id, q]))
+    const topicById = new Map(state.topics.map((t) => [t.id, t]))
+    const subjectById = new Map(state.subjects.map((s) => [s.id, s.name]))
     const explanations: Record<
       string,
       {
@@ -457,6 +609,9 @@ export async function getExamResultForUser(
 
     const review: ExamReviewItem[] = attempt.gradedQuestions.map((gq) => {
       const q = questionsById.get(gq.questionId)
+      const topic = q ? topicById.get(q.topicId) : undefined
+      const subjectId = topic?.subjectId ?? "general"
+      const subjectName = subjectById.get(subjectId) ?? "General"
       const statement = q?.statement ?? ""
       const explanation = q?.explanation ?? ""
       const opts = (q?.options ?? []).map((o) => ({
@@ -474,14 +629,36 @@ export async function getExamResultForUser(
         ...gq,
         statement,
         explanation,
+        subjectId,
+        subjectName,
         options: opts,
         examSourceNames: q?.examSourceNames ?? [],
+        crowdStats: buildQuestionCrowdStats({
+          totalAttempts: q?.stats.totalAttempts ?? 0,
+          totalCorrect: q?.stats.totalCorrect ?? 0,
+          totalSkipped: q?.stats.totalSkipped ?? 0,
+          optionCounts: q?.stats.optionCounts,
+          correctOptionKey: gq.correctOptionKey,
+        }),
       }
     })
 
+    const subjectMarkSheet = buildSubjectMarkSheet(
+      review.map((r) => ({
+        subjectId: r.subjectId ?? "general",
+        subjectName: r.subjectName ?? "General",
+        isCorrect: r.isCorrect,
+        awardedMarksCenti: r.awardedMarksCenti,
+      }))
+    )
+
     const meritList =
-      exam.type === "LIVE_MODEL_TEST"
-        ? await getLiveExamMeritList(examId, userId)
+      exam.type === "LIVE_MODEL_TEST" || attempt.isArchivePractice
+        ? await getLiveExamMeritList(examId, userId, {
+            hypotheticalScoreCenti: attempt.finalScoreCenti,
+            hypotheticalDurationSec: attempt.durationSec,
+            isArchivePractice: Boolean(attempt.isArchivePractice),
+          })
         : null
 
     return {
@@ -495,6 +672,7 @@ export async function getExamResultForUser(
         examId: attempt.examId,
         examTitle: attempt.examTitle,
         examType: attempt.examType,
+        examMode: (attempt.examMode ?? "IN_APP") as ExamModeType,
         examRevisionVersion: attempt.examRevisionVersion,
         status: attempt.status,
         marksPerCorrectCenti: attempt.marksPerCorrectCenti,
@@ -510,6 +688,7 @@ export async function getExamResultForUser(
         whatIfNoGuessScoreCenti: attempt.whatIfNoGuessScoreCenti,
         secondThoughtLossCenti: attempt.secondThoughtLossCenti,
         tabSwitchCount: attempt.tabSwitchCount,
+        subjectMarkSheet,
         gradedQuestions: review,
         review,
       },
@@ -560,6 +739,12 @@ export async function getExamResultForUser(
                     select: {
                       statement: true,
                       explanation: true,
+                      topic: {
+                        select: {
+                          subject: { select: { id: true, name: true } },
+                        },
+                      },
+                      stats: true,
                       options: { orderBy: { order: "asc" } },
                       examSources: { include: { examSource: true } },
                     },
@@ -671,14 +856,36 @@ export async function getExamResultForUser(
       changedCount: aq.changedCount,
       statement,
       explanation,
+      subjectId: liveQ?.topic?.subject?.id ?? "general",
+      subjectName: liveQ?.topic?.subject?.name ?? "General",
       options,
       examSourceNames: (liveQ?.examSources ?? []).map((s) => s.examSource.name),
+      crowdStats: buildQuestionCrowdStats({
+        totalAttempts: liveQ?.stats?.totalAttempts ?? 0,
+        totalCorrect: liveQ?.stats?.totalCorrect ?? 0,
+        totalSkipped: liveQ?.stats?.totalSkipped ?? 0,
+        optionCounts: liveQ?.stats?.optionCounts,
+        correctOptionKey,
+      }),
     }
   })
 
+  const subjectMarkSheet = buildSubjectMarkSheet(
+    review.map((r) => ({
+      subjectId: r.subjectId ?? "general",
+      subjectName: r.subjectName ?? "General",
+      isCorrect: r.isCorrect,
+      awardedMarksCenti: r.awardedMarksCenti,
+    }))
+  )
+
   const meritList =
-    dbExam.type === "LIVE_MODEL_TEST"
-      ? await getLiveExamMeritList(examId, userId)
+    dbExam.type === "LIVE_MODEL_TEST" || dbAttempt.isArchivePractice
+      ? await getLiveExamMeritList(examId, userId, {
+          hypotheticalScoreCenti: dbAttempt.finalScoreCenti,
+          hypotheticalDurationSec: dbAttempt.durationSec,
+          isArchivePractice: dbAttempt.isArchivePractice,
+        })
       : null
 
   return {
@@ -692,6 +899,7 @@ export async function getExamResultForUser(
       examId: dbAttempt.examId,
       examTitle: dbAttempt.examRevision?.title ?? dbExam.title,
       examType: dbExam.type,
+      examMode: (dbAttempt.examMode === "OMR" ? "OMR" : "IN_APP") as ExamModeType,
       examRevisionVersion: dbAttempt.examRevision?.version ?? 1,
       status: dbAttempt.status,
       marksPerCorrectCenti:
@@ -712,6 +920,7 @@ export async function getExamResultForUser(
       whatIfNoGuessScoreCenti: dbAttempt.whatIfNoGuessScoreCenti,
       secondThoughtLossCenti: dbAttempt.secondThoughtLossCenti,
       tabSwitchCount: dbAttempt.tabSwitchCount,
+      subjectMarkSheet,
       gradedQuestions: review,
       review,
     },

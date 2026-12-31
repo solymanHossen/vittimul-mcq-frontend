@@ -16,7 +16,12 @@ import type { ExamVideoGateInfo } from "@/types/domain"
 
 interface ExamRoomPageProps {
   params: Promise<{ examId: string }>
-  searchParams: Promise<{ challengeId?: string; view?: string }>
+  searchParams: Promise<{
+    challengeId?: string
+    view?: string
+    attemptId?: string
+    mode?: string
+  }>
 }
 
 export default async function ExamRoomPage({
@@ -24,7 +29,9 @@ export default async function ExamRoomPage({
   searchParams,
 }: ExamRoomPageProps) {
   const { examId } = await params
-  const { challengeId, view } = await searchParams
+  const { challengeId, view, attemptId, mode } = await searchParams
+  const initialExamMode =
+    mode?.toUpperCase() === "OMR" ? ("OMR" as const) : ("IN_APP" as const)
 
   let examCategory:
     | { name: string; code: string; brandColor: string; brandIcon: string }
@@ -66,8 +73,10 @@ export default async function ExamRoomPage({
         : false
 
       // Load existing result directly if requested (?view=result) OR if user already submitted while Live Exam is sealed
-      if (view === "result" || (!challengeId && liveSealed)) {
-        const existingRes = await getExamResultForUser(session.user.id, examId)
+      if (view === "result" || attemptId || (!challengeId && liveSealed)) {
+        const existingRes = await getExamResultForUser(session.user.id, examId, {
+          attemptId: attemptId ?? null,
+        })
         if (existingRes.ok) {
           initialResult = existingRes
         }
@@ -122,6 +131,7 @@ export default async function ExamRoomPage({
     <ExamRoomClient
       examId={examId}
       challengeId={challengeId}
+      initialExamMode={initialExamMode}
       examCategory={examCategory}
       initialVideoGate={initialVideoGate}
       initialResult={initialResult}

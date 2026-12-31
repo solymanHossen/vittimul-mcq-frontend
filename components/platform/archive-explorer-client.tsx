@@ -49,6 +49,24 @@ import {
   FilterSegmentGroup,
   FilterToolbar,
 } from "@/components/ui/filter-toolbar"
+import {
+  AskAiQuestionButton,
+  PlayQuestionAudioButton,
+  QuestionAnalyticsButton,
+  ReadingComfortPopover,
+  ReportQuestionButton,
+} from "@/components/platform/question-tools"
+import {
+  AudioStudyPlayer,
+  type AudioQuestionItem,
+} from "@/components/platform/audio-study-player"
+import {
+  formatOptionKeyLabel,
+  formatQuestionNumber,
+  readingFontClass,
+  readingSurfaceClass,
+} from "@/lib/bangla"
+import { useWorkspaceStore } from "@/stores/use-workspace-store"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import {
   Select,
@@ -172,6 +190,46 @@ export function ArchiveExplorerClient({
   >({})
   const [bookmarkBusyId, setBookmarkBusyId] = useState<string | null>(null)
   const [previewExamId, setPreviewExamId] = useState<string | null>(null)
+  const [checkedOverride, setCheckedOverride] = useState<Record<string, boolean>>({})
+  const [audioQueue, setAudioQueue] = useState<AudioQuestionItem[] | null>(null)
+  const [audioStartIndex, setAudioStartIndex] = useState(0)
+  const optionLabelStyle = useWorkspaceStore((s) => s.optionLabelStyle)
+  const readingTheme = useWorkspaceStore((s) => s.readingTheme)
+  const readingFontScale = useWorkspaceStore((s) => s.readingFontScale)
+
+  const readStatusQuery = useQuery({
+    queryKey: queryKeys.readStatus.type("EXAM"),
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const res = await api.get<{ checkedIds: string[] }>(
+        "/read-status?entityType=EXAM",
+        { signal }
+      )
+      return res.data.checkedIds ?? []
+    },
+  })
+
+  const checkedExamIds = useMemo(() => {
+    const set = new Set<string>(readStatusQuery.data ?? [])
+    for (const [id, val] of Object.entries(checkedOverride)) {
+      if (val) set.add(id)
+      else set.delete(id)
+    }
+    return set
+  }, [readStatusQuery.data, checkedOverride])
+
+  const toggleExamChecked = async (examId: string, nextChecked: boolean) => {
+    setCheckedOverride((prev) => ({ ...prev, [examId]: nextChecked }))
+    try {
+      await api.post("/read-status", {
+        entityType: "EXAM",
+        entityId: examId,
+        checked: nextChecked,
+      })
+    } catch {
+      // keep optimistic UI cleanly
+    }
+  }
 
   const debouncedSearch = useDebouncedValue(searchInput, 280)
 
@@ -787,6 +845,29 @@ export function ArchiveExplorerClient({
                             {item.archiveYear}
                           </span>
                         )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void toggleExamChecked(
+                              item.id,
+                              !checkedExamIds.has(item.id)
+                            )
+                          }
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-extrabold transition-colors",
+                            checkedExamIds.has(item.id)
+                              ? "border-primary/30 bg-accent text-accent-text"
+                              : "border-border bg-muted/45 text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {checkedExamIds.has(item.id) ? "✓ Checked" : "Unchecked"}
+                        </button>
+                        <Badge
+                          variant="warning"
+                          className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
+                        >
+                          OMR
+                        </Badge>
                       </div>
 
                       <Button
@@ -941,7 +1022,12 @@ export function ArchiveExplorerClient({
                         variant="outline"
                         size="sm"
                         className="h-10 rounded-md px-3.5 text-sm font-bold"
-                        onClick={() => setPreviewExamId(item.id)}
+                        onClick={() => {
+                          setPreviewExamId(item.id)
+                          if (!checkedExamIds.has(item.id)) {
+                            void toggleExamChecked(item.id, true)
+                          }
+                        }}
                       >
                         <BookOpen
                           data-icon="inline-start"
@@ -1057,27 +1143,75 @@ export function ArchiveExplorerClient({
                         Answer Key &amp; Explanations (
                         {detailQuery.data.questions.length})
                       </h3>
-                      <Button
-                        asChild
-                        size="sm"
-                        className="h-9 rounded-md px-3.5 text-sm font-extrabold"
-                      >
-                        <Link href={`/exams/${detailQuery.data.exam.id}`}>
-                          <Play data-icon="inline-start" aria-hidden="true" />
-                          Practice Now
-                        </Link>
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <ReadingComfortPopover compact />
+                        <Button
+                          asChild
+                          size="sm"
+                          className="h-9 rounded-md px-3.5 text-sm font-extrabold"
+                        >
+                          <Link href={`/exams/${detailQuery.data.exam.id}`}>
+                            <Play data-icon="inline-start" aria-hidden="true" />
+                            Practice Now
+                          </Link>
+                        </Button>
+                      </div>
                     </div>
-                    {detailQuery.data.questions.map((q) => (
+                    {detailQuery.data.questions.map((q, qIdx) => (
                       <div
                         key={q.questionId}
-                        className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-4 shadow-2xs"
+                        className={cn(
+                          "flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-4 shadow-2xs",
+                          readingSurfaceClass(readingTheme)
+                        )}
                       >
-                        <div className="text-base leading-relaxed font-extrabold text-pretty wrap-anywhere text-foreground">
-                          <span className="mr-1.5 text-accent-text tabular-nums">
-                            Q{q.position}.
-                          </span>
-                          <SafeRichText content={q.statement} as="span" />
+                        <div className="flex items-start justify-between gap-2">
+                          <div
+                            className={cn(
+                              "flex-1 font-extrabold text-pretty wrap-anywhere text-foreground",
+                              readingFontClass(readingFontScale)
+                            )}
+                          >
+                            <span className="mr-1.5 text-accent-text tabular-nums">
+                              {formatQuestionNumber(
+                                q.position,
+                                optionLabelStyle,
+                                q.statement
+                              )}
+                            </span>
+                            <SafeRichText content={q.statement} as="span" />
+                          </div>
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            <QuestionAnalyticsButton
+                              questionId={q.questionId}
+                              statementHint={q.statement}
+                            />
+                            <PlayQuestionAudioButton
+                              onPlay={() => {
+                                const queue: AudioQuestionItem[] =
+                                  detailQuery.data!.questions.map((item) => ({
+                                    id: item.questionId,
+                                    statement: item.statement,
+                                    correctLabel: item.options.find(
+                                      (o) => o.isCorrect
+                                    )?.label,
+                                    explanation: item.explanation,
+                                  }))
+                                setAudioQueue(queue)
+                                setAudioStartIndex(qIdx)
+                              }}
+                            />
+                            <AskAiQuestionButton
+                              statement={q.statement}
+                              correctLabel={
+                                q.options.find((o) => o.isCorrect)?.label
+                              }
+                            />
+                            <ReportQuestionButton
+                              questionId={q.questionId}
+                              statementPreview={q.statement}
+                            />
+                          </div>
                         </div>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           {q.options.map((opt) => (
@@ -1091,7 +1225,12 @@ export function ArchiveExplorerClient({
                               )}
                             >
                               <span className="font-mono text-sm font-extrabold">
-                                {opt.optionKey}.
+                                {formatOptionKeyLabel(
+                                  opt.optionKey,
+                                  optionLabelStyle,
+                                  q.statement
+                                )}
+                                .
                               </span>
                               <span className="leading-snug text-pretty wrap-anywhere">
                                 {opt.label}
@@ -1100,7 +1239,12 @@ export function ArchiveExplorerClient({
                           ))}
                         </div>
                         {q.explanation && (
-                          <div className="rounded-md border border-primary/20 bg-accent/45 px-3.5 py-3 text-sm leading-relaxed text-pretty wrap-anywhere text-foreground sm:text-base">
+                          <div
+                            className={cn(
+                              "rounded-md border border-primary/20 bg-accent/45 px-3.5 py-3 text-pretty wrap-anywhere text-foreground",
+                              readingFontClass(readingFontScale)
+                            )}
+                          >
                             <span className="font-extrabold text-accent-text">
                               Explanation:{" "}
                             </span>
@@ -1116,6 +1260,14 @@ export function ArchiveExplorerClient({
           </div>
         </DialogContent>
       </Dialog>
+
+      {audioQueue && (
+        <AudioStudyPlayer
+          queue={audioQueue}
+          startIndex={audioStartIndex}
+          onClose={() => setAudioQueue(null)}
+        />
+      )}
     </div>
   )
 }

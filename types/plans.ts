@@ -1,6 +1,11 @@
 export type PlanTier = "FREE" | "PRO" | "ULTIMATE"
 
-export type BillingCycle = "MONTHLY" | "QUARTERLY" | "YEARLY" | "LIFETIME"
+export type BillingCycle =
+  | "MONTHLY"
+  | "QUARTERLY"
+  | "SEMI_ANNUAL"
+  | "YEARLY"
+  | "LIFETIME"
 
 export type SubscriptionStatus =
   | "ACTIVE"
@@ -52,8 +57,11 @@ export interface SubscriptionPlanDto extends PlanEntitlements {
   accentColor: string
   monthlyPricePaisa: number
   quarterlyPricePaisa: number
+  semiAnnualPricePaisa?: number
   yearlyPricePaisa: number
   lifetimePricePaisa: number
+  allowedCategoryCodes?: string[] | null
+  includesVideos?: boolean
   currency: string
   features: string[]
   sortOrder: number
