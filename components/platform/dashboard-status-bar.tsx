@@ -532,8 +532,7 @@ export function DashboardStatusBar({
         onOpenChange={(open) => {
           setGoalOpen(open)
           if (open) {
-            setCustomGoalDraft(String(dailyGoal))
-            setGoalError(null)
+            goalForm.reset({ goal: String(dailyGoal) })
           }
         }}
       >

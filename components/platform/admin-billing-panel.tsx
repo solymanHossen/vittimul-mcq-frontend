@@ -36,10 +36,8 @@ import {
 import type {
   AdminBillingOverviewDto,
   BillingCycle,
-  CouponDiscountType,
   PaymentMethod,
   PaymentOrderDto,
-  PlanTier,
   PromoCouponDto,
   SubscriptionPlanDto,
 } from "@/types/plans"

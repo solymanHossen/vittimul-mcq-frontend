@@ -1019,28 +1019,31 @@ export function DashboardHubClient() {
             </DialogDescription>
           </DialogHeader>
           <form
-            onSubmit={quickTestForm.handleSubmit(async (values) => {
-              const topic =
-                values.mode === "WEAKEST" && activeWeakTopic
-                  ? {
-                      id: activeWeakTopic.topicId,
-                      name: activeWeakTopic.topicName,
-                    }
-                  : values.mode === "TOPIC"
-                    ? availableTopics.find(
-                        (item) =>
-                          item.id === (values.topicId || availableTopics[0]?.id)
-                      )
-                    : undefined
-              await handleLaunchPractice("modal_quick_test", {
-                topicId: topic?.id,
-                maxQuestions: values.questionCount,
-                title: topic
-                  ? `${topic.name} (${values.questionCount} Qs)`
-                  : `Quick Practice (${values.questionCount} Qs)`,
-                onSuccess: () => setQuickTestOpen(false),
-              })
-            })}
+            onSubmit={(event) => {
+              void quickTestForm.handleSubmit(async (values) => {
+                const topic =
+                  values.mode === "WEAKEST" && activeWeakTopic
+                    ? {
+                        id: activeWeakTopic.topicId,
+                        name: activeWeakTopic.topicName,
+                      }
+                    : values.mode === "TOPIC"
+                      ? availableTopics.find(
+                          (item) =>
+                            item.id ===
+                            (values.topicId || availableTopics[0]?.id)
+                        )
+                      : undefined
+                await handleLaunchPractice("modal_quick_test", {
+                  topicId: topic?.id,
+                  maxQuestions: values.questionCount,
+                  title: topic
+                    ? `${topic.name} (${values.questionCount} Qs)`
+                    : `Quick Practice (${values.questionCount} Qs)`,
+                  onSuccess: () => setQuickTestOpen(false),
+                })
+              })(event)
+            }}
             noValidate
             className="flex flex-col gap-4"
           >

@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { passwordPolicySchema } from "@/lib/validators"
-import { normalizePhoneNumber } from "@/lib/phone"
+import { isValidE164Phone, normalizePhoneNumber } from "@/lib/phone"
 import { extractYouTubeVideoId } from "@/lib/youtube"
 
 /* -------------------------------------------------------------------------- */
@@ -169,7 +169,7 @@ export const phoneRequestFormSchema = z
     rawPhone: z.string(),
   })
   .refine(
-    (d) => Boolean(normalizePhoneNumber(d.rawPhone, d.dialCode)),
+    (d) => isValidE164Phone(normalizePhoneNumber(d.rawPhone, d.dialCode)),
     {
       path: ["rawPhone"],
       message: "Please enter a valid mobile number.",
@@ -740,10 +740,13 @@ export const registerMobileRequestFormSchema = z
     dialCode: z.string().min(1),
     rawPhone: z.string(),
   })
-  .refine((d) => Boolean(normalizePhoneNumber(d.rawPhone, d.dialCode)), {
-    path: ["rawPhone"],
-    message: "Please enter a valid mobile number.",
-  })
+  .refine(
+    (d) => isValidE164Phone(normalizePhoneNumber(d.rawPhone, d.dialCode)),
+    {
+      path: ["rawPhone"],
+      message: "Please enter a valid mobile number.",
+    }
+  )
 export type RegisterMobileRequestFormValues = z.infer<
   typeof registerMobileRequestFormSchema
 >
