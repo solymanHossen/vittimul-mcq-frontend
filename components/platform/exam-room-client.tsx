@@ -2161,6 +2161,7 @@ export function ExamRoomClient({
 
         {audioQueue && (
           <AudioStudyPlayer
+            key={`${attemptId ?? "res"}-${audioStartIndex}-${audioQueue.length}`}
             queue={audioQueue}
             startIndex={audioStartIndex}
             onClose={() => setAudioQueue(null)}

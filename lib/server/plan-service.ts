@@ -17,7 +17,7 @@ import {
   getPlanPriceForCycle,
 } from "@/lib/plans"
 import { paymentWebhookSchema } from "@/lib/validators/plans"
-import type { Prisma } from "@/lib/generated/prisma/client"
+import { Prisma } from "@/lib/generated/prisma/client"
 import type {
   AdminBillingOverviewDto,
   BillingCycle,
@@ -2557,8 +2557,18 @@ export const planService = {
           accentColor: input.data.accentColor,
           monthlyPricePaisa: input.data.monthlyPricePaisa,
           quarterlyPricePaisa: input.data.quarterlyPricePaisa,
+          semiAnnualPricePaisa: input.data.semiAnnualPricePaisa ?? 0,
           yearlyPricePaisa: input.data.yearlyPricePaisa,
           lifetimePricePaisa: input.data.lifetimePricePaisa,
+          ...(input.data.allowedCategoryCodes !== undefined
+            ? {
+                allowedCategoryCodes:
+                  input.data.allowedCategoryCodes === null
+                    ? Prisma.JsonNull
+                    : input.data.allowedCategoryCodes,
+              }
+            : {}),
+          includesVideos: input.data.includesVideos ?? true,
           dailyExamLimit: input.data.dailyExamLimit,
           dailyAiTutorLimit: input.data.dailyAiTutorLimit,
           maxFriendChallengesPerDay: input.data.maxFriendChallengesPerDay,
@@ -2668,11 +2678,25 @@ export const planService = {
         ...(input.patch.quarterlyPricePaisa !== undefined
           ? { quarterlyPricePaisa: input.patch.quarterlyPricePaisa }
           : {}),
+        ...(input.patch.semiAnnualPricePaisa !== undefined
+          ? { semiAnnualPricePaisa: input.patch.semiAnnualPricePaisa }
+          : {}),
         ...(input.patch.yearlyPricePaisa !== undefined
           ? { yearlyPricePaisa: input.patch.yearlyPricePaisa }
           : {}),
         ...(input.patch.lifetimePricePaisa !== undefined
           ? { lifetimePricePaisa: input.patch.lifetimePricePaisa }
+          : {}),
+        ...(input.patch.allowedCategoryCodes !== undefined
+          ? {
+              allowedCategoryCodes:
+                input.patch.allowedCategoryCodes === null
+                  ? Prisma.JsonNull
+                  : input.patch.allowedCategoryCodes,
+            }
+          : {}),
+        ...(input.patch.includesVideos !== undefined
+          ? { includesVideos: input.patch.includesVideos }
           : {}),
         ...(input.patch.dailyExamLimit !== undefined
           ? { dailyExamLimit: input.patch.dailyExamLimit }

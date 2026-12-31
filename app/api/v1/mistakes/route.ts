@@ -5,6 +5,9 @@ import {
   createMistakeRetestExam,
   getWrongAndUnanswered,
 } from "@/lib/server/ecosystem-service"
+import { isMemoryTestMode } from "@/lib/server/hub-db"
+import { planService } from "@/lib/server/plan-service"
+import { getActiveExamLockState } from "@/lib/server/review-helpers"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
@@ -60,6 +63,25 @@ async function handlePostMistakeRetest(request: NextRequest) {
 
   const parsed = await parseValidatedBody(request, retestSchema)
   if (!parsed.ok) return parsed.response
+
+  if (!isMemoryTestMode()) {
+    const { hasActiveRankedOrLive } = await getActiveExamLockState(
+      auth.user.id,
+      Date.now()
+    )
+    if (hasActiveRankedOrLive) {
+      return apiError(
+        "Mistake retests are paused while a live or friend challenge exam is in progress.",
+        403,
+        "LIVE_EXAM_IN_PROGRESS"
+      )
+    }
+  }
+
+  const quota = await planService.assertDailyQuota(auth.user, "EXAM")
+  if (!quota.allowed) {
+    return apiError(quota.message, quota.status, quota.code)
+  }
 
   const exam = await createMistakeRetestExam(auth.user.id, parsed.data)
   if (!exam) {

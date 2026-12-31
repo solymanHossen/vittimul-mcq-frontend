@@ -475,6 +475,7 @@ export function WrongUnansweredPanel() {
 
       {audioQueue && (
         <AudioStudyPlayer
+          key={`wrong-${audioStartIndex}-${audioQueue.length}`}
           queue={audioQueue}
           startIndex={audioStartIndex}
           onClose={() => setAudioQueue(null)}

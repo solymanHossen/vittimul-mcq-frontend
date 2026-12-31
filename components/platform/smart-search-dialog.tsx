@@ -101,7 +101,13 @@ export function SmartSearchDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setRevealedIds([])
+        onOpenChange(next)
+      }}
+    >
       <DialogContent className="flex max-h-[85svh] w-[min(46rem,calc(100vw-1.5rem))] max-w-3xl flex-col gap-0 overflow-hidden rounded-xl border border-border bg-surface-elevated p-0">
         <DialogHeader className="sr-only">
           <DialogTitle>স্মার্ট সার্চ (Global Smart Search)</DialogTitle>

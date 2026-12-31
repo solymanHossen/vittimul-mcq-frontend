@@ -12,8 +12,15 @@ import {
   POST as postMistakeRetest,
 } from "@/app/api/v1/mistakes/route"
 import { GET as getResults } from "@/app/api/v1/results/route"
-import { GET as getResources } from "@/app/api/v1/study-resources/route"
-import { GET as getKnowledge } from "@/app/api/v1/knowledge/route"
+import {
+  GET as getResources,
+  POST as postResource,
+} from "@/app/api/v1/study-resources/route"
+import {
+  GET as getKnowledge,
+  POST as postKnowledge,
+} from "@/app/api/v1/knowledge/route"
+import { getPlatformState } from "@/lib/server/platform-store"
 import {
   GET as getReadStatus,
   POST as postReadStatus,
@@ -238,6 +245,71 @@ describe("Modern Exam & Study Ecosystem APIs", () => {
     )
     const getJson = await getRes.json()
     expect(getJson.data.checkedIds).toContain("exam_bcs_47_live")
+  })
+
+  it("enforces authentication, staff RBAC, and anti-leak protection for sealed live exam questions", async () => {
+    // 1. Unauthenticated requests rejected with 401
+    const unauthSearch = await getSearch(
+      new NextRequest("http://localhost/api/v1/search?q=test")
+    )
+    expect(unauthSearch.status).toBe(401)
+    const unauthMistakes = await getMistakes(
+      new NextRequest("http://localhost/api/v1/mistakes")
+    )
+    expect(unauthMistakes.status).toBe(401)
+    const unauthStats = await getQuestionStats(
+      new NextRequest("http://localhost/api/v1/questions/q_bd_1/stats"),
+      { params: Promise.resolve({ questionId: "q_bd_1" }) }
+    )
+    expect(unauthStats.status).toBe(401)
+
+    // 2. Student cannot publish Study Resources or Knowledge Entries (403)
+    const forbiddenRes = await postResource(
+      makeAuthedRequest("http://localhost/api/v1/study-resources", token, {
+        method: "POST",
+        body: { title: "Unauthorized PDF", kind: "PDF_LECTURE" },
+      })
+    )
+    expect(forbiddenRes.status).toBe(403)
+    const forbiddenKnowledge = await postKnowledge(
+      makeAuthedRequest("http://localhost/api/v1/knowledge", token, {
+        method: "POST",
+        body: {
+          title: "Unauthorized Entry",
+          kind: "DYNAMIC_INFO",
+          content: "Test content here",
+        },
+      })
+    )
+    expect(forbiddenKnowledge.status).toBe(403)
+
+    // 3. Sealed live exam questions are excluded from Smart Search & Crowd Stats
+    const state = getPlatformState()
+    const liveExam = state.exams.find((e) => e.id === "exam_bcs_47_live")!
+    liveExam.endsAtMs = Date.now() + 3600_000 // currently running sealed live exam
+    const sealedQId = liveExam.questionIds[0]!
+
+    const sealedStatsRes = await getQuestionStats(
+      makeAuthedRequest(
+        `http://localhost/api/v1/questions/${sealedQId}/stats`,
+        token
+      ),
+      { params: Promise.resolve({ questionId: sealedQId }) }
+    )
+    expect(sealedStatsRes.status).toBe(404)
+
+    const sealedSearchRes = await getSearch(
+      makeAuthedRequest(
+        "http://localhost/api/v1/search?q=%E0%A6%B8%E0%A6%82%E0%A6%AC%E0%A6%BF%E0%A6%A7%E0%A6%BE%E0%A6%A8&scope=QUESTIONS",
+        token
+      )
+    )
+    expect(sealedSearchRes.status).toBe(200)
+    const sealedSearchJson = await sealedSearchRes.json()
+    const leaked = (sealedSearchJson.data.questions as Array<{ id: string }>).some(
+      (q) => liveExam.questionIds.includes(q.id)
+    )
+    expect(leaked).toBe(false)
   })
 
   it("formats Bangla option labels, numerals, and short student IDs cleanly", () => {

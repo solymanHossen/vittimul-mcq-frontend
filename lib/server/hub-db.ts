@@ -1927,6 +1927,7 @@ export const hubDb = {
         videoLessonId?: string
         requireVideoBeforeExam?: boolean
         minVideoWatchPercent?: number
+        preferredQuestionIds?: string[]
       }
     ): Promise<Exam | null> {
       if (isMemoryTestMode()) {
@@ -1961,12 +1962,26 @@ export const hubDb = {
             input.title ?? `Custom Practice Session (${questionIds.length} Qs)`
           examType = "PRACTICE"
         } else if (input.mode === "FIX_IT_CUSTOM") {
-          questionIds = selectFixItQuestionIds(
-            progressMap,
-            published,
-            input.maxQuestions
+          let pool = published
+          if (input.subjectId) {
+            const topicIds = new Set(
+              state.topics
+                .filter((t) => t.subjectId === input.subjectId)
+                .map((t) => t.id)
+            )
+            const bySub = pool.filter((q) => topicIds.has(q.topicId))
+            if (bySub.length > 0) pool = bySub
+          }
+          const validIds = new Set(pool.map((q) => q.id))
+          const preferred = (input.preferredQuestionIds ?? []).filter((id) =>
+            validIds.has(id)
           )
-          title = `Fix-It Weak-Area Drill (${questionIds.length} Qs)`
+          questionIds =
+            preferred.length > 0
+              ? preferred.slice(0, input.maxQuestions)
+              : selectFixItQuestionIds(progressMap, pool, input.maxQuestions)
+          title =
+            input.title ?? `Fix-It Weak-Area Drill (${questionIds.length} Qs)`
           examType = "FIX_IT_CUSTOM"
         } else {
           questionIds = selectDueMicroDrillIds(
@@ -2041,17 +2056,30 @@ export const hubDb = {
           input.title ?? `Custom Practice Session (${questionIds.length} Qs)`
         examType = "PRACTICE"
       } else {
-        const [candidateQuestions, progressRows] = await Promise.all([
-          loadPrismaQuestionsWithOptions({
-            limit: Math.max(input.maxQuestions * 6, 200),
-          }),
-          prisma.userQuestionProgress.findMany({
-            where: { userId },
-            orderBy: { mistakeCount: "desc" },
-            take: 250,
-          }),
-        ])
-        if (candidateQuestions.length === 0) return null
+        const [preferredPool, candidateQuestions, progressRows] =
+          await Promise.all([
+            input.preferredQuestionIds && input.preferredQuestionIds.length > 0
+              ? loadPrismaQuestionsWithOptions({
+                  ids: input.preferredQuestionIds,
+                })
+              : Promise.resolve([]),
+            loadPrismaQuestionsWithOptions({
+              subjectId: input.subjectId,
+              limit: Math.max(input.maxQuestions * 6, 200),
+            }),
+            prisma.userQuestionProgress.findMany({
+              where: { userId },
+              orderBy: { mistakeCount: "desc" },
+              take: 250,
+            }),
+          ])
+        const mergedCandidates = [
+          ...preferredPool,
+          ...candidateQuestions.filter(
+            (q) => !preferredPool.some((p) => p.id === q.id)
+          ),
+        ]
+        if (mergedCandidates.length === 0) return null
 
         const progressMap: Record<string, UserQuestionProgress> = {}
         for (const p of progressRows) {
@@ -2074,17 +2102,25 @@ export const hubDb = {
         }
 
         if (input.mode === "FIX_IT_CUSTOM") {
-          questionIds = selectFixItQuestionIds(
-            progressMap,
-            candidateQuestions,
-            input.maxQuestions
+          const candidateIdSet = new Set(mergedCandidates.map((q) => q.id))
+          const preferred = (input.preferredQuestionIds ?? []).filter((id) =>
+            candidateIdSet.has(id)
           )
-          title = `Fix-It Weak-Area Drill (${questionIds.length} Qs)`
+          questionIds =
+            preferred.length > 0
+              ? preferred.slice(0, input.maxQuestions)
+              : selectFixItQuestionIds(
+                  progressMap,
+                  mergedCandidates,
+                  input.maxQuestions
+                )
+          title =
+            input.title ?? `Fix-It Weak-Area Drill (${questionIds.length} Qs)`
           examType = "FIX_IT_CUSTOM"
         } else {
           questionIds = selectDueMicroDrillIds(
             progressMap,
-            candidateQuestions,
+            mergedCandidates,
             Date.now(),
             input.maxQuestions
           )
@@ -2766,6 +2802,7 @@ export const hubDb = {
           expiresAt: Date
           proctoringEvents: unknown
           challengeId: string | null
+          examMode?: string | null
           questions?: Array<{
             position: number
             optionOrder: unknown
@@ -2802,6 +2839,7 @@ export const hubDb = {
           examId: exam.id,
           examTitle: exam.title,
           examType: exam.type,
+          examMode: row.examMode === "OMR" ? "OMR" : "IN_APP",
           examRevisionVersion: exam.latestVersion,
           challengeId: row.challengeId ?? challengeId,
           status: "IN_PROGRESS",

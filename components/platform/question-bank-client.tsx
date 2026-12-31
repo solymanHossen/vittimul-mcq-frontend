@@ -792,6 +792,7 @@ export function QuestionBankClient({
 
         {audioQueue && (
           <AudioStudyPlayer
+            key={`qb-${audioStartIndex}-${audioQueue.length}`}
             queue={audioQueue}
             startIndex={audioStartIndex}
             onClose={() => setAudioQueue(null)}
@@ -1056,6 +1057,23 @@ export function QuestionBankClient({
                               {paper.year}
                             </span>
                           )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void markPaperChecked(
+                                paper.id,
+                                !isPaperChecked(paper.id)
+                              )
+                            }
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-extrabold transition-colors",
+                              isPaperChecked(paper.id)
+                                ? "border-primary/30 bg-accent text-accent-text"
+                                : "border-border bg-muted/45 text-muted-foreground hover:text-foreground"
+                            )}
+                          >
+                            {isPaperChecked(paper.id) ? "✓ Checked" : "Unchecked"}
+                          </button>
                         </div>
                       </div>
 

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
@@ -87,16 +87,28 @@ export function ExamsCatalogClient({
     setSelectedCode,
     getCategoryForExam,
   } = useWorkspaceCategory()
+  const router = useRouter()
+  const pathname = usePathname()
   const searchParams = useSearchParams()
-  const rawInitialTab = (searchParams.get("tab") ?? "").trim().toUpperCase()
-  const resolvedInitialTab: ExamTab =
-    rawInitialTab === "ROUTINE" ||
-    rawInitialTab === "UPCOMING" ||
-    rawInitialTab === "RESULTS" ||
-    rawInitialTab === "ALL"
-      ? (rawInitialTab as ExamTab)
-      : "LIVE"
-  const [tab, setTab] = useState<ExamTab>(resolvedInitialTab)
+  const rawUrlTab = (searchParams.get("tab") ?? "").trim().toUpperCase()
+  const urlTab: ExamTab | null =
+    rawUrlTab === "LIVE" ||
+    rawUrlTab === "ROUTINE" ||
+    rawUrlTab === "UPCOMING" ||
+    rawUrlTab === "RESULTS" ||
+    rawUrlTab === "ALL"
+      ? (rawUrlTab as ExamTab)
+      : null
+  const [localTab, setLocalTab] = useState<ExamTab>("LIVE")
+  const tab: ExamTab = urlTab ?? localTab
+  const setTab = (next: ExamTab) => {
+    setLocalTab(next)
+    const params = new URLSearchParams(searchParams.toString())
+    if (next === "LIVE") params.delete("tab")
+    else params.set("tab", next.toLowerCase())
+    const qs = params.toString()
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+  }
   const [search, setSearch] = useState("")
   const [filtersOpen, setFiltersOpen] = useState(false)
   const debouncedSearch = useDebouncedValue(search.trim(), 300)

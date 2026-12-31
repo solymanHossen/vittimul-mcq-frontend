@@ -27,16 +27,20 @@ const SPEEDS = [0.85, 1, 1.25, 1.5] as const
 export function AudioStudyPlayer({
   queue,
   startIndex = 0,
+  autoPlay = true,
+  embedded = false,
   onClose,
 }: {
   queue: AudioQuestionItem[]
   startIndex?: number
+  autoPlay?: boolean
+  embedded?: boolean
   onClose: () => void
 }) {
   const [index, setIndex] = useState(
     Math.min(Math.max(0, startIndex), Math.max(0, queue.length - 1))
   )
-  const [isPlaying, setIsPlaying] = useState(false)
+  const [isPlaying, setIsPlaying] = useState(autoPlay)
   const [speedIdx, setSpeedIdx] = useState(1)
   const [readAnswer, setReadAnswer] = useState(true)
 
@@ -105,7 +109,12 @@ export function AudioStudyPlayer({
     <div
       role="region"
       aria-label="Audio question player"
-      className="fixed inset-x-0 bottom-16 z-40 mx-auto w-[min(42rem,calc(100vw-1.5rem))] rounded-xl border border-primary/30 bg-surface-elevated/95 p-3.5 shadow-xl backdrop-blur-md md:bottom-4"
+      className={cn(
+        "rounded-xl border border-primary/30 bg-surface-elevated/95 p-3.5 shadow-xl backdrop-blur-md",
+        embedded
+          ? "w-full"
+          : "fixed inset-x-0 bottom-16 z-40 mx-auto w-[min(42rem,calc(100vw-1.5rem))] md:bottom-4"
+      )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">

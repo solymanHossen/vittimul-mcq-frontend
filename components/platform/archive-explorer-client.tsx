@@ -1065,7 +1065,10 @@ export function ArchiveExplorerClient({
       <Dialog
         open={Boolean(previewExamId)}
         onOpenChange={(open) => {
-          if (!open) setPreviewExamId(null)
+          if (!open) {
+            setPreviewExamId(null)
+            setAudioQueue(null)
+          }
         }}
       >
         <DialogContent className="flex max-h-svh max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-surface-elevated p-0">
@@ -1258,16 +1261,20 @@ export function ArchiveExplorerClient({
               </div>
             )}
           </div>
+
+          {audioQueue && (
+            <div className="border-t border-border bg-surface-elevated p-3">
+              <AudioStudyPlayer
+                key={`${previewExamId ?? ""}-${audioStartIndex}-${audioQueue.length}`}
+                queue={audioQueue}
+                startIndex={audioStartIndex}
+                embedded
+                onClose={() => setAudioQueue(null)}
+              />
+            </div>
+          )}
         </DialogContent>
       </Dialog>
-
-      {audioQueue && (
-        <AudioStudyPlayer
-          queue={audioQueue}
-          startIndex={audioStartIndex}
-          onClose={() => setAudioQueue(null)}
-        />
-      )}
     </div>
   )
 }

@@ -4,7 +4,10 @@ import { prisma } from "@/lib/server/prisma"
 import { getPlatformState } from "@/lib/server/platform-store"
 import { getHubState } from "@/lib/server/hub-store"
 import { getDhakaDayKey, hubDb, isMemoryTestMode } from "@/lib/server/hub-db"
-import { getActiveExamLockState } from "@/lib/server/review-helpers"
+import {
+  excludeReservedLiveExamQuestionsWhere,
+  getActiveExamLockState,
+} from "@/lib/server/review-helpers"
 import { isLiveExamResultSealed } from "@/lib/live-exam-policy"
 import type {
   CentralResultItem,
@@ -285,11 +288,29 @@ export function buildQuestionCrowdStats(input?: {
   }
 }
 
+function getSealedLiveQuestionIdsMem(nowMs: number = Date.now()): Set<string> {
+  const state = getPlatformState()
+  const reserved = new Set<string>()
+  for (const exam of state.exams) {
+    const sealed =
+      exam.type === "LIVE_MODEL_TEST" &&
+      (exam.status === "SCHEDULED" ||
+        ((exam.status === "PUBLISHED" || exam.status === "LIVE") &&
+          typeof exam.endsAtMs === "number" &&
+          exam.endsAtMs > nowMs))
+    if (sealed) {
+      for (const qid of exam.questionIds) reserved.add(qid)
+    }
+  }
+  return reserved
+}
+
 export async function getQuestionCrowdStats(
   questionId: string
 ): Promise<QuestionCrowdStats | null> {
   if (isMemoryTestMode()) {
     const state = getPlatformState()
+    if (getSealedLiveQuestionIdsMem().has(questionId)) return null
     const q = state.questions.find((item) => item.id === questionId)
     if (!q) return null
     const correctKey =
@@ -305,7 +326,11 @@ export async function getQuestionCrowdStats(
   }
 
   const row = await prisma.question.findFirst({
-    where: { id: questionId, deletedAt: null },
+    where: {
+      id: questionId,
+      deletedAt: null,
+      AND: [excludeReservedLiveExamQuestionsWhere()],
+    },
     select: {
       stats: true,
       options: {
@@ -652,13 +677,16 @@ export async function smartGlobalSearch(
 
   if (isMemoryTestMode()) {
     const state = getPlatformState()
+    const reservedLiveIds = getSealedLiveQuestionIdsMem()
     const subById = new Map(state.subjects.map((s) => [s.id, s.name]))
     const topicById = new Map(state.topics.map((t) => [t.id, t]))
 
     const questions = wantQuestions
       ? state.questions
           .filter((q) => {
-            if (q.status !== "PUBLISHED") return false
+            if (q.status !== "PUBLISHED" || reservedLiveIds.has(q.id)) {
+              return false
+            }
             const hay = [
               q.statement,
               q.explanation,
@@ -734,6 +762,7 @@ export async function smartGlobalSearch(
           where: {
             status: "PUBLISHED",
             deletedAt: null,
+            AND: [excludeReservedLiveExamQuestionsWhere()],
             OR: [
               { statement: { contains: query } },
               { explanation: { contains: query } },
@@ -1098,14 +1127,19 @@ export async function createMistakeRetestExam(
   const mistakeItems = items.filter(
     (i) => i.outcome === "WRONG" || i.outcome === "UNANSWERED"
   )
+  const preferredQuestionIds = mistakeItems.map((i) => i.questionId)
   const count = Math.max(
     1,
-    Math.min(options?.maxQuestions ?? 20, mistakeItems.length || 10)
+    Math.min(options?.maxQuestions ?? 20, preferredQuestionIds.length || 10)
   )
   return hubDb.exams.createCustom(userId, {
     mode: "FIX_IT_CUSTOM",
     maxQuestions: count,
-    subjectId: options?.subjectId && options.subjectId !== "ALL" ? options.subjectId : undefined,
+    subjectId:
+      options?.subjectId && options.subjectId !== "ALL"
+        ? options.subjectId
+        : undefined,
+    preferredQuestionIds: preferredQuestionIds.slice(0, count),
     title: `Wrong & Unanswered Retest (${count} Qs)`,
   })
 }
@@ -1299,6 +1333,23 @@ export async function getCentralResults(
     )
 
     const participants = Math.max(1, a.exam.rankedAttempts || a.exam.totalAttempts)
+    const aheadCount =
+      a.exam.rankedAttempts > 0
+        ? await prisma.examAttempt.count({
+            where: {
+              examId: a.exam.id,
+              status: { in: ["SUBMITTED", "AUTO_SUBMITTED"] },
+              isRanked: true,
+              OR: [
+                { finalScoreCenti: { gt: a.finalScoreCenti } },
+                {
+                  finalScoreCenti: a.finalScoreCenti,
+                  durationSec: { lt: a.durationSec },
+                },
+              ],
+            },
+          })
+        : 0
     results.push({
       attemptId: a.id,
       examId: a.exam.id,
@@ -1316,7 +1367,7 @@ export async function getCentralResults(
       cutoffMarkCenti,
       passed:
         cutoffMarkCenti !== null ? a.finalScoreCenti >= cutoffMarkCenti : null,
-      rank: null,
+      rank: a.exam.rankedAttempts > 0 ? aheadCount + 1 : 1,
       totalParticipants: participants,
       isHypothetical: a.isArchivePractice || !a.isRanked,
       isArchivePractice: a.isArchivePractice,
@@ -1917,12 +1968,13 @@ export async function getQuestionsByTopicOrAuthority(params: {
 
   if (isMemoryTestMode()) {
     const state = getPlatformState()
+    const reservedLiveIds = getSealedLiveQuestionIdsMem()
     const subById = new Map(state.subjects.map((s) => [s.id, s.name]))
     const topicById = new Map(state.topics.map((t) => [t.id, t]))
 
     return state.questions
       .filter((q) => {
-        if (q.status !== "PUBLISHED") return false
+        if (q.status !== "PUBLISHED" || reservedLiveIds.has(q.id)) return false
         if (params.topicId && q.topicId !== params.topicId) return false
         if (params.authority) {
           const srcs = q.examSourceNames.length > 0 ? q.examSourceNames : ["General Model Test"]
@@ -1977,6 +2029,7 @@ export async function getQuestionsByTopicOrAuthority(params: {
     where: {
       status: "PUBLISHED",
       deletedAt: null,
+      AND: [excludeReservedLiveExamQuestionsWhere()],
       ...(params.topicId ? { topicId: params.topicId } : {}),
       ...(matchingSourceIds
         ? { examSources: { some: { examSourceId: { in: matchingSourceIds } } } }
