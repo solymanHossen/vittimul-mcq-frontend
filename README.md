@@ -70,6 +70,46 @@ vittimul-mcq-frontend/
 
 ## 🚀 Getting Started
 
+### Complete local development setup
+
+Use Node.js 24, Corepack and Docker with Compose. From the project directory:
+
+```bash
+corepack pnpm install --frozen-lockfile
+corepack pnpm run dev:setup
+corepack pnpm run dev:local
+```
+
+`dev:setup` generates `.env.local` and `.env.development-db`, starts a separate
+MySQL database on `127.0.0.1:3307`, generates Prisma Client, applies migrations,
+checks schema drift and seeds demo data. Credentials are generated automatically
+and kept in ignored files. Existing `.env` settings and the database on port 3306
+are preserved. A conflicting existing `.env.local` must be backed up and moved
+before setup. Unset shell `DATABASE_URL` and `SHADOW_DATABASE_URL` overrides first.
+
+Open **http://localhost:3006**. Local demo accounts:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | admin@vittimul.com | Admin123! |
+| Student | student@vittimul.com | Student123! |
+
+Email and SMS use mock providers locally; no external API keys are required.
+Payment and AI integrations still require their own credentials for live services.
+
+```bash
+corepack pnpm run dev:db:status # inspect the local database container
+corepack pnpm run db:check      # verify app database credentials
+corepack pnpm run dev:check     # verify APIs and demo logins while the app runs
+corepack pnpm run dev:db:down   # stop the database; data is retained
+corepack pnpm run dev:db:up     # start the database again
+```
+
+Repeated setup keeps database credentials and the Docker volume. Seeding updates
+demo records and resets demo passwords; use `dev:db:up` for ordinary restarts.
+Keep both generated env files with the Docker volume; changing database passwords
+in the files alone does not change passwords in an initialized MySQL volume.
+
 ### Prerequisites
 
 - **Node.js** `>= 22.0.0` (Recommended: Node 25+)
@@ -108,6 +148,21 @@ AUTH_SECRET=your-super-strong-jwt-secret-here
 ```
 
 ### 3. Development Server
+
+For local MySQL, configure `DATABASE_URL` in `.env` with your actual username,
+password and database name. URL-encode special characters in the credentials.
+The `YOUR_MYSQL_PASSWORD` value in `.env.example` is a placeholder.
+
+```bash
+pnpm run db:check
+pnpm run db:generate
+pnpm run db:deploy
+pnpm run dev
+```
+
+The development command checks database connectivity before starting Next.js.
+If it reports an outdated generated Prisma client, regenerate it and restart
+the dev server. The local app runs at `http://localhost:3006`.
 
 Start the Turbopack-powered development server:
 

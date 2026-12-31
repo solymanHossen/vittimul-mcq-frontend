@@ -12,7 +12,13 @@
     "pnpm": ">=10"
   },
   "scripts": {
-    "dev": "next dev -p 3006",
+    "dev:setup": "node scripts/dev-setup.mjs setup",
+    "dev:check": "node scripts/dev-smoke.mjs",
+    "dev:local": "node scripts/dev-setup.mjs up && corepack pnpm run dev",
+    "dev:db:up": "node scripts/dev-setup.mjs up",
+    "dev:db:down": "node scripts/dev-setup.mjs down",
+    "dev:db:status": "node scripts/dev-setup.mjs status",
+    "dev": "node scripts/db-check.mjs && next dev -p 3006",
     "build": "SKIP_BUILD_TYPECHECK=true next build --webpack",
     "build:turbopack": "next build --turbopack",
     "build:hostinger": "SKIP_BUILD_TYPECHECK=true next build --webpack && node scripts/prepare-standalone.mjs",
@@ -23,6 +29,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "db:check": "node scripts/db-check.mjs",
     "db:validate": "prisma validate",
     "db:format": "prisma format",
     "db:generate": "prisma generate",

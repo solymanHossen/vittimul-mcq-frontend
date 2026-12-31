@@ -27,6 +27,11 @@ function createPrismaClient(): PrismaClient {
   }
 
   const url = new URL(databaseUrl)
+  if (decodeURIComponent(url.password) === "YOUR_MYSQL_PASSWORD") {
+    throw new Error(
+      "Replace YOUR_MYSQL_PASSWORD in .env DATABASE_URL with your actual MySQL password (URL-encoded)."
+    )
+  }
   const allowPublicKeyParam = url.searchParams.get("allowPublicKeyRetrieval")
   const isLocalHost =
     url.hostname === "localhost" ||
@@ -85,41 +90,42 @@ function createPrismaClient(): PrismaClient {
 
 function isFreshClient(client: PrismaClient | undefined): boolean {
   if (!client) return false
-  if (globalForPrisma.__vittimulPrismaRev !== PRISMA_CLIENT_REVISION) {
-    return false
-  }
   const c = client as unknown as Record<string, unknown>
   return Boolean(
     c.examCategory &&
-      c.questionBankFolder &&
-      c.questionBankPaper &&
-      c.battleMatch &&
-      c.aiTutorSession &&
-      c.communityPost &&
-      c.chatThread &&
-      c.subscriptionPlan &&
-      c.promoCoupon &&
-      c.userSubscription &&
-      c.paymentOrder &&
-      c.paymentWebhookEvent &&
-      c.studyDeck &&
-      c.studyDeckCard &&
-      c.phoneOtpChallenge &&
-      c.examArchiveEvent &&
-      c.examBookmark &&
-      c.userVideoProgress &&
-      c.questRun &&
-      c.studyResource &&
-      c.knowledgeEntry &&
-      c.userPaperReadState &&
-      c.studyReel &&
-      c.userFollow
+    c.questionBankFolder &&
+    c.questionBankPaper &&
+    c.battleMatch &&
+    c.aiTutorSession &&
+    c.communityPost &&
+    c.chatThread &&
+    c.subscriptionPlan &&
+    c.promoCoupon &&
+    c.userSubscription &&
+    c.paymentOrder &&
+    c.paymentWebhookEvent &&
+    c.studyDeck &&
+    c.studyDeckCard &&
+    c.phoneOtpChallenge &&
+    c.examArchiveEvent &&
+    c.examBookmark &&
+    c.userVideoProgress &&
+    c.questRun &&
+    c.studyResource &&
+    c.knowledgeEntry &&
+    c.userPaperReadState &&
+    c.studyReel &&
+    c.userFollow
   )
 }
 
 function resolvePrismaClient(): PrismaClient {
   const cached = globalForPrisma.__vittimulPrisma
-  if (cached && isFreshClient(cached)) {
+  if (
+    cached &&
+    globalForPrisma.__vittimulPrismaRev === PRISMA_CLIENT_REVISION &&
+    isFreshClient(cached)
+  ) {
     return cached
   }
 
@@ -128,6 +134,12 @@ function resolvePrismaClient(): PrismaClient {
   }
 
   const nextClient = createPrismaClient()
+  if (!isFreshClient(nextClient)) {
+    void nextClient.$disconnect().catch(() => {})
+    throw new Error(
+      "Generated Prisma client is outdated. Run the db:generate script and restart the dev server."
+    )
+  }
   globalForPrisma.__vittimulPrisma = nextClient
   globalForPrisma.__vittimulPrismaRev = PRISMA_CLIENT_REVISION
   return nextClient
