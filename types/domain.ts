@@ -865,11 +865,16 @@ export interface DailyOutputPoint {
   minutesStudied: number
 }
 
+export type NotificationCategory = "EXAMS" | "STUDY" | "SOCIAL" | "SYSTEM"
+
 export interface WorkspaceNotification {
   id: string
+  type: string
+  category: NotificationCategory
   title: string
   body: string
   href: string
   read: boolean
+  readAtMs: number | null
   createdAtMs: number
 }

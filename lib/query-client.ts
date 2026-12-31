@@ -106,6 +106,12 @@ export const queryKeys = {
     list: (params: { q?: string; page?: number; pageSize?: number }) =>
       ["messages", "list", params] as const,
   },
+  notifications: {
+    all: ["notifications"] as const,
+    summary: ["notifications", "summary"] as const,
+    list: (params: { filter?: string; category?: string; limit?: number }) =>
+      ["notifications", "list", params] as const,
+  },
   community: {
     all: ["community"] as const,
   },

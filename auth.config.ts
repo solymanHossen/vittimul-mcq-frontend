@@ -29,6 +29,7 @@ export const protectedRoutes = [
   "/ai-tutor",
   "/community",
   "/messages",
+  "/notifications",
   "/leaderboard",
   "/analytics",
   "/plans",

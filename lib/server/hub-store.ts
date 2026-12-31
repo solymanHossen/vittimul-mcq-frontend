@@ -1,5 +1,9 @@
 import "server-only"
 import { randomUUID } from "node:crypto"
+import {
+  getNotificationCategory,
+  sanitizeNotificationHref,
+} from "@/lib/notifications"
 import { getPlatformState } from "@/lib/server/platform-store"
 import type {
   AiTutorSession,
@@ -1113,27 +1117,36 @@ export function getUserNotifications(userId: string): WorkspaceNotification[] {
     const now = Date.now()
     hub.notificationsByUser[userId] = [
       {
-        id: `ntf_${randomUUID().slice(0, 8)}`,
+        id: "3",
+        type: "REVIEW_DUE",
+        category: "STUDY",
         title: "Spaced Review Cards Due",
         body: "You have scheduled FSRS flashcards waiting in your daily deck.",
         href: "/practice",
         read: false,
+        readAtMs: null,
         createdAtMs: now - 25 * 60_000,
       },
       {
-        id: `ntf_${randomUUID().slice(0, 8)}`,
+        id: "2",
+        type: "LIVE_EXAM",
+        category: "EXAMS",
         title: "47th BCS Live Model Test Open",
         body: "Join the central timed exam with negative marking & analytics.",
         href: "/exams",
         read: false,
+        readAtMs: null,
         createdAtMs: now - 2 * 3600_000,
       },
       {
-        id: `ntf_${randomUUID().slice(0, 8)}`,
+        id: "1",
+        type: "BATTLE_RESULT",
+        category: "SOCIAL",
         title: "Battle Arena Ready",
         body: "Challenge peers in a 1v1 sprint to climb the weekly leaderboard.",
         href: "/challenges",
         read: true,
+        readAtMs: now - 10 * 3600_000,
         createdAtMs: now - 14 * 3600_000,
       },
     ]
@@ -1143,18 +1156,31 @@ export function getUserNotifications(userId: string): WorkspaceNotification[] {
 
 export function pushUserNotification(
   userId: string,
-  input: { title: string; body: string; href: string }
-): void {
+  input: { type?: string; title: string; body: string; href: string }
+): WorkspaceNotification {
   const list = getUserNotifications(userId)
-  list.unshift({
-    id: `ntf_${randomUUID().slice(0, 8)}`,
-    title: input.title,
-    body: input.body,
-    href: input.href,
+  const type = (input.type ?? "SYSTEM").trim().toUpperCase().slice(0, 64)
+  const numericMax = list.reduce((max, item) => {
+    const parsed = Number(item.id)
+    return Number.isFinite(parsed) && parsed > max ? parsed : max
+  }, 0)
+  const created: WorkspaceNotification = {
+    id:
+      numericMax > 0
+        ? String(numericMax + 1)
+        : `ntf_${randomUUID().slice(0, 8)}`,
+    type,
+    category: getNotificationCategory(type),
+    title: input.title.trim().slice(0, 200),
+    body: input.body.trim().slice(0, 1000),
+    href: sanitizeNotificationHref(input.href),
     read: false,
+    readAtMs: null,
     createdAtMs: Date.now(),
-  })
-  if (list.length > 25) list.length = 25
+  }
+  list.unshift(created)
+  if (list.length > 50) list.length = 50
+  return created
 }
 
 export function getUserChatThreads(userId: string): ChatThread[] {

@@ -12,6 +12,10 @@ import {
   verifyBattleSession,
 } from "@/lib/server/battle-token"
 import {
+  listNotifications,
+  markAllNotificationsRead,
+} from "@/lib/server/notification-service"
+import {
   buildDailyOutput,
   buildLeaderboard,
   generateLocalTutorReply,
@@ -188,49 +192,8 @@ export async function bumpDailyActivityPrisma(
 async function ensureStarterNotificationsPrisma(
   userId: string
 ): Promise<WorkspaceNotification[]> {
-  let rows = await prisma.notification.findMany({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-    take: 25,
-  })
-
-  if (rows.length === 0) {
-    await prisma.notification.createMany({
-      data: [
-        {
-          userId,
-          type: "REVIEW_DUE",
-          title: "Spaced Review Cards Ready",
-          body: "Open your FSRS review deck to lock in today's high-yield MCQs.",
-          data: { href: "/practice" },
-        },
-        {
-          userId,
-          type: "LIVE_EXAM",
-          title: "47th BCS Live Model Test Open",
-          body: "Join the timed model test with negative-marking & confidence diagnostics.",
-          data: { href: "/exams" },
-        },
-      ],
-    })
-    rows = await prisma.notification.findMany({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-      take: 25,
-    })
-  }
-
-  return rows.map((r) => ({
-    id: r.id.toString(),
-    title: r.title,
-    body: r.body,
-    href:
-      r.data && typeof r.data === "object" && "href" in r.data
-        ? String((r.data as Record<string, unknown>).href ?? "/dashboard")
-        : "/dashboard",
-    read: Boolean(r.readAt),
-    createdAtMs: r.createdAt.getTime(),
-  }))
+  const result = await listNotifications(userId, { limit: 25 })
+  return result.notifications
 }
 
 async function loadPrismaQuestionsWithOptions(filter?: {
@@ -6148,32 +6111,15 @@ export const hubDb = {
 
   notifications: {
     async list(userId: string) {
-      if (isMemoryTestMode()) {
-        const list = getUserNotifications(userId)
-        return {
-          notifications: list,
-          unreadCount: list.filter((n) => !n.read).length,
-        }
-      }
-      const list = await ensureStarterNotificationsPrisma(userId)
+      const result = await listNotifications(userId, { limit: 25 })
       return {
-        notifications: list,
-        unreadCount: list.filter((n) => !n.read).length,
+        notifications: result.notifications,
+        unreadCount: result.unreadCount,
       }
     },
 
     async markAllRead(userId: string) {
-      if (isMemoryTestMode()) {
-        const list = getUserNotifications(userId)
-        for (const n of list) n.read = true
-        return { notifications: list, unreadCount: 0 }
-      }
-      await prisma.notification.updateMany({
-        where: { userId, readAt: null },
-        data: { readAt: new Date() },
-      })
-      const list = await ensureStarterNotificationsPrisma(userId)
-      return { notifications: list, unreadCount: 0 }
+      return markAllNotificationsRead(userId)
     },
   },
 

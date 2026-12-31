@@ -58,6 +58,13 @@ import { CategoryBrandIcon } from "@/lib/category-icons"
 import { buildShortStudentCode } from "@/lib/bangla"
 import { WorkspaceCategoryProvider } from "@/components/platform/workspace-category-context"
 import { SmartSearchDialog } from "@/components/platform/smart-search-dialog"
+import { NotificationIcon } from "@/components/platform/notification-icon"
+import { useNotificationPoll } from "@/hooks/use-notification-poll"
+import {
+  formatNotificationRelativeTime,
+  formatUnreadBadge,
+  sanitizeNotificationHref,
+} from "@/lib/notifications"
 import { cn, getInitials } from "@/lib/utils"
 import type { SafeUser } from "@/types/auth"
 import type { ExamCategory, WorkspaceNotification } from "@/types/domain"
@@ -92,6 +99,8 @@ import {
   Bookmark,
   Gamepad2,
   Search,
+  ArrowRight,
+  X,
   type LucideIcon,
 } from "lucide-react"
 
@@ -115,6 +124,7 @@ interface ShellSummaryResponse {
   studentCode?: string
   activeLiveCategoryCodes?: string[]
   notifications: WorkspaceNotification[]
+  unreadNotificationCount?: number
   plan?: {
     code: string
     name: string
@@ -136,6 +146,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/ai-tutor": "AI Tutor",
   "/community": "Community",
   "/messages": "Messages",
+  "/notifications": "Notifications",
   "/leaderboard": "Leaderboard",
   "/analytics": "Analytics",
   "/plans": "Plans & Billing",
@@ -300,7 +311,11 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
   const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/")
   const queryClient = useQueryClient()
   const [notifOpen, setNotifOpen] = useState(false)
+  const [notifFilter, setNotifFilter] = useState<"ALL" | "UNREAD">("ALL")
+  const [notifNowMs] = useState(() => Date.now())
   const [searchOpen, setSearchOpen] = useState(false)
+
+  const notificationPoll = useNotificationPoll(true)
 
   const hasHydrated = useWorkspaceStore((s) => s.hasHydrated)
   const storedTrack = useWorkspaceStore((s) => s.selectedCategoryCode)
@@ -349,9 +364,13 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
       ),
     [shellSummary?.activeLiveCategoryCodes]
   )
-  const notifications = Array.isArray(shellSummary?.notifications)
-    ? shellSummary.notifications
-    : []
+  const notifications = React.useMemo(
+    () =>
+      Array.isArray(shellSummary?.notifications)
+        ? shellSummary.notifications
+        : [],
+    [shellSummary]
+  )
 
   useEffect(() => {
     const onCategoriesUpdated = () => {
@@ -390,6 +409,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           prev
             ? {
                 ...prev,
+                unreadNotificationCount: 0,
                 notifications: prev.notifications.map((n) => ({
                   ...n,
                   read: true,
@@ -403,9 +423,72 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
         queryClient.setQueryData<ShellSummaryResponse>(
           queryKeys.workspaceSummary(true),
           (prev) =>
-            prev ? { ...prev, notifications: nextNotifications } : prev
+            prev
+              ? {
+                  ...prev,
+                  unreadNotificationCount: 0,
+                  notifications: nextNotifications,
+                }
+              : prev
         )
       }
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.notifications.all,
+      })
+    },
+  })
+
+  const markSingleReadMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await api.patch(`/notifications/${encodeURIComponent(id)}`, {
+        read: true,
+      })
+    },
+    onMutate: async (id) => {
+      queryClient.setQueryData<ShellSummaryResponse>(
+        queryKeys.workspaceSummary(true),
+        (prev) => {
+          if (!prev) return prev
+          const updated = prev.notifications.map((n) =>
+            n.id === id ? { ...n, read: true } : n
+          )
+          return {
+            ...prev,
+            notifications: updated,
+            unreadNotificationCount: updated.filter((n) => !n.read).length,
+          }
+        }
+      )
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.notifications.all,
+      })
+    },
+  })
+
+  const deleteNotificationMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await api.delete(`/notifications/${encodeURIComponent(id)}`)
+    },
+    onMutate: async (id) => {
+      queryClient.setQueryData<ShellSummaryResponse>(
+        queryKeys.workspaceSummary(true),
+        (prev) => {
+          if (!prev) return prev
+          const updated = prev.notifications.filter((n) => n.id !== id)
+          return {
+            ...prev,
+            notifications: updated,
+            unreadNotificationCount: updated.filter((n) => !n.read).length,
+          }
+        }
+      )
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.notifications.all,
+      })
     },
   })
 
@@ -530,7 +613,19 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
     : studentNavGroups
 
   const initials = getInitials(user.name, user.email)
-  const unreadCount = notifications.filter((n) => !n.read).length
+  const localUnreadCount = notifications.filter((n) => !n.read).length
+  const unreadCount =
+    typeof notificationPoll.data?.unreadCount === "number"
+      ? notificationPoll.data.unreadCount
+      : (shellSummary?.unreadNotificationCount ?? localUnreadCount)
+  const unreadBadgeText = formatUnreadBadge(unreadCount)
+  const visibleNotifications = React.useMemo(
+    () =>
+      notifFilter === "UNREAD"
+        ? notifications.filter((n) => !n.read)
+        : notifications,
+    [notifications, notifFilter]
+  )
   const pageTitle =
     PAGE_TITLES[pathname] ??
     (pathname.startsWith("/exams/")
@@ -866,7 +961,17 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               </Button>
 
               {/* Official shadcn Popover for Notifications */}
-              <Popover open={notifOpen} onOpenChange={setNotifOpen}>
+              <Popover
+                open={notifOpen}
+                onOpenChange={(open) => {
+                  setNotifOpen(open)
+                  if (open) {
+                    void queryClient.invalidateQueries({
+                      queryKey: queryKeys.workspaceSummary(true),
+                    })
+                  }
+                }}
+              >
                 <PopoverTrigger asChild>
                   <Button
                     type="button"
@@ -881,80 +986,161 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   >
                     <Bell className="size-4" aria-hidden="true" />
                     {unreadCount > 0 && (
-                      <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-surface-elevated" />
+                      <span className="absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-extrabold text-primary-foreground ring-2 ring-surface-elevated tabular-nums">
+                        {unreadBadgeText}
+                      </span>
                     )}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent
                   align="end"
                   sideOffset={6}
-                  className="w-84 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover p-3 shadow-lg ring-0"
+                  className="w-92 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover p-0 shadow-lg ring-0"
                 >
-                  <div className="mb-2 flex items-center justify-between px-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-display text-sm font-bold text-foreground">
-                        Notifications
-                      </span>
+                  <div className="flex flex-col gap-2 px-3.5 pt-3 pb-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-display text-sm font-bold text-foreground">
+                          Notifications
+                        </span>
+                        {unreadCount > 0 && (
+                          <Badge
+                            variant="accent"
+                            className="px-2 py-0 text-xs font-bold tabular-nums"
+                          >
+                            {unreadCount} new
+                          </Badge>
+                        )}
+                      </div>
                       {unreadCount > 0 && (
-                        <Badge
-                          variant="accent"
-                          className="px-2 py-0 text-xs font-bold tabular-nums"
+                        <Button
+                          type="button"
+                          variant="link"
+                          size="xs"
+                          onClick={() => void handleMarkAllRead()}
+                          className="h-auto p-0 text-xs font-semibold"
                         >
-                          {unreadCount} new
-                        </Badge>
+                          Mark all read
+                        </Button>
                       )}
                     </div>
-                    {unreadCount > 0 && (
-                      <Button
-                        type="button"
-                        variant="link"
-                        size="xs"
-                        onClick={() => void handleMarkAllRead()}
-                        className="h-auto p-0 text-xs font-semibold"
-                      >
-                        Mark all read
-                      </Button>
-                    )}
+                    <div
+                      role="group"
+                      aria-label="Notification filter"
+                      className="inline-flex w-fit items-center gap-1 rounded-lg bg-muted/70 p-0.5"
+                    >
+                      {(["ALL", "UNREAD"] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          aria-pressed={notifFilter === mode}
+                          onClick={() => setNotifFilter(mode)}
+                          className={cn(
+                            "rounded-md px-2.5 py-1 text-xs font-bold transition-colors",
+                            notifFilter === mode
+                              ? "bg-surface-elevated text-foreground shadow-2xs"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {mode === "ALL" ? "All" : "Unread"}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <Separator className="mb-2" />
-                  <ScrollArea className="max-h-72">
-                    <div className="flex flex-col gap-1.5">
-                      {notifications.length === 0 ? (
-                        <p className="py-6 text-center text-xs font-medium text-muted-foreground">
-                          You are all caught up.
-                        </p>
+                  <Separator />
+                  <ScrollArea className="max-h-80">
+                    <div className="flex flex-col divide-y divide-border/70">
+                      {visibleNotifications.length === 0 ? (
+                        <div className="flex flex-col items-center gap-1.5 px-4 py-8 text-center">
+                          <Bell
+                            className="size-5 text-muted-foreground/60"
+                            aria-hidden="true"
+                          />
+                          <p className="text-xs font-semibold text-foreground">
+                            {notifFilter === "UNREAD"
+                              ? "You are all caught up."
+                              : "No notifications yet."}
+                          </p>
+                        </div>
                       ) : (
-                        notifications.map((n) => (
-                          <Link
-                            key={n.id}
-                            href={n.href}
-                            onClick={() => setNotifOpen(false)}
-                            className={cn(
-                              "flex flex-col gap-1 rounded-md border p-3 transition-colors hover:border-primary/30 hover:bg-muted/60",
-                              n.read
-                                ? "border-transparent"
-                                : "border-primary/20 bg-accent/35"
-                            )}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="text-xs font-semibold text-foreground">
-                                {n.title}
-                              </p>
-                              {!n.read && (
-                                <span
-                                  aria-hidden="true"
-                                  className="size-2 shrink-0 rounded-full bg-primary"
-                                />
+                        visibleNotifications.map((n) => {
+                          const safeHref = sanitizeNotificationHref(n.href)
+                          return (
+                            <div
+                              key={n.id}
+                              className={cn(
+                                "group/item flex items-start gap-2.5 px-3.5 py-3 transition-colors hover:bg-muted/50",
+                                !n.read && "bg-accent/25"
                               )}
+                            >
+                              <NotificationIcon type={n.type} size="sm" />
+                              <Link
+                                href={safeHref}
+                                onClick={() => {
+                                  if (!n.read) {
+                                    markSingleReadMutation.mutate(n.id)
+                                  }
+                                  setNotifOpen(false)
+                                }}
+                                className="flex min-w-0 flex-1 flex-col gap-0.5"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <p className="line-clamp-1 text-xs leading-snug font-bold text-foreground">
+                                    {n.title}
+                                  </p>
+                                  <span className="shrink-0 text-[11px] font-medium text-muted-foreground tabular-nums">
+                                    {formatNotificationRelativeTime(
+                                      n.createdAtMs,
+                                      notifNowMs
+                                    )}
+                                  </span>
+                                </div>
+                                <p className="line-clamp-2 text-xs leading-relaxed font-normal text-muted-foreground">
+                                  {n.body}
+                                </p>
+                              </Link>
+                              <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
+                                {!n.read && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="size-2 rounded-full bg-primary"
+                                  />
+                                )}
+                                <button
+                                  type="button"
+                                  aria-label="Remove notification"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    deleteNotificationMutation.mutate(n.id)
+                                  }}
+                                  className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                                >
+                                  <X className="size-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
                             </div>
-                            <p className="text-xs leading-relaxed font-normal text-muted-foreground">
-                              {n.body}
-                            </p>
-                          </Link>
-                        ))
+                          )
+                        })
                       )}
                     </div>
                   </ScrollArea>
+                  <Separator />
+                  <div className="px-3 py-2">
+                    <Button
+                      asChild
+                      variant="ghost"
+                      size="xs"
+                      className="h-8 w-full justify-between rounded-md text-xs font-bold text-accent-text hover:bg-accent"
+                    >
+                      <Link
+                        href="/notifications"
+                        onClick={() => setNotifOpen(false)}
+                      >
+                        <span>View all notifications</span>
+                        <ArrowRight className="size-3.5" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  </div>
                 </PopoverContent>
               </Popover>
 

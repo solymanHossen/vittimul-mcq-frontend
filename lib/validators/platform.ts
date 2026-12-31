@@ -191,3 +191,7 @@ export const createQuestionSchema = z
     message: "Options must have distinct keys (A, B, C, D)",
     path: ["options"],
   })
+
+export const updateNotificationSchema = z.object({
+  read: z.boolean().default(true),
+})
