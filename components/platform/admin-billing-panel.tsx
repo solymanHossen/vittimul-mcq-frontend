@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useMemo, useState } from "react"
+import { Controller, useWatch } from "react-hook-form"
 import {
   keepPreviousData,
   useMutation,
@@ -13,6 +14,17 @@ import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
+import { useZodForm } from "@/hooks/use-zod-form"
+import {
+  adminCouponFormSchema,
+  adminDirectGrantFormSchema,
+  adminOrderDecisionFormSchema,
+  buildAdminPlanFormSchema,
+  type AdminCouponFormValues,
+  type AdminDirectGrantFormValues,
+  type AdminOrderDecisionFormValues,
+  type AdminPlanFormValues,
+} from "@/lib/validators/forms"
 import type { PaginationMeta } from "@/lib/pagination"
 import {
   BILLING_CYCLE_META,
@@ -74,7 +86,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -189,60 +206,80 @@ export function AdminBillingPanel() {
     order: PaymentOrderDto
     mode: "REJECT" | "REFUND"
   } | null>(null)
-  const [rejectReason, setRejectReason] = useState("")
+  const orderDecisionForm = useZodForm<AdminOrderDecisionFormValues>(
+    adminOrderDecisionFormSchema,
+    {
+      defaultValues: { rejectionReason: "" },
+    }
+  )
 
   // Plan editor dialog
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlanDto | null>(
     null
   )
   const [createPlanOpen, setCreatePlanOpen] = useState(false)
-  const [planForm, setPlanForm] = useState({
-    code: "",
-    slug: "",
-    name: "",
-    tagline: "",
-    tier: "PRO" as PlanTier,
-    badgeText: "",
-    monthlyTaka: "299",
-    quarterlyTaka: "799",
-    semiAnnualTaka: "1499",
-    yearlyTaka: "2499",
-    lifetimeTaka: "4999",
-    dailyExamLimit: "",
-    dailyAiTutorLimit: "50",
-    maxFriendChallengesPerDay: "15",
-    canAccessPremiumQuestionBank: true,
-    canAccessLiveModelTests: true,
-    canAccessDetailedAnalytics: true,
-    canAccessCustomDrills: true,
-    canAccessPrioritySupport: false,
-    adFree: true,
-    isPopular: false,
-    isActive: true,
-    featuresText: "",
+  const planSchema = useMemo(
+    () => buildAdminPlanFormSchema(Boolean(editingPlan)),
+    [editingPlan]
+  )
+  const planForm = useZodForm<AdminPlanFormValues>(planSchema, {
+    defaultValues: {
+      code: "",
+      slug: "",
+      name: "",
+      tagline: "",
+      tier: "PRO",
+      badgeText: "",
+      monthlyTaka: "299",
+      quarterlyTaka: "799",
+      semiAnnualTaka: "1499",
+      yearlyTaka: "2499",
+      lifetimeTaka: "4999",
+      dailyExamLimit: "",
+      dailyAiTutorLimit: "50",
+      maxFriendChallengesPerDay: "15",
+      canAccessPremiumQuestionBank: true,
+      canAccessLiveModelTests: true,
+      canAccessDetailedAnalytics: true,
+      canAccessCustomDrills: true,
+      canAccessPrioritySupport: false,
+      adFree: true,
+      isPopular: false,
+      isActive: true,
+      featuresText: "",
+    },
   })
 
   // Coupon dialog
   const [couponOpen, setCouponOpen] = useState(false)
-  const [couponForm, setCouponForm] = useState({
-    code: "",
-    title: "",
-    discountType: "PERCENT" as CouponDiscountType,
-    discountValue: "20",
-    minOrderTaka: "0",
-    maxDiscountTaka: "",
-    maxRedemptions: "100",
-    maxPerUser: "1",
-    expiresAt: "",
+  const couponForm = useZodForm<AdminCouponFormValues>(adminCouponFormSchema, {
+    defaultValues: {
+      code: "",
+      title: "",
+      discountType: "PERCENT",
+      discountValue: "20",
+      minOrderTaka: "0",
+      maxDiscountTaka: "",
+      maxRedemptions: "100",
+      maxPerUser: "1",
+      expiresAt: "",
+    },
   })
+  const watchedCouponType =
+    useWatch({ control: couponForm.control, name: "discountType" }) ?? "PERCENT"
 
   // Direct Grant form
-  const [grantForm, setGrantForm] = useState({
-    userEmail: "",
-    planId: "",
-    billingCycle: "MONTHLY" as BillingCycle,
-    notes: "",
-  })
+  const grantForm = useZodForm<AdminDirectGrantFormValues>(
+    adminDirectGrantFormSchema,
+    {
+      defaultValues: {
+        userEmail: "",
+        planId: "",
+        billingCycle: "MONTHLY",
+        notes: "",
+      },
+    }
+  )
 
   const {
     data: plansData,
@@ -316,7 +353,7 @@ export function AdminBillingPanel() {
     onSuccess: (_data, vars) => {
       setApproveTarget(null)
       setRejectTarget(null)
-      setRejectReason("")
+      orderDecisionForm.reset({ rejectionReason: "" })
       invalidateBilling()
       toast.success(
         vars.decision === "APPROVE"
@@ -334,35 +371,35 @@ export function AdminBillingPanel() {
   })
 
   const savePlanMutation = useMutation({
-    mutationFn: async () => {
-      const features = planForm.featuresText
+    mutationFn: async (values: AdminPlanFormValues) => {
+      const features = values.featuresText
         .split("\n")
         .map((s) => s.trim())
         .filter(Boolean)
 
       const shared = {
-        name: planForm.name.trim(),
-        tagline: planForm.tagline.trim(),
-        tier: planForm.tier,
-        badgeText: planForm.badgeText.trim() || null,
-        monthlyPricePaisa: takaToPaisa(planForm.monthlyTaka),
-        quarterlyPricePaisa: takaToPaisa(planForm.quarterlyTaka),
-        semiAnnualPricePaisa: takaToPaisa(planForm.semiAnnualTaka),
-        yearlyPricePaisa: takaToPaisa(planForm.yearlyTaka),
-        lifetimePricePaisa: takaToPaisa(planForm.lifetimeTaka),
-        dailyExamLimit: parseOptionalInt(planForm.dailyExamLimit),
-        dailyAiTutorLimit: parseOptionalInt(planForm.dailyAiTutorLimit),
+        name: values.name.trim(),
+        tagline: values.tagline.trim(),
+        tier: values.tier,
+        badgeText: values.badgeText.trim() || null,
+        monthlyPricePaisa: takaToPaisa(values.monthlyTaka),
+        quarterlyPricePaisa: takaToPaisa(values.quarterlyTaka),
+        semiAnnualPricePaisa: takaToPaisa(values.semiAnnualTaka),
+        yearlyPricePaisa: takaToPaisa(values.yearlyTaka),
+        lifetimePricePaisa: takaToPaisa(values.lifetimeTaka),
+        dailyExamLimit: parseOptionalInt(values.dailyExamLimit),
+        dailyAiTutorLimit: parseOptionalInt(values.dailyAiTutorLimit),
         maxFriendChallengesPerDay: parseOptionalInt(
-          planForm.maxFriendChallengesPerDay
+          values.maxFriendChallengesPerDay
         ),
-        canAccessPremiumQuestionBank: planForm.canAccessPremiumQuestionBank,
-        canAccessLiveModelTests: planForm.canAccessLiveModelTests,
-        canAccessDetailedAnalytics: planForm.canAccessDetailedAnalytics,
-        canAccessCustomDrills: planForm.canAccessCustomDrills,
-        canAccessPrioritySupport: planForm.canAccessPrioritySupport,
-        adFree: planForm.adFree,
-        isPopular: planForm.isPopular,
-        isActive: planForm.isActive,
+        canAccessPremiumQuestionBank: values.canAccessPremiumQuestionBank,
+        canAccessLiveModelTests: values.canAccessLiveModelTests,
+        canAccessDetailedAnalytics: values.canAccessDetailedAnalytics,
+        canAccessCustomDrills: values.canAccessCustomDrills,
+        canAccessPrioritySupport: values.canAccessPrioritySupport,
+        adFree: values.adFree,
+        isPopular: values.isPopular,
+        isActive: values.isActive,
         features: features.length > 0 ? features : ["Platform access"],
       }
 
@@ -371,8 +408,8 @@ export function AdminBillingPanel() {
       }
       return api.post("/admin/plans", {
         ...shared,
-        code: planForm.code.trim().toUpperCase(),
-        slug: planForm.slug.trim().toLowerCase(),
+        code: values.code.trim().toUpperCase(),
+        slug: values.slug.trim().toLowerCase(),
       })
     },
     onSuccess: () => {
@@ -403,32 +440,32 @@ export function AdminBillingPanel() {
   })
 
   const createCouponMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (values: AdminCouponFormValues) => {
       const discountValue =
-        couponForm.discountType === "PERCENT"
-          ? Math.round(Number(couponForm.discountValue))
-          : takaToPaisa(couponForm.discountValue)
+        values.discountType === "PERCENT"
+          ? Math.round(Number(values.discountValue))
+          : takaToPaisa(values.discountValue)
 
       return api.post("/admin/coupons", {
-        code: couponForm.code.trim().toUpperCase(),
-        title: couponForm.title.trim(),
-        discountType: couponForm.discountType,
+        code: values.code.trim().toUpperCase(),
+        title: values.title.trim(),
+        discountType: values.discountType,
         discountValue,
-        minOrderPaisa: takaToPaisa(couponForm.minOrderTaka),
-        maxDiscountPaisa: couponForm.maxDiscountTaka.trim()
-          ? takaToPaisa(couponForm.maxDiscountTaka)
+        minOrderPaisa: takaToPaisa(values.minOrderTaka),
+        maxDiscountPaisa: values.maxDiscountTaka.trim()
+          ? takaToPaisa(values.maxDiscountTaka)
           : null,
-        maxRedemptions: parseOptionalInt(couponForm.maxRedemptions),
-        maxPerUser: Math.max(1, Number(couponForm.maxPerUser) || 1),
-        expiresAt: couponForm.expiresAt
-          ? new Date(couponForm.expiresAt).toISOString()
+        maxRedemptions: parseOptionalInt(values.maxRedemptions),
+        maxPerUser: Math.max(1, Number(values.maxPerUser) || 1),
+        expiresAt: values.expiresAt
+          ? new Date(values.expiresAt).toISOString()
           : null,
         isActive: true,
       })
     },
     onSuccess: () => {
       setCouponOpen(false)
-      setCouponForm({
+      couponForm.reset({
         code: "",
         title: "",
         discountType: "PERCENT",
@@ -464,15 +501,15 @@ export function AdminBillingPanel() {
   })
 
   const grantMutation = useMutation({
-    mutationFn: async () =>
+    mutationFn: async (values: AdminDirectGrantFormValues) =>
       api.post("/admin/subscriptions/grant", {
-        userEmail: grantForm.userEmail.trim(),
-        planId: grantForm.planId,
-        billingCycle: grantForm.billingCycle,
-        notes: grantForm.notes.trim() || undefined,
+        userEmail: values.userEmail.trim(),
+        planId: values.planId,
+        billingCycle: values.billingCycle,
+        notes: values.notes.trim() || undefined,
       }),
     onSuccess: () => {
-      setGrantForm({
+      grantForm.reset({
         userEmail: "",
         planId: "",
         billingCycle: "MONTHLY",
@@ -491,7 +528,7 @@ export function AdminBillingPanel() {
   const openEditPlan = (plan: SubscriptionPlanDto) => {
     setEditingPlan(plan)
     setCreatePlanOpen(true)
-    setPlanForm({
+    planForm.reset({
       code: plan.code,
       slug: plan.slug,
       name: plan.name,
@@ -526,7 +563,7 @@ export function AdminBillingPanel() {
   const openNewPlan = () => {
     setEditingPlan(null)
     setCreatePlanOpen(true)
-    setPlanForm({
+    planForm.reset({
       code: "",
       slug: "",
       name: "",
@@ -1152,7 +1189,9 @@ export function AdminBillingPanel() {
                                     variant="outline"
                                     className="h-10 rounded-md px-3.5 text-sm font-extrabold"
                                     onClick={() => {
-                                      setRejectReason("")
+                                      orderDecisionForm.reset({
+                                        rejectionReason: "",
+                                      })
                                       setRejectTarget({
                                         order,
                                         mode: "REJECT",
@@ -1173,7 +1212,9 @@ export function AdminBillingPanel() {
                                   variant="ghost"
                                   className="h-10 rounded-md px-3.5 text-sm font-extrabold text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
                                   onClick={() => {
-                                    setRejectReason("")
+                                    orderDecisionForm.reset({
+                                      rejectionReason: "",
+                                    })
                                     setRejectTarget({
                                       order,
                                       mode: "REFUND",
@@ -1643,14 +1684,18 @@ export function AdminBillingPanel() {
             </div>
 
             <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                grantMutation.mutate()
-              }}
+              onSubmit={grantForm.handleSubmit((values) =>
+                grantMutation.mutate(values)
+              )}
+              noValidate
               className="flex flex-col gap-4 border-t border-border/75 pt-5"
             >
               <FieldGroup className="gap-4">
-                <Field>
+                <Field
+                  data-invalid={
+                    Boolean(grantForm.formState.errors.userEmail) || undefined
+                  }
+                >
                   <FieldLabel
                     htmlFor="grant-email"
                     className="text-sm font-extrabold"
@@ -1661,90 +1706,102 @@ export function AdminBillingPanel() {
                     id="grant-email"
                     type="email"
                     placeholder="student@vittimul.com"
-                    value={grantForm.userEmail}
-                    onChange={(e) =>
-                      setGrantForm((prev) => ({
-                        ...prev,
-                        userEmail: e.target.value,
-                      }))
+                    aria-invalid={
+                      Boolean(grantForm.formState.errors.userEmail) || undefined
                     }
                     className={MODAL_INPUT_CLASS}
-                    required
+                    {...grantForm.register("userEmail")}
                   />
+                  <FieldError errors={[grantForm.formState.errors.userEmail]} />
                 </Field>
 
                 <div className="grid gap-3.5 sm:grid-cols-2">
-                  <Field>
-                    <FieldLabel
-                      htmlFor="grant-plan"
-                      className="text-sm font-extrabold"
-                    >
-                      Plan
-                    </FieldLabel>
-                    <Select
-                      value={grantForm.planId}
-                      onValueChange={(v) =>
-                        setGrantForm((prev) => ({ ...prev, planId: v }))
-                      }
-                    >
-                      <SelectTrigger
-                        id="grant-plan"
-                        className={MODAL_SELECT_CLASS}
-                      >
-                        <SelectValue placeholder="Select plan" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {plans.map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                              {p.name}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                  <Controller
+                    control={grantForm.control}
+                    name="planId"
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid || undefined}>
+                        <FieldLabel
+                          htmlFor="grant-plan"
+                          className="text-sm font-extrabold"
+                        >
+                          Plan
+                        </FieldLabel>
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                        >
+                          <SelectTrigger
+                            id="grant-plan"
+                            aria-invalid={fieldState.invalid || undefined}
+                            className={MODAL_SELECT_CLASS}
+                          >
+                            <SelectValue placeholder="Select plan" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {plans.map((p) => (
+                                <SelectItem key={p.id} value={p.id}>
+                                  {p.name}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                        <FieldError errors={[fieldState.error]} />
+                      </Field>
+                    )}
+                  />
 
-                  <Field>
-                    <FieldLabel
-                      htmlFor="grant-cycle"
-                      className="text-sm font-extrabold"
-                    >
-                      Duration
-                    </FieldLabel>
-                    <Select
-                      value={grantForm.billingCycle}
-                      onValueChange={(v) =>
-                        setGrantForm((prev) => ({
-                          ...prev,
-                          billingCycle: v as BillingCycle,
-                        }))
-                      }
-                    >
-                      <SelectTrigger
-                        id="grant-cycle"
-                        className={MODAL_SELECT_CLASS}
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="MONTHLY">Monthly (30d)</SelectItem>
-                          <SelectItem value="QUARTERLY">
-                            Quarterly (90d)
-                          </SelectItem>
-                          <SelectItem value="SEMI_ANNUAL">
-                            6 Months (180d)
-                          </SelectItem>
-                          <SelectItem value="YEARLY">Yearly (365d)</SelectItem>
-                          <SelectItem value="LIFETIME">Lifetime</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                  <Controller
+                    control={grantForm.control}
+                    name="billingCycle"
+                    render={({ field }) => (
+                      <Field>
+                        <FieldLabel
+                          htmlFor="grant-cycle"
+                          className="text-sm font-extrabold"
+                        >
+                          Duration
+                        </FieldLabel>
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                        >
+                          <SelectTrigger
+                            id="grant-cycle"
+                            className={MODAL_SELECT_CLASS}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="MONTHLY">
+                                Monthly (30d)
+                              </SelectItem>
+                              <SelectItem value="QUARTERLY">
+                                Quarterly (90d)
+                              </SelectItem>
+                              <SelectItem value="SEMI_ANNUAL">
+                                6 Months (180d)
+                              </SelectItem>
+                              <SelectItem value="YEARLY">
+                                Yearly (365d)
+                              </SelectItem>
+                              <SelectItem value="LIFETIME">Lifetime</SelectItem>
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    )}
+                  />
                 </div>
 
-                <Field>
+                <Field
+                  data-invalid={
+                    Boolean(grantForm.formState.errors.notes) || undefined
+                  }
+                >
                   <FieldLabel
                     htmlFor="grant-notes"
                     className="text-sm font-extrabold"
@@ -1755,15 +1812,13 @@ export function AdminBillingPanel() {
                     id="grant-notes"
                     rows={2}
                     placeholder="e.g. Scholarship or support grant"
-                    value={grantForm.notes}
-                    onChange={(e) =>
-                      setGrantForm((prev) => ({
-                        ...prev,
-                        notes: e.target.value,
-                      }))
+                    aria-invalid={
+                      Boolean(grantForm.formState.errors.notes) || undefined
                     }
                     className={MODAL_TEXTAREA_CLASS}
+                    {...grantForm.register("notes")}
                   />
+                  <FieldError errors={[grantForm.formState.errors.notes]} />
                 </Field>
               </FieldGroup>
 
@@ -1771,11 +1826,7 @@ export function AdminBillingPanel() {
                 type="submit"
                 size="sm"
                 className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
-                disabled={
-                  grantMutation.isPending ||
-                  !grantForm.userEmail.trim() ||
-                  !grantForm.planId
-                }
+                disabled={grantMutation.isPending}
               >
                 {grantMutation.isPending && (
                   <Spinner data-icon="inline-start" />
@@ -1992,54 +2043,74 @@ export function AdminBillingPanel() {
             </DialogDescription>
           </DialogHeader>
 
-          <FieldGroup>
-            <Field>
-              <FieldLabel
-                htmlFor="reject-reason"
-                className="text-sm font-extrabold"
+          <form
+            onSubmit={orderDecisionForm.handleSubmit((values) => {
+              if (!rejectTarget) return
+              reviewMutation.mutate({
+                orderId: rejectTarget.order.id,
+                decision: rejectTarget.mode,
+                rejectionReason: values.rejectionReason.trim(),
+              })
+            })}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <FieldGroup>
+              <Field
+                data-invalid={
+                  Boolean(
+                    orderDecisionForm.formState.errors.rejectionReason
+                  ) || undefined
+                }
               >
-                Reason
-              </FieldLabel>
-              <Textarea
-                id="reject-reason"
-                rows={3}
-                placeholder="Enter a clear reason for the student"
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                className={MODAL_TEXTAREA_CLASS}
-              />
-            </Field>
-          </FieldGroup>
+                <FieldLabel
+                  htmlFor="reject-reason"
+                  className="text-sm font-extrabold"
+                >
+                  Reason
+                </FieldLabel>
+                <Textarea
+                  id="reject-reason"
+                  rows={3}
+                  placeholder="Enter a clear reason for the student"
+                  aria-invalid={
+                    Boolean(
+                      orderDecisionForm.formState.errors.rejectionReason
+                    ) || undefined
+                  }
+                  className={MODAL_TEXTAREA_CLASS}
+                  {...orderDecisionForm.register("rejectionReason")}
+                />
+                <FieldError
+                  errors={[orderDecisionForm.formState.errors.rejectionReason]}
+                />
+              </Field>
+            </FieldGroup>
 
-          <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-10 rounded-md px-4 text-sm font-extrabold"
-              onClick={() => setRejectTarget(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              className="h-10 rounded-md px-4 text-sm font-extrabold"
-              disabled={
-                reviewMutation.isPending || rejectReason.trim().length < 4
-              }
-              onClick={() => {
-                if (!rejectTarget) return
-                reviewMutation.mutate({
-                  orderId: rejectTarget.order.id,
-                  decision: rejectTarget.mode,
-                  rejectionReason: rejectReason.trim(),
-                })
-              }}
-            >
-              {reviewMutation.isPending && <Spinner data-icon="inline-start" />}
-              {rejectTarget?.mode === "REFUND" ? "Confirm Refund" : "Reject"}
-            </Button>
-          </DialogFooter>
+            <DialogFooter className="gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
+                onClick={() => setRejectTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
+                disabled={reviewMutation.isPending}
+              >
+                {reviewMutation.isPending && (
+                  <Spinner data-icon="inline-start" />
+                )}
+                {rejectTarget?.mode === "REFUND" ? "Confirm Refund" : "Reject"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -2056,62 +2127,74 @@ export function AdminBillingPanel() {
           </DialogHeader>
 
           <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              savePlanMutation.mutate()
-            }}
+            onSubmit={planForm.handleSubmit((values) =>
+              savePlanMutation.mutate(values)
+            )}
+            noValidate
             className="flex flex-col gap-4"
           >
             <FieldGroup className="gap-4">
               {!editingPlan && (
                 <div className="grid gap-3.5 sm:grid-cols-2">
-                  <Field>
-                    <FieldLabel
-                      htmlFor="plan-code"
-                      className="text-sm font-extrabold"
-                    >
-                      Code
-                    </FieldLabel>
-                    <Input
-                      id="plan-code"
-                      placeholder="PRO_PLUS"
-                      value={planForm.code}
-                      onChange={(e) =>
-                        setPlanForm((p) => ({
-                          ...p,
-                          code: e.target.value.toUpperCase(),
-                        }))
-                      }
-                      className={MODAL_INPUT_CLASS}
-                      required
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel
-                      htmlFor="plan-slug"
-                      className="text-sm font-extrabold"
-                    >
-                      Slug
-                    </FieldLabel>
-                    <Input
-                      id="plan-slug"
-                      placeholder="pro-plus"
-                      value={planForm.slug}
-                      onChange={(e) =>
-                        setPlanForm((p) => ({
-                          ...p,
-                          slug: e.target.value.toLowerCase(),
-                        }))
-                      }
-                      className={MODAL_INPUT_CLASS}
-                      required
-                    />
-                  </Field>
+                  <Controller
+                    control={planForm.control}
+                    name="code"
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid || undefined}>
+                        <FieldLabel
+                          htmlFor="plan-code"
+                          className="text-sm font-extrabold"
+                        >
+                          Code
+                        </FieldLabel>
+                        <Input
+                          id="plan-code"
+                          placeholder="PRO_PLUS"
+                          value={field.value}
+                          onChange={(e) =>
+                            field.onChange(e.target.value.toUpperCase())
+                          }
+                          aria-invalid={fieldState.invalid || undefined}
+                          className={MODAL_INPUT_CLASS}
+                        />
+                        <FieldError errors={[fieldState.error]} />
+                      </Field>
+                    )}
+                  />
+                  <Controller
+                    control={planForm.control}
+                    name="slug"
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid || undefined}>
+                        <FieldLabel
+                          htmlFor="plan-slug"
+                          className="text-sm font-extrabold"
+                        >
+                          Slug
+                        </FieldLabel>
+                        <Input
+                          id="plan-slug"
+                          placeholder="pro-plus"
+                          value={field.value}
+                          onChange={(e) =>
+                            field.onChange(e.target.value.toLowerCase())
+                          }
+                          aria-invalid={fieldState.invalid || undefined}
+                          className={MODAL_INPUT_CLASS}
+                        />
+                        <FieldError errors={[fieldState.error]} />
+                      </Field>
+                    )}
+                  />
                 </div>
               )}
 
               <div className="grid gap-3.5 sm:grid-cols-2">
-                <Field>
+                <Field
+                  data-invalid={
+                    Boolean(planForm.formState.errors.name) || undefined
+                  }
+                >
                   <FieldLabel
                     htmlFor="plan-name"
                     className="text-sm font-extrabold"
@@ -2120,46 +2203,54 @@ export function AdminBillingPanel() {
                   </FieldLabel>
                   <Input
                     id="plan-name"
-                    value={planForm.name}
-                    onChange={(e) =>
-                      setPlanForm((p) => ({ ...p, name: e.target.value }))
+                    aria-invalid={
+                      Boolean(planForm.formState.errors.name) || undefined
                     }
                     className={MODAL_INPUT_CLASS}
-                    required
+                    {...planForm.register("name")}
                   />
+                  <FieldError errors={[planForm.formState.errors.name]} />
                 </Field>
-                <Field>
-                  <FieldLabel
-                    htmlFor="plan-tier"
-                    className="text-sm font-extrabold"
-                  >
-                    Tier
-                  </FieldLabel>
-                  <Select
-                    value={planForm.tier}
-                    onValueChange={(v) =>
-                      setPlanForm((p) => ({ ...p, tier: v as PlanTier }))
-                    }
-                  >
-                    <SelectTrigger
-                      id="plan-tier"
-                      className={MODAL_SELECT_CLASS}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="FREE">FREE</SelectItem>
-                        <SelectItem value="PRO">PRO</SelectItem>
-                        <SelectItem value="ULTIMATE">ULTIMATE</SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
+                <Controller
+                  control={planForm.control}
+                  name="tier"
+                  render={({ field }) => (
+                    <Field>
+                      <FieldLabel
+                        htmlFor="plan-tier"
+                        className="text-sm font-extrabold"
+                      >
+                        Tier
+                      </FieldLabel>
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      >
+                        <SelectTrigger
+                          id="plan-tier"
+                          className={MODAL_SELECT_CLASS}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="FREE">FREE</SelectItem>
+                            <SelectItem value="PRO">PRO</SelectItem>
+                            <SelectItem value="ULTIMATE">ULTIMATE</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  )}
+                />
               </div>
 
               <div className="grid gap-3.5 sm:grid-cols-2">
-                <Field>
+                <Field
+                  data-invalid={
+                    Boolean(planForm.formState.errors.tagline) || undefined
+                  }
+                >
                   <FieldLabel
                     htmlFor="plan-tagline"
                     className="text-sm font-extrabold"
@@ -2168,13 +2259,13 @@ export function AdminBillingPanel() {
                   </FieldLabel>
                   <Input
                     id="plan-tagline"
-                    value={planForm.tagline}
-                    onChange={(e) =>
-                      setPlanForm((p) => ({ ...p, tagline: e.target.value }))
+                    aria-invalid={
+                      Boolean(planForm.formState.errors.tagline) || undefined
                     }
                     className={MODAL_INPUT_CLASS}
-                    required
+                    {...planForm.register("tagline")}
                   />
+                  <FieldError errors={[planForm.formState.errors.tagline]} />
                 </Field>
                 <Field>
                   <FieldLabel
@@ -2186,218 +2277,150 @@ export function AdminBillingPanel() {
                   <Input
                     id="plan-badge"
                     placeholder="সবচেয়ে জনপ্রিয়"
-                    value={planForm.badgeText}
-                    onChange={(e) =>
-                      setPlanForm((p) => ({ ...p, badgeText: e.target.value }))
-                    }
                     className={MODAL_INPUT_CLASS}
+                    {...planForm.register("badgeText")}
                   />
                 </Field>
               </div>
 
               <div className="grid gap-3.5 sm:grid-cols-4">
-                <Field>
-                  <FieldLabel
-                    htmlFor="p-mo"
-                    className="text-sm font-extrabold"
+                {(
+                  [
+                    { id: "p-mo", name: "monthlyTaka", label: "Monthly (৳)" },
+                    {
+                      id: "p-q",
+                      name: "quarterlyTaka",
+                      label: "Quarterly (৳)",
+                    },
+                    {
+                      id: "p-sa",
+                      name: "semiAnnualTaka",
+                      label: "6 Months (৳)",
+                    },
+                    { id: "p-yr", name: "yearlyTaka", label: "Yearly (৳)" },
+                    {
+                      id: "p-lt",
+                      name: "lifetimeTaka",
+                      label: "Lifetime (৳)",
+                    },
+                  ] as const
+                ).map((priceField) => (
+                  <Field
+                    key={priceField.name}
+                    data-invalid={
+                      Boolean(planForm.formState.errors[priceField.name]) ||
+                      undefined
+                    }
                   >
-                    Monthly (৳)
-                  </FieldLabel>
-                  <Input
-                    id="p-mo"
-                    type="number"
-                    min="0"
-                    value={planForm.monthlyTaka}
-                    onChange={(e) =>
-                      setPlanForm((p) => ({
-                        ...p,
-                        monthlyTaka: e.target.value,
-                      }))
-                    }
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="p-q" className="text-sm font-extrabold">
-                    Quarterly (৳)
-                  </FieldLabel>
-                  <Input
-                    id="p-q"
-                    type="number"
-                    min="0"
-                    value={planForm.quarterlyTaka}
-                    onChange={(e) =>
-                      setPlanForm((p) => ({
-                        ...p,
-                        quarterlyTaka: e.target.value,
-                      }))
-                    }
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel
-                    htmlFor="p-sa"
-                    className="text-sm font-extrabold"
-                  >
-                    6 Months (৳)
-                  </FieldLabel>
-                  <Input
-                    id="p-sa"
-                    type="number"
-                    min="0"
-                    value={planForm.semiAnnualTaka}
-                    onChange={(e) =>
-                      setPlanForm((p) => ({
-                        ...p,
-                        semiAnnualTaka: e.target.value,
-                      }))
-                    }
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel
-                    htmlFor="p-yr"
-                    className="text-sm font-extrabold"
-                  >
-                    Yearly (৳)
-                  </FieldLabel>
-                  <Input
-                    id="p-yr"
-                    type="number"
-                    min="0"
-                    value={planForm.yearlyTaka}
-                    onChange={(e) =>
-                      setPlanForm((p) => ({
-                        ...p,
-                        yearlyTaka: e.target.value,
-                      }))
-                    }
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel
-                    htmlFor="p-lt"
-                    className="text-sm font-extrabold"
-                  >
-                    Lifetime (৳)
-                  </FieldLabel>
-                  <Input
-                    id="p-lt"
-                    type="number"
-                    min="0"
-                    value={planForm.lifetimeTaka}
-                    onChange={(e) =>
-                      setPlanForm((p) => ({
-                        ...p,
-                        lifetimeTaka: e.target.value,
-                      }))
-                    }
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
+                    <FieldLabel
+                      htmlFor={priceField.id}
+                      className="text-sm font-extrabold"
+                    >
+                      {priceField.label}
+                    </FieldLabel>
+                    <Input
+                      id={priceField.id}
+                      type="number"
+                      min="0"
+                      aria-invalid={
+                        Boolean(planForm.formState.errors[priceField.name]) ||
+                        undefined
+                      }
+                      className={MODAL_INPUT_CLASS}
+                      {...planForm.register(priceField.name)}
+                    />
+                    <FieldError
+                      errors={[planForm.formState.errors[priceField.name]]}
+                    />
+                  </Field>
+                ))}
               </div>
 
               <div className="grid gap-3.5 sm:grid-cols-3">
-                <Field>
-                  <FieldLabel
-                    htmlFor="l-exam"
-                    className="text-sm font-extrabold"
-                  >
-                    Daily Exams
-                  </FieldLabel>
-                  <Input
-                    id="l-exam"
-                    type="number"
-                    min="0"
-                    placeholder="Unlimited"
-                    value={planForm.dailyExamLimit}
-                    onChange={(e) =>
-                      setPlanForm((p) => ({
-                        ...p,
-                        dailyExamLimit: e.target.value,
-                      }))
+                {(
+                  [
+                    {
+                      id: "l-exam",
+                      name: "dailyExamLimit",
+                      label: "Daily Exams",
+                    },
+                    {
+                      id: "l-ai",
+                      name: "dailyAiTutorLimit",
+                      label: "Daily AI",
+                    },
+                    {
+                      id: "l-ch",
+                      name: "maxFriendChallengesPerDay",
+                      label: "Daily Battles",
+                    },
+                  ] as const
+                ).map((limField) => (
+                  <Field
+                    key={limField.name}
+                    data-invalid={
+                      Boolean(planForm.formState.errors[limField.name]) ||
+                      undefined
                     }
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel
-                    htmlFor="l-ai"
-                    className="text-sm font-extrabold"
                   >
-                    Daily AI
-                  </FieldLabel>
-                  <Input
-                    id="l-ai"
-                    type="number"
-                    min="0"
-                    placeholder="Unlimited"
-                    value={planForm.dailyAiTutorLimit}
-                    onChange={(e) =>
-                      setPlanForm((p) => ({
-                        ...p,
-                        dailyAiTutorLimit: e.target.value,
-                      }))
-                    }
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel
-                    htmlFor="l-ch"
-                    className="text-sm font-extrabold"
-                  >
-                    Daily Battles
-                  </FieldLabel>
-                  <Input
-                    id="l-ch"
-                    type="number"
-                    min="0"
-                    placeholder="Unlimited"
-                    value={planForm.maxFriendChallengesPerDay}
-                    onChange={(e) =>
-                      setPlanForm((p) => ({
-                        ...p,
-                        maxFriendChallengesPerDay: e.target.value,
-                      }))
-                    }
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
+                    <FieldLabel
+                      htmlFor={limField.id}
+                      className="text-sm font-extrabold"
+                    >
+                      {limField.label}
+                    </FieldLabel>
+                    <Input
+                      id={limField.id}
+                      type="number"
+                      min="0"
+                      placeholder="Unlimited"
+                      aria-invalid={
+                        Boolean(planForm.formState.errors[limField.name]) ||
+                        undefined
+                      }
+                      className={MODAL_INPUT_CLASS}
+                      {...planForm.register(limField.name)}
+                    />
+                    <FieldError
+                      errors={[planForm.formState.errors[limField.name]]}
+                    />
+                  </Field>
+                ))}
               </div>
 
               <div className="grid gap-3 rounded-md border border-border bg-muted/35 p-4 sm:grid-cols-2">
-                {[
-                  {
-                    key: "canAccessPremiumQuestionBank" as const,
-                    label: "Premium Question Bank",
-                  },
-                  {
-                    key: "canAccessDetailedAnalytics" as const,
-                    label: "Detailed Analytics",
-                  },
-                  { key: "adFree" as const, label: "Ad-Free Mode" },
-                  {
-                    key: "canAccessPrioritySupport" as const,
-                    label: "Priority Support",
-                  },
-                  { key: "isPopular" as const, label: "Highlight Popular" },
-                ].map((flag) => (
-                  <label
+                {(
+                  [
+                    {
+                      key: "canAccessPremiumQuestionBank",
+                      label: "Premium Question Bank",
+                    },
+                    {
+                      key: "canAccessDetailedAnalytics",
+                      label: "Detailed Analytics",
+                    },
+                    { key: "adFree", label: "Ad-Free Mode" },
+                    {
+                      key: "canAccessPrioritySupport",
+                      label: "Priority Support",
+                    },
+                    { key: "isPopular", label: "Highlight Popular" },
+                  ] as const
+                ).map((flag) => (
+                  <Controller
                     key={flag.key}
-                    className="flex items-center justify-between gap-2 text-sm font-bold text-foreground sm:text-base"
-                  >
-                    <span>{flag.label}</span>
-                    <Switch
-                      checked={planForm[flag.key]}
-                      onCheckedChange={(checked) =>
-                        setPlanForm((p) => ({ ...p, [flag.key]: checked }))
-                      }
-                    />
-                  </label>
+                    control={planForm.control}
+                    name={flag.key}
+                    render={({ field }) => (
+                      <label className="flex items-center justify-between gap-2 text-sm font-bold text-foreground sm:text-base">
+                        <span>{flag.label}</span>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </label>
+                    )}
+                  />
                 ))}
               </div>
 
@@ -2411,14 +2434,8 @@ export function AdminBillingPanel() {
                 <Textarea
                   id="plan-features"
                   rows={4}
-                  value={planForm.featuresText}
-                  onChange={(e) =>
-                    setPlanForm((p) => ({
-                      ...p,
-                      featuresText: e.target.value,
-                    }))
-                  }
                   className={MODAL_TEXTAREA_CLASS}
+                  {...planForm.register("featuresText")}
                 />
               </Field>
             </FieldGroup>
@@ -2462,67 +2479,81 @@ export function AdminBillingPanel() {
           </DialogHeader>
 
           <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              createCouponMutation.mutate()
-            }}
+            onSubmit={couponForm.handleSubmit((values) =>
+              createCouponMutation.mutate(values)
+            )}
+            noValidate
             className="flex flex-col gap-4"
           >
             <FieldGroup className="gap-4">
               <div className="grid gap-3.5 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel
-                    htmlFor="c-code"
-                    className="text-sm font-extrabold"
-                  >
-                    Code
-                  </FieldLabel>
-                  <Input
-                    id="c-code"
-                    placeholder="EID2026"
-                    value={couponForm.code}
-                    onChange={(e) =>
-                      setCouponForm((c) => ({
-                        ...c,
-                        code: e.target.value.toUpperCase(),
-                      }))
-                    }
-                    className={cn(MODAL_INPUT_CLASS, "font-mono")}
-                    required
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel
-                    htmlFor="c-type"
-                    className="text-sm font-extrabold"
-                  >
-                    Type
-                  </FieldLabel>
-                  <Select
-                    value={couponForm.discountType}
-                    onValueChange={(v) =>
-                      setCouponForm((c) => ({
-                        ...c,
-                        discountType: v as CouponDiscountType,
-                      }))
-                    }
-                  >
-                    <SelectTrigger id="c-type" className={MODAL_SELECT_CLASS}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="PERCENT">Percentage (%)</SelectItem>
-                        <SelectItem value="FIXED_PAISA">
-                          Fixed Taka (৳)
-                        </SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
+                <Controller
+                  control={couponForm.control}
+                  name="code"
+                  render={({ field, fieldState }) => (
+                    <Field data-invalid={fieldState.invalid || undefined}>
+                      <FieldLabel
+                        htmlFor="c-code"
+                        className="text-sm font-extrabold"
+                      >
+                        Code
+                      </FieldLabel>
+                      <Input
+                        id="c-code"
+                        placeholder="EID2026"
+                        value={field.value}
+                        onChange={(e) =>
+                          field.onChange(e.target.value.toUpperCase())
+                        }
+                        aria-invalid={fieldState.invalid || undefined}
+                        className={cn(MODAL_INPUT_CLASS, "font-mono")}
+                      />
+                      <FieldError errors={[fieldState.error]} />
+                    </Field>
+                  )}
+                />
+                <Controller
+                  control={couponForm.control}
+                  name="discountType"
+                  render={({ field }) => (
+                    <Field>
+                      <FieldLabel
+                        htmlFor="c-type"
+                        className="text-sm font-extrabold"
+                      >
+                        Type
+                      </FieldLabel>
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      >
+                        <SelectTrigger
+                          id="c-type"
+                          className={MODAL_SELECT_CLASS}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="PERCENT">
+                              Percentage (%)
+                            </SelectItem>
+                            <SelectItem value="FIXED_PAISA">
+                              Fixed Taka (৳)
+                            </SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  )}
+                />
               </div>
 
-              <Field>
+              <Field
+                data-invalid={
+                  Boolean(couponForm.formState.errors.title) || undefined
+                }
+              >
                 <FieldLabel
                   htmlFor="c-title"
                   className="text-sm font-extrabold"
@@ -2532,22 +2563,27 @@ export function AdminBillingPanel() {
                 <Input
                   id="c-title"
                   placeholder="ঈদ স্পেশাল ২০% ডিসকাউন্ট"
-                  value={couponForm.title}
-                  onChange={(e) =>
-                    setCouponForm((c) => ({ ...c, title: e.target.value }))
+                  aria-invalid={
+                    Boolean(couponForm.formState.errors.title) || undefined
                   }
                   className={MODAL_INPUT_CLASS}
-                  required
+                  {...couponForm.register("title")}
                 />
+                <FieldError errors={[couponForm.formState.errors.title]} />
               </Field>
 
               <div className="grid gap-3.5 sm:grid-cols-3">
-                <Field>
+                <Field
+                  data-invalid={
+                    Boolean(couponForm.formState.errors.discountValue) ||
+                    undefined
+                  }
+                >
                   <FieldLabel
                     htmlFor="c-val"
                     className="text-sm font-extrabold"
                   >
-                    {couponForm.discountType === "PERCENT"
+                    {watchedCouponType === "PERCENT"
                       ? "Percent (%)"
                       : "Amount (৳)"}
                   </FieldLabel>
@@ -2555,21 +2591,24 @@ export function AdminBillingPanel() {
                     id="c-val"
                     type="number"
                     min="1"
-                    max={
-                      couponForm.discountType === "PERCENT" ? "100" : undefined
-                    }
-                    value={couponForm.discountValue}
-                    onChange={(e) =>
-                      setCouponForm((c) => ({
-                        ...c,
-                        discountValue: e.target.value,
-                      }))
+                    max={watchedCouponType === "PERCENT" ? "100" : undefined}
+                    aria-invalid={
+                      Boolean(couponForm.formState.errors.discountValue) ||
+                      undefined
                     }
                     className={MODAL_INPUT_CLASS}
-                    required
+                    {...couponForm.register("discountValue")}
+                  />
+                  <FieldError
+                    errors={[couponForm.formState.errors.discountValue]}
                   />
                 </Field>
-                <Field>
+                <Field
+                  data-invalid={
+                    Boolean(couponForm.formState.errors.minOrderTaka) ||
+                    undefined
+                  }
+                >
                   <FieldLabel
                     htmlFor="c-min"
                     className="text-sm font-extrabold"
@@ -2580,17 +2619,23 @@ export function AdminBillingPanel() {
                     id="c-min"
                     type="number"
                     min="0"
-                    value={couponForm.minOrderTaka}
-                    onChange={(e) =>
-                      setCouponForm((c) => ({
-                        ...c,
-                        minOrderTaka: e.target.value,
-                      }))
+                    aria-invalid={
+                      Boolean(couponForm.formState.errors.minOrderTaka) ||
+                      undefined
                     }
                     className={MODAL_INPUT_CLASS}
+                    {...couponForm.register("minOrderTaka")}
+                  />
+                  <FieldError
+                    errors={[couponForm.formState.errors.minOrderTaka]}
                   />
                 </Field>
-                <Field>
+                <Field
+                  data-invalid={
+                    Boolean(couponForm.formState.errors.maxDiscountTaka) ||
+                    undefined
+                  }
+                >
                   <FieldLabel
                     htmlFor="c-cap"
                     className="text-sm font-extrabold"
@@ -2602,20 +2647,26 @@ export function AdminBillingPanel() {
                     type="number"
                     min="1"
                     placeholder="No cap"
-                    value={couponForm.maxDiscountTaka}
-                    onChange={(e) =>
-                      setCouponForm((c) => ({
-                        ...c,
-                        maxDiscountTaka: e.target.value,
-                      }))
+                    aria-invalid={
+                      Boolean(couponForm.formState.errors.maxDiscountTaka) ||
+                      undefined
                     }
                     className={MODAL_INPUT_CLASS}
+                    {...couponForm.register("maxDiscountTaka")}
+                  />
+                  <FieldError
+                    errors={[couponForm.formState.errors.maxDiscountTaka]}
                   />
                 </Field>
               </div>
 
               <div className="grid gap-3.5 sm:grid-cols-3">
-                <Field>
+                <Field
+                  data-invalid={
+                    Boolean(couponForm.formState.errors.maxRedemptions) ||
+                    undefined
+                  }
+                >
                   <FieldLabel
                     htmlFor="c-max"
                     className="text-sm font-extrabold"
@@ -2627,17 +2678,22 @@ export function AdminBillingPanel() {
                     type="number"
                     min="1"
                     placeholder="Unlimited"
-                    value={couponForm.maxRedemptions}
-                    onChange={(e) =>
-                      setCouponForm((c) => ({
-                        ...c,
-                        maxRedemptions: e.target.value,
-                      }))
+                    aria-invalid={
+                      Boolean(couponForm.formState.errors.maxRedemptions) ||
+                      undefined
                     }
                     className={MODAL_INPUT_CLASS}
+                    {...couponForm.register("maxRedemptions")}
+                  />
+                  <FieldError
+                    errors={[couponForm.formState.errors.maxRedemptions]}
                   />
                 </Field>
-                <Field>
+                <Field
+                  data-invalid={
+                    Boolean(couponForm.formState.errors.maxPerUser) || undefined
+                  }
+                >
                   <FieldLabel
                     htmlFor="c-user"
                     className="text-sm font-extrabold"
@@ -2648,14 +2704,15 @@ export function AdminBillingPanel() {
                     id="c-user"
                     type="number"
                     min="1"
-                    value={couponForm.maxPerUser}
-                    onChange={(e) =>
-                      setCouponForm((c) => ({
-                        ...c,
-                        maxPerUser: e.target.value,
-                      }))
+                    aria-invalid={
+                      Boolean(couponForm.formState.errors.maxPerUser) ||
+                      undefined
                     }
                     className={MODAL_INPUT_CLASS}
+                    {...couponForm.register("maxPerUser")}
+                  />
+                  <FieldError
+                    errors={[couponForm.formState.errors.maxPerUser]}
                   />
                 </Field>
                 <Field>
@@ -2668,14 +2725,8 @@ export function AdminBillingPanel() {
                   <Input
                     id="c-exp"
                     type="date"
-                    value={couponForm.expiresAt}
-                    onChange={(e) =>
-                      setCouponForm((c) => ({
-                        ...c,
-                        expiresAt: e.target.value,
-                      }))
-                    }
                     className={MODAL_INPUT_CLASS}
+                    {...couponForm.register("expiresAt")}
                   />
                 </Field>
               </div>

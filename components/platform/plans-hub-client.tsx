@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useMemo, useState } from "react"
+import { Controller, useWatch } from "react-hook-form"
 import {
   keepPreviousData,
   useMutation,
@@ -11,6 +12,11 @@ import {
 import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
+import { useZodForm } from "@/hooks/use-zod-form"
+import {
+  buildCheckoutPaymentFormSchema,
+  type CheckoutPaymentFormValues,
+} from "@/lib/validators/forms"
 import {
   BILLING_CYCLE_META,
   ORDER_STATUS_LABELS,
@@ -58,6 +64,7 @@ import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import {
   Field,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
@@ -164,18 +171,37 @@ export function PlansHubClient() {
     null
   )
   const [checkoutIdempotencyKey, setCheckoutIdempotencyKey] = useState("")
-  const [mfsMethod, setMfsMethod] = useState<"BKASH" | "NAGAD" | "ROCKET">(
-    "BKASH"
-  )
-  const [couponInput, setCouponInput] = useState("")
   const [appliedQuote, setAppliedQuote] = useState<CheckoutQuoteDto | null>(
     null
   )
   const [quoteError, setQuoteError] = useState<string | null>(null)
-  const [senderNumber, setSenderNumber] = useState("")
-  const [transactionId, setTransactionId] = useState("")
-  const [paymentNote, setPaymentNote] = useState("")
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
+
+  const checkoutSubtotal = checkoutPlan
+    ? getPlanPriceForCycle(checkoutPlan, selectedCycle)
+    : 0
+  const checkoutDiscount = appliedQuote?.discountPaisa ?? 0
+  const checkoutFinal = appliedQuote
+    ? appliedQuote.finalAmountPaisa
+    : checkoutSubtotal
+  const isInstantActivation =
+    checkoutPlan?.tier === "FREE" || checkoutFinal === 0
+
+  const checkoutSchema = useMemo(
+    () => buildCheckoutPaymentFormSchema(isInstantActivation),
+    [isInstantActivation]
+  )
+  const checkoutForm = useZodForm<CheckoutPaymentFormValues>(checkoutSchema, {
+    defaultValues: {
+      mfsMethod: "BKASH",
+      couponInput: "",
+      senderNumber: "",
+      transactionId: "",
+      paymentNote: "",
+    },
+  })
+  const mfsMethod =
+    useWatch({ control: checkoutForm.control, name: "mfsMethod" }) ?? "BKASH"
 
   // Invoice receipt modal
   const [receiptOrder, setReceiptOrder] = useState<PaymentOrderDto | null>(null)
@@ -350,10 +376,13 @@ export function PlansHubClient() {
       setCheckoutPlan(null)
       setCheckoutError(null)
       setAppliedQuote(null)
-      setCouponInput("")
-      setSenderNumber("")
-      setTransactionId("")
-      setPaymentNote("")
+      checkoutForm.reset({
+        mfsMethod: activeMfs?.method ?? "BKASH",
+        couponInput: "",
+        senderNumber: "",
+        transactionId: "",
+        paymentNote: "",
+      })
 
       void queryClient.invalidateQueries({ queryKey: queryKeys.plans.all })
       void queryClient.invalidateQueries({
@@ -403,18 +432,21 @@ export function PlansHubClient() {
   const openCheckout = (plan: SubscriptionPlanDto) => {
     setCheckoutPlan(plan)
     setCheckoutIdempotencyKey(makeIdempotencyKey())
-    setCouponInput("")
     setAppliedQuote(null)
     setQuoteError(null)
     setCheckoutError(null)
-    setSenderNumber("")
-    setTransactionId("")
-    setPaymentNote("")
+    checkoutForm.reset({
+      mfsMethod: mfsOptions[0]?.method ?? "BKASH",
+      couponInput: "",
+      senderNumber: "",
+      transactionId: "",
+      paymentNote: "",
+    })
   }
 
   const handleApplyCoupon = () => {
     if (!checkoutPlan) return
-    const trimmed = couponInput.trim().toUpperCase()
+    const trimmed = checkoutForm.getValues("couponInput").trim().toUpperCase()
     if (!trimmed) {
       setAppliedQuote(null)
       setQuoteError(null)
@@ -436,18 +468,7 @@ export function PlansHubClient() {
     }
   }
 
-  const checkoutSubtotal = checkoutPlan
-    ? getPlanPriceForCycle(checkoutPlan, selectedCycle)
-    : 0
-  const checkoutDiscount = appliedQuote?.discountPaisa ?? 0
-  const checkoutFinal = appliedQuote
-    ? appliedQuote.finalAmountPaisa
-    : checkoutSubtotal
-  const isInstantActivation =
-    checkoutPlan?.tier === "FREE" || checkoutFinal === 0
-
-  const handleSubmitCheckout = (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSubmitCheckout = (values: CheckoutPaymentFormValues) => {
     if (!checkoutPlan) return
     setCheckoutError(null)
 
@@ -463,9 +484,13 @@ export function PlansHubClient() {
       billingCycle: selectedCycle,
       paymentMethod,
       couponCode: appliedQuote?.coupon?.code,
-      senderNumber: isInstantActivation ? undefined : senderNumber.trim(),
-      transactionId: isInstantActivation ? undefined : transactionId.trim(),
-      paymentNote: paymentNote.trim() || undefined,
+      senderNumber: isInstantActivation
+        ? undefined
+        : values.senderNumber.trim(),
+      transactionId: isInstantActivation
+        ? undefined
+        : values.transactionId.trim().toUpperCase(),
+      paymentNote: values.paymentNote.trim() || undefined,
       idempotencyKey: checkoutIdempotencyKey,
     })
   }
@@ -1128,7 +1153,8 @@ export function PlansHubClient() {
 
           {checkoutPlan && (
             <form
-              onSubmit={handleSubmitCheckout}
+              onSubmit={checkoutForm.handleSubmit(handleSubmitCheckout)}
+              noValidate
               className="flex flex-col gap-4"
             >
               {/* Order Summary */}
@@ -1173,15 +1199,21 @@ export function PlansHubClient() {
                       <InputGroupAddon align="inline-start">
                         <Tag aria-hidden="true" />
                       </InputGroupAddon>
-                      <InputGroupInput
-                        id="checkout-promo"
-                        placeholder="e.g. WELCOME25"
-                        className="font-mono text-sm font-bold sm:text-base"
-                        value={couponInput}
-                        onChange={(e) =>
-                          setCouponInput(e.target.value.toUpperCase())
-                        }
-                        aria-invalid={Boolean(quoteError)}
+                      <Controller
+                        control={checkoutForm.control}
+                        name="couponInput"
+                        render={({ field }) => (
+                          <InputGroupInput
+                            id="checkout-promo"
+                            placeholder="e.g. WELCOME25"
+                            className="font-mono text-sm font-bold sm:text-base"
+                            value={field.value}
+                            onChange={(e) =>
+                              field.onChange(e.target.value.toUpperCase())
+                            }
+                            aria-invalid={Boolean(quoteError) || undefined}
+                          />
+                        )}
                       />
                       <InputGroupAddon align="inline-end">
                         <InputGroupButton
@@ -1239,24 +1271,30 @@ export function PlansHubClient() {
                     <span className="text-sm font-extrabold text-foreground">
                       Payment Method
                     </span>
-                    <FilterSegmentGroup
-                      value={activeMfs?.method ?? mfsMethod}
-                      onValueChange={(v) =>
-                        setMfsMethod(v as "BKASH" | "NAGAD" | "ROCKET")
-                      }
-                      ariaLabel="Mobile financial service method"
-                      className={cn(
-                        "grid w-full",
-                        mfsOptions.length === 1
-                          ? "grid-cols-1"
-                          : mfsOptions.length === 2
-                            ? "grid-cols-2"
-                            : "grid-cols-3"
+                    <Controller
+                      control={checkoutForm.control}
+                      name="mfsMethod"
+                      render={({ field }) => (
+                        <FilterSegmentGroup
+                          value={activeMfs?.method ?? field.value}
+                          onValueChange={(v) =>
+                            field.onChange(v as "BKASH" | "NAGAD" | "ROCKET")
+                          }
+                          ariaLabel="Mobile financial service method"
+                          className={cn(
+                            "grid w-full",
+                            mfsOptions.length === 1
+                              ? "grid-cols-1"
+                              : mfsOptions.length === 2
+                                ? "grid-cols-2"
+                                : "grid-cols-3"
+                          )}
+                          options={mfsOptions.map((opt) => ({
+                            value: opt.method,
+                            label: opt.label,
+                          }))}
+                        />
                       )}
-                      options={mfsOptions.map((opt) => ({
-                        value: opt.method,
-                        label: opt.label,
-                      }))}
                     />
                   </div>
 
@@ -1296,7 +1334,12 @@ export function PlansHubClient() {
 
                   <FieldGroup className="gap-4">
                     <div className="grid gap-3.5 sm:grid-cols-2">
-                      <Field>
+                      <Field
+                        data-invalid={
+                          Boolean(checkoutForm.formState.errors.senderNumber) ||
+                          undefined
+                        }
+                      >
                         <FieldLabel
                           htmlFor="mfs-sender"
                           className="text-sm font-extrabold"
@@ -1306,34 +1349,60 @@ export function PlansHubClient() {
                         <Input
                           id="mfs-sender"
                           placeholder="017XXXXXXXX"
-                          value={senderNumber}
-                          onChange={(e) => setSenderNumber(e.target.value)}
+                          aria-invalid={
+                            Boolean(
+                              checkoutForm.formState.errors.senderNumber
+                            ) || undefined
+                          }
                           className="h-11 rounded-md text-sm font-bold sm:text-base"
-                          required
+                          {...checkoutForm.register("senderNumber")}
+                        />
+                        <FieldError
+                          errors={[checkoutForm.formState.errors.senderNumber]}
                         />
                       </Field>
 
-                      <Field>
+                      <Field
+                        data-invalid={
+                          Boolean(
+                            checkoutForm.formState.errors.transactionId
+                          ) || undefined
+                        }
+                      >
                         <FieldLabel
                           htmlFor="mfs-trx"
                           className="text-sm font-extrabold"
                         >
                           Transaction ID (TrxID)
                         </FieldLabel>
-                        <Input
-                          id="mfs-trx"
-                          placeholder="BKS8H2K9PQ"
-                          value={transactionId}
-                          onChange={(e) =>
-                            setTransactionId(e.target.value.toUpperCase())
-                          }
-                          className="h-11 rounded-md font-mono text-sm font-bold sm:text-base"
-                          required
+                        <Controller
+                          control={checkoutForm.control}
+                          name="transactionId"
+                          render={({ field, fieldState }) => (
+                            <>
+                              <Input
+                                id="mfs-trx"
+                                placeholder="BKS8H2K9PQ"
+                                value={field.value}
+                                onChange={(e) =>
+                                  field.onChange(e.target.value.toUpperCase())
+                                }
+                                aria-invalid={fieldState.invalid || undefined}
+                                className="h-11 rounded-md font-mono text-sm font-bold sm:text-base"
+                              />
+                              <FieldError errors={[fieldState.error]} />
+                            </>
+                          )}
                         />
                       </Field>
                     </div>
 
-                    <Field>
+                    <Field
+                      data-invalid={
+                        Boolean(checkoutForm.formState.errors.paymentNote) ||
+                        undefined
+                      }
+                    >
                       <FieldLabel
                         htmlFor="mfs-note"
                         className="text-sm font-extrabold"
@@ -1344,9 +1413,15 @@ export function PlansHubClient() {
                         id="mfs-note"
                         rows={2}
                         placeholder="Optional reference for verification"
-                        value={paymentNote}
-                        onChange={(e) => setPaymentNote(e.target.value)}
+                        aria-invalid={
+                          Boolean(checkoutForm.formState.errors.paymentNote) ||
+                          undefined
+                        }
                         className="rounded-md text-sm font-semibold sm:text-base"
+                        {...checkoutForm.register("paymentNote")}
+                      />
+                      <FieldError
+                        errors={[checkoutForm.formState.errors.paymentNote]}
                       />
                     </Field>
                   </FieldGroup>

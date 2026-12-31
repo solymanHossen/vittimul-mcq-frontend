@@ -2,9 +2,15 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import { Controller } from "react-hook-form"
 import { useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
+import { useZodForm } from "@/hooks/use-zod-form"
+import {
+  reportQuestionFormSchema,
+  type ReportQuestionFormValues,
+} from "@/lib/validators/forms"
 import {
   formatOptionKeyLabel,
   type OptionLabelStyle,
@@ -24,7 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import {
   Popover,
   PopoverContent,
@@ -306,24 +312,29 @@ export function ReportQuestionButton({
   statementPreview?: string
 }) {
   const [open, setOpen] = useState(false)
-  const [reason, setReason] = useState<ReportReason>("WRONG_ANSWER")
-  const [details, setDetails] = useState("")
-  const [submitting, setSubmitting] = useState(false)
+  const form = useZodForm<ReportQuestionFormValues>(reportQuestionFormSchema, {
+    defaultValues: {
+      reason: "WRONG_ANSWER",
+      details: "",
+    },
+  })
 
-  const handleSubmit = async () => {
-    if (details.trim().length < 5) {
-      toast.error("অনুগ্রহ করে অন্তত ৫ অক্ষরের সংক্ষিপ্ত বিবরণ লিখুন।")
-      return
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen)
+    if (!nextOpen) {
+      form.reset({ reason: "WRONG_ANSWER", details: "" })
     }
-    setSubmitting(true)
+  }
+
+  const onSubmit = async (values: ReportQuestionFormValues) => {
     try {
       await api.post("/reports", {
         questionId,
-        reason,
-        details: details.trim(),
+        reason: values.reason,
+        details: values.details.trim(),
       })
       toast.success("রিপোর্ট জমা হয়েছে! যাচাই করে সংশোধনী পোস্টে আপডেট করা হবে।")
-      setDetails("")
+      form.reset({ reason: "WRONG_ANSWER", details: "" })
       setOpen(false)
     } catch (err) {
       toast.error(
@@ -331,8 +342,6 @@ export function ReportQuestionButton({
           ? err.message
           : "রিপোর্ট পাঠানো যায়নি, আবার চেষ্টা করুন।"
       )
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -350,7 +359,7 @@ export function ReportQuestionButton({
         <Flag className="size-3.5" aria-hidden="true" />
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent className="rounded-lg border border-border bg-surface-elevated p-5 sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-display text-lg font-extrabold">
@@ -360,59 +369,77 @@ export function ReportQuestionButton({
               {statementPreview || "সঠিক উত্তর বা ব্যাখ্যায় কোনো ভুল থাকলে আমাদের জানান।"}
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup>
-            <Field>
-              <FieldLabel>সমস্যার ধরন</FieldLabel>
-              <Select
-                value={reason}
-                onValueChange={(v) => setReason(v as ReportReason)}
-              >
-                <SelectTrigger className="h-10 w-full rounded-md">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {REPORT_REASONS.map((r) => (
-                      <SelectItem key={r.value} value={r.value}>
-                        {r.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel>বিস্তারিত / সঠিক রেফারেন্স</FieldLabel>
-              <Textarea
-                rows={3}
-                value={details}
-                onChange={(e) => setDetails(e.target.value)}
-                placeholder="যেমন: সঠিক উত্তর হবে খ (সমতট), রেফারেন্স: বাংলাপিডিয়া..."
-                className="rounded-md text-sm"
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <FieldGroup>
+              <Controller
+                control={form.control}
+                name="reason"
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid || undefined}>
+                    <FieldLabel>সমস্যার ধরন</FieldLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger
+                        aria-invalid={fieldState.invalid || undefined}
+                        className="h-10 w-full rounded-md"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {REPORT_REASONS.map((r) => (
+                            <SelectItem key={r.value} value={r.value}>
+                              {r.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    <FieldError errors={[fieldState.error]} />
+                  </Field>
+                )}
               />
-            </Field>
-          </FieldGroup>
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setOpen(false)}
-              className="rounded-md font-bold"
-            >
-              বাতিল
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={submitting}
-              onClick={() => void handleSubmit()}
-              className="rounded-md font-bold"
-            >
-              {submitting && <Spinner data-icon="inline-start" />}
-              রিপোর্ট জমা দিন
-            </Button>
-          </DialogFooter>
+              <Field data-invalid={Boolean(form.formState.errors.details) || undefined}>
+                <FieldLabel htmlFor={`report-details-${questionId}`}>
+                  বিস্তারিত / সঠিক রেফারেন্স
+                </FieldLabel>
+                <Textarea
+                  id={`report-details-${questionId}`}
+                  rows={3}
+                  aria-invalid={Boolean(form.formState.errors.details) || undefined}
+                  placeholder="যেমন: সঠিক উত্তর হবে খ (সমতট), রেফারেন্স: বাংলাপিডিয়া..."
+                  className="rounded-md text-sm"
+                  {...form.register("details")}
+                />
+                <FieldError errors={[form.formState.errors.details]} />
+              </Field>
+            </FieldGroup>
+            <DialogFooter className="gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleOpenChange(false)}
+                className="rounded-md font-bold"
+              >
+                বাতিল
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={form.formState.isSubmitting}
+                className="rounded-md font-bold"
+              >
+                {form.formState.isSubmitting && (
+                  <Spinner data-icon="inline-start" />
+                )}
+                রিপোর্ট জমা দিন
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </>

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
+import { Controller } from "react-hook-form"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import {
@@ -19,6 +20,15 @@ import {
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useZodForm } from "@/hooks/use-zod-form"
+import {
+  adminArchiveExamFormSchema,
+  adminBulkArchiveFormSchema,
+  adminRestoreExamFormSchema,
+  type AdminArchiveExamFormValues,
+  type AdminBulkArchiveFormValues,
+  type AdminRestoreExamFormValues,
+} from "@/lib/validators/forms"
 import type { ContentStatus, ExamArchiveEventDto, ExamType } from "@/types/domain"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
@@ -44,7 +54,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import {
   FilterChipsRow,
   FilterField,
@@ -168,27 +183,39 @@ export function AdminArchivePanel({
   const [archiveTarget, setArchiveTarget] = useState<AdminArchiveItem | null>(
     null
   )
-  const [archiveReason, setArchiveReason] = useState("")
-  const [archiveYear, setArchiveYear] = useState(
-    String(new Date().getFullYear())
+  const archiveForm = useZodForm<AdminArchiveExamFormValues>(
+    adminArchiveExamFormSchema,
+    {
+      defaultValues: {
+        reason: "",
+        archiveYear: String(new Date().getFullYear()),
+        archiveSession: "",
+      },
+    }
   )
-  const [archiveSession, setArchiveSession] = useState("")
-  const [archiveBusy, setArchiveBusy] = useState(false)
 
   // Single restore modal state
   const [restoreTarget, setRestoreTarget] = useState<AdminArchiveItem | null>(
     null
   )
-  const [restoreStatus, setRestoreStatus] = useState<"PUBLISHED" | "DRAFT">(
-    "PUBLISHED"
+  const restoreForm = useZodForm<AdminRestoreExamFormValues>(
+    adminRestoreExamFormSchema,
+    {
+      defaultValues: {
+        targetStatus: "PUBLISHED",
+        reason: "",
+      },
+    }
   )
-  const [restoreReason, setRestoreReason] = useState("")
-  const [restoreBusy, setRestoreBusy] = useState(false)
 
   // Bulk dialog state
   const [bulkMode, setBulkMode] = useState<"ARCHIVE" | "RESTORE" | null>(null)
-  const [bulkReason, setBulkReason] = useState("")
-  const [bulkBusy, setBulkBusy] = useState(false)
+  const bulkForm = useZodForm<AdminBulkArchiveFormValues>(
+    adminBulkArchiveFormSchema,
+    {
+      defaultValues: { reason: "" },
+    }
+  )
 
   // Auto-archive state
   const [autoRunning, setAutoRunning] = useState(false)
@@ -396,9 +423,8 @@ export function AdminArchivePanel({
     }
   }
 
-  const handleConfirmArchive = async () => {
+  const handleConfirmArchive = async (values: AdminArchiveExamFormValues) => {
     if (!archiveTarget) return
-    setArchiveBusy(true)
     try {
       const target = archiveTarget
       const { data, message } = await api.post<{
@@ -406,9 +432,11 @@ export function AdminArchivePanel({
         activeAttemptsInGrace: number
       }>(`/admin/archive/exams/${target.id}/archive`, {
         reason:
-          archiveReason.trim() || "Archived for practice & historical review",
-        archiveYear: archiveYear ? Number(archiveYear) : undefined,
-        archiveSession: archiveSession.trim() || undefined,
+          values.reason.trim() || "Archived for practice & historical review",
+        archiveYear: values.archiveYear.trim()
+          ? Number(values.archiveYear)
+          : undefined,
+        archiveSession: values.archiveSession.trim() || undefined,
       })
 
       toast.success(message, {
@@ -429,29 +457,29 @@ export function AdminArchivePanel({
         },
       })
       setArchiveTarget(null)
-      setArchiveReason("")
-      setArchiveSession("")
+      archiveForm.reset({
+        reason: "",
+        archiveYear: String(new Date().getFullYear()),
+        archiveSession: "",
+      })
       refreshAll()
     } catch (err) {
       toast.error(
         err instanceof ApiError ? err.message : "Failed to archive exam."
       )
-    } finally {
-      setArchiveBusy(false)
     }
   }
 
-  const handleConfirmRestore = async () => {
+  const handleConfirmRestore = async (values: AdminRestoreExamFormValues) => {
     if (!restoreTarget) return
-    setRestoreBusy(true)
     try {
       const target = restoreTarget
       const { message } = await api.post<{
         examId: string
         slugAdjusted: boolean
       }>(`/admin/archive/exams/${target.id}/restore`, {
-        targetStatus: restoreStatus,
-        reason: restoreReason.trim() || "Restored by administrator",
+        targetStatus: values.targetStatus,
+        reason: values.reason.trim() || "Restored by administrator",
       })
       toast.success(message, {
         action: {
@@ -470,20 +498,17 @@ export function AdminArchivePanel({
         },
       })
       setRestoreTarget(null)
-      setRestoreReason("")
+      restoreForm.reset({ targetStatus: "PUBLISHED", reason: "" })
       refreshAll()
     } catch (err) {
       toast.error(
         err instanceof ApiError ? err.message : "Failed to restore exam."
       )
-    } finally {
-      setRestoreBusy(false)
     }
   }
 
-  const handleBulkConfirm = async () => {
+  const handleBulkConfirm = async (values: AdminBulkArchiveFormValues) => {
     if (!bulkMode || selectedIds.size === 0) return
-    setBulkBusy(true)
     try {
       const { message } = await api.post<{
         succeeded: number
@@ -493,7 +518,7 @@ export function AdminArchivePanel({
         action: bulkMode,
         examIds: Array.from(selectedIds),
         reason:
-          bulkReason.trim() ||
+          values.reason.trim() ||
           (bulkMode === "ARCHIVE"
             ? "Bulk archived via Admin Studio"
             : "Bulk restored via Admin Studio"),
@@ -502,14 +527,12 @@ export function AdminArchivePanel({
       toast.success(message)
       setSelectedIds(new Set())
       setBulkMode(null)
-      setBulkReason("")
+      bulkForm.reset({ reason: "" })
       refreshAll()
     } catch (err) {
       toast.error(
         err instanceof ApiError ? err.message : "Bulk operation failed."
       )
-    } finally {
-      setBulkBusy(false)
     }
   }
 
@@ -827,7 +850,10 @@ export function AdminArchivePanel({
                 type="button"
                 size="sm"
                 className="h-10 rounded-md px-4 text-sm font-extrabold"
-                onClick={() => setBulkMode("ARCHIVE")}
+                onClick={() => {
+                  bulkForm.reset({ reason: "" })
+                  setBulkMode("ARCHIVE")
+                }}
               >
                 <Archive data-icon="inline-start" aria-hidden="true" />
                 Archive Selected ({selectedArchivableCount})
@@ -839,7 +865,10 @@ export function AdminArchivePanel({
                 size="sm"
                 variant="outline"
                 className="h-10 rounded-md px-4 text-sm font-extrabold"
-                onClick={() => setBulkMode("RESTORE")}
+                onClick={() => {
+                  bulkForm.reset({ reason: "" })
+                  setBulkMode("RESTORE")
+                }}
               >
                 <ArchiveRestore data-icon="inline-start" aria-hidden="true" />
                 Restore Selected ({selectedRestorableCount})
@@ -1029,9 +1058,11 @@ export function AdminArchivePanel({
                             variant="outline"
                             className="h-10 rounded-md px-3.5 text-sm font-extrabold"
                             onClick={() => {
+                              restoreForm.reset({
+                                targetStatus: "PUBLISHED",
+                                reason: "",
+                              })
                               setRestoreTarget(item)
-                              setRestoreStatus("PUBLISHED")
-                              setRestoreReason("")
                             }}
                           >
                             <ArchiveRestore
@@ -1047,14 +1078,14 @@ export function AdminArchivePanel({
                             variant="outline-primary"
                             className="h-10 rounded-md px-3.5 text-sm font-extrabold"
                             onClick={() => {
-                              setArchiveTarget(item)
-                              setArchiveReason("")
-                              setArchiveYear(
-                                String(
+                              archiveForm.reset({
+                                reason: "",
+                                archiveYear: String(
                                   item.archiveYear ?? new Date().getFullYear()
-                                )
-                              )
-                              setArchiveSession(item.archiveSession ?? "")
+                                ),
+                                archiveSession: item.archiveSession ?? "",
+                              })
+                              setArchiveTarget(item)
                             }}
                           >
                             <Archive
@@ -1091,88 +1122,124 @@ export function AdminArchivePanel({
               historical leaderboards and scores.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="gap-4 py-1">
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              <Field>
-                <FieldLabel
-                  htmlFor="archive-year-input"
-                  className="text-sm font-extrabold"
+          <form
+            onSubmit={archiveForm.handleSubmit(handleConfirmArchive)}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <FieldGroup className="gap-4 py-1">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <Field
+                  data-invalid={
+                    Boolean(archiveForm.formState.errors.archiveYear) ||
+                    undefined
+                  }
                 >
-                  Archive Year
-                </FieldLabel>
-                <Input
-                  id="archive-year-input"
-                  type="number"
-                  min={1990}
-                  max={2100}
-                  value={archiveYear}
-                  onChange={(e) => setArchiveYear(e.target.value)}
-                  className={MODAL_INPUT_CLASS}
-                />
-              </Field>
-              <Field>
-                <FieldLabel
-                  htmlFor="archive-session-input"
-                  className="text-sm font-extrabold"
+                  <FieldLabel
+                    htmlFor="archive-year-input"
+                    className="text-sm font-extrabold"
+                  >
+                    Archive Year
+                  </FieldLabel>
+                  <Input
+                    id="archive-year-input"
+                    type="number"
+                    min={2000}
+                    max={2100}
+                    aria-invalid={
+                      Boolean(archiveForm.formState.errors.archiveYear) ||
+                      undefined
+                    }
+                    className={MODAL_INPUT_CLASS}
+                    {...archiveForm.register("archiveYear")}
+                  />
+                  <FieldError
+                    errors={[archiveForm.formState.errors.archiveYear]}
+                  />
+                </Field>
+                <Field
+                  data-invalid={
+                    Boolean(archiveForm.formState.errors.archiveSession) ||
+                    undefined
+                  }
                 >
-                  Session / Batch Label
-                </FieldLabel>
-                <Input
-                  id="archive-session-input"
-                  placeholder="e.g. 47th BCS Batch"
-                  value={archiveSession}
-                  onChange={(e) => setArchiveSession(e.target.value)}
-                  className={MODAL_INPUT_CLASS}
-                />
-              </Field>
-            </div>
-            <Field>
-              <FieldLabel
-                htmlFor="archive-reason-input"
-                className="text-sm font-extrabold"
+                  <FieldLabel
+                    htmlFor="archive-session-input"
+                    className="text-sm font-extrabold"
+                  >
+                    Session / Batch Label
+                  </FieldLabel>
+                  <Input
+                    id="archive-session-input"
+                    placeholder="e.g. 47th BCS Batch"
+                    aria-invalid={
+                      Boolean(archiveForm.formState.errors.archiveSession) ||
+                      undefined
+                    }
+                    className={MODAL_INPUT_CLASS}
+                    {...archiveForm.register("archiveSession")}
+                  />
+                  <FieldError
+                    errors={[archiveForm.formState.errors.archiveSession]}
+                  />
+                </Field>
+              </div>
+              <Field
+                data-invalid={
+                  Boolean(archiveForm.formState.errors.reason) || undefined
+                }
               >
-                Archive Reason
-              </FieldLabel>
-              <Textarea
-                id="archive-reason-input"
-                placeholder="e.g. Live exam concluded; moved to practice archive"
-                value={archiveReason}
-                onChange={(e) => setArchiveReason(e.target.value)}
-                rows={3}
-                className={MODAL_TEXTAREA_CLASS}
-              />
-            </Field>
-            {archiveTarget && archiveTarget.activeInProgressCount > 0 && (
-              <Alert className="rounded-md border-warning/35 bg-warning-subtle/60">
-                <AlertDescription className="text-sm font-bold text-foreground">
-                  Note: {archiveTarget.activeInProgressCount} learner(s) are
-                  currently taking this exam. Archiving now will NOT interrupt
-                  their active submission.
-                </AlertDescription>
-              </Alert>
-            )}
-          </FieldGroup>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-10 rounded-md px-4 text-sm font-extrabold"
-              onClick={() => setArchiveTarget(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="h-10 rounded-md px-4 text-sm font-extrabold"
-              disabled={archiveBusy}
-              onClick={() => void handleConfirmArchive()}
-            >
-              {archiveBusy && <Spinner data-icon="inline-start" />}
-              Confirm Archive
-            </Button>
-          </DialogFooter>
+                <FieldLabel
+                  htmlFor="archive-reason-input"
+                  className="text-sm font-extrabold"
+                >
+                  Archive Reason
+                </FieldLabel>
+                <Textarea
+                  id="archive-reason-input"
+                  placeholder="e.g. Live exam concluded; moved to practice archive"
+                  aria-invalid={
+                    Boolean(archiveForm.formState.errors.reason) || undefined
+                  }
+                  rows={3}
+                  className={MODAL_TEXTAREA_CLASS}
+                  {...archiveForm.register("reason")}
+                />
+                <FieldError errors={[archiveForm.formState.errors.reason]} />
+              </Field>
+              {archiveTarget && archiveTarget.activeInProgressCount > 0 && (
+                <Alert className="rounded-md border-warning/35 bg-warning-subtle/60">
+                  <AlertDescription className="text-sm font-bold text-foreground">
+                    Note: {archiveTarget.activeInProgressCount} learner(s) are
+                    currently taking this exam. Archiving now will NOT interrupt
+                    their active submission.
+                  </AlertDescription>
+                </Alert>
+              )}
+            </FieldGroup>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
+                onClick={() => setArchiveTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
+                disabled={archiveForm.formState.isSubmitting}
+              >
+                {archiveForm.formState.isSubmitting && (
+                  <Spinner data-icon="inline-start" />
+                )}
+                Confirm Archive
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -1193,75 +1260,90 @@ export function AdminArchivePanel({
               catalog status. Any slug conflict is resolved automatically.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="gap-4 py-1">
-            <Field>
-              <FieldLabel
-                htmlFor="restore-status-select"
-                className="text-sm font-extrabold"
-              >
-                Target Status
-              </FieldLabel>
-              <Select
-                value={restoreStatus}
-                onValueChange={(value) =>
-                  setRestoreStatus(value as "PUBLISHED" | "DRAFT")
+          <form
+            onSubmit={restoreForm.handleSubmit(handleConfirmRestore)}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <FieldGroup className="gap-4 py-1">
+              <Controller
+                control={restoreForm.control}
+                name="targetStatus"
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel
+                      htmlFor="restore-status-select"
+                      className="text-sm font-extrabold"
+                    >
+                      Target Status
+                    </FieldLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger
+                        id="restore-status-select"
+                        className={MODAL_SELECT_CLASS}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="PUBLISHED">
+                            Published (Visible to Learners)
+                          </SelectItem>
+                          <SelectItem value="DRAFT">
+                            Draft (Hidden from Learners)
+                          </SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+              />
+              <Field
+                data-invalid={
+                  Boolean(restoreForm.formState.errors.reason) || undefined
                 }
               >
-                <SelectTrigger
-                  id="restore-status-select"
-                  className={MODAL_SELECT_CLASS}
+                <FieldLabel
+                  htmlFor="restore-reason-input"
+                  className="text-sm font-extrabold"
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="PUBLISHED">
-                      Published (Visible to Learners)
-                    </SelectItem>
-                    <SelectItem value="DRAFT">
-                      Draft (Hidden from Learners)
-                    </SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel
-                htmlFor="restore-reason-input"
-                className="text-sm font-extrabold"
+                  Restoration Note (Optional)
+                </FieldLabel>
+                <Input
+                  id="restore-reason-input"
+                  placeholder="Reason for restoring..."
+                  aria-invalid={
+                    Boolean(restoreForm.formState.errors.reason) || undefined
+                  }
+                  className={MODAL_INPUT_CLASS}
+                  {...restoreForm.register("reason")}
+                />
+                <FieldError errors={[restoreForm.formState.errors.reason]} />
+              </Field>
+            </FieldGroup>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
+                onClick={() => setRestoreTarget(null)}
               >
-                Restoration Note (Optional)
-              </FieldLabel>
-              <Input
-                id="restore-reason-input"
-                placeholder="Reason for restoring..."
-                value={restoreReason}
-                onChange={(e) => setRestoreReason(e.target.value)}
-                className={MODAL_INPUT_CLASS}
-              />
-            </Field>
-          </FieldGroup>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-10 rounded-md px-4 text-sm font-extrabold"
-              onClick={() => setRestoreTarget(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="h-10 rounded-md px-4 text-sm font-extrabold"
-              disabled={restoreBusy}
-              onClick={() => void handleConfirmRestore()}
-            >
-              {restoreBusy && <Spinner data-icon="inline-start" />}
-              Restore Exam
-            </Button>
-          </DialogFooter>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
+                disabled={restoreForm.formState.isSubmitting}
+              >
+                {restoreForm.formState.isSubmitting && (
+                  <Spinner data-icon="inline-start" />
+                )}
+                Restore Exam
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -1284,43 +1366,58 @@ export function AdminArchivePanel({
               and security audit trail.
             </DialogDescription>
           </DialogHeader>
-          <Field className="py-1">
-            <FieldLabel
-              htmlFor="bulk-reason-input"
-              className="text-sm font-extrabold"
+          <form
+            onSubmit={bulkForm.handleSubmit(handleBulkConfirm)}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <Field
+              className="py-1"
+              data-invalid={
+                Boolean(bulkForm.formState.errors.reason) || undefined
+              }
             >
-              Audit Reason (Optional)
-            </FieldLabel>
-            <Textarea
-              id="bulk-reason-input"
-              placeholder="Document why these exams are transitioning..."
-              value={bulkReason}
-              onChange={(e) => setBulkReason(e.target.value)}
-              rows={3}
-              className={MODAL_TEXTAREA_CLASS}
-            />
-          </Field>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-10 rounded-md px-4 text-sm font-extrabold"
-              onClick={() => setBulkMode(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="h-10 rounded-md px-4 text-sm font-extrabold"
-              disabled={bulkBusy}
-              onClick={() => void handleBulkConfirm()}
-            >
-              {bulkBusy && <Spinner data-icon="inline-start" />}
-              {bulkMode === "ARCHIVE" ? "Bulk Archive" : "Bulk Restore"}
-            </Button>
-          </DialogFooter>
+              <FieldLabel
+                htmlFor="bulk-reason-input"
+                className="text-sm font-extrabold"
+              >
+                Audit Reason (Optional)
+              </FieldLabel>
+              <Textarea
+                id="bulk-reason-input"
+                placeholder="Document why these exams are transitioning..."
+                aria-invalid={
+                  Boolean(bulkForm.formState.errors.reason) || undefined
+                }
+                rows={3}
+                className={MODAL_TEXTAREA_CLASS}
+                {...bulkForm.register("reason")}
+              />
+              <FieldError errors={[bulkForm.formState.errors.reason]} />
+            </Field>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
+                onClick={() => setBulkMode(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className="h-10 rounded-md px-4 text-sm font-extrabold"
+                disabled={bulkForm.formState.isSubmitting}
+              >
+                {bulkForm.formState.isSubmitting && (
+                  <Spinner data-icon="inline-start" />
+                )}
+                {bulkMode === "ARCHIVE" ? "Bulk Archive" : "Bulk Restore"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

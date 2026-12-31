@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
+import { Controller, useWatch } from "react-hook-form"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import {
@@ -29,6 +30,17 @@ import { isStaffRole } from "@/auth.config"
 import { queryKeys } from "@/lib/query-client"
 import { formatPhoneDisplay, normalizePhoneNumber } from "@/lib/phone"
 import { buildShortStudentCode } from "@/lib/bangla"
+import { useZodForm } from "@/hooks/use-zod-form"
+import {
+  buildChangePasswordFormSchema,
+  phoneRequestFormSchema,
+  phoneVerifyFormSchema,
+  profileUpdateFormSchema,
+  type ChangePasswordFormValues,
+  type PhoneRequestFormValues,
+  type PhoneVerifyFormValues,
+  type ProfileUpdateFormValues,
+} from "@/lib/validators/forms"
 import { cn, getInitials } from "@/lib/utils"
 import { useAuth } from "@/components/auth-provider"
 import { useWorkspaceStore } from "@/stores/use-workspace-store"
@@ -50,7 +62,12 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import {
   FilterSearchInput,
   FilterSegmentGroup,
@@ -94,34 +111,65 @@ export function AccountSettingsClient({
   const [sessionSearch, setSessionSearch] = useState("")
 
   const [currentUser, setCurrentUser] = useState<SafeUser>(initialUser)
-  const [name, setName] = useState(initialUser.name ?? "")
-  const [emailInput, setEmailInput] = useState(
-    initialUser.isSyntheticEmail ? "" : initialUser.email
+  const hasPassword = currentUser.hasPassword !== false
+
+  const profileForm = useZodForm<ProfileUpdateFormValues>(
+    profileUpdateFormSchema,
+    {
+      defaultValues: {
+        name: initialUser.name ?? "",
+        email: initialUser.isSyntheticEmail ? "" : initialUser.email,
+      },
+    }
   )
-  const [savingProfile, setSavingProfile] = useState(false)
-  const [profileError, setProfileError] = useState("")
+  const watchedProfileName =
+    useWatch({ control: profileForm.control, name: "name" }) ?? ""
 
   // Phone verification / linking state
   const [editingPhone, setEditingPhone] = useState(false)
-  const [dialCode, setDialCode] = useState("+880")
-  const [rawPhone, setRawPhone] = useState("")
   const [normalizedPhone, setNormalizedPhone] = useState("")
   const [phoneOtpStep, setPhoneOtpStep] = useState<"input" | "verify">("input")
-  const [phoneOtp, setPhoneOtp] = useState("")
   const [phoneDevOtp, setPhoneDevOtp] = useState("")
   const [phoneCooldown, setPhoneCooldown] = useState(0)
-  const [phoneBusy, setPhoneBusy] = useState(false)
-  const [phoneError, setPhoneError] = useState("")
+
+  const phoneRequestForm = useZodForm<PhoneRequestFormValues>(
+    phoneRequestFormSchema,
+    {
+      defaultValues: { dialCode: "+880", rawPhone: "" },
+    }
+  )
+  const watchedDialCode =
+    useWatch({ control: phoneRequestForm.control, name: "dialCode" }) ?? "+880"
+  const watchedRawPhone =
+    useWatch({ control: phoneRequestForm.control, name: "rawPhone" }) ?? ""
+
+  const phoneVerifyForm = useZodForm<PhoneVerifyFormValues>(
+    phoneVerifyFormSchema,
+    {
+      defaultValues: { otp: "" },
+    }
+  )
+  const watchedPhoneOtp =
+    useWatch({ control: phoneVerifyForm.control, name: "otp" }) ?? ""
 
   // Password state
-  const [currentPassword, setCurrentPassword] = useState("")
-  const [newPassword, setNewPassword] = useState("")
-  const [confirmPassword, setConfirmPassword] = useState("")
+  const passwordSchema = useMemo(
+    () => buildChangePasswordFormSchema(hasPassword),
+    [hasPassword]
+  )
+  const passwordForm = useZodForm<ChangePasswordFormValues>(passwordSchema, {
+    defaultValues: {
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    },
+  })
+  const watchedNewPassword =
+    useWatch({ control: passwordForm.control, name: "newPassword" }) ?? ""
+
   const [showCurrentPw, setShowCurrentPw] = useState(false)
   const [showNewPw, setShowNewPw] = useState(false)
   const [showConfirmPw, setShowConfirmPw] = useState(false)
-  const [savingPassword, setSavingPassword] = useState(false)
-  const [passwordError, setPasswordError] = useState("")
 
   // Sessions state
   const [revokingSessionId, setRevokingSessionId] = useState<string | null>(
@@ -161,12 +209,12 @@ export function AccountSettingsClient({
 
   const passwordChecks = useMemo(
     () => [
-      { label: "8+ characters", ok: newPassword.length >= 8 },
-      { label: "Uppercase letter", ok: /[A-Z]/.test(newPassword) },
-      { label: "Lowercase letter", ok: /[a-z]/.test(newPassword) },
-      { label: "Number", ok: /\d/.test(newPassword) },
+      { label: "8+ characters", ok: watchedNewPassword.length >= 8 },
+      { label: "Uppercase letter", ok: /[A-Z]/.test(watchedNewPassword) },
+      { label: "Lowercase letter", ok: /[a-z]/.test(watchedNewPassword) },
+      { label: "Number", ok: /\d/.test(watchedNewPassword) },
     ],
-    [newPassword]
+    [watchedNewPassword]
   )
 
   const activeChips: ActiveFilterChip[] = []
@@ -178,22 +226,21 @@ export function AccountSettingsClient({
     })
   }
 
-  const initials = getInitials(name, currentUser.email)
+  const initials = getInitials(watchedProfileName, currentUser.email)
   const studentCode =
     currentUser.studentCode ?? buildShortStudentCode(currentUser.id)
   const referralCode =
     currentUser.referralCode ?? studentCode.replace("-", "")
-  const hasPassword = currentUser.hasPassword !== false
   const isStaff = isStaffRole(currentUser.role)
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setProfileError("")
-    setSavingProfile(true)
+  const handleSaveProfile = async (values: ProfileUpdateFormValues) => {
+    profileForm.clearErrors("root")
     try {
-      const payload: { name: string; email?: string } = { name: name.trim() }
-      if (currentUser.isSyntheticEmail && emailInput.trim()) {
-        payload.email = emailInput.trim().toLowerCase()
+      const payload: { name: string; email?: string } = {
+        name: values.name.trim(),
+      }
+      if (currentUser.isSyntheticEmail && values.email.trim()) {
+        payload.email = values.email.trim().toLowerCase()
       }
       const { data } = await api.patch<{ user: SafeUser }>("/auth/me", payload)
       setCurrentUser(data.user)
@@ -203,22 +250,14 @@ export function AccountSettingsClient({
     } catch (err) {
       const msg =
         err instanceof ApiError ? err.message : "Failed to update profile."
-      setProfileError(msg)
+      profileForm.setError("root", { message: msg })
       toast.error(msg)
-    } finally {
-      setSavingProfile(false)
     }
   }
 
-  const handleRequestPhoneOtp = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setPhoneError("")
-    const target = normalizedPhone || normalizePhoneNumber(rawPhone, dialCode)
-    if (!target) {
-      setPhoneError("Please enter a valid mobile number.")
-      return
-    }
-    setPhoneBusy(true)
+  const sendPhoneOtpTo = async (target: string) => {
+    phoneRequestForm.clearErrors("root")
+    phoneVerifyForm.clearErrors("root")
     try {
       const { data } = await api.post<{
         phone: string
@@ -228,7 +267,7 @@ export function AccountSettingsClient({
       setNormalizedPhone(data.phone)
       setPhoneDevOtp(data.devOtp ?? "")
       setPhoneCooldown(data.resendAfterSeconds ?? 60)
-      setPhoneOtp("")
+      phoneVerifyForm.reset({ otp: "" })
       setPhoneOtpStep("verify")
       toast.success("Verification code sent to your mobile number.")
     } catch (err) {
@@ -236,31 +275,37 @@ export function AccountSettingsClient({
         err instanceof ApiError
           ? err.message
           : "Failed to send verification code."
-      setPhoneError(msg)
+      phoneRequestForm.setError("root", { message: msg })
+      phoneVerifyForm.setError("root", { message: msg })
       toast.error(msg)
-    } finally {
-      setPhoneBusy(false)
     }
   }
 
-  const handleVerifyPhoneOtp = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setPhoneError("")
-    if (phoneOtp.length !== 6) {
-      setPhoneError("Enter the 6-digit verification code.")
+  const handleRequestPhoneOtp = async (values: PhoneRequestFormValues) => {
+    const target =
+      normalizedPhone || normalizePhoneNumber(values.rawPhone, values.dialCode)
+    if (!target) {
+      phoneRequestForm.setError("rawPhone", {
+        message: "Please enter a valid mobile number.",
+      })
       return
     }
-    setPhoneBusy(true)
+    await sendPhoneOtpTo(target)
+  }
+
+  const handleVerifyPhoneOtp = async (values: PhoneVerifyFormValues) => {
+    phoneVerifyForm.clearErrors("root")
     try {
       const { data } = await api.post<{ user: SafeUser }>(
         "/auth/me/phone/verify",
-        { phone: normalizedPhone, otp: phoneOtp }
+        { phone: normalizedPhone, otp: values.otp }
       )
       setCurrentUser(data.user)
       setUser(data.user)
       setEditingPhone(false)
       setPhoneOtpStep("input")
-      setPhoneOtp("")
+      phoneRequestForm.reset({ dialCode: "+880", rawPhone: "" })
+      phoneVerifyForm.reset({ otp: "" })
       setPhoneDevOtp("")
       toast.success("Mobile number verified and linked.")
       router.refresh()
@@ -269,25 +314,17 @@ export function AccountSettingsClient({
         err instanceof ApiError
           ? err.message
           : "Failed to verify mobile number."
-      setPhoneError(msg)
+      phoneVerifyForm.setError("root", { message: msg })
       toast.error(msg)
-    } finally {
-      setPhoneBusy(false)
     }
   }
 
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setPasswordError("")
-    if (newPassword !== confirmPassword) {
-      setPasswordError("New password and confirmation do not match.")
-      return
-    }
-    setSavingPassword(true)
+  const handleChangePassword = async (values: ChangePasswordFormValues) => {
+    passwordForm.clearErrors("root")
     try {
       await api.post("/auth/change-password", {
-        ...(hasPassword ? { currentPassword } : {}),
-        newPassword,
+        ...(hasPassword ? { currentPassword: values.currentPassword } : {}),
+        newPassword: values.newPassword,
       })
       const nextUser = { ...currentUser, hasPassword: true }
       setCurrentUser(nextUser)
@@ -297,19 +334,27 @@ export function AccountSettingsClient({
           ? "Password changed. Other active sessions have been signed out."
           : "Password set successfully."
       )
-      setCurrentPassword("")
-      setNewPassword("")
-      setConfirmPassword("")
+      passwordForm.reset({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      })
       void queryClient.invalidateQueries({ queryKey: queryKeys.authSessions })
     } catch (err) {
       const msg =
         err instanceof ApiError ? err.message : "Failed to update password."
-      setPasswordError(msg)
+      passwordForm.setError("root", { message: msg })
       toast.error(msg)
-    } finally {
-      setSavingPassword(false)
     }
   }
+
+  const phoneBusy =
+    phoneRequestForm.formState.isSubmitting ||
+    phoneVerifyForm.formState.isSubmitting
+  const activePhoneError =
+    phoneOtpStep === "verify"
+      ? phoneVerifyForm.formState.errors.root?.message
+      : phoneRequestForm.formState.errors.root?.message
 
   const handleRevokeSession = async (sessionId: string) => {
     setRevokingSessionId(sessionId)
@@ -522,7 +567,11 @@ export function AccountSettingsClient({
             aria-label="Personal information"
             className="rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
           >
-            <form onSubmit={handleSaveProfile} className="flex flex-col gap-5">
+            <form
+              onSubmit={profileForm.handleSubmit(handleSaveProfile)}
+              noValidate
+              className="flex flex-col gap-5"
+            >
               <div className="flex items-start gap-3.5">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
                   <User className="size-5" strokeWidth={2} aria-hidden="true" />
@@ -539,14 +588,18 @@ export function AccountSettingsClient({
 
               <div className="border-t border-border/70 pt-5">
                 <FieldGroup className="gap-4">
-                  {profileError && (
+                  {profileForm.formState.errors.root?.message && (
                     <Alert variant="destructive" className="rounded-md">
                       <AlertDescription className="text-sm font-medium">
-                        {profileError}
+                        {profileForm.formState.errors.root.message}
                       </AlertDescription>
                     </Alert>
                   )}
-                  <Field>
+                  <Field
+                    data-invalid={
+                      Boolean(profileForm.formState.errors.name) || undefined
+                    }
+                  >
                     <FieldLabel
                       htmlFor="profile-name"
                       className="text-sm font-semibold"
@@ -556,14 +609,20 @@ export function AccountSettingsClient({
                     <Input
                       id="profile-name"
                       autoComplete="name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      aria-invalid={
+                        Boolean(profileForm.formState.errors.name) || undefined
+                      }
                       placeholder="Your display name"
                       className="h-10.5 rounded-md text-sm font-medium"
-                      required
+                      {...profileForm.register("name")}
                     />
+                    <FieldError errors={[profileForm.formState.errors.name]} />
                   </Field>
-                  <Field>
+                  <Field
+                    data-invalid={
+                      Boolean(profileForm.formState.errors.email) || undefined
+                    }
+                  >
                     <FieldLabel
                       htmlFor="profile-email"
                       className="text-sm font-semibold"
@@ -575,10 +634,16 @@ export function AccountSettingsClient({
                         <Input
                           id="profile-email"
                           type="email"
-                          value={emailInput}
-                          onChange={(e) => setEmailInput(e.target.value)}
+                          aria-invalid={
+                            Boolean(profileForm.formState.errors.email) ||
+                            undefined
+                          }
                           placeholder="Add an email for account recovery"
                           className="h-10.5 rounded-md text-sm font-medium"
+                          {...profileForm.register("email")}
+                        />
+                        <FieldError
+                          errors={[profileForm.formState.errors.email]}
                         />
                         <p className="text-xs leading-relaxed text-muted-foreground">
                           Your account was created with Mobile OTP. Add an email
@@ -608,9 +673,11 @@ export function AccountSettingsClient({
                   type="submit"
                   size="sm"
                   className="h-10.5 rounded-full px-6 text-sm font-semibold shadow-2xs"
-                  disabled={savingProfile || !name.trim()}
+                  disabled={profileForm.formState.isSubmitting}
                 >
-                  {savingProfile && <Spinner data-icon="inline-start" />}
+                  {profileForm.formState.isSubmitting && (
+                    <Spinner data-icon="inline-start" />
+                  )}
                   Save Changes
                 </Button>
               </div>
@@ -718,10 +785,10 @@ export function AccountSettingsClient({
             </div>
 
             <div className="flex flex-col gap-4 border-t border-border/70 pt-5">
-              {phoneError && (
+              {activePhoneError && (
                 <Alert variant="destructive" className="rounded-md">
                   <AlertDescription className="text-sm font-medium">
-                    {phoneError}
+                    {activePhoneError}
                   </AlertDescription>
                 </Alert>
               )}
@@ -748,7 +815,8 @@ export function AccountSettingsClient({
                     onClick={() => {
                       setEditingPhone(true)
                       setPhoneOtpStep("input")
-                      setPhoneError("")
+                      phoneRequestForm.clearErrors()
+                      phoneVerifyForm.clearErrors()
                     }}
                   >
                     {currentUser.phone ? "Change Number" : "Link Mobile Number"}
@@ -756,29 +824,41 @@ export function AccountSettingsClient({
                 </div>
               ) : phoneOtpStep === "input" ? (
                 <form
-                  onSubmit={handleRequestPhoneOtp}
+                  onSubmit={phoneRequestForm.handleSubmit(
+                    handleRequestPhoneOtp
+                  )}
+                  noValidate
                   className="flex flex-col gap-4"
                 >
                   <FieldGroup>
-                    <Field>
-                      <FieldLabel
-                        htmlFor="link-phone-input"
-                        className="text-sm font-semibold"
-                      >
-                        Mobile Number
-                      </FieldLabel>
-                      <PhoneInput
-                        id="link-phone-input"
-                        dialCode={dialCode}
-                        onDialCodeChange={setDialCode}
-                        value={rawPhone}
-                        disabled={phoneBusy}
-                        onValueChange={(raw, norm) => {
-                          setRawPhone(raw)
-                          setNormalizedPhone(norm)
-                        }}
-                      />
-                    </Field>
+                    <Controller
+                      control={phoneRequestForm.control}
+                      name="rawPhone"
+                      render={({ field, fieldState }) => (
+                        <Field data-invalid={fieldState.invalid || undefined}>
+                          <FieldLabel
+                            htmlFor="link-phone-input"
+                            className="text-sm font-semibold"
+                          >
+                            Mobile Number
+                          </FieldLabel>
+                          <PhoneInput
+                            id="link-phone-input"
+                            dialCode={watchedDialCode}
+                            onDialCodeChange={(code) =>
+                              phoneRequestForm.setValue("dialCode", code)
+                            }
+                            value={field.value}
+                            disabled={phoneBusy}
+                            onValueChange={(raw, norm) => {
+                              field.onChange(raw)
+                              setNormalizedPhone(norm)
+                            }}
+                          />
+                          <FieldError errors={[fieldState.error]} />
+                        </Field>
+                      )}
+                    />
                   </FieldGroup>
                   <div className="flex flex-wrap justify-end gap-2.5 border-t border-border/70 pt-4">
                     <Button
@@ -788,7 +868,7 @@ export function AccountSettingsClient({
                       className="h-10 rounded-full px-4 text-sm font-medium"
                       onClick={() => {
                         setEditingPhone(false)
-                        setPhoneError("")
+                        phoneRequestForm.clearErrors()
                       }}
                     >
                       Cancel
@@ -797,7 +877,7 @@ export function AccountSettingsClient({
                       type="submit"
                       size="sm"
                       className="h-10 rounded-full px-5 text-sm font-semibold"
-                      disabled={phoneBusy || !rawPhone.trim()}
+                      disabled={phoneBusy || !watchedRawPhone.trim()}
                     >
                       {phoneBusy && <Spinner data-icon="inline-start" />}
                       Send Verification Code
@@ -806,7 +886,8 @@ export function AccountSettingsClient({
                 </form>
               ) : (
                 <form
-                  onSubmit={handleVerifyPhoneOtp}
+                  onSubmit={phoneVerifyForm.handleSubmit(handleVerifyPhoneOtp)}
+                  noValidate
                   className="flex flex-col gap-4"
                 >
                   {phoneDevOtp && (
@@ -822,54 +903,69 @@ export function AccountSettingsClient({
                         variant="link"
                         size="sm"
                         className="h-auto p-0 text-sm font-semibold"
-                        onClick={() => setPhoneOtp(phoneDevOtp)}
+                        onClick={() =>
+                          phoneVerifyForm.setValue("otp", phoneDevOtp, {
+                            shouldValidate: true,
+                          })
+                        }
                       >
                         Fill OTP
                       </Button>
                     </Alert>
                   )}
                   <FieldGroup>
-                    <Field>
-                      <div className="flex items-center justify-between gap-2">
-                        <FieldLabel
-                          htmlFor="link-phone-otp"
-                          className="text-sm font-semibold"
-                        >
-                          6-Digit Verification Code
-                        </FieldLabel>
-                        <Button
-                          type="button"
-                          variant="link"
-                          size="sm"
-                          disabled={phoneBusy || phoneCooldown > 0}
-                          onClick={(e) => void handleRequestPhoneOtp(e)}
-                          className="h-auto p-0 text-xs font-semibold sm:text-sm"
-                        >
-                          <RefreshCw
-                            data-icon="inline-start"
-                            aria-hidden="true"
-                          />
-                          {phoneCooldown > 0
-                            ? `Resend in ${phoneCooldown}s`
-                            : "Resend"}
-                        </Button>
-                      </div>
-                      <div className="flex justify-center pt-2">
-                        <InputOTP
-                          id="link-phone-otp"
-                          maxLength={6}
-                          value={phoneOtp}
-                          onChange={setPhoneOtp}
-                          disabled={phoneBusy}
-                        >
-                          <InputOTPGroup className="gap-2">
-                            {[0, 1, 2, 3, 4, 5].map((idx) => (
-                              <InputOTPSlot key={idx} index={idx} />
-                            ))}
-                          </InputOTPGroup>
-                        </InputOTP>
-                      </div>
-                    </Field>
+                    <Controller
+                      control={phoneVerifyForm.control}
+                      name="otp"
+                      render={({ field, fieldState }) => (
+                        <Field data-invalid={fieldState.invalid || undefined}>
+                          <div className="flex items-center justify-between gap-2">
+                            <FieldLabel
+                              htmlFor="link-phone-otp"
+                              className="text-sm font-semibold"
+                            >
+                              6-Digit Verification Code
+                            </FieldLabel>
+                            <Button
+                              type="button"
+                              variant="link"
+                              size="sm"
+                              disabled={phoneBusy || phoneCooldown > 0}
+                              onClick={() => {
+                                if (normalizedPhone) {
+                                  void sendPhoneOtpTo(normalizedPhone)
+                                }
+                              }}
+                              className="h-auto p-0 text-xs font-semibold sm:text-sm"
+                            >
+                              <RefreshCw
+                                data-icon="inline-start"
+                                aria-hidden="true"
+                              />
+                              {phoneCooldown > 0
+                                ? `Resend in ${phoneCooldown}s`
+                                : "Resend"}
+                            </Button>
+                          </div>
+                          <div className="flex justify-center pt-2">
+                            <InputOTP
+                              id="link-phone-otp"
+                              maxLength={6}
+                              value={field.value}
+                              onChange={field.onChange}
+                              disabled={phoneBusy}
+                            >
+                              <InputOTPGroup className="gap-2">
+                                {[0, 1, 2, 3, 4, 5].map((idx) => (
+                                  <InputOTPSlot key={idx} index={idx} />
+                                ))}
+                              </InputOTPGroup>
+                            </InputOTP>
+                          </div>
+                          <FieldError errors={[fieldState.error]} />
+                        </Field>
+                      )}
+                    />
                   </FieldGroup>
                   <div className="flex flex-wrap justify-end gap-2.5 border-t border-border/70 pt-4">
                     <Button
@@ -885,7 +981,7 @@ export function AccountSettingsClient({
                       type="submit"
                       size="sm"
                       className="h-10 rounded-full px-5 text-sm font-semibold"
-                      disabled={phoneBusy || phoneOtp.length !== 6}
+                      disabled={phoneBusy || watchedPhoneOtp.length !== 6}
                     >
                       {phoneBusy && <Spinner data-icon="inline-start" />}
                       Verify &amp; Save
@@ -905,7 +1001,8 @@ export function AccountSettingsClient({
               className="rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
             >
               <form
-                onSubmit={handleChangePassword}
+                onSubmit={passwordForm.handleSubmit(handleChangePassword)}
+                noValidate
                 className="flex flex-col gap-5"
               >
                 <div className="flex items-start gap-3.5">
@@ -930,15 +1027,21 @@ export function AccountSettingsClient({
 
                 <div className="border-t border-border/70 pt-5">
                   <FieldGroup className="gap-4">
-                    {passwordError && (
+                    {passwordForm.formState.errors.root?.message && (
                       <Alert variant="destructive" className="rounded-md">
                         <AlertDescription className="text-sm font-medium">
-                          {passwordError}
+                          {passwordForm.formState.errors.root.message}
                         </AlertDescription>
                       </Alert>
                     )}
                     {hasPassword && (
-                      <Field>
+                      <Field
+                        data-invalid={
+                          Boolean(
+                            passwordForm.formState.errors.currentPassword
+                          ) || undefined
+                        }
+                      >
                         <FieldLabel
                           htmlFor="current-password"
                           className="text-sm font-semibold"
@@ -950,10 +1053,13 @@ export function AccountSettingsClient({
                             id="current-password"
                             type={showCurrentPw ? "text" : "password"}
                             autoComplete="current-password"
-                            value={currentPassword}
-                            onChange={(e) => setCurrentPassword(e.target.value)}
+                            aria-invalid={
+                              Boolean(
+                                passwordForm.formState.errors.currentPassword
+                              ) || undefined
+                            }
                             className="h-10.5 rounded-md pr-10 text-sm font-medium"
-                            required
+                            {...passwordForm.register("currentPassword")}
                           />
                           <button
                             type="button"
@@ -972,9 +1078,19 @@ export function AccountSettingsClient({
                             )}
                           </button>
                         </div>
+                        <FieldError
+                          errors={[
+                            passwordForm.formState.errors.currentPassword,
+                          ]}
+                        />
                       </Field>
                     )}
-                    <Field>
+                    <Field
+                      data-invalid={
+                        Boolean(passwordForm.formState.errors.newPassword) ||
+                        undefined
+                      }
+                    >
                       <FieldLabel
                         htmlFor="new-password"
                         className="text-sm font-semibold"
@@ -987,10 +1103,13 @@ export function AccountSettingsClient({
                           type={showNewPw ? "text" : "password"}
                           autoComplete="new-password"
                           aria-describedby="new-password-requirements"
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
+                          aria-invalid={
+                            Boolean(
+                              passwordForm.formState.errors.newPassword
+                            ) || undefined
+                          }
                           className="h-10.5 rounded-md pr-10 text-sm font-medium"
-                          required
+                          {...passwordForm.register("newPassword")}
                         />
                         <button
                           type="button"
@@ -1009,6 +1128,9 @@ export function AccountSettingsClient({
                           )}
                         </button>
                       </div>
+                      <FieldError
+                        errors={[passwordForm.formState.errors.newPassword]}
+                      />
                       <ul
                         id="new-password-requirements"
                         className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1.5"
@@ -1039,7 +1161,13 @@ export function AccountSettingsClient({
                         ))}
                       </ul>
                     </Field>
-                    <Field>
+                    <Field
+                      data-invalid={
+                        Boolean(
+                          passwordForm.formState.errors.confirmPassword
+                        ) || undefined
+                      }
+                    >
                       <FieldLabel
                         htmlFor="confirm-new-password"
                         className="text-sm font-semibold"
@@ -1051,10 +1179,13 @@ export function AccountSettingsClient({
                           id="confirm-new-password"
                           type={showConfirmPw ? "text" : "password"}
                           autoComplete="new-password"
-                          value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          aria-invalid={
+                            Boolean(
+                              passwordForm.formState.errors.confirmPassword
+                            ) || undefined
+                          }
                           className="h-10.5 rounded-md pr-10 text-sm font-medium"
-                          required
+                          {...passwordForm.register("confirmPassword")}
                         />
                         <button
                           type="button"
@@ -1073,6 +1204,9 @@ export function AccountSettingsClient({
                           )}
                         </button>
                       </div>
+                      <FieldError
+                        errors={[passwordForm.formState.errors.confirmPassword]}
+                      />
                     </Field>
                   </FieldGroup>
                 </div>
@@ -1082,14 +1216,11 @@ export function AccountSettingsClient({
                     type="submit"
                     size="sm"
                     className="h-10.5 rounded-full px-6 text-sm font-semibold shadow-2xs"
-                    disabled={
-                      savingPassword ||
-                      (hasPassword && !currentPassword) ||
-                      !newPassword ||
-                      !confirmPassword
-                    }
+                    disabled={passwordForm.formState.isSubmitting}
                   >
-                    {savingPassword && <Spinner data-icon="inline-start" />}
+                    {passwordForm.formState.isSubmitting && (
+                      <Spinner data-icon="inline-start" />
+                    )}
                     {hasPassword ? "Update Password" : "Set Password"}
                   </Button>
                 </div>

@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { useWatch } from "react-hook-form"
 import {
   keepPreviousData,
   useMutation,
@@ -9,6 +10,11 @@ import {
 } from "@tanstack/react-query"
 import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
+import { useZodForm } from "@/hooks/use-zod-form"
+import {
+  chatMessageFormSchema,
+  type ChatMessageFormValues,
+} from "@/lib/validators/forms"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
@@ -57,7 +63,11 @@ export function MessagesClient({
   const [search, setSearch] = useState("")
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useResettablePage(debouncedSearch)
-  const [draft, setDraft] = useState("")
+  const messageForm = useZodForm<ChatMessageFormValues>(chatMessageFormSchema, {
+    defaultValues: { content: "" },
+  })
+  const watchedContent =
+    useWatch({ control: messageForm.control, name: "content" }) ?? ""
 
   const communityQuery = useQuery({
     queryKey: [...queryKeys.community.all, ""] as const,
@@ -168,17 +178,20 @@ export function MessagesClient({
       )
     },
     onError: (_err, variables) => {
-      setDraft((prev) => prev || variables.content)
+      if (!messageForm.getValues("content").trim()) {
+        messageForm.setValue("content", variables.content)
+      }
       toast.error("Message could not be sent. Your draft was restored.")
     },
   })
 
   const sending = sendMutation.isPending
 
-  const sendMessage = () => {
-    if (!activeThread || !draft.trim() || sending) return
-    const text = draft.trim()
-    setDraft("")
+  const sendMessage = (values: ChatMessageFormValues) => {
+    if (!activeThread || sending) return
+    const text = values.content.trim()
+    if (!text) return
+    messageForm.reset({ content: "" })
     sendMutation.mutate({ threadId: activeThread.id, content: text })
   }
 
@@ -457,25 +470,25 @@ export function MessagesClient({
                 </div>
 
                 <form
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    sendMessage()
-                  }}
+                  onSubmit={messageForm.handleSubmit(sendMessage)}
+                  noValidate
                   className="flex items-center gap-2.5 border-t border-border/75 p-4 sm:px-6"
                 >
                   <InputGroup className="h-11 flex-1 rounded-md border-border bg-surface-elevated">
                     <InputGroupInput
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
                       placeholder="Write a message..."
                       aria-label="Write a message"
+                      aria-invalid={
+                        Boolean(messageForm.formState.errors.content) || undefined
+                      }
                       className="text-sm font-semibold sm:text-base"
+                      {...messageForm.register("content")}
                     />
                     <InputGroupAddon align="inline-end" className="pr-1">
                       <Button
                         type="submit"
                         size="icon-sm"
-                        disabled={sending || !draft.trim()}
+                        disabled={sending || !watchedContent.trim()}
                         aria-label="Send chat message"
                         className="rounded-md"
                       >

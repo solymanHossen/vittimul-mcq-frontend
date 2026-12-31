@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { Controller, useWatch } from "react-hook-form"
 import {
   keepPreviousData,
   useQuery,
@@ -14,6 +15,27 @@ import { isAdminRole } from "@/auth.config"
 import { queryKeys } from "@/lib/query-client"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
+import { useZodForm } from "@/hooks/use-zod-form"
+import {
+  adminCategoryFormSchema,
+  adminCurriculumVideoFormSchema,
+  adminExamFormSchema,
+  adminFolderFormSchema,
+  adminPaperFormSchema,
+  adminQuestionFormSchema,
+  adminSubjectFormSchema,
+  adminTopicFormSchema,
+  adminVideoGateFormSchema,
+  type AdminCategoryFormValues,
+  type AdminCurriculumVideoFormValues,
+  type AdminExamFormValues,
+  type AdminFolderFormValues,
+  type AdminPaperFormValues,
+  type AdminQuestionFormValues,
+  type AdminSubjectFormValues,
+  type AdminTopicFormValues,
+  type AdminVideoGateFormValues,
+} from "@/lib/validators/forms"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import {
@@ -50,7 +72,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -495,87 +517,152 @@ export function AdminStudioClient({
   const [error, setError] = useState("")
   const [info, setInfo] = useState("")
 
-  // Dialog states
+  // Dialog open states & React Hook Form controllers
   const [catDialogOpen, setCatDialogOpen] = useState(false)
   const [editingCat, setEditingCat] = useState<ExamCategory | null>(null)
-  const [catName, setCatName] = useState("")
-  const [catCode, setCatCode] = useState("")
-  const [catBrandColor, setCatBrandColor] = useState(DEFAULT_BRAND_COLOR)
-  const [catBrandIcon, setCatBrandIcon] = useState(DEFAULT_BRAND_ICON)
-  const [catDesc, setCatDesc] = useState("")
-  const [catOrder, setCatOrder] = useState("1")
+  const categoryForm = useZodForm<AdminCategoryFormValues>(
+    adminCategoryFormSchema,
+    {
+      defaultValues: {
+        name: "",
+        code: "",
+        brandColor: DEFAULT_BRAND_COLOR,
+        brandIcon: DEFAULT_BRAND_ICON,
+        description: "",
+        order: "1",
+      },
+    }
+  )
+  const watchedCatName = useWatch({
+    control: categoryForm.control,
+    name: "name",
+  })
+  const watchedCatBrandColor = useWatch({
+    control: categoryForm.control,
+    name: "brandColor",
+  })
+  const watchedCatBrandIcon = useWatch({
+    control: categoryForm.control,
+    name: "brandIcon",
+  })
 
   const [subjectDialogOpen, setSubjectDialogOpen] = useState(false)
-  const [subjectName, setSubjectName] = useState("")
+  const subjectForm = useZodForm<AdminSubjectFormValues>(
+    adminSubjectFormSchema,
+    { defaultValues: { name: "" } }
+  )
 
   const [topicDialogOpen, setTopicDialogOpen] = useState(false)
-  const [topicSubjectId, setTopicSubjectId] = useState("")
-  const [topicName, setTopicName] = useState("")
-  const [topicDesc, setTopicDesc] = useState("")
+  const topicForm = useZodForm<AdminTopicFormValues>(adminTopicFormSchema, {
+    defaultValues: { subjectId: "", name: "", description: "" },
+  })
 
   const [questionDialogOpen, setQuestionDialogOpen] = useState(false)
-  const [qTopicId, setQTopicId] = useState("")
-  const [qStatement, setQStatement] = useState("")
-  const [qExplanation, setQExplanation] = useState("")
-  const [qDifficulty, setQDifficulty] = useState("2")
-  const [qSources, setQSources] = useState("")
-  const [qOptA, setQOptA] = useState("")
-  const [qOptB, setQOptB] = useState("")
-  const [qOptC, setQOptC] = useState("")
-  const [qOptD, setQOptD] = useState("")
-  const [qCorrect, setQCorrect] = useState<OptionKey>("A")
-  const [qPublishNow, setQPublishNow] = useState(true)
+  const questionForm = useZodForm<AdminQuestionFormValues>(
+    adminQuestionFormSchema,
+    {
+      defaultValues: {
+        topicId: "",
+        statement: "",
+        explanation: "",
+        difficulty: "2",
+        sources: "",
+        optA: "",
+        optB: "",
+        optC: "",
+        optD: "",
+        correctOption: "A",
+        publishImmediately: true,
+      },
+    }
+  )
 
   const [folderDialogOpen, setFolderDialogOpen] = useState(false)
-  const [folderName, setFolderName] = useState("")
-  const [folderShortCode, setFolderShortCode] = useState("")
-  const [folderSubtitle, setFolderSubtitle] = useState("")
-  const [folderCategoryId, setFolderCategoryId] = useState("")
-  const [folderParentId, setFolderParentId] = useState<string>("ROOT")
+  const folderForm = useZodForm<AdminFolderFormValues>(adminFolderFormSchema, {
+    defaultValues: {
+      categoryId: "",
+      parentId: "ROOT",
+      name: "",
+      shortCode: "",
+      subtitle: "",
+    },
+  })
 
   const [paperDialogOpen, setPaperDialogOpen] = useState(false)
-  const [paperFolderId, setPaperFolderId] = useState("")
-  const [paperTitle, setPaperTitle] = useState("")
-  const [paperSubtitle, setPaperSubtitle] = useState("")
-  const [paperUnit, setPaperUnit] = useState("Set 1")
-  const [paperYear, setPaperYear] = useState("2025-26")
-  const [paperDuration, setPaperDuration] = useState("60")
-  const [paperNegCenti, setPaperNegCenti] = useState("25")
-  const [paperSelectedQIds, setPaperSelectedQIds] = useState<string[]>([])
+  const paperForm = useZodForm<AdminPaperFormValues>(adminPaperFormSchema, {
+    defaultValues: {
+      folderId: "",
+      title: "",
+      subtitle: "",
+      unitCode: "Set 1",
+      year: "2025-26",
+      durationMin: "60",
+      negativeMarkCenti: "25",
+      questionIds: [],
+    },
+  })
 
   const [examDialogOpen, setExamDialogOpen] = useState(false)
-  const [examTitle, setExamTitle] = useState("")
-  const [examType, setExamType] = useState<"LIVE_MODEL_TEST" | "PRACTICE">(
-    "LIVE_MODEL_TEST"
-  )
-  const [examCategoryId, setExamCategoryId] = useState("")
-  const [examSubjectId, setExamSubjectId] = useState("NONE")
-  const [examDuration, setExamDuration] = useState("30")
-  const [examNegCenti, setExamNegCenti] = useState("25")
-  const [examStartsAt, setExamStartsAt] = useState("")
-  const [examEndsAt, setExamEndsAt] = useState("")
-  const [examSelectedQIds, setExamSelectedQIds] = useState<string[]>([])
-  const [examYoutubeUrl, setExamYoutubeUrl] = useState("")
-  const [examVideoLessonId, setExamVideoLessonId] = useState("NONE")
-  const [examVideoTitle, setExamVideoTitle] = useState("")
-  const [examRequireVideo, setExamRequireVideo] = useState(true)
-  const [examMinWatchPct, setExamMinWatchPct] = useState("80")
+  const examForm = useZodForm<AdminExamFormValues>(adminExamFormSchema, {
+    defaultValues: {
+      title: "",
+      type: "LIVE_MODEL_TEST",
+      categoryId: "",
+      subjectId: "NONE",
+      durationMin: "30",
+      negativeMarkCenti: "25",
+      startsAt: "",
+      endsAt: "",
+      questionIds: [],
+      youtubeUrl: "",
+      videoLessonId: "NONE",
+      videoTitle: "",
+      requireVideoBeforeExam: true,
+      minVideoWatchPercent: "80",
+    },
+  })
+  const watchedExamYoutubeUrl = useWatch({
+    control: examForm.control,
+    name: "youtubeUrl",
+  })
+  const watchedExamVideoLessonId = useWatch({
+    control: examForm.control,
+    name: "videoLessonId",
+  })
 
   // Configure Study Material & YouTube Video for an existing exam
   const [videoGateExam, setVideoGateExam] = useState<AdminExamRow | null>(null)
-  const [gateSubjectId, setGateSubjectId] = useState("NONE")
-  const [gateYoutubeUrl, setGateYoutubeUrl] = useState("")
-  const [gateVideoLessonId, setGateVideoLessonId] = useState("NONE")
-  const [gateVideoTitle, setGateVideoTitle] = useState("")
-  const [gateRequireVideo, setGateRequireVideo] = useState(true)
-  const [gateMinWatchPct, setGateMinWatchPct] = useState("80")
+  const videoGateForm = useZodForm<AdminVideoGateFormValues>(
+    adminVideoGateFormSchema,
+    {
+      defaultValues: {
+        subjectId: "NONE",
+        youtubeUrl: "",
+        videoLessonId: "NONE",
+        videoTitle: "",
+        requireVideoBeforeExam: true,
+        minVideoWatchPercent: "80",
+      },
+    }
+  )
+  const watchedGateYoutubeUrl = useWatch({
+    control: videoGateForm.control,
+    name: "youtubeUrl",
+  })
 
   // Add YouTube Video Lesson under Curriculum
   const [videoDialogOpen, setVideoDialogOpen] = useState(false)
-  const [videoYoutubeUrl, setVideoYoutubeUrl] = useState("")
-  const [videoTitle, setVideoTitle] = useState("")
-  const [videoTopicId, setVideoTopicId] = useState("NONE")
-  const [videoDurationMin, setVideoDurationMin] = useState("10")
+  const videoForm = useZodForm<AdminCurriculumVideoFormValues>(
+    adminCurriculumVideoFormSchema,
+    {
+      defaultValues: {
+        youtubeUrl: "",
+        title: "",
+        topicId: "NONE",
+        durationMin: "10",
+      },
+    }
+  )
 
   const reload = useCallback(async () => {
     const scope = pageMode ? activeTab : "ALL"
@@ -864,53 +951,142 @@ export function AdminStudioClient({
 
   const openCreateCategory = () => {
     setEditingCat(null)
-    setCatName("")
-    setCatCode("")
     const nextPreset =
       BRAND_COLOR_PRESETS[categories.length % BRAND_COLOR_PRESETS.length]
     const nextIcon =
       CATEGORY_ICON_OPTIONS[categories.length % CATEGORY_ICON_OPTIONS.length]
-    setCatBrandColor(nextPreset?.hex ?? DEFAULT_BRAND_COLOR)
-    setCatBrandIcon(nextIcon?.key ?? DEFAULT_BRAND_ICON)
-    setCatDesc("")
-    setCatOrder(String(categories.length + 1))
+    categoryForm.reset({
+      name: "",
+      code: "",
+      brandColor: nextPreset?.hex ?? DEFAULT_BRAND_COLOR,
+      brandIcon: nextIcon?.key ?? DEFAULT_BRAND_ICON,
+      description: "",
+      order: String(categories.length + 1),
+    })
     setCatDialogOpen(true)
   }
 
   const openEditCategory = (cat: ExamCategory) => {
     setEditingCat(cat)
-    setCatName(cat.name)
-    setCatCode(cat.code)
-    setCatBrandColor(normalizeHexColor(cat.brandColor, DEFAULT_BRAND_COLOR))
-    setCatBrandIcon(normalizeBrandIcon(cat.brandIcon))
-    setCatDesc(cat.description)
-    setCatOrder(String(cat.order))
+    categoryForm.reset({
+      name: cat.name,
+      code: cat.code,
+      brandColor: normalizeHexColor(cat.brandColor, DEFAULT_BRAND_COLOR),
+      brandIcon: normalizeBrandIcon(cat.brandIcon),
+      description: cat.description,
+      order: String(cat.order),
+    })
     setCatDialogOpen(true)
   }
 
-  const saveCategory = async () => {
-    if (!catName.trim()) return
-    const safeColor = normalizeHexColor(catBrandColor, DEFAULT_BRAND_COLOR)
-    const safeIcon = normalizeBrandIcon(catBrandIcon)
+  const openSubjectDialog = () => {
+    subjectForm.reset({ name: "" })
+    setSubjectDialogOpen(true)
+  }
+
+  const openTopicDialog = () => {
+    topicForm.reset({
+      subjectId: subjects[0]?.id ?? "",
+      name: "",
+      description: "",
+    })
+    setTopicDialogOpen(true)
+  }
+
+  const openQuestionDialog = () => {
+    questionForm.reset({
+      topicId: topics[0]?.id ?? "",
+      statement: "",
+      explanation: "",
+      difficulty: "2",
+      sources: "",
+      optA: "",
+      optB: "",
+      optC: "",
+      optD: "",
+      correctOption: "A",
+      publishImmediately: true,
+    })
+    setQuestionDialogOpen(true)
+  }
+
+  const openFolderDialog = () => {
+    folderForm.reset({
+      categoryId: categories[0]?.id ?? "",
+      parentId: "ROOT",
+      name: "",
+      shortCode: "",
+      subtitle: "",
+    })
+    setFolderDialogOpen(true)
+  }
+
+  const openPaperDialog = () => {
+    paperForm.reset({
+      folderId: qbFolders[0]?.id ?? "",
+      title: "",
+      subtitle: "",
+      unitCode: "Set 1",
+      year: "2025-26",
+      durationMin: "60",
+      negativeMarkCenti: "25",
+      questionIds: [],
+    })
+    setPaperDialogOpen(true)
+  }
+
+  const openExamDialog = () => {
+    examForm.reset({
+      title: "",
+      type: "LIVE_MODEL_TEST",
+      categoryId: categories[0]?.id ?? "",
+      subjectId: "NONE",
+      durationMin: "30",
+      negativeMarkCenti: "25",
+      startsAt: "",
+      endsAt: "",
+      questionIds: [],
+      youtubeUrl: "",
+      videoLessonId: "NONE",
+      videoTitle: "",
+      requireVideoBeforeExam: true,
+      minVideoWatchPercent: "80",
+    })
+    setExamDialogOpen(true)
+  }
+
+  const openVideoDialog = () => {
+    videoForm.reset({
+      youtubeUrl: "",
+      title: "",
+      topicId: "NONE",
+      durationMin: "10",
+    })
+    setVideoDialogOpen(true)
+  }
+
+  const saveCategory = async (values: AdminCategoryFormValues) => {
+    const safeColor = normalizeHexColor(values.brandColor, DEFAULT_BRAND_COLOR)
+    const safeIcon = normalizeBrandIcon(values.brandIcon)
     await runAction(
       async () => {
         if (editingCat) {
           await api.patch(`/admin/categories/${editingCat.id}`, {
-            name: catName.trim(),
-            code: catCode.trim() || undefined,
+            name: values.name.trim(),
+            code: values.code.trim() || undefined,
             brandColor: safeColor,
             brandIcon: safeIcon,
-            description: catDesc.trim(),
-            order: Number(catOrder) || 0,
+            description: values.description.trim(),
+            order: parseNonNegativeInt(values.order, 0),
           })
         } else {
           await api.post("/admin/categories", {
-            name: catName.trim(),
-            code: catCode.trim() || undefined,
+            name: values.name.trim(),
+            code: values.code.trim() || undefined,
             brandColor: safeColor,
             brandIcon: safeIcon,
-            description: catDesc.trim(),
-            order: parseNonNegativeInt(catOrder, categories.length + 1),
+            description: values.description.trim(),
+            order: parseNonNegativeInt(values.order, categories.length + 1),
             isActive: true,
           })
         }
@@ -943,80 +1119,92 @@ export function AdminStudioClient({
   }
 
   /* ---- Handlers: Curriculum ---- */
-  const createSubject = async () => {
-    if (!subjectName.trim()) return
+  const createSubject = async (values: AdminSubjectFormValues) => {
     await runAction(async () => {
       await api.post("/admin/curriculum", {
         entity: "SUBJECT",
-        name: subjectName.trim(),
+        name: values.name.trim(),
       })
-      setSubjectName("")
+      subjectForm.reset({ name: "" })
       setSubjectDialogOpen(false)
     }, "Subject created.")
   }
 
-  const createTopic = async () => {
-    if (!topicSubjectId || !topicName.trim()) return
+  const createTopic = async (values: AdminTopicFormValues) => {
     await runAction(async () => {
       await api.post("/admin/curriculum", {
         entity: "TOPIC",
-        subjectId: topicSubjectId,
-        name: topicName.trim(),
-        description: topicDesc.trim(),
+        subjectId: values.subjectId,
+        name: values.name.trim(),
+        description: values.description.trim(),
       })
-      setTopicName("")
-      setTopicDesc("")
+      topicForm.reset({
+        subjectId: values.subjectId,
+        name: "",
+        description: "",
+      })
       setTopicDialogOpen(false)
     }, "Topic / chapter created.")
   }
 
   /* ---- Handlers: Questions ---- */
-  const createQuestion = async () => {
-    if (
-      !qTopicId ||
-      !qStatement.trim() ||
-      !qOptA.trim() ||
-      !qOptB.trim() ||
-      !qOptC.trim() ||
-      !qOptD.trim()
-    ) {
-      setError("All 4 options (A, B, C, D) are required for every MCQ.")
-      return
-    }
+  const createQuestion = async (values: AdminQuestionFormValues) => {
     const opts: Array<{
       optionKey: OptionKey
       label: string
       isCorrect: boolean
     }> = [
-      { optionKey: "A", label: qOptA.trim(), isCorrect: qCorrect === "A" },
-      { optionKey: "B", label: qOptB.trim(), isCorrect: qCorrect === "B" },
-      { optionKey: "C", label: qOptC.trim(), isCorrect: qCorrect === "C" },
-      { optionKey: "D", label: qOptD.trim(), isCorrect: qCorrect === "D" },
+      {
+        optionKey: "A",
+        label: values.optA.trim(),
+        isCorrect: values.correctOption === "A",
+      },
+      {
+        optionKey: "B",
+        label: values.optB.trim(),
+        isCorrect: values.correctOption === "B",
+      },
+      {
+        optionKey: "C",
+        label: values.optC.trim(),
+        isCorrect: values.correctOption === "C",
+      },
+      {
+        optionKey: "D",
+        label: values.optD.trim(),
+        isCorrect: values.correctOption === "D",
+      },
     ]
     await runAction(
       async () => {
         await api.post("/admin/questions", {
-          topicId: qTopicId,
-          statement: qStatement.trim(),
-          explanation: qExplanation.trim() || "Verified explanation.",
-          difficulty: Number(qDifficulty) || 2,
-          examSourceNames: qSources
+          topicId: values.topicId,
+          statement: values.statement.trim(),
+          explanation: values.explanation.trim() || "Verified explanation.",
+          difficulty: Number(values.difficulty) || 2,
+          examSourceNames: values.sources
             .split(",")
             .map((s) => s.trim())
             .filter(Boolean),
           options: opts,
-          publishImmediately: qPublishNow,
+          publishImmediately: values.publishImmediately,
         })
-        setQStatement("")
-        setQExplanation("")
-        setQOptA("")
-        setQOptB("")
-        setQOptC("")
-        setQOptD("")
-        setQSources("")
+        questionForm.reset({
+          topicId: values.topicId,
+          statement: "",
+          explanation: "",
+          difficulty: "2",
+          sources: "",
+          optA: "",
+          optB: "",
+          optC: "",
+          optD: "",
+          correctOption: "A",
+          publishImmediately: true,
+        })
         setQuestionDialogOpen(false)
       },
-      qPublishNow
+      values.publishImmediately
         ? "Question created and published."
         : "Question draft submitted for review."
     )
@@ -1035,166 +1223,177 @@ export function AdminStudioClient({
   }
 
   /* ---- Handlers: Question Bank Hierarchy ---- */
-  const createQbFolder = async () => {
-    if (!folderName.trim() || !folderShortCode.trim() || !folderCategoryId)
-      return
+  const createQbFolder = async (values: AdminFolderFormValues) => {
     await runAction(async () => {
       await api.post("/admin/question-bank", {
         entity: "FOLDER",
-        name: folderName.trim(),
-        shortCode: folderShortCode.trim(),
-        subtitle: folderSubtitle.trim() || `${folderName.trim()} archive`,
-        categoryId: folderCategoryId,
-        parentId: folderParentId === "ROOT" ? null : folderParentId,
+        name: values.name.trim(),
+        shortCode: values.shortCode.trim(),
+        subtitle: values.subtitle.trim() || `${values.name.trim()} archive`,
+        categoryId: values.categoryId,
+        parentId: values.parentId === "ROOT" ? null : values.parentId,
       })
-      setFolderName("")
-      setFolderShortCode("")
-      setFolderSubtitle("")
-      setFolderParentId("ROOT")
+      folderForm.reset({
+        categoryId: values.categoryId,
+        parentId: "ROOT",
+        name: "",
+        shortCode: "",
+        subtitle: "",
+      })
       setFolderDialogOpen(false)
     }, "Question bank folder created.")
   }
 
-  const createQbPaper = async () => {
-    if (!paperFolderId || !paperTitle.trim()) return
+  const createQbPaper = async (values: AdminPaperFormValues) => {
     await runAction(async () => {
       await api.post("/admin/question-bank", {
         entity: "PAPER",
-        folderId: paperFolderId,
-        title: paperTitle.trim(),
-        subtitle: paperSubtitle.trim(),
-        unitCode: paperUnit.trim() || "Set",
-        year: paperYear.trim() || "2025",
-        durationMin: Number(paperDuration) || 60,
-        negativeMarkCenti: parseNonNegativeInt(paperNegCenti, 25),
-        questionIds: paperSelectedQIds,
+        folderId: values.folderId,
+        title: values.title.trim(),
+        subtitle: values.subtitle.trim(),
+        unitCode: values.unitCode.trim() || "Set",
+        year: values.year.trim() || "2025",
+        durationMin: Number(values.durationMin) || 60,
+        negativeMarkCenti: parseNonNegativeInt(values.negativeMarkCenti, 25),
+        questionIds: values.questionIds,
       })
-      setPaperTitle("")
-      setPaperSubtitle("")
-      setPaperSelectedQIds([])
+      paperForm.reset({
+        folderId: values.folderId,
+        title: "",
+        subtitle: "",
+        unitCode: "Set 1",
+        year: "2025-26",
+        durationMin: "60",
+        negativeMarkCenti: "25",
+        questionIds: [],
+      })
       setPaperDialogOpen(false)
     }, "Reusable test set created and linked to a canonical exam.")
   }
 
   /* ---- Handlers: Live Exams & YouTube Video Lessons ---- */
-  const createLiveExam = async () => {
-    if (!examTitle.trim() || !examCategoryId) return
-    const trimmedUrl = examYoutubeUrl.trim()
-    if (trimmedUrl && !extractYouTubeVideoId(trimmedUrl)) {
-      setError("Please enter a valid YouTube video URL or 11-character video ID.")
-      return
-    }
+  const createLiveExam = async (values: AdminExamFormValues) => {
+    const trimmedUrl = values.youtubeUrl.trim()
     await runAction(async () => {
       await api.post("/admin/exams", {
-        title: examTitle.trim(),
-        type: examType,
-        categoryId: examCategoryId,
-        subjectId: examSubjectId !== "NONE" ? examSubjectId : null,
-        durationMin: Number(examDuration) || 30,
+        title: values.title.trim(),
+        type: values.type,
+        categoryId: values.categoryId,
+        subjectId: values.subjectId !== "NONE" ? values.subjectId : null,
+        durationMin: Number(values.durationMin) || 30,
         marksPerCorrectCenti: 100,
-        negativeMarkCenti: parseNonNegativeInt(examNegCenti, 25),
-        startsAtIso: examStartsAt ? new Date(examStartsAt).toISOString() : null,
-        endsAtIso: examEndsAt ? new Date(examEndsAt).toISOString() : null,
-        questionIds: examSelectedQIds,
+        negativeMarkCenti: parseNonNegativeInt(values.negativeMarkCenti, 25),
+        startsAtIso: values.startsAt
+          ? new Date(values.startsAt).toISOString()
+          : null,
+        endsAtIso: values.endsAt ? new Date(values.endsAt).toISOString() : null,
+        questionIds: values.questionIds,
         ...(trimmedUrl
           ? {
               youtubeUrl: trimmedUrl,
-              videoTitle: examVideoTitle.trim() || undefined,
-              requireVideoBeforeExam: examRequireVideo,
-              minVideoWatchPercent: parseNonNegativeInt(examMinWatchPct, 80),
+              videoTitle: values.videoTitle.trim() || undefined,
+              requireVideoBeforeExam: values.requireVideoBeforeExam,
+              minVideoWatchPercent: parseNonNegativeInt(
+                values.minVideoWatchPercent,
+                80
+              ),
             }
-          : examVideoLessonId !== "NONE"
+          : values.videoLessonId !== "NONE"
             ? {
-                videoLessonId: examVideoLessonId,
-                requireVideoBeforeExam: examRequireVideo,
-                minVideoWatchPercent: parseNonNegativeInt(examMinWatchPct, 80),
+                videoLessonId: values.videoLessonId,
+                requireVideoBeforeExam: values.requireVideoBeforeExam,
+                minVideoWatchPercent: parseNonNegativeInt(
+                  values.minVideoWatchPercent,
+                  80
+                ),
               }
             : {}),
       })
-      setExamTitle("")
-      setExamSubjectId("NONE")
-      setExamStartsAt("")
-      setExamEndsAt("")
-      setExamSelectedQIds([])
-      setExamYoutubeUrl("")
-      setExamVideoLessonId("NONE")
-      setExamVideoTitle("")
-      setExamRequireVideo(true)
-      setExamMinWatchPct("80")
       setExamDialogOpen(false)
     }, "Exam created and published.")
   }
 
   const openVideoGateDialog = (exam: AdminExamRow) => {
     setVideoGateExam(exam)
-    setGateSubjectId(exam.subjectId ?? "NONE")
-    setGateYoutubeUrl(
-      exam.videoLesson
+    videoGateForm.reset({
+      subjectId: exam.subjectId ?? "NONE",
+      youtubeUrl: exam.videoLesson
         ? getYouTubeWatchUrl(exam.videoLesson.youtubeVideoId)
-        : ""
-    )
-    setGateVideoLessonId(exam.videoLessonId ?? "NONE")
-    setGateVideoTitle(exam.videoLesson?.title ?? "")
-    setGateRequireVideo(exam.videoLesson ? Boolean(exam.requireVideoBeforeExam) : true)
-    setGateMinWatchPct(String(exam.minVideoWatchPercent ?? 80))
+        : "",
+      videoLessonId: exam.videoLessonId ?? "NONE",
+      videoTitle: exam.videoLesson?.title ?? "",
+      requireVideoBeforeExam: exam.videoLesson
+        ? Boolean(exam.requireVideoBeforeExam)
+        : true,
+      minVideoWatchPercent: String(exam.minVideoWatchPercent ?? 80),
+    })
   }
 
-  const saveExamVideoGate = async (removeVideo = false) => {
+  const saveExamVideoGate = async (values: AdminVideoGateFormValues) => {
     if (!videoGateExam) return
-    const trimmedUrl = gateYoutubeUrl.trim()
-    if (!removeVideo && trimmedUrl && !extractYouTubeVideoId(trimmedUrl)) {
-      setError("Please enter a valid YouTube video URL or 11-character video ID.")
-      return
-    }
-    const nextSubjectId = gateSubjectId !== "NONE" ? gateSubjectId : null
-    const hasVideoSelection = Boolean(trimmedUrl || gateVideoLessonId !== "NONE")
-    await runAction(
-      async () => {
-        await api.patch("/admin/exams", {
-          id: videoGateExam.id,
-          subjectId: nextSubjectId,
-          ...(removeVideo
-            ? { removeVideo: true }
-            : hasVideoSelection
-              ? {
-                  youtubeUrl: trimmedUrl || undefined,
-                  videoLessonId:
-                    !trimmedUrl && gateVideoLessonId !== "NONE"
-                      ? gateVideoLessonId
-                      : undefined,
-                  videoTitle: gateVideoTitle.trim() || undefined,
-                  requireVideoBeforeExam: gateRequireVideo,
-                  minVideoWatchPercent: parseNonNegativeInt(gateMinWatchPct, 80),
-                }
-              : {}),
-        })
-        setVideoGateExam(null)
-      },
-      removeVideo
-        ? "YouTube lesson removed from exam."
-        : "Exam study material & video settings saved."
+    const trimmedUrl = values.youtubeUrl.trim()
+    const nextSubjectId = values.subjectId !== "NONE" ? values.subjectId : null
+    const hasVideoSelection = Boolean(
+      trimmedUrl || values.videoLessonId !== "NONE"
     )
+    await runAction(async () => {
+      await api.patch("/admin/exams", {
+        id: videoGateExam.id,
+        subjectId: nextSubjectId,
+        ...(hasVideoSelection
+          ? {
+              youtubeUrl: trimmedUrl || undefined,
+              videoLessonId:
+                !trimmedUrl && values.videoLessonId !== "NONE"
+                  ? values.videoLessonId
+                  : undefined,
+              videoTitle: values.videoTitle.trim() || undefined,
+              requireVideoBeforeExam: values.requireVideoBeforeExam,
+              minVideoWatchPercent: parseNonNegativeInt(
+                values.minVideoWatchPercent,
+                80
+              ),
+            }
+          : {}),
+      })
+      setVideoGateExam(null)
+    }, "Exam study material & video settings saved.")
   }
 
-  const createCurriculumVideo = async () => {
-    const trimmedUrl = videoYoutubeUrl.trim()
-    if (!trimmedUrl || !videoTitle.trim()) return
-    if (!extractYouTubeVideoId(trimmedUrl)) {
-      setError("Please enter a valid YouTube video URL or 11-character video ID.")
-      return
-    }
+  const removeExamVideoGate = async () => {
+    if (!videoGateExam) return
+    const currentSubjectId = videoGateForm.getValues("subjectId")
+    await runAction(async () => {
+      await api.patch("/admin/exams", {
+        id: videoGateExam.id,
+        subjectId: currentSubjectId !== "NONE" ? currentSubjectId : null,
+        removeVideo: true,
+      })
+      setVideoGateExam(null)
+    }, "YouTube lesson removed from exam.")
+  }
+
+  const createCurriculumVideo = async (
+    values: AdminCurriculumVideoFormValues
+  ) => {
+    const trimmedUrl = values.youtubeUrl.trim()
     await runAction(async () => {
       await api.post("/admin/curriculum", {
         entity: "VIDEO",
         youtubeUrl: trimmedUrl,
-        title: videoTitle.trim(),
-        topicId: videoTopicId !== "NONE" ? videoTopicId : null,
-        durationSec: Math.max(0, Math.round((Number(videoDurationMin) || 0) * 60)),
+        title: values.title.trim(),
+        topicId: values.topicId !== "NONE" ? values.topicId : null,
+        durationSec: Math.max(
+          0,
+          Math.round((Number(values.durationMin) || 0) * 60)
+        ),
       })
-      setVideoYoutubeUrl("")
-      setVideoTitle("")
-      setVideoTopicId("NONE")
-      setVideoDurationMin("10")
+      videoForm.reset({
+        youtubeUrl: "",
+        title: "",
+        topicId: "NONE",
+        durationMin: "10",
+      })
       setVideoDialogOpen(false)
     }, "YouTube video lesson saved to curriculum.")
   }
@@ -1716,10 +1915,7 @@ export function AdminStudioClient({
               variant="outline"
               size="sm"
               className="h-10 rounded-md px-3.5 text-sm font-extrabold"
-              onClick={() => {
-                if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
-                setQuestionDialogOpen(true)
-              }}
+              onClick={openQuestionDialog}
             >
               <Plus data-icon="inline-start" aria-hidden="true" />
               New Question
@@ -1727,11 +1923,7 @@ export function AdminStudioClient({
             <Button
               size="sm"
               className="h-10 rounded-md px-3.5 text-sm font-extrabold"
-              onClick={() => {
-                if (!examCategoryId && categories[0])
-                  setExamCategoryId(categories[0].id)
-                setExamDialogOpen(true)
-              }}
+              onClick={openExamDialog}
             >
               <Timer data-icon="inline-start" aria-hidden="true" />
               Create Exam
@@ -2186,7 +2378,7 @@ export function AdminStudioClient({
               <Button
                 size="sm"
                 className="h-10 rounded-md px-4 text-sm font-extrabold"
-                onClick={() => setVideoDialogOpen(true)}
+                onClick={openVideoDialog}
               >
                 <Plus data-icon="inline-start" aria-hidden="true" />
                 Add YouTube Video
@@ -2373,10 +2565,7 @@ export function AdminStudioClient({
                     type="button"
                     size="sm"
                     className="h-11 rounded-md px-4 text-sm font-extrabold"
-                    onClick={() => {
-                      if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
-                      setQuestionDialogOpen(true)
-                    }}
+                    onClick={openQuestionDialog}
                   >
                     <Plus data-icon="inline-start" aria-hidden="true" />
                     New Question
@@ -2411,8 +2600,7 @@ export function AdminStudioClient({
                     if (questions.length) {
                       resetQuestionFilters()
                     } else {
-                      if (!qTopicId && topics[0]) setQTopicId(topics[0].id)
-                      setQuestionDialogOpen(true)
+                      openQuestionDialog()
                     }
                   }}
                 >
@@ -2742,7 +2930,7 @@ export function AdminStudioClient({
                 <Button
                   size="sm"
                   className="h-10 rounded-md px-4 text-sm font-extrabold"
-                  onClick={() => setSubjectDialogOpen(true)}
+                  onClick={openSubjectDialog}
                 >
                   <Plus data-icon="inline-start" aria-hidden="true" />
                   Add Subject
@@ -2808,12 +2996,7 @@ export function AdminStudioClient({
                 <Button
                   size="sm"
                   className="h-10 rounded-md px-4 text-sm font-extrabold"
-                  onClick={() => {
-                    if (!topicSubjectId && subjects[0]) {
-                      setTopicSubjectId(subjects[0].id)
-                    }
-                    setTopicDialogOpen(true)
-                  }}
+                  onClick={openTopicDialog}
                 >
                   <Plus data-icon="inline-start" aria-hidden="true" />
                   Add Topic
@@ -2910,7 +3093,7 @@ export function AdminStudioClient({
               <Button
                 size="sm"
                 className="h-10 rounded-md px-4 text-sm font-extrabold"
-                onClick={() => setVideoDialogOpen(true)}
+                onClick={openVideoDialog}
               >
                 <Plus data-icon="inline-start" aria-hidden="true" />
                 Add YouTube Video
@@ -3048,12 +3231,7 @@ export function AdminStudioClient({
                   variant="outline"
                   size="sm"
                   className="h-11 rounded-md px-4 text-sm font-extrabold"
-                  onClick={() => {
-                    if (!folderCategoryId && categories[0]) {
-                      setFolderCategoryId(categories[0].id)
-                    }
-                    setFolderDialogOpen(true)
-                  }}
+                  onClick={openFolderDialog}
                 >
                   <FolderPlus data-icon="inline-start" aria-hidden="true" />
                   New Folder
@@ -3062,12 +3240,7 @@ export function AdminStudioClient({
                   type="button"
                   size="sm"
                   className="h-11 rounded-md px-4 text-sm font-extrabold"
-                  onClick={() => {
-                    if (!paperFolderId && qbFolders[0]) {
-                      setPaperFolderId(qbFolders[0].id)
-                    }
-                    setPaperDialogOpen(true)
-                  }}
+                  onClick={openPaperDialog}
                 >
                   <FilePlus2 data-icon="inline-start" aria-hidden="true" />
                   New Test Set
@@ -3321,12 +3494,7 @@ export function AdminStudioClient({
                     type="button"
                     size="sm"
                     className="h-11 rounded-md px-4 text-sm font-extrabold"
-                    onClick={() => {
-                      if (!examCategoryId && categories[0]) {
-                        setExamCategoryId(categories[0].id)
-                      }
-                      setExamDialogOpen(true)
-                    }}
+                    onClick={openExamDialog}
                   >
                     <Plus data-icon="inline-start" aria-hidden="true" />
                     Create Exam
@@ -3980,206 +4148,278 @@ export function AdminStudioClient({
               {editingCat ? "Edit Category" : "Create Category"}
             </DialogTitle>
           </DialogHeader>
-          <FieldGroup className="gap-3.5">
-            <Field>
-              <FieldLabel htmlFor="cat-name">Category Name</FieldLabel>
-              <Input
-                id="cat-name"
-                value={catName}
-                onChange={(e) => setCatName(e.target.value)}
-                placeholder="e.g. HSC Science, Medical & Dental, IELTS"
-                className={MODAL_INPUT_CLASS}
-              />
-            </Field>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="cat-code">Short Code</FieldLabel>
+          <form
+            onSubmit={categoryForm.handleSubmit(saveCategory)}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <FieldGroup className="gap-3.5">
+              <Field
+                data-invalid={
+                  Boolean(categoryForm.formState.errors.name) || undefined
+                }
+              >
+                <FieldLabel htmlFor="cat-name">Category Name</FieldLabel>
                 <Input
-                  id="cat-code"
-                  value={catCode}
-                  onChange={(e) => setCatCode(e.target.value)}
-                  placeholder="e.g. HSC_SCI"
+                  id="cat-name"
+                  placeholder="e.g. HSC Science, Medical & Dental, IELTS"
                   className={MODAL_INPUT_CLASS}
+                  aria-invalid={
+                    Boolean(categoryForm.formState.errors.name) || undefined
+                  }
+                  {...categoryForm.register("name")}
+                />
+                <FieldError errors={[categoryForm.formState.errors.name]} />
+              </Field>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field
+                  data-invalid={
+                    Boolean(categoryForm.formState.errors.code) || undefined
+                  }
+                >
+                  <FieldLabel htmlFor="cat-code">Short Code</FieldLabel>
+                  <Input
+                    id="cat-code"
+                    placeholder="e.g. HSC_SCI"
+                    className={MODAL_INPUT_CLASS}
+                    aria-invalid={
+                      Boolean(categoryForm.formState.errors.code) || undefined
+                    }
+                    {...categoryForm.register("code")}
+                  />
+                  <FieldError errors={[categoryForm.formState.errors.code]} />
+                </Field>
+                <Field
+                  data-invalid={
+                    Boolean(categoryForm.formState.errors.order) || undefined
+                  }
+                >
+                  <FieldLabel htmlFor="cat-order">Display Order</FieldLabel>
+                  <Input
+                    id="cat-order"
+                    type="number"
+                    className={MODAL_INPUT_CLASS}
+                    aria-invalid={
+                      Boolean(categoryForm.formState.errors.order) || undefined
+                    }
+                    {...categoryForm.register("order")}
+                  />
+                  <FieldError errors={[categoryForm.formState.errors.order]} />
+                </Field>
+              </div>
+              <Field
+                data-invalid={
+                  Boolean(categoryForm.formState.errors.brandColor) || undefined
+                }
+              >
+                <FieldLabel htmlFor="cat-brand-color">
+                  Category Brand Color
+                </FieldLabel>
+                <Controller
+                  control={categoryForm.control}
+                  name="brandColor"
+                  render={({ field }) => {
+                    const currentColor = field.value || DEFAULT_BRAND_COLOR
+                    const preview = buildBrandColorTokens(currentColor, "light")
+                    return (
+                      <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/35 p-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {BRAND_COLOR_PRESETS.map((preset) => {
+                            const selected =
+                              normalizeHexColor(currentColor) === preset.hex
+                            const swatchTokens = buildBrandColorTokens(
+                              preset.hex,
+                              "light"
+                            )
+                            return (
+                              <button
+                                key={preset.hex}
+                                type="button"
+                                title={`${preset.name} (${preset.hex})`}
+                                aria-label={`Select ${preset.name}`}
+                                onClick={() => field.onChange(preset.hex)}
+                                className={cn(
+                                  "flex size-7 items-center justify-center rounded-md border transition-[border-color,box-shadow] duration-150 ease-out hover:ring-2 hover:ring-ring/50",
+                                  selected
+                                    ? "border-foreground ring-2 ring-foreground ring-offset-2 ring-offset-surface-elevated"
+                                    : "border-transparent"
+                                )}
+                                style={{
+                                  backgroundColor: preset.hex,
+                                  color: swatchTokens.primaryForeground,
+                                }}
+                              >
+                                {selected && (
+                                  <Check
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </button>
+                            )
+                          })}
+                        </div>
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            id="cat-brand-color-picker"
+                            type="color"
+                            aria-label="Pick custom brand color"
+                            value={normalizeHexColor(currentColor)}
+                            onChange={(e) => field.onChange(e.target.value)}
+                            className="h-11 w-12 shrink-0 cursor-pointer rounded-md border border-border bg-surface-elevated p-1"
+                          />
+                          <Input
+                            id="cat-brand-color"
+                            value={field.value}
+                            onChange={field.onChange}
+                            onBlur={field.onBlur}
+                            placeholder={DEFAULT_BRAND_COLOR}
+                            aria-invalid={
+                              Boolean(
+                                categoryForm.formState.errors.brandColor
+                              ) || undefined
+                            }
+                            className="h-11 rounded-md font-mono text-sm font-semibold sm:text-base"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-elevated px-3 py-2">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-xs font-extrabold"
+                              style={{
+                                backgroundColor: preview.accent,
+                                color: preview.accentForeground,
+                              }}
+                            >
+                              <CategoryBrandIcon
+                                iconKey={
+                                  watchedCatBrandIcon || DEFAULT_BRAND_ICON
+                                }
+                                className="size-3.5"
+                              />
+                              {(watchedCatName ?? "").trim() ||
+                                "Category Preview"}
+                            </span>
+                            <span className="text-xs font-semibold text-muted-foreground">
+                              Live theme preview
+                            </span>
+                          </div>
+                          <span
+                            className="inline-flex items-center rounded-md px-2.5 py-1 text-xs font-extrabold shadow-2xs"
+                            style={{
+                              backgroundColor: preview.primary,
+                              color: preview.primaryForeground,
+                            }}
+                          >
+                            Enter Exam Room
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  }}
+                />
+                <FieldError
+                  errors={[categoryForm.formState.errors.brandColor]}
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="cat-order">Display Order</FieldLabel>
-                <Input
-                  id="cat-order"
-                  type="number"
-                  value={catOrder}
-                  onChange={(e) => setCatOrder(e.target.value)}
-                  className={MODAL_INPUT_CLASS}
-                />
-              </Field>
-            </div>
-            <Field>
-              <FieldLabel htmlFor="cat-brand-color">
-                Category Brand Color
-              </FieldLabel>
-              <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/35 p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {BRAND_COLOR_PRESETS.map((preset) => {
-                    const selected =
-                      normalizeHexColor(catBrandColor) === preset.hex
-                    const swatchTokens = buildBrandColorTokens(
-                      preset.hex,
+                <FieldLabel>Category Brand Icon</FieldLabel>
+                <Controller
+                  control={categoryForm.control}
+                  name="brandIcon"
+                  render={({ field }) => {
+                    const normalizedColor = normalizeHexColor(
+                      watchedCatBrandColor || DEFAULT_BRAND_COLOR,
+                      DEFAULT_BRAND_COLOR
+                    )
+                    const selectedTokens = buildBrandColorTokens(
+                      normalizedColor,
                       "light"
                     )
                     return (
-                      <button
-                        key={preset.hex}
-                        type="button"
-                        title={`${preset.name} (${preset.hex})`}
-                        aria-label={`Select ${preset.name}`}
-                        onClick={() => setCatBrandColor(preset.hex)}
-                        className={cn(
-                          "flex size-7 items-center justify-center rounded-md border transition-[border-color,box-shadow] duration-150 ease-out hover:ring-2 hover:ring-ring/50",
-                          selected
-                            ? "border-foreground ring-2 ring-foreground ring-offset-2 ring-offset-surface-elevated"
-                            : "border-transparent"
-                        )}
-                        style={{
-                          backgroundColor: preset.hex,
-                          color: swatchTokens.primaryForeground,
-                        }}
-                      >
-                        {selected && (
-                          <Check className="size-3.5" aria-hidden="true" />
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <input
-                    id="cat-brand-color-picker"
-                    type="color"
-                    aria-label="Pick custom brand color"
-                    value={normalizeHexColor(catBrandColor)}
-                    onChange={(e) => setCatBrandColor(e.target.value)}
-                    className="h-11 w-12 shrink-0 cursor-pointer rounded-md border border-border bg-surface-elevated p-1"
-                  />
-                  <Input
-                    id="cat-brand-color"
-                    value={catBrandColor}
-                    onChange={(e) => setCatBrandColor(e.target.value)}
-                    placeholder={DEFAULT_BRAND_COLOR}
-                    className="h-11 rounded-md font-mono text-sm font-semibold sm:text-base"
-                  />
-                </div>
-                {(() => {
-                  const preview = buildBrandColorTokens(catBrandColor, "light")
-                  return (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-elevated px-3 py-2">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-xs font-extrabold"
-                          style={{
-                            backgroundColor: preview.accent,
-                            color: preview.accentForeground,
-                          }}
-                        >
-                          <CategoryBrandIcon
-                            iconKey={catBrandIcon}
-                            className="size-3.5"
-                          />
-                          {catName.trim() || "Category Preview"}
-                        </span>
-                        <span className="text-xs font-semibold text-muted-foreground">
-                          Live theme preview
-                        </span>
+                      <div className="grid grid-cols-5 gap-2 rounded-md border border-border bg-muted/35 p-2.5">
+                        {CATEGORY_ICON_OPTIONS.map((opt) => {
+                          const IconComp = opt.icon
+                          const selected =
+                            normalizeBrandIcon(field.value) === opt.key
+                          return (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              title={opt.label}
+                              aria-label={opt.label}
+                              onClick={() => field.onChange(opt.key)}
+                              className={cn(
+                                "flex h-9 items-center justify-center rounded-md border transition-[background-color,border-color,color] duration-150 ease-out",
+                                selected
+                                  ? "border-transparent shadow-2xs"
+                                  : "border-border bg-surface-elevated text-muted-foreground hover:border-primary/40 hover:bg-muted/40 hover:text-foreground"
+                              )}
+                              style={
+                                selected
+                                  ? {
+                                      backgroundColor: normalizedColor,
+                                      color: selectedTokens.primaryForeground,
+                                    }
+                                  : undefined
+                              }
+                            >
+                              <IconComp
+                                className="size-4"
+                                strokeWidth={2}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          )
+                        })}
                       </div>
-                      <span
-                        className="inline-flex items-center rounded-md px-2.5 py-1 text-xs font-extrabold shadow-2xs"
-                        style={{
-                          backgroundColor: preview.primary,
-                          color: preview.primaryForeground,
-                        }}
-                      >
-                        Enter Exam Room
-                      </span>
-                    </div>
-                  )
-                })()}
-              </div>
-            </Field>
-            <Field>
-              <FieldLabel>Category Brand Icon</FieldLabel>
-              <div className="grid grid-cols-5 gap-2 rounded-md border border-border bg-muted/35 p-2.5">
-                {CATEGORY_ICON_OPTIONS.map((opt) => {
-                  const IconComp = opt.icon
-                  const selected = normalizeBrandIcon(catBrandIcon) === opt.key
-                  const normalizedColor = normalizeHexColor(
-                    catBrandColor,
-                    DEFAULT_BRAND_COLOR
-                  )
-                  const selectedTokens = buildBrandColorTokens(
-                    normalizedColor,
-                    "light"
-                  )
-                  return (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      title={opt.label}
-                      aria-label={opt.label}
-                      onClick={() => setCatBrandIcon(opt.key)}
-                      className={cn(
-                        "flex h-9 items-center justify-center rounded-md border transition-[background-color,border-color,color] duration-150 ease-out",
-                        selected
-                          ? "border-transparent shadow-2xs"
-                          : "border-border bg-surface-elevated text-muted-foreground hover:border-primary/40 hover:bg-muted/40 hover:text-foreground"
-                      )}
-                      style={
-                        selected
-                          ? {
-                              backgroundColor: normalizedColor,
-                              color: selectedTokens.primaryForeground,
-                            }
-                          : undefined
-                      }
-                    >
-                      <IconComp
-                        className="size-4"
-                        strokeWidth={2}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  )
-                })}
-              </div>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="cat-desc">Description</FieldLabel>
-              <Textarea
-                id="cat-desc"
-                value={catDesc}
-                onChange={(e) => setCatDesc(e.target.value)}
-                placeholder="Short description shown to students"
-                rows={2}
-                className={MODAL_TEXTAREA_CLASS}
-              />
-            </Field>
-          </FieldGroup>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              onClick={() => setCatDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              disabled={busy || !catName.trim()}
-              onClick={() => void saveCategory()}
-            >
-              {editingCat ? "Save Changes" : "Create Category"}
-            </Button>
-          </DialogFooter>
+                    )
+                  }}
+                />
+              </Field>
+              <Field
+                data-invalid={
+                  Boolean(categoryForm.formState.errors.description) ||
+                  undefined
+                }
+              >
+                <FieldLabel htmlFor="cat-desc">Description</FieldLabel>
+                <Textarea
+                  id="cat-desc"
+                  placeholder="Short description shown to students"
+                  rows={2}
+                  className={MODAL_TEXTAREA_CLASS}
+                  aria-invalid={
+                    Boolean(categoryForm.formState.errors.description) ||
+                    undefined
+                  }
+                  {...categoryForm.register("description")}
+                />
+                <FieldError
+                  errors={[categoryForm.formState.errors.description]}
+                />
+              </Field>
+            </FieldGroup>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                onClick={() => setCatDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                disabled={busy || categoryForm.formState.isSubmitting}
+              >
+                {editingCat ? "Save Changes" : "Create Category"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -4191,34 +4431,51 @@ export function AdminStudioClient({
               Add New Subject
             </DialogTitle>
           </DialogHeader>
-          <Field className="gap-2">
-            <FieldLabel htmlFor="sub-name">Subject Name</FieldLabel>
-            <Input
-              id="sub-name"
-              value={subjectName}
-              onChange={(e) => setSubjectName(e.target.value)}
-              placeholder="e.g. উচ্চতর গণিত (Higher Math)"
-              className={MODAL_INPUT_CLASS}
-            />
-          </Field>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              onClick={() => setSubjectDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              disabled={busy || !subjectName.trim()}
-              onClick={() => void createSubject()}
-            >
-              Create Subject
-            </Button>
-          </DialogFooter>
+          <form
+            onSubmit={subjectForm.handleSubmit(createSubject)}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <FieldGroup className="gap-3.5">
+              <Field
+                className="gap-2"
+                data-invalid={
+                  Boolean(subjectForm.formState.errors.name) || undefined
+                }
+              >
+                <FieldLabel htmlFor="sub-name">Subject Name</FieldLabel>
+                <Input
+                  id="sub-name"
+                  placeholder="e.g. উচ্চতর গণিত (Higher Math)"
+                  className={MODAL_INPUT_CLASS}
+                  aria-invalid={
+                    Boolean(subjectForm.formState.errors.name) || undefined
+                  }
+                  {...subjectForm.register("name")}
+                />
+                <FieldError errors={[subjectForm.formState.errors.name]} />
+              </Field>
+            </FieldGroup>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                onClick={() => setSubjectDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                disabled={busy || subjectForm.formState.isSubmitting}
+              >
+                Create Subject
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -4230,66 +4487,104 @@ export function AdminStudioClient({
               Add Topic / Chapter
             </DialogTitle>
           </DialogHeader>
-          <FieldGroup className="gap-3.5">
-            <Field>
-              <FieldLabel htmlFor="admin-control-0">Parent Subject</FieldLabel>
-              <Select value={topicSubjectId} onValueChange={setTopicSubjectId}>
-                <SelectTrigger
-                  id="admin-control-0"
-                  className={MODAL_SELECT_CLASS}
-                >
-                  <SelectValue placeholder="Choose subject" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {subjects.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="top-name">Chapter Name</FieldLabel>
-              <Input
-                id="top-name"
-                value={topicName}
-                onChange={(e) => setTopicName(e.target.value)}
-                placeholder="e.g. জৈব রসায়ন (Organic Chemistry)"
-                className={MODAL_INPUT_CLASS}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="top-desc">Description</FieldLabel>
-              <Textarea
-                id="top-desc"
-                value={topicDesc}
-                onChange={(e) => setTopicDesc(e.target.value)}
-                rows={2}
-                className={MODAL_TEXTAREA_CLASS}
-              />
-            </Field>
-          </FieldGroup>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              onClick={() => setTopicDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              disabled={busy || !topicSubjectId || !topicName.trim()}
-              onClick={() => void createTopic()}
-            >
-              Create Topic
-            </Button>
-          </DialogFooter>
+          <form
+            onSubmit={topicForm.handleSubmit(createTopic)}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <FieldGroup className="gap-3.5">
+              <Field
+                data-invalid={
+                  Boolean(topicForm.formState.errors.subjectId) || undefined
+                }
+              >
+                <FieldLabel htmlFor="admin-control-0">
+                  Parent Subject
+                </FieldLabel>
+                <Controller
+                  control={topicForm.control}
+                  name="subjectId"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger
+                        id="admin-control-0"
+                        className={MODAL_SELECT_CLASS}
+                        aria-invalid={
+                          Boolean(topicForm.formState.errors.subjectId) ||
+                          undefined
+                        }
+                      >
+                        <SelectValue placeholder="Choose subject" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {subjects.map((s) => (
+                            <SelectItem key={s.id} value={s.id}>
+                              {s.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <FieldError errors={[topicForm.formState.errors.subjectId]} />
+              </Field>
+              <Field
+                data-invalid={
+                  Boolean(topicForm.formState.errors.name) || undefined
+                }
+              >
+                <FieldLabel htmlFor="top-name">Chapter Name</FieldLabel>
+                <Input
+                  id="top-name"
+                  placeholder="e.g. জৈব রসায়ন (Organic Chemistry)"
+                  className={MODAL_INPUT_CLASS}
+                  aria-invalid={
+                    Boolean(topicForm.formState.errors.name) || undefined
+                  }
+                  {...topicForm.register("name")}
+                />
+                <FieldError errors={[topicForm.formState.errors.name]} />
+              </Field>
+              <Field
+                data-invalid={
+                  Boolean(topicForm.formState.errors.description) || undefined
+                }
+              >
+                <FieldLabel htmlFor="top-desc">Description</FieldLabel>
+                <Textarea
+                  id="top-desc"
+                  rows={2}
+                  className={MODAL_TEXTAREA_CLASS}
+                  aria-invalid={
+                    Boolean(topicForm.formState.errors.description) || undefined
+                  }
+                  {...topicForm.register("description")}
+                />
+                <FieldError errors={[topicForm.formState.errors.description]} />
+              </Field>
+            </FieldGroup>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                onClick={() => setTopicDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                disabled={busy || topicForm.formState.isSubmitting}
+              >
+                Create Topic
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -4305,196 +4600,274 @@ export function AdminStudioClient({
               Practice, Question Bank sets, Live Exams, and Spaced Review.
             </DialogDescription>
           </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            <FieldGroup className="gap-3.5">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="admin-control-1">
-                    Topic / Chapter
-                  </FieldLabel>
-                  <Select value={qTopicId} onValueChange={setQTopicId}>
-                    <SelectTrigger
-                      id="admin-control-1"
-                      className={MODAL_SELECT_CLASS}
-                    >
-                      <SelectValue placeholder="Select topic" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {topics.map((t) => (
-                          <SelectItem key={t.id} value={t.id}>
-                            {t.subjectName} — {t.name}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="admin-control-2">
-                    Difficulty (1–5)
-                  </FieldLabel>
-                  <Select value={qDifficulty} onValueChange={setQDifficulty}>
-                    <SelectTrigger
-                      id="admin-control-2"
-                      className={MODAL_SELECT_CLASS}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {["1", "2", "3", "4", "5"].map((d) => (
-                          <SelectItem key={d} value={d}>
-                            Level {d}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-              </div>
-
-              <Field>
-                <FieldLabel htmlFor="q-stmt">Question Statement</FieldLabel>
-                <Textarea
-                  id="q-stmt"
-                  value={qStatement}
-                  onChange={(e) => setQStatement(e.target.value)}
-                  placeholder="Write the MCQ statement in Bangla or English..."
-                  rows={3}
-                  className={MODAL_TEXTAREA_CLASS}
-                />
-              </Field>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="q-a">Option A</FieldLabel>
-                  <Input
-                    id="q-a"
-                    value={qOptA}
-                    onChange={(e) => setQOptA(e.target.value)}
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="q-b">Option B</FieldLabel>
-                  <Input
-                    id="q-b"
-                    value={qOptB}
-                    onChange={(e) => setQOptB(e.target.value)}
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="q-c">Option C</FieldLabel>
-                  <Input
-                    id="q-c"
-                    value={qOptC}
-                    onChange={(e) => setQOptC(e.target.value)}
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="q-d">Option D</FieldLabel>
-                  <Input
-                    id="q-d"
-                    value={qOptD}
-                    onChange={(e) => setQOptD(e.target.value)}
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="admin-control-3">
-                    Correct Option
-                  </FieldLabel>
-                  <Select
-                    value={qCorrect}
-                    onValueChange={(v) => setQCorrect(v as OptionKey)}
+          <form
+            onSubmit={questionForm.handleSubmit(createQuestion)}
+            noValidate
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden"
+          >
+            <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+              <FieldGroup className="gap-3.5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field
+                    data-invalid={
+                      Boolean(questionForm.formState.errors.topicId) ||
+                      undefined
+                    }
                   >
-                    <SelectTrigger
-                      id="admin-control-3"
-                      className={MODAL_SELECT_CLASS}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {(["A", "B", "C", "D"] as const).map((k) => (
-                          <SelectItem key={k} value={k}>
-                            Option {k}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="q-src">
-                    Exam Source Tags (comma-separated)
-                  </FieldLabel>
-                  <Input
-                    id="q-src"
-                    value={qSources}
-                    onChange={(e) => setQSources(e.target.value)}
-                    placeholder="46th BCS, Dental 2024-25"
-                    className={MODAL_INPUT_CLASS}
+                    <FieldLabel htmlFor="admin-control-1">
+                      Topic / Chapter
+                    </FieldLabel>
+                    <Controller
+                      control={questionForm.control}
+                      name="topicId"
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                        >
+                          <SelectTrigger
+                            id="admin-control-1"
+                            className={MODAL_SELECT_CLASS}
+                            aria-invalid={
+                              Boolean(questionForm.formState.errors.topicId) ||
+                              undefined
+                            }
+                          >
+                            <SelectValue placeholder="Select topic" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {topics.map((t) => (
+                                <SelectItem key={t.id} value={t.id}>
+                                  {t.subjectName} — {t.name}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    <FieldError
+                      errors={[questionForm.formState.errors.topicId]}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="admin-control-2">
+                      Difficulty (1–5)
+                    </FieldLabel>
+                    <Controller
+                      control={questionForm.control}
+                      name="difficulty"
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                        >
+                          <SelectTrigger
+                            id="admin-control-2"
+                            className={MODAL_SELECT_CLASS}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {(["1", "2", "3", "4", "5"] as const).map((d) => (
+                                <SelectItem key={d} value={d}>
+                                  Level {d}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  </Field>
+                </div>
+
+                <Field
+                  data-invalid={
+                    Boolean(questionForm.formState.errors.statement) ||
+                    undefined
+                  }
+                >
+                  <FieldLabel htmlFor="q-stmt">Question Statement</FieldLabel>
+                  <Textarea
+                    id="q-stmt"
+                    placeholder="Write the MCQ statement in Bangla or English..."
+                    rows={3}
+                    className={MODAL_TEXTAREA_CLASS}
+                    aria-invalid={
+                      Boolean(questionForm.formState.errors.statement) ||
+                      undefined
+                    }
+                    {...questionForm.register("statement")}
+                  />
+                  <FieldError
+                    errors={[questionForm.formState.errors.statement]}
                   />
                 </Field>
-              </div>
 
-              <Field>
-                <FieldLabel htmlFor="q-exp">Detailed Explanation</FieldLabel>
-                <Textarea
-                  id="q-exp"
-                  value={qExplanation}
-                  onChange={(e) => setQExplanation(e.target.value)}
-                  rows={2}
-                  className={MODAL_TEXTAREA_CLASS}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field
+                    data-invalid={
+                      Boolean(questionForm.formState.errors.optA) || undefined
+                    }
+                  >
+                    <FieldLabel htmlFor="q-a">Option A</FieldLabel>
+                    <Input
+                      id="q-a"
+                      className={MODAL_INPUT_CLASS}
+                      aria-invalid={
+                        Boolean(questionForm.formState.errors.optA) || undefined
+                      }
+                      {...questionForm.register("optA")}
+                    />
+                    <FieldError errors={[questionForm.formState.errors.optA]} />
+                  </Field>
+                  <Field
+                    data-invalid={
+                      Boolean(questionForm.formState.errors.optB) || undefined
+                    }
+                  >
+                    <FieldLabel htmlFor="q-b">Option B</FieldLabel>
+                    <Input
+                      id="q-b"
+                      className={MODAL_INPUT_CLASS}
+                      aria-invalid={
+                        Boolean(questionForm.formState.errors.optB) || undefined
+                      }
+                      {...questionForm.register("optB")}
+                    />
+                    <FieldError errors={[questionForm.formState.errors.optB]} />
+                  </Field>
+                  <Field
+                    data-invalid={
+                      Boolean(questionForm.formState.errors.optC) || undefined
+                    }
+                  >
+                    <FieldLabel htmlFor="q-c">Option C</FieldLabel>
+                    <Input
+                      id="q-c"
+                      className={MODAL_INPUT_CLASS}
+                      aria-invalid={
+                        Boolean(questionForm.formState.errors.optC) || undefined
+                      }
+                      {...questionForm.register("optC")}
+                    />
+                    <FieldError errors={[questionForm.formState.errors.optC]} />
+                  </Field>
+                  <Field
+                    data-invalid={
+                      Boolean(questionForm.formState.errors.optD) || undefined
+                    }
+                  >
+                    <FieldLabel htmlFor="q-d">Option D</FieldLabel>
+                    <Input
+                      id="q-d"
+                      className={MODAL_INPUT_CLASS}
+                      aria-invalid={
+                        Boolean(questionForm.formState.errors.optD) || undefined
+                      }
+                      {...questionForm.register("optD")}
+                    />
+                    <FieldError errors={[questionForm.formState.errors.optD]} />
+                  </Field>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="admin-control-3">
+                      Correct Option
+                    </FieldLabel>
+                    <Controller
+                      control={questionForm.control}
+                      name="correctOption"
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                        >
+                          <SelectTrigger
+                            id="admin-control-3"
+                            className={MODAL_SELECT_CLASS}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {(["A", "B", "C", "D"] as const).map((k) => (
+                                <SelectItem key={k} value={k}>
+                                  Option {k}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="q-src">
+                      Exam Source Tags (comma-separated)
+                    </FieldLabel>
+                    <Input
+                      id="q-src"
+                      placeholder="46th BCS, Dental 2024-25"
+                      className={MODAL_INPUT_CLASS}
+                      {...questionForm.register("sources")}
+                    />
+                  </Field>
+                </div>
+
+                <Field>
+                  <FieldLabel htmlFor="q-exp">Detailed Explanation</FieldLabel>
+                  <Textarea
+                    id="q-exp"
+                    rows={2}
+                    className={MODAL_TEXTAREA_CLASS}
+                    {...questionForm.register("explanation")}
+                  />
+                </Field>
+
+                <Controller
+                  control={questionForm.control}
+                  name="publishImmediately"
+                  render={({ field }) => (
+                    <Label
+                      htmlFor="q-publish-now"
+                      className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-foreground"
+                    >
+                      <Checkbox
+                        id="q-publish-now"
+                        checked={field.value}
+                        onCheckedChange={(v) => field.onChange(v === true)}
+                      />
+                      Publish immediately
+                    </Label>
+                  )}
                 />
-              </Field>
-
-              <Label
-                htmlFor="q-publish-now"
-                className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-foreground"
+              </FieldGroup>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                onClick={() => setQuestionDialogOpen(false)}
               >
-                <Checkbox
-                  id="q-publish-now"
-                  checked={qPublishNow}
-                  onCheckedChange={(v) => setQPublishNow(v === true)}
-                />
-                Publish immediately
-              </Label>
-            </FieldGroup>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              onClick={() => setQuestionDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              disabled={
-                busy ||
-                !qTopicId ||
-                !qStatement.trim() ||
-                !qOptA.trim() ||
-                !qOptB.trim() ||
-                !qOptC.trim() ||
-                !qOptD.trim()
-              }
-              onClick={() => void createQuestion()}
-            >
-              Save Question
-            </Button>
-          </DialogFooter>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                disabled={busy || questionForm.formState.isSubmitting}
+              >
+                Save Question
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -4506,110 +4879,155 @@ export function AdminStudioClient({
               Create Question Bank Folder
             </DialogTitle>
           </DialogHeader>
-          <FieldGroup className="gap-3.5">
-            <Field>
-              <FieldLabel htmlFor="admin-control-4">Category</FieldLabel>
-              <Select
-                value={folderCategoryId}
-                onValueChange={setFolderCategoryId}
+          <form
+            onSubmit={folderForm.handleSubmit(createQbFolder)}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <FieldGroup className="gap-3.5">
+              <Field
+                data-invalid={
+                  Boolean(folderForm.formState.errors.categoryId) || undefined
+                }
               >
-                <SelectTrigger
-                  id="admin-control-4"
-                  className={MODAL_SELECT_CLASS}
-                >
-                  <SelectValue placeholder="Choose category" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {categories.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name} ({c.code})
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="admin-control-5">
-                Parent Folder (Optional)
-              </FieldLabel>
-              <Select value={folderParentId} onValueChange={setFolderParentId}>
-                <SelectTrigger
-                  id="admin-control-5"
-                  className={MODAL_SELECT_CLASS}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="ROOT">Root folder</SelectItem>
-                    {qbFolders.map((f) => (
-                      <SelectItem key={f.id} value={f.id}>
-                        {"— ".repeat(f.depth ?? 0)}
-                        {f.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Field className="sm:col-span-2">
-                <FieldLabel htmlFor="f-name">Folder Name</FieldLabel>
-                <Input
-                  id="f-name"
-                  value={folderName}
-                  onChange={(e) => setFolderName(e.target.value)}
-                  placeholder="e.g. AFMC Question Bank"
-                  className={MODAL_INPUT_CLASS}
+                <FieldLabel htmlFor="admin-control-4">Category</FieldLabel>
+                <Controller
+                  control={folderForm.control}
+                  name="categoryId"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger
+                        id="admin-control-4"
+                        className={MODAL_SELECT_CLASS}
+                        aria-invalid={
+                          Boolean(folderForm.formState.errors.categoryId) ||
+                          undefined
+                        }
+                      >
+                        <SelectValue placeholder="Choose category" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {categories.map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.name} ({c.code})
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
                 />
+                <FieldError errors={[folderForm.formState.errors.categoryId]} />
               </Field>
               <Field>
-                <FieldLabel htmlFor="f-code">Short Code</FieldLabel>
-                <Input
-                  id="f-code"
-                  value={folderShortCode}
-                  onChange={(e) => setFolderShortCode(e.target.value)}
-                  placeholder="AFMC"
-                  className={MODAL_INPUT_CLASS}
+                <FieldLabel htmlFor="admin-control-5">
+                  Parent Folder (Optional)
+                </FieldLabel>
+                <Controller
+                  control={folderForm.control}
+                  name="parentId"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger
+                        id="admin-control-5"
+                        className={MODAL_SELECT_CLASS}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ROOT">Root folder</SelectItem>
+                          {qbFolders.map((f) => (
+                            <SelectItem key={f.id} value={f.id}>
+                              {"— ".repeat(f.depth ?? 0)}
+                              {f.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
                 />
               </Field>
-            </div>
-            <Field>
-              <FieldLabel htmlFor="f-sub">Subtitle</FieldLabel>
-              <Input
-                id="f-sub"
-                value={folderSubtitle}
-                onChange={(e) => setFolderSubtitle(e.target.value)}
-                placeholder="Armed Forces Medical College past papers"
-                className={MODAL_INPUT_CLASS}
-              />
-            </Field>
-          </FieldGroup>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              onClick={() => setFolderDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              disabled={
-                busy ||
-                !folderName.trim() ||
-                !folderShortCode.trim() ||
-                !folderCategoryId
-              }
-              onClick={() => void createQbFolder()}
-            >
-              Create Folder
-            </Button>
-          </DialogFooter>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Field
+                  className="sm:col-span-2"
+                  data-invalid={
+                    Boolean(folderForm.formState.errors.name) || undefined
+                  }
+                >
+                  <FieldLabel htmlFor="f-name">Folder Name</FieldLabel>
+                  <Input
+                    id="f-name"
+                    placeholder="e.g. AFMC Question Bank"
+                    className={MODAL_INPUT_CLASS}
+                    aria-invalid={
+                      Boolean(folderForm.formState.errors.name) || undefined
+                    }
+                    {...folderForm.register("name")}
+                  />
+                  <FieldError errors={[folderForm.formState.errors.name]} />
+                </Field>
+                <Field
+                  data-invalid={
+                    Boolean(folderForm.formState.errors.shortCode) || undefined
+                  }
+                >
+                  <FieldLabel htmlFor="f-code">Short Code</FieldLabel>
+                  <Input
+                    id="f-code"
+                    placeholder="AFMC"
+                    className={MODAL_INPUT_CLASS}
+                    aria-invalid={
+                      Boolean(folderForm.formState.errors.shortCode) ||
+                      undefined
+                    }
+                    {...folderForm.register("shortCode")}
+                  />
+                  <FieldError
+                    errors={[folderForm.formState.errors.shortCode]}
+                  />
+                </Field>
+              </div>
+              <Field
+                data-invalid={
+                  Boolean(folderForm.formState.errors.subtitle) || undefined
+                }
+              >
+                <FieldLabel htmlFor="f-sub">Subtitle</FieldLabel>
+                <Input
+                  id="f-sub"
+                  placeholder="Armed Forces Medical College past papers"
+                  className={MODAL_INPUT_CLASS}
+                  aria-invalid={
+                    Boolean(folderForm.formState.errors.subtitle) || undefined
+                  }
+                  {...folderForm.register("subtitle")}
+                />
+                <FieldError errors={[folderForm.formState.errors.subtitle]} />
+              </Field>
+            </FieldGroup>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                onClick={() => setFolderDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                disabled={busy || folderForm.formState.isSubmitting}
+              >
+                Create Folder
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -4621,105 +5039,165 @@ export function AdminStudioClient({
               Create Reusable Practice Test Set
             </DialogTitle>
           </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            <FieldGroup className="gap-3.5">
-              <Field>
-                <FieldLabel htmlFor="admin-control-6">Target Folder</FieldLabel>
-                <Select value={paperFolderId} onValueChange={setPaperFolderId}>
-                  <SelectTrigger
-                    id="admin-control-6"
-                    className={MODAL_SELECT_CLASS}
+          <form
+            onSubmit={paperForm.handleSubmit(createQbPaper)}
+            noValidate
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden"
+          >
+            <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+              <FieldGroup className="gap-3.5">
+                <Field
+                  data-invalid={
+                    Boolean(paperForm.formState.errors.folderId) || undefined
+                  }
+                >
+                  <FieldLabel htmlFor="admin-control-6">
+                    Target Folder
+                  </FieldLabel>
+                  <Controller
+                    control={paperForm.control}
+                    name="folderId"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      >
+                        <SelectTrigger
+                          id="admin-control-6"
+                          className={MODAL_SELECT_CLASS}
+                          aria-invalid={
+                            Boolean(paperForm.formState.errors.folderId) ||
+                            undefined
+                          }
+                        >
+                          <SelectValue placeholder="Choose folder" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {qbFolders.map((f) => (
+                              <SelectItem key={f.id} value={f.id}>
+                                {"— ".repeat(f.depth ?? 0)}
+                                {f.name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <FieldError errors={[paperForm.formState.errors.folderId]} />
+                </Field>
+                <Field
+                  data-invalid={
+                    Boolean(paperForm.formState.errors.title) || undefined
+                  }
+                >
+                  <FieldLabel htmlFor="p-title">Test Set Title</FieldLabel>
+                  <Input
+                    id="p-title"
+                    placeholder="e.g. Dental 2025-26"
+                    className={MODAL_INPUT_CLASS}
+                    aria-invalid={
+                      Boolean(paperForm.formState.errors.title) || undefined
+                    }
+                    {...paperForm.register("title")}
+                  />
+                  <FieldError errors={[paperForm.formState.errors.title]} />
+                </Field>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <Field>
+                    <FieldLabel htmlFor="p-unit">Unit</FieldLabel>
+                    <Input
+                      id="p-unit"
+                      className={MODAL_INPUT_CLASS}
+                      {...paperForm.register("unitCode")}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="p-year">Year</FieldLabel>
+                    <Input
+                      id="p-year"
+                      className={MODAL_INPUT_CLASS}
+                      {...paperForm.register("year")}
+                    />
+                  </Field>
+                  <Field
+                    data-invalid={
+                      Boolean(paperForm.formState.errors.durationMin) ||
+                      undefined
+                    }
                   >
-                    <SelectValue placeholder="Choose folder" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {qbFolders.map((f) => (
-                        <SelectItem key={f.id} value={f.id}>
-                          {"— ".repeat(f.depth ?? 0)}
-                          {f.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="p-title">Test Set Title</FieldLabel>
-                <Input
-                  id="p-title"
-                  value={paperTitle}
-                  onChange={(e) => setPaperTitle(e.target.value)}
-                  placeholder="e.g. Dental 2025-26"
-                  className={MODAL_INPUT_CLASS}
+                    <FieldLabel htmlFor="p-dur">Minutes</FieldLabel>
+                    <Input
+                      id="p-dur"
+                      type="number"
+                      className={MODAL_INPUT_CLASS}
+                      aria-invalid={
+                        Boolean(paperForm.formState.errors.durationMin) ||
+                        undefined
+                      }
+                      {...paperForm.register("durationMin")}
+                    />
+                    <FieldError
+                      errors={[paperForm.formState.errors.durationMin]}
+                    />
+                  </Field>
+                  <Field
+                    data-invalid={
+                      Boolean(paperForm.formState.errors.negativeMarkCenti) ||
+                      undefined
+                    }
+                  >
+                    <FieldLabel htmlFor="p-neg">Neg (Centi)</FieldLabel>
+                    <Input
+                      id="p-neg"
+                      type="number"
+                      className={MODAL_INPUT_CLASS}
+                      aria-invalid={
+                        Boolean(paperForm.formState.errors.negativeMarkCenti) ||
+                        undefined
+                      }
+                      {...paperForm.register("negativeMarkCenti")}
+                    />
+                    <FieldError
+                      errors={[paperForm.formState.errors.negativeMarkCenti]}
+                    />
+                  </Field>
+                </div>
+                <Controller
+                  control={paperForm.control}
+                  name="questionIds"
+                  render={({ field }) => (
+                    <QuestionPickerField
+                      label="Select Questions"
+                      questions={publishedQuestions}
+                      selectedIds={field.value}
+                      onChange={field.onChange}
+                    />
+                  )}
                 />
-              </Field>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Field>
-                  <FieldLabel htmlFor="p-unit">Unit</FieldLabel>
-                  <Input
-                    id="p-unit"
-                    value={paperUnit}
-                    onChange={(e) => setPaperUnit(e.target.value)}
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="p-year">Year</FieldLabel>
-                  <Input
-                    id="p-year"
-                    value={paperYear}
-                    onChange={(e) => setPaperYear(e.target.value)}
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="p-dur">Minutes</FieldLabel>
-                  <Input
-                    id="p-dur"
-                    type="number"
-                    value={paperDuration}
-                    onChange={(e) => setPaperDuration(e.target.value)}
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="p-neg">Neg (Centi)</FieldLabel>
-                  <Input
-                    id="p-neg"
-                    type="number"
-                    value={paperNegCenti}
-                    onChange={(e) => setPaperNegCenti(e.target.value)}
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-              </div>
-              <QuestionPickerField
-                label="Select Questions"
-                questions={publishedQuestions}
-                selectedIds={paperSelectedQIds}
-                onChange={setPaperSelectedQIds}
-              />
-            </FieldGroup>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              onClick={() => setPaperDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              disabled={busy || !paperFolderId || !paperTitle.trim()}
-              onClick={() => void createQbPaper()}
-            >
-              Create Test Set
-            </Button>
-          </DialogFooter>
+              </FieldGroup>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                onClick={() => setPaperDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                disabled={busy || paperForm.formState.isSubmitting}
+              >
+                Create Test Set
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -4735,286 +5213,391 @@ export function AdminStudioClient({
               time to publish under Upcoming Exams.
             </DialogDescription>
           </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            <FieldGroup className="gap-3.5">
-              <Field>
-                <FieldLabel htmlFor="ex-title">Exam Title</FieldLabel>
-                <Input
-                  id="ex-title"
-                  value={examTitle}
-                  onChange={(e) => setExamTitle(e.target.value)}
-                  placeholder="e.g. ৪৮তম বিসিএস গ্র্যান্ড লাইভ টেস্ট #০৩"
-                  className={MODAL_INPUT_CLASS}
-                />
-              </Field>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="admin-control-7">Category</FieldLabel>
-                  <Select
-                    value={examCategoryId}
-                    onValueChange={setExamCategoryId}
-                  >
-                    <SelectTrigger
-                      id="admin-control-7"
-                      className={MODAL_SELECT_CLASS}
-                    >
-                      <SelectValue placeholder="Choose category" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {categories.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.name}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
+          <form
+            onSubmit={examForm.handleSubmit(createLiveExam)}
+            noValidate
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden"
+          >
+            <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+              <FieldGroup className="gap-3.5">
+                <Field
+                  data-invalid={
+                    Boolean(examForm.formState.errors.title) || undefined
+                  }
+                >
+                  <FieldLabel htmlFor="ex-title">Exam Title</FieldLabel>
+                  <Input
+                    id="ex-title"
+                    placeholder="e.g. ৪৮তম বিসিএস গ্র্যান্ড লাইভ টেস্ট #০৩"
+                    className={MODAL_INPUT_CLASS}
+                    aria-invalid={
+                      Boolean(examForm.formState.errors.title) || undefined
+                    }
+                    {...examForm.register("title")}
+                  />
+                  <FieldError errors={[examForm.formState.errors.title]} />
                 </Field>
-                <Field>
-                  <FieldLabel htmlFor="admin-control-8">Exam Type</FieldLabel>
-                  <Select
-                    value={examType}
-                    onValueChange={(v) =>
-                      setExamType(v as "LIVE_MODEL_TEST" | "PRACTICE")
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field
+                    data-invalid={
+                      Boolean(examForm.formState.errors.categoryId) || undefined
                     }
                   >
-                    <SelectTrigger
-                      id="admin-control-8"
-                      className={MODAL_SELECT_CLASS}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="LIVE_MODEL_TEST">
-                          Live Model Test
-                        </SelectItem>
-                        <SelectItem value="PRACTICE">Practice Exam</SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-                <Field className="sm:col-span-3">
-                  <FieldLabel htmlFor="ex-dur">Duration (min)</FieldLabel>
-                  <Input
-                    id="ex-dur"
-                    type="number"
-                    value={examDuration}
-                    onChange={(e) => setExamDuration(e.target.value)}
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field className="sm:col-span-3">
-                  <FieldLabel htmlFor="ex-neg">Neg (Centi)</FieldLabel>
-                  <Input
-                    id="ex-neg"
-                    type="number"
-                    value={examNegCenti}
-                    onChange={(e) => setExamNegCenti(e.target.value)}
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field className="sm:col-span-6">
-                  <FieldLabel htmlFor="ex-start">
-                    Schedule Start (Optional)
-                  </FieldLabel>
-                  <Input
-                    id="ex-start"
-                    type="datetime-local"
-                    value={examStartsAt}
-                    onChange={(e) => setExamStartsAt(e.target.value)}
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-                <Field className="sm:col-span-6">
-                  <FieldLabel htmlFor="ex-end">
-                    Close &amp; Publish Result Time (Anti-Leak)
-                  </FieldLabel>
-                  <Input
-                    id="ex-end"
-                    type="datetime-local"
-                    value={examEndsAt}
-                    onChange={(e) => setExamEndsAt(e.target.value)}
-                    className={MODAL_INPUT_CLASS}
-                  />
-                </Field>
-              </div>
-              {/* Study Material & Pre-Exam YouTube Video Lesson (Optional) */}
-              <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <BookOpen
-                      className="size-4 text-accent-text"
-                      aria-hidden="true"
+                    <FieldLabel htmlFor="admin-control-7">Category</FieldLabel>
+                    <Controller
+                      control={examForm.control}
+                      name="categoryId"
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                        >
+                          <SelectTrigger
+                            id="admin-control-7"
+                            className={MODAL_SELECT_CLASS}
+                            aria-invalid={
+                              Boolean(examForm.formState.errors.categoryId) ||
+                              undefined
+                            }
+                          >
+                            <SelectValue placeholder="Choose category" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {categories.map((c) => (
+                                <SelectItem key={c.id} value={c.id}>
+                                  {c.name}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
                     />
-                    <span className="text-sm font-extrabold text-foreground">
-                      Study Material &amp; Pre-Exam Video (Optional)
-                    </span>
+                    <FieldError
+                      errors={[examForm.formState.errors.categoryId]}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="admin-control-8">Exam Type</FieldLabel>
+                    <Controller
+                      control={examForm.control}
+                      name="type"
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                        >
+                          <SelectTrigger
+                            id="admin-control-8"
+                            className={MODAL_SELECT_CLASS}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="LIVE_MODEL_TEST">
+                                Live Model Test
+                              </SelectItem>
+                              <SelectItem value="PRACTICE">
+                                Practice Exam
+                              </SelectItem>
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  </Field>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                  <Field
+                    className="sm:col-span-3"
+                    data-invalid={
+                      Boolean(examForm.formState.errors.durationMin) ||
+                      undefined
+                    }
+                  >
+                    <FieldLabel htmlFor="ex-dur">Duration (min)</FieldLabel>
+                    <Input
+                      id="ex-dur"
+                      type="number"
+                      className={MODAL_INPUT_CLASS}
+                      aria-invalid={
+                        Boolean(examForm.formState.errors.durationMin) ||
+                        undefined
+                      }
+                      {...examForm.register("durationMin")}
+                    />
+                    <FieldError
+                      errors={[examForm.formState.errors.durationMin]}
+                    />
+                  </Field>
+                  <Field
+                    className="sm:col-span-3"
+                    data-invalid={
+                      Boolean(examForm.formState.errors.negativeMarkCenti) ||
+                      undefined
+                    }
+                  >
+                    <FieldLabel htmlFor="ex-neg">Neg (Centi)</FieldLabel>
+                    <Input
+                      id="ex-neg"
+                      type="number"
+                      className={MODAL_INPUT_CLASS}
+                      aria-invalid={
+                        Boolean(examForm.formState.errors.negativeMarkCenti) ||
+                        undefined
+                      }
+                      {...examForm.register("negativeMarkCenti")}
+                    />
+                    <FieldError
+                      errors={[examForm.formState.errors.negativeMarkCenti]}
+                    />
+                  </Field>
+                  <Field className="sm:col-span-6">
+                    <FieldLabel htmlFor="ex-start">
+                      Schedule Start (Optional)
+                    </FieldLabel>
+                    <Input
+                      id="ex-start"
+                      type="datetime-local"
+                      className={MODAL_INPUT_CLASS}
+                      {...examForm.register("startsAt")}
+                    />
+                  </Field>
+                  <Field className="sm:col-span-6">
+                    <FieldLabel htmlFor="ex-end">
+                      Close &amp; Publish Result Time (Anti-Leak)
+                    </FieldLabel>
+                    <Input
+                      id="ex-end"
+                      type="datetime-local"
+                      className={MODAL_INPUT_CLASS}
+                      {...examForm.register("endsAt")}
+                    />
+                  </Field>
+                </div>
+                {/* Study Material & Pre-Exam YouTube Video Lesson (Optional) */}
+                <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <BookOpen
+                        className="size-4 text-accent-text"
+                        aria-hidden="true"
+                      />
+                      <span className="text-sm font-extrabold text-foreground">
+                        Study Material &amp; Pre-Exam Video (Optional)
+                      </span>
+                    </div>
+                    {extractYouTubeVideoId(watchedExamYoutubeUrl ?? "") && (
+                      <Badge
+                        variant="success"
+                        className="rounded-sm text-xs font-extrabold"
+                      >
+                        Valid YouTube ID
+                      </Badge>
+                    )}
                   </div>
-                  {extractYouTubeVideoId(examYoutubeUrl) && (
-                    <Badge
-                      variant="success"
-                      className="rounded-sm text-xs font-extrabold"
+
+                  <Field>
+                    <FieldLabel htmlFor="ex-subject-pick">
+                      Link Study Material Subject (shows Study Material link on
+                      Exam card)
+                    </FieldLabel>
+                    <Controller
+                      control={examForm.control}
+                      name="subjectId"
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                        >
+                          <SelectTrigger
+                            id="ex-subject-pick"
+                            className={MODAL_SELECT_CLASS}
+                          >
+                            <SelectValue placeholder="No linked subject" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="NONE">
+                                No linked subject
+                              </SelectItem>
+                              {subjects.map((s) => (
+                                <SelectItem key={s.id} value={s.id}>
+                                  {s.name}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  </Field>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field
+                      data-invalid={
+                        Boolean(examForm.formState.errors.youtubeUrl) ||
+                        undefined
+                      }
                     >
-                      Valid YouTube ID
-                    </Badge>
+                      <FieldLabel htmlFor="ex-yt-url">
+                        Paste YouTube URL or Video ID
+                      </FieldLabel>
+                      <Input
+                        id="ex-yt-url"
+                        placeholder="https://www.youtube.com/watch?v=..."
+                        className={MODAL_INPUT_CLASS}
+                        aria-invalid={
+                          Boolean(examForm.formState.errors.youtubeUrl) ||
+                          undefined
+                        }
+                        {...examForm.register("youtubeUrl")}
+                      />
+                      <FieldError
+                        errors={[examForm.formState.errors.youtubeUrl]}
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="ex-yt-pick">
+                        Or Pick Curriculum Lesson
+                      </FieldLabel>
+                      <Controller
+                        control={examForm.control}
+                        name="videoLessonId"
+                        render={({ field }) => (
+                          <Select
+                            value={field.value}
+                            onValueChange={(v) => {
+                              field.onChange(v)
+                              if (v !== "NONE") {
+                                examForm.setValue("youtubeUrl", "")
+                              }
+                            }}
+                          >
+                            <SelectTrigger
+                              id="ex-yt-pick"
+                              className={MODAL_SELECT_CLASS}
+                            >
+                              <SelectValue placeholder="None" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectGroup>
+                                <SelectItem value="NONE">
+                                  No existing video
+                                </SelectItem>
+                                {videos.map((v) => (
+                                  <SelectItem key={v.id} value={v.id}>
+                                    {v.title}
+                                  </SelectItem>
+                                ))}
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                        )}
+                      />
+                    </Field>
+                  </div>
+
+                  {((watchedExamYoutubeUrl ?? "").trim() ||
+                    watchedExamVideoLessonId !== "NONE") && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                      <Field className="sm:col-span-6">
+                        <FieldLabel htmlFor="ex-yt-title">
+                          Lesson Title (Optional)
+                        </FieldLabel>
+                        <Input
+                          id="ex-yt-title"
+                          placeholder="Auto-fills from Exam Title if blank"
+                          className={MODAL_INPUT_CLASS}
+                          {...examForm.register("videoTitle")}
+                        />
+                      </Field>
+                      <Field className="sm:col-span-3">
+                        <FieldLabel htmlFor="ex-yt-pct">Min Watch %</FieldLabel>
+                        <Controller
+                          control={examForm.control}
+                          name="minVideoWatchPercent"
+                          render={({ field }) => (
+                            <Select
+                              value={field.value}
+                              onValueChange={field.onChange}
+                            >
+                              <SelectTrigger
+                                id="ex-yt-pct"
+                                className={MODAL_SELECT_CLASS}
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectGroup>
+                                  <SelectItem value="50">50%</SelectItem>
+                                  <SelectItem value="70">70%</SelectItem>
+                                  <SelectItem value="80">80%</SelectItem>
+                                  <SelectItem value="90">90%</SelectItem>
+                                  <SelectItem value="100">100%</SelectItem>
+                                </SelectGroup>
+                              </SelectContent>
+                            </Select>
+                          )}
+                        />
+                      </Field>
+                      <div className="flex items-end sm:col-span-3">
+                        <Controller
+                          control={examForm.control}
+                          name="requireVideoBeforeExam"
+                          render={({ field }) => (
+                            <Label className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-elevated px-3 text-sm font-extrabold">
+                              <Checkbox
+                                checked={field.value}
+                                onCheckedChange={(checked) =>
+                                  field.onChange(Boolean(checked))
+                                }
+                              />
+                              <span>Required Gate</span>
+                            </Label>
+                          )}
+                        />
+                      </div>
+                    </div>
                   )}
                 </div>
 
-                <Field>
-                  <FieldLabel htmlFor="ex-subject-pick">
-                    Link Study Material Subject (shows Study Material link on Exam card)
-                  </FieldLabel>
-                  <Select
-                    value={examSubjectId}
-                    onValueChange={setExamSubjectId}
-                  >
-                    <SelectTrigger
-                      id="ex-subject-pick"
-                      className={MODAL_SELECT_CLASS}
-                    >
-                      <SelectValue placeholder="No linked subject" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="NONE">No linked subject</SelectItem>
-                        {subjects.map((s) => (
-                          <SelectItem key={s.id} value={s.id}>
-                            {s.name}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field>
-                    <FieldLabel htmlFor="ex-yt-url">
-                      Paste YouTube URL or Video ID
-                    </FieldLabel>
-                    <Input
-                      id="ex-yt-url"
-                      value={examYoutubeUrl}
-                      onChange={(e) => setExamYoutubeUrl(e.target.value)}
-                      placeholder="https://www.youtube.com/watch?v=..."
-                      className={MODAL_INPUT_CLASS}
+                <Controller
+                  control={examForm.control}
+                  name="questionIds"
+                  render={({ field }) => (
+                    <QuestionPickerField
+                      label="Questions"
+                      questions={publishedQuestions}
+                      selectedIds={field.value}
+                      onChange={field.onChange}
                     />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="ex-yt-pick">
-                      Or Pick Curriculum Lesson
-                    </FieldLabel>
-                    <Select
-                      value={examVideoLessonId}
-                      onValueChange={(v) => {
-                        setExamVideoLessonId(v)
-                        if (v !== "NONE") setExamYoutubeUrl("")
-                      }}
-                    >
-                      <SelectTrigger
-                        id="ex-yt-pick"
-                        className={MODAL_SELECT_CLASS}
-                      >
-                        <SelectValue placeholder="None" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="NONE">No existing video</SelectItem>
-                          {videos.map((v) => (
-                            <SelectItem key={v.id} value={v.id}>
-                              {v.title}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                </div>
-
-                {(examYoutubeUrl.trim() || examVideoLessonId !== "NONE") && (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-                    <Field className="sm:col-span-6">
-                      <FieldLabel htmlFor="ex-yt-title">
-                        Lesson Title (Optional)
-                      </FieldLabel>
-                      <Input
-                        id="ex-yt-title"
-                        value={examVideoTitle}
-                        onChange={(e) => setExamVideoTitle(e.target.value)}
-                        placeholder="Auto-fills from Exam Title if blank"
-                        className={MODAL_INPUT_CLASS}
-                      />
-                    </Field>
-                    <Field className="sm:col-span-3">
-                      <FieldLabel htmlFor="ex-yt-pct">
-                        Min Watch %
-                      </FieldLabel>
-                      <Select
-                        value={examMinWatchPct}
-                        onValueChange={setExamMinWatchPct}
-                      >
-                        <SelectTrigger
-                          id="ex-yt-pct"
-                          className={MODAL_SELECT_CLASS}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value="50">50%</SelectItem>
-                            <SelectItem value="70">70%</SelectItem>
-                            <SelectItem value="80">80%</SelectItem>
-                            <SelectItem value="90">90%</SelectItem>
-                            <SelectItem value="100">100%</SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                    <div className="flex items-end sm:col-span-3">
-                      <Label className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-elevated px-3 text-sm font-extrabold">
-                        <Checkbox
-                          checked={examRequireVideo}
-                          onCheckedChange={(checked) =>
-                            setExamRequireVideo(Boolean(checked))
-                          }
-                        />
-                        <span>Required Gate</span>
-                      </Label>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <QuestionPickerField
-                label="Questions"
-                questions={publishedQuestions}
-                selectedIds={examSelectedQIds}
-                onChange={setExamSelectedQIds}
-              />
-            </FieldGroup>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              onClick={() => setExamDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              disabled={busy || !examTitle.trim() || !examCategoryId}
-              onClick={() => void createLiveExam()}
-            >
-              Publish Exam
-            </Button>
-          </DialogFooter>
+                  )}
+                />
+              </FieldGroup>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                onClick={() => setExamDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                disabled={busy || examForm.formState.isSubmitting}
+              >
+                Publish Exam
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -5035,185 +5618,238 @@ export function AdminStudioClient({
               YouTube video class directly to this exam card.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="gap-3.5">
-            <Field>
-              <FieldLabel htmlFor="gate-subject-pick">
-                Study Material Subject (Optional)
-              </FieldLabel>
-              <Select value={gateSubjectId} onValueChange={setGateSubjectId}>
-                <SelectTrigger
-                  id="gate-subject-pick"
-                  className={MODAL_SELECT_CLASS}
-                >
-                  <SelectValue placeholder="Choose study material subject" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="NONE">No linked subject</SelectItem>
-                    {subjects.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="gate-yt-url">
-                YouTube Video URL or ID (Optional)
-              </FieldLabel>
-              <Input
-                id="gate-yt-url"
-                value={gateYoutubeUrl}
-                onChange={(e) => setGateYoutubeUrl(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=..."
-                className={MODAL_INPUT_CLASS}
-              />
-            </Field>
-            {extractYouTubeVideoId(gateYoutubeUrl) && (
-              <div className="flex items-center gap-3 rounded-md border border-border bg-muted/35 p-2">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={getYouTubeThumbnailUrl(
-                    extractYouTubeVideoId(gateYoutubeUrl)!,
-                    "mqdefault"
+          <form
+            onSubmit={videoGateForm.handleSubmit(saveExamVideoGate)}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <FieldGroup className="gap-3.5">
+              <Field>
+                <FieldLabel htmlFor="gate-subject-pick">
+                  Study Material Subject (Optional)
+                </FieldLabel>
+                <Controller
+                  control={videoGateForm.control}
+                  name="subjectId"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger
+                        id="gate-subject-pick"
+                        className={MODAL_SELECT_CLASS}
+                      >
+                        <SelectValue placeholder="Choose study material subject" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="NONE">
+                            No linked subject
+                          </SelectItem>
+                          {subjects.map((s) => (
+                            <SelectItem key={s.id} value={s.id}>
+                              {s.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
                   )}
-                  alt="YouTube lesson thumbnail preview"
-                  className="h-14 w-24 shrink-0 rounded-sm border border-border object-cover"
                 />
-                <div className="min-w-0 flex-1">
-                  <Badge
-                    variant="success"
-                    className="rounded-sm text-xs font-extrabold"
-                  >
-                    YouTube ID: {extractYouTubeVideoId(gateYoutubeUrl)}
-                  </Badge>
-                  <p className="mt-1 truncate text-xs font-bold text-muted-foreground">
-                    Ready to embed in the Pre-Exam Classroom
-                  </p>
+              </Field>
+              <Field
+                data-invalid={
+                  Boolean(videoGateForm.formState.errors.youtubeUrl) ||
+                  undefined
+                }
+              >
+                <FieldLabel htmlFor="gate-yt-url">
+                  YouTube Video URL or ID (Optional)
+                </FieldLabel>
+                <Input
+                  id="gate-yt-url"
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  className={MODAL_INPUT_CLASS}
+                  aria-invalid={
+                    Boolean(videoGateForm.formState.errors.youtubeUrl) ||
+                    undefined
+                  }
+                  {...videoGateForm.register("youtubeUrl")}
+                />
+                <FieldError
+                  errors={[videoGateForm.formState.errors.youtubeUrl]}
+                />
+              </Field>
+              {extractYouTubeVideoId(watchedGateYoutubeUrl ?? "") && (
+                <div className="flex items-center gap-3 rounded-md border border-border bg-muted/35 p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={getYouTubeThumbnailUrl(
+                      extractYouTubeVideoId(watchedGateYoutubeUrl ?? "")!,
+                      "mqdefault"
+                    )}
+                    alt="YouTube lesson thumbnail preview"
+                    className="h-14 w-24 shrink-0 rounded-sm border border-border object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <Badge
+                      variant="success"
+                      className="rounded-sm text-xs font-extrabold"
+                    >
+                      YouTube ID:{" "}
+                      {extractYouTubeVideoId(watchedGateYoutubeUrl ?? "")}
+                    </Badge>
+                    <p className="mt-1 truncate text-xs font-bold text-muted-foreground">
+                      Ready to embed in the Pre-Exam Classroom
+                    </p>
+                  </div>
+                </div>
+              )}
+              <Field>
+                <FieldLabel htmlFor="gate-yt-pick">
+                  Or Pick Curriculum Video
+                </FieldLabel>
+                <Controller
+                  control={videoGateForm.control}
+                  name="videoLessonId"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value}
+                      onValueChange={(v) => {
+                        field.onChange(v)
+                        const match = videos.find((item) => item.id === v)
+                        if (match) {
+                          videoGateForm.setValue(
+                            "youtubeUrl",
+                            getYouTubeWatchUrl(match.youtubeVideoId),
+                            { shouldValidate: true }
+                          )
+                          videoGateForm.setValue("videoTitle", match.title)
+                        }
+                      }}
+                    >
+                      <SelectTrigger
+                        id="gate-yt-pick"
+                        className={MODAL_SELECT_CLASS}
+                      >
+                        <SelectValue placeholder="Choose existing lesson" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="NONE">
+                            Custom YouTube URL
+                          </SelectItem>
+                          {videos.map((v) => (
+                            <SelectItem key={v.id} value={v.id}>
+                              {v.title}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="gate-yt-title">Lesson Title</FieldLabel>
+                <Input
+                  id="gate-yt-title"
+                  placeholder="e.g. অধ্যায় ১ — সম্পূর্ণ ব্যাখ্যা ও শর্টকাট"
+                  className={MODAL_INPUT_CLASS}
+                  {...videoGateForm.register("videoTitle")}
+                />
+              </Field>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="gate-yt-pct">
+                    Minimum Watch Required
+                  </FieldLabel>
+                  <Controller
+                    control={videoGateForm.control}
+                    name="minVideoWatchPercent"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      >
+                        <SelectTrigger
+                          id="gate-yt-pct"
+                          className={MODAL_SELECT_CLASS}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="50">50% watched</SelectItem>
+                            <SelectItem value="70">70% watched</SelectItem>
+                            <SelectItem value="80">
+                              80% watched (Default)
+                            </SelectItem>
+                            <SelectItem value="90">90% watched</SelectItem>
+                            <SelectItem value="100">100% watched</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                </Field>
+                <div className="flex items-end">
+                  <Controller
+                    control={videoGateForm.control}
+                    name="requireVideoBeforeExam"
+                    render={({ field }) => (
+                      <Label className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-elevated px-3 text-sm font-extrabold">
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={(checked) =>
+                            field.onChange(Boolean(checked))
+                          }
+                        />
+                        <Lock
+                          className="size-3.5 text-warning"
+                          aria-hidden="true"
+                        />
+                        <span>Lock MCQ until watched</span>
+                      </Label>
+                    )}
+                  />
                 </div>
               </div>
-            )}
-            <Field>
-              <FieldLabel htmlFor="gate-yt-pick">
-                Or Pick Curriculum Video
-              </FieldLabel>
-              <Select
-                value={gateVideoLessonId}
-                onValueChange={(v) => {
-                  setGateVideoLessonId(v)
-                  const match = videos.find((item) => item.id === v)
-                  if (match) {
-                    setGateYoutubeUrl(getYouTubeWatchUrl(match.youtubeVideoId))
-                    setGateVideoTitle(match.title)
-                  }
-                }}
-              >
-                <SelectTrigger
-                  id="gate-yt-pick"
-                  className={MODAL_SELECT_CLASS}
+            </FieldGroup>
+            <DialogFooter className="gap-2 sm:justify-between">
+              {videoGateExam?.videoLesson ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  className={MODAL_BTN_CLASS}
+                  disabled={busy || videoGateForm.formState.isSubmitting}
+                  onClick={() => void removeExamVideoGate()}
                 >
-                  <SelectValue placeholder="Choose existing lesson" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="NONE">Custom YouTube URL</SelectItem>
-                    {videos.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {v.title}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="gate-yt-title">Lesson Title</FieldLabel>
-              <Input
-                id="gate-yt-title"
-                value={gateVideoTitle}
-                onChange={(e) => setGateVideoTitle(e.target.value)}
-                placeholder="e.g. অধ্যায় ১ — সম্পূর্ণ ব্যাখ্যা ও শর্টকাট"
-                className={MODAL_INPUT_CLASS}
-              />
-            </Field>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="gate-yt-pct">
-                  Minimum Watch Required
-                </FieldLabel>
-                <Select
-                  value={gateMinWatchPct}
-                  onValueChange={setGateMinWatchPct}
+                  Remove Video
+                </Button>
+              ) : (
+                <span />
+              )}
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className={MODAL_BTN_CLASS}
+                  onClick={() => setVideoGateExam(null)}
                 >
-                  <SelectTrigger
-                    id="gate-yt-pct"
-                    className={MODAL_SELECT_CLASS}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="50">50% watched</SelectItem>
-                      <SelectItem value="70">70% watched</SelectItem>
-                      <SelectItem value="80">80% watched (Default)</SelectItem>
-                      <SelectItem value="90">90% watched</SelectItem>
-                      <SelectItem value="100">100% watched</SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <div className="flex items-end">
-                <Label className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-elevated px-3 text-sm font-extrabold">
-                  <Checkbox
-                    checked={gateRequireVideo}
-                    onCheckedChange={(checked) =>
-                      setGateRequireVideo(Boolean(checked))
-                    }
-                  />
-                  <Lock className="size-3.5 text-warning" aria-hidden="true" />
-                  <span>Lock MCQ until watched</span>
-                </Label>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className={MODAL_BTN_CLASS}
+                  disabled={busy || videoGateForm.formState.isSubmitting}
+                >
+                  Save Study Material
+                </Button>
               </div>
-            </div>
-          </FieldGroup>
-          <DialogFooter className="gap-2 sm:justify-between">
-            {videoGateExam?.videoLesson ? (
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                className={MODAL_BTN_CLASS}
-                disabled={busy}
-                onClick={() => void saveExamVideoGate(true)}
-              >
-                Remove Video
-              </Button>
-            ) : (
-              <span />
-            )}
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className={MODAL_BTN_CLASS}
-                onClick={() => setVideoGateExam(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                className={MODAL_BTN_CLASS}
-                disabled={busy}
-                onClick={() => void saveExamVideoGate(false)}
-              >
-                Save Study Material
-              </Button>
-            </div>
-          </DialogFooter>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -5229,84 +5865,124 @@ export function AdminStudioClient({
               it in Study Materials or before an MCQ exam.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup className="gap-3.5">
-            <Field>
-              <FieldLabel htmlFor="vid-yt-url">
-                YouTube URL or Video ID
-              </FieldLabel>
-              <Input
-                id="vid-yt-url"
-                value={videoYoutubeUrl}
-                onChange={(e) => setVideoYoutubeUrl(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=..."
-                className={MODAL_INPUT_CLASS}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="vid-title">Video Lesson Title</FieldLabel>
-              <Input
-                id="vid-title"
-                value={videoTitle}
-                onChange={(e) => setVideoTitle(e.target.value)}
-                placeholder="e.g. বাংলাদেশের সংবিধান — পূর্ণাঙ্গ মাস্টারক্লাস"
-                className={MODAL_INPUT_CLASS}
-              />
-            </Field>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="vid-topic">Chapter / Topic</FieldLabel>
-                <Select value={videoTopicId} onValueChange={setVideoTopicId}>
-                  <SelectTrigger
-                    id="vid-topic"
-                    className={MODAL_SELECT_CLASS}
-                  >
-                    <SelectValue placeholder="Optional topic" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="NONE">General (No topic)</SelectItem>
-                      {topics.map((t) => (
-                        <SelectItem key={t.id} value={t.id}>
-                          {t.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="vid-dur">Duration (Minutes)</FieldLabel>
+          <form
+            onSubmit={videoForm.handleSubmit(createCurriculumVideo)}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <FieldGroup className="gap-3.5">
+              <Field
+                data-invalid={
+                  Boolean(videoForm.formState.errors.youtubeUrl) || undefined
+                }
+              >
+                <FieldLabel htmlFor="vid-yt-url">
+                  YouTube URL or Video ID
+                </FieldLabel>
                 <Input
-                  id="vid-dur"
-                  type="number"
-                  min={1}
-                  value={videoDurationMin}
-                  onChange={(e) => setVideoDurationMin(e.target.value)}
+                  id="vid-yt-url"
+                  placeholder="https://www.youtube.com/watch?v=..."
                   className={MODAL_INPUT_CLASS}
+                  aria-invalid={
+                    Boolean(videoForm.formState.errors.youtubeUrl) || undefined
+                  }
+                  {...videoForm.register("youtubeUrl")}
                 />
+                <FieldError errors={[videoForm.formState.errors.youtubeUrl]} />
               </Field>
-            </div>
-          </FieldGroup>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              onClick={() => setVideoDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className={MODAL_BTN_CLASS}
-              disabled={busy || !videoYoutubeUrl.trim() || !videoTitle.trim()}
-              onClick={() => void createCurriculumVideo()}
-            >
-              Save Video Lesson
-            </Button>
-          </DialogFooter>
+              <Field
+                data-invalid={
+                  Boolean(videoForm.formState.errors.title) || undefined
+                }
+              >
+                <FieldLabel htmlFor="vid-title">Video Lesson Title</FieldLabel>
+                <Input
+                  id="vid-title"
+                  placeholder="e.g. বাংলাদেশের সংবিধান — পূর্ণাঙ্গ মাস্টারক্লাস"
+                  className={MODAL_INPUT_CLASS}
+                  aria-invalid={
+                    Boolean(videoForm.formState.errors.title) || undefined
+                  }
+                  {...videoForm.register("title")}
+                />
+                <FieldError errors={[videoForm.formState.errors.title]} />
+              </Field>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="vid-topic">Chapter / Topic</FieldLabel>
+                  <Controller
+                    control={videoForm.control}
+                    name="topicId"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      >
+                        <SelectTrigger
+                          id="vid-topic"
+                          className={MODAL_SELECT_CLASS}
+                        >
+                          <SelectValue placeholder="Optional topic" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="NONE">
+                              General (No topic)
+                            </SelectItem>
+                            {topics.map((t) => (
+                              <SelectItem key={t.id} value={t.id}>
+                                {t.name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                </Field>
+                <Field
+                  data-invalid={
+                    Boolean(videoForm.formState.errors.durationMin) || undefined
+                  }
+                >
+                  <FieldLabel htmlFor="vid-dur">Duration (Minutes)</FieldLabel>
+                  <Input
+                    id="vid-dur"
+                    type="number"
+                    min={1}
+                    className={MODAL_INPUT_CLASS}
+                    aria-invalid={
+                      Boolean(videoForm.formState.errors.durationMin) ||
+                      undefined
+                    }
+                    {...videoForm.register("durationMin")}
+                  />
+                  <FieldError
+                    errors={[videoForm.formState.errors.durationMin]}
+                  />
+                </Field>
+              </div>
+            </FieldGroup>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                onClick={() => setVideoDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                className={MODAL_BTN_CLASS}
+                disabled={busy || videoForm.formState.isSubmitting}
+              >
+                Save Video Lesson
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

@@ -1,12 +1,18 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
+import { useWatch } from "react-hook-form"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
+import { useZodForm } from "@/hooks/use-zod-form"
+import {
+  aiTutorPromptFormSchema,
+  type AiTutorPromptFormValues,
+} from "@/lib/validators/forms"
 import type { AiTutorSession } from "@/types/domain"
 import { cn } from "@/lib/utils"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -82,22 +88,28 @@ export function AiTutorClient() {
   const queryClient = useQueryClient()
   const searchParams = useSearchParams()
   const queryPrompt = (searchParams.get("q") ?? "").trim()
-  const [prevQueryPrompt, setPrevQueryPrompt] = useState(queryPrompt)
   const [activeSessionId, setActiveSessionId] = useState<string>("")
   const [sessionFilter, setSessionFilter] = useState<SessionFilter>("ALL")
   const [searchQuery, setSearchQuery] = useState("")
-  const [prompt, setPrompt] = useState(queryPrompt)
-
-  if (queryPrompt !== prevQueryPrompt) {
-    setPrevQueryPrompt(queryPrompt)
-    if (queryPrompt) {
-      setPrompt(queryPrompt)
-    }
-  }
   const [sending, setSending] = useState(false)
   const [creatingSession, setCreatingSession] = useState(false)
   const [limitError, setLimitError] = useState<string | null>(null)
   const [isQuotaError, setIsQuotaError] = useState(false)
+
+  const promptForm = useZodForm<AiTutorPromptFormValues>(
+    aiTutorPromptFormSchema,
+    {
+      defaultValues: { prompt: queryPrompt },
+    }
+  )
+  const watchedPrompt =
+    useWatch({ control: promptForm.control, name: "prompt" }) ?? ""
+
+  useEffect(() => {
+    if (queryPrompt) {
+      promptForm.setValue("prompt", queryPrompt)
+    }
+  }, [queryPrompt, promptForm])
 
   const tutorQuery = useQuery({
     queryKey: queryKeys.aiTutor.all,
@@ -186,12 +198,12 @@ export function AiTutorClient() {
   }
 
   const sendMessage = async (text?: string) => {
-    const content = (text ?? prompt).trim()
+    const content = (text ?? promptForm.getValues("prompt")).trim()
     if (!content || sending) return
     setSending(true)
     setLimitError(null)
     setIsQuotaError(false)
-    setPrompt("")
+    promptForm.reset({ prompt: "" })
     try {
       const res = await api.post<{ session: AiTutorSession }>("/ai-tutor", {
         action: "SEND_MESSAGE",
@@ -218,7 +230,7 @@ export function AiTutorClient() {
       )
       setActiveSessionId(res.data.session.id)
     } catch (err) {
-      setPrompt(content)
+      promptForm.setValue("prompt", content)
       if (err instanceof ApiError) {
         const quotaHit =
           err.statusCode === 429 ||
@@ -552,25 +564,27 @@ export function AiTutorClient() {
           </ScrollArea>
 
           <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void sendMessage()
-            }}
+            onSubmit={promptForm.handleSubmit((values) =>
+              sendMessage(values.prompt)
+            )}
+            noValidate
             className="border-t border-border/75 p-4 sm:px-6"
           >
             <InputGroup className="h-11 rounded-md border-border bg-surface-elevated">
               <InputGroupInput
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
                 placeholder="আপনার প্রশ্ন লিখুন..."
                 aria-label="Ask AI Tutor"
+                aria-invalid={
+                  Boolean(promptForm.formState.errors.prompt) || undefined
+                }
                 className="text-sm font-semibold sm:text-base"
+                {...promptForm.register("prompt")}
               />
               <InputGroupAddon align="inline-end" className="pr-1">
                 <Button
                   type="submit"
                   size="icon-sm"
-                  disabled={sending || !prompt.trim()}
+                  disabled={sending || !watchedPrompt.trim()}
                   aria-label="Send message"
                   className="rounded-md"
                 >

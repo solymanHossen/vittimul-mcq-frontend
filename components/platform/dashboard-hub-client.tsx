@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { Controller, useWatch } from "react-hook-form"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
@@ -8,6 +9,11 @@ import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
+import { useZodForm } from "@/hooks/use-zod-form"
+import {
+  dashboardCustomizePracticeFormSchema,
+  type DashboardCustomizePracticeFormValues,
+} from "@/lib/validators/forms"
 import {
   DashboardStatusBar,
   MAX_DAILY_GOAL,
@@ -176,11 +182,20 @@ export function DashboardHubClient() {
   const [sprintCount, setSprintCount] = useState<number>(10)
   const [launchingKey, setLaunchingKey] = useState<string | null>(null)
   const [quickTestOpen, setQuickTestOpen] = useState(false)
-  const [quickTestMode, setQuickTestMode] = useState<
-    "MIXED" | "WEAKEST" | "TOPIC"
-  >("MIXED")
-  const [quickTestTopicId, setQuickTestTopicId] = useState<string>("")
-  const [quickTestCount, setQuickTestCount] = useState<number>(10)
+  const quickTestForm = useZodForm<DashboardCustomizePracticeFormValues>(
+    dashboardCustomizePracticeFormSchema,
+    {
+      defaultValues: {
+        mode: "MIXED",
+        topicId: "",
+        questionCount: 10,
+      },
+    }
+  )
+  const watchedQuickTestMode = useWatch({
+    control: quickTestForm.control,
+    name: "mode",
+  })
 
   const attemptsQuery = useQuery({
     queryKey: queryKeys.attempts.all,
@@ -605,8 +620,11 @@ export function DashboardHubClient() {
               disabled={launchingKey !== null}
               onClick={() => {
                 setLaunchError(null)
-                setQuickTestMode(effectiveFocus)
-                setQuickTestCount(sprintCount)
+                quickTestForm.reset({
+                  mode: effectiveFocus,
+                  topicId: availableTopics[0]?.id ?? "",
+                  questionCount: sprintCount,
+                })
                 setQuickTestOpen(true)
               }}
             >
@@ -1000,153 +1018,178 @@ export function DashboardHubClient() {
               Choose a focus and question count.
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup>
-            <Field>
-              <FieldLabel>Focus</FieldLabel>
-              <ToggleGroup
-                type="single"
-                value={quickTestMode}
-                onValueChange={(value) => {
-                  if (value) setQuickTestMode(value as typeof quickTestMode)
-                }}
-                disabled={launchingKey !== null}
-                aria-label="Custom practice focus"
-                className="grid w-full grid-cols-3 gap-2"
-              >
-                <ToggleGroupItem
-                  value="MIXED"
-                  className="min-h-12 rounded-xl border border-border data-[state=on]:border-primary/40 data-[state=on]:bg-accent"
-                >
-                  All topics
-                </ToggleGroupItem>
-                <ToggleGroupItem
-                  value="WEAKEST"
-                  disabled={!activeWeakTopic}
-                  className="min-h-12 rounded-xl border border-border data-[state=on]:border-primary/40 data-[state=on]:bg-accent"
-                >
-                  Weak area
-                </ToggleGroupItem>
-                <ToggleGroupItem
-                  value="TOPIC"
-                  disabled={!availableTopics.length}
-                  className="min-h-12 rounded-xl border border-border data-[state=on]:border-primary/40 data-[state=on]:bg-accent"
-                >
-                  By topic
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </Field>
-            {quickTestMode === "WEAKEST" && activeWeakTopic && (
-              <p className="text-base font-medium">
-                {activeWeakTopic.topicName}
-              </p>
-            )}
-            {quickTestMode === "TOPIC" && availableTopics.length > 0 && (
+          <form
+            onSubmit={quickTestForm.handleSubmit(async (values) => {
+              const topic =
+                values.mode === "WEAKEST" && activeWeakTopic
+                  ? {
+                      id: activeWeakTopic.topicId,
+                      name: activeWeakTopic.topicName,
+                    }
+                  : values.mode === "TOPIC"
+                    ? availableTopics.find(
+                        (item) =>
+                          item.id === (values.topicId || availableTopics[0]?.id)
+                      )
+                    : undefined
+              await handleLaunchPractice("modal_quick_test", {
+                topicId: topic?.id,
+                maxQuestions: values.questionCount,
+                title: topic
+                  ? `${topic.name} (${values.questionCount} Qs)`
+                  : `Quick Practice (${values.questionCount} Qs)`,
+                onSuccess: () => setQuickTestOpen(false),
+              })
+            })}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="practice-topic">Topic</FieldLabel>
-                <Select
-                  value={quickTestTopicId || availableTopics[0]?.id}
-                  onValueChange={setQuickTestTopicId}
-                  disabled={launchingKey !== null}
-                >
-                  <SelectTrigger
-                    id="practice-topic"
-                    aria-label="Choose practice topic"
-                    className="h-12 w-full rounded-xl"
-                  >
-                    <SelectValue placeholder="Choose topic" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {availableTopics.map((topic) => (
-                        <SelectItem key={topic.id} value={topic.id}>
-                          {topic.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                <FieldLabel>Focus</FieldLabel>
+                <Controller
+                  control={quickTestForm.control}
+                  name="mode"
+                  render={({ field }) => (
+                    <ToggleGroup
+                      type="single"
+                      value={field.value}
+                      onValueChange={(value) => {
+                        if (value) field.onChange(value)
+                      }}
+                      disabled={launchingKey !== null}
+                      aria-label="Custom practice focus"
+                      className="grid w-full grid-cols-3 gap-2"
+                    >
+                      <ToggleGroupItem
+                        value="MIXED"
+                        className="min-h-12 rounded-xl border border-border data-[state=on]:border-primary/40 data-[state=on]:bg-accent"
+                      >
+                        All topics
+                      </ToggleGroupItem>
+                      <ToggleGroupItem
+                        value="WEAKEST"
+                        disabled={!activeWeakTopic}
+                        className="min-h-12 rounded-xl border border-border data-[state=on]:border-primary/40 data-[state=on]:bg-accent"
+                      >
+                        Weak area
+                      </ToggleGroupItem>
+                      <ToggleGroupItem
+                        value="TOPIC"
+                        disabled={!availableTopics.length}
+                        className="min-h-12 rounded-xl border border-border data-[state=on]:border-primary/40 data-[state=on]:bg-accent"
+                      >
+                        By topic
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                  )}
+                />
               </Field>
-            )}
-            <Field>
-              <FieldLabel>Questions</FieldLabel>
-              <ToggleGroup
-                type="single"
-                value={String(quickTestCount)}
-                onValueChange={(value) => {
-                  if (value) setQuickTestCount(Number(value))
-                }}
-                disabled={launchingKey !== null}
-                aria-label="Quick test question count"
-                className="grid w-full grid-cols-4 gap-2"
-              >
-                {QUICK_TEST_COUNTS.map((count) => (
-                  <ToggleGroupItem
-                    key={count}
-                    value={String(count)}
-                    aria-label={`${count} Qs`}
-                    className="h-14 rounded-xl border border-border text-xl data-[state=on]:border-primary/40 data-[state=on]:bg-accent"
-                  >
-                    {count}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </Field>
-          </FieldGroup>
-          {launchError && (
-            <Alert variant="destructive">
-              <AlertDescription>{launchError}</AlertDescription>
-            </Alert>
-          )}
-          <DialogFooter>
-            <Button
-              variant="outline"
-              size="lg"
-              disabled={launchingKey !== null}
-              onClick={() => setQuickTestOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="lg"
-              disabled={
-                launchingKey !== null ||
-                (quickTestMode === "WEAKEST" && !activeWeakTopic) ||
-                (quickTestMode === "TOPIC" && !availableTopics.length)
-              }
-              onClick={() => {
-                const topic =
-                  quickTestMode === "WEAKEST" && activeWeakTopic
-                    ? {
-                        id: activeWeakTopic.topicId,
-                        name: activeWeakTopic.topicName,
-                      }
-                    : quickTestMode === "TOPIC"
-                      ? availableTopics.find(
-                          (topic) =>
-                            topic.id ===
-                            (quickTestTopicId || availableTopics[0]?.id)
-                        )
-                      : undefined
-                void handleLaunchPractice("modal_quick_test", {
-                  topicId: topic?.id,
-                  maxQuestions: quickTestCount,
-                  title: topic
-                    ? `${topic.name} (${quickTestCount} Qs)`
-                    : `Quick Practice (${quickTestCount} Qs)`,
-                  onSuccess: () => setQuickTestOpen(false),
-                })
-              }}
-            >
-              {launchingKey === "modal_quick_test" ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <Play data-icon="inline-start" aria-hidden="true" />
+              {watchedQuickTestMode === "WEAKEST" && activeWeakTopic && (
+                <p className="text-base font-medium">
+                  {activeWeakTopic.topicName}
+                </p>
               )}
-              {launchingKey === "modal_quick_test"
-                ? "Starting…"
-                : "Start practice"}
-            </Button>
-          </DialogFooter>
+              {watchedQuickTestMode === "TOPIC" &&
+                availableTopics.length > 0 && (
+                  <Field>
+                    <FieldLabel htmlFor="practice-topic">Topic</FieldLabel>
+                    <Controller
+                      control={quickTestForm.control}
+                      name="topicId"
+                      render={({ field }) => (
+                        <Select
+                          value={field.value || availableTopics[0]?.id}
+                          onValueChange={field.onChange}
+                          disabled={launchingKey !== null}
+                        >
+                          <SelectTrigger
+                            id="practice-topic"
+                            aria-label="Choose practice topic"
+                            className="h-12 w-full rounded-xl"
+                          >
+                            <SelectValue placeholder="Choose topic" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {availableTopics.map((topic) => (
+                                <SelectItem key={topic.id} value={topic.id}>
+                                  {topic.name}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  </Field>
+                )}
+              <Field>
+                <FieldLabel>Questions</FieldLabel>
+                <Controller
+                  control={quickTestForm.control}
+                  name="questionCount"
+                  render={({ field }) => (
+                    <ToggleGroup
+                      type="single"
+                      value={String(field.value)}
+                      onValueChange={(value) => {
+                        if (value) field.onChange(Number(value))
+                      }}
+                      disabled={launchingKey !== null}
+                      aria-label="Quick test question count"
+                      className="grid w-full grid-cols-4 gap-2"
+                    >
+                      {QUICK_TEST_COUNTS.map((count) => (
+                        <ToggleGroupItem
+                          key={count}
+                          value={String(count)}
+                          aria-label={`${count} Qs`}
+                          className="h-14 rounded-xl border border-border text-xl data-[state=on]:border-primary/40 data-[state=on]:bg-accent"
+                        >
+                          {count}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  )}
+                />
+              </Field>
+            </FieldGroup>
+            {launchError && (
+              <Alert variant="destructive">
+                <AlertDescription>{launchError}</AlertDescription>
+              </Alert>
+            )}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                disabled={launchingKey !== null}
+                onClick={() => setQuickTestOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="lg"
+                disabled={
+                  launchingKey !== null ||
+                  (watchedQuickTestMode === "WEAKEST" && !activeWeakTopic) ||
+                  (watchedQuickTestMode === "TOPIC" && !availableTopics.length)
+                }
+              >
+                {launchingKey === "modal_quick_test" ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Play data-icon="inline-start" aria-hidden="true" />
+                )}
+                {launchingKey === "modal_quick_test"
+                  ? "Starting…"
+                  : "Start practice"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

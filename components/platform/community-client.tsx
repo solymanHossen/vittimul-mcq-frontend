@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { useWatch } from "react-hook-form"
 import {
   keepPreviousData,
   useQuery,
@@ -10,6 +11,15 @@ import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn, getInitials } from "@/lib/utils"
+import { useZodForm } from "@/hooks/use-zod-form"
+import {
+  communityCommentFormSchema,
+  communityPostFormSchema,
+  communityReelFormSchema,
+  type CommunityCommentFormValues,
+  type CommunityPostFormValues,
+  type CommunityReelFormValues,
+} from "@/lib/validators/forms"
 import type { CommunityPost, RisingStar, StudyReel } from "@/types/domain"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -24,7 +34,12 @@ import {
 } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { QueryErrorAlert } from "@/components/ui/query-error-alert"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import {
   FilterField,
   FilterPopover,
@@ -98,17 +113,26 @@ export function CommunityClient({
   const [sortBy, setSortBy] = useState<FeedSort>("latest")
   const [filtersOpen, setFiltersOpen] = useState(false)
 
-  const [postText, setPostText] = useState("")
-  const [posting, setPosting] = useState(false)
   const [openCommentsId, setOpenCommentsId] = useState<string | null>(null)
-  const [commentText, setCommentText] = useState("")
-
   const [reelModalOpen, setReelModalOpen] = useState(false)
   const [activeReel, setActiveReel] = useState<StudyReel | null>(null)
-  const [reelSubject, setReelSubject] = useState("")
-  const [reelTitle, setReelTitle] = useState("")
-  const [reelTip, setReelTip] = useState("")
-  const [creatingReel, setCreatingReel] = useState(false)
+
+  const postForm = useZodForm<CommunityPostFormValues>(communityPostFormSchema, {
+    defaultValues: { content: "" },
+  })
+  const watchedPostContent =
+    useWatch({ control: postForm.control, name: "content" }) ?? ""
+
+  const reelForm = useZodForm<CommunityReelFormValues>(communityReelFormSchema, {
+    defaultValues: { subject: "", title: "", tip: "" },
+  })
+
+  const commentForm = useZodForm<CommunityCommentFormValues>(
+    communityCommentFormSchema,
+    {
+      defaultValues: { content: "" },
+    }
+  )
 
   const feedKey = [...queryKeys.community.all, activeTag] as const
 
@@ -223,62 +247,48 @@ export function CommunityClient({
     )
   }
 
-  const handlePublishPost = async () => {
-    if (!postText.trim() || posting) return
-    setPosting(true)
+  const handlePublishPost = async (values: CommunityPostFormValues) => {
     try {
+      const content = values.content.trim()
       const hashtags = Array.from(
         new Set(
-          Array.from(postText.matchAll(/#([\p{L}\p{N}_-]+)/gu))
+          Array.from(content.matchAll(/#([\p{L}\p{N}_-]+)/gu))
             .map((m) => (m[1] ?? "").slice(0, 30))
             .filter(Boolean)
         )
       ).slice(0, 5)
       const res = await api.post<{ post: CommunityPost }>("/community", {
         action: "CREATE_POST",
-        content: postText.trim(),
+        content,
         tags: hashtags,
       })
       updateFeedCache((prev) => ({
         ...prev,
         posts: [res.data.post, ...prev.posts],
       }))
-      setPostText("")
+      postForm.reset({ content: "" })
     } catch (err) {
       toast.error(
         err instanceof ApiError
           ? err.message
           : "Could not publish your post right now."
       )
-    } finally {
-      setPosting(false)
     }
   }
 
-  const handleCreateReel = async () => {
-    if (
-      !reelSubject.trim() ||
-      !reelTitle.trim() ||
-      !reelTip.trim() ||
-      creatingReel
-    ) {
-      return
-    }
-    setCreatingReel(true)
+  const handleCreateReel = async (values: CommunityReelFormValues) => {
     try {
       const res = await api.post<{ reel: StudyReel }>("/community", {
         action: "CREATE_REEL",
-        subject: reelSubject.trim(),
-        title: reelTitle.trim(),
-        tip: reelTip.trim(),
+        subject: values.subject.trim(),
+        title: values.title.trim(),
+        tip: values.tip.trim(),
       })
       updateFeedCache((prev) => ({
         ...prev,
         reels: [res.data.reel, ...prev.reels],
       }))
-      setReelSubject("")
-      setReelTitle("")
-      setReelTip("")
+      reelForm.reset({ subject: "", title: "", tip: "" })
       setReelModalOpen(false)
     } catch (err) {
       toast.error(
@@ -286,8 +296,6 @@ export function CommunityClient({
           ? err.message
           : "Could not publish study card right now."
       )
-    } finally {
-      setCreatingReel(false)
     }
   }
 
@@ -325,19 +333,21 @@ export function CommunityClient({
     }
   }
 
-  const addComment = async (postId: string) => {
-    if (!commentText.trim()) return
+  const addComment = async (
+    postId: string,
+    values: CommunityCommentFormValues
+  ) => {
     try {
       const res = await api.post<{ post: CommunityPost }>("/community", {
         action: "ADD_COMMENT",
         postId,
-        content: commentText.trim(),
+        content: values.content.trim(),
       })
       updateFeedCache((prev) => ({
         ...prev,
         posts: prev.posts.map((p) => (p.id === postId ? res.data.post : p)),
       }))
-      setCommentText("")
+      commentForm.reset({ content: "" })
     } catch (err) {
       toast.error(
         err instanceof ApiError ? err.message : "Could not post comment."
@@ -500,42 +510,48 @@ export function CommunityClient({
             className="rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
           >
             <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                void handlePublishPost()
-              }}
-              className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center"
+              onSubmit={postForm.handleSubmit(handlePublishPost)}
+              noValidate
+              className="flex min-w-0 flex-col gap-2"
             >
-              <InputGroup className="h-11 flex-1 rounded-md border-border bg-surface-elevated">
-                <InputGroupAddon align="inline-start" className="pl-2.5">
-                  <Avatar className="size-7 rounded-md after:rounded-md">
-                    <AvatarFallback className="rounded-md bg-accent text-xs font-extrabold text-accent-text">
-                      {userInitials}
-                    </AvatarFallback>
-                  </Avatar>
-                </InputGroupAddon>
-                <InputGroupInput
-                  value={postText}
-                  onChange={(e) => setPostText(e.target.value)}
-                  placeholder="Share a question, #tag, or study tip..."
-                  aria-label="Create community post"
-                  className="text-sm font-semibold sm:text-base"
-                />
-              </InputGroup>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={posting || !postText.trim()}
-                aria-label="Publish post"
-                className="h-11 shrink-0 rounded-md px-5 text-sm font-extrabold sm:text-base"
-              >
-                {posting ? (
-                  <Spinner data-icon="inline-start" />
-                ) : (
-                  <Send data-icon="inline-start" aria-hidden="true" />
-                )}
-                Post
-              </Button>
+              <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
+                <InputGroup className="h-11 flex-1 rounded-md border-border bg-surface-elevated">
+                  <InputGroupAddon align="inline-start" className="pl-2.5">
+                    <Avatar className="size-7 rounded-md after:rounded-md">
+                      <AvatarFallback className="rounded-md bg-accent text-xs font-extrabold text-accent-text">
+                        {userInitials}
+                      </AvatarFallback>
+                    </Avatar>
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    placeholder="Share a question, #tag, or study tip..."
+                    aria-label="Create community post"
+                    aria-invalid={
+                      Boolean(postForm.formState.errors.content) || undefined
+                    }
+                    className="text-sm font-semibold sm:text-base"
+                    {...postForm.register("content")}
+                  />
+                </InputGroup>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={
+                    postForm.formState.isSubmitting ||
+                    !watchedPostContent.trim()
+                  }
+                  aria-label="Publish post"
+                  className="h-11 shrink-0 rounded-md px-5 text-sm font-extrabold sm:text-base"
+                >
+                  {postForm.formState.isSubmitting ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <Send data-icon="inline-start" aria-hidden="true" />
+                  )}
+                  Post
+                </Button>
+              </div>
+              <FieldError errors={[postForm.formState.errors.content]} />
             </form>
           </section>
 
@@ -780,26 +796,38 @@ export function CommunityClient({
                         </div>
                       )}
                       <form
-                        onSubmit={(e) => {
-                          e.preventDefault()
-                          void addComment(post.id)
-                        }}
-                        className="flex gap-2.5"
+                        onSubmit={commentForm.handleSubmit((values) =>
+                          addComment(post.id, values)
+                        )}
+                        noValidate
+                        className="flex flex-col gap-1.5"
                       >
-                        <Input
-                          value={commentText}
-                          onChange={(e) => setCommentText(e.target.value)}
-                          placeholder="Write a reply..."
-                          aria-label="Write a reply"
-                          className="h-10 rounded-md text-sm font-semibold sm:text-base"
+                        <div className="flex gap-2.5">
+                          <Input
+                            placeholder="Write a reply..."
+                            aria-label="Write a reply"
+                            aria-invalid={
+                              Boolean(commentForm.formState.errors.content) ||
+                              undefined
+                            }
+                            className="h-10 rounded-md text-sm font-semibold sm:text-base"
+                            {...commentForm.register("content")}
+                          />
+                          <Button
+                            type="submit"
+                            size="sm"
+                            disabled={commentForm.formState.isSubmitting}
+                            className="h-10 rounded-md px-4 text-sm font-extrabold"
+                          >
+                            {commentForm.formState.isSubmitting && (
+                              <Spinner data-icon="inline-start" />
+                            )}
+                            Reply
+                          </Button>
+                        </div>
+                        <FieldError
+                          errors={[commentForm.formState.errors.content]}
                         />
-                        <Button
-                          type="submit"
-                          size="sm"
-                          className="h-10 rounded-md px-4 text-sm font-extrabold"
-                        >
-                          Reply
-                        </Button>
                       </form>
                     </div>
                   )}
@@ -947,7 +975,13 @@ export function CommunityClient({
         </aside>
 
         {/* Share a Quick Study Card Dialog */}
-        <Dialog open={reelModalOpen} onOpenChange={setReelModalOpen}>
+        <Dialog
+          open={reelModalOpen}
+          onOpenChange={(nextOpen) => {
+            setReelModalOpen(nextOpen)
+            if (!nextOpen) reelForm.reset({ subject: "", title: "", tip: "" })
+          }}
+        >
           <DialogContent className="rounded-lg p-6 sm:max-w-lg">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2.5 font-display text-xl font-extrabold tracking-tight sm:text-2xl">
@@ -961,71 +995,94 @@ export function CommunityClient({
                 সহপাঠীদের জন্য ৩০ সেকেন্ডের মনে রাখার শর্টকাট বা টিপস শেয়ার করো।
               </DialogDescription>
             </DialogHeader>
-            <FieldGroup className="gap-4">
-              <Field>
-                <FieldLabel
-                  htmlFor="reel-subject"
-                  className="text-sm font-extrabold"
+            <form
+              onSubmit={reelForm.handleSubmit(handleCreateReel)}
+              noValidate
+              className="flex flex-col gap-4"
+            >
+              <FieldGroup className="gap-4">
+                <Field
+                  data-invalid={
+                    Boolean(reelForm.formState.errors.subject) || undefined
+                  }
                 >
-                  Subject
-                </FieldLabel>
-                <Input
-                  id="reel-subject"
-                  placeholder="e.g. বাংলা ব্যাকরণ / English Grammar"
-                  className="h-11 rounded-md text-sm font-semibold sm:text-base"
-                  value={reelSubject}
-                  onChange={(e) => setReelSubject(e.target.value)}
-                />
-              </Field>
-              <Field>
-                <FieldLabel
-                  htmlFor="reel-title"
-                  className="text-sm font-extrabold"
+                  <FieldLabel
+                    htmlFor="reel-subject"
+                    className="text-sm font-extrabold"
+                  >
+                    Subject
+                  </FieldLabel>
+                  <Input
+                    id="reel-subject"
+                    placeholder="e.g. বাংলা ব্যাকরণ / English Grammar"
+                    aria-invalid={
+                      Boolean(reelForm.formState.errors.subject) || undefined
+                    }
+                    className="h-11 rounded-md text-sm font-semibold sm:text-base"
+                    {...reelForm.register("subject")}
+                  />
+                  <FieldError errors={[reelForm.formState.errors.subject]} />
+                </Field>
+                <Field
+                  data-invalid={
+                    Boolean(reelForm.formState.errors.title) || undefined
+                  }
                 >
-                  Title
-                </FieldLabel>
-                <Input
-                  id="reel-title"
-                  placeholder="e.g. ৩০ সেকেন্ডে সমাস চেনার উপায়"
-                  className="h-11 rounded-md text-sm font-semibold sm:text-base"
-                  value={reelTitle}
-                  onChange={(e) => setReelTitle(e.target.value)}
-                />
-              </Field>
-              <Field>
-                <FieldLabel
-                  htmlFor="reel-tip"
-                  className="text-sm font-extrabold"
+                  <FieldLabel
+                    htmlFor="reel-title"
+                    className="text-sm font-extrabold"
+                  >
+                    Title
+                  </FieldLabel>
+                  <Input
+                    id="reel-title"
+                    placeholder="e.g. ৩০ সেকেন্ডে সমাস চেনার উপায়"
+                    aria-invalid={
+                      Boolean(reelForm.formState.errors.title) || undefined
+                    }
+                    className="h-11 rounded-md text-sm font-semibold sm:text-base"
+                    {...reelForm.register("title")}
+                  />
+                  <FieldError errors={[reelForm.formState.errors.title]} />
+                </Field>
+                <Field
+                  data-invalid={
+                    Boolean(reelForm.formState.errors.tip) || undefined
+                  }
                 >
-                  Quick Tip / Mnemonic
-                </FieldLabel>
-                <Textarea
-                  id="reel-tip"
-                  rows={4}
-                  placeholder="Write your study tip..."
-                  className="rounded-md text-sm font-semibold sm:text-base"
-                  value={reelTip}
-                  onChange={(e) => setReelTip(e.target.value)}
-                />
-              </Field>
-            </FieldGroup>
-            <DialogFooter className="pt-2">
-              <Button
-                type="button"
-                size="sm"
-                disabled={
-                  creatingReel ||
-                  !reelSubject.trim() ||
-                  !reelTitle.trim() ||
-                  !reelTip.trim()
-                }
-                className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
-                onClick={() => void handleCreateReel()}
-              >
-                {creatingReel && <Spinner data-icon="inline-start" />}
-                Publish Study Card
-              </Button>
-            </DialogFooter>
+                  <FieldLabel
+                    htmlFor="reel-tip"
+                    className="text-sm font-extrabold"
+                  >
+                    Quick Tip / Mnemonic
+                  </FieldLabel>
+                  <Textarea
+                    id="reel-tip"
+                    rows={4}
+                    placeholder="Write your study tip..."
+                    aria-invalid={
+                      Boolean(reelForm.formState.errors.tip) || undefined
+                    }
+                    className="rounded-md text-sm font-semibold sm:text-base"
+                    {...reelForm.register("tip")}
+                  />
+                  <FieldError errors={[reelForm.formState.errors.tip]} />
+                </Field>
+              </FieldGroup>
+              <DialogFooter className="pt-2">
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={reelForm.formState.isSubmitting}
+                  className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
+                >
+                  {reelForm.formState.isSubmitting && (
+                    <Spinner data-icon="inline-start" />
+                  )}
+                  Publish Study Card
+                </Button>
+              </DialogFooter>
+            </form>
           </DialogContent>
         </Dialog>
 

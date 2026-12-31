@@ -2,8 +2,14 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import { useWatch } from "react-hook-form"
 import { Check, FolderPlus, Plus } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useZodForm } from "@/hooks/use-zod-form"
+import {
+  quickCreateDeckFormSchema,
+  type QuickCreateDeckFormValues,
+} from "@/lib/validators/forms"
 import { DEFAULT_BRAND_COLOR, normalizeHexColor } from "@/lib/brand-colors"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { useDeckMemberships } from "@/hooks/use-deck-memberships"
@@ -32,7 +38,13 @@ export function AddToDeckButton({
 }: AddToDeckButtonProps) {
   const { activeCategory } = useWorkspaceCategory()
   const [open, setOpen] = useState(false)
-  const [newDeckName, setNewDeckName] = useState("")
+  const form = useZodForm<QuickCreateDeckFormValues>(
+    quickCreateDeckFormSchema,
+    {
+      defaultValues: { name: "" },
+    }
+  )
+  const watchedDeckName = useWatch({ control: form.control, name: "name" }) ?? ""
 
   const {
     decks,
@@ -48,13 +60,15 @@ export function AddToDeckButton({
     liveDeckIds.length > 0 || open ? liveDeckIds : (initialDeckIds ?? [])
   const inAnyDeck = effectiveDeckIds.length > 0
 
-  const handleQuickCreate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const trimmed = newDeckName.trim()
-    if (!trimmed || isBusy) return
+  const handleQuickCreate = async (values: QuickCreateDeckFormValues) => {
+    if (isBusy) return
     try {
-      await quickCreateAndAdd(trimmed, questionId, activeCategory?.id ?? null)
-      setNewDeckName("")
+      await quickCreateAndAdd(
+        values.name.trim(),
+        questionId,
+        activeCategory?.id ?? null
+      )
+      form.reset({ name: "" })
     } catch {
       // toast shown by hook
     }
@@ -170,24 +184,29 @@ export function AddToDeckButton({
           </div>
 
           <form
-            onSubmit={(e) => void handleQuickCreate(e)}
+            onSubmit={form.handleSubmit(handleQuickCreate)}
+            noValidate
             className="flex items-center gap-1.5"
           >
             <Input
-              value={newDeckName}
-              onChange={(e) => setNewDeckName(e.target.value)}
               placeholder="New deck name..."
               aria-label="New deck name"
+              aria-invalid={Boolean(form.formState.errors.name) || undefined}
               className="h-8 rounded-md px-2.5 text-xs font-semibold"
+              {...form.register("name")}
             />
             <Button
               type="submit"
               size="icon-xs"
-              disabled={!newDeckName.trim() || isBusy}
+              disabled={!watchedDeckName.trim() || isBusy || form.formState.isSubmitting}
               aria-label="Create deck and add"
               className="shrink-0 rounded-md"
             >
-              {isBusy ? <Spinner /> : <Plus aria-hidden="true" />}
+              {isBusy || form.formState.isSubmitting ? (
+                <Spinner />
+              ) : (
+                <Plus aria-hidden="true" />
+              )}
             </Button>
           </form>
         </div>

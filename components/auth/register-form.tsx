@@ -3,15 +3,18 @@
 import { useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { Controller, useForm } from "react-hook-form"
+import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { ArrowRight, Lock, Mail, RefreshCw, User } from "lucide-react"
 import api, { ApiError } from "@/lib/api"
+import { useZodForm } from "@/hooks/use-zod-form"
 import {
-  mobileOtpRequestSchema,
+  registerMobileRequestFormSchema,
+  type RegisterMobileRequestFormValues,
+} from "@/lib/validators/forms"
+import {
   mobileOtpVerifySchema,
   registerSchema,
-  type MobileOtpRequestInput,
   type MobileOtpVerifyInput,
   type RegisterInput,
 } from "@/lib/validators"
@@ -90,11 +93,7 @@ export function RegisterForm({
   const [serverError, setServerError] = useState("")
   const [showPassword, setShowPassword] = useState(false)
 
-  // Mobile signup state
-  const [dialCode, setDialCode] = useState("+880")
-  const [rawPhone, setRawPhone] = useState("")
-  const [mobileName, setMobileName] = useState("")
-  const [mobileNameError, setMobileNameError] = useState("")
+  // Mobile signup flow state
   const [mobileStep, setMobileStep] = useState<"details" | "otp">("details")
   const [verifiedPhone, setVerifiedPhone] = useState("")
   const [maskedPhone, setMaskedPhone] = useState("")
@@ -124,9 +123,15 @@ export function RegisterForm({
     },
   })
 
-  const mobileRequestForm = useForm<MobileOtpRequestInput>({
-    resolver: zodResolver(mobileOtpRequestSchema),
-    defaultValues: { phone: "", purpose: "REGISTER" },
+  const mobileRequestForm = useZodForm<RegisterMobileRequestFormValues>(
+    registerMobileRequestFormSchema,
+    {
+      defaultValues: { name: "", dialCode: "+880", rawPhone: "" },
+    }
+  )
+  const watchedDialCode = useWatch({
+    control: mobileRequestForm.control,
+    name: "dialCode",
   })
 
   const mobileVerifyForm = useForm<MobileOtpVerifyInput>({
@@ -168,24 +173,32 @@ export function RegisterForm({
     }
   }
 
-  const onMobileRequestOtp = async (values: MobileOtpRequestInput) => {
+  const onMobileRequestOtp = async (
+    values: RegisterMobileRequestFormValues
+  ) => {
     setServerError("")
-    setMobileNameError("")
-    if (mobileName.trim().length < 2) {
-      setMobileNameError("Please enter your full name (at least 2 characters).")
+    const normalizedPhone = normalizePhoneNumber(
+      values.rawPhone,
+      values.dialCode
+    )
+    if (!normalizedPhone) {
+      mobileRequestForm.setError("rawPhone", {
+        type: "manual",
+        message: "Please enter a valid mobile number.",
+      })
       return
     }
     try {
       const { data } = await api.post<MobileOtpRequestResponse>(
         "/auth/otp/request",
-        { phone: values.phone, purpose: "REGISTER" }
+        { phone: normalizedPhone, purpose: "REGISTER" }
       )
       setVerifiedPhone(data.phone)
       setMaskedPhone(data.maskedPhone ?? data.phone)
       setDevOtp(data.devOtp ?? "")
       setResendCooldownSec(data.resendAfterSeconds ?? 60)
       mobileVerifyForm.setValue("phone", data.phone)
-      mobileVerifyForm.setValue("name", mobileName.trim())
+      mobileVerifyForm.setValue("name", values.name.trim())
       mobileVerifyForm.setValue("otp", "")
       setMobileStep("otp")
     } catch (error) {
@@ -203,7 +216,7 @@ export function RegisterForm({
       const { data } = await api.post<MobileVerifyResponse>("/auth/otp/verify", {
         phone: values.phone,
         otp: values.otp,
-        name: mobileName.trim(),
+        name: (values.name || mobileRequestForm.getValues("name")).trim(),
       })
       setUser(data.user)
       router.push(getDefaultWorkspaceRoute(data.user.role))
@@ -430,7 +443,12 @@ export function RegisterForm({
                 className="flex flex-col gap-4"
               >
                 <FieldGroup className="gap-3.5 sm:gap-4">
-                  <Field data-invalid={Boolean(mobileNameError) || undefined}>
+                  <Field
+                    data-invalid={
+                      Boolean(mobileRequestForm.formState.errors.name) ||
+                      undefined
+                    }
+                  >
                     <FieldLabel
                       htmlFor="register-mobile-name"
                       className={AUTH_LABEL_CLASS}
@@ -441,25 +459,23 @@ export function RegisterForm({
                       id="register-mobile-name"
                       placeholder="Your full name"
                       autoComplete="name"
-                      value={mobileName}
-                      onChange={(e) => {
-                        setMobileName(e.target.value)
-                        if (mobileNameError) setMobileNameError("")
-                      }}
-                      aria-invalid={Boolean(mobileNameError)}
+                      aria-invalid={
+                        Boolean(mobileRequestForm.formState.errors.name) ||
+                        undefined
+                      }
                       disabled={mobileRequestForm.formState.isSubmitting}
                       icon={<User aria-hidden="true" />}
+                      {...mobileRequestForm.register("name")}
                     />
-                    {mobileNameError && (
-                      <p role="alert" className="pl-1 text-xs font-medium text-destructive-text">
-                        {mobileNameError}
-                      </p>
-                    )}
+                    <FieldError
+                      errors={[mobileRequestForm.formState.errors.name]}
+                      className="pl-1"
+                    />
                   </Field>
 
                   <Field
                     data-invalid={
-                      Boolean(mobileRequestForm.formState.errors.phone) ||
+                      Boolean(mobileRequestForm.formState.errors.rawPhone) ||
                       undefined
                     }
                   >
@@ -469,29 +485,32 @@ export function RegisterForm({
                     >
                       Mobile number
                     </FieldLabel>
-                    <PhoneInput
-                      id="register-phone"
-                      dialCode={dialCode}
-                      onDialCodeChange={setDialCode}
-                      value={rawPhone}
-                      disabled={mobileRequestForm.formState.isSubmitting}
-                      aria-invalid={Boolean(
-                        mobileRequestForm.formState.errors.phone
-                      )}
-                      onValueChange={(raw, normalized) => {
-                        setRawPhone(raw)
-                        mobileRequestForm.setValue(
-                          "phone",
-                          normalized || normalizePhoneNumber(raw, dialCode),
-                          {
-                            shouldValidate:
-                              mobileRequestForm.formState.isSubmitted,
+                    <Controller
+                      control={mobileRequestForm.control}
+                      name="rawPhone"
+                      render={({ field }) => (
+                        <PhoneInput
+                          id="register-phone"
+                          dialCode={watchedDialCode || "+880"}
+                          onDialCodeChange={(code) =>
+                            mobileRequestForm.setValue("dialCode", code, {
+                              shouldValidate:
+                                mobileRequestForm.formState.isSubmitted,
+                            })
                           }
-                        )
-                      }}
+                          value={field.value}
+                          disabled={mobileRequestForm.formState.isSubmitting}
+                          aria-invalid={Boolean(
+                            mobileRequestForm.formState.errors.rawPhone
+                          )}
+                          onValueChange={(raw) => {
+                            field.onChange(raw)
+                          }}
+                        />
+                      )}
                     />
                     <FieldError
-                      errors={[mobileRequestForm.formState.errors.phone]}
+                      errors={[mobileRequestForm.formState.errors.rawPhone]}
                       className="pl-1"
                     />
                   </Field>

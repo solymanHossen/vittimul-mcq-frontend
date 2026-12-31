@@ -6,12 +6,22 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 import api from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { useZodForm } from "@/hooks/use-zod-form"
+import {
+  dailyGoalFormSchema,
+  type DailyGoalFormValues,
+} from "@/lib/validators/forms"
 import type { DailyOutputPoint, Exam } from "@/types/domain"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import {
   InputGroup,
   InputGroupAddon,
@@ -95,7 +105,6 @@ export function DashboardStatusBar({
   const [streakOpen, setStreakOpen] = useState(false)
   const [liveOpen, setLiveOpen] = useState(false)
   const [goalOpen, setGoalOpen] = useState(false)
-  const [goalError, setGoalError] = useState<string | null>(null)
   const [dhakaTodayIso] = useState(() =>
     new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(
       new Date()
@@ -104,9 +113,9 @@ export function DashboardStatusBar({
 
   const [liveTab, setLiveTab] = useState<"LIVE" | "UPCOMING">("LIVE")
   const [showAllCategories, setShowAllCategories] = useState(false)
-  const [customGoalDraft, setCustomGoalDraft] = useState<string>(
-    String(dailyGoal)
-  )
+  const goalForm = useZodForm<DailyGoalFormValues>(dailyGoalFormSchema, {
+    defaultValues: { goal: String(dailyGoal) },
+  })
 
   const effectiveTrack =
     !showAllCategories && selectedTrack !== "ALL" ? selectedTrack : "ALL"
@@ -161,9 +170,9 @@ export function DashboardStatusBar({
 
   const applyGoal = (rawGoal: number, closeAfter = false) => {
     const clamped = clampDailyGoal(rawGoal)
-    setGoalError(null)
+    goalForm.clearErrors()
     onUpdateGoal(clamped)
-    setCustomGoalDraft(String(clamped))
+    goalForm.setValue("goal", String(clamped), { shouldValidate: true })
     toast.success(`Daily goal updated to ${clamped} questions`)
     if (closeAfter) {
       setGoalOpen(false)
@@ -171,27 +180,15 @@ export function DashboardStatusBar({
   }
 
   const handleStepGoal = (delta: number) => {
-    const parsed = Number(customGoalDraft)
+    const parsed = Number(goalForm.getValues("goal"))
     const base = Number.isFinite(parsed) && parsed > 0 ? parsed : dailyGoal
-    setGoalError(null)
+    goalForm.clearErrors("goal")
     const next = clampDailyGoal(base + delta)
-    setCustomGoalDraft(String(next))
+    goalForm.setValue("goal", String(next), { shouldValidate: true })
   }
 
-  const handleSaveCustomGoal = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const parsed = Number(customGoalDraft)
-    if (
-      !Number.isFinite(parsed) ||
-      parsed < MIN_DAILY_GOAL ||
-      parsed > MAX_DAILY_GOAL
-    ) {
-      const message = `Enter ${MIN_DAILY_GOAL}–${MAX_DAILY_GOAL} questions.`
-      setGoalError(message)
-      toast.error(message)
-      return
-    }
-    applyGoal(parsed, true)
+  const handleSaveCustomGoal = (values: DailyGoalFormValues) => {
+    applyGoal(Number(values.goal), true)
   }
 
   const presetValue = DAILY_GOAL_PRESETS.includes(
@@ -620,9 +617,19 @@ export function DashboardStatusBar({
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <form onSubmit={handleSaveCustomGoal} noValidate>
+          <form
+            onSubmit={goalForm.handleSubmit(handleSaveCustomGoal, (errs) => {
+              if (errs.goal?.message) {
+                toast.error(errs.goal.message)
+              }
+            })}
+            noValidate
+          >
             <FieldGroup className="gap-2">
-              <Field className="gap-2">
+              <Field
+                className="gap-2"
+                data-invalid={Boolean(goalForm.formState.errors.goal) || undefined}
+              >
                 <FieldLabel
                   htmlFor="custom-daily-goal"
                   className="text-sm font-medium text-muted-foreground"
@@ -648,16 +655,16 @@ export function DashboardStatusBar({
                       max={MAX_DAILY_GOAL}
                       step={1}
                       inputMode="numeric"
-                      aria-invalid={Boolean(goalError)}
-                      aria-describedby={
-                        goalError ? "daily-goal-error" : undefined
+                      aria-invalid={
+                        Boolean(goalForm.formState.errors.goal) || undefined
                       }
-                      value={customGoalDraft}
-                      onChange={(event) => {
-                        setCustomGoalDraft(event.target.value)
-                        setGoalError(null)
-                      }}
+                      aria-describedby={
+                        goalForm.formState.errors.goal
+                          ? "daily-goal-error"
+                          : undefined
+                      }
                       className="min-w-0 text-center text-lg font-medium tabular-nums"
+                      {...goalForm.register("goal")}
                     />
                     <InputGroupAddon align="inline-end" className="pr-0.5">
                       <InputGroupButton
@@ -678,15 +685,10 @@ export function DashboardStatusBar({
                     Save
                   </Button>
                 </div>
-                {goalError && (
-                  <p
-                    id="daily-goal-error"
-                    role="alert"
-                    className="text-sm text-destructive-text"
-                  >
-                    {goalError}
-                  </p>
-                )}
+                <FieldError
+                  id="daily-goal-error"
+                  errors={[goalForm.formState.errors.goal]}
+                />
               </Field>
             </FieldGroup>
           </form>

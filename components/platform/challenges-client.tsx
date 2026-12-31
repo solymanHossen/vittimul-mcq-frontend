@@ -1,12 +1,22 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { Controller, useWatch } from "react-hook-form"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
+import { useZodForm } from "@/hooks/use-zod-form"
+import {
+  createChallengeFormSchema,
+  joinChallengeFormSchema,
+  quickBattleSetupFormSchema,
+  type CreateChallengeFormValues,
+  type JoinChallengeFormValues,
+  type QuickBattleSetupFormValues,
+} from "@/lib/validators/forms"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { formatCentiMarks } from "@/lib/engine/scoring"
 import type {
@@ -30,7 +40,12 @@ import {
 } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { QueryErrorAlert } from "@/components/ui/query-error-alert"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import {
   FilterField,
   FilterPopover,
@@ -126,23 +141,44 @@ export function ChallengesClient({
   const [matchOutcomeFilter, setMatchOutcomeFilter] = useState("ALL")
   const [filtersOpen, setFiltersOpen] = useState(false)
 
-  const [inviteCode, setInviteCode] = useState("")
-  const [selectedExamIdState, setSelectedExamId] = useState("")
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
-  const [creating, setCreating] = useState(false)
-  const [joining, setJoining] = useState(false)
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
 
   const [setupOpen, setSetupOpen] = useState(false)
-  const [battleSubjectId, setBattleSubjectId] = useState("ALL")
-  const [battleTopicId, setBattleTopicId] = useState("ALL")
-  const [battleQuestionCount, setBattleQuestionCount] = useState(15)
-  const [matching, setMatching] = useState(false)
   const [completingBattle, setCompletingBattle] = useState(false)
   const [activeBattle, setActiveBattle] = useState<ActiveBattleState | null>(
     null
   )
+
+  const joinForm = useZodForm<JoinChallengeFormValues>(
+    joinChallengeFormSchema,
+    {
+      defaultValues: { inviteCode: "" },
+    }
+  )
+
+  const createChallengeForm = useZodForm<CreateChallengeFormValues>(
+    createChallengeFormSchema,
+    {
+      defaultValues: { examId: "" },
+    }
+  )
+
+  const battleSetupForm = useZodForm<QuickBattleSetupFormValues>(
+    quickBattleSetupFormSchema,
+    {
+      defaultValues: {
+        subjectId: "ALL",
+        topicId: "ALL",
+        questionCount: 15,
+      },
+    }
+  )
+  const watchedBattleSubjectId =
+    useWatch({ control: battleSetupForm.control, name: "subjectId" }) ?? "ALL"
+  const watchedBattleQuestionCount =
+    useWatch({ control: battleSetupForm.control, name: "questionCount" }) ?? 15
 
   const challengesQuery = useQuery({
     queryKey: queryKeys.challenges.all,
@@ -204,11 +240,24 @@ export function ChallengesClient({
   const matches = battlesQuery.data ?? EMPTY_MATCHES
   const subjects = curriculumQuery.data?.subjects ?? EMPTY_SUBJECTS
   const topics = curriculumQuery.data?.topics ?? EMPTY_TOPICS
-  const selectedExamId =
-    selectedExamIdState &&
-    eligibleChallengeExams.some((e) => e.id === selectedExamIdState)
-      ? selectedExamIdState
-      : (eligibleChallengeExams[0]?.id ?? "")
+  const watchedChallengeExamId =
+    useWatch({ control: createChallengeForm.control, name: "examId" }) ?? ""
+  const defaultEligibleExamId = eligibleChallengeExams[0]?.id ?? ""
+
+  useEffect(() => {
+    if (
+      defaultEligibleExamId &&
+      (!watchedChallengeExamId ||
+        !eligibleChallengeExams.some((e) => e.id === watchedChallengeExamId))
+    ) {
+      createChallengeForm.setValue("examId", defaultEligibleExamId)
+    }
+  }, [
+    defaultEligibleExamId,
+    watchedChallengeExamId,
+    eligibleChallengeExams,
+    createChallengeForm,
+  ])
   const loading =
     (challengesQuery.isPending && !challengesQuery.data) ||
     (examsQuery.isPending && !examsQuery.data)
@@ -261,9 +310,9 @@ export function ChallengesClient({
   }, [mnemonics, normalizedSearch])
 
   const filteredBattleTopics = useMemo(() => {
-    if (battleSubjectId === "ALL") return topics
-    return topics.filter((t) => t.subjectId === battleSubjectId)
-  }, [topics, battleSubjectId])
+    if (watchedBattleSubjectId === "ALL") return topics
+    return topics.filter((t) => t.subjectId === watchedBattleSubjectId)
+  }, [topics, watchedBattleSubjectId])
 
   const activeFacetCount = [
     roomStatusFilter !== "ALL",
@@ -322,8 +371,7 @@ export function ChallengesClient({
     ])
   }
 
-  const startMatchmaking = async () => {
-    setMatching(true)
+  const startMatchmaking = async (values: QuickBattleSetupFormValues) => {
     setError("")
     try {
       const { data } = await api.post<{
@@ -335,9 +383,9 @@ export function ChallengesClient({
         questions: ActiveBattleQuestion[]
       }>("/battles", {
         action: "START",
-        subjectId: battleSubjectId !== "ALL" ? battleSubjectId : undefined,
-        topicId: battleTopicId !== "ALL" ? battleTopicId : undefined,
-        questionCount: battleQuestionCount,
+        subjectId: values.subjectId !== "ALL" ? values.subjectId : undefined,
+        topicId: values.topicId !== "ALL" ? values.topicId : undefined,
+        questionCount: values.questionCount,
       })
       setSetupOpen(false)
       setSection("ALL")
@@ -364,8 +412,6 @@ export function ChallengesClient({
           ? err.message
           : "Unable to start matchmaking right now."
       )
-    } finally {
-      setMatching(false)
     }
   }
 
@@ -530,15 +576,13 @@ export function ChallengesClient({
     })
   }
 
-  const createChallenge = async () => {
-    if (!selectedExamId) return
-    setCreating(true)
+  const createChallenge = async (values: CreateChallengeFormValues) => {
     setError("")
     setMessage("")
     try {
       const { data } = await api.post<{ challenge: FriendChallenge }>(
         "/challenges",
-        { examId: selectedExamId }
+        { examId: values.examId }
       )
       setMessage(`Challenge created. Invite code: ${data.challenge.inviteCode}`)
       await reload()
@@ -546,27 +590,21 @@ export function ChallengesClient({
       setError(
         err instanceof ApiError ? err.message : "Could not create challenge."
       )
-    } finally {
-      setCreating(false)
     }
   }
 
-  const joinChallenge = async () => {
-    if (!inviteCode.trim() || joining) return
-    setJoining(true)
+  const joinChallenge = async (values: JoinChallengeFormValues) => {
     setError("")
     setMessage("")
     try {
       const { data } = await api.post<{ challenge: FriendChallenge }>(
-        `/challenges/${encodeURIComponent(inviteCode.trim())}/join`
+        `/challenges/${encodeURIComponent(values.inviteCode.trim())}/join`
       )
       setMessage(`Joined challenge: ${data.challenge.examTitle}`)
-      setInviteCode("")
+      joinForm.reset({ inviteCode: "" })
       await reload()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not join room.")
-    } finally {
-      setJoining(false)
     }
   }
 
@@ -1175,28 +1213,33 @@ export function ChallengesClient({
               </div>
 
               <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void joinChallenge()
-                }}
-                className="flex min-w-0 flex-col gap-3 border-t border-border/75 pt-4 sm:flex-row"
+                onSubmit={joinForm.handleSubmit(joinChallenge)}
+                noValidate
+                className="flex min-w-0 flex-col gap-2 border-t border-border/75 pt-4"
               >
-                <Input
-                  placeholder="e.g. BCS47LIVE"
-                  aria-label="Challenge invite code"
-                  className="h-11 flex-1 rounded-md border-border bg-surface-elevated font-mono text-sm font-bold sm:text-base"
-                  value={inviteCode}
-                  onChange={(e) => setInviteCode(e.target.value)}
-                />
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={joining}
-                  className="h-11 w-full rounded-md px-5 text-sm font-extrabold sm:w-auto sm:text-base"
-                >
-                  {joining && <Spinner data-icon="inline-start" />}
-                  Join Room
-                </Button>
+                <div className="flex min-w-0 flex-col gap-3 sm:flex-row">
+                  <Input
+                    placeholder="e.g. BCS47LIVE"
+                    aria-label="Challenge invite code"
+                    aria-invalid={
+                      Boolean(joinForm.formState.errors.inviteCode) || undefined
+                    }
+                    className="h-11 flex-1 rounded-md border-border bg-surface-elevated font-mono text-sm font-bold sm:text-base"
+                    {...joinForm.register("inviteCode")}
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={joinForm.formState.isSubmitting}
+                    className="h-11 w-full rounded-md px-5 text-sm font-extrabold sm:w-auto sm:text-base"
+                  >
+                    {joinForm.formState.isSubmitting && (
+                      <Spinner data-icon="inline-start" />
+                    )}
+                    Join Room
+                  </Button>
+                </div>
+                <FieldError errors={[joinForm.formState.errors.inviteCode]} />
               </form>
             </div>
 
@@ -1217,44 +1260,65 @@ export function ChallengesClient({
                 </div>
               </div>
 
-              <div className="flex min-w-0 flex-col gap-3 border-t border-border/75 pt-4 sm:flex-row">
-                <Select
-                  value={selectedExamId}
-                  onValueChange={setSelectedExamId}
-                >
-                  <SelectTrigger
-                    aria-label="Select exam for challenge"
-                    className="h-11 w-full flex-1 rounded-md text-sm font-bold sm:text-base"
+              <form
+                onSubmit={createChallengeForm.handleSubmit(createChallenge)}
+                noValidate
+                className="flex min-w-0 flex-col gap-2 border-t border-border/75 pt-4"
+              >
+                <div className="flex min-w-0 flex-col gap-3 sm:flex-row">
+                  <Controller
+                    control={createChallengeForm.control}
+                    name="examId"
+                    render={({ field }) => (
+                      <Select
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      >
+                        <SelectTrigger
+                          aria-label="Select exam for challenge"
+                          className="h-11 w-full flex-1 rounded-md text-sm font-bold sm:text-base"
+                        >
+                          <SelectValue placeholder="Choose an exam" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {eligibleChallengeExams.length === 0 ? (
+                              <SelectItem value="__none__" disabled>
+                                No practice exams available yet
+                              </SelectItem>
+                            ) : (
+                              eligibleChallengeExams.map((exam) => (
+                                <SelectItem key={exam.id} value={exam.id}>
+                                  {exam.title}
+                                </SelectItem>
+                              ))
+                            )}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={
+                      createChallengeForm.formState.isSubmitting ||
+                      !watchedChallengeExamId
+                    }
+                    className="h-11 w-full rounded-md px-5 text-sm font-extrabold sm:w-auto sm:text-base"
                   >
-                    <SelectValue placeholder="Choose an exam" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {eligibleChallengeExams.length === 0 ? (
-                        <SelectItem value="__none__" disabled>
-                          No practice exams available yet
-                        </SelectItem>
-                      ) : (
-                        eligibleChallengeExams.map((exam) => (
-                          <SelectItem key={exam.id} value={exam.id}>
-                            {exam.title}
-                          </SelectItem>
-                        ))
-                      )}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => void createChallenge()}
-                  disabled={creating || !selectedExamId}
-                  className="h-11 w-full rounded-md px-5 text-sm font-extrabold sm:w-auto sm:text-base"
-                >
-                  {creating && <Spinner data-icon="inline-start" />}
-                  {creating ? "Creating..." : "Create"}
-                </Button>
-              </div>
+                    {createChallengeForm.formState.isSubmitting && (
+                      <Spinner data-icon="inline-start" />
+                    )}
+                    {createChallengeForm.formState.isSubmitting
+                      ? "Creating..."
+                      : "Create"}
+                  </Button>
+                </div>
+                <FieldError
+                  errors={[createChallengeForm.formState.errors.examId]}
+                />
+              </form>
             </div>
           </section>
 
@@ -1441,121 +1505,144 @@ export function ChallengesClient({
             </DialogDescription>
           </DialogHeader>
 
-          <FieldGroup className="gap-4">
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              <Field>
-                <FieldLabel
-                  htmlFor="battle-subject-select"
-                  className="text-sm font-extrabold"
-                >
-                  Subject Selection
-                </FieldLabel>
-                <Select
-                  value={battleSubjectId}
-                  onValueChange={(v) => {
-                    setBattleSubjectId(v)
-                    setBattleTopicId("ALL")
-                  }}
-                >
-                  <SelectTrigger
-                    id="battle-subject-select"
-                    className="h-11 w-full rounded-md text-sm font-bold"
-                  >
-                    <SelectValue placeholder="All Subjects" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="ALL">All Subjects</SelectItem>
-                      {subjects.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-            </div>
-
-            <Field>
-              <FieldLabel
-                htmlFor="battle-topic-select"
-                className="text-sm font-extrabold"
-              >
-                Chapter / Topic
-              </FieldLabel>
-              <Select value={battleTopicId} onValueChange={setBattleTopicId}>
-                <SelectTrigger
-                  id="battle-topic-select"
-                  className="h-11 w-full rounded-md text-sm font-bold"
-                >
-                  <SelectValue placeholder="All Chapters" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="ALL">All Chapters</SelectItem>
-                    {filteredBattleTopics.map((t) => (
-                      <SelectItem key={t.id} value={t.id}>
-                        {t.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-
-            <Field>
-              <div className="flex items-center justify-between">
-                <FieldLabel className="text-sm font-extrabold">
-                  Number of Questions
-                </FieldLabel>
-                <Badge
-                  variant="accent"
-                  className="rounded-sm px-2.5 py-0.5 font-mono text-sm font-extrabold tabular-nums"
-                >
-                  {battleQuestionCount} Qs
-                </Badge>
-              </div>
-              <Slider
-                min={5}
-                max={50}
-                step={5}
-                value={[Math.min(50, battleQuestionCount)]}
-                onValueChange={(vals) =>
-                  setBattleQuestionCount(Math.min(50, vals[0] ?? 15))
-                }
+          <form
+            onSubmit={battleSetupForm.handleSubmit(startMatchmaking)}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <FieldGroup className="gap-4">
+              <Controller
+                control={battleSetupForm.control}
+                name="subjectId"
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel
+                      htmlFor="battle-subject-select"
+                      className="text-sm font-extrabold"
+                    >
+                      Subject Selection
+                    </FieldLabel>
+                    <Select
+                      value={field.value}
+                      onValueChange={(v) => {
+                        field.onChange(v)
+                        battleSetupForm.setValue("topicId", "ALL")
+                      }}
+                    >
+                      <SelectTrigger
+                        id="battle-subject-select"
+                        className="h-11 w-full rounded-md text-sm font-bold"
+                      >
+                        <SelectValue placeholder="All Subjects" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">All Subjects</SelectItem>
+                          {subjects.map((s) => (
+                            <SelectItem key={s.id} value={s.id}>
+                              {s.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
               />
-              <div className="flex justify-between text-sm font-bold text-muted-foreground tabular-nums">
-                <span>5</span>
-                <span>50</span>
-              </div>
-            </Field>
-          </FieldGroup>
 
-          {error && (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription className="text-xs font-bold">
-                {error}
-              </AlertDescription>
-            </Alert>
-          )}
+              <Controller
+                control={battleSetupForm.control}
+                name="topicId"
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel
+                      htmlFor="battle-topic-select"
+                      className="text-sm font-extrabold"
+                    >
+                      Chapter / Topic
+                    </FieldLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger
+                        id="battle-topic-select"
+                        className="h-11 w-full rounded-md text-sm font-bold"
+                      >
+                        <SelectValue placeholder="All Chapters" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">All Chapters</SelectItem>
+                          {filteredBattleTopics.map((t) => (
+                            <SelectItem key={t.id} value={t.id}>
+                              {t.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                )}
+              />
 
-          <DialogFooter className="pt-3">
-            <Button
-              type="button"
-              size="sm"
-              className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
-              disabled={matching}
-              onClick={() => void startMatchmaking()}
-            >
-              {matching ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <Swords data-icon="inline-start" aria-hidden="true" />
-              )}
-              {matching ? "Finding Opponent..." : "Start Matchmaking"}
-            </Button>
-          </DialogFooter>
+              <Controller
+                control={battleSetupForm.control}
+                name="questionCount"
+                render={({ field }) => (
+                  <Field>
+                    <div className="flex items-center justify-between">
+                      <FieldLabel className="text-sm font-extrabold">
+                        Number of Questions
+                      </FieldLabel>
+                      <Badge
+                        variant="accent"
+                        className="rounded-sm px-2.5 py-0.5 font-mono text-sm font-extrabold tabular-nums"
+                      >
+                        {watchedBattleQuestionCount} Qs
+                      </Badge>
+                    </div>
+                    <Slider
+                      min={5}
+                      max={50}
+                      step={5}
+                      value={[Math.min(50, field.value)]}
+                      onValueChange={(vals) =>
+                        field.onChange(Math.min(50, vals[0] ?? 15))
+                      }
+                    />
+                    <div className="flex justify-between text-sm font-bold text-muted-foreground tabular-nums">
+                      <span>5</span>
+                      <span>50</span>
+                    </div>
+                  </Field>
+                )}
+              />
+            </FieldGroup>
+
+            {error && (
+              <Alert variant="destructive" role="alert">
+                <AlertDescription className="text-xs font-bold">
+                  {error}
+                </AlertDescription>
+              </Alert>
+            )}
+
+            <DialogFooter className="pt-3">
+              <Button
+                type="submit"
+                size="sm"
+                className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
+                disabled={battleSetupForm.formState.isSubmitting}
+              >
+                {battleSetupForm.formState.isSubmitting ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Swords data-icon="inline-start" aria-hidden="true" />
+                )}
+                {battleSetupForm.formState.isSubmitting
+                  ? "Finding Opponent..."
+                  : "Start Matchmaking"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

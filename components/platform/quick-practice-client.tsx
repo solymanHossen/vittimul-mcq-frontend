@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { Controller, useWatch } from "react-hook-form"
 import { useRouter } from "next/navigation"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -10,6 +11,11 @@ import { cn } from "@/lib/utils"
 import { getSubjectVisual } from "@/lib/subject-icons"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
+import { useZodForm } from "@/hooks/use-zod-form"
+import {
+  quickPracticeSessionFormSchema,
+  type QuickPracticeSessionFormValues,
+} from "@/lib/validators/forms"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import type { Exam, Subject, Topic, TopicMastery } from "@/types/domain"
@@ -25,7 +31,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import {
   FilterSearchInput,
   FilterSegmentGroup,
@@ -91,13 +97,28 @@ export function QuickPracticeClient({
   const [activeSprint, setActiveSprint] = useState<number>(5)
 
   const [modalTarget, setModalTarget] = useState<TestModalTarget | null>(null)
-  const [questionCount, setQuestionCount] = useState<number>(15)
-  const [modalSubjectId, setModalSubjectId] = useState<string>("ALL")
-  const [modalTopicId, setModalTopicId] = useState<string>("ALL")
-  const [modalDifficulty, setModalDifficulty] = useState<string>("ALL")
-  const [creating, setCreating] = useState(false)
   const [quickLaunchingId, setQuickLaunchingId] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState("")
+
+  const practiceForm = useZodForm<QuickPracticeSessionFormValues>(
+    quickPracticeSessionFormSchema,
+    {
+      defaultValues: {
+        subjectId: "ALL",
+        topicId: "ALL",
+        difficulty: "ALL",
+        questionCount: "15",
+      },
+    }
+  )
+  const watchedModalSubjectId = useWatch({
+    control: practiceForm.control,
+    name: "subjectId",
+  })
+  const watchedQuestionCount = useWatch({
+    control: practiceForm.control,
+    name: "questionCount",
+  })
 
   const curriculumQuery = useQuery({
     queryKey: queryKeys.curriculum.list({
@@ -170,16 +191,18 @@ export function QuickPracticeClient({
 
   const modalTopics = useMemo(() => {
     if (!data) return []
-    if (modalSubjectId === "ALL") return data.topics
-    return data.topics.filter((t) => t.subjectId === modalSubjectId)
-  }, [data, modalSubjectId])
+    if (watchedModalSubjectId === "ALL") return data.topics
+    return data.topics.filter((t) => t.subjectId === watchedModalSubjectId)
+  }, [data, watchedModalSubjectId])
 
   const openModal = (target: TestModalTarget, defaultCount = activeSprint) => {
     setErrorMsg("")
-    setQuestionCount(defaultCount)
-    setModalSubjectId(target.subjectId ?? "ALL")
-    setModalTopicId(target.topicId ?? "ALL")
-    setModalDifficulty("ALL")
+    practiceForm.reset({
+      subjectId: target.subjectId ?? "ALL",
+      topicId: target.topicId ?? "ALL",
+      difficulty: "ALL",
+      questionCount: String(defaultCount),
+    })
     setModalTarget(target)
   }
 
@@ -213,23 +236,24 @@ export function QuickPracticeClient({
     }
   }
 
-  const handleStartPractice = async () => {
+  const handleStartPractice = async (
+    values: QuickPracticeSessionFormValues
+  ) => {
     if (!modalTarget) return
-    const clamped = Math.max(1, Math.min(100, Number(questionCount) || 15))
-    setCreating(true)
+    const clamped = Math.max(1, Math.min(100, Number(values.questionCount) || 15))
     setErrorMsg("")
     try {
       const resolvedSubject =
-        modalSubjectId !== "ALL" ? modalSubjectId : modalTarget.subjectId
+        values.subjectId !== "ALL" ? values.subjectId : modalTarget.subjectId
       const resolvedTopic =
-        modalTopicId !== "ALL" ? modalTopicId : modalTarget.topicId
+        values.topicId !== "ALL" ? values.topicId : modalTarget.topicId
       const res = await api.post<{ exam: Exam }>("/exams", {
         mode: "CUSTOM_PRACTICE",
         maxQuestions: clamped,
         subjectId: resolvedSubject || undefined,
         topicId: resolvedTopic || undefined,
         difficulty:
-          modalDifficulty !== "ALL" ? Number(modalDifficulty) : undefined,
+          values.difficulty !== "ALL" ? Number(values.difficulty) : undefined,
         title: `${modalTarget.title} (${clamped} Qs)`,
       })
       setModalTarget(null)
@@ -240,8 +264,6 @@ export function QuickPracticeClient({
           ? error.message
           : "Could not create practice session. Please try again."
       )
-    } finally {
-      setCreating(false)
     }
   }
 
@@ -313,7 +335,7 @@ export function QuickPracticeClient({
 
   const estimatedMinutes = Math.max(
     5,
-    Math.min(180, Math.round((Number(questionCount) || 15) * 1.2))
+    Math.min(180, Math.round((Number(watchedQuestionCount) || 15) * 1.2))
   )
 
   return (
@@ -702,180 +724,227 @@ export function QuickPracticeClient({
             </div>
           </DialogHeader>
 
-          <FieldGroup className="gap-4 py-1">
-            {modalTarget?.showSelectors && data && (
-              <>
-                <Field>
+          <form
+            onSubmit={practiceForm.handleSubmit(handleStartPractice)}
+            noValidate
+            className="flex flex-col gap-4"
+          >
+            <FieldGroup className="gap-4 py-1">
+              {modalTarget?.showSelectors && data && (
+                <>
+                  <Field>
+                    <FieldLabel
+                      htmlFor="practice-subject"
+                      className="text-sm font-bold text-foreground"
+                    >
+                      Subject
+                    </FieldLabel>
+                    <Controller
+                      control={practiceForm.control}
+                      name="subjectId"
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          onValueChange={(v) => {
+                            field.onChange(v)
+                            practiceForm.setValue("topicId", "ALL")
+                          }}
+                        >
+                          <SelectTrigger
+                            id="practice-subject"
+                            className="h-10 w-full rounded-md border-border bg-background px-3 text-sm font-bold"
+                          >
+                            <SelectValue placeholder="All Subjects" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="ALL">All Subjects</SelectItem>
+                              {data.subjects.map((s) => (
+                                <SelectItem key={s.id} value={s.id}>
+                                  {s.name}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  </Field>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel
+                        htmlFor="practice-chapter"
+                        className="text-sm font-bold text-foreground"
+                      >
+                        Chapter
+                      </FieldLabel>
+                      <Controller
+                        control={practiceForm.control}
+                        name="topicId"
+                        render={({ field }) => (
+                          <Select
+                            value={field.value}
+                            onValueChange={field.onChange}
+                          >
+                            <SelectTrigger
+                              id="practice-chapter"
+                              className="h-10 w-full rounded-md border-border bg-background px-3 text-sm font-bold"
+                            >
+                              <SelectValue placeholder="All Chapters" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectGroup>
+                                <SelectItem value="ALL">
+                                  All Chapters
+                                </SelectItem>
+                                {modalTopics.map((t) => (
+                                  <SelectItem key={t.id} value={t.id}>
+                                    {t.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                        )}
+                      />
+                    </Field>
+
+                    <Field>
+                      <FieldLabel
+                        htmlFor="practice-difficulty"
+                        className="text-sm font-bold text-foreground"
+                      >
+                        Difficulty
+                      </FieldLabel>
+                      <Controller
+                        control={practiceForm.control}
+                        name="difficulty"
+                        render={({ field }) => (
+                          <Select
+                            value={field.value}
+                            onValueChange={field.onChange}
+                          >
+                            <SelectTrigger
+                              id="practice-difficulty"
+                              className="h-10 w-full rounded-md border-border bg-background px-3 text-sm font-bold"
+                            >
+                              <SelectValue placeholder="Mixed" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectGroup>
+                                <SelectItem value="ALL">Mixed</SelectItem>
+                                <SelectItem value="1">Easy</SelectItem>
+                                <SelectItem value="2">Standard</SelectItem>
+                                <SelectItem value="3">Medium</SelectItem>
+                                <SelectItem value="4">Hard</SelectItem>
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                        )}
+                      />
+                    </Field>
+                  </div>
+                </>
+              )}
+
+              <Field
+                className="gap-2.5"
+                data-invalid={
+                  Boolean(practiceForm.formState.errors.questionCount) ||
+                  undefined
+                }
+              >
+                <div className="flex items-center justify-between">
                   <FieldLabel
-                    htmlFor="practice-subject"
+                    htmlFor="question-count"
                     className="text-sm font-bold text-foreground"
                   >
-                    Subject
+                    Questions
                   </FieldLabel>
-                  <Select
-                    value={modalSubjectId}
-                    onValueChange={(v) => {
-                      setModalSubjectId(v)
-                      setModalTopicId("ALL")
-                    }}
-                  >
-                    <SelectTrigger
-                      id="practice-subject"
-                      className="h-10 w-full rounded-md border-border bg-background px-3 text-sm font-bold"
-                    >
-                      <SelectValue placeholder="All Subjects" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="ALL">All Subjects</SelectItem>
-                        {data.subjects.map((s) => (
-                          <SelectItem key={s.id} value={s.id}>
-                            {s.name}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Field>
-                    <FieldLabel
-                      htmlFor="practice-chapter"
-                      className="text-sm font-bold text-foreground"
-                    >
-                      Chapter
-                    </FieldLabel>
-                    <Select
-                      value={modalTopicId}
-                      onValueChange={setModalTopicId}
-                    >
-                      <SelectTrigger
-                        id="practice-chapter"
-                        className="h-10 w-full rounded-md border-border bg-background px-3 text-sm font-bold"
-                      >
-                        <SelectValue placeholder="All Chapters" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="ALL">All Chapters</SelectItem>
-                          {modalTopics.map((t) => (
-                            <SelectItem key={t.id} value={t.id}>
-                              {t.name}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-
-                  <Field>
-                    <FieldLabel
-                      htmlFor="practice-difficulty"
-                      className="text-sm font-bold text-foreground"
-                    >
-                      Difficulty
-                    </FieldLabel>
-                    <Select
-                      value={modalDifficulty}
-                      onValueChange={setModalDifficulty}
-                    >
-                      <SelectTrigger
-                        id="practice-difficulty"
-                        className="h-10 w-full rounded-md border-border bg-background px-3 text-sm font-bold"
-                      >
-                        <SelectValue placeholder="Mixed" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="ALL">Mixed</SelectItem>
-                          <SelectItem value="1">Easy</SelectItem>
-                          <SelectItem value="2">Standard</SelectItem>
-                          <SelectItem value="3">Medium</SelectItem>
-                          <SelectItem value="4">Hard</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                  <Badge className="rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text tabular-nums sm:text-sm">
+                    <Clock className="size-3.5" aria-hidden="true" />~
+                    {estimatedMinutes} min
+                  </Badge>
                 </div>
-              </>
-            )}
 
-            <Field className="gap-2.5">
-              <div className="flex items-center justify-between">
-                <FieldLabel
-                  htmlFor="question-count"
-                  className="text-sm font-bold text-foreground"
-                >
-                  Questions
-                </FieldLabel>
-                <Badge className="rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text tabular-nums sm:text-sm">
-                  <Clock className="size-3.5" aria-hidden="true" />~
-                  {estimatedMinutes} min
-                </Badge>
-              </div>
-
-              <ToggleGroup
-                type="single"
-                value={String(questionCount)}
-                onValueChange={(value) => {
-                  if (value) setQuestionCount(Number(value))
-                }}
-                spacing={2}
-                aria-label="Question count presets"
-                className="grid w-full grid-cols-5 gap-1.5"
-              >
-                {QUESTION_PRESETS.map((preset) => (
-                  <ToggleGroupItem
-                    key={preset}
-                    value={String(preset)}
-                    className="h-10 min-w-0 rounded-md border border-border bg-background text-sm font-extrabold text-foreground tabular-nums transition-colors hover:bg-muted/60 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-                  >
-                    {preset}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-
-              <div className="flex items-center gap-3">
-                <Input
-                  id="question-count"
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={questionCount}
-                  onChange={(e) => setQuestionCount(Number(e.target.value))}
-                  className="h-11 rounded-md border-border bg-background px-3 text-base font-extrabold tabular-nums"
+                <Controller
+                  control={practiceForm.control}
+                  name="questionCount"
+                  render={({ field }) => (
+                    <ToggleGroup
+                      type="single"
+                      value={field.value}
+                      onValueChange={(value) => {
+                        if (value) field.onChange(value)
+                      }}
+                      spacing={2}
+                      aria-label="Question count presets"
+                      className="grid w-full grid-cols-5 gap-1.5"
+                    >
+                      {QUESTION_PRESETS.map((preset) => (
+                        <ToggleGroupItem
+                          key={preset}
+                          value={String(preset)}
+                          className="h-10 min-w-0 rounded-md border border-border bg-background text-sm font-extrabold text-foreground tabular-nums transition-colors hover:bg-muted/60 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                        >
+                          {preset}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  )}
                 />
-                <span className="shrink-0 text-sm font-semibold text-muted-foreground">
-                  −0.50 negative
-                </span>
-              </div>
-            </Field>
 
-            {errorMsg && (
-              <Alert variant="destructive" role="alert">
-                <AlertDescription className="text-sm font-bold">
-                  {errorMsg}
-                </AlertDescription>
-              </Alert>
-            )}
-          </FieldGroup>
+                <div className="flex items-center gap-3">
+                  <Input
+                    id="question-count"
+                    type="number"
+                    min={1}
+                    max={100}
+                    aria-invalid={
+                      Boolean(practiceForm.formState.errors.questionCount) ||
+                      undefined
+                    }
+                    className="h-11 rounded-md border-border bg-background px-3 text-base font-extrabold tabular-nums"
+                    {...practiceForm.register("questionCount")}
+                  />
+                  <span className="shrink-0 text-sm font-semibold text-muted-foreground">
+                    −0.50 negative
+                  </span>
+                </div>
+                <FieldError
+                  errors={[practiceForm.formState.errors.questionCount]}
+                />
+              </Field>
 
-          <DialogFooter className="pt-1">
-            <Button
-              type="button"
-              size="sm"
-              className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
-              disabled={creating}
-              onClick={() => void handleStartPractice()}
-            >
-              {creating && <Spinner data-icon="inline-start" />}
-              {creating ? "Starting..." : "Start Practice"}
-              {!creating && (
-                <ArrowRight data-icon="inline-end" aria-hidden="true" />
+              {errorMsg && (
+                <Alert variant="destructive" role="alert">
+                  <AlertDescription className="text-sm font-bold">
+                    {errorMsg}
+                  </AlertDescription>
+                </Alert>
               )}
-            </Button>
-          </DialogFooter>
+            </FieldGroup>
+
+            <DialogFooter className="pt-1">
+              <Button
+                type="submit"
+                size="sm"
+                className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
+                disabled={practiceForm.formState.isSubmitting}
+              >
+                {practiceForm.formState.isSubmitting && (
+                  <Spinner data-icon="inline-start" />
+                )}
+                {practiceForm.formState.isSubmitting
+                  ? "Starting..."
+                  : "Start Practice"}
+                {!practiceForm.formState.isSubmitting && (
+                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>
