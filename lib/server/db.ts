@@ -97,6 +97,8 @@ export interface StoredUser {
   profileCompletedAt?: string | null
   targetTrack: "BCS" | "NTRCA" | "BANK" | "PRIMARY" | "GENERAL"
   categoryId?: string | null
+  studentCode?: string | null
+  referralCode?: string | null
   name: string | null
   passwordHash: string
   role: UserRole
@@ -282,6 +284,8 @@ function mapPrismaUser(u: {
   profileCompletedAt?: Date | null
   targetTrack?: "BCS" | "NTRCA" | "BANK" | "PRIMARY" | "GENERAL"
   categoryId?: string | null
+  studentCode?: string | null
+  referralCode?: string | null
   name: string | null
   passwordHash: string
   role: UserRole
@@ -305,6 +309,8 @@ function mapPrismaUser(u: {
       : null,
     targetTrack: u.targetTrack ?? "BCS",
     categoryId: u.categoryId ?? null,
+    studentCode: u.studentCode ?? null,
+    referralCode: u.referralCode ?? null,
     name: u.name,
     passwordHash: u.passwordHash,
     role: u.role,
@@ -330,6 +336,8 @@ export function toSafeUser(user: StoredUser): SafeUser {
     isSyntheticEmail: isSyntheticMobileEmail(user.email),
     targetTrack: user.targetTrack,
     categoryId: user.categoryId ?? null,
+    studentCode: user.studentCode ?? null,
+    referralCode: user.referralCode ?? null,
     name: user.name,
     role: user.role,
     isActive: user.isActive,

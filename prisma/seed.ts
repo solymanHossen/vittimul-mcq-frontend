@@ -2402,6 +2402,32 @@ async function main() {
       contentMd:
         "### ব্যাংক ম্যাথ শর্টকাট\n- চক্রবৃদ্ধি মুনাফা: A = P(1 + r)^n\n- দুইটি ধারাবাহিক বৃদ্ধি/হ্রাস: a + b + (ab)/100\n- আপেক্ষিক বেগ: বিপরীত দিকে যোগ, একই দিকে বিয়োগ।",
     },
+    {
+      id: "res_medical_bio_pdf",
+      title: "মেডিকেল ও ডেন্টাল বায়োলজি — হাই-ইল্ড রিভিশন PDF",
+      description:
+        "মানব শারীরতত্ত্ব, কোষ বিভাজন, জিনতত্ত্ব ও উদ্ভিদবিজ্ঞানের সর্বাধিক পুনরাবৃত্ত তথ্য।",
+      kind: "PDF_LECTURE" as const,
+      pageCount: 18,
+      isFree: true,
+      categoryId: catIdByCode.get("MEDICAL") ?? null,
+      order: 5,
+      contentMd:
+        "### মেডিকেল বায়োলজি মূল পয়েন্ট\n- মাইটোকন্ড্রিয়াকে কোষের পাওয়ার হাউজ বলা হয়।\n- RBC-এর গড় আয়ু ১২০ দিন এবং এতে নিউক্লিয়াস থাকে না।\n- ডারউইনের প্রাকৃতিক নির্বাচন তত্ত্ব ও মেন্ডেলের বংশগতি সূত্র ভালোভাবে রিভিশন করুন।",
+    },
+    {
+      id: "res_english_grammar_note",
+      title: "English Grammar & Preposition Master Sheet",
+      description:
+        "BCS, Bank, NTRCA ও বিশ্ববিদ্যালয় ভর্তি পরীক্ষায় বারবার আসা Appropriate Preposition ও Rules।",
+      kind: "STUDY_NOTE" as const,
+      pageCount: 14,
+      isFree: true,
+      categoryId: catIdByCode.get("BCS") ?? null,
+      order: 6,
+      contentMd:
+        "### High-Frequency Prepositions\n- Abide by (মেনে চলা)\n- Abstain from (বিরত থাকা)\n- Accord with (সামঞ্জস্যপূর্ণ হওয়া)\n- Dispose of (নিষ্পত্তি করা)\n- Insist on (জোর দেওয়া)",
+    },
   ]
   for (const res of starterStudyResources) {
     await prisma.studyResource.upsert({
@@ -2420,6 +2446,13 @@ async function main() {
     })
   }
 
+  const firstLinkedQuestionId = allSeededQuestions[0]?.id ?? null
+  const firstLinkedExamId = "exam_arch_46_bcs_mega"
+  const firstLinkedExamExists = await prisma.exam.findUnique({
+    where: { id: firstLinkedExamId },
+    select: { id: true },
+  })
+
   const starterKnowledgeEntries = [
     {
       id: "kn_dyn_gdp_2026",
@@ -2430,6 +2463,8 @@ async function main() {
         "মাথাপিছু আয়, জিডিপি প্রবৃদ্ধি, বৈদেশিক মুদ্রার রিজার্ভ ও রেমিট্যান্স প্রবাহের সর্বশেষ সরকারি পরিসংখ্যান পরীক্ষার আগে নিয়মিত যাচাই করে নিন।",
       categoryTag: "অর্থনীতি",
       isPinned: true,
+      linkedQuestionId: null,
+      linkedExamId: null,
     },
     {
       id: "kn_ca_monthly_2026",
@@ -2440,6 +2475,8 @@ async function main() {
         "আন্তর্জাতিক সম্মেলন, নোবেল পুরস্কার, ক্রীড়া আসর এবং বাংলাদেশের মেগা প্রকল্পের সর্বশেষ অগ্রগতি এখানে সংক্ষিপ্ত আকারে সংরক্ষিত থাকে।",
       categoryTag: "কারেন্ট অ্যাফেয়ার্স",
       isPinned: true,
+      linkedQuestionId: null,
+      linkedExamId: null,
     },
     {
       id: "kn_enc_constitution",
@@ -2450,6 +2487,32 @@ async function main() {
         "অনুচ্ছেদ ৭ (সংবিধানের প্রাধান্য), ২৭ (আইনের দৃষ্টিতে সমতা), ২৮ (ধর্ম প্রভৃতি কারণে বৈষম্য নিষেধ), ৩৯ (চিন্তা ও বিবেকের স্বাধীনতা), ৭০ (দলত্যাগ), ১০২ (রিট এখতিয়ার) এবং ১১৮ (নির্বাচন কমিশন)।",
       categoryTag: "সংবিধান",
       isPinned: false,
+      linkedQuestionId: null,
+      linkedExamId: null,
+    },
+    {
+      id: "kn_corr_sample_01",
+      kind: "CORRECTION" as const,
+      title: "সংশোধনী নোটিশ: ৪৬তম বিসিএস ও সংবিধান প্রশ্নোত্তর যাচাই",
+      summary: "সর্বশেষ রেফারেন্স বই ও সরকারি গেজেট অনুযায়ী ব্যাখ্যা হালনাগাদ।",
+      content:
+        "যেসব প্রশ্নে একাধিক তথ্যসূত্রের মধ্যে পার্থক্য রয়েছে, সেগুলো আমাদের বিষয়ভিত্তিক মেন্টর প্যানেল যাচাই করে চূড়ান্ত ব্যাখ্যাসহ আপডেট করেছে। পরীক্ষার্থীরা এই সংশোধনীটি নোট করে নিন।",
+      categoryTag: "সংশোধনী",
+      isPinned: true,
+      linkedQuestionId: firstLinkedQuestionId,
+      linkedExamId: firstLinkedExamExists ? firstLinkedExamId : null,
+    },
+    {
+      id: "kn_ca_tech_ai_2026",
+      kind: "CURRENT_AFFAIRS" as const,
+      title: "কম্পিউটার, সাইবার নিরাপত্তা ও AI — সাম্প্রতিক ট্রেন্ড",
+      summary: "ব্যাংক ও বিসিএস আইসিটি অংশের জন্য দ্রুত রিভিশন নোট।",
+      content:
+        "জেনারেটিভ AI, কোয়ান্টাম কম্পিউটিং, টু-ফ্যাক্টর অথেনটিকেশন, ফিশিং প্রতিরোধ এবং IPv6 অ্যাড্রেসিং (১২৮-বিট) সম্পর্কিত প্রশ্ন সাম্প্রতিক পরীক্ষাগুলোতে নিয়মিত আসছে।",
+      categoryTag: "তথ্যপ্রযুক্তি",
+      isPinned: false,
+      linkedQuestionId: null,
+      linkedExamId: null,
     },
   ]
   for (const kn of starterKnowledgeEntries) {
@@ -2462,11 +2525,271 @@ async function main() {
         content: kn.content,
         categoryTag: kn.categoryTag,
         isPinned: kn.isPinned,
+        linkedQuestionId: kn.linkedQuestionId,
+        linkedExamId: kn.linkedExamId,
       },
       create: {
         ...kn,
         effectiveDate: new Date(),
         verifiedAt: new Date(),
+      },
+    })
+  }
+
+  // Enrich modern ecosystem columns idempotently across existing records
+  // 1) Student codes & referral codes
+  const allUsersForCodes = await prisma.user.findMany({
+    orderBy: { createdAt: "asc" },
+    select: { id: true, studentCode: true, referralCode: true },
+  })
+  for (let i = 0; i < allUsersForCodes.length; i++) {
+    const u = allUsersForCodes[i]!
+    const seq = 1001 + i
+    const nextStudentCode = u.studentCode || `VMQ-${seq}`
+    const nextReferralCode = u.referralCode || `VITT${seq}`
+    if (!u.studentCode || !u.referralCode) {
+      await prisma.user.update({
+        where: { id: u.id },
+        data: {
+          studentCode: nextStudentCode,
+          referralCode: nextReferralCode,
+        },
+      })
+    }
+  }
+
+  // 2) Exam source authorities
+  const allSources = await prisma.examSource.findMany({
+    select: { id: true, name: true, authority: true },
+  })
+  for (const src of allSources) {
+    if (src.authority) continue
+    const lower = src.name.toLowerCase()
+    const authority = lower.includes("bcs")
+      ? "BPSC"
+      : lower.includes("bank") || lower.includes("bb ")
+        ? "Bangladesh Bank"
+        : lower.includes("ntrca")
+          ? "NTRCA"
+          : lower.includes("primary")
+            ? "DPE"
+            : lower.includes("medical") || lower.includes("mbbs") || lower.includes("dental")
+              ? "DGME"
+              : lower.includes("du ") || lower.includes("dhaka")
+                ? "Dhaka University"
+                : lower.includes("buet")
+                  ? "BUET"
+                  : lower.includes("gst")
+                    ? "GST Cluster"
+                    : "Vittimul Editorial"
+    await prisma.examSource.update({
+      where: { id: src.id },
+      data: { authority },
+    })
+  }
+
+  // 3) Cutoff marks, syllabus summaries, and season tags on live/archived exams
+  const examsNeedingMeta = await prisma.exam.findMany({
+    where: {
+      deletedAt: null,
+      status: { in: ["PUBLISHED", "ARCHIVED", "LIVE"] },
+    },
+    select: {
+      id: true,
+      questionCount: true,
+      marksPerCorrectCenti: true,
+      cutoffMarkCenti: true,
+      syllabusSummary: true,
+      seasonTag: true,
+      archiveSession: true,
+      type: true,
+    },
+  })
+  for (const ex of examsNeedingMeta) {
+    const totalMarksCenti =
+      Math.max(1, ex.questionCount) * Math.max(100, ex.marksPerCorrectCenti)
+    const computedCutoff = Math.round(totalMarksCenti * 0.65)
+    if (
+      ex.cutoffMarkCenti === null ||
+      !ex.syllabusSummary ||
+      !ex.seasonTag
+    ) {
+      await prisma.exam.update({
+        where: { id: ex.id },
+        data: {
+          ...(ex.cutoffMarkCenti === null
+            ? { cutoffMarkCenti: computedCutoff }
+            : {}),
+          ...(!ex.syllabusSummary
+            ? {
+                syllabusSummary:
+                  ex.type === "LIVE_MODEL_TEST"
+                    ? "সমন্বিত বিসিএস/ব্যাংক প্রিলিমিনারি সিলেবাস ও বিগত বছরের হাই-ইল্ড টপিকসমূহ।"
+                    : "নির্বাচিত অধ্যায়ের গুরুত্বপূর্ণ MCQ এবং ব্যাখ্যাসহ মূল্যায়ন।",
+              }
+            : {}),
+          ...(!ex.seasonTag
+            ? { seasonTag: ex.archiveSession || "2026 Season" }
+            : {}),
+        },
+      })
+    }
+  }
+
+  // 4) Realistic crowd option distributions & skipped counts on question_stats
+  const statsRows = await prisma.questionStats.findMany({
+    select: {
+      questionId: true,
+      totalAttempts: true,
+      totalCorrect: true,
+      totalSkipped: true,
+      optionCounts: true,
+    },
+  })
+  const correctKeyByQuestion = new Map<string, "A" | "B" | "C" | "D">()
+  for (const q of allSeededQuestions) {
+    const correctOpt = q.options.find((o) => o.isCorrect)
+    if (
+      correctOpt &&
+      (correctOpt.optionKey === "A" ||
+        correctOpt.optionKey === "B" ||
+        correctOpt.optionKey === "C" ||
+        correctOpt.optionKey === "D")
+    ) {
+      correctKeyByQuestion.set(q.id, correctOpt.optionKey)
+    }
+  }
+  for (const st of statsRows) {
+    if (st.optionCounts !== null && st.totalSkipped > 0) continue
+    const cKey = correctKeyByQuestion.get(st.questionId) ?? "A"
+    const attempts = Math.max(0, st.totalAttempts)
+    const correct = Math.min(attempts, Math.max(0, st.totalCorrect))
+    const wrong = Math.max(0, attempts - correct)
+    const wrongKeys = (["A", "B", "C", "D"] as const).filter((k) => k !== cKey)
+    const counts: Record<"A" | "B" | "C" | "D", number> = {
+      A: 0,
+      B: 0,
+      C: 0,
+      D: 0,
+    }
+    counts[cKey] = correct
+    const s1 = Math.round(wrong * 0.48)
+    const s2 = Math.round(wrong * 0.31)
+    const s3 = Math.max(0, wrong - s1 - s2)
+    counts[wrongKeys[0]!] = s1
+    counts[wrongKeys[1]!] = s2
+    counts[wrongKeys[2]!] = s3
+    const nextSkipped =
+      st.totalSkipped > 0 ? st.totalSkipped : Math.max(3, Math.round(attempts * 0.08))
+    await prisma.questionStats.update({
+      where: { questionId: st.questionId },
+      data: {
+        optionCounts: counts,
+        totalSkipped: nextSkipped,
+      },
+    })
+  }
+
+  // 5) Mark curated study decks as official
+  const decks = await prisma.studyDeck.findMany({
+    orderBy: { createdAt: "asc" },
+    take: 2,
+    select: { id: true, isOfficial: true },
+  })
+  for (const d of decks) {
+    if (!d.isOfficial) {
+      await prisma.studyDeck.update({
+        where: { id: d.id },
+        data: { isOfficial: true },
+      })
+    }
+  }
+
+  // 6) Seed realistic recent Quest runs for demo student
+  if (firstSubjId) {
+    const firstTopic = await prisma.topic.findFirst({
+      where: { subjectId: firstSubjId },
+      select: { id: true },
+    })
+    const todayKey = new Date().toISOString().slice(0, 10)
+    const yesterdayKey = new Date(Date.now() - 86_400_000)
+      .toISOString()
+      .slice(0, 10)
+    const questSeeds = [
+      {
+        id: "quest_seed_01",
+        subjectId: firstSubjId,
+        topicId: firstTopic?.id ?? null,
+        mode: "SPRINT",
+        dayKey: todayKey,
+        xpAwarded: 45,
+        accuracyPct: 80,
+        completedAt: new Date(Date.now() - 2 * 3_600_000),
+      },
+      {
+        id: "quest_seed_02",
+        subjectId: secondSubjId ?? firstSubjId,
+        topicId: null,
+        mode: "BOSS_FIGHT",
+        dayKey: yesterdayKey,
+        xpAwarded: 70,
+        accuracyPct: 75,
+        completedAt: new Date(Date.now() - 26 * 3_600_000),
+      },
+      {
+        id: "quest_seed_03",
+        subjectId: thirdSubjId ?? firstSubjId,
+        topicId: null,
+        mode: "BLITZ",
+        dayKey: yesterdayKey,
+        xpAwarded: 35,
+        accuracyPct: 90,
+        completedAt: new Date(Date.now() - 30 * 3_600_000),
+      },
+    ]
+    for (const qRun of questSeeds) {
+      await prisma.questRun.upsert({
+        where: { id: qRun.id },
+        update: {
+          xpAwarded: qRun.xpAwarded,
+          accuracyPct: qRun.accuracyPct,
+        },
+        create: {
+          id: qRun.id,
+          userId: student.id,
+          subjectId: qRun.subjectId,
+          topicId: qRun.topicId,
+          mode: qRun.mode,
+          dayKey: qRun.dayKey,
+          xpAwarded: qRun.xpAwarded,
+          accuracyPct: qRun.accuracyPct,
+          completedAt: qRun.completedAt,
+        },
+      })
+    }
+  }
+
+  // 7) Seed paper read checkmarks for demo student
+  const samplePapers = await prisma.questionBankPaper.findMany({
+    where: { deletedAt: null },
+    orderBy: { createdAt: "asc" },
+    take: 3,
+    select: { id: true },
+  })
+  for (const paper of samplePapers) {
+    await prisma.userPaperReadState.upsert({
+      where: {
+        userId_entityType_entityId: {
+          userId: student.id,
+          entityType: "PAPER",
+          entityId: paper.id,
+        },
+      },
+      update: {},
+      create: {
+        userId: student.id,
+        entityType: "PAPER",
+        entityId: paper.id,
       },
     })
   }
