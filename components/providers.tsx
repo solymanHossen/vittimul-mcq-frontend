@@ -13,7 +13,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <ThemeProvider>
           <TooltipProvider delayDuration={200}>
             {children}
-            <Toaster richColors closeButton position="top-right" />
+            <Toaster />
           </TooltipProvider>
         </ThemeProvider>
       </AuthProvider>

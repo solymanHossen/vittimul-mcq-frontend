@@ -7,6 +7,8 @@ import { Progress } from "@/components/ui/progress"
 import { StatCard } from "@/components/ui/stat-card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Button } from "@/components/ui/button"
+import { Toaster } from "@/components/ui/sonner"
+import { toast } from "sonner"
 
 describe("Design System UI Primitives", () => {
   it("renders Badge variants with optional pulse dot", () => {
@@ -52,5 +54,25 @@ describe("Design System UI Primitives", () => {
     expect(screen.getByText("No matching exams")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: /reset filters/i }))
     expect(onReset).toHaveBeenCalledTimes(1)
+  })
+
+  it("renders themed Toaster with custom Vittimul styling and accessible close button", async () => {
+    const user = userEvent.setup()
+    const onUndo = vi.fn()
+    render(<Toaster />)
+
+    toast.success("Exam archived.", {
+      description: "Moved to Practice Archive.",
+      action: { label: "Undo", onClick: onUndo },
+    })
+
+    expect(await screen.findByText("Exam archived.")).toBeInTheDocument()
+    expect(screen.getByText("Moved to Practice Archive.")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Undo" }))
+    expect(onUndo).toHaveBeenCalledTimes(1)
+    expect(
+      screen.getByRole("button", { name: "Close notification" })
+    ).toBeInTheDocument()
+    toast.dismiss()
   })
 })
