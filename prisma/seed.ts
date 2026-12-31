@@ -36,79 +36,79 @@ const PEER_SEEDS: Array<{
   contributorPoints: number
   streakDays: number
 }> = [
-  {
-    email: "baizid@vittimul.com",
-    phone: "+8801700000101",
-    name: "Baizid Hossen",
-    role: "STUDENT",
-    targetTrack: "BCS",
-    contributorPoints: 443,
-    streakDays: 21,
-  },
-  {
-    email: "sourav@vittimul.com",
-    phone: "+8801700000102",
-    name: "Sourav Sarkar",
-    role: "STUDENT",
-    targetTrack: "BANK",
-    contributorPoints: 364,
-    streakDays: 16,
-  },
-  {
-    email: "safi@vittimul.com",
-    phone: "+8801700000103",
-    name: "Safi Rahman",
-    role: "STUDENT",
-    targetTrack: "GENERAL",
-    contributorPoints: 308,
-    streakDays: 12,
-  },
-  {
-    email: "habiba@vittimul.com",
-    phone: "+8801700000104",
-    name: "Umme Habiba",
-    role: "STUDENT",
-    targetTrack: "BCS",
-    contributorPoints: 215,
-    streakDays: 9,
-  },
-  {
-    email: "mahbub@vittimul.com",
-    phone: "+8801700000105",
-    name: "Mahbub Hasan",
-    role: "STUDENT",
-    targetTrack: "GENERAL",
-    contributorPoints: 190,
-    streakDays: 8,
-  },
-  {
-    email: "sohag@vittimul.com",
-    phone: "+8801700000106",
-    name: "Injamul Haq Sohag",
-    role: "STUDENT",
-    targetTrack: "BCS",
-    contributorPoints: 170,
-    streakDays: 7,
-  },
-  {
-    email: "badhon@vittimul.com",
-    phone: "+8801700000107",
-    name: "Riazul Karim Badhon",
-    role: "STUDENT",
-    targetTrack: "NTRCA",
-    contributorPoints: 132,
-    streakDays: 6,
-  },
-  {
-    email: "asif@vittimul.com",
-    phone: "+8801700000108",
-    name: "Asif Ahsan",
-    role: "STUDENT",
-    targetTrack: "PRIMARY",
-    contributorPoints: 98,
-    streakDays: 5,
-  },
-]
+    {
+      email: "baizid@vittimul.com",
+      phone: "+8801700000101",
+      name: "Baizid Hossen",
+      role: "STUDENT",
+      targetTrack: "BCS",
+      contributorPoints: 443,
+      streakDays: 21,
+    },
+    {
+      email: "sourav@vittimul.com",
+      phone: "+8801700000102",
+      name: "Sourav Sarkar",
+      role: "STUDENT",
+      targetTrack: "BANK",
+      contributorPoints: 364,
+      streakDays: 16,
+    },
+    {
+      email: "safi@vittimul.com",
+      phone: "+8801700000103",
+      name: "Safi Rahman",
+      role: "STUDENT",
+      targetTrack: "GENERAL",
+      contributorPoints: 308,
+      streakDays: 12,
+    },
+    {
+      email: "habiba@vittimul.com",
+      phone: "+8801700000104",
+      name: "Umme Habiba",
+      role: "STUDENT",
+      targetTrack: "BCS",
+      contributorPoints: 215,
+      streakDays: 9,
+    },
+    {
+      email: "mahbub@vittimul.com",
+      phone: "+8801700000105",
+      name: "Mahbub Hasan",
+      role: "STUDENT",
+      targetTrack: "GENERAL",
+      contributorPoints: 190,
+      streakDays: 8,
+    },
+    {
+      email: "sohag@vittimul.com",
+      phone: "+8801700000106",
+      name: "Injamul Haq Sohag",
+      role: "STUDENT",
+      targetTrack: "BCS",
+      contributorPoints: 170,
+      streakDays: 7,
+    },
+    {
+      email: "badhon@vittimul.com",
+      phone: "+8801700000107",
+      name: "Riazul Karim Badhon",
+      role: "STUDENT",
+      targetTrack: "NTRCA",
+      contributorPoints: 132,
+      streakDays: 6,
+    },
+    {
+      email: "asif@vittimul.com",
+      phone: "+8801700000108",
+      name: "Asif Ahsan",
+      role: "STUDENT",
+      targetTrack: "PRIMARY",
+      contributorPoints: 98,
+      streakDays: 5,
+    },
+  ]
 
 async function main() {
   const isProduction = process.env.NODE_ENV === "production"
@@ -839,11 +839,11 @@ async function main() {
     const resolvedCategoryId =
       categoryIdByCode.get(
         exWithMeta.categoryCode ??
-          (ex.id.includes("medical")
-            ? "MEDICAL"
-            : ex.id.includes("du_")
-              ? "ADMISSION"
-              : ex.targetTrack)
+        (ex.id.includes("medical")
+          ? "MEDICAL"
+          : ex.id.includes("du_")
+            ? "ADMISSION"
+            : ex.targetTrack)
       ) ?? null
     const resolvedVideoId =
       exWithMeta.videoLessonId && seededVideoIds.has(exWithMeta.videoLessonId)
@@ -1298,15 +1298,15 @@ async function main() {
       const extraPapers =
         f.id === "qb_dental"
           ? extraDentalYears.map((yr) => ({
-              id: `paper_dental_${yr.replace("-", "_")}`,
-              title: `Dental ${yr}`,
-              subtitle: `BDS ডেন্টাল ভর্তি পরীক্ষা ${yr} — জীববিজ্ঞান, রসায়ন, পদার্থবিজ্ঞান ও ইংরেজি`,
-              unitCode: "BDS",
-              year: yr,
-              durationMin: 60,
-              sourceTag: "Dental",
-              subjectIds: scienceIds,
-            }))
+            id: `paper_dental_${yr.replace("-", "_")}`,
+            title: `Dental ${yr}`,
+            subtitle: `BDS ডেন্টাল ভর্তি পরীক্ষা ${yr} — জীববিজ্ঞান, রসায়ন, পদার্থবিজ্ঞান ও ইংরেজি`,
+            unitCode: "BDS",
+            year: yr,
+            durationMin: 60,
+            sourceTag: "Dental",
+            subjectIds: scienceIds,
+          }))
           : []
       return {
         id: f.id,
@@ -1328,8 +1328,8 @@ async function main() {
             sourceTag: p.sourceTag,
             subjectIds:
               f.category === "MEDICAL" ||
-              p.title.includes("Science") ||
-              p.unitCode === "Unit A"
+                p.title.includes("Science") ||
+                p.unitCode === "Unit A"
                 ? scienceIds
                 : p.subjectIds,
           })),
@@ -2331,6 +2331,60 @@ async function main() {
         create: { examId: concludedExam.id, questionId: q.id, order: i + 1 },
       })
     }
+
+
+
+
+
+    const concludedRev = await prisma.examRevision.upsert({
+      where: { examId_version: { examId: concludedExam.id, version: 1 } },
+      update: {},
+      create: {
+        examId: concludedExam.id,
+        version: 1,
+        title: concludedExam.title,
+        durationMin: concludedExam.durationMin,
+        marksPerCorrectCenti: concludedExam.marksPerCorrectCenti,
+        negativeMarkCenti: concludedExam.negativeMarkCenti,
+        shuffleQuestions: true,
+        shuffleOptions: true,
+        startsAt: concludedExam.startsAt,
+        endsAt: concludedExam.endsAt,
+      },
+    })
+    for (let i = 0; i < 6; i++) {
+      const q = allSeededQuestions[i]!
+      let qrId = q.revisions[0]?.id
+      if (!qrId) {
+        const createdQr = await prisma.questionRevision.upsert({
+          where: { questionId_version: { questionId: q.id, version: 1 } },
+          update: {},
+          create: {
+            questionId: q.id,
+            version: 1,
+            statement: q.statement,
+            explanation: q.explanation,
+            options: q.options as unknown as object,
+            metadata: { difficulty: q.difficulty, topicId: q.topicId },
+          },
+        })
+        qrId = createdQr.id
+      }
+      await prisma.examRevisionQuestion.upsert({
+        where: {
+          examRevisionId_questionRevisionId: {
+            examRevisionId: concludedRev.id,
+            questionRevisionId: qrId,
+          },
+        },
+        update: { position: i + 1 },
+        create: {
+          examRevisionId: concludedRev.id,
+          questionRevisionId: qrId,
+          position: i + 1,
+        },
+      })
+    }
   }
 
   // Seed real engagement data: video watch progress, Anki decks, 30-day heatmap, FSRS review events, @Bhittimul reels/posts, billing orders & exam stat reconciliation
@@ -2622,11 +2676,11 @@ async function main() {
             : {}),
           ...(!ex.syllabusSummary
             ? {
-                syllabusSummary:
-                  ex.type === "LIVE_MODEL_TEST"
-                    ? "সমন্বিত বিসিএস/ব্যাংক প্রিলিমিনারি সিলেবাস ও বিগত বছরের হাই-ইল্ড টপিকসমূহ।"
-                    : "নির্বাচিত অধ্যায়ের গুরুত্বপূর্ণ MCQ এবং ব্যাখ্যাসহ মূল্যায়ন।",
-              }
+              syllabusSummary:
+                ex.type === "LIVE_MODEL_TEST"
+                  ? "সমন্বিত বিসিএস/ব্যাংক প্রিলিমিনারি সিলেবাস ও বিগত বছরের হাই-ইল্ড টপিকসমূহ।"
+                  : "নির্বাচিত অধ্যায়ের গুরুত্বপূর্ণ MCQ এবং ব্যাখ্যাসহ মূল্যায়ন।",
+            }
             : {}),
           ...(!ex.seasonTag
             ? { seasonTag: ex.archiveSession || "2026 Season" }

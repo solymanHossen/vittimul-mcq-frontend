@@ -1547,7 +1547,32 @@ model KnowledgeEntry {
   linkedQuestion   Question?          @relation(fields: [linkedQuestionId], references: [id], onDelete: SetNull)
   linkedExam       Exam?              @relation(fields: [linkedExamId], references: [id], onDelete: SetNull)
 
-  @@index([kind, isPinned, createdAt(sort: Desc)])
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  @@index([kind, isPinned(sort: Desc), createdAt(sort: Desc)])
   @@index([subjectId, kind])
   @@index([linkedQuestionId])
   @@index([linkedExamId])
