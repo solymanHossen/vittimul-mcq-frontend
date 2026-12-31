@@ -1,5 +1,7 @@
 "use client"
 
+import { CategoryBadge } from "@/components/ui/category-badge"
+
 import { useCallback, useMemo, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -1141,12 +1143,9 @@ export function StudyMaterialsClient() {
         >
           <div className="flex min-w-0 flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant="accent"
-                className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
-              >
+              <CategoryBadge brandColor={selectedExam.categoryColor}>
                 {selectedExam.categoryName}
-              </Badge>
+              </CategoryBadge>
               {selectedExam.subjectName && (
                 <Badge
                   variant="outline"

@@ -23,6 +23,7 @@ import { useWorkspaceCategory } from "@/components/platform/workspace-category-c
 import type { Exam } from "@/types/domain"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
+import { CategoryBadge } from "@/components/ui/category-badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import {
@@ -401,27 +402,32 @@ export function ExamsCatalogClient({
             return (
               <article
                 key={exam.id}
-                className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6"
+                className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-2xs transition-[border-color,box-shadow] duration-150 hover:border-primary/30 hover:shadow-sm"
               >
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-2.5">
                   {/* Top Row: Category + Status pinned cleanly */}
                   <div className="flex w-full items-center justify-between gap-3">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <Badge className="gap-1.5 rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text sm:text-sm">
+                      <CategoryBadge
+                        brandColor={
+                          examCat?.brandColor ?? exam.categoryColor
+                        }
+                        className="max-w-full gap-1 rounded-md px-2 py-0.5 text-[13px]"
+                      >
                         <CategoryBrandIcon
                           iconKey={examCat?.brandIcon}
-                          className="size-3.5"
+                          className="size-4"
                         />
-                        {categoryLabel}
-                      </Badge>
+                        <span className="truncate">{categoryLabel}</span>
+                      </CategoryBadge>
                       {exam.videoLesson &&
                         (isVideoWatched ? (
                           <Badge
                             variant="success"
-                            className="gap-1.5 rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
+                            className="gap-1 rounded-md px-2 py-0.5 text-[13px] font-medium"
                           >
                             <CheckCircle2
-                              className="size-3.5"
+                              className="size-4"
                               aria-hidden="true"
                             />
                             Watched
@@ -429,14 +435,14 @@ export function ExamsCatalogClient({
                         ) : (
                           <Badge
                             className={cn(
-                              "gap-1.5 rounded-sm border px-2.5 py-0.5 text-xs font-extrabold sm:text-sm",
+                              "gap-1 rounded-md border px-2 py-0.5 text-[13px] font-medium",
                               exam.requireVideoBeforeExam
                                 ? "border-warning/30 bg-warning-subtle text-warning"
                                 : "border-primary/25 bg-accent text-accent-text"
                             )}
                           >
                             <PlayCircle
-                              className="size-3.5"
+                              className="size-4"
                               aria-hidden="true"
                             />
                             {watchedPct > 0
@@ -450,7 +456,7 @@ export function ExamsCatalogClient({
 
                     <Badge
                       className={cn(
-                        "shrink-0 gap-1.5 rounded-sm border px-2.5 py-0.5 text-xs font-extrabold sm:text-sm",
+                        "shrink-0 gap-1 rounded-md border px-2 py-0.5 text-[13px] font-medium",
                         isLive
                           ? "border-destructive/25 bg-destructive-subtle text-destructive-text"
                           : isUpcoming
@@ -474,13 +480,13 @@ export function ExamsCatalogClient({
 
                   {/* Title & Schedule Subtitle */}
                   <div className="flex flex-col gap-1.5">
-                    <h2 className="line-clamp-2 font-display text-base leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg">
+                    <h2 className="line-clamp-2 font-display text-lg leading-snug sm:text-xl font-semibold tracking-tight text-pretty wrap-anywhere text-foreground">
                       {exam.title}
                     </h2>
                     {exam.subjectName && (
-                      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:text-sm">
+                      <p className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
                         <BookOpen
-                          className="size-3.5 shrink-0 text-accent-text"
+                          className="size-4 shrink-0 text-muted-foreground"
                           aria-hidden="true"
                         />
                         <span className="truncate">{exam.subjectName}</span>
@@ -496,9 +502,9 @@ export function ExamsCatalogClient({
                       </p>
                     )}
                     {isLive && isResultSealed && exam.endsAtMs && (
-                      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                      <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground tabular-nums">
                         <Lock
-                          className="size-3.5 shrink-0 text-accent-text"
+                          className="size-4 shrink-0 text-muted-foreground"
                           aria-hidden="true"
                         />
                         <span>
@@ -511,46 +517,60 @@ export function ExamsCatalogClient({
                 </div>
 
                 {/* Clean Borderless Metadata Row + Primary CTA */}
-                <div className="mt-auto flex flex-col gap-4">
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/75 pt-4 text-sm tabular-nums sm:text-base">
-                    <div className="flex items-center gap-2 font-semibold text-muted-foreground">
-                      <FileText
-                        className="size-4 shrink-0 text-accent-text"
-                        aria-hidden="true"
-                      />
-                      <span>
-                        <strong className="font-extrabold text-foreground">
+                <div className="mt-auto flex flex-col gap-3">
+                  <dl
+                    aria-label="Exam details"
+                    className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg bg-muted/45 px-3 py-2 text-sm text-muted-foreground tabular-nums"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <dt>
+                        <FileText
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="sr-only">Questions</span>
+                      </dt>
+                      <dd className="whitespace-nowrap">
+                        <span className="font-semibold text-foreground">
                           {questionTotal}
-                        </strong>{" "}
+                        </span>{" "}
                         MCQs
-                      </span>
+                      </dd>
                     </div>
-                    <div className="flex items-center gap-2 font-semibold text-muted-foreground">
-                      <Clock
-                        className="size-4 shrink-0 text-accent-text"
-                        aria-hidden="true"
-                      />
-                      <span>
-                        <strong className="font-extrabold text-foreground">
+                    <div className="flex items-center gap-1.5">
+                      <dt>
+                        <Clock
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="sr-only">Duration</span>
+                      </dt>
+                      <dd className="whitespace-nowrap">
+                        <span className="font-semibold text-foreground">
                           {exam.durationMin}
-                        </strong>{" "}
+                        </span>{" "}
                         min
-                      </span>
+                      </dd>
                     </div>
-                    <div className="col-span-2 flex items-center gap-2 font-semibold text-muted-foreground">
-                      <Target
-                        className="size-4 shrink-0 text-accent-text"
-                        aria-hidden="true"
-                      />
-                      <span>
-                        Marking:{" "}
-                        <strong className="font-extrabold text-foreground">
-                          +{formatCentiMarks(exam.marksPerCorrectCenti)} / −
-                          {formatCentiMarks(exam.negativeMarkCenti)}
-                        </strong>
-                      </span>
+                    <div className="flex items-center gap-1.5">
+                      <dt>
+                        <Target
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="sr-only">
+                          Marking: correct answer / incorrect answer
+                        </span>
+                      </dt>
+                      <dd className="font-semibold whitespace-nowrap text-foreground">
+                        +{formatCentiMarks(exam.marksPerCorrectCenti)}{" "}
+                        <span className="font-normal text-muted-foreground">
+                          /
+                        </span>{" "}
+                        −{formatCentiMarks(exam.negativeMarkCenti)}
+                      </dd>
                     </div>
-                  </div>
+                  </dl>
 
                   <div className="flex flex-wrap items-center gap-2">
                     {hasStudyMaterial && (
@@ -558,7 +578,7 @@ export function ExamsCatalogClient({
                         asChild
                         variant="outline"
                         size="sm"
-                        className="h-10 rounded-md px-3.5 text-sm font-bold"
+                        className="h-10 rounded-lg px-3 text-sm font-medium"
                       >
                         <Link href={`/study-materials?examId=${exam.id}`}>
                           <BookOpen
@@ -567,7 +587,7 @@ export function ExamsCatalogClient({
                           />
                           Study Material
                           {materialVideoCount > 0 && (
-                            <span className="ml-0.5 text-xs font-extrabold text-accent-text tabular-nums">
+                            <span className="ml-0.5 text-sm font-extrabold text-accent-text tabular-nums">
                               ({materialVideoCount})
                             </span>
                           )}
@@ -580,7 +600,7 @@ export function ExamsCatalogClient({
                         variant={reminded ? "outline-primary" : "outline"}
                         size="sm"
                         className={cn(
-                          "h-10 flex-1 rounded-md text-sm font-extrabold",
+                          "h-10 flex-1 rounded-lg text-sm font-semibold",
                           reminded &&
                             "border-primary/40 bg-accent text-accent-text hover:text-accent-text"
                         )}
@@ -604,7 +624,7 @@ export function ExamsCatalogClient({
                       <Button
                         asChild
                         size="sm"
-                        className="h-10 flex-1 rounded-md text-sm font-extrabold"
+                        className="h-10 flex-1 rounded-lg text-sm font-semibold"
                       >
                         <Link href={`/exams/${exam.id}`}>
                           {exam.videoLesson &&

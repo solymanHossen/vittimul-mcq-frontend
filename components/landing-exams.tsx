@@ -13,6 +13,7 @@ import api from "@/lib/api"
 import type { Exam } from "@/types/domain"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
+import { CategoryBadge } from "@/components/ui/category-badge"
 
 const bn = new Intl.NumberFormat("bn-BD")
 const trackLabels: Record<string, string> = {
@@ -71,7 +72,7 @@ export function LandingExams() {
     return (
       <div
         lang="bn"
-        className="flex flex-col items-center rounded-[1.4rem] border border-border bg-surface-elevated shadow-sm px-6 py-8 text-center shadow-xs sm:px-8 sm:py-10"
+        className="flex flex-col items-center rounded-[1.4rem] border border-border bg-surface-elevated px-6 py-8 text-center shadow-sm shadow-xs sm:px-8 sm:py-10"
       >
         <span className="flex size-15 items-center justify-center rounded-2xl bg-accent text-primary">
           <CalendarDays
@@ -131,16 +132,19 @@ export function LandingExams() {
         return (
           <article
             key={exam.id}
-            className="group flex h-full transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md flex-col rounded-[1.4rem] border border-border bg-surface-elevated shadow-sm p-4 transition-[transform,box-shadow,background-color] ease-out sm:p-5"
+            className="group flex h-full flex-col rounded-[1.4rem] border border-border bg-surface-elevated p-4 shadow-sm transition-[background-color,border-color,box-shadow] transition-[transform,box-shadow,background-color] duration-150 ease-out hover:border-primary/40 hover:shadow-md sm:p-5"
           >
             <div className="flex flex-1 flex-col">
               {/* Top row: category pill + live/upcoming status pill */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
+                <CategoryBadge
+                  brandColor={exam.categoryColor}
+                  className="rounded-full px-3 py-1"
+                >
                   {exam.categoryName ||
                     trackLabels[exam.targetTrack] ||
                     exam.targetTrack}
-                </span>
+                </CategoryBadge>
                 <span
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold",
@@ -171,7 +175,8 @@ export function LandingExams() {
                     className="size-3.5 text-primary"
                     aria-hidden="true"
                   />
-                  {bn.format(exam.questionCount ?? exam.questionIds.length)}টি প্রশ্ন
+                  {bn.format(exam.questionCount ?? exam.questionIds.length)}টি
+                  প্রশ্ন
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="size-3.5 text-primary" aria-hidden="true" />

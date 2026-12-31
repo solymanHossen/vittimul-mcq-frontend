@@ -11,6 +11,8 @@ const badgeVariants = cva(
         dark: "border-transparent bg-primary text-primary-foreground",
         secondary: "border-border bg-muted text-foreground",
         accent: "border-primary/20 bg-accent text-accent-text",
+        category:
+          "border-category-badge-bg/20 bg-category-badge-subtle font-medium text-category-badge-subtle-fg",
         success: "border-success/30 bg-success-subtle text-success",
         warning: "border-warning/30 bg-warning-subtle text-warning",
         destructive:

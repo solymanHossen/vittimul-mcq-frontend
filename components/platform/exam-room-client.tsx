@@ -7,6 +7,7 @@ import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
 import { CategoryBrandIcon } from "@/lib/category-icons"
+import { CategoryBadge } from "@/components/ui/category-badge"
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
@@ -888,13 +889,13 @@ export function ExamRoomClient({
           icon={<PlayCircle aria-hidden="true" />}
           badge={
             examCategory ? (
-              <Badge className="gap-1.5 rounded-sm border border-category-badge-bg/25 bg-category-badge-subtle px-2 py-0.5 text-xs font-extrabold text-category-badge-subtle-fg">
+              <CategoryBadge brandColor={examCategory.brandColor}>
                 <CategoryBrandIcon
                   iconKey={examCategory.brandIcon}
                   className="size-3.5"
                 />
                 {examCategory.name}
-              </Badge>
+              </CategoryBadge>
             ) : undefined
           }
           actions={

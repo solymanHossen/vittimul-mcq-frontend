@@ -32,6 +32,7 @@ import type {
   QuestionOption,
 } from "@/types/domain"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { CategoryBadge } from "@/components/ui/category-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -842,9 +843,9 @@ export function ArchiveExplorerClient({
                   <div className="flex flex-col gap-3">
                     <div className="flex w-full items-center justify-between gap-3">
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <Badge className="rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text sm:text-sm">
+                        <CategoryBadge brandColor={item.categoryColor}>
                           {item.categoryName}
-                        </Badge>
+                        </CategoryBadge>
                         {item.archiveYear && (
                           <span className="text-sm font-extrabold text-muted-foreground tabular-nums">
                             {item.archiveYear}

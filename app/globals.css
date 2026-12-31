@@ -313,3 +313,16 @@
     color: #111111 !important;
   }
 }
+
+/* Per-item category palettes must not inherit the selected workspace category. */
+.category-brand-badge {
+  --category-badge-bg: var(--category-light-color);
+  --category-badge-subtle: var(--category-light-surface);
+  --category-badge-subtle-fg: var(--category-light-ink);
+}
+
+.dark .category-brand-badge {
+  --category-badge-bg: var(--category-dark-color);
+  --category-badge-subtle: var(--category-dark-surface);
+  --category-badge-subtle-fg: var(--category-dark-ink);
+}

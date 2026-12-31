@@ -70,6 +70,7 @@ export interface StudyMaterialExamOption {
   title: string
   type: ExamType
   categoryName: string
+  categoryColor?: string | null
   subjectId: string | null
   subjectName: string | null
   videoLessonId: string | null
@@ -217,6 +218,7 @@ export interface Exam {
   categoryId?: string | null
   categoryCode?: string
   categoryName?: string
+  categoryColor?: string | null
   subjectId?: string | null
   subjectName?: string | null
   visibility: ExamVisibility

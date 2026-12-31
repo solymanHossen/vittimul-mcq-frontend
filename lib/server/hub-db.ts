@@ -945,6 +945,24 @@ function aggregateStudyMaterialAttempts(params: {
   }
 }
 
+// Legacy/custom exams can have a target track without an explicit category relation.
+async function getFallbackCategoryColors(
+  rows: Array<{
+    targetTrack: string
+    categoryRef?: { brandColor?: string | null } | null
+  }>
+): Promise<Map<string, string>> {
+  const codes = [...new Set(
+    rows.filter((row) => !row.categoryRef?.brandColor).map((row) => row.targetTrack)
+  )]
+  if (!codes.length) return new Map()
+  const categories = await prisma.examCategory.findMany({
+    where: { code: { in: codes }, deletedAt: null },
+    select: { code: true, brandColor: true },
+  })
+  return new Map(categories.map((category) => [category.code, category.brandColor]))
+}
+
 export const hubDb = {
   curriculum: {
     async getGraph(
@@ -998,6 +1016,7 @@ export const hubDb = {
             title: e.title,
             type: e.type,
             categoryName: e.categoryName ?? e.targetTrack,
+            categoryColor: getHubState().categories.find((category) => category.id === e.categoryId || category.code === (e.categoryCode ?? e.targetTrack))?.brandColor ?? null,
             subjectId: e.subjectId ?? null,
             subjectName: e.subjectId
               ? (e.subjectName ?? subjectMap.get(e.subjectId) ?? null)
@@ -1129,7 +1148,7 @@ export const hubDb = {
             minVideoWatchPercent: true,
             startsAt: true,
             endsAt: true,
-            categoryRef: { select: { name: true } },
+            categoryRef: { select: { name: true, brandColor: true } },
             subjectRef: { select: { id: true, name: true } },
           },
           orderBy: { createdAt: "desc" },
@@ -1231,12 +1250,14 @@ export const hubDb = {
         durationSec: v.durationSec,
         topicId: v.topicId,
       }))
+      const categoryColors = await getFallbackCategoryColors(activeExamRows)
       const activeExams: StudyMaterialExamOption[] = activeExamRows.map(
         (e) => ({
           id: e.id,
           title: e.title,
           type: e.type,
           categoryName: e.categoryRef?.name ?? e.targetTrack,
+          categoryColor: e.categoryRef?.brandColor ?? categoryColors.get(e.targetTrack) ?? null,
           subjectId: e.subjectId ?? null,
           subjectName: e.subjectRef?.name ?? null,
           videoLessonId: e.videoLessonId ?? null,
@@ -1405,6 +1426,7 @@ export const hubDb = {
           }
           return {
             ...e,
+            categoryColor: getHubState().categories.find((category) => category.id === e.categoryId || category.code === (e.categoryCode ?? e.targetTrack))?.brandColor ?? null,
             subjectId: e.subjectId ?? null,
             subjectName: e.subjectId
               ? (e.subjectName ?? subjectMap.get(e.subjectId) ?? null)
@@ -1483,7 +1505,7 @@ export const hubDb = {
             AND: andConditions,
           },
           include: {
-            categoryRef: { select: { id: true, code: true, name: true } },
+            categoryRef: { select: { id: true, code: true, name: true, brandColor: true } },
             subjectRef: { select: { id: true, name: true } },
             videoLesson: {
               select: {
@@ -1502,6 +1524,7 @@ export const hubDb = {
           take: takeLimit,
         })
 
+        const categoryColors = await getFallbackCategoryColors(rows)
         const subjectIds = Array.from(
           new Set(
             rows
@@ -1557,6 +1580,7 @@ export const hubDb = {
             categoryId: e.categoryId,
             categoryCode: e.categoryRef?.code ?? e.targetTrack,
             categoryName: e.categoryRef?.name ?? e.targetTrack,
+            categoryColor: e.categoryRef?.brandColor ?? categoryColors.get(e.targetTrack) ?? null,
             subjectId: e.subjectId ?? null,
             subjectName: e.subjectRef?.name ?? null,
             visibility: e.visibility,
@@ -1762,7 +1786,7 @@ export const hubDb = {
         prisma.exam.findMany({
           where: activeWhere,
           include: {
-            categoryRef: { select: { id: true, code: true, name: true } },
+            categoryRef: { select: { id: true, code: true, name: true, brandColor: true } },
             subjectRef: { select: { id: true, name: true } },
             videoLesson: {
               select: {
@@ -1786,6 +1810,7 @@ export const hubDb = {
         prisma.exam.count({ where: upcomingWhere }),
       ])
 
+      const categoryColors = await getFallbackCategoryColors(rows)
       const total =
         normalizedTab === "LIVE"
           ? liveCount
@@ -1847,6 +1872,7 @@ export const hubDb = {
             categoryId: e.categoryId,
             categoryCode: e.categoryRef?.code ?? e.targetTrack,
             categoryName: e.categoryRef?.name ?? e.targetTrack,
+            categoryColor: e.categoryRef?.brandColor ?? categoryColors.get(e.targetTrack) ?? null,
             subjectId: e.subjectId ?? null,
             subjectName: e.subjectRef?.name ?? null,
             visibility: e.visibility,
