@@ -12,6 +12,7 @@ import { normalizeHexColor, DEFAULT_BRAND_COLOR } from "@/lib/brand-colors"
 import { normalizeBrandIcon } from "@/lib/category-icons"
 import {
   classifyDeckCardState,
+  excludeReservedLiveExamQuestionsWhere,
   getActiveExamLockState,
 } from "@/lib/server/review-helpers"
 import { FSRS_SCHEDULER_VERSION, previewFsrsIntervals } from "@/lib/engine/fsrs"
@@ -99,6 +100,7 @@ async function handleGetDeckDetail(
         {
           question: {
             deletedAt: null,
+            ...excludeReservedLiveExamQuestionsWhere(new Date(nowMs)),
             ...(lockedQuestionIds.length > 0
               ? { id: { notIn: lockedQuestionIds } }
               : {}),

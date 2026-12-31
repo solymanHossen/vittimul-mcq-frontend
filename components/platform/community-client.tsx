@@ -228,8 +228,12 @@ export function CommunityClient({
     setPosting(true)
     try {
       const hashtags = Array.from(
-        postText.matchAll(/#([\p{L}\p{N}_-]+)/gu)
-      ).map((m) => m[1]!)
+        new Set(
+          Array.from(postText.matchAll(/#([\p{L}\p{N}_-]+)/gu))
+            .map((m) => (m[1] ?? "").slice(0, 30))
+            .filter(Boolean)
+        )
+      ).slice(0, 5)
       const res = await api.post<{ post: CommunityPost }>("/community", {
         action: "CREATE_POST",
         content: postText.trim(),

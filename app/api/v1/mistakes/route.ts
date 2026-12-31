@@ -28,6 +28,20 @@ async function handleGetMistakes(request: NextRequest) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
   }
 
+  if (!isMemoryTestMode()) {
+    const { hasActiveRankedOrLive } = await getActiveExamLockState(
+      auth.user.id,
+      Date.now()
+    )
+    if (hasActiveRankedOrLive) {
+      return apiError(
+        "Wrong & unanswered explanations are paused while a live exam or friend challenge is in progress.",
+        403,
+        "LIVE_EXAM_IN_PROGRESS"
+      )
+    }
+  }
+
   const sp = request.nextUrl.searchParams
   const rawOutcome = (sp.get("outcome") ?? "WRONG").trim().toUpperCase()
   const outcome =

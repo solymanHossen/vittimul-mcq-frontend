@@ -205,6 +205,7 @@ export function AdminBillingPanel() {
     badgeText: "",
     monthlyTaka: "299",
     quarterlyTaka: "799",
+    semiAnnualTaka: "1499",
     yearlyTaka: "2499",
     lifetimeTaka: "4999",
     dailyExamLimit: "",
@@ -346,6 +347,7 @@ export function AdminBillingPanel() {
         badgeText: planForm.badgeText.trim() || null,
         monthlyPricePaisa: takaToPaisa(planForm.monthlyTaka),
         quarterlyPricePaisa: takaToPaisa(planForm.quarterlyTaka),
+        semiAnnualPricePaisa: takaToPaisa(planForm.semiAnnualTaka),
         yearlyPricePaisa: takaToPaisa(planForm.yearlyTaka),
         lifetimePricePaisa: takaToPaisa(planForm.lifetimeTaka),
         dailyExamLimit: parseOptionalInt(planForm.dailyExamLimit),
@@ -498,6 +500,7 @@ export function AdminBillingPanel() {
       badgeText: plan.badgeText ?? "",
       monthlyTaka: String(plan.monthlyPricePaisa / 100),
       quarterlyTaka: String(plan.quarterlyPricePaisa / 100),
+      semiAnnualTaka: String((plan.semiAnnualPricePaisa ?? 0) / 100),
       yearlyTaka: String(plan.yearlyPricePaisa / 100),
       lifetimeTaka: String(plan.lifetimePricePaisa / 100),
       dailyExamLimit:
@@ -532,6 +535,7 @@ export function AdminBillingPanel() {
       badgeText: "",
       monthlyTaka: "399",
       quarterlyTaka: "999",
+      semiAnnualTaka: "1799",
       yearlyTaka: "2999",
       lifetimeTaka: "5999",
       dailyExamLimit: "",
@@ -1729,6 +1733,9 @@ export function AdminBillingPanel() {
                           <SelectItem value="QUARTERLY">
                             Quarterly (90d)
                           </SelectItem>
+                          <SelectItem value="SEMI_ANNUAL">
+                            6 Months (180d)
+                          </SelectItem>
                           <SelectItem value="YEARLY">Yearly (365d)</SelectItem>
                           <SelectItem value="LIFETIME">Lifetime</SelectItem>
                         </SelectGroup>
@@ -2223,6 +2230,27 @@ export function AdminBillingPanel() {
                       setPlanForm((p) => ({
                         ...p,
                         quarterlyTaka: e.target.value,
+                      }))
+                    }
+                    className={MODAL_INPUT_CLASS}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel
+                    htmlFor="p-sa"
+                    className="text-sm font-extrabold"
+                  >
+                    6 Months (৳)
+                  </FieldLabel>
+                  <Input
+                    id="p-sa"
+                    type="number"
+                    min="0"
+                    value={planForm.semiAnnualTaka}
+                    onChange={(e) =>
+                      setPlanForm((p) => ({
+                        ...p,
+                        semiAnnualTaka: e.target.value,
                       }))
                     }
                     className={MODAL_INPUT_CLASS}

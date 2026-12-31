@@ -1,7 +1,12 @@
+import type { Metadata } from "next"
 import { Suspense } from "react"
 import { requireServerSession } from "@/auth"
 import { WorkspaceShell } from "@/components/platform/workspace-shell"
 import { WorkspaceLoading } from "@/components/ui/workspace-loading"
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+}
 
 async function WorkspaceGuard({ children }: { children: React.ReactNode }) {
   const session = await requireServerSession()

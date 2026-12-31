@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { auth } from "@/auth"
+import { requireServerSession } from "@/auth"
 import { isAdminRole } from "@/auth.config"
 import { redirect } from "next/navigation"
 import { AdminStudioClient } from "@/components/platform/admin-studio-client"
@@ -7,8 +7,7 @@ import { AdminStudioClient } from "@/components/platform/admin-studio-client"
 export const metadata: Metadata = { title: "Activity Log · Admin" }
 
 export default async function AdminAuditPage() {
-  const session = await auth()
-  if (!session?.user) redirect("/login")
+  const session = await requireServerSession()
   if (!isAdminRole(session.user.role)) redirect("/admin")
   return (
     <AdminStudioClient

@@ -12,7 +12,7 @@ import {
 
 const toggleReadSchema = z.object({
   entityType: z.enum(["EXAM", "PAPER"]),
-  entityId: z.string().trim().min(1).max(64),
+  entityId: z.string().trim().min(1).max(30),
   checked: z.boolean(),
 })
 

@@ -567,10 +567,17 @@ export const adminDb = {
       })
       if (!existing) return false
 
-      await prisma.topic.update({
-        where: { id },
-        data: { deletedAt: new Date(), activeMarker: null },
-      })
+      const now = new Date()
+      await prisma.$transaction([
+        prisma.topic.update({
+          where: { id },
+          data: { deletedAt: now, activeMarker: null },
+        }),
+        prisma.question.updateMany({
+          where: { topicId: id, deletedAt: null },
+          data: { deletedAt: now },
+        }),
+      ])
       return true
     },
 
@@ -1397,6 +1404,7 @@ export const adminDb = {
           ownerId: actorId,
           status: "PUBLISHED",
           latestVersion: 1,
+          questionCount: qIds.length,
           durationMin: input.durationMin,
           marksPerCorrectCenti: 100,
           negativeMarkCenti: input.negativeMarkCenti,
@@ -1479,6 +1487,7 @@ export const adminDb = {
           categoryId: folder.categoryId,
           status: "PUBLISHED",
           latestVersion: 1,
+          questionCount: selectedQuestions.length,
           durationMin: input.durationMin,
           marksPerCorrectCenti: 100,
           negativeMarkCenti: input.negativeMarkCenti,
@@ -1597,13 +1606,18 @@ export const adminDb = {
       })
       if (!paper) return false
 
-      await prisma.questionBankPaper.update({
-        where: { id },
-        data: { deletedAt: new Date() },
-      })
-      await prisma.questionBankFolder.updateMany({
-        where: { id: paper.folderId, paperCount: { gt: 0 } },
-        data: { paperCount: { decrement: 1 } },
+      await prisma.$transaction(async (tx) => {
+        await tx.questionBankPaper.update({
+          where: { id },
+          data: { deletedAt: new Date() },
+        })
+        await tx.$executeRaw`
+          UPDATE question_bank_folders
+          SET
+            paperCount = GREATEST(0, paperCount - 1),
+            totalQuestions = GREATEST(0, totalQuestions - ${paper.questionCount})
+          WHERE id = ${paper.folderId}
+        `
       })
       return true
     },
@@ -1792,6 +1806,7 @@ export const adminDb = {
           ownerId: actorId,
           status: "PUBLISHED",
           latestVersion: 1,
+          questionCount: qIds.length,
           durationMin: input.durationMin,
           marksPerCorrectCenti: input.marksPerCorrectCenti,
           negativeMarkCenti: input.negativeMarkCenti,
@@ -1878,6 +1893,7 @@ export const adminDb = {
           subjectId: subject?.id ?? null,
           status: "PUBLISHED",
           latestVersion: 1,
+          questionCount: selectedQuestions.length,
           durationMin: input.durationMin,
           marksPerCorrectCenti: input.marksPerCorrectCenti,
           negativeMarkCenti: input.negativeMarkCenti,
@@ -2053,7 +2069,7 @@ export const adminDb = {
         data: { endsAt: targetDate },
       })
       void invalidateCacheByPrefix("exams:")
-      void invalidateCacheByPrefix(`merit:${examId}`)
+      void invalidateCacheByPrefix(`merit:v2:${examId}`)
       void invalidateCacheByPrefix(`exam:participants:${examId}`)
       return { ok: true, endsAtMs: targetDate ? targetDate.getTime() : null }
     },

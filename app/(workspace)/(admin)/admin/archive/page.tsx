@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { auth } from "@/auth"
-import { redirect } from "next/navigation"
+import { requireServerSession } from "@/auth"
+import { isAdminRole } from "@/auth.config"
 import { AdminArchivePanel } from "@/components/platform/admin-archive-panel"
 import { Button } from "@/components/ui/button"
 import { ExternalLink } from "lucide-react"
@@ -9,8 +9,7 @@ import { ExternalLink } from "lucide-react"
 export const metadata: Metadata = { title: "Archive Lifecycle · Admin" }
 
 export default async function AdminArchivePage() {
-  const session = await auth()
-  if (!session?.user) redirect("/login")
+  const session = await requireServerSession()
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
@@ -28,7 +27,7 @@ export default async function AdminArchivePage() {
           </Link>
         </Button>
       </div>
-      <AdminArchivePanel />
+      <AdminArchivePanel isAdmin={isAdminRole(session.user.role)} />
     </div>
   )
 }

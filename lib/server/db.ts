@@ -412,6 +412,7 @@ export const db = {
       role?: UserRole
       isActive?: boolean
       emailVerified?: boolean
+      referredById?: string | null
     }): Promise<StoredUser> {
       const normalized = input.email.trim().toLowerCase()
       const normalizedPhone = input.phone
@@ -464,9 +465,29 @@ export const db = {
           role: input.role ?? "STUDENT",
           isActive: input.isActive ?? true,
           emailVerified: input.emailVerified ?? false,
+          ...(input.referredById ? { referredById: input.referredById } : {}),
         },
       })
       return mapPrismaUser(created)
+    },
+
+    async findIdByReferralCode(code: string): Promise<string | null> {
+      const normalized = code.trim().toUpperCase()
+      if (!normalized) return null
+      if (isMemoryTestMode()) {
+        const state = await ensureMemory()
+        const match = state.users.find(
+          (u) =>
+            u.id.slice(-8).toUpperCase() ===
+            normalized.replace(/^REF-/, "")
+        )
+        return match?.id ?? null
+      }
+      const row = await prisma.user.findUnique({
+        where: { referralCode: normalized },
+        select: { id: true },
+      })
+      return row?.id ?? null
     },
 
     async createOrFindByPhone(input: {

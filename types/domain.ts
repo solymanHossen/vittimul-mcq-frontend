@@ -121,6 +121,8 @@ export interface ExamVideoGateInfo {
   examId: string
   examTitle: string
   durationMin: number
+  supportsOmr?: boolean
+  omrExtraMin?: number
   questionCount: number
   marksPerCorrectCenti: number
   negativeMarkCenti: number
@@ -326,6 +328,7 @@ export interface StudyResourceDto {
   contentMd: string | null
   pageCount: number
   isFree: boolean
+  isLocked?: boolean
   categoryId: string | null
   categoryName: string | null
   subjectId: string | null
@@ -514,6 +517,7 @@ export interface ArchivedExamItem {
   archivedAtMs: number
   archiveReason: string | null
   durationMin: number
+  supportsOmr?: boolean
   marksPerCorrectCenti: number
   negativeMarkCenti: number
   questionCount: number

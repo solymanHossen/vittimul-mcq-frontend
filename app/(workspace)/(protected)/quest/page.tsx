@@ -1,7 +1,6 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
-import { redirect } from "next/navigation"
-import { auth } from "@/auth"
+import { requireServerSession } from "@/auth"
 import { QuestGameClient } from "@/components/platform/quest-game-client"
 import { WorkspaceLoading } from "@/components/ui/workspace-loading"
 
@@ -12,10 +11,7 @@ export const metadata: Metadata = {
 }
 
 export default async function QuestPage() {
-  const session = await auth()
-  if (!session?.user) {
-    redirect("/login")
-  }
+  await requireServerSession()
 
   return (
     <Suspense fallback={<WorkspaceLoading />}>

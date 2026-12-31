@@ -3,7 +3,7 @@
 import { Fragment, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
@@ -131,12 +131,10 @@ export function QuestionBankClient({
     useState<FolderSectionFilter>("ALL")
 
   // Study Reader State (inline study mode with full question list & answer toggle)
+  const queryClient = useQueryClient()
   const [selectedPaperId, setSelectedPaperId] = useState<string | null>(
     initialPaperId ?? null
   )
-  const { isBookmarked, toggleBookmark } = useQuestionBookmarks({
-    enabled: Boolean(selectedPaperId),
-  })
   const [optimisticPaper, setOptimisticPaper] =
     useState<QuestionBankPaper | null>(null)
   const [revealedIds, setRevealedIds] = useState<string[]>([])
@@ -149,6 +147,9 @@ export function QuestionBankClient({
     topicId?: string
     authority?: string
   } | null>(null)
+  const { isBookmarked, toggleBookmark } = useQuestionBookmarks({
+    enabled: Boolean(selectedPaperId || lensReader),
+  })
   const [selectedAudioIds, setSelectedAudioIds] = useState<string[]>([])
   const [audioQueue, setAudioQueue] = useState<AudioQuestionItem[] | null>(null)
   const [audioStartIndex, setAudioStartIndex] = useState(0)
@@ -221,6 +222,7 @@ export function QuestionBankClient({
     return (readPaperQuery.data ?? []).includes(paperId)
   }
   const markPaperChecked = async (paperId: string, checked: boolean) => {
+    const prevVal = isPaperChecked(paperId)
     setCheckedPaperOverrides((prev) => ({ ...prev, [paperId]: checked }))
     try {
       await api.post("/read-status", {
@@ -228,8 +230,12 @@ export function QuestionBankClient({
         entityId: paperId,
         checked,
       })
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.readStatus.type("PAPER"),
+      })
     } catch {
-      // non-blocking
+      setCheckedPaperOverrides((prev) => ({ ...prev, [paperId]: prevVal }))
+      toast.error("রিড স্ট্যাটাস সেভ করা যায়নি।")
     }
   }
 
@@ -542,7 +548,7 @@ export function QuestionBankClient({
                     removeOfflinePack(offlineKey)
                     toast.success("অফলাইন সেভ থেকে সরানো হয়েছে।")
                   } else {
-                    saveOfflinePack({
+                    const ok = saveOfflinePack({
                       id: offlineKey,
                       kind: "PAPER",
                       title: activePaper.title,
@@ -550,7 +556,13 @@ export function QuestionBankClient({
                       questionCount: readerQuestions.length,
                       payload: readerQuestions,
                     })
-                    toast.success("অফলাইন পড়ার জন্য সেভ হয়েছে!")
+                    if (ok) {
+                      toast.success("অফলাইন পড়ার জন্য সেভ হয়েছে!")
+                    } else {
+                      toast.error(
+                        "ব্রাউজার স্টোরেজ পূর্ণ বা সীমাবদ্ধ — অফলাইন সেভ করা যায়নি।"
+                      )
+                    }
                   }
                   setOfflineTick((t) => t + 1)
                 }}
@@ -606,10 +618,13 @@ export function QuestionBankClient({
           </div>
         </header>
 
-        {loadError && (
+        {(loadError || (!activePaper && lensQuestionsQuery.isError)) && (
           <Alert variant="destructive" role="alert">
             <AlertDescription className="text-sm font-bold">
-              {loadError}
+              {loadError ||
+                (lensQuestionsQuery.error instanceof ApiError
+                  ? lensQuestionsQuery.error.message
+                  : "প্রশ্নগুলো লোড করা যায়নি। আবার চেষ্টা করুন।")}
             </AlertDescription>
           </Alert>
         )}
@@ -853,10 +868,13 @@ export function QuestionBankClient({
 
     return (
       <div className="flex w-full min-w-0 flex-col gap-5">
-        {loadError && (
+        {(loadError || (!activePaper && lensQuestionsQuery.isError)) && (
           <Alert variant="destructive" role="alert">
             <AlertDescription className="text-sm font-bold">
-              {loadError}
+              {loadError ||
+                (lensQuestionsQuery.error instanceof ApiError
+                  ? lensQuestionsQuery.error.message
+                  : "প্রশ্নগুলো লোড করা যায়নি। আবার চেষ্টা করুন।")}
             </AlertDescription>
           </Alert>
         )}
@@ -1295,6 +1313,32 @@ export function QuestionBankClient({
             <Skeleton className="h-32 rounded-xl" />
             <Skeleton className="h-32 rounded-xl" />
           </div>
+        ) : lensesQuery.isError ? (
+          <EmptyState
+            icon={<Layers aria-hidden="true" />}
+            title={
+              lensesQuery.error instanceof ApiError &&
+              lensesQuery.error.code === "LIVE_EXAM_IN_PROGRESS"
+                ? "লাইভ পরীক্ষা চলমান"
+                : "টপিক তালিকা লোড করা যায়নি"
+            }
+            description={
+              lensesQuery.error instanceof ApiError
+                ? lensesQuery.error.message
+                : "আবার চেষ্টা করুন।"
+            }
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void lensesQuery.refetch()}
+                className="rounded-md font-bold"
+              >
+                আবার চেষ্টা করুন
+              </Button>
+            }
+          />
         ) : (lensesQuery.data?.topics ?? []).length === 0 ? (
           <EmptyState
             icon={<Layers aria-hidden="true" />}
@@ -1347,6 +1391,32 @@ export function QuestionBankClient({
             <Skeleton className="h-36 rounded-xl" />
             <Skeleton className="h-36 rounded-xl" />
           </div>
+        ) : lensesQuery.isError ? (
+          <EmptyState
+            icon={<Building2 aria-hidden="true" />}
+            title={
+              lensesQuery.error instanceof ApiError &&
+              lensesQuery.error.code === "LIVE_EXAM_IN_PROGRESS"
+                ? "লাইভ পরীক্ষা চলমান"
+                : "কর্তৃপক্ষ তালিকা লোড করা যায়নি"
+            }
+            description={
+              lensesQuery.error instanceof ApiError
+                ? lensesQuery.error.message
+                : "আবার চেষ্টা করুন।"
+            }
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void lensesQuery.refetch()}
+                className="rounded-md font-bold"
+              >
+                আবার চেষ্টা করুন
+              </Button>
+            }
+          />
         ) : (lensesQuery.data?.authorities ?? []).length === 0 ? (
           <EmptyState
             icon={<Building2 aria-hidden="true" />}

@@ -40,7 +40,7 @@ async function handleRegister(request: NextRequest) {
   const parsed = await parseValidatedBody(request, registerApiSchema)
   if (!parsed.ok) return parsed.response
 
-  const { email, password, phone } = parsed.data
+  const { email, password, phone, referralCode } = parsed.data
   const name = parsed.data.name?.trim() ? parsed.data.name.trim() : null
 
   const existing = await db.users.findByEmail(email)
@@ -63,6 +63,10 @@ async function handleRegister(request: NextRequest) {
     }
   }
 
+  const referredById = referralCode
+    ? await db.users.findIdByReferralCode(referralCode).catch(() => null)
+    : null
+
   const passwordHash = await hashPassword(password)
   let user
   try {
@@ -76,6 +80,7 @@ async function handleRegister(request: NextRequest) {
       role: "STUDENT",
       isActive: true,
       emailVerified: false,
+      referredById,
     })
   } catch (err) {
     const prismaErr = err as { code?: string }

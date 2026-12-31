@@ -136,10 +136,10 @@ export function ChallengesClient({
 
   const [setupOpen, setSetupOpen] = useState(false)
   const [battleSubjectId, setBattleSubjectId] = useState("ALL")
-  const [battlePart, setBattlePart] = useState("All Parts")
   const [battleTopicId, setBattleTopicId] = useState("ALL")
   const [battleQuestionCount, setBattleQuestionCount] = useState(15)
   const [matching, setMatching] = useState(false)
+  const [completingBattle, setCompletingBattle] = useState(false)
   const [activeBattle, setActiveBattle] = useState<ActiveBattleState | null>(
     null
   )
@@ -197,10 +197,18 @@ export function ChallengesClient({
   const challenges = challengesQuery.data ?? EMPTY_CHALLENGES
   const mnemonics = mnemonicsQuery.data ?? EMPTY_MNEMONICS
   const exams = examsQuery.data ?? EMPTY_EXAMS
+  const eligibleChallengeExams = useMemo(
+    () => exams.filter((e) => e.type !== "LIVE_MODEL_TEST"),
+    [exams]
+  )
   const matches = battlesQuery.data ?? EMPTY_MATCHES
   const subjects = curriculumQuery.data?.subjects ?? EMPTY_SUBJECTS
   const topics = curriculumQuery.data?.topics ?? EMPTY_TOPICS
-  const selectedExamId = selectedExamIdState || exams[0]?.id || ""
+  const selectedExamId =
+    selectedExamIdState &&
+    eligibleChallengeExams.some((e) => e.id === selectedExamIdState)
+      ? selectedExamIdState
+      : (eligibleChallengeExams[0]?.id ?? "")
   const loading =
     (challengesQuery.isPending && !challengesQuery.data) ||
     (examsQuery.isPending && !examsQuery.data)
@@ -417,20 +425,36 @@ export function ChallengesClient({
       )
 
       if (isLast) {
-        const res = await api.post<{ match: BattleMatch }>("/battles", {
-          action: "COMPLETE",
-          battleToken: activeBattle.battleToken,
-          answers: nextAnswers,
-        })
-        setActiveBattle((prev) =>
-          prev
-            ? { ...prev, finished: true, recordedMatch: res.data.match }
-            : null
-        )
-        queryClient.setQueryData<BattleMatch[]>(["battles"], (prev) => [
-          res.data.match,
-          ...(prev ?? []),
-        ])
+        setCompletingBattle(true)
+        try {
+          const res = await api.post<{ match: BattleMatch }>("/battles", {
+            action: "COMPLETE",
+            battleToken: activeBattle.battleToken,
+            answers: nextAnswers,
+          })
+          setActiveBattle((prev) =>
+            prev
+              ? { ...prev, finished: true, recordedMatch: res.data.match }
+              : null
+          )
+          queryClient.setQueryData<BattleMatch[]>(["battles"], (prev) => [
+            res.data.match,
+            ...(prev ?? []),
+          ])
+          void Promise.all([
+            queryClient.invalidateQueries({
+              queryKey: queryKeys.workspaceSummary(true),
+            }),
+            queryClient.invalidateQueries({
+              queryKey: queryKeys.workspaceSummary(false),
+            }),
+            queryClient.invalidateQueries({
+              queryKey: queryKeys.leaderboard.all,
+            }),
+          ])
+        } finally {
+          setCompletingBattle(false)
+        }
       }
     } catch (err) {
       setError(
@@ -450,19 +474,60 @@ export function ChallengesClient({
     }
   }
 
+  const retryCompleteBattle = async () => {
+    if (!activeBattle || completingBattle) return
+    setError("")
+    setCompletingBattle(true)
+    try {
+      const res = await api.post<{ match: BattleMatch }>("/battles", {
+        action: "COMPLETE",
+        battleToken: activeBattle.battleToken,
+        answers: activeBattle.answers,
+      })
+      setActiveBattle((prev) =>
+        prev
+          ? { ...prev, finished: true, recordedMatch: res.data.match }
+          : null
+      )
+      queryClient.setQueryData<BattleMatch[]>(["battles"], (prev) => [
+        res.data.match,
+        ...(prev ?? []),
+      ])
+      void Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.workspaceSummary(true),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.workspaceSummary(false),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.leaderboard.all,
+        }),
+      ])
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Unable to record battle result. Please try again."
+      )
+    } finally {
+      setCompletingBattle(false)
+    }
+  }
+
   const nextBattleQuestion = () => {
-    setActiveBattle((prev) =>
-      prev
-        ? {
-            ...prev,
-            currentIndex: prev.currentIndex + 1,
-            selectedKey: null,
-            correctKey: null,
-            explanation: null,
-            checkingAnswer: false,
-          }
-        : null
-    )
+    setActiveBattle((prev) => {
+      if (!prev) return null
+      if (prev.currentIndex >= prev.questions.length - 1) return prev
+      return {
+        ...prev,
+        currentIndex: prev.currentIndex + 1,
+        selectedKey: null,
+        correctKey: null,
+        explanation: null,
+        checkingAnswer: false,
+      }
+    })
   }
 
   const createChallenge = async () => {
@@ -944,17 +1009,34 @@ export function ChallengesClient({
                             className="text-sm leading-relaxed font-semibold wrap-anywhere text-pretty text-muted-foreground sm:text-base"
                             content={activeBattle.explanation ?? ""}
                           />
-                          <Button
-                            size="sm"
-                            className="h-11 shrink-0 rounded-md px-5 text-sm font-extrabold sm:text-base"
-                            onClick={nextBattleQuestion}
-                          >
-                            Next Question
-                            <ArrowRight
-                              data-icon="inline-end"
-                              aria-hidden="true"
-                            />
-                          </Button>
+                          {activeBattle.currentIndex >=
+                          activeBattle.questions.length - 1 ? (
+                            <Button
+                              size="sm"
+                              disabled={completingBattle}
+                              className="h-11 shrink-0 rounded-md px-5 text-sm font-extrabold sm:text-base"
+                              onClick={() => void retryCompleteBattle()}
+                            >
+                              {completingBattle && (
+                                <Spinner data-icon="inline-start" />
+                              )}
+                              {completingBattle
+                                ? "Finishing..."
+                                : "Finish Battle"}
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              className="h-11 shrink-0 rounded-md px-5 text-sm font-extrabold sm:text-base"
+                              onClick={nextBattleQuestion}
+                            >
+                              Next Question
+                              <ArrowRight
+                                data-icon="inline-end"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1148,11 +1230,17 @@ export function ChallengesClient({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      {exams.map((exam) => (
-                        <SelectItem key={exam.id} value={exam.id}>
-                          {exam.title}
+                      {eligibleChallengeExams.length === 0 ? (
+                        <SelectItem value="__none__" disabled>
+                          No practice exams available yet
                         </SelectItem>
-                      ))}
+                      ) : (
+                        eligibleChallengeExams.map((exam) => (
+                          <SelectItem key={exam.id} value={exam.id}>
+                            {exam.title}
+                          </SelectItem>
+                        ))
+                      )}
                     </SelectGroup>
                   </SelectContent>
                 </Select>
@@ -1387,30 +1475,6 @@ export function ChallengesClient({
                   </SelectContent>
                 </Select>
               </Field>
-
-              <Field>
-                <FieldLabel
-                  htmlFor="battle-part-select"
-                  className="text-sm font-extrabold"
-                >
-                  Subject Part
-                </FieldLabel>
-                <Select value={battlePart} onValueChange={setBattlePart}>
-                  <SelectTrigger
-                    id="battle-part-select"
-                    className="h-11 w-full rounded-md text-sm font-bold"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="All Parts">All Parts</SelectItem>
-                      <SelectItem value="1st Paper">1st Paper</SelectItem>
-                      <SelectItem value="2nd Paper">2nd Paper</SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
             </div>
 
             <Field>
@@ -1454,17 +1518,27 @@ export function ChallengesClient({
               </div>
               <Slider
                 min={5}
-                max={100}
+                max={50}
                 step={5}
-                value={[battleQuestionCount]}
-                onValueChange={(vals) => setBattleQuestionCount(vals[0] ?? 15)}
+                value={[Math.min(50, battleQuestionCount)]}
+                onValueChange={(vals) =>
+                  setBattleQuestionCount(Math.min(50, vals[0] ?? 15))
+                }
               />
               <div className="flex justify-between text-sm font-bold text-muted-foreground tabular-nums">
                 <span>5</span>
-                <span>100</span>
+                <span>50</span>
               </div>
             </Field>
           </FieldGroup>
+
+          {error && (
+            <Alert variant="destructive" role="alert">
+              <AlertDescription className="text-xs font-bold">
+                {error}
+              </AlertDescription>
+            </Alert>
+          )}
 
           <DialogFooter className="pt-3">
             <Button

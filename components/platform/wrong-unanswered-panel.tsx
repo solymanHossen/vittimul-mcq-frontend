@@ -265,6 +265,32 @@ export function WrongUnansweredPanel() {
           <Skeleton className="h-36 rounded-xl" />
           <Skeleton className="h-36 rounded-xl" />
         </div>
+      ) : query.isError ? (
+        <EmptyState
+          icon={<Lock aria-hidden="true" />}
+          title={
+            query.error instanceof ApiError &&
+            query.error.code === "LIVE_EXAM_IN_PROGRESS"
+              ? "লাইভ পরীক্ষা চলমান"
+              : "প্রশ্নগুলো লোড করা যায়নি"
+          }
+          description={
+            query.error instanceof ApiError
+              ? query.error.message
+              : "নেটওয়ার্ক চেক করে আবার চেষ্টা করুন।"
+          }
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void query.refetch()}
+              className="rounded-md font-bold"
+            >
+              আবার চেষ্টা করুন
+            </Button>
+          }
+        />
       ) : data?.solutionsLocked ? (
         <EmptyState
           icon={<Lock aria-hidden="true" />}

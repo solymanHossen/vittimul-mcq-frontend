@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { auth } from "@/auth"
+import { requireServerSession } from "@/auth"
 import { isAdminRole } from "@/auth.config"
 import { redirect } from "next/navigation"
 import { AdminBillingPanel } from "@/components/platform/admin-billing-panel"
@@ -10,8 +10,7 @@ import { ExternalLink } from "lucide-react"
 export const metadata: Metadata = { title: "Plans & Billing · Admin" }
 
 export default async function AdminBillingPage() {
-  const session = await auth()
-  if (!session?.user) redirect("/login")
+  const session = await requireServerSession()
   if (!isAdminRole(session.user.role)) redirect("/admin")
 
   return (

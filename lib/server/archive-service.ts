@@ -298,6 +298,7 @@ function mapMemoryExamToArchivedItem(
     archivedAtMs: e.archivedAtMs ?? Date.now(),
     archiveReason: e.archiveReason ?? null,
     durationMin: e.durationMin,
+    supportsOmr: e.supportsOmr ?? true,
     marksPerCorrectCenti: e.marksPerCorrectCenti,
     negativeMarkCenti: e.negativeMarkCenti,
     questionCount: e.questionCount ?? e.questionIds.length,
@@ -660,6 +661,7 @@ export const archiveService = {
             archivedAt: true,
             archiveReason: true,
             durationMin: true,
+            supportsOmr: true,
             marksPerCorrectCenti: true,
             negativeMarkCenti: true,
             questionCount: true,
@@ -909,6 +911,7 @@ export const archiveService = {
         archivedAtMs,
         archiveReason: row.archiveReason,
         durationMin: row.durationMin,
+        supportsOmr: row.supportsOmr,
         marksPerCorrectCenti: row.marksPerCorrectCenti,
         negativeMarkCenti: row.negativeMarkCenti,
         questionCount: row.questionCount,
@@ -1311,35 +1314,66 @@ export const archiveService = {
       }
     }
 
-    return prisma.$transaction(async (tx) => {
-      const existing = await tx.examBookmark.findUnique({
-        where: { userId_examId: { userId, examId } },
-      })
-
-      let isBookmarked: boolean
-      if (existing) {
-        await tx.examBookmark.delete({
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const existing = await tx.examBookmark.findUnique({
           where: { userId_examId: { userId, examId } },
         })
-        isBookmarked = false
-      } else {
-        await tx.examBookmark.create({
-          data: { userId, examId },
+
+        let isBookmarked: boolean
+        if (existing) {
+          const deleted = await tx.examBookmark.deleteMany({
+            where: { userId, examId },
+          })
+          isBookmarked = false
+          if (deleted.count > 0) {
+            await tx.$executeRaw`
+              UPDATE exams
+              SET bookmarkCount = GREATEST(0, bookmarkCount - 1)
+              WHERE id = ${examId}
+            `
+          }
+        } else {
+          await tx.examBookmark.create({
+            data: { userId, examId },
+          })
+          isBookmarked = true
+          await tx.exam.update({
+            where: { id: examId },
+            data: { bookmarkCount: { increment: 1 } },
+          })
+        }
+
+        const updatedExam = await tx.exam.findUnique({
+          where: { id: examId },
+          select: { bookmarkCount: true },
         })
-        isBookmarked = true
+
+        return {
+          ok: true as const,
+          isBookmarked,
+          bookmarkCount: updatedExam?.bookmarkCount ?? 0,
+        }
+      })
+    } catch (err) {
+      if (
+        typeof err === "object" &&
+        err !== null &&
+        "code" in err &&
+        (err as { code?: string }).code === "P2002"
+      ) {
+        const updatedExam = await prisma.exam.findUnique({
+          where: { id: examId },
+          select: { bookmarkCount: true },
+        })
+        return {
+          ok: true as const,
+          isBookmarked: true,
+          bookmarkCount: updatedExam?.bookmarkCount ?? 0,
+        }
       }
-
-      const bookmarkCount = await tx.examBookmark.count({
-        where: { examId },
-      })
-
-      await tx.exam.update({
-        where: { id: examId },
-        data: { bookmarkCount },
-      })
-
-      return { ok: true as const, isBookmarked, bookmarkCount }
-    })
+      throw err
+    }
   },
 
   /**

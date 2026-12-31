@@ -242,7 +242,7 @@ export function ExamRoomClient({
   const [startingFromGate, setStartingFromGate] = useState(false)
   const [rewatchDialogOpen, setRewatchDialogOpen] = useState(false)
   const [checkingResult, setCheckingResult] = useState(false)
-  const [releaseNowMs, setReleaseNowMs] = useState(() => Date.now())
+  const [releaseNowMs, setReleaseNowMs] = useState<number | null>(null)
 
   const [attemptId, setAttemptId] = useState<string | null>(
     initialResult?.attempt.id ?? null
@@ -652,6 +652,13 @@ export function ExamRoomClient({
           }),
           queryClient.invalidateQueries({ queryKey: queryKeys.curriculum.all }),
           queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.results.all }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.mistakes.all }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.routine.all }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.exams.all }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.archive.all }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard.all }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.challenges.all }),
         ])
       } catch (err) {
         setError(
@@ -1108,55 +1115,58 @@ export function ExamRoomClient({
               </div>
 
               {/* In-App vs OMR Exam Mode Choice */}
-              <div className="flex flex-col gap-1.5 rounded-md border border-border bg-muted/30 p-3">
-                <span className="text-xs font-extrabold text-foreground">
-                  আপনি কীভাবে পরীক্ষা দিতে চান?
-                </span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedExamMode("IN_APP")}
-                    className={cn(
-                      "rounded-md border px-2.5 py-2 text-left text-xs font-bold transition-colors",
-                      selectedExamMode === "IN_APP"
-                        ? "border-primary bg-accent text-accent-text"
-                        : "border-border bg-surface-elevated text-foreground hover:bg-muted/50"
-                    )}
-                  >
-                    <div>In-App</div>
-                    <div className="text-[11px] font-semibold opacity-75">
-                      {videoGate.durationMin}m
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedExamMode("OMR")}
-                    className={cn(
-                      "rounded-md border px-2.5 py-2 text-left text-xs font-bold transition-colors",
-                      selectedExamMode === "OMR"
-                        ? "border-primary bg-accent text-accent-text"
-                        : "border-border bg-surface-elevated text-foreground hover:bg-muted/50"
-                    )}
-                  >
-                    <div>OMR Mode</div>
-                    <div className="text-[11px] font-semibold opacity-75">
-                      {videoGate.durationMin + 15}m (+15m)
-                    </div>
-                  </button>
+              {videoGate.supportsOmr !== false && (
+                <div className="flex flex-col gap-1.5 rounded-md border border-border bg-muted/30 p-3">
+                  <span className="text-xs font-extrabold text-foreground">
+                    আপনি কীভাবে পরীক্ষা দিতে চান?
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedExamMode("IN_APP")}
+                      className={cn(
+                        "rounded-md border px-2.5 py-2 text-left text-xs font-bold transition-colors",
+                        selectedExamMode === "IN_APP"
+                          ? "border-primary bg-accent text-accent-text"
+                          : "border-border bg-surface-elevated text-foreground hover:bg-muted/50"
+                      )}
+                    >
+                      <div>In-App</div>
+                      <div className="text-[11px] font-semibold opacity-75">
+                        {videoGate.durationMin}m
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedExamMode("OMR")}
+                      className={cn(
+                        "rounded-md border px-2.5 py-2 text-left text-xs font-bold transition-colors",
+                        selectedExamMode === "OMR"
+                          ? "border-primary bg-accent text-accent-text"
+                          : "border-border bg-surface-elevated text-foreground hover:bg-muted/50"
+                      )}
+                    >
+                      <div>OMR Mode</div>
+                      <div className="text-[11px] font-semibold opacity-75">
+                        {videoGate.durationMin + (videoGate.omrExtraMin ?? 15)}m
+                        (+{videoGate.omrExtraMin ?? 15}m)
+                      </div>
+                    </button>
+                  </div>
+                  {selectedExamMode === "OMR" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => setOmrSheetOpen(true)}
+                      className="mt-1 h-8 w-full rounded-md text-xs font-bold"
+                    >
+                      <Printer data-icon="inline-start" aria-hidden="true" />
+                      Printable OMR Sheet
+                    </Button>
+                  )}
                 </div>
-                {selectedExamMode === "OMR" && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    onClick={() => setOmrSheetOpen(true)}
-                    className="mt-1 h-8 w-full rounded-md text-xs font-bold"
-                  >
-                    <Printer data-icon="inline-start" aria-hidden="true" />
-                    Printable OMR Sheet
-                  </Button>
-                )}
-              </div>
+              )}
 
               <Button
                 type="button"
@@ -1185,6 +1195,13 @@ export function ExamRoomClient({
             </CardContent>
           </Card>
         </div>
+
+        <PrintableOmrDialog
+          open={omrSheetOpen}
+          onOpenChange={setOmrSheetOpen}
+          totalQuestions={Math.max(20, videoGate.questionCount || 100)}
+          examTitle={videoGate.examTitle || "Vittimul MCQ OMR Sheet"}
+        />
       </div>
     )
   }
@@ -1213,8 +1230,17 @@ export function ExamRoomClient({
   /* Sealed Live Exam Waiting Room (Anti-Leak Result Pending View) */
   if (result && result.resultPublished === false) {
     const receipt = result.attempt
-    const remainingMs = Math.max(0, result.resultReleaseAtMs - releaseNowMs)
-    const releaseCountdown = formatResultCountdown(remainingMs)
+    const remainingMs =
+      releaseNowMs !== null
+        ? Math.max(0, result.resultReleaseAtMs - releaseNowMs)
+        : null
+    const releaseCountdown =
+      remainingMs !== null ? formatResultCountdown(remainingMs) : "••:••"
+    const formattedReleaseTime = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Dhaka",
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date(result.resultReleaseAtMs))
     const durationMin = Math.floor(receipt.durationSec / 60)
     const durationRemSec = receipt.durationSec % 60
     const durationLabel =
@@ -1260,9 +1286,7 @@ export function ExamRoomClient({
               {releaseCountdown}
             </p>
             <p className="text-xs font-semibold text-muted-foreground tabular-nums">
-              Publishes at{" "}
-              {new Date(result.resultReleaseAtMs).toLocaleString()} · Unlocks
-              automatically
+              Publishes at {formattedReleaseTime} (BST) · Unlocks automatically
             </p>
           </div>
 
@@ -2189,7 +2213,12 @@ export function ExamRoomClient({
       )}
     >
       {/* Single Seamless Editorial Exam Paper */}
-      <div className="mx-auto w-full max-w-2xl min-w-0 rounded-lg border border-border/60 bg-surface-elevated shadow-2xs">
+      <div
+        className={cn(
+          "mx-auto w-full max-w-2xl min-w-0 rounded-lg border border-border/60 bg-surface-elevated shadow-2xs",
+          readingSurfaceClass(readingTheme)
+        )}
+      >
         {/* Seamless Sticky Paper Header */}
         <header
           className={cn(
@@ -2516,7 +2545,12 @@ export function ExamRoomClient({
                   className="scroll-mt-28 px-4 py-5 sm:px-6 sm:py-6"
                 >
                   <div className="mb-3.5 flex items-start justify-between gap-3">
-                    <h2 className="flex min-w-0 flex-1 items-baseline gap-2 text-sm leading-relaxed font-semibold text-pretty wrap-anywhere text-foreground sm:text-base">
+                    <h2
+                      className={cn(
+                        "flex min-w-0 flex-1 items-baseline gap-2 leading-relaxed font-semibold text-pretty wrap-anywhere text-foreground",
+                        readingFontClass(readingFontScale)
+                      )}
+                    >
                       <span
                         className={cn(
                           "shrink-0 text-xs font-bold tabular-nums sm:text-sm",
@@ -2552,7 +2586,8 @@ export function ExamRoomClient({
                           }}
                           aria-pressed={selected}
                           className={cn(
-                            "group flex min-h-10 w-full items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-sm transition-[background-color,border-color,color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                            "group flex min-h-10 w-full items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-[background-color,border-color,color] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                            readingFontClass(readingFontScale),
                             selected
                               ? "border-primary bg-accent/60 font-semibold text-foreground"
                               : "border-border/55 bg-surface-elevated font-normal text-foreground hover:border-primary/35 hover:bg-muted/35"

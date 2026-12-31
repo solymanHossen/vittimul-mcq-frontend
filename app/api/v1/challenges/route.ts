@@ -104,10 +104,15 @@ async function handlePostChallenge(request: NextRequest) {
       (e) =>
         e.id === parsed.data.examId &&
         e.status === "PUBLISHED" &&
+        e.type !== "LIVE_MODEL_TEST" &&
         (e.visibility === "PUBLIC" || e.ownerId === auth.user.id)
     )
     if (!exam) {
-      return apiError("Exam not found.", 404, "EXAM_NOT_FOUND")
+      return apiError(
+        "Eligible exam not found. Active Live Model Tests cannot be cloned into friend challenges.",
+        404,
+        "EXAM_NOT_FOUND"
+      )
     }
     const challenge: FriendChallenge = {
       id: `chl_${randomUUID().slice(0, 12)}`,
@@ -179,7 +184,7 @@ async function handlePostChallenge(request: NextRequest) {
   const challenge: FriendChallenge = {
     id: created.id,
     hostId: created.hostId,
-    hostName: auth.user.name || auth.user.email,
+    hostName: auth.user.name?.trim() || "Aspirant",
     examId: dbExam.id,
     examTitle: dbExam.title,
     examRevisionVersion: dbExam.latestVersion,

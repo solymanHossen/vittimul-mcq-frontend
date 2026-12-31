@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
+import { connection } from "next/server"
 import { LoginForm } from "@/components/auth/login-form"
 import { AuthLoading } from "@/components/auth/auth-loading"
 
@@ -8,7 +9,8 @@ export const metadata: Metadata = {
   description: "Sign in to your Vittimul MCQ account to continue preparing.",
 }
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  await connection()
   const smsProvider = (process.env.SMS_PROVIDER ?? "").trim().toLowerCase()
   const smsEnabled =
     (smsProvider.length > 0 && smsProvider !== "mock") ||

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useQuery } from "@tanstack/react-query"
-import api from "@/lib/api"
+import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { formatOptionKeyLabel } from "@/lib/bangla"
@@ -195,6 +195,27 @@ export function SmartSearchDialog({
               <Spinner />
               খুঁজছি…
             </div>
+          ) : searchQuery.isError ? (
+            <div className="flex flex-col items-center justify-center gap-2.5 py-10 text-center">
+              <Lock className="size-6 text-warning" aria-hidden="true" />
+              <p className="text-sm font-bold text-foreground">
+                {searchQuery.error instanceof ApiError &&
+                searchQuery.error.code === "LIVE_EXAM_IN_PROGRESS"
+                  ? "লাইভ পরীক্ষা চলাকালীন স্মার্ট সার্চ সাময়িকভাবে বন্ধ রয়েছে।"
+                  : searchQuery.error instanceof ApiError
+                    ? searchQuery.error.message
+                    : "সার্চ ডেটা লোড করা যায়নি। আবার চেষ্টা করুন।"}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => void searchQuery.refetch()}
+                className="h-8 rounded-md px-3 text-xs font-bold"
+              >
+                আবার চেষ্টা করুন
+              </Button>
+            </div>
           ) : data?.solutionsLocked ? (
             <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
               <Lock className="size-6 text-warning" aria-hidden="true" />
@@ -257,6 +278,7 @@ export function SmartSearchDialog({
                             <AskAiQuestionButton
                               statement={q.statement}
                               correctLabel={correctOpt?.label}
+                              onNavigate={() => onOpenChange(false)}
                             />
                           </div>
                         </div>

@@ -81,23 +81,28 @@ export function VerifyEmailForm() {
     }, 1000)
     return () => window.clearInterval(timer)
   }, [resendCooldownSec])
-  const [devOtpHint, setDevOtpHint] = useState(() => {
-    if (typeof window === "undefined") return ""
-    try {
-      const stored = window.sessionStorage.getItem(
-        "vittimul:devVerificationOtp"
-      )
-      if (stored) {
-        window.sessionStorage.removeItem("vittimul:devVerificationOtp")
-        return stored
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return ""
-  })
+  const [devOtpHint, setDevOtpHint] = useState("")
   const [copiedOtp, setCopiedOtp] = useState(false)
   const [resending, setResending] = useState(false)
+
+  // Hydrate optional dev OTP hint client-side after mount (avoids SSR mismatch & StrictMode double-init removal)
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const timer = window.setTimeout(() => {
+      try {
+        const stored = window.sessionStorage.getItem(
+          "vittimul:devVerificationOtp"
+        )
+        if (stored) {
+          window.sessionStorage.removeItem("vittimul:devVerificationOtp")
+          setDevOtpHint(stored)
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   const {
     register,

@@ -1,13 +1,11 @@
 import type { Metadata } from "next"
-import { auth } from "@/auth"
-import { redirect } from "next/navigation"
+import { requireServerSession } from "@/auth"
 import { ChallengesClient } from "@/components/platform/challenges-client"
 
 export const metadata: Metadata = { title: "Battle Arena" }
 
 export default async function ChallengesPage() {
-  const session = await auth()
-  if (!session?.user) redirect("/login")
+  const session = await requireServerSession()
 
   return (
     <ChallengesClient

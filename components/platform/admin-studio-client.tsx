@@ -402,6 +402,16 @@ export function AdminStudioClient({
   currentUserRole?: string
 }) {
   const canAccessAdminOnly = !currentUserRole || isAdminRole(currentUserRole)
+  const visibleStudioSections = useMemo(
+    () =>
+      canAccessAdminOnly
+        ? STUDIO_SECTIONS
+        : STUDIO_SECTIONS.filter(
+            (s) =>
+              s.value !== "USERS" && s.value !== "BILLING" && s.value !== "AUDIT"
+          ),
+    [canAccessAdminOnly]
+  )
   const router = useRouter()
   const [tabSelection, setTabSelection] = useState({
     source: initialTab,
@@ -815,7 +825,14 @@ export function AdminStudioClient({
     }
   }
 
-  /* ---- Handlers: Categories ---- */
+  function parseNonNegativeInt(raw: string, fallback: number): number {
+  const trimmed = raw.trim()
+  if (trimmed === "") return fallback
+  const n = Number(trimmed)
+  return Number.isFinite(n) && n >= 0 ? Math.trunc(n) : fallback
+}
+
+/* ---- Handlers: Categories ---- */
   const adminUsersQuery = useQuery({
     queryKey: queryKeys.admin.users({
       q: debouncedUserSearch,
@@ -893,7 +910,7 @@ export function AdminStudioClient({
             brandColor: safeColor,
             brandIcon: safeIcon,
             description: catDesc.trim(),
-            order: Number(catOrder) || categories.length + 1,
+            order: parseNonNegativeInt(catOrder, categories.length + 1),
             isActive: true,
           })
         }
@@ -955,8 +972,17 @@ export function AdminStudioClient({
 
   /* ---- Handlers: Questions ---- */
   const createQuestion = async () => {
-    if (!qTopicId || !qStatement.trim() || !qOptA.trim() || !qOptB.trim())
+    if (
+      !qTopicId ||
+      !qStatement.trim() ||
+      !qOptA.trim() ||
+      !qOptB.trim() ||
+      !qOptC.trim() ||
+      !qOptD.trim()
+    ) {
+      setError("All 4 options (A, B, C, D) are required for every MCQ.")
       return
+    }
     const opts: Array<{
       optionKey: OptionKey
       label: string
@@ -964,24 +990,8 @@ export function AdminStudioClient({
     }> = [
       { optionKey: "A", label: qOptA.trim(), isCorrect: qCorrect === "A" },
       { optionKey: "B", label: qOptB.trim(), isCorrect: qCorrect === "B" },
-      ...(qOptC.trim()
-        ? [
-            {
-              optionKey: "C" as const,
-              label: qOptC.trim(),
-              isCorrect: qCorrect === "C",
-            },
-          ]
-        : []),
-      ...(qOptD.trim()
-        ? [
-            {
-              optionKey: "D" as const,
-              label: qOptD.trim(),
-              isCorrect: qCorrect === "D",
-            },
-          ]
-        : []),
+      { optionKey: "C", label: qOptC.trim(), isCorrect: qCorrect === "C" },
+      { optionKey: "D", label: qOptD.trim(), isCorrect: qCorrect === "D" },
     ]
     await runAction(
       async () => {
@@ -1056,7 +1066,7 @@ export function AdminStudioClient({
         unitCode: paperUnit.trim() || "Set",
         year: paperYear.trim() || "2025",
         durationMin: Number(paperDuration) || 60,
-        negativeMarkCenti: Number(paperNegCenti) || 25,
+        negativeMarkCenti: parseNonNegativeInt(paperNegCenti, 25),
         questionIds: paperSelectedQIds,
       })
       setPaperTitle("")
@@ -1082,7 +1092,7 @@ export function AdminStudioClient({
         subjectId: examSubjectId !== "NONE" ? examSubjectId : null,
         durationMin: Number(examDuration) || 30,
         marksPerCorrectCenti: 100,
-        negativeMarkCenti: Number(examNegCenti) || 25,
+        negativeMarkCenti: parseNonNegativeInt(examNegCenti, 25),
         startsAtIso: examStartsAt ? new Date(examStartsAt).toISOString() : null,
         endsAtIso: examEndsAt ? new Date(examEndsAt).toISOString() : null,
         questionIds: examSelectedQIds,
@@ -1091,13 +1101,13 @@ export function AdminStudioClient({
               youtubeUrl: trimmedUrl,
               videoTitle: examVideoTitle.trim() || undefined,
               requireVideoBeforeExam: examRequireVideo,
-              minVideoWatchPercent: Number(examMinWatchPct) || 80,
+              minVideoWatchPercent: parseNonNegativeInt(examMinWatchPct, 80),
             }
           : examVideoLessonId !== "NONE"
             ? {
                 videoLessonId: examVideoLessonId,
                 requireVideoBeforeExam: examRequireVideo,
-                minVideoWatchPercent: Number(examMinWatchPct) || 80,
+                minVideoWatchPercent: parseNonNegativeInt(examMinWatchPct, 80),
               }
             : {}),
       })
@@ -1154,7 +1164,7 @@ export function AdminStudioClient({
                       : undefined,
                   videoTitle: gateVideoTitle.trim() || undefined,
                   requireVideoBeforeExam: gateRequireVideo,
-                  minVideoWatchPercent: Number(gateMinWatchPct) || 80,
+                  minVideoWatchPercent: parseNonNegativeInt(gateMinWatchPct, 80),
                 }
               : {}),
         })
@@ -1841,7 +1851,7 @@ export function AdminStudioClient({
               aria-label="Admin sections"
               className="flex min-w-max items-center justify-start gap-1 rounded-lg border border-border bg-muted/50 p-1"
             >
-              {STUDIO_SECTIONS.map(({ value, href, label, icon: Icon }) => {
+              {visibleStudioSections.map(({ value, href, label, icon: Icon }) => {
                 const isCurrent = value === activeTab
                 return (
                   <Link
@@ -1866,7 +1876,7 @@ export function AdminStudioClient({
               aria-label="Admin sections"
               className="h-auto min-w-max justify-start gap-1 rounded-lg border border-border bg-muted/50 p-1 group-data-horizontal/tabs:h-auto"
             >
-              {STUDIO_SECTIONS.map(({ value, label, icon: Icon }) => (
+              {visibleStudioSections.map(({ value, label, icon: Icon }) => (
                 <TabsTrigger
                   key={value}
                   value={value}
@@ -4476,7 +4486,9 @@ export function AdminStudioClient({
                 !qTopicId ||
                 !qStatement.trim() ||
                 !qOptA.trim() ||
-                !qOptB.trim()
+                !qOptB.trim() ||
+                !qOptC.trim() ||
+                !qOptD.trim()
               }
               onClick={() => void createQuestion()}
             >

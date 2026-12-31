@@ -315,6 +315,9 @@ export function QuestGameClient() {
       }
       void queryClient.invalidateQueries({ queryKey: queryKeys.quest.all })
       void queryClient.invalidateQueries({
+        queryKey: queryKeys.curriculum.all,
+      })
+      void queryClient.invalidateQueries({
         queryKey: queryKeys.workspaceSummary(true),
       })
       void queryClient.invalidateQueries({
@@ -567,6 +570,11 @@ export function QuestGameClient() {
   })
 
   // Per-question countdown timer for Blitz & Boss stages
+  const secondsLeftRef = useRef<number | null>(secondsLeft)
+  useEffect(() => {
+    secondsLeftRef.current = secondsLeft
+  }, [secondsLeft])
+
   useEffect(() => {
     if (
       !activeRun ||
@@ -580,28 +588,31 @@ export function QuestGameClient() {
       return
     }
 
+    let handledTimeout = false
+    const initialSec =
+      secondsLeftRef.current ?? activeRun.timePerQuestionSec ?? 20
+    const deadlineMs = Date.now() + initialSec * 1000
+
     const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev === null) return null
-        if (prev <= 1) {
-          window.clearInterval(timer)
-          setTimedOutCurrent(true)
-          setCombo(0)
-          setHearts((h) => (h !== null ? Math.max(0, h - 1) : null))
-          setRecordedAnswers((ans) => [
-            ...ans.filter((a) => a.questionId !== currentQuestion.id),
-            {
-              questionId: currentQuestion.id,
-              optionKey: null,
-              timeSpentSec: activeRun.timePerQuestionSec ?? 20,
-            },
-          ])
-          playQuestSound("wrong", soundEnabled)
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
+      const rem = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000))
+      setSecondsLeft(rem)
+      if (rem <= 0 && !handledTimeout) {
+        handledTimeout = true
+        window.clearInterval(timer)
+        setTimedOutCurrent(true)
+        setCombo(0)
+        setHearts((h) => (h !== null ? Math.max(0, h - 1) : null))
+        setRecordedAnswers((ans) => [
+          ...ans.filter((a) => a.questionId !== currentQuestion.id),
+          {
+            questionId: currentQuestion.id,
+            optionKey: null,
+            timeSpentSec: activeRun.timePerQuestionSec ?? 20,
+          },
+        ])
+        playQuestSound("wrong", soundEnabled)
+      }
+    }, 250)
 
     return () => window.clearInterval(timer)
   }, [

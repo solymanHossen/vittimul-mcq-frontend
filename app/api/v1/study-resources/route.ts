@@ -6,6 +6,9 @@ import {
   createStudyResource,
   listStudyResources,
 } from "@/lib/server/ecosystem-service"
+import { isMemoryTestMode } from "@/lib/server/hub-db"
+import { planService } from "@/lib/server/plan-service"
+import { getActiveExamLockState } from "@/lib/server/review-helpers"
 import { withApiGuard } from "@/lib/server/api-guard"
 import { RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 import {
@@ -15,20 +18,48 @@ import {
 } from "@/lib/server/response"
 import type { StudyResourceKind } from "@/types/domain"
 
+const optionalIdSchema = z
+  .string()
+  .trim()
+  .max(30)
+  .transform((v) => (v.length > 0 ? v : null))
+  .optional()
+  .nullable()
+
+const safeHttpUrlSchema = z
+  .string()
+  .trim()
+  .max(512)
+  .transform((v) => (v.length > 0 ? v : null))
+  .refine(
+    (v) => {
+      if (v === null) return true
+      try {
+        const parsed = new URL(v)
+        return parsed.protocol === "https:" || parsed.protocol === "http:"
+      } catch {
+        return false
+      }
+    },
+    { message: "File URL must be a valid http:// or https:// URL." }
+  )
+  .optional()
+  .nullable()
+
 const createResourceSchema = z.object({
   title: z.string().trim().min(2).max(200),
   description: z.string().trim().max(1500).optional().nullable(),
   kind: z
     .enum(["PDF_LECTURE", "SYLLABUS", "OMR_SHEET", "STUDY_NOTE"])
     .default("PDF_LECTURE"),
-  fileUrl: z.string().trim().url().max(512).optional().nullable(),
+  fileUrl: safeHttpUrlSchema,
   contentMd: z.string().trim().max(20000).optional().nullable(),
   pageCount: z.coerce.number().int().min(1).max(2000).default(1),
   isFree: z.boolean().default(true),
-  categoryId: z.string().trim().max(30).optional().nullable(),
-  subjectId: z.string().trim().max(30).optional().nullable(),
-  topicId: z.string().trim().max(30).optional().nullable(),
-  examId: z.string().trim().max(30).optional().nullable(),
+  categoryId: optionalIdSchema,
+  subjectId: optionalIdSchema,
+  topicId: optionalIdSchema,
+  examId: optionalIdSchema,
 })
 
 const VALID_KINDS = new Set<StudyResourceKind>([
@@ -44,18 +75,52 @@ async function handleGetResources(request: NextRequest) {
     return apiError("Authentication required.", 401, "UNAUTHORIZED")
   }
 
+  if (!isMemoryTestMode()) {
+    const { hasActiveRankedOrLive } = await getActiveExamLockState(
+      auth.user.id,
+      Date.now()
+    )
+    if (hasActiveRankedOrLive) {
+      return apiError(
+        "Study PDFs and notes are paused while a live exam or friend challenge is in progress.",
+        403,
+        "LIVE_EXAM_IN_PROGRESS"
+      )
+    }
+  }
+
   const sp = request.nextUrl.searchParams
   const rawKind = (sp.get("kind") ?? "ALL").trim().toUpperCase()
   const kind = VALID_KINDS.has(rawKind as StudyResourceKind)
     ? (rawKind as StudyResourceKind)
     : "ALL"
 
-  const resources = await listStudyResources({
-    kind,
-    category: sp.get("category"),
-    subjectId: sp.get("subjectId"),
-    examId: sp.get("examId"),
-    q: sp.get("q"),
+  const [rawResources, entitlements] = await Promise.all([
+    listStudyResources({
+      kind,
+      category: sp.get("category"),
+      subjectId: sp.get("subjectId"),
+      examId: sp.get("examId"),
+      q: sp.get("q"),
+    }),
+    planService.getUserEntitlements(auth.user),
+  ])
+
+  const hasPremiumAccess =
+    isStaffRole(auth.user.role) ||
+    entitlements.isStaffBypass ||
+    entitlements.plan.tier !== "FREE"
+
+  const resources = rawResources.map((r) => {
+    if (r.isFree || hasPremiumAccess) {
+      return { ...r, isLocked: false }
+    }
+    return {
+      ...r,
+      fileUrl: null,
+      contentMd: null,
+      isLocked: true,
+    }
   })
 
   return apiSuccess({ resources }, "Study resources retrieved.")

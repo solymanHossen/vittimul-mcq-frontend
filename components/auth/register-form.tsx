@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Controller, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -83,6 +83,8 @@ export function RegisterForm({
   smsEnabled?: boolean
 }) {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const referralCode = (searchParams.get("ref") ?? "").trim().slice(0, 24)
   const { setUser } = useAuth()
   const [activeTab, setActiveTab] = useState<RegisterTab>("email")
   const [serverError, setServerError] = useState("")
@@ -139,6 +141,7 @@ export function RegisterForm({
         name: values.name,
         email: values.email,
         password: values.password,
+        ...(referralCode ? { referralCode } : {}),
       })
 
       const search = new URLSearchParams({ email: data.user.email })

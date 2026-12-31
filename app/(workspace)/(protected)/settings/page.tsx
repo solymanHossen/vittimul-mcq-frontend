@@ -1,6 +1,5 @@
 import type { Metadata } from "next"
-import { redirect } from "next/navigation"
-import { auth } from "@/auth"
+import { requireServerSession } from "@/auth"
 import { AccountSettingsClient } from "@/components/platform/account-settings-client"
 
 export const metadata: Metadata = {
@@ -9,10 +8,7 @@ export const metadata: Metadata = {
 }
 
 export default async function SettingsPage() {
-  const session = await auth()
-  if (!session?.user) {
-    redirect("/login")
-  }
+  const session = await requireServerSession()
 
   return <AccountSettingsClient user={session.user} defaultTab="security" />
 }

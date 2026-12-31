@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { hasBanglaText } from "@/lib/bangla"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -24,6 +24,32 @@ export interface AudioQuestionItem {
 
 const SPEEDS = [0.85, 1, 1.25, 1.5] as const
 
+function isSpeechSupported(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    "speechSynthesis" in window &&
+    typeof SpeechSynthesisUtterance !== "undefined"
+  )
+}
+
+function pickVoice(targetLang: string): SpeechSynthesisVoice | null {
+  if (!isSpeechSupported()) return null
+  try {
+    const voices = window.speechSynthesis.getVoices()
+    if (!voices || voices.length === 0) return null
+    const lowerTarget = targetLang.toLowerCase()
+    const prefix = lowerTarget.split("-")[0] ?? lowerTarget
+    return (
+      voices.find((v) => v.lang.toLowerCase() === lowerTarget) ??
+      voices.find((v) => v.lang.toLowerCase().startsWith(`${prefix}-`)) ??
+      voices.find((v) => v.lang.toLowerCase() === prefix) ??
+      null
+    )
+  } catch {
+    return null
+  }
+}
+
 export function AudioStudyPlayer({
   queue,
   startIndex = 0,
@@ -37,18 +63,28 @@ export function AudioStudyPlayer({
   embedded?: boolean
   onClose: () => void
 }) {
+  const speechAvailable = isSpeechSupported()
   const [index, setIndex] = useState(
     Math.min(Math.max(0, startIndex), Math.max(0, queue.length - 1))
   )
-  const [isPlaying, setIsPlaying] = useState(autoPlay)
+  const [isPlaying, setIsPlaying] = useState(autoPlay && speechAvailable)
   const [speedIdx, setSpeedIdx] = useState(1)
   const [readAnswer, setReadAnswer] = useState(true)
 
-  const current = queue[index] ?? null
+  // Retain active utterance in a ref (avoids Chromium GC bug that drops onend)
+  // and guard callbacks with a monotonic sequence token so cancel() races never stop new playback.
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null)
+  const sessionSeqRef = useRef(0)
+
+  const safeIndex =
+    queue.length > 0 ? Math.min(Math.max(0, index), queue.length - 1) : 0
+  const current = queue[safeIndex] ?? null
   const rate = SPEEDS[speedIdx] ?? 1
 
   const stopSpeech = useCallback(() => {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    sessionSeqRef.current += 1
+    utteranceRef.current = null
+    if (isSpeechSupported()) {
       try {
         window.speechSynthesis.cancel()
       } catch {
@@ -59,10 +95,12 @@ export function AudioStudyPlayer({
 
   const speakCurrent = useCallback(
     (item: AudioQuestionItem, itemIndex: number) => {
-      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      if (!isSpeechSupported()) {
         return
       }
       stopSpeech()
+      const seq = sessionSeqRef.current
+
       const parts: string[] = [item.statement]
       if (readAnswer && item.correctLabel) {
         parts.push(
@@ -74,34 +112,54 @@ export function AudioStudyPlayer({
       if (readAnswer && item.explanation) {
         parts.push(item.explanation.slice(0, 320))
       }
-      const utterance = new SpeechSynthesisUtterance(parts.join(" "))
-      utterance.lang = hasBanglaText(item.statement) ? "bn-BD" : "en-US"
-      utterance.rate = rate
-      utterance.onend = () => {
-        if (itemIndex + 1 < queue.length) {
-          setIndex(itemIndex + 1)
-        } else {
+
+      try {
+        const utterance = new SpeechSynthesisUtterance(parts.join(" "))
+        const targetLang = hasBanglaText(item.statement) ? "bn-BD" : "en-US"
+        utterance.lang = targetLang
+        const voice = pickVoice(targetLang)
+        if (voice) {
+          utterance.voice = voice
+        }
+        utterance.rate = rate
+
+        utterance.onend = () => {
+          if (sessionSeqRef.current !== seq) return
+          if (itemIndex + 1 < queue.length) {
+            setIndex(itemIndex + 1)
+          } else {
+            setIsPlaying(false)
+          }
+        }
+
+        utterance.onerror = (event) => {
+          if (sessionSeqRef.current !== seq) return
+          const code = event?.error
+          if (code === "interrupted" || code === "canceled") return
+          setIsPlaying(false)
+        }
+
+        utteranceRef.current = utterance
+        window.speechSynthesis.speak(utterance)
+      } catch {
+        if (sessionSeqRef.current === seq) {
           setIsPlaying(false)
         }
       }
-      utterance.onerror = () => {
-        setIsPlaying(false)
-      }
-      window.speechSynthesis.speak(utterance)
     },
     [queue.length, rate, readAnswer, stopSpeech]
   )
 
   useEffect(() => {
-    if (isPlaying && current) {
-      speakCurrent(current, index)
+    if (isPlaying && current && speechAvailable) {
+      speakCurrent(current, safeIndex)
     } else {
       stopSpeech()
     }
     return () => {
       stopSpeech()
     }
-  }, [current, index, isPlaying, speakCurrent, stopSpeech])
+  }, [current, isPlaying, safeIndex, speakCurrent, speechAvailable, stopSpeech])
 
   if (!current) return null
 
@@ -127,10 +185,12 @@ export function AudioStudyPlayer({
                 variant="accent"
                 className="rounded-sm px-1.5 py-0 text-[11px] font-extrabold tabular-nums"
               >
-                {index + 1} / {queue.length}
+                {safeIndex + 1} / {queue.length}
               </Badge>
               <span className="text-xs font-semibold text-muted-foreground">
-                Audio Study Playlist
+                {speechAvailable
+                  ? "Audio Study Playlist"
+                  : "এই ব্রাউজারে অডিও সাপোর্ট নেই"}
               </span>
             </div>
             <p className="mt-0.5 truncate text-sm font-bold text-foreground">
@@ -160,6 +220,7 @@ export function AudioStudyPlayer({
             type="button"
             variant="outline"
             size="xs"
+            disabled={!speechAvailable}
             onClick={() => setSpeedIdx((prev) => (prev + 1) % SPEEDS.length)}
             className="h-8 rounded-md px-2 text-xs font-extrabold tabular-nums"
             title="Playback speed"
@@ -170,6 +231,7 @@ export function AudioStudyPlayer({
             type="button"
             variant={readAnswer ? "default" : "outline"}
             size="xs"
+            disabled={!speechAvailable}
             onClick={() => setReadAnswer((prev) => !prev)}
             className="h-8 rounded-md px-2.5 text-xs font-bold"
           >
@@ -183,7 +245,7 @@ export function AudioStudyPlayer({
             variant="outline"
             size="icon-xs"
             aria-label="Previous question"
-            disabled={index <= 0}
+            disabled={!speechAvailable || safeIndex <= 0}
             onClick={() => {
               setIndex((i) => Math.max(0, i - 1))
               setIsPlaying(true)
@@ -196,6 +258,7 @@ export function AudioStudyPlayer({
           <Button
             type="button"
             size="icon-sm"
+            disabled={!speechAvailable}
             aria-label={isPlaying ? "Pause audio" : "Play audio"}
             onClick={() => setIsPlaying((p) => !p)}
             className={cn("size-9 rounded-full")}
@@ -212,7 +275,7 @@ export function AudioStudyPlayer({
             variant="outline"
             size="icon-xs"
             aria-label="Next question"
-            disabled={index >= queue.length - 1}
+            disabled={!speechAvailable || safeIndex >= queue.length - 1}
             onClick={() => {
               setIndex((i) => Math.min(queue.length - 1, i + 1))
               setIsPlaying(true)

@@ -1,6 +1,22 @@
 import "server-only"
 import { randomUUID } from "node:crypto"
+import type {
+  Prisma,
+  TargetTrack as PrismaTargetTrack,
+} from "@/lib/generated/prisma/client"
 import { prisma } from "@/lib/server/prisma"
+
+const VALID_TARGET_TRACKS = new Set<string>([
+  "BCS",
+  "NTRCA",
+  "BANK",
+  "PRIMARY",
+  "GENERAL",
+])
+
+function isTargetTrack(code: string): code is PrismaTargetTrack {
+  return VALID_TARGET_TRACKS.has(code)
+}
 import { getPlatformState } from "@/lib/server/platform-store"
 import { getHubState } from "@/lib/server/hub-store"
 import { getDhakaDayKey, hubDb, isMemoryTestMode } from "@/lib/server/hub-db"
@@ -495,33 +511,34 @@ export async function getRoutineAndTodayAgenda(
         }
       })
   } else {
-    const [dbExams, userAttempts] = await Promise.all([
-      prisma.exam.findMany({
-        where: {
-          deletedAt: null,
-          visibility: "PUBLIC",
-          status: { in: ["PUBLISHED", "LIVE", "SCHEDULED"] },
-        },
-        include: {
-          categoryRef: { select: { id: true, code: true, name: true } },
-          subjectRef: { select: { id: true, name: true } },
-          _count: {
-            select: {
-              draftQuestions: true,
-              studyResources: true,
-            },
+    const dbExams = await prisma.exam.findMany({
+      where: {
+        deletedAt: null,
+        visibility: "PUBLIC",
+        status: { in: ["PUBLISHED", "LIVE", "SCHEDULED"] },
+      },
+      include: {
+        categoryRef: { select: { id: true, code: true, name: true } },
+        subjectRef: { select: { id: true, name: true } },
+        _count: {
+          select: {
+            draftQuestions: true,
+            studyResources: true,
           },
         },
-        orderBy: [{ startsAt: "asc" }, { createdAt: "desc" }],
-        take: 120,
-      }),
-      userId
-        ? prisma.examAttempt.findMany({
-            where: { userId },
+      },
+      orderBy: [{ startsAt: "asc" }, { createdAt: "desc" }],
+      take: 120,
+    })
+
+    const routineExamIds = dbExams.map((e) => e.id)
+    const userAttempts =
+      userId && routineExamIds.length > 0
+        ? await prisma.examAttempt.findMany({
+            where: { userId, examId: { in: routineExamIds } },
             select: { examId: true, status: true },
           })
-        : Promise.resolve([]),
-    ])
+        : []
 
     const attemptedIds = new Set<string>()
     const inProgressIds = new Set<string>()
@@ -971,11 +988,22 @@ export async function getWrongAndUnanswered(
       }
     }
   } else {
+    const examWhere: Prisma.ExamWhereInput = {
+      ...(scope === "LIVE" ? { type: "LIVE_MODEL_TEST" } : {}),
+      ...(category
+        ? {
+            OR: [
+              { categoryRef: { code: category } },
+              ...(isTargetTrack(category) ? [{ targetTrack: category }] : []),
+            ],
+          }
+        : {}),
+    }
     const dbAttempts = await prisma.examAttempt.findMany({
       where: {
         userId,
         status: { in: ["SUBMITTED", "AUTO_SUBMITTED"] },
-        ...(scope === "LIVE" ? { exam: { type: "LIVE_MODEL_TEST" } } : {}),
+        ...(Object.keys(examWhere).length > 0 ? { exam: examWhere } : {}),
       },
       orderBy: { submittedAt: "desc" },
       take: 30,
@@ -1247,13 +1275,28 @@ export async function getCentralResults(
       .sort((a, b) => b.submittedAtMs - a.submittedAtMs)
   }
 
+  const resultExamWhere: Prisma.ExamWhereInput = {
+    ...(category
+      ? {
+          OR: [
+            { categoryRef: { code: category } },
+            ...(isTargetTrack(category) ? [{ targetTrack: category }] : []),
+          ],
+        }
+      : {}),
+    ...(qLower ? { title: { contains: qLower } } : {}),
+  }
+
   const dbAttempts = await prisma.examAttempt.findMany({
     where: {
       userId,
       status: { in: ["SUBMITTED", "AUTO_SUBMITTED"] },
+      ...(Object.keys(resultExamWhere).length > 0
+        ? { exam: resultExamWhere }
+        : {}),
     },
     orderBy: { submittedAt: "desc" },
-    take: 40,
+    take: 30,
     include: {
       exam: {
         select: {
@@ -1296,8 +1339,7 @@ export async function getCentralResults(
     },
   })
 
-  const results: CentralResultItem[] = []
-  for (const a of dbAttempts) {
+  const visibleAttempts = dbAttempts.filter((a) => {
     if (
       isLiveExamResultSealed({
         type: a.exam.type,
@@ -1305,12 +1347,36 @@ export async function getCentralResults(
         endsAtMs: a.exam.endsAt ? a.exam.endsAt.getTime() : null,
       })
     ) {
-      continue
+      return false
     }
     const catCode = (a.exam.categoryRef?.code ?? a.exam.targetTrack).toUpperCase()
-    if (category && catCode !== category) continue
-    if (qLower && !a.exam.title.toLowerCase().includes(qLower)) continue
+    if (category && catCode !== category) return false
+    if (qLower && !a.exam.title.toLowerCase().includes(qLower)) return false
+    return true
+  })
 
+  const aheadCounts = await Promise.all(
+    visibleAttempts.map((a) =>
+      a.exam.rankedAttempts > 0
+        ? prisma.examAttempt.count({
+            where: {
+              examId: a.exam.id,
+              status: { in: ["SUBMITTED", "AUTO_SUBMITTED"] },
+              isRanked: true,
+              OR: [
+                { finalScoreCenti: { gt: a.finalScoreCenti } },
+                {
+                  finalScoreCenti: a.finalScoreCenti,
+                  durationSec: { lt: a.durationSec },
+                },
+              ],
+            },
+          })
+        : Promise.resolve(0)
+    )
+  )
+
+  return visibleAttempts.map((a, idx) => {
     const totalQuestions = a.totalCorrect + a.totalWrong + a.totalSkipped
     const answered = a.totalCorrect + a.totalWrong
     const accuracyPct =
@@ -1333,24 +1399,8 @@ export async function getCentralResults(
     )
 
     const participants = Math.max(1, a.exam.rankedAttempts || a.exam.totalAttempts)
-    const aheadCount =
-      a.exam.rankedAttempts > 0
-        ? await prisma.examAttempt.count({
-            where: {
-              examId: a.exam.id,
-              status: { in: ["SUBMITTED", "AUTO_SUBMITTED"] },
-              isRanked: true,
-              OR: [
-                { finalScoreCenti: { gt: a.finalScoreCenti } },
-                {
-                  finalScoreCenti: a.finalScoreCenti,
-                  durationSec: { lt: a.durationSec },
-                },
-              ],
-            },
-          })
-        : 0
-    results.push({
+    const aheadCount = aheadCounts[idx] ?? 0
+    return {
       attemptId: a.id,
       examId: a.exam.id,
       examTitle: a.exam.title,
@@ -1378,10 +1428,8 @@ export async function getCentralResults(
         correct: s.correct,
         wrong: s.wrong,
       })),
-    })
-  }
-
-  return results
+    }
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -1405,70 +1453,117 @@ export async function listStudyResources(filters?: {
   const examId = filters?.examId && filters.examId !== "ALL" ? filters.examId : null
   const qLower = (filters?.q ?? "").trim().toLowerCase()
 
-  let rows: StudyResourceDto[] = []
+  let rows: Array<StudyResourceDto & { _categoryCode?: string | null }> = []
 
   if (isMemoryTestMode()) {
     rows = getMemoryEcoStore().resources
   } else {
     try {
-      const dbRows = await prisma.studyResource.findMany({
-        include: {
-          category: { select: { name: true, code: true } },
-          subject: { select: { name: true } },
-          topic: { select: { name: true } },
-          exam: { select: { title: true } },
-        },
-        orderBy: [{ order: "asc" }, { createdAt: "desc" }],
-        take: 100,
-      })
-      rows =
-        dbRows.length > 0
-          ? dbRows.map((r) => ({
-              id: r.id,
-              title: r.title,
-              description: r.description,
-              kind: r.kind,
-              fileUrl: r.fileUrl,
-              contentMd: r.contentMd,
-              pageCount: r.pageCount,
-              isFree: r.isFree,
-              categoryId: r.categoryId,
-              categoryName: r.category?.name ?? "All Categories",
-              subjectId: r.subjectId,
-              subjectName: r.subject?.name ?? null,
-              topicId: r.topicId,
-              topicName: r.topic?.name ?? null,
-              examId: r.examId,
-              examTitle: r.exam?.title ?? null,
-              order: r.order,
-              createdAtMs: r.createdAt.getTime(),
-            }))
-          : DEFAULT_STUDY_RESOURCES
+      const totalDbCount = await prisma.studyResource.count()
+      if (totalDbCount === 0) {
+        rows = DEFAULT_STUDY_RESOURCES
+      } else {
+        const where: Prisma.StudyResourceWhereInput = {
+          ...(kind ? { kind } : {}),
+          ...(subjectId ? { OR: [{ subjectId }, { subjectId: null }] } : {}),
+          ...(examId
+            ? {
+                OR: [{ examId }, { examId: null }, { kind: "OMR_SHEET" }],
+              }
+            : {}),
+          ...(category
+            ? {
+                OR: [
+                  { categoryId: null },
+                  { category: { code: category } },
+                  { category: { name: { contains: category } } },
+                ],
+              }
+            : {}),
+        }
+        const dbRows = await prisma.studyResource.findMany({
+          where,
+          include: {
+            category: { select: { name: true, code: true } },
+            subject: { select: { name: true } },
+            topic: { select: { name: true } },
+            exam: { select: { title: true } },
+          },
+          orderBy: [{ order: "asc" }, { createdAt: "desc" }],
+          take: 100,
+        })
+        rows = dbRows.map((r) => ({
+          id: r.id,
+          title: r.title,
+          description: r.description,
+          kind: r.kind,
+          fileUrl: r.fileUrl,
+          contentMd: r.contentMd,
+          pageCount: r.pageCount,
+          isFree: r.isFree,
+          categoryId: r.categoryId,
+          categoryName: r.category?.name ?? "All Categories",
+          _categoryCode: r.category?.code ?? null,
+          subjectId: r.subjectId,
+          subjectName: r.subject?.name ?? null,
+          topicId: r.topicId,
+          topicName: r.topic?.name ?? null,
+          examId: r.examId,
+          examTitle: r.exam?.title ?? null,
+          order: r.order,
+          createdAtMs: r.createdAt.getTime(),
+        }))
+      }
     } catch {
       rows = DEFAULT_STUDY_RESOURCES
     }
   }
 
-  return rows.filter((r) => {
-    if (kind && r.kind !== kind) return false
-    if (examId && r.examId && r.examId !== examId && r.kind !== "OMR_SHEET") {
-      return false
-    }
-    if (subjectId && r.subjectId && r.subjectId !== subjectId) return false
-    if (
-      category &&
-      r.categoryName &&
-      r.categoryName !== "All Categories" &&
-      !r.categoryName.toUpperCase().includes(category)
-    ) {
-      return false
-    }
-    if (qLower) {
-      const hay = `${r.title} ${r.description ?? ""} ${r.subjectName ?? ""} ${r.categoryName ?? ""}`.toLowerCase()
-      if (!hay.includes(qLower)) return false
-    }
-    return true
-  })
+  return rows
+    .filter((r) => {
+      if (kind && r.kind !== kind) return false
+      if (examId && r.examId && r.examId !== examId && r.kind !== "OMR_SHEET") {
+        return false
+      }
+      if (subjectId && r.subjectId && r.subjectId !== subjectId) return false
+      if (
+        category &&
+        r.categoryName &&
+        r.categoryName !== "All Categories" &&
+        r._categoryCode?.toUpperCase() !== category &&
+        !r.categoryName.toUpperCase().includes(category)
+      ) {
+        return false
+      }
+      if (qLower) {
+        const hay = `${r.title} ${r.description ?? ""} ${r.subjectName ?? ""} ${r.categoryName ?? ""}`.toLowerCase()
+        if (!hay.includes(qLower)) return false
+      }
+      return true
+    })
+    .map((row) => {
+      const rest: StudyResourceDto = {
+        id: row.id,
+        title: row.title,
+        description: row.description,
+        kind: row.kind,
+        fileUrl: row.fileUrl,
+        contentMd: row.contentMd,
+        pageCount: row.pageCount,
+        isFree: row.isFree,
+        categoryId: row.categoryId,
+        categoryName: row.categoryName,
+        subjectId: row.subjectId,
+        subjectName: row.subjectName,
+        topicId: row.topicId,
+        topicName: row.topicName,
+        examId: row.examId,
+        examTitle: row.examTitle,
+        order: row.order,
+        createdAtMs: row.createdAtMs,
+      }
+      return rest
+    })
 }
 
 export async function createStudyResource(input: {
@@ -1594,29 +1689,43 @@ export async function listKnowledgeEntries(filters?: {
     entries = [...store.knowledge, ...resolvedReports]
   } else {
     try {
-      const [dbEntries, resolvedReports] = await Promise.all([
-        prisma.knowledgeEntry.findMany({
-          include: { subject: { select: { name: true } } },
-          orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
-          take: 100,
-        }),
-        prisma.questionReport.findMany({
-          where: { status: "RESOLVED" },
-          include: {
-            question: {
-              select: {
-                statement: true,
-                topic: { select: { subjectId: true, subject: { select: { name: true } } } },
-              },
-            },
-          },
-          orderBy: { resolvedAt: "desc" },
-          take: 25,
-        }),
-      ])
+      const knowledgeWhere: Prisma.KnowledgeEntryWhereInput = {
+        ...(kind ? { kind } : {}),
+        ...(subjectId ? { OR: [{ subjectId }, { subjectId: null }] } : {}),
+      }
+      const [totalKnowledgeCount, dbEntries, resolvedReports] =
+        await Promise.all([
+          prisma.knowledgeEntry.count(),
+          prisma.knowledgeEntry.findMany({
+            where: knowledgeWhere,
+            include: { subject: { select: { name: true } } },
+            orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
+            take: 100,
+          }),
+          !kind || kind === "CORRECTION"
+            ? prisma.questionReport.findMany({
+                where: { status: "RESOLVED" },
+                include: {
+                  question: {
+                    select: {
+                      statement: true,
+                      topic: {
+                        select: {
+                          subjectId: true,
+                          subject: { select: { name: true } },
+                        },
+                      },
+                    },
+                  },
+                },
+                orderBy: { resolvedAt: "desc" },
+                take: 25,
+              })
+            : Promise.resolve([]),
+        ])
 
       const mappedEntries: KnowledgeEntryDto[] =
-        dbEntries.length > 0
+        totalKnowledgeCount > 0
           ? dbEntries.map((e) => ({
               id: e.id,
               kind: e.kind,
@@ -1757,6 +1866,7 @@ export async function getReadStateIds(
     const rows = await prisma.userPaperReadState.findMany({
       where: { userId, entityType },
       select: { entityId: true },
+      take: 2000,
     })
     return rows.map((r) => r.entityId)
   } catch {
@@ -1784,13 +1894,17 @@ export async function setReadState(
   }
 
   if (checked) {
-    await prisma.userPaperReadState.upsert({
-      where: {
-        userId_entityType_entityId: { userId, entityType, entityId },
-      },
-      create: { userId, entityType, entityId, checkedAt: new Date() },
-      update: { checkedAt: new Date() },
-    })
+    try {
+      await prisma.userPaperReadState.upsert({
+        where: {
+          userId_entityType_entityId: { userId, entityType, entityId },
+        },
+        create: { userId, entityType, entityId, checkedAt: new Date() },
+        update: { checkedAt: new Date() },
+      })
+    } catch (err) {
+      if ((err as { code?: string })?.code !== "P2002") throw err
+    }
   } else {
     await prisma.userPaperReadState.deleteMany({
       where: { userId, entityType, entityId },
@@ -2018,6 +2132,7 @@ export async function getQuestionsByTopicOrAuthority(params: {
   if (params.authority) {
     const allSrc = await prisma.examSource.findMany({
       select: { id: true, name: true, authority: true },
+      take: 500,
     })
     matchingSourceIds = allSrc
       .filter((s) => (s.authority?.trim() || inferAuthorityFromSource(s.name)) === params.authority)

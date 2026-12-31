@@ -346,9 +346,16 @@ export async function getLiveExamMeritList(
           { durationSec: "asc" },
           { submittedAt: "asc" },
         ],
-        take: 10,
+        take: 30,
       }),
     ])
+
+    const seenTopUsers = new Set<string>()
+    const dedupedTopRows = topRows.filter((r) => {
+      if (seenTopUsers.has(r.userId)) return false
+      seenTopUsers.add(r.userId)
+      return true
+    }).slice(0, 10)
 
     const totalParticipants = agg._count._all
     const avgScoreCenti =
@@ -373,7 +380,7 @@ export async function getLiveExamMeritList(
           })
         : 0
 
-    const topScorers = topRows.map((r, idx) => ({
+    const topScorers = dedupedTopRows.map((r, idx) => ({
       rank: idx + 1,
       userId: r.userId,
       name: r.user.name?.trim() || "Candidate",
@@ -842,6 +849,18 @@ export async function getExamResultForUser(
       options,
     }
 
+    let secondThoughtDeltaCenti = 0
+    if (
+      aq.firstSelectedOptionKey &&
+      aq.firstSelectedOptionKey !== aq.selectedOptionKey
+    ) {
+      const firstInstinctMarks =
+        aq.firstSelectedOptionKey === correctOptionKey
+          ? dbAttempt.examRevision.marksPerCorrectCenti
+          : -dbAttempt.examRevision.negativeMarkCenti
+      secondThoughtDeltaCenti = aq.awardedMarksCenti - firstInstinctMarks
+    }
+
     return {
       position: aq.position,
       questionId: qr.questionId,
@@ -851,7 +870,7 @@ export async function getExamResultForUser(
       confidence: aq.confidence as ConfidenceLevel,
       isCorrect: aq.isCorrect,
       awardedMarksCenti: aq.awardedMarksCenti,
-      secondThoughtDeltaCenti: 0,
+      secondThoughtDeltaCenti,
       timeSpentSec: aq.timeSpentSec,
       changedCount: aq.changedCount,
       statement,

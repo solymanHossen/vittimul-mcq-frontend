@@ -31,7 +31,14 @@ function applySecurityHeaders(
   for (const { key, value } of getBaseSecurityHeaders(isProd)) {
     response.headers.set(key, value)
   }
-  if (!isApi && !response.headers.has("Content-Security-Policy")) {
+  if (isApi) {
+    if (!response.headers.has("Content-Security-Policy")) {
+      response.headers.set(
+        "Content-Security-Policy",
+        "default-src 'none'; frame-ancestors 'none'"
+      )
+    }
+  } else if (!response.headers.has("Content-Security-Policy")) {
     response.headers.set("Content-Security-Policy", getAppCsp(isProd))
   }
   return response
@@ -41,12 +48,8 @@ async function handleApiProxyRateLimit(
   request: NextRequest,
   pathname: string
 ): Promise<NextResponse> {
-  // Fast-path lightweight uptime probes and cookie clearing without consuming rate limit
-  if (
-    pathname === "/api/health" ||
-    pathname === "/api/v1/health" ||
-    pathname === "/api/v1/auth/clear-session"
-  ) {
+  // Fast-path lightweight uptime probes without consuming rate limit
+  if (pathname === "/api/health" || pathname === "/api/v1/health") {
     return applySecurityHeaders(NextResponse.next(), true)
   }
 
@@ -54,7 +57,10 @@ async function handleApiProxyRateLimit(
   let scope = "proxy-api"
   let policy: { limit: number; windowMs: number } = PROXY_RATE_TIERS.apiGeneral
 
-  if (
+  if (pathname === "/api/v1/auth/clear-session") {
+    scope = "proxy-clear-session"
+    policy = { limit: 30, windowMs: 60 * 1000 }
+  } else if (
     pathname.startsWith("/api/auth/") ||
     pathname === "/api/v1/auth/forgot-password" ||
     pathname === "/api/v1/auth/reset-password" ||
@@ -98,7 +104,13 @@ async function handleApiProxyRateLimit(
           message: "Too many requests. Please slow down and try again shortly.",
           code: "RATE_LIMITED",
         },
-        { status: 429, headers }
+        {
+          status: 429,
+          headers: {
+            ...headers,
+            "Cache-Control": "private, no-store",
+          },
+        }
       ),
       true
     )
@@ -128,11 +140,11 @@ export async function proxy(request: NextRequest) {
     payload &&
     request.nextUrl.searchParams.get("session_expired") !== "1"
   ) {
-    return applySecurityHeaders(
-      NextResponse.redirect(
-        new URL(getDefaultWorkspaceRoute(payload.role), request.url)
-      )
+    const res = NextResponse.redirect(
+      new URL(getDefaultWorkspaceRoute(payload.role), request.url)
     )
+    res.headers.set("Cache-Control", "private, no-store")
+    return applySecurityHeaders(res)
   }
 
   // 2. Admin routes require an authenticated user with ADMIN or SUPER_ADMIN role
@@ -143,13 +155,15 @@ export async function proxy(request: NextRequest) {
         "callbackUrl",
         `${pathname}${request.nextUrl.search}`
       )
-      return applySecurityHeaders(NextResponse.redirect(signInUrl))
+      const res = NextResponse.redirect(signInUrl)
+      res.headers.set("Cache-Control", "private, no-store")
+      return applySecurityHeaders(res)
     }
 
     if (!isStaffRole(payload.role)) {
-      return applySecurityHeaders(
-        NextResponse.redirect(new URL("/dashboard", request.url))
-      )
+      const res = NextResponse.redirect(new URL("/dashboard", request.url))
+      res.headers.set("Cache-Control", "private, no-store")
+      return applySecurityHeaders(res)
     }
   }
 
@@ -160,7 +174,9 @@ export async function proxy(request: NextRequest) {
       "callbackUrl",
       `${pathname}${request.nextUrl.search}`
     )
-    return applySecurityHeaders(NextResponse.redirect(signInUrl))
+    const res = NextResponse.redirect(signInUrl)
+    res.headers.set("Cache-Control", "private, no-store")
+    return applySecurityHeaders(res)
   }
 
   return applySecurityHeaders(NextResponse.next())

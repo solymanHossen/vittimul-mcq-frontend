@@ -96,6 +96,11 @@ export function DashboardStatusBar({
   const [liveOpen, setLiveOpen] = useState(false)
   const [goalOpen, setGoalOpen] = useState(false)
   const [goalError, setGoalError] = useState<string | null>(null)
+  const [dhakaTodayIso] = useState(() =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(
+      new Date()
+    )
+  )
 
   const [liveTab, setLiveTab] = useState<"LIVE" | "UPCOMING">("LIVE")
   const [showAllCategories, setShowAllCategories] = useState(false)
@@ -261,8 +266,7 @@ export function DashboardStatusBar({
           >
             {lastSevenDays.map((day) => {
               const active = day.questionsSolved > 0
-              const isToday =
-                day.dateIso === new Date().toISOString().slice(0, 10)
+              const isToday = day.dateIso === dhakaTodayIso
               return (
                 <div
                   key={day.dateIso}

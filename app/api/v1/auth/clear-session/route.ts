@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server"
+import { getDefaultWorkspaceRoute } from "@/auth.config"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { clearAuthCookies } from "@/lib/server/cookies"
 import { sanitizeCallbackUrl } from "@/lib/security"
@@ -13,12 +14,19 @@ export async function GET(request: NextRequest) {
     ? sanitizeCallbackUrl(requestedNext, "/login")
     : "/login"
 
-  const activeSession = await authenticateRequest(request)
+  let activeSession: Awaited<ReturnType<typeof authenticateRequest>> = null
+  try {
+    activeSession = await authenticateRequest(request)
+  } catch {
+    activeSession = null
+  }
+
   if (activeSession) {
+    const defaultRoute = getDefaultWorkspaceRoute(activeSession.user.role)
     const safeDestination =
-      targetPath === "/login" ? "/dashboard" : targetPath
+      targetPath === "/login" ? defaultRoute : targetPath
     const res = NextResponse.redirect(new URL(safeDestination, request.url))
-    res.headers.set("Cache-Control", "no-store")
+    res.headers.set("Cache-Control", "private, no-store")
     return res
   }
 
@@ -26,7 +34,7 @@ export async function GET(request: NextRequest) {
   redirectUrl.searchParams.set("session_expired", "1")
 
   const response = NextResponse.redirect(redirectUrl)
-  response.headers.set("Cache-Control", "no-store")
+  response.headers.set("Cache-Control", "private, no-store")
   clearAuthCookies(response)
   return response
 }

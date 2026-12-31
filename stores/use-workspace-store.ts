@@ -1,7 +1,11 @@
 "use client"
 
 import { create } from "zustand"
-import { createJSONStorage, persist } from "zustand/middleware"
+import {
+  createJSONStorage,
+  persist,
+  type StateStorage,
+} from "zustand/middleware"
 
 import type {
   OptionLabelStyle,
@@ -11,6 +15,33 @@ import type {
 
 const LEGACY_TRACK_STORAGE_KEY = "vittimul:selectedTrack"
 const STORE_STORAGE_KEY = "vittimul:workspace-store"
+
+const safeBrowserStorage: StateStorage = {
+  getItem: (name) => {
+    if (typeof window === "undefined") return null
+    try {
+      return window.localStorage.getItem(name)
+    } catch {
+      return null
+    }
+  },
+  setItem: (name, value) => {
+    if (typeof window === "undefined") return
+    try {
+      window.localStorage.setItem(name, value)
+    } catch {
+      // Ignore QuotaExceededError / SecurityError in private mode so state & logout never crash
+    }
+  },
+  removeItem: (name) => {
+    if (typeof window === "undefined") return
+    try {
+      window.localStorage.removeItem(name)
+    } catch {
+      // Ignore storage errors
+    }
+  },
+}
 
 interface WorkspaceStoreState {
   selectedCategoryCode: string
@@ -54,13 +85,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
       setSelectedCategoryCode: (code: string) => {
         const normalized = code.trim() || "ALL"
         set({ selectedCategoryCode: normalized })
-        if (typeof window !== "undefined") {
-          try {
-            window.localStorage.setItem(LEGACY_TRACK_STORAGE_KEY, normalized)
-          } catch {
-            // ignore storage errors
-          }
-        }
+        safeBrowserStorage.setItem(LEGACY_TRACK_STORAGE_KEY, normalized)
       },
 
       toggleExamReminder: (examId: string) => {
@@ -84,24 +109,18 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
       setHasHydrated: (value: boolean) => set({ hasHydrated: value }),
 
       reset: () => {
+        safeBrowserStorage.removeItem(LEGACY_TRACK_STORAGE_KEY)
+        safeBrowserStorage.removeItem(STORE_STORAGE_KEY)
         set({
           selectedCategoryCode: "ALL",
           remindedExamIds: [],
           hideReviewGuide: false,
         })
-        if (typeof window !== "undefined") {
-          try {
-            window.localStorage.removeItem(LEGACY_TRACK_STORAGE_KEY)
-            window.localStorage.removeItem(STORE_STORAGE_KEY)
-          } catch {
-            // ignore storage errors
-          }
-        }
       },
     }),
     {
       name: STORE_STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeBrowserStorage),
       partialize: (state) => ({
         selectedCategoryCode: state.selectedCategoryCode,
         remindedExamIds: state.remindedExamIds,
@@ -111,7 +130,10 @@ export const useWorkspaceStore = create<WorkspaceStoreState>()(
         readingFontScale: state.readingFontScale,
       }),
       onRehydrateStorage: () => (state) => {
-        if (!state) return
+        if (!state) {
+          useWorkspaceStore.setState({ hasHydrated: true })
+          return
+        }
         if (state.selectedCategoryCode === "ALL") {
           const legacy = readLegacyTrackCode()
           if (legacy && legacy !== "ALL") {

@@ -149,6 +149,9 @@ export function gradeExamAttempt(params: {
   tabSwitchCount: number
   status: "SUBMITTED" | "AUTO_SUBMITTED"
   challengeId?: string | null
+  examMode?: "IN_APP" | "OMR"
+  isRanked?: boolean
+  isArchivePractice?: boolean
 }): ExamAttempt {
   const {
     attemptId,
@@ -162,6 +165,9 @@ export function gradeExamAttempt(params: {
     tabSwitchCount,
     status,
     challengeId,
+    examMode,
+    isRanked,
+    isArchivePractice,
   } = params
 
   const byId = new Map(answerKeyPool.map((q) => [q.id, q]))
@@ -244,8 +250,11 @@ export function gradeExamAttempt(params: {
     examId: exam.id,
     examTitle: exam.title,
     examType: exam.type,
+    examMode: examMode ?? "IN_APP",
     examRevisionVersion: exam.latestVersion,
     challengeId: challengeId ?? null,
+    isRanked,
+    isArchivePractice,
     status,
     marksPerCorrectCenti: marksCorrect,
     negativeMarkCenti: marksNegative,

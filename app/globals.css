@@ -287,3 +287,29 @@
     scroll-behavior: auto !important;
   }
 }
+
+@media print {
+  aside,
+  nav,
+  [data-slot="dialog-overlay"],
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  [data-slot="dialog-content"] {
+    position: static !important;
+    transform: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    box-shadow: none !important;
+    border: 1px solid #d4d4d8 !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+}

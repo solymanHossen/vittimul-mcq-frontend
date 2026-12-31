@@ -29,24 +29,27 @@ import { GET as getQuestionStats } from "@/app/api/v1/questions/[questionId]/sta
 import { GET as getQuestionBank } from "@/app/api/v1/question-bank/route"
 import { POST as startAttempt } from "@/app/api/v1/exams/[examId]/attempts/route"
 import { POST as submitAttempt } from "@/app/api/v1/attempts/[attemptId]/submit/route"
+import { POST as postChallenge } from "@/app/api/v1/challenges/route"
+import { getDhakaDateForDb, getDhakaStartOfTodayUtc } from "@/lib/server/hub-db"
 import {
   buildShortStudentCode,
   formatOptionKeyLabel,
   formatQuestionNumber,
 } from "@/lib/bangla"
 
-async function loginStudent(): Promise<string> {
+async function loginAs(email: string, password: string): Promise<string> {
   const res = await loginPost(
     new NextRequest("http://localhost:3006/api/v1/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email: "student@vittimul.com",
-        password: "Student123!",
-      }),
+      body: JSON.stringify({ email, password }),
     })
   )
   return (await res.json()).data.accessToken as string
+}
+
+async function loginStudent(): Promise<string> {
+  return loginAs("student@vittimul.com", "Student123!")
 }
 
 function makeAuthedRequest(
@@ -118,6 +121,7 @@ describe("Modern Exam & Study Ecosystem APIs", () => {
     expect(submitRes.status).toBe(200)
     const submitJson = await submitRes.json()
     expect(submitJson.data.resultPublished).toBe(true)
+    expect(submitJson.data.attempt.examMode).toBe("OMR")
     expect(Array.isArray(submitJson.data.attempt.subjectMarkSheet)).toBe(true)
     expect(submitJson.data.attempt.subjectMarkSheet.length).toBeGreaterThan(0)
     expect(submitJson.data.attempt.review[0].crowdStats).toBeDefined()
@@ -310,6 +314,99 @@ describe("Modern Exam & Study Ecosystem APIs", () => {
       (q) => liveExam.questionIds.includes(q.id)
     )
     expect(leaked).toBe(false)
+  })
+
+  it("enforces study-resource URL protocol XSS validation, premium paywall masking, read-status column bounds, challenge live-exam guard, and Dhaka UTC midnight", async () => {
+    const adminToken = await loginAs("admin@vittimul.com", "Admin123!")
+
+    // 1. Reject javascript: / data: URLs in Study Resource creation
+    const xssRes = await postResource(
+      makeAuthedRequest("http://localhost/api/v1/study-resources", adminToken, {
+        method: "POST",
+        body: {
+          title: "Malicious PDF",
+          kind: "PDF_LECTURE",
+          fileUrl: "javascript:alert(1)",
+        },
+      })
+    )
+    expect(xssRes.status).toBe(400)
+
+    // 2. Create a paid premium resource with empty optional FK strings (normalized to null)
+    const paidCreateRes = await postResource(
+      makeAuthedRequest("http://localhost/api/v1/study-resources", adminToken, {
+        method: "POST",
+        body: {
+          title: "Pro Secret Sheet",
+          kind: "PDF_LECTURE",
+          fileUrl: "https://example.com/secret.pdf",
+          contentMd: "Premium exclusive notes",
+          isFree: false,
+          subjectId: "",
+          categoryId: "",
+        },
+      })
+    )
+    expect(paidCreateRes.status).toBe(201)
+
+    // 3. FREE student sees resource metadata as locked (fileUrl & contentMd stripped), while admin sees full content
+    const studentList = await getResources(
+      makeAuthedRequest("http://localhost/api/v1/study-resources", token)
+    )
+    const studentItems = (await studentList.json()).data.resources as Array<{
+      title: string
+      isLocked?: boolean
+      fileUrl: string | null
+      contentMd: string | null
+    }>
+    const lockedSheet = studentItems.find((r) => r.title === "Pro Secret Sheet")
+    expect(lockedSheet).toBeDefined()
+    expect(lockedSheet?.isLocked).toBe(true)
+    expect(lockedSheet?.fileUrl).toBeNull()
+    expect(lockedSheet?.contentMd).toBeNull()
+
+    const adminList = await getResources(
+      makeAuthedRequest("http://localhost/api/v1/study-resources", adminToken)
+    )
+    const adminItems = (await adminList.json()).data.resources as Array<{
+      title: string
+      isLocked?: boolean
+      fileUrl: string | null
+      contentMd: string | null
+    }>
+    const unlockedSheet = adminItems.find((r) => r.title === "Pro Secret Sheet")
+    expect(unlockedSheet?.isLocked).toBe(false)
+    expect(unlockedSheet?.fileUrl).toBe("https://example.com/secret.pdf")
+    expect(unlockedSheet?.contentMd).toBe("Premium exclusive notes")
+
+    // 4. Reject >30-char entityId in read-status (matches MySQL VARCHAR(30))
+    const longIdRes = await postReadStatus(
+      makeAuthedRequest("http://localhost/api/v1/read-status", token, {
+        method: "POST",
+        body: {
+          entityType: "PAPER",
+          entityId: "x".repeat(35),
+          checked: true,
+        },
+      })
+    )
+    expect(longIdRes.status).toBe(400)
+
+    // 5. Reject cloning LIVE_MODEL_TEST into a Friend Challenge in memory mode too
+    const liveChallengeRes = await postChallenge(
+      makeAuthedRequest("http://localhost/api/v1/challenges", token, {
+        method: "POST",
+        body: { examId: "exam_bcs_47_live", expiresInHours: 24 },
+      })
+    )
+    expect(liveChallengeRes.status).toBe(404)
+
+    // 6. getDhakaStartOfTodayUtc is strictly 6 hours earlier than getDhakaDateForDb and <= now
+    const nowMs = Date.UTC(2026, 11, 31, 20, 0, 0) // 02:00 AM Dhaka next day
+    const dbDate = getDhakaDateForDb(nowMs)
+    const utcStart = getDhakaStartOfTodayUtc(nowMs)
+    expect(dbDate.getTime() - utcStart.getTime()).toBe(6 * 60 * 60 * 1000)
+    expect(utcStart.getTime()).toBeLessThanOrEqual(nowMs)
   })
 
   it("formats Bangla option labels, numerals, and short student IDs cleanly", () => {

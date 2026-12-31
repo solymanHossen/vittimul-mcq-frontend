@@ -291,6 +291,8 @@ export function Navbar({ locale = "en" }: { locale?: "en" | "bn" }) {
                     </Button>
                     <SignOutButton
                       variant="ghost"
+                      label={isBn ? "লগ আউট" : "Sign Out"}
+                      loadingLabel={isBn ? "সাইন আউট হচ্ছে..." : "Signing out..."}
                       className="h-11 w-full justify-center rounded-full bg-accent text-foreground"
                     />
                   </>

@@ -128,6 +128,24 @@ export function QuestionAnalyticsButton({
             <Spinner />
             Loading analytics…
           </div>
+        ) : statsQuery.isError ? (
+          <div className="flex flex-col items-center gap-2 py-4 text-center">
+            <p className="text-xs font-semibold text-destructive-text">
+              {statsQuery.error instanceof ApiError &&
+              statsQuery.error.code === "LIVE_EXAM_IN_PROGRESS"
+                ? "লাইভ পরীক্ষা চলাকালীন ক্রাউড স্ট্যাটস বন্ধ রয়েছে।"
+                : "ডেটা লোড করা যায়নি।"}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => void statsQuery.refetch()}
+              className="h-7 rounded-md px-2.5 text-xs font-bold"
+            >
+              আবার চেষ্টা করুন
+            </Button>
+          </div>
         ) : !stats || stats.totalRespondents === 0 ? (
           <p className="py-4 text-center text-xs font-medium text-muted-foreground">
             এখনো পর্যাপ্ত উত্তরদাতার ডেটা জমা হয়নি।
@@ -408,9 +426,11 @@ export function ReportQuestionButton({
 export function AskAiQuestionButton({
   statement,
   correctLabel,
+  onNavigate,
 }: {
   statement: string
   correctLabel?: string
+  onNavigate?: () => void
 }) {
   const prompt = correctLabel
     ? `নিচের MCQ প্রশ্নটি এবং এর সঠিক উত্তর ("${correctLabel}") সহজ বাংলায় ব্যাখ্যা করো এবং মনে রাখার শর্টকাট দাও:\n${statement}`
@@ -426,7 +446,10 @@ export function AskAiQuestionButton({
       aria-label="Ask AI Tutor about this question"
       className="size-8 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-text"
     >
-      <Link href={`/ai-tutor?q=${encodeURIComponent(prompt)}`}>
+      <Link
+        href={`/ai-tutor?q=${encodeURIComponent(prompt)}`}
+        onClick={onNavigate}
+      >
         <Bot className="size-4" aria-hidden="true" />
       </Link>
     </Button>
@@ -597,6 +620,15 @@ export function ReadingComfortPopover({ compact = false }: { compact?: boolean }
 /* 6. Printable 100 / 200-Mark OMR Sheet Generator Modal                      */
 /* -------------------------------------------------------------------------- */
 
+function escapeHtmlText(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+}
+
 export function PrintableOmrDialog({
   open,
   onOpenChange,
@@ -617,6 +649,12 @@ export function PrintableOmrDialog({
       toast.error("Pop-up blocked — অনুগ্রহ করে ব্রাউজারে pop-up অনুমতি দিন।")
       return
     }
+    try {
+      win.opener = null
+    } catch {
+      // ignore read-only opener in strict browsers
+    }
+    const safeTitle = escapeHtmlText(examTitle)
     const colsHtml = [0, 1, 2, 3]
       .map((colIdx) => {
         const start = colIdx * perCol + 1
@@ -634,7 +672,7 @@ export function PrintableOmrDialog({
 <html>
 <head>
 <meta charset="utf-8" />
-<title>${examTitle} — OMR Sheet</title>
+<title>${safeTitle} — OMR Sheet</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 16px; color: #111; }
   .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #111; padding-bottom: 8px; margin-bottom: 12px; }
@@ -649,7 +687,7 @@ export function PrintableOmrDialog({
 </head>
 <body>
   <div class="head">
-    <div><strong>${examTitle}</strong><div class="meta">Name: ________________________ &nbsp; ID: ______________ &nbsp; Date: ______________</div></div>
+    <div><strong>${safeTitle}</strong><div class="meta">Name: ________________________ &nbsp; ID: ______________ &nbsp; Date: ______________</div></div>
     <div class="meta"><strong>${safeCount} MCQs OMR</strong><br/>Fill bubbles darkly</div>
   </div>
   <div class="grid">${colsHtml}</div>

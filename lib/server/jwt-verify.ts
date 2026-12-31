@@ -1,3 +1,4 @@
+import "server-only"
 import { jwtVerify, type JWTPayload } from "jose"
 import { env } from "@/lib/env"
 import type { UserRole } from "@/types/auth"

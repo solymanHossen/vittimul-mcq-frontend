@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
-import api from "@/lib/api"
+import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
+import { cn } from "@/lib/utils"
 import {
   isSavedOffline,
   listOfflinePacks,
@@ -64,6 +65,16 @@ const RESOURCE_KIND_LABELS: Record<StudyResourceKind, string> = {
   STUDY_NOTE: "Study Note",
 }
 
+function isSafeExternalHttpUrl(url: string | null | undefined): boolean {
+  if (!url) return false
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+  } catch {
+    return false
+  }
+}
+
 export function StudyResourcesPanel({
   examIdFilter,
 }: {
@@ -115,19 +126,29 @@ export function StudyResourcesPanel({
   ]
 
   const toggleOffline = (res: StudyResourceDto) => {
+    if (res.isLocked) {
+      toast.error("এই প্রিমিয়াম শিটটি সেভ করতে Pro/Ultimate প্ল্যান প্রয়োজন।")
+      return
+    }
     const key = `resource:${res.id}`
     if (isSavedOffline(key)) {
       removeOfflinePack(key)
       toast.success("অফলাইন সেভ থেকে সরানো হয়েছে।")
     } else {
-      saveOfflinePack({
+      const ok = saveOfflinePack({
         id: key,
         kind: "STUDY_RESOURCE",
         title: res.title,
         subtitle: res.description ?? RESOURCE_KIND_LABELS[res.kind],
         payload: res,
       })
-      toast.success("অফলাইন পড়ার জন্য সেভ হয়েছে!")
+      if (ok) {
+        toast.success("অফলাইন পড়ার জন্য সেভ হয়েছে!")
+      } else {
+        toast.error(
+          "ব্রাউজার স্টোরেজ পূর্ণ বা সীমাবদ্ধ — অফলাইন সেভ করা যায়নি।"
+        )
+      }
     }
     setOfflineTick((t) => t + 1)
   }
@@ -166,6 +187,32 @@ export function StudyResourcesPanel({
           <Skeleton className="h-44 rounded-xl" />
           <Skeleton className="h-44 rounded-xl" />
         </div>
+      ) : query.isError ? (
+        <EmptyState
+          icon={<FileText aria-hidden="true" />}
+          title={
+            query.error instanceof ApiError &&
+            query.error.code === "LIVE_EXAM_IN_PROGRESS"
+              ? "লাইভ পরীক্ষা চলমান"
+              : "PDF ও স্টাডি ম্যাটেরিয়াল লোড করা যায়নি"
+          }
+          description={
+            query.error instanceof ApiError
+              ? query.error.message
+              : "নেটওয়ার্ক চেক করে আবার চেষ্টা করুন।"
+          }
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void query.refetch()}
+              className="rounded-md font-bold"
+            >
+              আবার চেষ্টা করুন
+            </Button>
+          }
+        />
       ) : resources.length === 0 ? (
         <EmptyState
           icon={<FileText aria-hidden="true" />}
@@ -223,7 +270,15 @@ export function StudyResourcesPanel({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
-                  {res.kind === "OMR_SHEET" ? (
+                  {res.isLocked ? (
+                    <Button
+                      asChild
+                      size="sm"
+                      className="h-9 flex-1 rounded-md text-xs font-extrabold"
+                    >
+                      <a href="/plans">Pro প্ল্যানে আনলক করুন</a>
+                    </Button>
+                  ) : res.kind === "OMR_SHEET" ? (
                     <Button
                       type="button"
                       size="sm"
@@ -245,7 +300,7 @@ export function StudyResourcesPanel({
                     </Button>
                   )}
 
-                  {res.fileUrl && (
+                  {!res.isLocked && isSafeExternalHttpUrl(res.fileUrl) && (
                     <Button
                       asChild
                       variant="outline"
@@ -253,7 +308,7 @@ export function StudyResourcesPanel({
                       className="h-9 rounded-md px-3 text-xs font-bold"
                     >
                       <a
-                        href={res.fileUrl}
+                        href={res.fileUrl!}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
@@ -266,31 +321,33 @@ export function StudyResourcesPanel({
                     </Button>
                   )}
 
-                  <Button
-                    type="button"
-                    variant={saved ? "secondary" : "outline"}
-                    size="sm"
-                    onClick={() => toggleOffline(res)}
-                    className="h-9 rounded-md px-3 text-xs font-bold"
-                  >
-                    {saved ? (
-                      <>
-                        <CheckCircle2
-                          data-icon="inline-start"
-                          aria-hidden="true"
-                        />
-                        Offline Ready
-                      </>
-                    ) : (
-                      <>
-                        <CloudDownload
-                          data-icon="inline-start"
-                          aria-hidden="true"
-                        />
-                        Save Offline
-                      </>
-                    )}
-                  </Button>
+                  {!res.isLocked && (
+                    <Button
+                      type="button"
+                      variant={saved ? "secondary" : "outline"}
+                      size="sm"
+                      onClick={() => toggleOffline(res)}
+                      className="h-9 rounded-md px-3 text-xs font-bold"
+                    >
+                      {saved ? (
+                        <>
+                          <CheckCircle2
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                          Offline Ready
+                        </>
+                      ) : (
+                        <>
+                          <CloudDownload
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
+                          Save Offline
+                        </>
+                      )}
+                    </Button>
+                  )}
                 </div>
               </article>
             )
@@ -396,6 +453,32 @@ export function KnowledgeHubPanel() {
           <Skeleton className="h-48 rounded-xl" />
           <Skeleton className="h-48 rounded-xl" />
         </div>
+      ) : query.isError ? (
+        <EmptyState
+          icon={<Newspaper aria-hidden="true" />}
+          title={
+            query.error instanceof ApiError &&
+            query.error.code === "LIVE_EXAM_IN_PROGRESS"
+              ? "লাইভ পরীক্ষা চলমান"
+              : "আপডেট লোড করা যায়নি"
+          }
+          description={
+            query.error instanceof ApiError
+              ? query.error.message
+              : "নেটওয়ার্ক চেক করে আবার চেষ্টা করুন।"
+          }
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void query.refetch()}
+              className="rounded-md font-bold"
+            >
+              আবার চেষ্টা করুন
+            </Button>
+          }
+        />
       ) : entries.length === 0 ? (
         <EmptyState
           icon={<Newspaper aria-hidden="true" />}
@@ -600,19 +683,45 @@ export function OfflinePacksPanel() {
                   id?: string
                   statement?: string
                   explanation?: string
+                  options?: Array<{
+                    optionKey?: string
+                    label?: string
+                    isCorrect?: boolean
+                  }>
                 }>
               ).map((q, i) => (
                 <div
                   key={q.id ?? i}
-                  className="rounded-lg border border-border bg-muted/30 p-3.5"
+                  className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3.5"
                 >
-                  <p className="font-bold">
-                    {i + 1}. {q.statement}
-                  </p>
+                  <div className="font-bold">
+                    <span>{i + 1}. </span>
+                    <SafeRichText as="span" content={q.statement ?? ""} />
+                  </div>
+                  {Array.isArray(q.options) && q.options.length > 0 && (
+                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                      {q.options.map((opt, oi) => (
+                        <div
+                          key={opt.optionKey ?? oi}
+                          className={cn(
+                            "rounded-md border px-2.5 py-1.5 text-xs font-semibold",
+                            opt.isCorrect
+                              ? "border-success/40 bg-success-subtle text-success"
+                              : "border-border/60 bg-surface-elevated text-foreground"
+                          )}
+                        >
+                          <span className="mr-1.5 font-extrabold">
+                            {opt.optionKey ?? String.fromCharCode(65 + oi)}.
+                          </span>
+                          <SafeRichText as="span" content={opt.label ?? ""} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {q.explanation && (
-                    <p className="mt-1.5 text-xs text-muted-foreground">
-                      {q.explanation}
-                    </p>
+                    <div className="mt-1 rounded-md bg-accent/35 p-2.5 text-xs text-muted-foreground">
+                      <SafeRichText as="div" content={q.explanation} />
+                    </div>
                   )}
                 </div>
               ))

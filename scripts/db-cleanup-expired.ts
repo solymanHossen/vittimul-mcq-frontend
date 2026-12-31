@@ -88,7 +88,7 @@ async function main() {
           where: {
             OR: [
               { expiresAt: { lt: sevenDaysAgo } },
-              { consumedAt: { lt: sevenDaysAgo } },
+              { usedAt: { lt: sevenDaysAgo } },
             ],
           },
         }),
@@ -140,10 +140,10 @@ async function main() {
       `
     )
 
-    await deleteInBatches("verification_otps (expired/consumed >7d)", () =>
+    await deleteInBatches("verification_otps (expired/used >7d)", () =>
       prisma.$executeRaw`
         DELETE FROM verification_otps
-        WHERE expiresAt < ${sevenDaysAgo} OR (consumedAt IS NOT NULL AND consumedAt < ${sevenDaysAgo})
+        WHERE expiresAt < ${sevenDaysAgo} OR (usedAt IS NOT NULL AND usedAt < ${sevenDaysAgo})
         LIMIT ${BATCH_SIZE}
       `
     )

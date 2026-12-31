@@ -148,7 +148,11 @@ const MODAL_SELECT_CLASS =
 const MODAL_TEXTAREA_CLASS =
   "rounded-md border-border bg-surface-elevated px-3.5 py-2.5 text-sm font-semibold sm:text-base"
 
-export function AdminArchivePanel() {
+export function AdminArchivePanel({
+  isAdmin = true,
+}: {
+  isAdmin?: boolean
+}) {
   const queryClient = useQueryClient()
   const [statusFilter, setStatusFilter] = useState<ArchiveAdminStatus>("ALL")
   const [search, setSearch] = useState("")
@@ -737,6 +741,7 @@ export function AdminArchivePanel() {
                 </FilterField>
               </FilterPopover>
 
+              {isAdmin && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button
@@ -787,6 +792,7 @@ export function AdminArchivePanel() {
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
+              )}
 
               <Button
                 type="button"
@@ -810,7 +816,7 @@ export function AdminArchivePanel() {
       </div>
 
       {/* Bulk Selection Toolbar */}
-      {selectedIds.size > 0 && (
+      {isAdmin && selectedIds.size > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-accent/55 px-4 py-3">
           <span className="text-sm font-extrabold text-accent-text tabular-nums sm:text-base">
             {selectedIds.size} exam(s) selected
@@ -1015,48 +1021,49 @@ export function AdminArchivePanel() {
                           <ExternalLink aria-hidden="true" />
                         </Link>
                       </Button>
-                      {item.status === "ARCHIVED" ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-10 rounded-md px-3.5 text-sm font-extrabold"
-                          onClick={() => {
-                            setRestoreTarget(item)
-                            setRestoreStatus("PUBLISHED")
-                            setRestoreReason("")
-                          }}
-                        >
-                          <ArchiveRestore
-                            data-icon="inline-start"
-                            aria-hidden="true"
-                          />
-                          Restore
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline-primary"
-                          className="h-10 rounded-md px-3.5 text-sm font-extrabold"
-                          onClick={() => {
-                            setArchiveTarget(item)
-                            setArchiveReason("")
-                            setArchiveYear(
-                              String(
-                                item.archiveYear ?? new Date().getFullYear()
+                      {isAdmin &&
+                        (item.status === "ARCHIVED" ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+                            onClick={() => {
+                              setRestoreTarget(item)
+                              setRestoreStatus("PUBLISHED")
+                              setRestoreReason("")
+                            }}
+                          >
+                            <ArchiveRestore
+                              data-icon="inline-start"
+                              aria-hidden="true"
+                            />
+                            Restore
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline-primary"
+                            className="h-10 rounded-md px-3.5 text-sm font-extrabold"
+                            onClick={() => {
+                              setArchiveTarget(item)
+                              setArchiveReason("")
+                              setArchiveYear(
+                                String(
+                                  item.archiveYear ?? new Date().getFullYear()
+                                )
                               )
-                            )
-                            setArchiveSession(item.archiveSession ?? "")
-                          }}
-                        >
-                          <Archive
-                            data-icon="inline-start"
-                            aria-hidden="true"
-                          />
-                          Archive
-                        </Button>
-                      )}
+                              setArchiveSession(item.archiveSession ?? "")
+                            }}
+                          >
+                            <Archive
+                              data-icon="inline-start"
+                              aria-hidden="true"
+                            />
+                            Archive
+                          </Button>
+                        ))}
                     </div>
                   </TableCell>
                 </TableRow>

@@ -102,6 +102,14 @@ export function getDhakaDateForDb(nowMs: number = Date.now()): Date {
   )
 }
 
+/**
+ * Returns the real UTC timestamp corresponding to 00:00:00 Asia/Dhaka today,
+ * suitable for comparing against UTC `DATETIME(3)` columns like `playedAt` and `createdAt`.
+ */
+export function getDhakaStartOfTodayUtc(nowMs: number = Date.now()): Date {
+  return new Date(getDhakaDateForDb(nowMs).getTime() - DHAKA_OFFSET_MS)
+}
+
 export function getDhakaDayKey(nowMs: number = Date.now()): string {
   return getDhakaDateForDb(nowMs).toISOString().slice(0, 10)
 }
@@ -290,6 +298,13 @@ async function loadPrismaQuestionsWithOptions(filter?: {
     stats: {
       totalAttempts: q.stats?.totalAttempts ?? 0,
       totalCorrect: q.stats?.totalCorrect ?? 0,
+      totalSkipped: q.stats?.totalSkipped ?? 0,
+      optionCounts:
+        q.stats?.optionCounts &&
+        typeof q.stats.optionCounts === "object" &&
+        !Array.isArray(q.stats.optionCounts)
+          ? (q.stats.optionCounts as Record<string, number>)
+          : undefined,
       avgTimeSec:
         q.stats && q.stats.totalAttempts > 0
           ? Math.round(Number(q.stats.totalTimeSec) / q.stats.totalAttempts)
@@ -2179,6 +2194,7 @@ export const hubDb = {
           negativeMarkCenti: 50,
           shuffleQuestions: true,
           shuffleOptions: true,
+          questionCount: questionIds.length,
           videoLessonId: validVideo?.id ?? null,
           requireVideoBeforeExam: Boolean(
             validVideo && input.requireVideoBeforeExam
@@ -2516,17 +2532,17 @@ export const hubDb = {
           state.questions,
           seed
         )
+        const effectiveExamMode =
+          examMode === "OMR" && exam.supportsOmr !== false ? "OMR" : "IN_APP"
         const extraOmrMin =
-          examMode === "OMR" && exam.supportsOmr !== false
-            ? (exam.omrExtraMin ?? 15)
-            : 0
+          effectiveExamMode === "OMR" ? (exam.omrExtraMin ?? 15) : 0
         const attempt: ExamAttempt = {
           id: `att_${randomUUID().slice(0, 12)}`,
           userId,
           examId: exam.id,
           examTitle: exam.title,
           examType: exam.type,
-          examMode,
+          examMode: effectiveExamMode,
           examRevisionVersion: exam.latestVersion,
           challengeId,
           isRanked,
@@ -2923,6 +2939,49 @@ export const hubDb = {
             },
           })
 
+          // Enforce single-attempt rule atomically AFTER auto-submitting any expired attempt
+          if (
+            !validChallengeId &&
+            isLiveExamResultSealed({
+              type: dbExam.type,
+              status: dbExam.status,
+              endsAtMs: dbEndsAtMs,
+            })
+          ) {
+            const alreadyDone = await tx.examAttempt.findFirst({
+              where: {
+                userId,
+                examId: dbExam.id,
+                challengeId: null,
+                status: { in: ["SUBMITTED", "AUTO_SUBMITTED"] },
+              },
+              select: { id: true },
+            })
+            if (alreadyDone) {
+              throw new Error("__LIVE_EXAM_ALREADY_SUBMITTED__")
+            }
+          }
+
+          // Enforce configured maxAttempts on non-archive standard exams
+          if (
+            !isArchivePractice &&
+            !validChallengeId &&
+            typeof dbExam.maxAttempts === "number" &&
+            dbExam.maxAttempts > 0
+          ) {
+            const completedCount = await tx.examAttempt.count({
+              where: {
+                userId,
+                examId: dbExam.id,
+                challengeId: null,
+                status: { in: ["SUBMITTED", "AUTO_SUBMITTED"] },
+              },
+            })
+            if (completedCount >= dbExam.maxAttempts) {
+              throw new Error("__MAX_ATTEMPTS_REACHED__")
+            }
+          }
+
           const latestAttempt = await tx.examAttempt.findFirst({
             where: { userId, examId: dbExam.id },
             orderBy: { attemptNumber: "desc" },
@@ -2930,8 +2989,10 @@ export const hubDb = {
           })
           const nextAttemptNumber = (latestAttempt?.attemptNumber ?? 0) + 1
 
+          const effectiveExamMode =
+            examMode === "OMR" && dbExam.supportsOmr ? "OMR" : "IN_APP"
           const extraOmrMin =
-            examMode === "OMR" && dbExam.supportsOmr ? dbExam.omrExtraMin : 0
+            effectiveExamMode === "OMR" ? dbExam.omrExtraMin : 0
           const att = await tx.examAttempt.create({
             data: {
               userId,
@@ -2941,7 +3002,7 @@ export const hubDb = {
               attemptNumber: nextAttemptNumber,
               isRanked,
               isArchivePractice,
-              examMode,
+              examMode: effectiveExamMode,
               activeSlot: activeSlotKey,
               status: "IN_PROGRESS",
               startedAt: new Date(now),
@@ -2989,6 +3050,26 @@ export const hubDb = {
           resumed: false,
         }
       } catch (err) {
+        if (err instanceof Error) {
+          if (err.message === "__LIVE_EXAM_ALREADY_SUBMITTED__") {
+            return {
+              ok: false,
+              status: 409,
+              code: "LIVE_EXAM_ALREADY_SUBMITTED",
+              message:
+                "You have already completed this live model test. Results and solutions will unlock once the live window closes.",
+            }
+          }
+          if (err.message === "__MAX_ATTEMPTS_REACHED__") {
+            return {
+              ok: false,
+              status: 409,
+              code: "MAX_ATTEMPTS_REACHED",
+              message:
+                "You have reached the maximum allowed attempts for this exam.",
+            }
+          }
+        }
         const prismaErr = err as { code?: string }
         if (prismaErr?.code === "P2002") {
           const raced = await prisma.examAttempt.findFirst({
@@ -3113,6 +3194,9 @@ export const hubDb = {
           tabSwitchCount: payload.tabSwitchCount,
           status: payload.status,
           challengeId: existing.challengeId,
+          examMode: existing.examMode ?? "IN_APP",
+          isRanked: existing.isRanked,
+          isArchivePractice: existing.isArchivePractice,
         })
         state.attempts[attemptIdx] = graded
 
@@ -3358,6 +3442,9 @@ export const hubDb = {
         tabSwitchCount: payload.tabSwitchCount,
         status: payload.status,
         challengeId: dbAttempt.challengeId,
+        examMode: dbAttempt.examMode === "OMR" ? "OMR" : "IN_APP",
+        isRanked: dbAttempt.isRanked,
+        isArchivePractice: dbAttempt.isArchivePractice,
       })
 
       // Map existing AttemptQuestion rows by questionId for 1-query bulk normalized persistence
@@ -3552,12 +3639,25 @@ export const hubDb = {
             )
 
             const timeDelta = Math.max(1, gq.timeSpentSec)
+            const optCountsJson = JSON.stringify({
+              A: gq.selectedOptionKey === "A" ? 1 : 0,
+              B: gq.selectedOptionKey === "B" ? 1 : 0,
+              C: gq.selectedOptionKey === "C" ? 1 : 0,
+              D: gq.selectedOptionKey === "D" ? 1 : 0,
+            })
             qStatsValues.push(
-              Prisma.sql`(${gq.questionId}, 1, ${gq.isCorrect ? 1 : 0}, 0, ${timeDelta}, NOW())`
+              Prisma.sql`(${gq.questionId}, 1, ${gq.isCorrect ? 1 : 0}, 0, ${timeDelta}, ${optCountsJson}, NOW())`
             )
 
             const qObj = questionsById.get(gq.questionId)
             if (qObj) {
+              qObj.stats.totalAttempts += 1
+              if (gq.isCorrect) qObj.stats.totalCorrect += 1
+              if (gq.selectedOptionKey) {
+                const oc = { ...(qObj.stats.optionCounts ?? {}) }
+                oc[gq.selectedOptionKey] = (oc[gq.selectedOptionKey] ?? 0) + 1
+                qObj.stats.optionCounts = oc
+              }
               const curr = topicAgg.get(qObj.topicId) ?? {
                 answered: 0,
                 correct: 0,
@@ -3593,24 +3693,37 @@ export const hubDb = {
           }
 
           // Include skipped questions in QuestionStats too for accurate crowd analytics
+          const emptyOptJson = JSON.stringify({ A: 0, B: 0, C: 0, D: 0 })
           const skippedStatsValues: Prisma.Sql[] = graded.gradedQuestions
             .filter((gq) => gq.isCorrect === null)
-            .map((gq) => Prisma.sql`(${gq.questionId}, 0, 0, 1, 0, NOW())`)
+            .map((gq) => {
+              const qObj = questionsById.get(gq.questionId)
+              if (qObj) {
+                qObj.stats.totalSkipped = (qObj.stats.totalSkipped ?? 0) + 1
+              }
+              return Prisma.sql`(${gq.questionId}, 0, 0, 1, 0, ${emptyOptJson}, NOW())`
+            })
 
-          // Single atomic bulk upsert for QuestionStats (replaces N sequential round-trips)
+          // Single atomic bulk upsert for QuestionStats including optionCounts JSON
           const allStatsValues = [
             ...qStatsValues,
             ...skippedStatsValues,
           ]
           if (allStatsValues.length > 0) {
             await tx.$executeRaw`
-              INSERT INTO question_stats (questionId, totalAttempts, totalCorrect, totalSkipped, totalTimeSec, updatedAt)
+              INSERT INTO question_stats (questionId, totalAttempts, totalCorrect, totalSkipped, totalTimeSec, optionCounts, updatedAt)
               VALUES ${Prisma.join(allStatsValues)}
               ON DUPLICATE KEY UPDATE
                 totalAttempts = totalAttempts + VALUES(totalAttempts),
                 totalCorrect = totalCorrect + VALUES(totalCorrect),
                 totalSkipped = totalSkipped + VALUES(totalSkipped),
                 totalTimeSec = totalTimeSec + VALUES(totalTimeSec),
+                optionCounts = JSON_OBJECT(
+                  'A', COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(optionCounts, '$.A')) AS UNSIGNED), 0) + COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(VALUES(optionCounts), '$.A')) AS UNSIGNED), 0),
+                  'B', COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(optionCounts, '$.B')) AS UNSIGNED), 0) + COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(VALUES(optionCounts), '$.B')) AS UNSIGNED), 0),
+                  'C', COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(optionCounts, '$.C')) AS UNSIGNED), 0) + COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(VALUES(optionCounts), '$.C')) AS UNSIGNED), 0),
+                  'D', COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(optionCounts, '$.D')) AS UNSIGNED), 0) + COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(VALUES(optionCounts), '$.D')) AS UNSIGNED), 0)
+                ),
                 updatedAt = NOW()
             `
           }
@@ -3703,7 +3816,7 @@ export const hubDb = {
       ])
 
       void invalidateCacheByPrefix("leaderboard:")
-      void invalidateCacheByPrefix(`merit:${dbAttempt.exam.id}`)
+      void invalidateCacheByPrefix(`merit:v2:${dbAttempt.exam.id}`)
       void invalidateCacheByPrefix(`exam:participants:${dbAttempt.exam.id}`)
       return {
         ok: true,
@@ -4845,7 +4958,7 @@ export const hubDb = {
       }
 
       // Cap XP-awarding battles per Asia/Dhaka day to prevent infinite leaderboard farming
-      const dayStart = getDhakaDateForDb()
+      const dayStart = getDhakaStartOfTodayUtc()
       const battlesToday = await prisma.battleMatch.count({
         where: { userId, playedAt: { gte: dayStart } },
       })
@@ -5216,7 +5329,7 @@ export const hubDb = {
         }
       }
 
-      const dayStart = getDhakaDateForDb()
+      const dayStart = getDhakaStartOfTodayUtc()
       const assistantMsgsToday = await prisma.aiTutorMessage.count({
         where: {
           session: { userId },

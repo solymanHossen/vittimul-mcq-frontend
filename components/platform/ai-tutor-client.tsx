@@ -81,11 +81,19 @@ function formatTutorPlainText(raw: string): string {
 export function AiTutorClient() {
   const queryClient = useQueryClient()
   const searchParams = useSearchParams()
-  const initialQueryPrompt = (searchParams.get("q") ?? "").trim()
+  const queryPrompt = (searchParams.get("q") ?? "").trim()
+  const [prevQueryPrompt, setPrevQueryPrompt] = useState(queryPrompt)
   const [activeSessionId, setActiveSessionId] = useState<string>("")
   const [sessionFilter, setSessionFilter] = useState<SessionFilter>("ALL")
   const [searchQuery, setSearchQuery] = useState("")
-  const [prompt, setPrompt] = useState(initialQueryPrompt)
+  const [prompt, setPrompt] = useState(queryPrompt)
+
+  if (queryPrompt !== prevQueryPrompt) {
+    setPrevQueryPrompt(queryPrompt)
+    if (queryPrompt) {
+      setPrompt(queryPrompt)
+    }
+  }
   const [sending, setSending] = useState(false)
   const [creatingSession, setCreatingSession] = useState(false)
   const [limitError, setLimitError] = useState<string | null>(null)

@@ -68,6 +68,7 @@ export const registerApiSchema = z.object({
   email: emailSchema,
   phone: phoneSchema.optional(),
   password: passwordPolicySchema,
+  referralCode: z.string().trim().max(24).optional(),
 })
 
 export const forgotPasswordSchema = z.object({

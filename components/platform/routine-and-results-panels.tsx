@@ -202,7 +202,7 @@ export function ExamRoutinePanel() {
         mode: "CUSTOM_PRACTICE",
         subjectId: exam.subjectId ?? undefined,
         maxQuestions: Math.min(20, Math.max(5, exam.questionCount)),
-        title: `Practice Quiz: ${exam.title}`,
+        title: `Practice Quiz: ${exam.title}`.slice(0, 160),
       })
       router.push(`/exams/${res.data.exam.id}`)
     } catch (err) {
@@ -379,6 +379,27 @@ export function ExamRoutinePanel() {
           <Skeleton className="h-52 rounded-xl" />
           <Skeleton className="h-52 rounded-xl" />
         </div>
+      ) : routineQuery.isError ? (
+        <EmptyState
+          icon={<Calendar aria-hidden="true" />}
+          title="রুটিন লোড করা যায়নি"
+          description={
+            routineQuery.error instanceof ApiError
+              ? routineQuery.error.message
+              : "নেটওয়ার্ক চেক করে আবার চেষ্টা করুন।"
+          }
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void routineQuery.refetch()}
+              className="rounded-md font-bold"
+            >
+              আবার চেষ্টা করুন
+            </Button>
+          }
+        />
       ) : groupedByDate.length === 0 ? (
         <EmptyState
           icon={<Calendar aria-hidden="true" />}
@@ -742,6 +763,27 @@ export function CentralResultsPanel() {
           <Skeleton className="h-44 rounded-xl" />
           <Skeleton className="h-44 rounded-xl" />
         </div>
+      ) : resultsQuery.isError ? (
+        <EmptyState
+          icon={<Award aria-hidden="true" />}
+          title="রেজাল্ট তালিকা লোড করা যায়নি"
+          description={
+            resultsQuery.error instanceof ApiError
+              ? resultsQuery.error.message
+              : "নেটওয়ার্ক চেক করে আবার চেষ্টা করুন।"
+          }
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void resultsQuery.refetch()}
+              className="rounded-md font-bold"
+            >
+              আবার চেষ্টা করুন
+            </Button>
+          }
+        />
       ) : results.length === 0 ? (
         <EmptyState
           icon={<Award aria-hidden="true" />}

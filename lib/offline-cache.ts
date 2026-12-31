@@ -32,11 +32,20 @@ function readAllRaw(): OfflinePackItem[] {
 
 function writeAllRaw(items: OfflinePackItem[]): boolean {
   if (typeof window === "undefined") return false
+  let candidate = items.slice(0, MAX_PACKS)
+  while (candidate.length > 0) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate))
+      window.dispatchEvent(new Event("vittimul:offline-updated"))
+      return true
+    } catch {
+      // Evict the oldest pack and retry on QuotaExceededError
+      if (candidate.length <= 1) return false
+      candidate = candidate.slice(0, candidate.length - 1)
+    }
+  }
   try {
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(items.slice(0, MAX_PACKS))
-    )
+    window.localStorage.setItem(STORAGE_KEY, "[]")
     window.dispatchEvent(new Event("vittimul:offline-updated"))
     return true
   } catch {

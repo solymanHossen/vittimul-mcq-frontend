@@ -62,7 +62,7 @@ export function BrandLogo({
         alt="Vittimul MCQ"
         width={640}
         height={250}
-        priority
+        preload
         sizes={imageSizes}
         className={cn("w-auto object-contain", heightClass)}
       />

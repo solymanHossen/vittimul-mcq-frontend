@@ -11,6 +11,7 @@ export async function GET() {
       headers: {
         "Cache-Control": "no-store, no-cache, must-revalidate, private",
         "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
       },
     }
   )

@@ -223,6 +223,20 @@ export function PlansHubClient() {
     () => mfsOptions.find((m) => m.method === mfsMethod) ?? mfsOptions[0],
     [mfsOptions, mfsMethod]
   )
+  const effectiveMfsMethod = activeMfs?.method ?? mfsMethod
+  const maxYearlySavingsPct = useMemo(() => {
+    let best = 0
+    for (const p of plans) {
+      if (p.tier === "FREE") continue
+      const pct = computeCycleSavingsPercent(
+        p.monthlyPricePaisa,
+        getPlanPriceForCycle(p, "YEARLY"),
+        "YEARLY"
+      )
+      if (pct > best) best = pct
+    }
+    return best
+  }, [plans])
 
   const orderStatusCounts = useMemo(
     () => ({
@@ -442,7 +456,7 @@ export function PlansHubClient() {
         ? "FREE_TIER"
         : checkoutFinal === 0
           ? "PROMO_FULL"
-          : mfsMethod
+          : effectiveMfsMethod
 
     checkoutMutation.mutate({
       planId: checkoutPlan.id,
@@ -735,8 +749,8 @@ export function PlansHubClient() {
             options={CYCLES.map((cycle) => ({
               value: cycle,
               label:
-                cycle === "YEARLY"
-                  ? `${BILLING_CYCLE_META[cycle].labelBn} (-30%)`
+                cycle === "YEARLY" && maxYearlySavingsPct > 0
+                  ? `${BILLING_CYCLE_META[cycle].labelBn} (-${maxYearlySavingsPct}%)`
                   : BILLING_CYCLE_META[cycle].labelBn,
             }))}
           />
@@ -1287,7 +1301,7 @@ export function PlansHubClient() {
                           htmlFor="mfs-sender"
                           className="text-sm font-extrabold"
                         >
-                          Your {mfsMethod} Number
+                          Your {activeMfs?.label ?? effectiveMfsMethod} Number
                         </FieldLabel>
                         <Input
                           id="mfs-sender"
@@ -1522,7 +1536,7 @@ export function PlansHubClient() {
             </div>
           )}
 
-          <DialogFooter className="gap-2.5 pt-1">
+          <DialogFooter className="no-print gap-2.5 pt-1">
             <Button
               type="button"
               variant="outline"

@@ -219,6 +219,7 @@ export function ArchiveExplorerClient({
   }, [readStatusQuery.data, checkedOverride])
 
   const toggleExamChecked = async (examId: string, nextChecked: boolean) => {
+    const prevVal = checkedExamIds.has(examId)
     setCheckedOverride((prev) => ({ ...prev, [examId]: nextChecked }))
     try {
       await api.post("/read-status", {
@@ -226,8 +227,12 @@ export function ArchiveExplorerClient({
         entityId: examId,
         checked: nextChecked,
       })
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.readStatus.type("EXAM"),
+      })
     } catch {
-      // keep optimistic UI cleanly
+      setCheckedOverride((prev) => ({ ...prev, [examId]: prevVal }))
+      toast.error("রিড স্ট্যাটাস আপডেট করা যায়নি।")
     }
   }
 
@@ -862,12 +867,14 @@ export function ArchiveExplorerClient({
                         >
                           {checkedExamIds.has(item.id) ? "✓ Checked" : "Unchecked"}
                         </button>
-                        <Badge
-                          variant="warning"
-                          className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
-                        >
-                          OMR
-                        </Badge>
+                        {item.supportsOmr !== false && (
+                          <Badge
+                            variant="warning"
+                            className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
+                          >
+                            OMR
+                          </Badge>
+                        )}
                       </div>
 
                       <Button

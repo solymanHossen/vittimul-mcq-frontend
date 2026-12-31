@@ -1,3 +1,4 @@
+import "server-only"
 import { randomUUID } from "node:crypto"
 import {
   FSRS_SCHEDULER_VERSION,

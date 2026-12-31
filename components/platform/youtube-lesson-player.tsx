@@ -67,12 +67,22 @@ function loadYouTubeIframeApi(): Promise<YouTubeNamespace | null> {
 
   ytApiPromise = new Promise<YouTubeNamespace | null>((resolve) => {
     const timeout = window.setTimeout(() => {
-      resolve(window.YT?.Player ? window.YT : null)
+      if (window.YT?.Player) {
+        resolve(window.YT)
+      } else {
+        ytApiPromise = null
+        resolve(null)
+      }
     }, 6000)
 
     const finish = () => {
       window.clearTimeout(timeout)
-      resolve(window.YT?.Player ? window.YT : null)
+      if (window.YT?.Player) {
+        resolve(window.YT)
+      } else {
+        ytApiPromise = null
+        resolve(null)
+      }
     }
 
     const previousCallback = window.onYouTubeIframeAPIReady
@@ -90,6 +100,7 @@ function loadYouTubeIframeApi(): Promise<YouTubeNamespace | null> {
       script.async = true
       script.onerror = () => {
         window.clearTimeout(timeout)
+        ytApiPromise = null
         resolve(null)
       }
       document.head.appendChild(script)
@@ -151,6 +162,27 @@ export function YouTubeLessonPlayer({
   useEffect(() => {
     onProgressChangeRef.current = onProgressChange
   }, [onProgressChange])
+
+  useEffect(() => {
+    pendingDeltaRef.current = 0
+    lastPositionRef.current = initialProgress?.lastPositionSec ?? 0
+    durationRef.current = Math.max(
+      initialProgress?.durationSec ?? 0,
+      video.durationSec ?? 0
+    )
+    watchedSecRef.current = initialProgress?.watchedSec ?? 0
+    watchPercentRef.current = initialProgress?.watchPercent ?? 0
+    crossedThresholdRef.current =
+      (initialProgress?.watchPercent ?? 0) >= requiredWatchPercent
+  }, [
+    video.id,
+    video.durationSec,
+    initialProgress?.durationSec,
+    initialProgress?.lastPositionSec,
+    initialProgress?.watchedSec,
+    initialProgress?.watchPercent,
+    requiredWatchPercent,
+  ])
 
   const syncProgressToServer = useCallback(
     async (ended = false) => {

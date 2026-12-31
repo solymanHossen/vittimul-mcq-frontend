@@ -1783,8 +1783,10 @@ async function main() {
         accentColor: planDef.accentColor,
         monthlyPricePaisa: planDef.monthlyPricePaisa,
         quarterlyPricePaisa: planDef.quarterlyPricePaisa,
+        semiAnnualPricePaisa: planDef.semiAnnualPricePaisa,
         yearlyPricePaisa: planDef.yearlyPricePaisa,
         lifetimePricePaisa: planDef.lifetimePricePaisa,
+        includesVideos: planDef.includesVideos ?? true,
         dailyExamLimit: planDef.dailyExamLimit,
         dailyAiTutorLimit: planDef.dailyAiTutorLimit,
         maxFriendChallengesPerDay: planDef.maxFriendChallengesPerDay,
@@ -1810,8 +1812,10 @@ async function main() {
         accentColor: planDef.accentColor,
         monthlyPricePaisa: planDef.monthlyPricePaisa,
         quarterlyPricePaisa: planDef.quarterlyPricePaisa,
+        semiAnnualPricePaisa: planDef.semiAnnualPricePaisa,
         yearlyPricePaisa: planDef.yearlyPricePaisa,
         lifetimePricePaisa: planDef.lifetimePricePaisa,
+        includesVideos: planDef.includesVideos ?? true,
         dailyExamLimit: planDef.dailyExamLimit,
         dailyAiTutorLimit: planDef.dailyAiTutorLimit,
         maxFriendChallengesPerDay: planDef.maxFriendChallengesPerDay,
@@ -2343,6 +2347,129 @@ async function main() {
     proPlanId,
     ultimatePlanId,
   })
+
+  // Seed starter Study Resources (PDFs, Syllabus, Printable OMR) and Knowledge Hub entries idempotently
+  const starterStudyResources = [
+    {
+      id: "res_bcs_syllabus_2026",
+      title: "৪৭তম বিসিএস প্রিলিমিনারি পূর্ণাঙ্গ সিলেবাস ও নম্বর বণ্টন",
+      description:
+        "২০০ নম্বরের বিষয়ভিত্তিক সিলেবাস, কাট-অফ টার্গেট এবং সাপ্তাহিক প্রস্তুতির রোডম্যাপ।",
+      kind: "SYLLABUS" as const,
+      pageCount: 12,
+      isFree: true,
+      categoryId: catIdByCode.get("BCS") ?? null,
+      order: 1,
+      contentMd:
+        "### ৪৭তম বিসিএস প্রিলিমিনারি নম্বর বণ্টন (২০০ নম্বর)\n- বাংলা ভাষা ও সাহিত্য: ৩৫\n- ইংরেজি ভাষা ও সাহিত্য: ৩৫\n- বাংলাদেশ বিষয়াবলি: ৩০\n- আন্তর্জাতিক বিষয়াবলি: ২০\n- ভূগোল, পরিবেশ ও দুর্যোগ ব্যবস্থাপনা: ১০\n- সাধারণ বিজ্ঞান: ১৫\n- কম্পিউটার ও তথ্যপ্রযুক্তি: ১৫\n- গাণিতিক যুক্তি: ১৫\n- মানসিক দক্ষতা: ১৫\n- নৈতিকতা, মূল্যবোধ ও সুশাসন: ১০",
+    },
+    {
+      id: "res_omr_200_sheet",
+      title: "অফিসিয়াল ২০০ নম্বরের প্রিন্টেবল OMR উত্তরপত্র (A4)",
+      description:
+        "বাসায় প্রিন্ট করে বাস্তব বিসিএস ও ব্যাংক পরীক্ষার মতো বৃত্ত ভরাট অনুশীলন করুন।",
+      kind: "OMR_SHEET" as const,
+      pageCount: 1,
+      isFree: true,
+      categoryId: null,
+      order: 2,
+      contentMd:
+        "প্রিন্ট করে OMR মোডে লাইভ বা আর্কাইভ পরীক্ষা দিন — ইন-অ্যাপে অতিরিক্ত ১৫ মিনিট সময় পাবেন।",
+    },
+    {
+      id: "res_bangla_pdf_01",
+      title: "বাংলা সাহিত্য: প্রাচীন ও মধ্যযুগ লেকচার শিট (হাই-ইল্ড PDF)",
+      description:
+        "চর্যাপদ, শ্রীকৃষ্ণকীর্তন, মঙ্গলকাব্য ও রোমান্টিক প্রণয়োপাখ্যানের বিগত ২০ বছরের প্রশ্ন বিশ্লেষণ।",
+      kind: "PDF_LECTURE" as const,
+      pageCount: 24,
+      isFree: true,
+      categoryId: catIdByCode.get("BCS") ?? null,
+      order: 3,
+      contentMd:
+        "### চর্যাপদ দ্রুত রিভিশন\n- আবিষ্কার: ১৯০৭ সালে হরপ্রসাদ শাস্ত্রী নেপালের রাজদরবারের গ্রন্থাগার থেকে আবিষ্কার করেন।\n- প্রকাশ: ১৯১৬ সালে বঙ্গীয় সাহিত্য পরিষদ থেকে।\n- পদসংখ্যা: ৫০টি (পাওয়া গেছে ৪৬.৫টি; ২৩ নং খণ্ডিত, ২৪, ২৫, ৪৮ নং পাওয়া যায়নি)।",
+    },
+    {
+      id: "res_bank_math_note",
+      title: "সমন্বিত ব্যাংক ম্যাথ ও ইংলিশ কুইক ফর্মুলা শিট",
+      description:
+        "শতকরা, সুদকষা, সময়-কার্য এবং হাই-ফ্রিকোয়েন্সি Idioms & Phrases এক পৃষ্ঠায়।",
+      kind: "STUDY_NOTE" as const,
+      pageCount: 16,
+      isFree: false,
+      categoryId: catIdByCode.get("BANK") ?? null,
+      order: 4,
+      contentMd:
+        "### ব্যাংক ম্যাথ শর্টকাট\n- চক্রবৃদ্ধি মুনাফা: A = P(1 + r)^n\n- দুইটি ধারাবাহিক বৃদ্ধি/হ্রাস: a + b + (ab)/100\n- আপেক্ষিক বেগ: বিপরীত দিকে যোগ, একই দিকে বিয়োগ।",
+    },
+  ]
+  for (const res of starterStudyResources) {
+    await prisma.studyResource.upsert({
+      where: { id: res.id },
+      update: {
+        title: res.title,
+        description: res.description,
+        kind: res.kind,
+        pageCount: res.pageCount,
+        isFree: res.isFree,
+        categoryId: res.categoryId,
+        order: res.order,
+        contentMd: res.contentMd,
+      },
+      create: res,
+    })
+  }
+
+  const starterKnowledgeEntries = [
+    {
+      id: "kn_dyn_gdp_2026",
+      kind: "DYNAMIC_INFO" as const,
+      title: "বাংলাদেশ অর্থনৈতিক সমীক্ষা ও মাথাপিছু আয় আপডেট",
+      summary: "বিসিএস ও ব্যাংক পরীক্ষার জন্য সর্বশেষ সামষ্টিক অর্থনৈতিক সূচক।",
+      content:
+        "মাথাপিছু আয়, জিডিপি প্রবৃদ্ধি, বৈদেশিক মুদ্রার রিজার্ভ ও রেমিট্যান্স প্রবাহের সর্বশেষ সরকারি পরিসংখ্যান পরীক্ষার আগে নিয়মিত যাচাই করে নিন।",
+      categoryTag: "অর্থনীতি",
+      isPinned: true,
+    },
+    {
+      id: "kn_ca_monthly_2026",
+      kind: "CURRENT_AFFAIRS" as const,
+      title: "সাম্প্রতিক বিশ্ব ও বাংলাদেশ — মাসিক ক্যাপসুল",
+      summary: "জাতীয় ও আন্তর্জাতিক গুরুত্বপূর্ণ সম্মেলন, পুরস্কার ও চুক্তির সারসংক্ষেপ।",
+      content:
+        "আন্তর্জাতিক সম্মেলন, নোবেল পুরস্কার, ক্রীড়া আসর এবং বাংলাদেশের মেগা প্রকল্পের সর্বশেষ অগ্রগতি এখানে সংক্ষিপ্ত আকারে সংরক্ষিত থাকে।",
+      categoryTag: "কারেন্ট অ্যাফেয়ার্স",
+      isPinned: true,
+    },
+    {
+      id: "kn_enc_constitution",
+      kind: "ENCYCLOPEDIA" as const,
+      title: "বাংলাদেশের সংবিধান: গুরুত্বপূর্ণ অনুচ্ছেদ ও সংশোধনী",
+      summary: "অনুচ্ছেদ ১–১৫৩ এর পরীক্ষায় সবচেয়ে বেশি আসা ধারাগুলো।",
+      content:
+        "অনুচ্ছেদ ৭ (সংবিধানের প্রাধান্য), ২৭ (আইনের দৃষ্টিতে সমতা), ২৮ (ধর্ম প্রভৃতি কারণে বৈষম্য নিষেধ), ৩৯ (চিন্তা ও বিবেকের স্বাধীনতা), ৭০ (দলত্যাগ), ১০২ (রিট এখতিয়ার) এবং ১১৮ (নির্বাচন কমিশন)।",
+      categoryTag: "সংবিধান",
+      isPinned: false,
+    },
+  ]
+  for (const kn of starterKnowledgeEntries) {
+    await prisma.knowledgeEntry.upsert({
+      where: { id: kn.id },
+      update: {
+        kind: kn.kind,
+        title: kn.title,
+        summary: kn.summary,
+        content: kn.content,
+        categoryTag: kn.categoryTag,
+        isPinned: kn.isPinned,
+      },
+      create: {
+        ...kn,
+        effectiveDate: new Date(),
+        verifiedAt: new Date(),
+      },
+    })
+  }
 
   console.log(
     `Seeded complete Vittimul MCQ MySQL database (${REAL_VIDEO_LESSONS.length} verified YouTube videos incl. 8 @Bhittimul lectures, ${allQuestionsToSeed.length} unique real questions across 8 subjects & 16 chapters, ${extraExams.length} exams incl. video-gated tests + ${archivedExamSeeds.length} archived exams, Anki study decks, video progress, 30-day analytics, mobile demo user ${mobileDemoUser.phone}, 3 subscription plans, 3 promo coupons, RBAC staff accounts, ranked leaderboards, topic mastery, study chats, notifications, community, reels, AI tutor & audit logs).`

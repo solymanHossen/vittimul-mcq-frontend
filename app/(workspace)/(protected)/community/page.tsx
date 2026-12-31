@@ -1,13 +1,11 @@
 import type { Metadata } from "next"
-import { auth } from "@/auth"
-import { redirect } from "next/navigation"
+import { requireServerSession } from "@/auth"
 import { CommunityClient } from "@/components/platform/community-client"
 
 export const metadata: Metadata = { title: "Community" }
 
 export default async function CommunityPage() {
-  const session = await auth()
-  if (!session?.user) redirect("/login")
+  const session = await requireServerSession()
 
   return (
     <CommunityClient

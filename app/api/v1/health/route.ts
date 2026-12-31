@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server"
 import { db } from "@/lib/server/db"
 import { apiError, apiSuccess } from "@/lib/server/response"
-import { checkRateLimit, getClientIp, getRateLimitBackend, rateLimitHeaders, RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
+import { checkRateLimit, getClientIp, rateLimitHeaders, RATE_LIMIT_POLICIES } from "@/lib/server/rate-limit"
 
 export async function GET(request: NextRequest) {
   const rl = await checkRateLimit(`health:${getClientIp(request)}`, RATE_LIMIT_POLICIES.read)
@@ -26,8 +26,6 @@ export async function GET(request: NextRequest) {
       {
         status: "ok",
         service: "vittimul-mcq-api",
-        database: "mysql-prisma",
-        rateLimitBackend: getRateLimitBackend(),
         version: "1.0.0",
         timestamp: new Date().toISOString(),
       },

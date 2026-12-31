@@ -3,7 +3,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb"
 import { PrismaClient } from "@/lib/generated/prisma/client"
 import { env } from "@/lib/env"
 
-const PRISMA_CLIENT_REVISION = "v12_mariadb_collation_and_quest_runs"
+const PRISMA_CLIENT_REVISION = "v13_modern_exam_study_ecosystem"
 
 const globalForPrisma = globalThis as unknown as {
   __vittimulPrisma?: PrismaClient
@@ -108,7 +108,12 @@ function isFreshClient(client: PrismaClient | undefined): boolean {
       c.examArchiveEvent &&
       c.examBookmark &&
       c.userVideoProgress &&
-      c.questRun
+      c.questRun &&
+      c.studyResource &&
+      c.knowledgeEntry &&
+      c.userPaperReadState &&
+      c.studyReel &&
+      c.userFollow
   )
 }
 

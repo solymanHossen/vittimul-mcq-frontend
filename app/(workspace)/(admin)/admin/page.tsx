@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { auth } from "@/auth"
+import { requireServerSession } from "@/auth"
 import { redirect } from "next/navigation"
 import { AdminStudioClient } from "@/components/platform/admin-studio-client"
 
@@ -23,8 +23,7 @@ export default async function AdminOverviewPage({
 }: {
   searchParams: Promise<{ tab?: string | string[] }>
 }) {
-  const session = await auth()
-  if (!session?.user) redirect("/login")
+  const session = await requireServerSession()
 
   const query = await searchParams
   const legacyTab =

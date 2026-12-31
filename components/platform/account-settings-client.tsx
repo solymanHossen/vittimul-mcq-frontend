@@ -639,8 +639,18 @@ export function AccountSettingsClient({
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  void navigator.clipboard?.writeText(studentCode)
-                  toast.success(`Student ID ${studentCode} copied!`)
+                  if (!navigator.clipboard?.writeText) {
+                    toast.error("ক্লিপবোর্ড সাপোর্ট পাওয়া যায়নি।")
+                    return
+                  }
+                  navigator.clipboard
+                    .writeText(studentCode)
+                    .then(() =>
+                      toast.success(`Student ID ${studentCode} copied!`)
+                    )
+                    .catch(() =>
+                      toast.error("কপি করা যায়নি, অনুগ্রহ করে হাতে কপি করুন।")
+                    )
                 }}
                 className="w-fit rounded-md text-xs font-extrabold"
               >
@@ -669,8 +679,16 @@ export function AccountSettingsClient({
                     typeof window !== "undefined"
                       ? `${window.location.origin}/register?ref=${referralCode}`
                       : `/register?ref=${referralCode}`
-                  void navigator.clipboard?.writeText(link)
-                  toast.success("Referral invite link copied!")
+                  if (!navigator.clipboard?.writeText) {
+                    toast.error("ক্লিপবোর্ড সাপোর্ট পাওয়া যায়নি।")
+                    return
+                  }
+                  navigator.clipboard
+                    .writeText(link)
+                    .then(() => toast.success("Referral invite link copied!"))
+                    .catch(() =>
+                      toast.error("লিংক কপি করা যায়নি, আবার চেষ্টা করুন।")
+                    )
                 }}
                 className="w-fit rounded-md text-xs font-extrabold"
               >

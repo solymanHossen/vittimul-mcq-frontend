@@ -278,7 +278,7 @@ describe("Platform REST API Positive & Negative Security Suite", () => {
     )
     expect(missingJoin.status).toBe(404)
 
-    // Positive: create challenge & join
+    // Positive: create challenge from eligible practice exam (LIVE_MODEL_TEST cannot be cloned)
     const createCh = await challengesPost(
       new NextRequest("http://localhost:3006/api/v1/challenges", {
         method: "POST",
@@ -286,7 +286,7 @@ describe("Platform REST API Positive & Negative Security Suite", () => {
           "Content-Type": "application/json",
           Authorization: `Bearer ${studentToken}`,
         },
-        body: JSON.stringify({ examId: "exam_bcs_47_live" }),
+        body: JSON.stringify({ examId: "exam_bank_ad_01" }),
       })
     )
     expect(createCh.status).toBe(201)

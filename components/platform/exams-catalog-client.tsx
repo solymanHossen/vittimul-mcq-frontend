@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
@@ -117,7 +117,14 @@ export function ExamsCatalogClient({
   )
   const remindedIds = useWorkspaceStore((s) => s.remindedExamIds)
   const toggleExamReminder = useWorkspaceStore((s) => s.toggleExamReminder)
-  const [nowMs] = useState(() => Date.now())
+  const [nowMs, setNowMs] = useState(() => Date.now())
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setNowMs(Date.now())
+    }, 30_000)
+    return () => window.clearInterval(id)
+  }, [])
 
   const fallbackCounts = useMemo(() => {
     const upcoming = initialExams.filter(

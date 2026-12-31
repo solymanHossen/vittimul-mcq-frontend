@@ -1232,7 +1232,9 @@ export const planService = {
               o.userId === input.userId &&
               o.couponId === coupon!.id &&
               o.status !== "REJECTED" &&
-              o.status !== "CANCELLED"
+              o.status !== "CANCELLED" &&
+              o.status !== "EXPIRED" &&
+              o.status !== "REFUNDED"
           ).length
         }
       }
@@ -1259,7 +1261,9 @@ export const planService = {
             where: {
               userId: input.userId,
               couponId: couponRow.id,
-              status: { notIn: ["REJECTED", "CANCELLED", "EXPIRED"] },
+              status: {
+                notIn: ["REJECTED", "CANCELLED", "EXPIRED", "REFUNDED"],
+              },
             },
           })
         }
@@ -1860,6 +1864,33 @@ export const planService = {
         }
       }
       if (err.code === "P2002") {
+        if (input.idempotencyKey) {
+          const raced = await prisma.paymentOrder.findUnique({
+            where: { idempotencyKey: input.idempotencyKey },
+            include: {
+              plan: { select: { code: true, name: true, tier: true } },
+              coupon: { select: { code: true } },
+              user: { select: { name: true, email: true } },
+              reviewedBy: { select: { email: true } },
+            },
+          })
+          if (raced) {
+            if (raced.userId !== input.user.id) {
+              return {
+                ok: false,
+                status: 409,
+                code: "IDEMPOTENCY_CONFLICT",
+                message: "Idempotency key conflict. Please refresh and retry.",
+              }
+            }
+            return {
+              ok: true,
+              order: mapPrismaOrder(raced),
+              activated: raced.status === "PAID",
+              idempotentReplay: true,
+            }
+          }
+        }
         return {
           ok: false,
           status: 409,
@@ -2288,6 +2319,7 @@ export const planService = {
               }
             }
             if (transitionedToPaid) {
+              await tx.$executeRaw`SELECT id FROM users WHERE id = ${order.userId} FOR UPDATE`
               await tx.userSubscription.updateMany({
                 where: { userId: order.userId, status: "ACTIVE" },
                 data: { status: "CANCELLED", cancelledAt: now },
@@ -2337,27 +2369,51 @@ export const planService = {
               where: { sourceOrderId: order.id, status: "ACTIVE" },
               data: { status: "CANCELLED", cancelledAt: now },
             })
+            if (order.couponId) {
+              await tx.promoCoupon.updateMany({
+                where: { id: order.couponId, redeemedCount: { gt: 0 } },
+                data: { redeemedCount: { decrement: 1 } },
+              })
+            }
             resultingStatus = "REFUNDED"
           }
         }
 
-        await tx.paymentWebhookEvent.create({
-          data: {
-            provider: payload.provider,
-            eventId: payload.eventId,
-            orderId: order.id,
-            signatureValid: true,
-            processed: true,
-            payload: payload as unknown as Prisma.InputJsonValue,
-          },
-        })
+        try {
+          await tx.paymentWebhookEvent.create({
+            data: {
+              provider: payload.provider,
+              eventId: payload.eventId,
+              orderId: order.id,
+              signatureValid: true,
+              processed: true,
+              payload: payload as unknown as Prisma.InputJsonValue,
+            },
+          })
+        } catch (webhookErr) {
+          if ((webhookErr as { code?: string })?.code === "P2002") {
+            throw Object.assign(new Error("DUPLICATE_WEBHOOK"), {
+              appCode: "DUPLICATE_WEBHOOK_EVENT",
+            })
+          }
+          throw webhookErr
+        }
 
         return { resultingStatus, transitionedToPaid }
       })
     } catch (err) {
-      const code = (err as { code?: string })?.code
-      if (code === "P2002") {
+      const appErr = err as { code?: string; appCode?: string }
+      if (appErr?.appCode === "DUPLICATE_WEBHOOK_EVENT") {
         return { ok: true, processed: false, duplicate: true }
+      }
+      if (appErr?.code === "P2002") {
+        return {
+          ok: false,
+          status: 409,
+          code: "GATEWAY_REFERENCE_CONFLICT",
+          message:
+            "This gateway reference has already been recorded on another order.",
+        }
       }
       throw err
     }
@@ -3283,6 +3339,8 @@ export const planService = {
             orderBy: { currentPeriodEnd: "desc" },
           })
 
+          await tx.$executeRaw`SELECT id FROM users WHERE id = ${existing.userId} FOR UPDATE`
+
           const baseStart = currentActive?.currentPeriodEnd ?? now
           const nextEnd = computeSubscriptionEndDate(
             baseStart,
@@ -3346,6 +3404,12 @@ export const planService = {
             where: { sourceOrderId: existing.id, status: "ACTIVE" },
             data: { status: "CANCELLED", cancelledAt: now },
           })
+          if (existing.couponId) {
+            await tx.promoCoupon.updateMany({
+              where: { id: existing.couponId, redeemedCount: { gt: 0 } },
+              data: { redeemedCount: { decrement: 1 } },
+            })
+          }
         }
 
         return tx.paymentOrder.findUniqueOrThrow({
@@ -3596,6 +3660,8 @@ export const planService = {
           reviewedBy: { select: { email: true } },
         },
       })
+
+      await tx.$executeRaw`SELECT id FROM users WHERE id = ${targetUser.id} FOR UPDATE`
 
       await tx.userSubscription.updateMany({
         where: { userId: targetUser.id, status: "ACTIVE" },
