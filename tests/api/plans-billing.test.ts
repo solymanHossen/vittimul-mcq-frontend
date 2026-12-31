@@ -18,6 +18,7 @@ import { PATCH as adminPaymentPatch } from "@/app/api/v1/admin/payments/[orderId
 import { POST as adminGrantPost } from "@/app/api/v1/admin/subscriptions/grant/route"
 import { POST as aiTutorPost } from "@/app/api/v1/ai-tutor/route"
 import { db } from "@/lib/server/db"
+import { verifyAccessToken } from "@/lib/server/jwt"
 import { resetPlatformState } from "@/lib/server/platform-store"
 import { resetRateLimiter } from "@/lib/server/rate-limit"
 import {
@@ -69,6 +70,83 @@ describe("Subscription Plans, Bangladeshi MFS Checkout & Billing Security Suite"
     } else {
       process.env.PAYMENT_WEBHOOK_SECRET = originalWebhookSecret
     }
+  })
+
+  it("rejects checkout and quotes immediately after a device session is revoked", async () => {
+    const payload = await verifyAccessToken(studentToken)
+    expect(payload?.sid).toBeTruthy()
+    await db.refreshTokens.revokeFamily(payload!.sid!)
+    for (const handler of [quotePost, checkoutPost]) {
+      const response = await handler(
+        new NextRequest("http://localhost:3006/api/v1/plans/checkout", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${studentToken}`,
+          },
+          body: JSON.stringify({
+            planId: "plan_pro",
+            billingCycle: "YEARLY",
+            paymentMethod: "PROMO_FULL",
+          }),
+        })
+      )
+      expect(response.status).toBe(401)
+    }
+  })
+
+  it("rejects changed totals and mismatched idempotency replays", async () => {
+    const submit = (payload: Record<string, unknown>, token = studentToken) =>
+      checkoutPost(
+        new NextRequest("http://localhost:3006/api/v1/plans/checkout", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        })
+      )
+    const payload = {
+      planId: "plan_pro",
+      billingCycle: "MONTHLY",
+      paymentMethod: "PROMO_FULL",
+      couponCode: "SCHOLAR100",
+      idempotencyKey: "secure_checkout_attempt_001",
+      expectedAmountPaisa: 0,
+    }
+    const changed = await submit({ ...payload, expectedAmountPaisa: 100 })
+    expect(changed.status).toBe(409)
+    expect((await changed.json()).code).toBe("PRICE_CHANGED")
+    expect((await submit(payload)).status).toBe(201)
+    expect((await submit(payload)).status).toBe(200)
+    for (const modification of [
+      { billingCycle: "YEARLY" },
+      { planId: "plan_ultimate" },
+      { couponCode: "WELCOME25" },
+    ]) {
+      const conflict = await submit({ ...payload, ...modification })
+      expect(conflict.status).toBe(409)
+      expect((await conflict.json()).code).toBe("IDEMPOTENCY_CONFLICT")
+    }
+    expect((await submit(payload, adminToken)).status).toBe(409)
+  })
+
+  it("blocks browser cross-origin checkout before processing a payment", async () => {
+    const response = await checkoutPost(
+      new NextRequest("http://localhost:3006/api/v1/plans/checkout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${studentToken}`,
+          Origin: "https://untrusted.example",
+          "sec-fetch-site": "cross-site",
+        },
+        body: "{}",
+      })
+    )
+    expect(response.status).toBe(403)
+    expect((await response.json()).code).toBe("CROSS_ORIGIN_FORBIDDEN")
   })
 
   it("lists public plans with MFS options and calculates server-verified promo quotes", async () => {

@@ -87,7 +87,8 @@ export async function issueTokenPair(
   const familyId = opts.existingFamilyId ?? randomUUID()
   const clientType = detectClientType(opts.request, opts.clientType)
   const deviceName = deriveDeviceName(opts.request, opts.deviceName, clientType)
-  const userAgent = opts.request?.headers.get("user-agent")?.slice(0, 255) ?? null
+  const userAgent =
+    opts.request?.headers.get("user-agent")?.slice(0, 255) ?? null
   const ipHash = opts.request ? sha256(getClientIp(opts.request)) : null
 
   const [accessToken, refreshToken] = await Promise.all([
@@ -99,6 +100,7 @@ export async function issueTokenPair(
       isActive: user.isActive,
       emailVerified: user.emailVerified,
       tokenVersion: user.tokenVersion,
+      sessionFamilyId: familyId,
     }),
     signRefreshToken({
       userId: user.id,
@@ -167,6 +169,14 @@ export async function authenticateRequest(
 
   // Enforce instantaneous revocation via tokenVersion
   if (payload.tv !== user.tokenVersion) return null
+
+  // Rotation retains the family; revoking the device invalidates its access tokens too.
+  if (
+    payload.sid &&
+    !(await db.refreshTokens.hasActiveFamily(user.id, payload.sid))
+  ) {
+    return null
+  }
 
   return { user, accessToken: token }
 }

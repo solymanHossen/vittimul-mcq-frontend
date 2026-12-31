@@ -51,6 +51,7 @@ export const createCheckoutOrderSchema = z
     planId: z.string().trim().min(1, "Please select a plan").max(40),
     billingCycle: billingCycleSchema,
     paymentMethod: checkoutPaymentMethodSchema,
+    expectedAmountPaisa: z.number().int().nonnegative().max(100_000_000).optional(),
     couponCode: z
       .string()
       .trim()

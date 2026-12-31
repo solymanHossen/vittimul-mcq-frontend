@@ -61,6 +61,7 @@ export async function signAccessToken(payload: {
   isActive: boolean
   emailVerified: boolean
   tokenVersion?: number
+  sessionFamilyId?: string
 }): Promise<string> {
   return new SignJWT({
     email: payload.email,
@@ -69,6 +70,7 @@ export async function signAccessToken(payload: {
     isActive: payload.isActive,
     emailVerified: payload.emailVerified,
     tv: payload.tokenVersion ?? 0,
+    ...(payload.sessionFamilyId ? { sid: payload.sessionFamilyId } : {}),
     type: "access",
   })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })

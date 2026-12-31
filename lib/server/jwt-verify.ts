@@ -17,6 +17,7 @@ export interface AccessTokenPayload extends JWTPayload {
   isActive: boolean
   emailVerified: boolean
   tv: number
+  sid?: string
   type: "access"
 }
 
@@ -50,7 +51,8 @@ export async function verifyAccessToken(
     if (
       payload.type !== "access" ||
       typeof payload.sub !== "string" ||
-      typeof payload.tv !== "number"
+      typeof payload.tv !== "number" ||
+      (payload.sid !== undefined && typeof payload.sid !== "string")
     ) {
       return null
     }

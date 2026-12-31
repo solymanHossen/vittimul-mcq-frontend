@@ -19,6 +19,7 @@ import { LandingQuestionBank } from "@/components/landing-question-bank"
 import { LandingHero } from "@/components/landing-hero"
 import { LandingFaq } from "@/components/landing-faq"
 import { LandingFooter } from "@/components/landing-footer"
+import { PricingSection } from "@/components/pricing-page-client"
 import { LandingExams } from "@/components/landing-exams"
 import { LandingMcqSection } from "@/components/landing-mcq-section"
 import {
@@ -314,6 +315,8 @@ export default function HomePage() {
             </div>
           </div>
         </section>
+
+        <PricingSection compact />
 
         {/* Section 7: Final conversion CTA */}
         <section

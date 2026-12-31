@@ -1351,6 +1351,7 @@ export const planService = {
     planId: string
     billingCycle: BillingCycle
     paymentMethod: PaymentMethod
+    expectedAmountPaisa?: number
     couponCode?: string
     senderNumber?: string
     transactionId?: string
@@ -1364,15 +1365,31 @@ export const planService = {
       idempotentReplay: boolean
     }>
   > {
+    const matchesReplay = (order: PaymentOrderDto) =>
+      order.userId === input.user.id &&
+      order.planId === input.planId &&
+      order.billingCycle === input.billingCycle &&
+      order.couponCode === (input.couponCode ?? null) &&
+      (input.expectedAmountPaisa === undefined || input.expectedAmountPaisa === order.finalAmountPaisa) &&
+      (order.finalAmountPaisa === 0 || (
+        order.paymentMethod === input.paymentMethod &&
+        order.senderNumber === (input.senderNumber ?? null) &&
+        order.transactionId === (input.transactionId ?? null)
+      ))
+    const replayConflict = {
+      ok: false as const,
+      status: 409,
+      code: "IDEMPOTENCY_CONFLICT",
+      message: "This checkout attempt already belongs to a different payment. Check billing history before starting again.",
+    }
     // 1. Check idempotency key replay first
     if (input.idempotencyKey) {
       if (isMemoryTestMode()) {
         const existing = getMemoryPlanState().orders.find(
-          (o) =>
-            o.userId === input.user.id &&
-            o.idempotencyKey === input.idempotencyKey
+          (o) => o.idempotencyKey === input.idempotencyKey
         )
         if (existing) {
+          if (!matchesReplay(existing)) return replayConflict
           return {
             ok: true,
             order: existing,
@@ -1391,7 +1408,7 @@ export const planService = {
           },
         })
         if (existing) {
-          if (existing.userId !== input.user.id) {
+          if (!matchesReplay(mapPrismaOrder(existing))) {
             return {
               ok: false,
               status: 409,
@@ -1418,6 +1435,15 @@ export const planService = {
     })
     if (!quoteRes.ok) return quoteRes
     const { quote } = quoteRes
+
+    if (input.expectedAmountPaisa !== undefined && input.expectedAmountPaisa !== quote.finalAmountPaisa) {
+      return {
+        ok: false,
+        status: 409,
+        code: "PRICE_CHANGED",
+        message: "The price or discount changed. Confirm the updated total before submitting payment.",
+      }
+    }
 
     const isInstantZeroCost =
       quote.tier === "FREE" || quote.finalAmountPaisa === 0
@@ -1875,7 +1901,7 @@ export const planService = {
             },
           })
           if (raced) {
-            if (raced.userId !== input.user.id) {
+            if (!matchesReplay(mapPrismaOrder(raced))) {
               return {
                 ok: false,
                 status: 409,

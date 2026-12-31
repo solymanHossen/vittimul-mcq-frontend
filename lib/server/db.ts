@@ -716,6 +716,25 @@ export const db = {
   },
 
   refreshTokens: {
+    async hasActiveFamily(userId: string, familyId: string): Promise<boolean> {
+      const now = new Date()
+      if (isMemoryTestMode()) {
+        const state = await ensureMemory()
+        return state.refreshTokens.some(
+          (token) =>
+            token.userId === userId &&
+            token.familyId === familyId &&
+            !token.revokedAt &&
+            new Date(token.expiresAt) > now
+        )
+      }
+      return Boolean(
+        await prisma.refreshToken.findFirst({
+          where: { userId, familyId, revokedAt: null, expiresAt: { gt: now } },
+          select: { id: true },
+        })
+      )
+    },
     async create(input: {
       jti: string
       familyId: string

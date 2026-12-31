@@ -22,6 +22,7 @@ async function handleCheckout(request: NextRequest) {
     planId: body.data.planId,
     billingCycle: body.data.billingCycle,
     paymentMethod: body.data.paymentMethod,
+    expectedAmountPaisa: body.data.expectedAmountPaisa,
     couponCode: body.data.couponCode,
     senderNumber: body.data.senderNumber,
     transactionId: body.data.transactionId,
