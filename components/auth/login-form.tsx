@@ -319,6 +319,8 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
     }
   }
 
+  const isMobileOtpVerify = activeTab === "mobile" && otpStep === "otp"
+
   return (
     <Card className="w-full gap-5 rounded-[22px] border border-[#e2e8f0] bg-white px-5 pt-6 pb-7 shadow-[0_22px_48px_-16px_rgba(11,53,97,0.07),0_2px_6px_rgba(11,53,97,0.025)] sm:gap-6 sm:px-[44px] sm:pt-[40px] sm:pb-[40px] dark:border-[#243247] dark:bg-[#121b29] dark:shadow-[0_22px_48px_-16px_rgba(0,0,0,0.48)]">
       <CardHeader className="flex flex-col items-start gap-3 p-0 text-left sm:gap-[14px]">
@@ -344,12 +346,16 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
           >
             {otpStep === "onboarding"
               ? "Complete your profile"
-              : "Welcome back"}
+              : isMobileOtpVerify
+                ? "Enter 6-digit code"
+                : "Welcome back"}
           </CardTitle>
           <CardDescription className="text-[15px] leading-relaxed font-semibold text-[#475569] sm:text-base dark:text-[#a8b8cc]">
             {otpStep === "onboarding"
               ? "Tell us your name and target exam so we can personalize your study plan."
-              : "Sign in to continue your exam preparation."}
+              : isMobileOtpVerify
+                ? "Verify your mobile number to sign in securely."
+                : "Sign in to continue your exam preparation."}
           </CardDescription>
         </div>
       </CardHeader>
@@ -555,30 +561,32 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
             }}
             className="flex flex-col gap-5 sm:gap-6"
           >
-            <TabsList className="grid h-[50px] w-full grid-cols-2 gap-[5px] rounded-[14px] bg-[#eef2f6] p-[5px] sm:h-[54px] dark:bg-[#1a2536]">
-              <TabsTrigger
-                value="password"
-                className="group h-full gap-2 rounded-[10px] text-[14px] font-semibold text-[#475569] transition-[background-color,color,box-shadow] duration-150 data-[state=active]:border data-[state=active]:border-[#e2e8f0] data-[state=active]:bg-white data-[state=active]:font-bold data-[state=active]:text-[#0f172a] data-[state=active]:shadow-[0_2px_4px_rgba(15,23,42,0.06)] sm:text-[15px] dark:text-[#a8b8cc] dark:data-[state=active]:border-[#243247] dark:data-[state=active]:bg-[#121b29] dark:data-[state=active]:text-[#f1f5f9]"
-              >
-                <Mail
-                  aria-hidden="true"
-                  strokeWidth={1.9}
-                  className="size-4 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
-                />
-                <span>Email &amp; Password</span>
-              </TabsTrigger>
-              <TabsTrigger
-                value="mobile"
-                className="group h-full gap-2 rounded-[10px] text-[14px] font-semibold text-[#475569] transition-[background-color,color,box-shadow] duration-150 data-[state=active]:border data-[state=active]:border-[#e2e8f0] data-[state=active]:bg-white data-[state=active]:font-bold data-[state=active]:text-[#0f172a] data-[state=active]:shadow-[0_2px_4px_rgba(15,23,42,0.06)] sm:text-[15px] dark:text-[#a8b8cc] dark:data-[state=active]:border-[#243247] dark:data-[state=active]:bg-[#121b29] dark:data-[state=active]:text-[#f1f5f9]"
-              >
-                <Smartphone
-                  aria-hidden="true"
-                  strokeWidth={1.8}
-                  className="size-4 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
-                />
-                <span>Mobile OTP</span>
-              </TabsTrigger>
-            </TabsList>
+            {!isMobileOtpVerify && (
+              <TabsList className="grid h-[50px] w-full grid-cols-2 gap-[5px] rounded-[14px] bg-[#eef2f6] p-[5px] sm:h-[54px] dark:bg-[#1a2536]">
+                <TabsTrigger
+                  value="password"
+                  className="group h-full gap-2 rounded-[10px] text-[14px] font-semibold text-[#475569] transition-[background-color,color,box-shadow] duration-150 data-[state=active]:border data-[state=active]:border-[#e2e8f0] data-[state=active]:bg-white data-[state=active]:font-bold data-[state=active]:text-[#0f172a] data-[state=active]:shadow-[0_2px_4px_rgba(15,23,42,0.06)] sm:text-[15px] dark:text-[#a8b8cc] dark:data-[state=active]:border-[#243247] dark:data-[state=active]:bg-[#121b29] dark:data-[state=active]:text-[#f1f5f9]"
+                >
+                  <Mail
+                    aria-hidden="true"
+                    strokeWidth={1.9}
+                    className="size-4 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
+                  />
+                  <span>Email &amp; Password</span>
+                </TabsTrigger>
+                <TabsTrigger
+                  value="mobile"
+                  className="group h-full gap-2 rounded-[10px] text-[14px] font-semibold text-[#475569] transition-[background-color,color,box-shadow] duration-150 data-[state=active]:border data-[state=active]:border-[#e2e8f0] data-[state=active]:bg-white data-[state=active]:font-bold data-[state=active]:text-[#0f172a] data-[state=active]:shadow-[0_2px_4px_rgba(15,23,42,0.06)] sm:text-[15px] dark:text-[#a8b8cc] dark:data-[state=active]:border-[#243247] dark:data-[state=active]:bg-[#121b29] dark:data-[state=active]:text-[#f1f5f9]"
+                >
+                  <Smartphone
+                    aria-hidden="true"
+                    strokeWidth={1.8}
+                    className="size-4 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
+                  />
+                  <span>Mobile OTP</span>
+                </TabsTrigger>
+              </TabsList>
+            )}
 
             <TabsContent value="mobile" className="mt-0">
               {!smsEnabled ? (
@@ -659,14 +667,18 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                 <form
                   onSubmit={otpForm.handleSubmit(onVerifyOtp)}
                   noValidate
-                  className="flex flex-col gap-[19px]"
+                  className="flex flex-col gap-5"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[13px] bg-[#eef2f6] px-4 py-3 text-[14px] dark:bg-[#1a2536]">
-                    <span className="font-medium text-[#475569] dark:text-[#a8b8cc]">
-                      Code sent to{" "}
-                      <strong className="font-bold text-[#0f172a] dark:text-[#f1f5f9]">
-                        {maskedPhone || verifiedPhone}
-                      </strong>
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[#c9e1fa] bg-[#e3f1ff] px-3.5 py-3 text-[14px] dark:border-[#27466e] dark:bg-[#163052]">
+                    <span className="inline-flex min-w-0 items-center gap-2 font-bold text-[#0f172a] dark:text-[#f1f5f9]">
+                      <Smartphone
+                        aria-hidden="true"
+                        strokeWidth={1.9}
+                        className="size-4 shrink-0 text-[#006fbc] dark:text-[#3da3ee]"
+                      />
+                      <span className="truncate">
+                        Sent to {maskedPhone || verifiedPhone}
+                      </span>
                     </span>
                     <Button
                       type="button"
@@ -678,7 +690,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                         setDevOtp("")
                         setResendCooldownSec(0)
                       }}
-                      className="h-auto p-0 text-[14px] font-bold text-[#0067b2] dark:text-[#7dc1ff]"
+                      className="h-auto shrink-0 p-0 text-[13.5px] font-extrabold text-[#0067b2] dark:text-[#7dc1ff]"
                     >
                       Change
                     </Button>
@@ -710,14 +722,15 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
 
                   <FieldGroup className="gap-4">
                     <Field
+                      className="gap-2.5"
                       data-invalid={
                         Boolean(otpForm.formState.errors.otp) || undefined
                       }
                       data-disabled={otpForm.formState.isSubmitting || undefined}
                     >
-                      <div className="flex items-center justify-between px-0.5">
+                      <div className="flex items-center justify-between gap-2 px-0.5">
                         <FieldLabel htmlFor="otp" className={LOGIN_LABEL_CLASS}>
-                          6-Digit OTP
+                          6-digit verification code
                         </FieldLabel>
                         <Button
                           type="button"
@@ -725,14 +738,13 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                           size="sm"
                           onClick={handleResendOtp}
                           disabled={resendingOtp || resendCooldownSec > 0}
-                          className="h-auto gap-1.5 p-0 text-[13.5px] font-bold text-[#64748b] hover:text-[#0067b2] dark:text-[#8899ae] dark:hover:text-[#7dc1ff]"
+                          className="h-auto gap-1.5 p-0 text-[12.5px] font-bold text-[#64748b] hover:text-[#0067b2] dark:text-[#8899ae] dark:hover:text-[#7dc1ff]"
                         >
-                          {resendingOtp && (
-                            <RefreshCw
-                              aria-hidden="true"
-                              className="size-3.5 animate-spin"
-                            />
-                          )}
+                          <RefreshCw
+                            aria-hidden="true"
+                            strokeWidth={1.9}
+                            className={`size-3.5 ${resendingOtp ? "animate-spin" : ""}`}
+                          />
                           {resendingOtp
                             ? "Sending..."
                             : resendCooldownSec > 0
@@ -740,32 +752,34 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                               : "Resend OTP"}
                         </Button>
                       </div>
-                      <div className="flex justify-center pt-1">
-                        <Controller
-                          name="otp"
-                          control={otpForm.control}
-                          render={({ field }) => (
-                            <InputOTP
-                              id="otp"
-                              maxLength={6}
-                              value={field.value}
-                              onChange={field.onChange}
-                              disabled={otpForm.formState.isSubmitting}
-                              aria-label="6-Digit OTP"
-                            >
-                              <InputOTPGroup className="gap-1.5 sm:gap-2">
-                                {[0, 1, 2, 3, 4, 5].map((index) => (
-                                  <InputOTPSlot
-                                    key={index}
-                                    index={index}
-                                    className="h-12 w-10 rounded-[11px] border border-[#cbd5e1] bg-white text-lg font-extrabold text-[#0f172a] transition-[border-color,box-shadow] first:rounded-l-[11px] last:rounded-r-[11px] data-[active=true]:border-[#006fbc] data-[active=true]:ring-[3px] data-[active=true]:ring-[#006fbc]/11 sm:h-14 sm:w-[54px] sm:rounded-[12px] sm:text-xl sm:first:rounded-l-[12px] sm:last:rounded-r-[12px] dark:border-[#33445c] dark:bg-[#0d1520] dark:text-[#f1f5f9] dark:data-[active=true]:border-[#3da3ee]"
-                                  />
-                                ))}
-                              </InputOTPGroup>
-                            </InputOTP>
-                          )}
-                        />
-                      </div>
+                      <Controller
+                        name="otp"
+                        control={otpForm.control}
+                        render={({ field }) => (
+                          <InputOTP
+                            id="otp"
+                            maxLength={6}
+                            value={field.value}
+                            onChange={field.onChange}
+                            disabled={otpForm.formState.isSubmitting}
+                            containerClassName="w-full"
+                            aria-label="6-digit verification code"
+                          >
+                            <InputOTPGroup className="grid w-full grid-cols-6 gap-2 sm:gap-2.5">
+                              {[0, 1, 2, 3, 4, 5].map((index) => (
+                                <InputOTPSlot
+                                  key={index}
+                                  index={index}
+                                  className="h-13 w-full rounded-xl border border-[#cbd5e1] bg-white text-xl font-extrabold text-[#0f172a] transition-[border-color,background-color,box-shadow] duration-150 first:rounded-l-xl first:border-l last:rounded-r-xl data-[filled=true]:border-[#8ac1f7] data-[filled=true]:bg-[#e3f1ff] data-[active=true]:z-10 data-[active=true]:border-[1.75px] data-[active=true]:border-[#006fbc] data-[active=true]:bg-white data-[active=true]:ring-[3px] data-[active=true]:ring-[#006fbc]/12 sm:h-15 sm:text-2xl dark:border-[#33445c] dark:bg-[#0d1520] dark:text-[#f1f5f9] dark:data-[filled=true]:border-[#3da3ee]/50 dark:data-[filled=true]:bg-[#163052] dark:data-[active=true]:border-[#3da3ee] dark:data-[active=true]:bg-[#0d1520] dark:data-[active=true]:ring-[#3da3ee]/16"
+                                />
+                              ))}
+                            </InputOTPGroup>
+                          </InputOTP>
+                        )}
+                      />
+                      <p className="pl-0.5 text-[12.5px] leading-snug font-semibold text-[#64748b] dark:text-[#8899ae]">
+                        Tip: Paste the full 6-digit code directly from SMS
+                      </p>
                       <FieldError
                         errors={[otpForm.formState.errors.otp]}
                         className="text-center"
@@ -786,6 +800,32 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                       ? "Verifying..."
                       : "Verify & Sign In"}
                   </Button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("password")
+                      setOtpStep("phone")
+                      setServerError("")
+                    }}
+                    className="mx-auto inline-flex items-center justify-center gap-2 text-[14px] font-bold text-[#0067b2] underline-offset-4 hover:underline dark:text-[#7dc1ff]"
+                  >
+                    <Mail
+                      aria-hidden="true"
+                      strokeWidth={1.9}
+                      className="size-4 shrink-0"
+                    />
+                    <span>Use Email &amp; Password instead</span>
+                  </button>
+
+                  <p className="inline-flex items-center justify-center gap-1.5 pb-1 text-[13px] font-semibold text-[#64748b] sm:pb-3 dark:text-[#8899ae]">
+                    <ShieldCheck
+                      aria-hidden="true"
+                      strokeWidth={1.8}
+                      className="size-[15px] shrink-0"
+                    />
+                    <span>Codes expire in 5 minutes for your security</span>
+                  </p>
                 </form>
               )}
             </TabsContent>
@@ -926,7 +966,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
         )}
       </CardContent>
 
-      {otpStep !== "onboarding" && (
+      {otpStep !== "onboarding" && !isMobileOtpVerify && (
         <CardFooter className="flex-col items-stretch gap-5 border-0 bg-transparent px-0 pt-0 pb-7 text-center sm:gap-6 sm:pb-10">
           <p className="inline-flex items-center justify-center gap-[7px] text-[12.5px] leading-[1.25] font-semibold text-[#64748b] sm:text-[13px] dark:text-[#8899ae]">
             <ShieldCheck

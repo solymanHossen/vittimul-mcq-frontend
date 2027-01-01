@@ -4,7 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { ArrowLeft, CheckCircle2, KeyRound, Mail } from "lucide-react"
+import { CheckCircle2, KeyRound, Mail, ShieldCheck } from "lucide-react"
 import api, { ApiError } from "@/lib/api"
 import {
   forgotPasswordSchema,
@@ -12,15 +12,17 @@ import {
 } from "@/lib/validators"
 import { Button } from "@/components/ui/button"
 import {
-  AuthInput,
   AUTH_BUTTON_CLASS,
+  AUTH_CARD_CLASS,
   AUTH_DESCRIPTION_CLASS,
-  AUTH_EYEBROW_CLASS,
+  AUTH_DIVIDER_CLASS,
+  AUTH_FOOTER_LINK_CLASS,
+  AUTH_ICON_BADGE_CLASS,
+  AUTH_INFO_BANNER_CLASS,
   AUTH_LABEL_CLASS,
-  AUTH_TITLE_ACCENT_CLASS,
-  AUTH_TITLE_ACCENT_STYLE,
-  AUTH_TITLE_BASE_STYLE,
+  AUTH_SUCCESS_BANNER_CLASS,
   AUTH_TITLE_CLASS,
+  AuthInlineInput,
 } from "@/components/auth/auth-input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
@@ -86,39 +88,29 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <Card className="w-full gap-4 rounded-none border-0 bg-transparent p-0 shadow-none sm:gap-5">
-      <CardHeader className="flex flex-col gap-1.5 p-0 text-left sm:gap-2">
-        <span className={AUTH_EYEBROW_CLASS}>
-          <KeyRound className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>Account recovery</span>
+    <Card className={AUTH_CARD_CLASS}>
+      <CardHeader className="flex flex-col items-start gap-3 p-0 text-left sm:gap-3.5">
+        <span className={AUTH_ICON_BADGE_CLASS}>
+          <KeyRound aria-hidden="true" strokeWidth={1.9} className="size-5" />
         </span>
-        <CardTitle
-          role="heading"
-          aria-level={1}
-          style={AUTH_TITLE_BASE_STYLE}
-          className={AUTH_TITLE_CLASS}
-        >
-          Recover your{" "}
-          <span
-            style={AUTH_TITLE_ACCENT_STYLE}
-            className={AUTH_TITLE_ACCENT_CLASS}
-          >
-            account
-          </span>
-        </CardTitle>
-        <CardDescription className={AUTH_DESCRIPTION_CLASS}>
-          Enter your registered email address and we will send you a password
-          reset link.
-        </CardDescription>
+        <div className="flex flex-col gap-1.5">
+          <CardTitle role="heading" aria-level={1} className={AUTH_TITLE_CLASS}>
+            Recover your account
+          </CardTitle>
+          <CardDescription className={AUTH_DESCRIPTION_CLASS}>
+            Enter your registered email address and we will send a password
+            reset link.
+          </CardDescription>
+        </div>
       </CardHeader>
 
       <form
         onSubmit={handleSubmit(onSubmit)}
         noValidate
-        className="flex flex-col gap-4 sm:gap-5"
+        className="flex flex-col gap-5 sm:gap-6"
       >
         <CardContent className="p-0">
-          <FieldGroup className="gap-3.5 sm:gap-4">
+          <FieldGroup className="gap-4 sm:gap-5">
             {serverError && (
               <Alert variant="destructive" role="alert">
                 <AlertDescription>{serverError}</AlertDescription>
@@ -126,47 +118,50 @@ export function ForgotPasswordForm() {
             )}
 
             {successMessage && (
-              <Alert className="border-border bg-success-subtle text-success">
-                <CheckCircle2 className="size-4" />
-                <AlertDescription className="flex flex-col gap-1 text-sm font-bold">
+              <div className={AUTH_SUCCESS_BANNER_CLASS} role="status">
+                <CheckCircle2
+                  aria-hidden="true"
+                  strokeWidth={1.9}
+                  className="size-4 shrink-0"
+                />
+                <div className="flex flex-col gap-1">
                   <p>{successMessage}</p>
                   {devResetUrl && (
-                    <p>
-                      <Link
-                        href={devResetUrl}
-                        className="underline underline-offset-4"
-                      >
-                        Open password reset link
-                      </Link>
-                    </p>
+                    <Link
+                      href={devResetUrl}
+                      className="underline underline-offset-4"
+                    >
+                      Open password reset link
+                    </Link>
                   )}
-                </AlertDescription>
-              </Alert>
+                </div>
+              </div>
             )}
 
             <Field
+              className="gap-2"
               data-invalid={Boolean(errors.email) || undefined}
               data-disabled={isSubmitting || undefined}
             >
               <FieldLabel htmlFor="email" className={AUTH_LABEL_CLASS}>
                 Registered email
               </FieldLabel>
-              <AuthInput
+              <AuthInlineInput
                 id="email"
                 type="email"
-                placeholder="name@example.com"
+                placeholder="student@vittimul.com"
                 autoComplete="email"
                 disabled={isSubmitting}
-                icon={<Mail aria-hidden="true" />}
+                icon={<Mail />}
                 aria-invalid={Boolean(errors.email)}
                 {...register("email")}
               />
-              <FieldError errors={[errors.email]} className="pl-1" />
+              <FieldError errors={[errors.email]} className="pl-0.5" />
             </Field>
           </FieldGroup>
         </CardContent>
 
-        <CardFooter className="flex-col items-stretch gap-3 border-0 bg-transparent p-0">
+        <CardFooter className="flex-col items-stretch gap-5 border-0 bg-transparent px-0 pt-0 pb-7 sm:pb-10">
           <Button
             type="submit"
             size="lg"
@@ -174,16 +169,26 @@ export function ForgotPasswordForm() {
             disabled={isSubmitting}
           >
             {isSubmitting && <Spinner data-icon="inline-start" />}
-            {isSubmitting ? "Sending link..." : "Send reset link"}
+            {isSubmitting ? "Sending link..." : "Send Reset Link"}
           </Button>
 
-          <Link
-            href="/login"
-            className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground sm:text-[15px]"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            Back to Sign In
-          </Link>
+          <div className={AUTH_INFO_BANNER_CLASS}>
+            <ShieldCheck
+              aria-hidden="true"
+              strokeWidth={1.85}
+              className="size-[17px] shrink-0"
+            />
+            <span>Reset links expire automatically for your security.</span>
+          </div>
+
+          <div aria-hidden="true" className={AUTH_DIVIDER_CLASS} />
+
+          <p className="text-center text-[15px] leading-[1.25] font-semibold text-[#475569] sm:text-[15.5px] dark:text-[#a8b8cc]">
+            Remembered your password?{" "}
+            <Link href="/login" className={AUTH_FOOTER_LINK_CLASS}>
+              Sign in
+            </Link>
+          </p>
         </CardFooter>
       </form>
     </Card>

@@ -384,7 +384,7 @@ describe("React Hook Form Auth Components", () => {
     })
   })
 
-  it("AuthShell preserves login and shows unique imagery for other auth flows", () => {
+  it("AuthShell renders unified Sign In v2 (Pro) showcase across all auth flows", () => {
     mockPathname = "/login"
     const { rerender } = render(
       <AuthShell>
@@ -401,39 +401,45 @@ describe("React Hook Form Auth Components", () => {
     expect(
       screen.getByAltText(/minimalist sunlit study desk/i)
     ).toBeInTheDocument()
-    for (const [path, guidance, imageAlt] of [
+    for (const [path, line1, line2, backLabel, backHref] of [
+      ["/register", "Start strong.", "Stay consistent.", /back to home/i, "/"],
       [
-        "/register",
-        "Prepare with confidence.",
-        "Student holding books in a library",
+        "/verify-email",
+        "One last step.",
+        "Ready to learn.",
+        /back to sign in/i,
+        "/login",
       ],
       [
         "/forgot-password",
-        "Never lose your progress.",
-        "Student checking account recovery details on a phone in a library",
+        "Never lose",
+        "your progress.",
+        /back to sign in/i,
+        "/login",
       ],
       [
         "/reset-password/token",
-        "Stay protected.",
-        "Student checking account recovery details on a phone in a library",
+        "Stay secure.",
+        "Keep learning.",
+        /back to sign in/i,
+        "/login",
       ],
-      [
-        "/verify-email",
-        "Verify to begin.",
-        "Student studying with a notebook in a library",
-      ],
-    ]) {
-      mockPathname = path!
+    ] as const) {
+      mockPathname = path
       rerender(
         <AuthShell>
           <div>Form Slot</div>
         </AuthShell>
       )
-      expect(screen.getByText(guidance!)).toBeInTheDocument()
-      expect(screen.getByAltText(imageAlt!)).toBeInTheDocument()
+      expect(screen.getByText(line1)).toBeInTheDocument()
+      expect(screen.getByText(line2)).toBeInTheDocument()
       expect(
-        screen.getByRole("link", { name: /back to home/i })
-      ).toHaveAttribute("href", "/")
+        screen.getByAltText(/minimalist sunlit study desk/i)
+      ).toBeInTheDocument()
+      expect(screen.getByRole("link", { name: backLabel })).toHaveAttribute(
+        "href",
+        backHref
+      )
       expect(
         screen.getByRole("link", { name: /vittimul mcq home/i })
       ).toHaveAttribute("href", "/")

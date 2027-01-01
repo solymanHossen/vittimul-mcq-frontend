@@ -2,11 +2,9 @@
 
 import { useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import Link from "next/link"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
-  ArrowLeft,
   Check,
   CheckCircle2,
   Copy,
@@ -18,15 +16,16 @@ import api, { ApiError } from "@/lib/api"
 import { verifyEmailSchema, type VerifyEmailInput } from "@/lib/validators"
 import { Button } from "@/components/ui/button"
 import {
-  AuthInput,
   AUTH_BUTTON_CLASS,
+  AUTH_CARD_CLASS,
   AUTH_DESCRIPTION_CLASS,
-  AUTH_EYEBROW_CLASS,
+  AUTH_ICON_BADGE_CLASS,
   AUTH_LABEL_CLASS,
-  AUTH_TITLE_ACCENT_CLASS,
-  AUTH_TITLE_ACCENT_STYLE,
-  AUTH_TITLE_BASE_STYLE,
+  AUTH_OTP_GROUP_CLASS,
+  AUTH_OTP_SLOT_CLASS,
+  AUTH_SUCCESS_BANNER_CLASS,
   AUTH_TITLE_CLASS,
+  AuthInlineInput,
 } from "@/components/auth/auth-input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
@@ -85,7 +84,7 @@ export function VerifyEmailForm() {
   const [copiedOtp, setCopiedOtp] = useState(false)
   const [resending, setResending] = useState(false)
 
-  // Hydrate optional dev OTP hint client-side after mount (avoids SSR mismatch & StrictMode double-init removal)
+  // Hydrate optional dev OTP hint client-side after mount
   useEffect(() => {
     if (typeof window === "undefined") return
     const timer = window.setTimeout(() => {
@@ -121,7 +120,7 @@ export function VerifyEmailForm() {
 
   const currentOtp = useWatch({ control, name: "otp" }) ?? ""
 
-  // Hydrate optional #otp=XXXXXX hash fragment client-side (avoids SSR mismatch & never sends OTP to server logs).
+  // Hydrate optional #otp=XXXXXX hash fragment client-side
   useEffect(() => {
     if (typeof window === "undefined") return
     const rawHash = window.location.hash
@@ -152,7 +151,7 @@ export function VerifyEmailForm() {
       setCopiedOtp(true)
       window.setTimeout(() => setCopiedOtp(false), 2000)
     } catch {
-      // Clipboard API may be unavailable on non-HTTPS origins; keep graceful no-op
+      // Clipboard API may be unavailable on non-HTTPS origins
     }
   }
 
@@ -208,56 +207,51 @@ export function VerifyEmailForm() {
   }
 
   return (
-    <Card className="w-full gap-4 rounded-none border-0 bg-transparent p-0 shadow-none sm:gap-5">
-      <CardHeader className="flex flex-col gap-1.5 p-0 text-left sm:gap-2">
-        <span className={AUTH_EYEBROW_CLASS}>
-          <MailCheck className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>Email verification</span>
+    <Card className={AUTH_CARD_CLASS}>
+      <CardHeader className="flex flex-col items-start gap-3 p-0 text-left sm:gap-3.5">
+        <span className={AUTH_ICON_BADGE_CLASS}>
+          <MailCheck aria-hidden="true" strokeWidth={1.9} className="size-5" />
         </span>
-        <CardTitle
-          role="heading"
-          aria-level={1}
-          style={AUTH_TITLE_BASE_STYLE}
-          className={AUTH_TITLE_CLASS}
-        >
-          Verify your{" "}
-          <span
-            style={AUTH_TITLE_ACCENT_STYLE}
-            className={AUTH_TITLE_ACCENT_CLASS}
-          >
-            email
-          </span>
-        </CardTitle>
-        <CardDescription className={AUTH_DESCRIPTION_CLASS}>
-          Enter the 6-digit verification code sent to your email to finish
-          creating your account.
-        </CardDescription>
+        <div className="flex flex-col gap-1.5">
+          <CardTitle role="heading" aria-level={1} className={AUTH_TITLE_CLASS}>
+            Verify your email
+          </CardTitle>
+          <CardDescription className={AUTH_DESCRIPTION_CLASS}>
+            Enter the 6-digit code sent to your inbox to activate your account.
+          </CardDescription>
+        </div>
       </CardHeader>
 
       <form
         onSubmit={handleSubmit(onSubmit)}
         noValidate
-        className="flex flex-col gap-4 sm:gap-5"
+        className="flex flex-col gap-5 sm:gap-6"
       >
         <CardContent className="p-0">
-          <FieldGroup className="gap-3.5 sm:gap-4">
+          <FieldGroup className="gap-4 sm:gap-5">
             {devOtpHint && (
-              <Alert className="border-border bg-success-subtle text-success">
-                <CheckCircle2 className="size-4" />
-                <AlertDescription className="text-sm font-bold">
+              <div className={AUTH_SUCCESS_BANNER_CLASS} role="status">
+                <CheckCircle2
+                  aria-hidden="true"
+                  strokeWidth={1.9}
+                  className="size-4 shrink-0"
+                />
+                <span>
                   Dev Mode OTP:{" "}
                   <span className="font-mono font-semibold">{devOtpHint}</span>
-                </AlertDescription>
-              </Alert>
+                </span>
+              </div>
             )}
 
             {infoMessage && (
-              <Alert className="border-border bg-success-subtle text-success">
-                <CheckCircle2 className="size-4" />
-                <AlertDescription className="text-sm font-bold">
-                  {infoMessage}
-                </AlertDescription>
-              </Alert>
+              <div className={AUTH_SUCCESS_BANNER_CLASS} role="status">
+                <CheckCircle2
+                  aria-hidden="true"
+                  strokeWidth={1.9}
+                  className="size-4 shrink-0"
+                />
+                <span>{infoMessage}</span>
+              </div>
             )}
 
             {serverError && (
@@ -267,85 +261,84 @@ export function VerifyEmailForm() {
             )}
 
             <Field
+              className="gap-2"
               data-invalid={Boolean(errors.email) || undefined}
               data-disabled={isSubmitting || undefined}
             >
               <FieldLabel htmlFor="email" className={AUTH_LABEL_CLASS}>
                 Email address
               </FieldLabel>
-              <AuthInput
+              <AuthInlineInput
                 id="email"
                 type="email"
-                placeholder="name@example.com"
+                placeholder="student@vittimul.com"
                 autoComplete="email"
                 disabled={isSubmitting}
-                icon={<Mail aria-hidden="true" />}
+                icon={<Mail />}
                 aria-invalid={Boolean(errors.email)}
                 {...register("email")}
               />
-              <FieldError errors={[errors.email]} className="pl-1" />
+              <FieldError errors={[errors.email]} className="pl-0.5" />
             </Field>
 
             <Field
+              className="gap-2.5"
               data-invalid={Boolean(errors.otp) || undefined}
               data-disabled={isSubmitting || undefined}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 px-0.5">
                 <FieldLabel htmlFor="otp" className={AUTH_LABEL_CLASS}>
                   6-digit verification code
                 </FieldLabel>
                 {/^\d{6}$/.test(currentOtp || devOtpHint) && (
-                  <Button
+                  <button
                     type="button"
-                    variant="outline"
-                    size="sm"
                     onClick={handleCopyOtp}
-                    className="h-7 gap-1.5 rounded-lg px-2.5 text-xs font-bold"
+                    className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#eef2f6] px-2.5 text-xs font-bold text-[#475569] transition-colors hover:bg-[#e3f1ff] hover:text-[#0067b2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] dark:bg-[#1a2536] dark:text-[#a8b8cc] dark:hover:bg-[#163052] dark:hover:text-[#7dc1ff]"
                   >
                     {copiedOtp ? (
                       <Check
-                        className="size-3.5 text-success"
+                        className="size-3.5 text-[#047857] dark:text-[#34d399]"
                         aria-hidden="true"
                       />
                     ) : (
                       <Copy className="size-3.5" aria-hidden="true" />
                     )}
-                    {copiedOtp ? "Copied!" : "Copy code"}
-                  </Button>
+                    <span>{copiedOtp ? "Copied!" : "Copy code"}</span>
+                  </button>
                 )}
               </div>
-              <div className="flex justify-center pt-0.5">
-                <Controller
-                  name="otp"
-                  control={control}
-                  render={({ field }) => (
-                    <InputOTP
-                      id="otp"
-                      maxLength={6}
-                      value={field.value}
-                      onChange={field.onChange}
-                      disabled={isSubmitting}
-                      aria-label="6-digit verification code"
-                    >
-                      <InputOTPGroup className="gap-1.5 sm:gap-2">
-                        {[0, 1, 2, 3, 4, 5].map((index) => (
-                          <InputOTPSlot
-                            key={index}
-                            index={index}
-                            className="h-12 w-10 rounded-lg border border-border bg-background text-lg font-bold text-foreground transition-colors first:rounded-l-lg last:rounded-r-lg data-[active=true]:border-primary data-[active=true]:ring-3 data-[active=true]:ring-ring/20 sm:h-13 sm:w-12"
-                          />
-                        ))}
-                      </InputOTPGroup>
-                    </InputOTP>
-                  )}
-                />
-              </div>
+              <Controller
+                name="otp"
+                control={control}
+                render={({ field }) => (
+                  <InputOTP
+                    id="otp"
+                    maxLength={6}
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={isSubmitting}
+                    containerClassName="w-full"
+                    aria-label="6-digit verification code"
+                  >
+                    <InputOTPGroup className={AUTH_OTP_GROUP_CLASS}>
+                      {[0, 1, 2, 3, 4, 5].map((index) => (
+                        <InputOTPSlot
+                          key={index}
+                          index={index}
+                          className={AUTH_OTP_SLOT_CLASS}
+                        />
+                      ))}
+                    </InputOTPGroup>
+                  </InputOTP>
+                )}
+              />
               <FieldError errors={[errors.otp]} className="text-center" />
             </Field>
           </FieldGroup>
         </CardContent>
 
-        <CardFooter className="flex-col items-stretch gap-3 border-0 bg-transparent p-0">
+        <CardFooter className="flex-col items-stretch gap-3 border-0 bg-transparent px-0 pt-0 pb-7 sm:pb-10">
           <Button
             type="submit"
             size="lg"
@@ -353,34 +346,28 @@ export function VerifyEmailForm() {
             disabled={isSubmitting}
           >
             {isSubmitting && <Spinner data-icon="inline-start" />}
-            {isSubmitting ? "Verifying..." : "Verify email"}
+            {isSubmitting ? "Verifying..." : "Verify Email"}
           </Button>
 
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            size="sm"
             onClick={handleResend}
             disabled={resending || resendCooldownSec > 0}
+            className="mx-auto inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold text-[#64748b] transition-colors hover:bg-[#eef2f6] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-70 dark:text-[#8899ae] dark:hover:bg-[#1a2536] dark:hover:text-[#f1f5f9]"
           >
             <RefreshCw
-              className={`size-4 ${resending ? "animate-spin" : ""}`}
+              strokeWidth={1.9}
+              className={`size-3.5 ${resending ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
-            {resending
-              ? "Sending new code..."
-              : resendCooldownSec > 0
-                ? `Resend code in ${resendCooldownSec}s`
-                : "Resend verification code"}
-          </Button>
-
-          <Link
-            href="/login"
-            className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground sm:text-[15px]"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            Back to Sign In
-          </Link>
+            <span>
+              {resending
+                ? "Sending new code..."
+                : resendCooldownSec > 0
+                  ? `Resend code in ${resendCooldownSec}s`
+                  : "Resend verification code"}
+            </span>
+          </button>
         </CardFooter>
       </form>
     </Card>

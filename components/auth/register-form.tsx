@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { ArrowRight, Lock, Mail, RefreshCw, User } from "lucide-react"
+import { Lock, Mail, RefreshCw, Smartphone, User } from "lucide-react"
 import api, { ApiError } from "@/lib/api"
 import { useZodForm } from "@/hooks/use-zod-form"
 import {
@@ -24,15 +24,23 @@ import { useAuth } from "@/components/auth-provider"
 import type { SafeUser } from "@/types/auth"
 import { Button } from "@/components/ui/button"
 import {
-  AuthInput,
   AUTH_BUTTON_CLASS,
+  AUTH_CARD_CLASS,
   AUTH_DESCRIPTION_CLASS,
+  AUTH_DIVIDER_CLASS,
+  AUTH_FOOTER_LINK_CLASS,
+  AUTH_INFO_BANNER_CLASS,
   AUTH_LABEL_CLASS,
-  AUTH_TITLE_ACCENT_CLASS,
-  AUTH_TITLE_ACCENT_STYLE,
-  AUTH_TITLE_BASE_STYLE,
+  AUTH_OTP_GROUP_CLASS,
+  AUTH_OTP_SLOT_CLASS,
+  AUTH_PHONE_INPUT_CLASS,
+  AUTH_TAB_LIST_CLASS,
+  AUTH_TAB_TRIGGER_CLASS,
   AUTH_TITLE_CLASS,
-  PasswordVisibilityToggle,
+  AuthCardLogoMark,
+  AuthInlineInput,
+  AuthShowHidePill,
+  PasswordPolicyPills,
 } from "@/components/auth/auth-input"
 import { PhoneInput } from "@/components/auth/phone-input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -112,6 +120,7 @@ export function RegisterForm({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
@@ -122,6 +131,8 @@ export function RegisterForm({
       confirmPassword: "",
     },
   })
+
+  const watchedPassword = useWatch({ control, name: "password" }) ?? ""
 
   const mobileRequestForm = useZodForm<RegisterMobileRequestFormValues>(
     registerMobileRequestFormSchema,
@@ -250,29 +261,27 @@ export function RegisterForm({
     }
   }
 
+  const isMobileOtpStep = activeTab === "mobile" && mobileStep === "otp"
+
   return (
-    <Card className="w-full gap-4 rounded-none border-0 bg-transparent p-0 shadow-none sm:gap-5">
-      <CardHeader className="flex flex-col gap-1.5 p-0 text-center">
-        <CardTitle
-          role="heading"
-          aria-level={1}
-          style={AUTH_TITLE_BASE_STYLE}
-          className={AUTH_TITLE_CLASS}
-        >
-          Start preparing{" "}
-          <span
-            style={AUTH_TITLE_ACCENT_STYLE}
-            className={AUTH_TITLE_ACCENT_CLASS}
-          >
-            today
-          </span>
-        </CardTitle>
-        <CardDescription className={AUTH_DESCRIPTION_CLASS}>
-          Topic-wise practice, model tests, and smart revision.
-        </CardDescription>
+    <Card className={AUTH_CARD_CLASS}>
+      <CardHeader className="flex flex-col items-start gap-3 p-0 text-left sm:gap-3.5">
+        <AuthCardLogoMark />
+        <div className="flex flex-col gap-1.5">
+          <CardTitle role="heading" aria-level={1} className={AUTH_TITLE_CLASS}>
+            {isMobileOtpStep ? "Enter 6-digit code" : "Start preparing today"}
+          </CardTitle>
+          <CardDescription className={AUTH_DESCRIPTION_CLASS}>
+            {isMobileOtpStep
+              ? "Verify your mobile number to activate your account."
+              : activeTab === "mobile"
+                ? "Register quickly with your Bangladesh mobile number."
+                : "Create your account to begin structured exam prep."}
+          </CardDescription>
+        </div>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-4 p-0">
+      <CardContent className="flex flex-col gap-5 p-0 sm:gap-6">
         {serverError && (
           <Alert variant="destructive" role="alert">
             <AlertDescription>{serverError}</AlertDescription>
@@ -285,86 +294,97 @@ export function RegisterForm({
             setActiveTab(v as RegisterTab)
             setServerError("")
           }}
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-5 sm:gap-6"
         >
-          <TabsList className="grid min-h-12 w-full grid-cols-2 rounded-xl bg-accent/55 p-1 sm:min-h-13">
-            <TabsTrigger
-              value="email"
-              className="min-h-10 rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:min-h-11 sm:text-[15px]"
-            >
-              Email &amp; Password
-            </TabsTrigger>
-            <TabsTrigger
-              value="mobile"
-              className="min-h-10 rounded-lg text-sm font-bold text-foreground/65 transition-colors duration-200 data-[state=active]:border data-[state=active]:border-primary/60 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm sm:min-h-11 sm:text-[15px]"
-            >
-              Mobile OTP
-            </TabsTrigger>
-          </TabsList>
+          {!isMobileOtpStep && (
+            <TabsList className={AUTH_TAB_LIST_CLASS}>
+              <TabsTrigger value="email" className={AUTH_TAB_TRIGGER_CLASS}>
+                <Mail
+                  aria-hidden="true"
+                  strokeWidth={1.9}
+                  className="size-4 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
+                />
+                <span>Email &amp; Password</span>
+              </TabsTrigger>
+              <TabsTrigger value="mobile" className={AUTH_TAB_TRIGGER_CLASS}>
+                <Smartphone
+                  aria-hidden="true"
+                  strokeWidth={1.8}
+                  className="size-4 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
+                />
+                <span>Mobile OTP</span>
+              </TabsTrigger>
+            </TabsList>
+          )}
 
           <TabsContent value="email" className="mt-0">
             <form
               onSubmit={handleSubmit(onSubmit)}
               noValidate
-              className="flex flex-col gap-4 sm:gap-5"
+              className="flex flex-col gap-5"
             >
-              <FieldGroup className="gap-3.5 sm:gap-4">
+              <FieldGroup className="gap-4">
                 <Field
+                  className="gap-2"
                   data-invalid={Boolean(errors.name) || undefined}
                   data-disabled={isSubmitting || undefined}
                 >
                   <FieldLabel htmlFor="name" className={AUTH_LABEL_CLASS}>
                     Full name
                   </FieldLabel>
-                  <AuthInput
+                  <AuthInlineInput
                     id="name"
                     placeholder="Your full name"
                     autoComplete="name"
                     disabled={isSubmitting}
-                    icon={<User aria-hidden="true" />}
+                    icon={<User />}
                     aria-invalid={Boolean(errors.name)}
                     {...register("name")}
                   />
-                  <FieldError errors={[errors.name]} className="pl-1" />
+                  <FieldError errors={[errors.name]} className="pl-0.5" />
                 </Field>
 
                 <Field
+                  className="gap-2"
                   data-invalid={Boolean(errors.email) || undefined}
                   data-disabled={isSubmitting || undefined}
                 >
                   <FieldLabel htmlFor="email" className={AUTH_LABEL_CLASS}>
                     Email address
                   </FieldLabel>
-                  <AuthInput
+                  <AuthInlineInput
                     id="email"
                     type="email"
                     placeholder="name@example.com"
                     autoComplete="email"
                     disabled={isSubmitting}
-                    icon={<Mail aria-hidden="true" />}
+                    icon={<Mail />}
                     aria-invalid={Boolean(errors.email)}
                     {...register("email")}
                   />
-                  <FieldError errors={[errors.email]} className="pl-1" />
+                  <FieldError errors={[errors.email]} className="pl-0.5" />
                 </Field>
 
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
                   <Field
+                    className="gap-2"
                     data-invalid={Boolean(errors.password) || undefined}
                     data-disabled={isSubmitting || undefined}
                   >
                     <FieldLabel htmlFor="password" className={AUTH_LABEL_CLASS}>
                       Password
                     </FieldLabel>
-                    <AuthInput
+                    <AuthInlineInput
                       id="password"
                       type={showPassword ? "text" : "password"}
-                      placeholder="Min. 8 characters"
+                      placeholder="Min. 8 chars"
                       autoComplete="new-password"
                       disabled={isSubmitting}
-                      icon={<Lock aria-hidden="true" />}
+                      icon={<Lock />}
+                      className="pr-12"
                       endAdornment={
-                        <PasswordVisibilityToggle
+                        <AuthShowHidePill
+                          compact
                           visible={showPassword}
                           onToggle={() => setShowPassword((prev) => !prev)}
                         />
@@ -372,10 +392,11 @@ export function RegisterForm({
                       aria-invalid={Boolean(errors.password)}
                       {...register("password")}
                     />
-                    <FieldError errors={[errors.password]} className="pl-1" />
+                    <FieldError errors={[errors.password]} className="pl-0.5" />
                   </Field>
 
                   <Field
+                    className="gap-2"
                     data-invalid={Boolean(errors.confirmPassword) || undefined}
                     data-disabled={isSubmitting || undefined}
                   >
@@ -385,22 +406,24 @@ export function RegisterForm({
                     >
                       Confirm password
                     </FieldLabel>
-                    <AuthInput
+                    <AuthInlineInput
                       id="confirmPassword"
                       type={showPassword ? "text" : "password"}
-                      placeholder="Re-enter password"
+                      placeholder="Re-enter"
                       autoComplete="new-password"
                       disabled={isSubmitting}
-                      icon={<Lock aria-hidden="true" />}
+                      icon={<Lock />}
                       aria-invalid={Boolean(errors.confirmPassword)}
                       {...register("confirmPassword")}
                     />
                     <FieldError
                       errors={[errors.confirmPassword]}
-                      className="pl-1"
+                      className="pl-0.5"
                     />
                   </Field>
                 </div>
+
+                <PasswordPolicyPills password={watchedPassword} />
               </FieldGroup>
 
               <Button
@@ -410,40 +433,39 @@ export function RegisterForm({
                 disabled={isSubmitting}
               >
                 {isSubmitting && <Spinner data-icon="inline-start" />}
-                {isSubmitting ? "Creating account..." : "Create account"}
-                {!isSubmitting && <ArrowRight data-icon="inline-end" />}
+                {isSubmitting ? "Creating account..." : "Create Account"}
               </Button>
             </form>
           </TabsContent>
 
           <TabsContent value="mobile" className="mt-0">
             {!smsEnabled ? (
-              <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/40 p-4 text-center">
-                <p className="text-sm font-semibold text-foreground">
+              <div className="flex flex-col gap-3 rounded-[14px] border border-[#e2e8f0] bg-[#f8fafc] p-5 text-center dark:border-[#243247] dark:bg-[#0d1520]">
+                <p className="text-[15.5px] font-bold text-[#0f172a] dark:text-[#f1f5f9]">
                   Mobile SMS OTP is currently unavailable
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  Create your account with Email &amp; Password — you will
-                  receive your 6-digit verification code right away.
+                <p className="text-[14px] font-medium text-[#475569] dark:text-[#a8b8cc]">
+                  Create your account with Email &amp; Password to receive your
+                  6-digit verification code right away.
                 </p>
                 <Button
                   type="button"
                   size="sm"
                   onClick={() => setActiveTab("email")}
-                  className="mx-auto font-bold"
+                  className="mx-auto h-10 rounded-[10px] bg-[#006fbc] px-4 font-bold text-white hover:bg-[#005fa3] dark:bg-[#3da3ee] dark:text-[#061124]"
                 >
                   Use Email &amp; Password
-                  <ArrowRight data-icon="inline-end" />
                 </Button>
               </div>
             ) : mobileStep === "details" ? (
               <form
                 onSubmit={mobileRequestForm.handleSubmit(onMobileRequestOtp)}
                 noValidate
-                className="flex flex-col gap-4"
+                className="flex flex-col gap-5"
               >
-                <FieldGroup className="gap-3.5 sm:gap-4">
+                <FieldGroup className="gap-4">
                   <Field
+                    className="gap-2"
                     data-invalid={
                       Boolean(mobileRequestForm.formState.errors.name) ||
                       undefined
@@ -455,7 +477,7 @@ export function RegisterForm({
                     >
                       Your name
                     </FieldLabel>
-                    <AuthInput
+                    <AuthInlineInput
                       id="register-mobile-name"
                       placeholder="Your full name"
                       autoComplete="name"
@@ -464,16 +486,17 @@ export function RegisterForm({
                         undefined
                       }
                       disabled={mobileRequestForm.formState.isSubmitting}
-                      icon={<User aria-hidden="true" />}
+                      icon={<User />}
                       {...mobileRequestForm.register("name")}
                     />
                     <FieldError
                       errors={[mobileRequestForm.formState.errors.name]}
-                      className="pl-1"
+                      className="pl-0.5"
                     />
                   </Field>
 
                   <Field
+                    className="gap-2"
                     data-invalid={
                       Boolean(mobileRequestForm.formState.errors.rawPhone) ||
                       undefined
@@ -503,15 +526,19 @@ export function RegisterForm({
                           aria-invalid={Boolean(
                             mobileRequestForm.formState.errors.rawPhone
                           )}
+                          className={AUTH_PHONE_INPUT_CLASS}
                           onValueChange={(raw) => {
                             field.onChange(raw)
                           }}
                         />
                       )}
                     />
+                    <p className="pl-0.5 text-[12.5px] leading-snug font-semibold text-[#64748b] dark:text-[#8899ae]">
+                      Supports English and বাংলা digits (0-9 / ০-৯)
+                    </p>
                     <FieldError
                       errors={[mobileRequestForm.formState.errors.rawPhone]}
-                      className="pl-1"
+                      className="pl-0.5"
                     />
                   </Field>
                 </FieldGroup>
@@ -527,42 +554,41 @@ export function RegisterForm({
                   )}
                   {mobileRequestForm.formState.isSubmitting
                     ? "Sending code..."
-                    : "Send verification code"}
-                  {!mobileRequestForm.formState.isSubmitting && (
-                    <ArrowRight data-icon="inline-end" />
-                  )}
+                    : "Send Verification Code"}
                 </Button>
               </form>
             ) : (
               <form
                 onSubmit={mobileVerifyForm.handleSubmit(onMobileVerifyOtp)}
                 noValidate
-                className="flex flex-col gap-4"
+                className="flex flex-col gap-5"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/60 px-3.5 py-2.5 text-xs sm:text-sm">
-                  <span className="text-muted-foreground">
-                    Code sent to{" "}
-                    <strong className="font-semibold text-foreground">
-                      {maskedPhone || verifiedPhone}
-                    </strong>
+                <div className={`${AUTH_INFO_BANNER_CLASS} justify-between`}>
+                  <span className="inline-flex min-w-0 items-center gap-2 text-[#0f172a] dark:text-[#f1f5f9]">
+                    <Smartphone
+                      aria-hidden="true"
+                      strokeWidth={1.9}
+                      className="size-4 shrink-0 text-[#006fbc] dark:text-[#3da3ee]"
+                    />
+                    <span className="truncate font-bold">
+                      Sent to {maskedPhone || verifiedPhone}
+                    </span>
                   </span>
-                  <Button
+                  <button
                     type="button"
-                    variant="link"
-                    size="sm"
                     onClick={() => {
                       setMobileStep("details")
                       setServerError("")
                       setDevOtp("")
                     }}
-                    className="h-auto p-0 text-xs font-semibold"
+                    className="shrink-0 text-[13.5px] font-extrabold text-[#0067b2] underline-offset-4 hover:underline dark:text-[#7dc1ff]"
                   >
                     Change
-                  </Button>
+                  </button>
                 </div>
 
                 {devOtp && (
-                  <Alert className="flex flex-wrap items-center justify-between gap-2 bg-accent/50 py-2.5 text-sm">
+                  <Alert className="flex flex-wrap items-center justify-between gap-2 bg-[#e3f1ff] py-2.5 text-sm dark:bg-[#163052]">
                     <span>
                       Dev OTP:{" "}
                       <strong className="font-mono font-semibold">
@@ -578,7 +604,7 @@ export function RegisterForm({
                           shouldValidate: true,
                         })
                       }
-                      className="h-auto p-0 text-xs font-semibold"
+                      className="h-auto p-0 text-xs font-bold text-[#0067b2] dark:text-[#7dc1ff]"
                     >
                       Fill OTP
                     </Button>
@@ -586,62 +612,63 @@ export function RegisterForm({
                 )}
 
                 <Field
+                  className="gap-2.5"
                   data-invalid={
                     Boolean(mobileVerifyForm.formState.errors.otp) || undefined
                   }
                 >
-                  <div className="flex items-center justify-between px-0.5">
+                  <div className="flex items-center justify-between gap-2 px-0.5">
                     <FieldLabel
                       htmlFor="register-otp"
                       className={AUTH_LABEL_CLASS}
                     >
                       6-digit verification code
                     </FieldLabel>
-                    <Button
+                    <button
                       type="button"
-                      variant="link"
-                      size="sm"
                       onClick={handleResendMobileOtp}
                       disabled={resendingOtp || resendCooldownSec > 0}
-                      className="h-auto gap-1 p-0 text-xs font-semibold text-muted-foreground hover:text-primary"
+                      className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-[#64748b] transition-colors hover:text-[#0067b2] disabled:cursor-not-allowed disabled:opacity-70 dark:text-[#8899ae] dark:hover:text-[#7dc1ff]"
                     >
                       <RefreshCw
                         aria-hidden="true"
+                        strokeWidth={1.9}
                         className={`size-3.5 ${resendingOtp ? "animate-spin" : ""}`}
                       />
-                      {resendingOtp
-                        ? "Sending..."
-                        : resendCooldownSec > 0
-                          ? `Resend in ${resendCooldownSec}s`
-                          : "Resend"}
-                    </Button>
+                      <span>
+                        {resendingOtp
+                          ? "Sending..."
+                          : resendCooldownSec > 0
+                            ? `Resend in ${resendCooldownSec}s`
+                            : "Resend"}
+                      </span>
+                    </button>
                   </div>
-                  <div className="flex justify-center pt-1">
-                    <Controller
-                      name="otp"
-                      control={mobileVerifyForm.control}
-                      render={({ field }) => (
-                        <InputOTP
-                          id="register-otp"
-                          maxLength={6}
-                          value={field.value}
-                          onChange={field.onChange}
-                          disabled={mobileVerifyForm.formState.isSubmitting}
-                          aria-label="6-digit verification code"
-                        >
-                          <InputOTPGroup className="gap-1.5 sm:gap-2">
-                            {[0, 1, 2, 3, 4, 5].map((index) => (
-                              <InputOTPSlot
-                                key={index}
-                                index={index}
-                                className="h-12 w-10 rounded-lg border border-border bg-background text-lg font-bold text-foreground transition-colors first:rounded-l-lg last:rounded-r-lg data-[active=true]:border-primary data-[active=true]:ring-3 data-[active=true]:ring-ring/20 sm:h-13 sm:w-12"
-                              />
-                            ))}
-                          </InputOTPGroup>
-                        </InputOTP>
-                      )}
-                    />
-                  </div>
+                  <Controller
+                    name="otp"
+                    control={mobileVerifyForm.control}
+                    render={({ field }) => (
+                      <InputOTP
+                        id="register-otp"
+                        maxLength={6}
+                        value={field.value}
+                        onChange={field.onChange}
+                        disabled={mobileVerifyForm.formState.isSubmitting}
+                        containerClassName="w-full"
+                        aria-label="6-digit verification code"
+                      >
+                        <InputOTPGroup className={AUTH_OTP_GROUP_CLASS}>
+                          {[0, 1, 2, 3, 4, 5].map((index) => (
+                            <InputOTPSlot
+                              key={index}
+                              index={index}
+                              className={AUTH_OTP_SLOT_CLASS}
+                            />
+                          ))}
+                        </InputOTPGroup>
+                      </InputOTP>
+                    )}
+                  />
                   <FieldError
                     errors={[mobileVerifyForm.formState.errors.otp]}
                     className="text-center"
@@ -660,9 +687,6 @@ export function RegisterForm({
                   {mobileVerifyForm.formState.isSubmitting
                     ? "Creating account..."
                     : "Verify & Create Account"}
-                  {!mobileVerifyForm.formState.isSubmitting && (
-                    <ArrowRight data-icon="inline-end" />
-                  )}
                 </Button>
               </form>
             )}
@@ -670,30 +694,11 @@ export function RegisterForm({
         </Tabs>
       </CardContent>
 
-      <CardFooter className="flex-col items-stretch gap-3 border-0 bg-transparent p-0">
-        <p className="text-center text-xs leading-relaxed text-muted-foreground">
-          By creating an account, you agree to our{" "}
-          <Link
-            href="/terms"
-            className="font-semibold text-foreground underline underline-offset-4 hover:text-primary"
-          >
-            Terms of Service
-          </Link>{" "}
-          and{" "}
-          <Link
-            href="/privacy"
-            className="font-semibold text-foreground underline underline-offset-4 hover:text-primary"
-          >
-            Privacy Policy
-          </Link>
-          .
-        </p>
-        <p className="text-center text-sm text-muted-foreground sm:text-[15px]">
+      <CardFooter className="flex-col items-stretch gap-5 border-0 bg-transparent px-0 pt-0 pb-7 text-center sm:pb-10">
+        <div aria-hidden="true" className={AUTH_DIVIDER_CLASS} />
+        <p className="text-[15px] leading-[1.25] font-semibold text-[#475569] sm:text-[15.5px] dark:text-[#a8b8cc]">
           Already have an account?{" "}
-          <Link
-            href="/login"
-            className="font-bold text-primary underline underline-offset-4 hover:text-primary/85"
-          >
+          <Link href="/login" className={AUTH_FOOTER_LINK_CLASS}>
             Sign in
           </Link>
         </p>
