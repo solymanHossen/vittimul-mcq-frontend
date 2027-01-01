@@ -1677,9 +1677,21 @@ export function QuestGameClient() {
   // VIEW 4: ULTRA-CLEAN SUBJECT HUB (MATCHING 08.PNG)
   // ============================================================================
   const firstWeakSubject = subjects.find((s) => s.shieldWeakCount > 0)
+  const unfinishedSubjects = [...subjects]
+    .filter((s) => s.conqueredCount < s.topicCount)
+    .sort((a, b) => a.masteryPercent - b.masteryPercent)
+  const dailyQuestSubject =
+    unfinishedSubjects[0] ?? firstWeakSubject ?? subjects[0] ?? null
   const remainingXpRuns = summary
     ? Math.max(0, summary.dailyXpCapRuns - summary.dailyRunsUsed)
     : null
+  const xpRunsPct =
+    summary && summary.dailyXpCapRuns > 0
+      ? Math.min(
+          100,
+          Math.round((summary.dailyRunsUsed / summary.dailyXpCapRuns) * 100)
+        )
+      : 0
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
@@ -1721,6 +1733,69 @@ export function QuestGameClient() {
           </div>
         }
       />
+
+      {summary && dailyQuestSubject && (
+        <section
+          aria-label="Daily quest"
+          className="flex flex-col gap-3.5 rounded-[20px] border border-primary/40 bg-accent/15 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-warning-subtle text-warning">
+              <Trophy className="size-5" aria-hidden="true" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  variant="warning"
+                  className="px-2 py-0 text-[10px] font-extrabold tracking-wide uppercase"
+                >
+                  Daily Quest
+                </Badge>
+                <h2 className="truncate font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                  {dailyQuestSubject.shieldWeakCount > 0
+                    ? `Defend ${dailyQuestSubject.name} shield today`
+                    : dailyQuestSubject.conqueredCount <
+                        dailyQuestSubject.topicCount
+                      ? `Complete 1 ${dailyQuestSubject.name} level today`
+                      : `Practice ${dailyQuestSubject.name} to stay sharp`}
+                </h2>
+              </div>
+              <div className="flex items-center gap-3">
+                <Progress
+                  value={xpRunsPct}
+                  max={100}
+                  label="Daily XP runs progress"
+                  className="h-2 max-w-2xl flex-1"
+                  indicatorClassName="bg-warning"
+                />
+                <span className="shrink-0 text-xs font-bold text-muted-foreground tabular-nums">
+                  {summary.dailyRunsUsed} / {summary.dailyXpCapRuns} runs
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <Badge
+              variant={remainingXpRuns === 0 ? "outline" : "success"}
+              className="tabular-nums"
+            >
+              {remainingXpRuns === 0
+                ? "Cap reached"
+                : `${remainingXpRuns} left`}
+            </Badge>
+            <Button
+              type="button"
+              size="sm"
+              className="font-bold"
+              onClick={() => selectSubject(dailyQuestSubject.id)}
+            >
+              <Play data-icon="inline-start" aria-hidden="true" />
+              Continue
+            </Button>
+          </div>
+        </section>
+      )}
 
       {/* Search Bar & Mastery Count (shown cleanly when needed) */}
       {(subjects.length > 4 || summary) && (
@@ -1836,13 +1911,23 @@ export function QuestGameClient() {
                 </div>
 
                 <div className="mt-auto flex flex-col gap-3.5">
-                  <Progress
-                    value={subject.masteryPercent}
-                    max={100}
-                    label={`${subject.name} mastery`}
-                    className="h-2"
-                    indicatorClassName={tone.barClass}
-                  />
+                  <div className="flex items-center gap-3">
+                    <Progress
+                      value={subject.masteryPercent}
+                      max={100}
+                      label={`${subject.name} mastery`}
+                      className="h-2 flex-1"
+                      indicatorClassName={tone.barClass}
+                    />
+                    <span
+                      className={cn(
+                        "shrink-0 text-xs font-extrabold tabular-nums",
+                        tone.iconClass
+                      )}
+                    >
+                      {subject.masteryPercent}%
+                    </span>
+                  </div>
                   <Button
                     type="button"
                     variant={isFeatured ? "default" : "outline"}
@@ -1850,9 +1935,10 @@ export function QuestGameClient() {
                     className={cn(
                       "w-full font-bold",
                       !isFeatured &&
-                        "border-border/70 bg-muted/60 text-foreground hover:border-primary/40 hover:bg-muted"
+                        "border-border/70 bg-muted/70 text-foreground hover:border-primary/40 hover:bg-muted"
                     )}
                   >
+                    <Play data-icon="inline-start" aria-hidden="true" />
                     Play Level
                   </Button>
                 </div>

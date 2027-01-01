@@ -18,6 +18,7 @@ import {
   Laptop,
   LogOut,
   Mail,
+  Pencil,
   Phone,
   RefreshCw,
   Shield,
@@ -233,6 +234,23 @@ export function AccountSettingsClient({
   const referralCode =
     currentUser.referralCode ?? studentCode.replace("-", "")
   const isStaff = isStaffRole(currentUser.role)
+
+  const handleEditProfileClick = () => {
+    const focusNameInput = () => {
+      const el = document.getElementById("profile-name")
+      if (el instanceof HTMLInputElement) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" })
+        el.focus({ preventScroll: true })
+      }
+    }
+    if (activeTab !== "profile") {
+      setFallbackTab("profile")
+      router.replace("/profile", { scroll: false })
+      window.setTimeout(focusNameInput, 80)
+      return
+    }
+    focusNameInput()
+  }
 
   const handleSaveProfile = async (values: ProfileUpdateFormValues) => {
     profileForm.clearErrors("root")
@@ -459,7 +477,7 @@ export function AccountSettingsClient({
           {filteredSessions.map((sess) => (
             <div
               key={sess.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted/45 px-4 py-3.5"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-muted/45 px-4 py-3.5"
             >
               <div className="flex min-w-0 items-center gap-3.5">
                 <span
@@ -481,7 +499,10 @@ export function AccountSettingsClient({
                     <p className="truncate text-sm font-extrabold text-foreground">
                       {sess.deviceName}
                     </p>
-                    <Badge variant="secondary">
+                    <Badge
+                      variant="outline"
+                      className="bg-surface-elevated text-[11px] font-bold"
+                    >
                       {sess.clientType === "MOBILE" ? "Mobile" : "Desktop"}
                     </Badge>
                   </div>
@@ -616,6 +637,17 @@ export function AccountSettingsClient({
             {roleLabel}
           </Badge>
 
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={handleEditProfileClick}
+            className="rounded-xl border-border/70 bg-muted/70 px-3.5 font-bold hover:bg-muted"
+          >
+            <Pencil data-icon="inline-start" aria-hidden="true" />
+            Edit Profile
+          </Button>
+
           {isStaff ? (
             <Button
               asChild
@@ -700,17 +732,18 @@ export function AccountSettingsClient({
       </FilterToolbar>
 
       {activeTab === "profile" ? (
-        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+        <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-2">
           {/* Personal Information Card */}
           <section
             aria-label="Personal information"
-            className={cn(CARD_SURFACE_CLASS, "p-5 sm:p-6")}
+            className={cn(CARD_SURFACE_CLASS, "flex h-full flex-col p-5 sm:p-6")}
           >
             <form
               onSubmit={profileForm.handleSubmit(handleSaveProfile)}
               noValidate
-              className="flex flex-col gap-4"
+              className="flex flex-1 flex-col justify-between gap-4"
             >
+              <div className="flex flex-col gap-4">
               <div>
                 <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
                   Personal Information
@@ -828,6 +861,7 @@ export function AccountSettingsClient({
                   )}
                 </Field>
               </FieldGroup>
+              </div>
 
               <div className="flex justify-end pt-1">
                 <Button
@@ -850,9 +884,10 @@ export function AccountSettingsClient({
             aria-label="Email and mobile verification"
             className={cn(
               CARD_SURFACE_CLASS,
-              "flex flex-col gap-4 p-5 sm:p-6"
+              "flex h-full flex-col justify-between gap-4 p-5 sm:p-6"
             )}
           >
+            <div className="flex flex-col gap-4">
             <div>
               <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
                 Email &amp; Mobile
@@ -1101,6 +1136,7 @@ export function AccountSettingsClient({
                   </div>
                 </form>
               )}
+            </div>
             </div>
 
             {/* Verified Status Pills */}

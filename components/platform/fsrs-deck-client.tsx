@@ -87,6 +87,7 @@ import {
   CheckCircle2,
   Eye,
   HelpCircle,
+  Keyboard,
   Layers,
   Lock,
   MoreHorizontal,
@@ -709,7 +710,6 @@ export function FsrsDeckClient({
   const hasCounts = Boolean(reviewsQuery.data?.counts)
   const activeTabMeta = MODE_TABS.find((t) => t.value === mode) ?? MODE_TABS[0]!
   const totalInSession = session.completed + session.queue.length
-  const remaining = session.queue.length
   const progressPercent =
     totalInSession > 0
       ? Math.min(100, Math.round((session.completed / totalInSession) * 100))
@@ -1371,7 +1371,7 @@ export function FsrsDeckClient({
           </FilterToolbar>
 
           {/* 2-column Dashboard v3 Spaced Review Layout: Flashcard + Queue Summary */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-stretch">
             <div className="flex min-w-0 flex-col gap-4">
               {loadingReviews || switching ? (
                 <div
@@ -1545,34 +1545,42 @@ export function FsrsDeckClient({
                         "flex flex-col gap-6 p-6 sm:p-8"
                       )}
                     >
-                      {/* Flashcard Top Row: Counter + Topic Pills | Add + Bookmark */}
-                      <div className="flex w-full flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="accent" className="tabular-nums">
-                            {`Card ${session.completed + 1} of ${totalInSession}`}
-                          </Badge>
-                          {contextTag && (
-                            <Badge variant="outline" className="max-w-56">
-                              <span className="truncate">{contextTag}</span>
+                      {/* Flashcard Top Row: Counter + Topic Pills | Add + Bookmark + Session Progress */}
+                      <div className="flex w-full flex-col gap-3">
+                        <div className="flex w-full flex-wrap items-center justify-between gap-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge variant="accent" className="tabular-nums">
+                              {`Card ${session.completed + 1} of ${totalInSession}`}
                             </Badge>
-                          )}
-                          <Badge className={cardStateMeta.className}>
-                            {cardStateMeta.label}
-                          </Badge>
+                            {contextTag && (
+                              <Badge variant="outline" className="max-w-56">
+                                <span className="truncate">{contextTag}</span>
+                              </Badge>
+                            )}
+                            <Badge className={cardStateMeta.className}>
+                              {cardStateMeta.label}
+                            </Badge>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <AddToDeckButton
+                              questionId={current.question.id}
+                              className="size-9 rounded-xl"
+                            />
+                            <FavoriteQuestionButton
+                              saved={saved}
+                              disabled={submitting}
+                              className="size-9 rounded-xl"
+                              onToggle={() => handleToggleFavorite(current)}
+                            />
+                          </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          <AddToDeckButton
-                            questionId={current.question.id}
-                            className="size-9 rounded-xl"
-                          />
-                          <FavoriteQuestionButton
-                            saved={saved}
-                            disabled={submitting}
-                            className="size-9 rounded-xl"
-                            onToggle={() => handleToggleFavorite(current)}
-                          />
-                        </div>
+                        <Progress
+                          value={progressPercent}
+                          label="Session progress"
+                          className="h-1.5"
+                        />
                       </div>
 
                       {/* Centered Bold Prompt */}
@@ -1745,6 +1753,17 @@ export function FsrsDeckClient({
                               )
                             })}
                           </div>
+
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border/60 bg-muted/50 px-3.5 py-2 text-xs font-medium text-muted-foreground">
+                            <Keyboard
+                              className="size-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>Shortcuts:</span>
+                            <span>Space reveal answer</span>
+                            <span>1 to 4 rate card</span>
+                            <span>F bookmark</span>
+                          </div>
                         </div>
                       )}
                     </article>
@@ -1753,12 +1772,12 @@ export function FsrsDeckClient({
               )}
             </div>
 
-            {/* Right Sticky Queue Summary Card */}
+            {/* Right Queue Summary Card */}
             <aside
               aria-label="Queue summary"
               className={cn(
                 CARD_SURFACE_CLASS,
-                "flex flex-col gap-3.5 p-5 sm:p-6 lg:sticky lg:top-6"
+                "flex flex-col gap-3.5 p-5 sm:p-6"
               )}
             >
               <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
@@ -1788,29 +1807,34 @@ export function FsrsDeckClient({
                 </div>
               </div>
 
-              {current && !reviewLocked && (
-                <div className="flex flex-col gap-1.5 pt-1">
-                  <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground tabular-nums">
-                    <span>Session progress</span>
-                    <span>{remaining} left</span>
+              <div className="mt-auto flex flex-col gap-3 pt-2">
+                {!reviewLocked && totalInSession > 0 && (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground tabular-nums">
+                      <span>Today&apos;s progress</span>
+                      <span className="font-bold text-foreground">
+                        {session.completed} / {totalInSession}
+                      </span>
+                    </div>
+                    <Progress
+                      value={progressPercent}
+                      label="Review progress"
+                      className="h-1.5"
+                    />
                   </div>
-                  <Progress
-                    value={progressPercent}
-                    label="Review progress"
-                  />
-                </div>
-              )}
+                )}
 
-              <Button
-                type="button"
-                variant="outline"
-                size="default"
-                className="w-full"
-                onClick={() => openCreateDeck()}
-              >
-                <Plus data-icon="inline-start" aria-hidden="true" />
-                Create New Deck
-              </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="default"
+                  className="w-full border-border/70 bg-muted/70 text-foreground hover:bg-muted"
+                  onClick={() => openCreateDeck()}
+                >
+                  <Plus data-icon="inline-start" aria-hidden="true" />
+                  Create New Deck
+                </Button>
+              </div>
             </aside>
           </div>
         </div>

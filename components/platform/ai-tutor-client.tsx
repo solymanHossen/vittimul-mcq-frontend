@@ -68,6 +68,29 @@ const STARTER_PROMPTS = [
   },
 ] as const
 
+const QUICK_PROMPT_CHIPS = [
+  {
+    label: "Explain rule",
+    template: "Explain the core rule and differences behind: ",
+    suffix: "Explain the core rule clearly.",
+  },
+  {
+    label: "Memory trick",
+    template: "Give me a short memory trick for: ",
+    suffix: "Include a short Memory Trick.",
+  },
+  {
+    label: "Common trap",
+    template: "What is the common exam trap in: ",
+    suffix: "Include a Common Exam Trap to avoid.",
+  },
+  {
+    label: "5Q drill",
+    template: "Give me 5 quick practice MCQs with explanations on: ",
+    suffix: "Follow up with 5 practice MCQs.",
+  },
+] as const
+
 interface AiTutorResponse {
   sessions: AiTutorSession[]
   usageCount: number
@@ -87,27 +110,50 @@ function formatTutorPlainText(raw: string): string {
     .trim()
 }
 
-function splitMemoryTrick(content: string): {
+function parseTutorResponse(content: string): {
   body: string
   memoryTrick: string | null
+  commonTrap: string | null
 } {
   const cleaned = formatTutorPlainText(content)
   const lines = cleaned.split("\n")
-  const trickIndex = lines.findIndex((line) =>
-    /^(memory trick|shortcut|quick trick|tip|মনে রাখার কৌশল|শর্টকাট)\s*:/i.test(
-      line.trim()
-    )
-  )
-  if (trickIndex === -1) {
-    return { body: cleaned, memoryTrick: null }
+  let memoryTrick: string | null = null
+  let commonTrap: string | null = null
+  const bodyLines: string[] = []
+
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (
+      memoryTrick === null &&
+      /^(memory trick|shortcut|quick trick|tip|মনে রাখার কৌশল|শর্টকাট)\s*:/i.test(
+        trimmed
+      )
+    ) {
+      memoryTrick = trimmed
+      continue
+    }
+    if (
+      commonTrap === null &&
+      /^(common exam trap|common trap|exam trap|trap|warning|সতর্কতা|সাধারণ ভুল|ফাঁদ)\s*:/i.test(
+        trimmed
+      )
+    ) {
+      commonTrap = trimmed
+      continue
+    }
+    bodyLines.push(line)
   }
-  const memoryTrick = lines[trickIndex].trim()
-  const body = lines
-    .filter((_, idx) => idx !== trickIndex)
+
+  const body = bodyLines
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
-  return { body: body || cleaned, memoryTrick }
+
+  return {
+    body: body || (!memoryTrick && !commonTrap ? cleaned : ""),
+    memoryTrick,
+    commonTrap,
+  }
 }
 
 export function AiTutorClient() {
@@ -178,6 +224,25 @@ export function AiTutorClient() {
 
   const nearQuotaLimit =
     dailyLimit !== null && dailyLimit > 0 && usageCount >= dailyLimit
+  const remainingPrompts =
+    dailyLimit !== null ? Math.max(0, dailyLimit - usageCount) : null
+
+  const applyQuickPrompt = (
+    chip: (typeof QUICK_PROMPT_CHIPS)[number]
+  ) => {
+    const current = promptForm.getValues("prompt").trim()
+    let next: string = chip.template
+    if (current) {
+      next = current.toLowerCase().includes(chip.suffix.toLowerCase())
+        ? current
+        : `${current} ${chip.suffix}`
+    }
+    promptForm.setValue("prompt", next, {
+      shouldDirty: true,
+      shouldTouch: true,
+    })
+    promptForm.setFocus("prompt")
+  }
 
   const createNewSession = async () => {
     if (creatingSession) return
@@ -267,7 +332,7 @@ export function AiTutorClient() {
   if (loading) {
     return (
       <div
-        className="grid w-full min-w-0 grid-cols-1 gap-5 lg:grid-cols-[296px_minmax(0,1fr)]"
+        className="grid w-full min-w-0 grid-cols-1 gap-5 lg:grid-cols-[296px_minmax(0,1fr)] lg:items-stretch"
         role="status"
         aria-label="Loading AI Tutor"
         aria-busy="true"
@@ -307,7 +372,7 @@ export function AiTutorClient() {
         </Alert>
       )}
 
-      <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[296px_minmax(0,1fr)]">
+      <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[296px_minmax(0,1fr)] lg:items-stretch">
         {/* Left Sessions Rail */}
         <section
           aria-label="Chat sessions"
@@ -453,16 +518,44 @@ export function AiTutorClient() {
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <Badge
-                variant={nearQuotaLimit ? "warning" : "outline"}
-                className="tabular-nums"
-              >
-                {dailyLimit === null
-                  ? `${usageCount} today (Unlimited)`
-                  : `${usageCount} / ${dailyLimit} today`}
-              </Badge>
+              {tutorQuery.data && (
+                <Badge
+                  variant={nearQuotaLimit ? "warning" : "outline"}
+                  className="tabular-nums"
+                  title={
+                    dailyLimit === null
+                      ? `${usageCount} prompts used today`
+                      : `${usageCount} / ${dailyLimit} used today`
+                  }
+                >
+                  {remainingPrompts === null
+                    ? `${usageCount} today (Unlimited)`
+                    : `${remainingPrompts} prompts left`}
+                </Badge>
+              )}
               <Badge variant="success">24/7 Ready</Badge>
             </div>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Quick prompt chips"
+            className="flex flex-wrap items-center gap-2 border-b border-border/50 px-5 py-2.5 sm:px-6"
+          >
+            {QUICK_PROMPT_CHIPS.map((chip) => (
+              <Button
+                key={chip.label}
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={sending}
+                onClick={() => applyQuickPrompt(chip)}
+                className="rounded-full border-border/70 bg-muted/40 text-foreground hover:border-primary/35 hover:bg-accent hover:text-accent-text"
+              >
+                <Sparkles data-icon="inline-start" aria-hidden="true" />
+                {chip.label}
+              </Button>
+            ))}
           </div>
 
           <ScrollArea className="min-h-0 flex-1 px-5 py-5 sm:px-6">
@@ -528,19 +621,28 @@ export function AiTutorClient() {
                     )
                   }
 
-                  const { body, memoryTrick } = splitMemoryTrick(msg.content)
+                  const { body, memoryTrick, commonTrap } = parseTutorResponse(
+                    msg.content
+                  )
                   return (
                     <div key={msg.id} className="flex justify-start">
-                      <article className="flex max-w-[95%] min-w-0 flex-col gap-3 rounded-2xl border border-border bg-muted/25 p-4 shadow-2xs sm:max-w-[88%] sm:p-5">
+                      <article className="flex max-w-[95%] min-w-0 flex-col gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-4 shadow-2xs sm:max-w-[88%] sm:p-5">
                         <Badge variant="accent" className="w-fit">
                           {msg.relatedTopic || "Key Rule"}
                         </Badge>
-                        <p className="text-sm leading-relaxed font-semibold wrap-anywhere text-pretty break-words whitespace-pre-line text-foreground">
-                          {body}
-                        </p>
+                        {body && (
+                          <p className="text-sm leading-relaxed font-semibold wrap-anywhere text-pretty break-words whitespace-pre-line text-foreground">
+                            {body}
+                          </p>
+                        )}
                         {memoryTrick && (
                           <div className="rounded-xl bg-success-subtle px-3.5 py-2.5 text-xs leading-relaxed font-bold text-success sm:text-[13px]">
                             {memoryTrick}
+                          </div>
+                        )}
+                        {commonTrap && (
+                          <div className="rounded-xl bg-warning-subtle px-3.5 py-2.5 text-xs leading-relaxed font-bold text-warning sm:text-[13px]">
+                            {commonTrap}
                           </div>
                         )}
                         <div className="flex flex-wrap items-center gap-2 pt-0.5">

@@ -11,9 +11,10 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { cn } from "@/lib/utils"
+import { cn, getInitials } from "@/lib/utils"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import api, { ApiError } from "@/lib/api"
 import { isAdminRole } from "@/auth.config"
 import { queryKeys } from "@/lib/query-client"
@@ -314,6 +315,14 @@ const MODAL_SELECT_CLASS =
 const MODAL_TEXTAREA_CLASS =
   "rounded-xl border-border bg-surface-elevated px-3.5 py-2.5 text-sm font-medium"
 const MODAL_BTN_CLASS = "h-9 rounded-[10px] px-3.5 text-sm font-bold"
+const SOFT_OUTLINE_BTN_CLASS =
+  "border-border/70 bg-muted/70 text-foreground hover:border-border hover:bg-muted"
+const AVATAR_TONES = [
+  "bg-accent text-accent-text",
+  "bg-success-subtle text-success",
+  "bg-warning-subtle text-warning",
+  "bg-destructive-subtle text-destructive-text",
+] as const
 
 function QuestionPickerField({
   label,
@@ -1595,6 +1604,24 @@ export function AdminStudioClient({
     })
   }, [auditLogs, severityFilter, auditSearch])
 
+  const topicSubjectMap = useMemo(
+    () => new Map(topics.map((t) => [t.id, t.subjectName || t.name])),
+    [topics]
+  )
+  const activeLiveExamsCount = useMemo(
+    () =>
+      exams.filter((e) => !e.isArchivePaper && e.status === "PUBLISHED").length,
+    [exams]
+  )
+  const archivedExamsCount = useMemo(
+    () => exams.filter((e) => e.status === "ARCHIVED").length,
+    [exams]
+  )
+  const totalExamAttempts = useMemo(
+    () => exams.reduce((sum, e) => sum + e.attemptCount, 0),
+    [exams]
+  )
+
   if (loading) {
     return (
       <div
@@ -1864,6 +1891,7 @@ export function AdminStudioClient({
           label: "Learners",
           value: overview.totalUsers.toLocaleString(),
           hint: `${overview.activeCategories} active categories`,
+          hintClassName: "[&>div>p:last-child]:text-accent-text",
           icon: Users,
           tone: "primary" as const,
         },
@@ -1871,6 +1899,7 @@ export function AdminStudioClient({
           label: "Published Questions",
           value: overview.publishedQuestions.toLocaleString(),
           hint: `${overview.draftQuestions} drafts, ${overview.totalSubjects} subjects`,
+          hintClassName: "[&>div>p:last-child]:text-success",
           icon: Layers,
           tone: "success" as const,
         },
@@ -1878,18 +1907,23 @@ export function AdminStudioClient({
           label: "Practice Test Sets",
           value: overview.totalTestSets.toLocaleString(),
           hint: `${overview.totalFolders} folders`,
+          hintClassName: "[&>div>p:last-child]:text-accent-text",
           icon: Database,
-          tone: "default" as const,
+          tone: "primary" as const,
         },
         {
           label: "Active Exams",
           value: overview.liveExams.toLocaleString(),
           hint: `${overview.totalAttempts} attempts, ${overview.pendingReports} reports`,
+          hintClassName:
+            overview.pendingReports > 0
+              ? "[&>div>p:last-child]:text-destructive-text"
+              : "[&>div>p:last-child]:text-success",
           icon: Timer,
           tone:
             overview.pendingReports > 0
-              ? ("warning" as const)
-              : ("primary" as const),
+              ? ("destructive" as const)
+              : ("success" as const),
         },
       ]
     : []
@@ -1935,13 +1969,14 @@ export function AdminStudioClient({
                 <Button
                   variant="outline"
                   size="sm"
+                  className="bg-surface-elevated hover:bg-muted/70"
                   onClick={openQuestionDialog}
                 >
                   <Plus data-icon="inline-start" aria-hidden="true" />
-                  New Question
+                  Add Question
                 </Button>
                 <Button size="sm" onClick={openExamDialog}>
-                  <Timer data-icon="inline-start" aria-hidden="true" />
+                  <Plus data-icon="inline-start" aria-hidden="true" />
                   Create Exam
                 </Button>
               </>
@@ -1949,6 +1984,7 @@ export function AdminStudioClient({
             <Button
               variant="outline"
               size="sm"
+              className={SOFT_OUTLINE_BTN_CLASS}
               onClick={() => void refreshData()}
               disabled={refreshing || busy}
             >
@@ -1959,7 +1995,12 @@ export function AdminStudioClient({
               />
               {refreshing ? "Refreshing…" : "Refresh"}
             </Button>
-            <Button asChild variant="outline" size="sm">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className={SOFT_OUTLINE_BTN_CLASS}
+            >
               <Link href="/dashboard">
                 Student View
                 <ExternalLink data-icon="inline-end" aria-hidden="true" />
@@ -2009,6 +2050,7 @@ export function AdminStudioClient({
                 value={card.value}
                 hint={card.hint}
                 tone={card.tone}
+                className={cn("h-full", card.hintClassName)}
                 icon={<Icon strokeWidth={2} aria-hidden="true" />}
               />
             )
@@ -2086,11 +2128,11 @@ export function AdminStudioClient({
 
         <TabsContent value="OVERVIEW" className="flex flex-col gap-5">
           {/* Primary Bento: Content Health + Needs Attention */}
-          <div className="grid items-stretch gap-5 xl:grid-cols-2">
+          <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
             <section
               className={cn(
                 CARD_SURFACE_CLASS,
-                "flex flex-col gap-4 p-5 sm:p-6"
+                "flex h-full flex-col gap-5 p-5 sm:p-6"
               )}
             >
               <div className="flex items-center justify-between gap-2">
@@ -2101,7 +2143,7 @@ export function AdminStudioClient({
                   {subjects.length} subjects, {topics.length} chapters
                 </span>
               </div>
-              <div className="flex flex-col gap-3.5">
+              <div className="flex flex-1 flex-col justify-between gap-4">
                 {[
                   {
                     title: "Verified Explanations",
@@ -2164,6 +2206,7 @@ export function AdminStudioClient({
                       value={item.pct}
                       max={100}
                       label={item.title}
+                      className="h-2.5"
                       indicatorClassName={item.indicatorClass}
                     />
                   </button>
@@ -2174,13 +2217,13 @@ export function AdminStudioClient({
             <section
               className={cn(
                 CARD_SURFACE_CLASS,
-                "flex flex-col gap-4 p-5 sm:p-6"
+                "flex h-full flex-col gap-4 p-5 sm:p-6"
               )}
             >
               <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
                 Needs Attention
               </h2>
-              <div className="flex flex-col gap-2.5">
+              <div className="flex flex-1 flex-col justify-between gap-2.5">
                 <button
                   type="button"
                   className="group flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl bg-muted/45 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-muted/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -2273,11 +2316,11 @@ export function AdminStudioClient({
           </div>
 
           {/* Secondary Bento: Recent Users + YouTube Video Lessons */}
-          <div className="grid items-start gap-5 xl:grid-cols-2">
+          <div className="grid items-stretch gap-5 xl:grid-cols-2">
             <section
               className={cn(
                 CARD_SURFACE_CLASS,
-                "flex flex-col gap-4 p-5 sm:p-6"
+                "flex h-full flex-col gap-4 p-5 sm:p-6"
               )}
             >
               <div className="flex items-center justify-between gap-2">
@@ -2287,6 +2330,7 @@ export function AdminStudioClient({
                 <Button
                   variant="outline"
                   size="sm"
+                  className={SOFT_OUTLINE_BTN_CLASS}
                   onClick={() => selectTab("USERS")}
                 >
                   Directory
@@ -2301,17 +2345,21 @@ export function AdminStudioClient({
                 />
               ) : (
                 <div className="flex flex-col gap-2.5">
-                  {recentUsers.map((user) => (
+                  {recentUsers.map((user, index) => (
                     <div
                       key={user.id}
-                      className="flex items-center gap-3 rounded-2xl bg-muted/45 px-4 py-3"
+                      className="flex items-center gap-3 rounded-2xl bg-muted/45 px-4 py-3 transition-colors duration-150 hover:bg-muted/70"
                     >
-                      <span
-                        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-extrabold text-accent-text"
-                        aria-hidden="true"
-                      >
-                        {(user.name || user.email).charAt(0).toUpperCase()}
-                      </span>
+                      <Avatar className="size-9 shrink-0 rounded-full after:rounded-full after:border-transparent">
+                        <AvatarFallback
+                          className={cn(
+                            "rounded-full text-xs font-extrabold",
+                            AVATAR_TONES[index % AVATAR_TONES.length]
+                          )}
+                        >
+                          {getInitials(user.name, user.email)}
+                        </AvatarFallback>
+                      </Avatar>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold text-foreground">
                           {user.name || "New learner"}
@@ -2320,7 +2368,18 @@ export function AdminStudioClient({
                           {user.email}
                         </p>
                       </div>
-                      <Badge variant="outline" className="uppercase">
+                      <Badge
+                        variant={
+                          user.role === "ADMIN" || user.role === "SUPER_ADMIN"
+                            ? "accent"
+                            : user.role === "TEACHER" ||
+                                user.role === "INSTRUCTOR" ||
+                                user.role === "MODERATOR"
+                              ? "success"
+                              : "outline"
+                        }
+                        className="shrink-0 uppercase"
+                      >
                         {user.role.toLowerCase().replaceAll("_", " ")}
                       </Badge>
                     </div>
@@ -2333,7 +2392,7 @@ export function AdminStudioClient({
             <section
               className={cn(
                 CARD_SURFACE_CLASS,
-                "flex flex-col gap-4 p-5 sm:p-6"
+                "flex h-full flex-col gap-4 p-5 sm:p-6"
               )}
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2575,11 +2634,12 @@ export function AdminStudioClient({
                 <TableHeader>
                   <TableRow>
                     <TableHead className="px-5">Question</TableHead>
+                    <TableHead className="w-44 px-4">Subject</TableHead>
                     <TableHead className="w-28 px-4">Difficulty</TableHead>
                     <TableHead className="w-32 px-4">Status</TableHead>
-                    <TableHead className="w-20 px-4">Version</TableHead>
+                    <TableHead className="w-20 px-4">Ver.</TableHead>
                     <TableHead className="w-48 px-5 text-right">
-                      Actions
+                      Action
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -2627,6 +2687,11 @@ export function AdminStudioClient({
                         </details>
                       </TableCell>
                       <TableCell className="px-4 py-4 align-top">
+                        <span className="block max-w-40 truncate text-sm font-medium text-muted-foreground">
+                          {topicSubjectMap.get(q.topicId) ?? "General"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="px-4 py-4 align-top">
                         <Badge
                           variant={
                             q.difficulty >= 4
@@ -2643,7 +2708,11 @@ export function AdminStudioClient({
                       <TableCell className="px-4 py-4 align-top">
                         <Badge
                           variant={
-                            q.status === "PUBLISHED" ? "success" : "warning"
+                            q.status === "PUBLISHED"
+                              ? "success"
+                              : q.status === "IN_REVIEW"
+                                ? "warning"
+                                : "outline"
                           }
                           dot={q.status === "PUBLISHED"}
                         >
@@ -2672,7 +2741,10 @@ export function AdminStudioClient({
                           <Button
                             size="icon-sm"
                             variant="outline"
-                            className="text-muted-foreground hover:border-destructive/40 hover:bg-destructive-subtle hover:text-destructive-text"
+                            className={cn(
+                              SOFT_OUTLINE_BTN_CLASS,
+                              "text-muted-foreground hover:border-destructive/40 hover:bg-destructive-subtle hover:text-destructive-text"
+                            )}
                             aria-label={`Archive ${q.id}`}
                             disabled={busy}
                             onClick={() => void archiveQuestion(q.id)}
@@ -3451,6 +3523,24 @@ export function AdminStudioClient({
             </FilterToolbar>
 
             <FilterChipsRow chips={examChips} onResetAll={resetExamFilters} />
+
+            <div
+              className="flex flex-wrap items-center gap-2"
+              aria-label="Exam status summary"
+            >
+              <span className="inline-flex items-center rounded-full bg-destructive-subtle px-3 py-1 text-xs font-bold text-destructive-text tabular-nums">
+                Active Live: {activeLiveExamsCount.toLocaleString()}
+              </span>
+              <span className="inline-flex items-center rounded-full bg-accent px-3 py-1 text-xs font-bold text-accent-text tabular-nums">
+                Archived: {archivedExamsCount.toLocaleString()}
+              </span>
+              <span className="inline-flex items-center rounded-full bg-success-subtle px-3 py-1 text-xs font-bold text-success tabular-nums">
+                Total Exams: {exams.length.toLocaleString()}
+              </span>
+              <span className="inline-flex items-center rounded-full bg-warning-subtle px-3 py-1 text-xs font-bold text-warning tabular-nums">
+                Total Attempts: {totalExamAttempts.toLocaleString()}
+              </span>
+            </div>
           </div>
 
           <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")}>
@@ -3548,7 +3638,11 @@ export function AdminStudioClient({
                       <TableCell className="px-4 py-4">
                         <Badge
                           variant={
-                            ex.status === "PUBLISHED" ? "success" : "secondary"
+                            ex.status === "PUBLISHED"
+                              ? "success"
+                              : ex.status === "ARCHIVED"
+                                ? "outline"
+                                : "warning"
                           }
                           dot={ex.status === "PUBLISHED"}
                         >
@@ -3587,6 +3681,11 @@ export function AdminStudioClient({
                                 ? "outline-primary"
                                 : "outline"
                             }
+                            className={
+                              ex.videoLesson || ex.subjectId
+                                ? undefined
+                                : SOFT_OUTLINE_BTN_CLASS
+                            }
                             onClick={() => openVideoGateDialog(ex)}
                           >
                             <BookOpen
@@ -3595,7 +3694,12 @@ export function AdminStudioClient({
                             />
                             Study Material
                           </Button>
-                          <Button asChild size="sm" variant="outline">
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="outline"
+                            className={SOFT_OUTLINE_BTN_CLASS}
+                          >
                             <Link href={`/exams/${ex.id}`}>Open</Link>
                           </Button>
                           <Button
@@ -3737,16 +3841,20 @@ export function AdminStudioClient({
                     </TableCell>
                   </TableRow>
                 )}
-                {filteredUsers.map((u) => (
+                {filteredUsers.map((u, index) => (
                   <TableRow key={u.id}>
                     <TableCell className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
-                        <span
-                          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-extrabold text-accent-text"
-                          aria-hidden="true"
-                        >
-                          {(u.name || u.email).charAt(0).toUpperCase()}
-                        </span>
+                        <Avatar className="size-9 shrink-0 rounded-full after:rounded-full after:border-transparent">
+                          <AvatarFallback
+                            className={cn(
+                              "rounded-full text-xs font-extrabold",
+                              AVATAR_TONES[index % AVATAR_TONES.length]
+                            )}
+                          >
+                            {getInitials(u.name, u.email)}
+                          </AvatarFallback>
+                        </Avatar>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-bold text-foreground">
                             {u.name || "Unnamed"}
@@ -3810,6 +3918,7 @@ export function AdminStudioClient({
                       <Button
                         size="sm"
                         variant="outline"
+                        className={SOFT_OUTLINE_BTN_CLASS}
                         disabled={
                           busy ||
                           u.id === currentUserId ||
@@ -4005,11 +4114,16 @@ export function AdminStudioClient({
               description="Choose another severity or clear your search to review recent platform activity."
             />
           ) : (
-            <div className={cn(CARD_SURFACE_CLASS, "divide-y divide-border/50")}>
+            <div
+              className={cn(
+                CARD_SURFACE_CLASS,
+                "flex flex-col gap-2.5 p-4 sm:p-5"
+              )}
+            >
               {filteredAuditLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="flex flex-col justify-between gap-2 px-5 py-3.5 text-sm sm:flex-row sm:items-center"
+                  className="flex flex-col justify-between gap-2 rounded-xl bg-muted/45 px-4 py-3.5 text-sm transition-colors duration-150 hover:bg-muted/70 sm:flex-row sm:items-center"
                 >
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Badge
@@ -4018,8 +4132,9 @@ export function AdminStudioClient({
                           ? "destructive"
                           : log.severity === "WARN"
                             ? "warning"
-                            : "secondary"
+                            : "accent"
                       }
+                      className="min-w-16 justify-center"
                     >
                       {log.severity}
                     </Badge>

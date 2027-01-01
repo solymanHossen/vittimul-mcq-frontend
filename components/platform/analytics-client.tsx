@@ -73,28 +73,45 @@ const EMPTY_MASTERY: TopicMastery[] = []
 const EMPTY_DAILY: DailyOutputPoint[] = []
 
 function getMasteryTone(score: number) {
-  if (score >= 80) {
+  if (score >= 75) {
     return {
+      label: "Strong",
+      badgeVariant: "success" as const,
       textClass: "text-success",
       barClass: "bg-success",
     }
   }
   if (score >= 70) {
     return {
+      label: "Solid",
+      badgeVariant: "accent" as const,
       textClass: "text-accent-text",
       barClass: "bg-primary",
     }
   }
-  if (score >= 40) {
+  if (score >= 60) {
     return {
+      label: "Building",
+      badgeVariant: "warning" as const,
       textClass: "text-warning",
       barClass: "bg-warning",
     }
   }
   return {
+    label: "Weak",
+    badgeVariant: "destructive" as const,
     textClass: "text-destructive-text",
     barClass: "bg-destructive",
   }
+}
+
+function getDailyMetricValue(
+  point: DailyOutputPoint,
+  metric: OutputMetric
+): number {
+  if (metric === "minutes") return point.minutesStudied
+  if (metric === "accuracy") return point.accuracy
+  return point.questionsSolved
 }
 
 export function AnalyticsClient() {
@@ -249,6 +266,17 @@ export function AnalyticsClient() {
     })
   }, [stats.weakest, masteryTier, subjectFilter, normalizedSearch])
 
+  const peakPoint = useMemo(() => {
+    if (windowedDaily.length === 0) return null
+    return windowedDaily.reduce<DailyOutputPoint | null>((best, curr) => {
+      if (!best) return curr
+      return getDailyMetricValue(curr, outputMetric) >
+        getDailyMetricValue(best, outputMetric)
+        ? curr
+        : best
+    }, null)
+  }, [windowedDaily, outputMetric])
+
   const filteredAttempts = useMemo(() => {
     if (!normalizedSearch) return attempts
     return attempts.filter((att) =>
@@ -351,16 +379,10 @@ export function AnalyticsClient() {
     )
   }
 
-  const getMetricValue = (point: DailyOutputPoint) => {
-    if (outputMetric === "minutes") return point.minutesStudied
-    if (outputMetric === "accuracy") return point.accuracy
-    return point.questionsSolved
-  }
-
   const maxDaily = Math.max(
     1,
     outputMetric === "accuracy" ? 100 : 1,
-    ...windowedDaily.map(getMetricValue)
+    ...windowedDaily.map((d) => getDailyMetricValue(d, outputMetric))
   )
   const totalSolved = windowedDaily.reduce((s, d) => s + d.questionsSolved, 0)
   const totalMinutes = windowedDaily.reduce((s, d) => s + d.minutesStudied, 0)
@@ -472,13 +494,13 @@ export function AnalyticsClient() {
       {/* Main 2-Column Bento: Topic Mastery Breakdown + Score Diagnostics */}
       <section
         aria-label="Topic mastery and score diagnostics"
-        className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12"
+        className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch"
       >
         {/* Left: Topic Mastery Breakdown */}
         <div
           className={cn(
             CARD_SURFACE_CLASS,
-            "flex min-w-0 flex-col gap-4 p-5 sm:p-6 lg:col-span-8"
+            "flex h-full min-w-0 flex-col gap-4 p-5 sm:p-6 lg:col-span-8"
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -496,6 +518,7 @@ export function AnalyticsClient() {
                   {dueCount} due reviews
                 </Badge>
               )}
+              <Badge variant="outline">Click topic to drill</Badge>
             </div>
           </div>
 
@@ -605,15 +628,27 @@ export function AnalyticsClient() {
               className="border-0 bg-transparent px-2 py-8"
             />
           ) : (
-            <div className="flex flex-col gap-4 pt-1">
+            <div className="flex flex-col gap-2 pt-1">
               {filteredTopics.map((m) => {
                 const tone = getMasteryTone(m.masteryScore)
                 return (
-                  <div key={m.topicId} className="flex flex-col gap-1.5">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="min-w-0 truncate text-sm font-bold text-foreground">
-                        {m.topicName}
-                      </span>
+                  <Link
+                    key={m.topicId}
+                    href={`/quick-practice?q=${encodeURIComponent(m.topicName)}`}
+                    className="group -mx-2 flex flex-col gap-1.5 rounded-xl px-2 py-1.5 transition-colors duration-150 hover:bg-muted/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-sm font-bold text-foreground transition-colors group-hover:text-accent-text">
+                          {m.topicName}
+                        </span>
+                        <Badge
+                          variant={tone.badgeVariant}
+                          className="shrink-0"
+                        >
+                          {tone.label}
+                        </Badge>
+                      </div>
                       <span
                         className={cn(
                           "shrink-0 text-sm font-extrabold tabular-nums",
@@ -629,7 +664,7 @@ export function AnalyticsClient() {
                       className="h-2.5 rounded-full"
                       indicatorClassName={tone.barClass}
                     />
-                  </div>
+                  </Link>
                 )
               })}
             </div>
@@ -640,7 +675,7 @@ export function AnalyticsClient() {
         <div
           className={cn(
             CARD_SURFACE_CLASS,
-            "flex min-w-0 flex-col justify-between gap-5 p-5 sm:p-6 lg:col-span-4"
+            "flex h-full min-w-0 flex-col justify-between gap-5 p-5 sm:p-6 lg:col-span-4"
           )}
         >
           <div className="flex flex-col gap-4">
@@ -730,23 +765,34 @@ export function AnalyticsClient() {
       {/* Secondary Row: Daily Output Chart + Recent Attempts */}
       <section
         aria-label="Daily output and recent attempts"
-        className="grid grid-cols-1 gap-5 lg:grid-cols-12"
+        className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch"
       >
         <div
           className={cn(
             CARD_SURFACE_CLASS,
-            "flex min-w-0 flex-col gap-4 p-5 sm:p-6 lg:col-span-7"
+            "flex h-full min-w-0 flex-col gap-4 p-5 sm:p-6 lg:col-span-7"
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
-              Daily Output
-            </h2>
-            {windowedDaily.length > 0 && (
-              <Badge variant="accent" className="tabular-nums">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
+                Daily Output
+              </h2>
+              {windowedDaily.length > 0 && (
+                <Badge variant="accent" className="tabular-nums">
+                  {outputMetric === "minutes"
+                    ? `${totalMinutes.toLocaleString()} min total`
+                    : `${totalSolved.toLocaleString()} Qs total`}
+                </Badge>
+              )}
+            </div>
+            {peakPoint && getDailyMetricValue(peakPoint, outputMetric) > 0 && (
+              <Badge variant="success" className="tabular-nums">
                 {outputMetric === "minutes"
-                  ? `${totalMinutes.toLocaleString()} min total`
-                  : `${totalSolved.toLocaleString()} Qs total`}
+                  ? `Peak: ${peakPoint.dayLabel} ${peakPoint.minutesStudied} min`
+                  : outputMetric === "accuracy"
+                    ? `Peak: ${peakPoint.dayLabel} ${peakPoint.accuracy}% acc`
+                    : `Peak: ${peakPoint.dayLabel} ${peakPoint.questionsSolved} Qs (${peakPoint.accuracy}% acc)`}
               </Badge>
             )}
           </div>
@@ -804,13 +850,15 @@ export function AnalyticsClient() {
                     <div className="border-t border-border" />
                   </div>
 
-                  {windowedDaily.map((point, idx) => {
+                  {windowedDaily.map((point) => {
                     const isSelected = activePoint?.dateIso === point.dateIso
-                    const isLatest = idx === windowedDaily.length - 1
-                    const val = getMetricValue(point)
+                    const isPeak =
+                      peakPoint?.dateIso === point.dateIso &&
+                      getDailyMetricValue(point, outputMetric) > 0
+                    const val = getDailyMetricValue(point, outputMetric)
                     const pct =
                       val > 0
-                        ? Math.max(8, Math.round((val / maxDaily) * 100))
+                        ? Math.max(12, Math.round((val / maxDaily) * 100))
                         : 0
                     return (
                       <Tooltip key={point.dateIso}>
@@ -821,26 +869,22 @@ export function AnalyticsClient() {
                             aria-label={`${point.dateIso}: ${point.questionsSolved} questions, ${point.minutesStudied} minutes, ${point.accuracy}% accuracy`}
                             onClick={() => setSelectedDateIso(point.dateIso)}
                             className={cn(
-                              "relative flex h-full min-w-0 flex-1 flex-col items-center gap-1.5 rounded-xl transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                              isSelected && "bg-accent/35"
+                              "relative flex h-full min-w-0 flex-1 flex-col items-center gap-2 rounded-xl px-1 transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              isSelected && "bg-accent/30"
                             )}
                           >
                             <div className="flex w-full flex-1 items-end justify-center pt-6">
                               <div
                                 style={
-                                  val > 0
-                                    ? {
-                                        height: `${pct}%`,
-                                        backgroundColor:
-                                          isSelected || isLatest
-                                            ? "var(--chart-1)"
-                                            : "color-mix(in oklch, var(--chart-1) 38%, transparent)",
-                                      }
-                                    : undefined
+                                  val > 0 ? { height: `${pct}%` } : undefined
                                 }
                                 className={cn(
-                                  "relative w-full max-w-10 rounded-t-xl transition-all duration-150 ease-out",
-                                  val === 0 && "h-0.5 bg-border"
+                                  "relative w-full max-w-11 rounded-xl transition-all duration-150 ease-out",
+                                  val === 0
+                                    ? "h-1 bg-border"
+                                    : isSelected || isPeak
+                                      ? "bg-primary shadow-xs"
+                                      : "bg-primary/20 hover:bg-primary/35"
                                 )}
                               >
                                 <span
@@ -848,7 +892,7 @@ export function AnalyticsClient() {
                                     "absolute -top-5 left-1/2 -translate-x-1/2 text-xs font-bold tabular-nums",
                                     val === 0
                                       ? "text-muted-foreground"
-                                      : isSelected
+                                      : isSelected || isPeak
                                         ? "text-accent-text"
                                         : "text-foreground"
                                   )}
@@ -859,9 +903,9 @@ export function AnalyticsClient() {
                             </div>
                             <span
                               className={cn(
-                                "flex h-5 items-center text-xs font-medium tabular-nums",
-                                isSelected || isLatest
-                                  ? "font-bold text-accent-text"
+                                "flex h-5 items-center text-xs font-semibold tabular-nums",
+                                isSelected || isPeak
+                                  ? "font-extrabold text-accent-text"
                                   : "text-muted-foreground"
                               )}
                             >
@@ -891,7 +935,7 @@ export function AnalyticsClient() {
         <div
           className={cn(
             CARD_SURFACE_CLASS,
-            "flex min-w-0 flex-col gap-4 p-5 sm:p-6 lg:col-span-5"
+            "flex h-full min-w-0 flex-col gap-4 p-5 sm:p-6 lg:col-span-5"
           )}
         >
           <div className="flex items-center justify-between gap-2">

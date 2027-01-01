@@ -126,6 +126,7 @@ interface ShellSummaryResponse {
   studentCode?: string
   liveExamCount?: number
   dueReviewCount?: number
+  pendingReportCount?: number
   activeLiveCategoryCodes?: string[]
   notifications: WorkspaceNotification[]
   unreadNotificationCount?: number
@@ -424,6 +425,10 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
     typeof shellSummary?.dueReviewCount === "number"
       ? shellSummary.dueReviewCount
       : 0
+  const pendingReportCount =
+    typeof shellSummary?.pendingReportCount === "number"
+      ? shellSummary.pendingReportCount
+      : 0
   const studentCode =
     shellSummary?.studentCode ??
     user.studentCode ??
@@ -669,6 +674,8 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               href: "/admin/reports",
               label: "Moderation",
               icon: ClipboardCheck,
+              badgeCount: pendingReportCount,
+              badgeTone: "destructive",
             },
             ...(isAdmin
               ? [
@@ -1025,9 +1032,25 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   </kbd>
                 </button>
               ) : (
-                <p className="truncate font-display text-base font-extrabold tracking-tight text-foreground lg:text-lg">
-                  {pageTitle}
-                </p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <p className="truncate font-display text-base font-extrabold tracking-tight text-foreground lg:text-lg">
+                    {pageTitle}
+                  </p>
+                  <button
+                    type="button"
+                    aria-label="Search users, exams, MCQs (Ctrl+K)"
+                    onClick={() => setSearchOpen(true)}
+                    className="hidden h-9.5 items-center gap-2 rounded-full bg-muted/85 px-3.5 text-[12.5px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:inline-flex md:w-56 lg:w-72"
+                  >
+                    <Search className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="flex-1 truncate text-left">
+                      Search users, exams, MCQs
+                    </span>
+                    <kbd className="hidden rounded-md bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground shadow-2xs lg:inline-block">
+                      Ctrl K
+                    </kbd>
+                  </button>
+                </div>
               )}
             </div>
 

@@ -6150,12 +6150,23 @@ export const hubDb = {
   },
 
   workspace: {
-    async getShellSummary(currentUser: { id: string; name: string | null; email: string }) {
+    async getShellSummary(currentUser: {
+      id: string
+      name: string | null
+      email: string
+      role?: string | null
+    }) {
       const computeStudentCode = (id: string) => {
         let h = 0
         for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
         return `VM-${1000 + (h % 9000)}`
       }
+      const isStaffUser =
+        currentUser.role === "ADMIN" ||
+        currentUser.role === "SUPER_ADMIN" ||
+        currentUser.role === "MODERATOR" ||
+        currentUser.role === "TEACHER" ||
+        currentUser.role === "INSTRUCTOR"
       if (isMemoryTestMode()) {
         const lb = buildLeaderboard(currentUser)
         const platform = getPlatformState()
@@ -6176,48 +6187,60 @@ export const hubDb = {
         const dueReviewCount = Object.values(
           getUserProgressMap(currentUser.id)
         ).filter((p) => p.nextReviewAtMs <= nowMs).length
+        const pendingReportCount = isStaffUser
+          ? platform.reports.filter((r) => r.status === "PENDING").length
+          : 0
         return {
           xp: lb.currentUserEntry.points,
           streakDays: lb.currentUserEntry.streakDays,
           studentCode: computeStudentCode(currentUser.id),
           liveExamCount: liveExams.length,
           dueReviewCount,
+          pendingReportCount,
           activeLiveCategoryCodes,
           notifications,
           unreadNotificationCount: notifications.filter((n) => !n.read).length,
         }
       }
 
-      const [userRow, notifications, liveExams, dueReviewCount] =
-        await Promise.all([
-          prisma.user.findUnique({
-            where: { id: currentUser.id },
-            select: {
-              contributorPoints: true,
-              streakDays: true,
-              studentCode: true,
-            },
-          }),
-          ensureStarterNotificationsPrisma(currentUser.id),
-          prisma.exam.findMany({
-            where: {
-              deletedAt: null,
-              type: "LIVE_MODEL_TEST",
-              status: { in: ["PUBLISHED", "LIVE"] },
-            },
-            select: {
-              targetTrack: true,
-              categoryRef: { select: { code: true } },
-            },
-            take: 50,
-          }),
-          prisma.userQuestionProgress.count({
-            where: {
-              userId: currentUser.id,
-              nextReviewAt: { lte: new Date() },
-            },
-          }),
-        ])
+      const [
+        userRow,
+        notifications,
+        liveExams,
+        dueReviewCount,
+        pendingReportCount,
+      ] = await Promise.all([
+        prisma.user.findUnique({
+          where: { id: currentUser.id },
+          select: {
+            contributorPoints: true,
+            streakDays: true,
+            studentCode: true,
+          },
+        }),
+        ensureStarterNotificationsPrisma(currentUser.id),
+        prisma.exam.findMany({
+          where: {
+            deletedAt: null,
+            type: "LIVE_MODEL_TEST",
+            status: { in: ["PUBLISHED", "LIVE"] },
+          },
+          select: {
+            targetTrack: true,
+            categoryRef: { select: { code: true } },
+          },
+          take: 50,
+        }),
+        prisma.userQuestionProgress.count({
+          where: {
+            userId: currentUser.id,
+            nextReviewAt: { lte: new Date() },
+          },
+        }),
+        isStaffUser
+          ? prisma.questionReport.count({ where: { status: "PENDING" } })
+          : Promise.resolve(0),
+      ])
 
       const activeLiveCategoryCodes = Array.from(
         new Set(
@@ -6233,6 +6256,7 @@ export const hubDb = {
         studentCode: userRow?.studentCode ?? computeStudentCode(currentUser.id),
         liveExamCount: liveExams.length,
         dueReviewCount,
+        pendingReportCount,
         activeLiveCategoryCodes,
         notifications,
         unreadNotificationCount: notifications.filter((n) => !n.read).length,

@@ -140,6 +140,7 @@ export function QuestionBankClient({
     `${folderId ?? ""}::${selectedCategory}::${debouncedSearch}`
   )
   const [itemFilter, setItemFilter] = useState("")
+  const [folderSidebarFilter, setFolderSidebarFilter] = useState("")
   const [sectionFilter, setSectionFilter] =
     useState<FolderSectionFilter>("ALL")
   const [selectedSubjectFilter, setSelectedSubjectFilter] =
@@ -382,6 +383,40 @@ export function QuestionBankClient({
     () => folders.reduce((sum, f) => sum + (f.totalQuestions ?? 0), 0),
     [folders]
   )
+
+  const sidebarQuery = folderSidebarFilter.trim().toLowerCase()
+
+  const sidebarChildFolders = useMemo(() => {
+    if (!sidebarQuery) return filteredChildFolders
+    return filteredChildFolders.filter(
+      (c) =>
+        c.name.toLowerCase().includes(sidebarQuery) ||
+        c.shortCode.toLowerCase().includes(sidebarQuery)
+    )
+  }, [filteredChildFolders, sidebarQuery])
+
+  const sidebarTopicSubjects = useMemo(() => {
+    if (!sidebarQuery) return topicSubjects
+    return topicSubjects.filter((s) =>
+      s.name.toLowerCase().includes(sidebarQuery)
+    )
+  }, [topicSubjects, sidebarQuery])
+
+  const sidebarCategories = useMemo(() => {
+    if (!sidebarQuery) return categories
+    return categories.filter((c) =>
+      c.name.toLowerCase().includes(sidebarQuery)
+    )
+  }, [categories, sidebarQuery])
+
+  const sidebarRootFolders = useMemo(() => {
+    if (!sidebarQuery) return filteredRootFolders
+    return filteredRootFolders.filter(
+      (f) =>
+        f.name.toLowerCase().includes(sidebarQuery) ||
+        f.shortCode.toLowerCase().includes(sidebarQuery)
+    )
+  }, [filteredRootFolders, sidebarQuery])
 
   const openPaperStudy = (paper: QuestionBankPaper) => {
     setOptimisticPaper(paper)
@@ -1048,32 +1083,51 @@ export function QuestionBankClient({
               aria-label="Subfolders"
               className={cn(
                 CARD_SURFACE_CLASS,
-                "flex flex-col gap-1.5 p-3.5 sm:p-4 lg:sticky lg:top-6"
+                "flex flex-col gap-2 p-3.5 sm:p-4 lg:sticky lg:top-6"
               )}
             >
-              <h2 className="px-2 pb-1.5 font-display text-[15px] font-extrabold text-foreground">
-                Folders
-              </h2>
-              {filteredChildFolders.map((child) => (
-                <Link
-                  key={child.id}
-                  href={`/question-bank/${child.id}`}
-                  className="group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-sm font-bold text-foreground transition-colors hover:bg-accent hover:text-accent-text"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <Folder
-                      className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-accent-text"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{child.name}</span>
-                  </span>
-                  <span className="shrink-0 text-xs font-extrabold text-muted-foreground tabular-nums group-hover:text-accent-text">
-                    {child.totalQuestions > 0
-                      ? child.totalQuestions.toLocaleString()
-                      : child.paperCount}
-                  </span>
-                </Link>
-              ))}
+              <div className="flex items-center justify-between gap-2 px-1">
+                <h2 className="font-display text-[15px] font-extrabold text-foreground">
+                  Folders
+                </h2>
+                <Badge variant="secondary" className="tabular-nums">
+                  {filteredChildFolders.length}
+                </Badge>
+              </div>
+              <FilterSearchInput
+                value={folderSidebarFilter}
+                onChange={setFolderSidebarFilter}
+                placeholder="Filter folders"
+                ariaLabel="Filter folders"
+                className="h-9 rounded-xl border-border/70 bg-muted/40 shadow-none"
+              />
+              <div className="flex flex-col gap-1">
+                {sidebarChildFolders.map((child) => (
+                  <Link
+                    key={child.id}
+                    href={`/question-bank/${child.id}`}
+                    className="group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-sm font-bold text-foreground transition-colors hover:bg-accent hover:text-accent-text"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Folder
+                        className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-accent-text"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{child.name}</span>
+                    </span>
+                    <span className="shrink-0 text-xs font-extrabold text-muted-foreground tabular-nums group-hover:text-accent-text">
+                      {child.totalQuestions > 0
+                        ? child.totalQuestions.toLocaleString()
+                        : child.paperCount}
+                    </span>
+                  </Link>
+                ))}
+                {sidebarChildFolders.length === 0 && (
+                  <p className="px-2 py-2 text-xs font-medium text-muted-foreground">
+                    No folders match.
+                  </p>
+                )}
+              </div>
             </aside>
 
             <section
@@ -1156,13 +1210,14 @@ export function QuestionBankClient({
                           variant="outline"
                           size="sm"
                           title="Read questions in study mode"
+                          className="border-border/70 bg-muted/70 text-foreground hover:bg-muted"
                           onClick={() => void openPaperStudy(paper)}
                         >
                           <BookOpen
                             data-icon="inline-start"
                             aria-hidden="true"
                           />
-                          Study
+                          Read
                         </Button>
                         {paper.examId ? (
                           <Button asChild size="sm">
@@ -1314,13 +1369,14 @@ export function QuestionBankClient({
                           variant="outline"
                           size="sm"
                           title="Read questions in study mode"
+                          className="border-border/70 bg-muted/70 text-foreground hover:bg-muted"
                           onClick={() => void openPaperStudy(paper)}
                         >
                           <BookOpen
                             data-icon="inline-start"
                             aria-hidden="true"
                           />
-                          Study
+                          Read
                         </Button>
                         {paper.examId ? (
                           <Button asChild size="sm">
@@ -1485,63 +1541,82 @@ export function QuestionBankClient({
               aria-label="Subjects"
               className={cn(
                 CARD_SURFACE_CLASS,
-                "flex flex-col gap-1 p-3.5 sm:p-4 lg:sticky lg:top-6"
+                "flex flex-col gap-2 p-3.5 sm:p-4 lg:sticky lg:top-6"
               )}
             >
-              <h2 className="px-2 pb-1.5 font-display text-[15px] font-extrabold text-foreground">
-                Folders
-              </h2>
-              <button
-                type="button"
-                onClick={() => setSelectedSubjectFilter("ALL")}
-                className={cn(
-                  "flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition-colors",
-                  selectedSubjectFilter === "ALL"
-                    ? "border border-primary/25 bg-accent font-extrabold text-accent-text"
-                    : "border border-transparent font-bold text-foreground hover:bg-muted/60"
-                )}
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <Folder className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">All Subjects</span>
-                </span>
-                <span className="shrink-0 text-xs font-extrabold tabular-nums opacity-80">
-                  {(lensesQuery.data?.topics ?? []).reduce(
-                    (sum, t) => sum + t.questionCount,
-                    0
+              <div className="flex items-center justify-between gap-2 px-1">
+                <h2 className="font-display text-[15px] font-extrabold text-foreground">
+                  Folders
+                </h2>
+                <Badge variant="secondary" className="tabular-nums">
+                  {topicSubjects.length} subjects
+                </Badge>
+              </div>
+              <FilterSearchInput
+                value={folderSidebarFilter}
+                onChange={setFolderSidebarFilter}
+                placeholder="Filter folders"
+                ariaLabel="Filter folders"
+                className="h-9 rounded-xl border-border/70 bg-muted/40 shadow-none"
+              />
+              <div className="flex flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => setSelectedSubjectFilter("ALL")}
+                  className={cn(
+                    "flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition-colors",
+                    selectedSubjectFilter === "ALL"
+                      ? "border border-primary/25 bg-accent font-extrabold text-accent-text"
+                      : "border border-transparent font-bold text-foreground hover:bg-muted/60"
                   )}
-                </span>
-              </button>
-              {topicSubjects.map((sub) => {
-                const isActive = selectedSubjectFilter === sub.name
-                return (
-                  <button
-                    key={sub.name}
-                    type="button"
-                    onClick={() => setSelectedSubjectFilter(sub.name)}
-                    className={cn(
-                      "flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition-colors",
-                      isActive
-                        ? "border border-primary/25 bg-accent font-extrabold text-accent-text"
-                        : "border border-transparent font-bold text-foreground hover:bg-muted/60"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Folder className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">All Subjects</span>
+                  </span>
+                  <span className="shrink-0 text-xs font-extrabold tabular-nums opacity-80">
+                    {(lensesQuery.data?.topics ?? []).reduce(
+                      (sum, t) => sum + t.questionCount,
+                      0
                     )}
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <Folder
-                        className={cn(
-                          "size-4 shrink-0",
-                          !isActive && "text-muted-foreground"
-                        )}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{sub.name}</span>
-                    </span>
-                    <span className="shrink-0 text-xs font-extrabold tabular-nums opacity-80">
-                      {sub.count.toLocaleString()}
-                    </span>
-                  </button>
-                )
-              })}
+                  </span>
+                </button>
+                {sidebarTopicSubjects.map((sub) => {
+                  const isActive = selectedSubjectFilter === sub.name
+                  return (
+                    <button
+                      key={sub.name}
+                      type="button"
+                      onClick={() => setSelectedSubjectFilter(sub.name)}
+                      className={cn(
+                        "flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition-colors",
+                        isActive
+                          ? "border border-primary/25 bg-accent font-extrabold text-accent-text"
+                          : "border border-transparent font-bold text-foreground hover:bg-muted/60"
+                      )}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Folder
+                          className={cn(
+                            "size-4 shrink-0",
+                            !isActive && "text-muted-foreground"
+                          )}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{sub.name}</span>
+                      </span>
+                      <span className="shrink-0 text-xs font-extrabold tabular-nums opacity-80">
+                        {sub.count.toLocaleString()}
+                      </span>
+                    </button>
+                  )
+                })}
+                {sidebarTopicSubjects.length === 0 && (
+                  <p className="px-2 py-2 text-xs font-medium text-muted-foreground">
+                    No folders match.
+                  </p>
+                )}
+              </div>
             </aside>
 
             <div className="flex min-w-0 flex-col gap-3.5">
@@ -1691,85 +1766,138 @@ export function QuestionBankClient({
               aria-label="Folders"
               className={cn(
                 CARD_SURFACE_CLASS,
-                "flex flex-col gap-1 p-3.5 sm:p-4 lg:sticky lg:top-6"
+                "flex flex-col gap-2 p-3.5 sm:p-4 lg:sticky lg:top-6"
               )}
             >
-              <h2 className="px-2 pb-1.5 font-display text-[15px] font-extrabold text-foreground">
-                Folders
-              </h2>
+              <div className="flex items-center justify-between gap-2 px-1">
+                <h2 className="font-display text-[15px] font-extrabold text-foreground">
+                  Folders
+                </h2>
+                <Badge variant="secondary" className="tabular-nums">
+                  {categories.length > 0
+                    ? `${categories.length} ${categories.length === 1 ? "track" : "tracks"}`
+                    : `${filteredRootFolders.length}`}
+                </Badge>
+              </div>
 
-              {categories.length > 0 ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCategory("ALL")}
-                    className={cn(
-                      "flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition-colors",
-                      !selectedCategory || selectedCategory === "ALL"
-                        ? "border border-primary/25 bg-accent font-extrabold text-accent-text"
-                        : "border border-transparent font-bold text-foreground hover:bg-muted/60"
-                    )}
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <Folder className="size-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate">All Folders</span>
-                    </span>
-                    <span className="shrink-0 text-xs font-extrabold tabular-nums opacity-80">
-                      {pagination?.total ?? folders.length}
-                    </span>
-                  </button>
-                  {categories.map((cat) => {
-                    const isActive =
-                      selectedCategory === cat.code ||
-                      activeCategory?.id === cat.id
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => setSelectedCategory(cat.code)}
-                        className={cn(
-                          "flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition-colors",
-                          isActive
-                            ? "border border-primary/25 bg-accent font-extrabold text-accent-text"
-                            : "border border-transparent font-bold text-foreground hover:bg-muted/60"
-                        )}
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <CategoryBrandIcon
-                            iconKey={cat.brandIcon}
-                            className={cn(
-                              "size-4 shrink-0",
-                              !isActive && "text-muted-foreground"
+              <FilterSearchInput
+                value={folderSidebarFilter}
+                onChange={setFolderSidebarFilter}
+                placeholder="Filter folders"
+                ariaLabel="Filter folders"
+                className="h-9 rounded-xl border-border/70 bg-muted/40 shadow-none"
+              />
+
+              <div className="flex flex-col gap-1">
+                {categories.length > 0 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategory("ALL")}
+                      className={cn(
+                        "flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition-colors",
+                        !selectedCategory || selectedCategory === "ALL"
+                          ? "border border-primary/25 bg-accent font-extrabold text-accent-text"
+                          : "border border-transparent font-bold text-foreground hover:bg-muted/60"
+                      )}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Folder className="size-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">All Folders</span>
+                      </span>
+                      <span className="shrink-0 text-xs font-extrabold tabular-nums opacity-80">
+                        {pagination?.total ?? folders.length}
+                      </span>
+                    </button>
+                    {sidebarCategories.map((cat) => {
+                      const isActive =
+                        selectedCategory === cat.code ||
+                        activeCategory?.id === cat.id
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setSelectedCategory(cat.code)}
+                          className={cn(
+                            "flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition-colors",
+                            isActive
+                              ? "border border-primary/25 bg-accent font-extrabold text-accent-text"
+                              : "border border-transparent font-bold text-foreground hover:bg-muted/60"
+                          )}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <CategoryBrandIcon
+                              iconKey={cat.brandIcon}
+                              className={cn(
+                                "size-4 shrink-0",
+                                !isActive && "text-muted-foreground"
+                              )}
+                            />
+                            <span className="truncate">{cat.name}</span>
+                          </span>
+                          {typeof cat.examCount === "number" &&
+                            cat.examCount > 0 && (
+                              <span className="shrink-0 text-xs font-extrabold tabular-nums opacity-80">
+                                {cat.examCount.toLocaleString()}
+                              </span>
                             )}
-                          />
-                          <span className="truncate">{cat.name}</span>
-                        </span>
-                      </button>
-                    )
-                  })}
-                </>
-              ) : (
-                filteredRootFolders.map((folder) => (
-                  <Link
-                    key={folder.id}
-                    href={`/question-bank/${folder.id}`}
-                    className="group flex items-center justify-between gap-2 rounded-xl border border-transparent px-2.5 py-2 text-sm font-bold text-foreground transition-colors hover:bg-accent hover:text-accent-text"
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <Folder
-                        className="size-4 shrink-0 text-muted-foreground group-hover:text-accent-text"
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{folder.name}</span>
-                    </span>
-                    <span className="shrink-0 text-xs font-extrabold text-muted-foreground tabular-nums group-hover:text-accent-text">
-                      {folder.totalQuestions > 0
-                        ? folder.totalQuestions.toLocaleString()
-                        : folder.paperCount}
-                    </span>
-                  </Link>
-                ))
-              )}
+                        </button>
+                      )
+                    })}
+                    {sidebarCategories.length === 0 && (
+                      <p className="px-2 py-2 text-xs font-medium text-muted-foreground">
+                        No folders match.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {sidebarRootFolders.map((folder) => {
+                      const hasPapers = folder.papers.length > 0
+                      const readPct = hasPapers
+                        ? Math.round(
+                            (folder.papers.filter((p) => isPaperChecked(p.id))
+                              .length /
+                              folder.papers.length) *
+                              100
+                          )
+                        : null
+                      return (
+                        <Link
+                          key={folder.id}
+                          href={`/question-bank/${folder.id}`}
+                          className="group flex items-center justify-between gap-2 rounded-xl border border-transparent px-2.5 py-2 text-sm font-bold text-foreground transition-colors hover:bg-accent hover:text-accent-text"
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <Folder
+                              className="size-4 shrink-0 text-muted-foreground group-hover:text-accent-text"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{folder.name}</span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums">
+                            {readPct !== null && (
+                              <span className="font-bold text-muted-foreground group-hover:text-accent-text">
+                                {readPct}%
+                              </span>
+                            )}
+                            <span className="font-extrabold text-muted-foreground group-hover:text-accent-text">
+                              {folder.totalQuestions > 0
+                                ? folder.totalQuestions.toLocaleString()
+                                : folder.paperCount}
+                            </span>
+                          </span>
+                        </Link>
+                      )
+                    })}
+                    {sidebarRootFolders.length === 0 && (
+                      <p className="px-2 py-2 text-xs font-medium text-muted-foreground">
+                        No folders match.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
             </aside>
 
             <div className="flex min-w-0 flex-col gap-4">
@@ -1886,11 +2014,30 @@ export function QuestionBankClient({
                             </span>
                           )}
 
-                          <Button asChild size="sm" className="shrink-0">
-                            <Link href={`/question-bank/${folder.id}`}>
-                              Practice Set
-                            </Link>
-                          </Button>
+                          <div className="flex shrink-0 items-center gap-2">
+                            {hasInlinePapers && folder.papers.length === 1 && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="border-border/70 bg-muted/70 text-foreground hover:bg-muted"
+                                onClick={() =>
+                                  void openPaperStudy(folder.papers[0]!)
+                                }
+                              >
+                                <BookOpen
+                                  data-icon="inline-start"
+                                  aria-hidden="true"
+                                />
+                                Read
+                              </Button>
+                            )}
+                            <Button asChild size="sm" className="shrink-0">
+                              <Link href={`/question-bank/${folder.id}`}>
+                                Practice Set
+                              </Link>
+                            </Button>
+                          </div>
                         </div>
                       </article>
                     )

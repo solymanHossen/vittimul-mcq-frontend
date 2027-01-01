@@ -165,6 +165,8 @@ const MODAL_SELECT_CLASS =
   "h-10 w-full rounded-xl border-border bg-surface-elevated px-3.5 text-sm font-medium"
 const MODAL_TEXTAREA_CLASS =
   "rounded-xl border-border bg-surface-elevated px-3.5 py-2.5 text-sm font-medium"
+const SOFT_OUTLINE_BTN_CLASS =
+  "border-border/70 bg-muted/70 text-foreground hover:border-border hover:bg-muted"
 
 export function AdminArchivePanel({
   isAdmin = true,
@@ -562,6 +564,7 @@ export function AdminArchivePanel({
       label: "Active Exams",
       value: summary.totalActive.toLocaleString(),
       hint: "Live & practice catalog",
+      hintClassName: "[&>div>p:last-child]:text-accent-text",
       icon: PlayCircle,
       tone: "primary" as const,
     },
@@ -569,6 +572,7 @@ export function AdminArchivePanel({
       label: "Archived Exams",
       value: summary.totalArchived.toLocaleString(),
       hint: "In learner practice archive",
+      hintClassName: "[&>div>p:last-child]:text-muted-foreground",
       icon: Archive,
       tone: "default" as const,
     },
@@ -576,6 +580,10 @@ export function AdminArchivePanel({
       label: "Concluded Ready",
       value: summary.concludedReadyCount.toLocaleString(),
       hint: "Past closing window",
+      hintClassName:
+        summary.concludedReadyCount > 0
+          ? "[&>div>p:last-child]:text-warning"
+          : "[&>div>p:last-child]:text-muted-foreground",
       icon: Clock,
       tone:
         summary.concludedReadyCount > 0
@@ -586,6 +594,7 @@ export function AdminArchivePanel({
       label: "Learner Bookmarks",
       value: summary.totalBookmarks.toLocaleString(),
       hint: "Saved archive papers",
+      hintClassName: "[&>div>p:last-child]:text-success",
       icon: Bookmark,
       tone: "success" as const,
     },
@@ -593,7 +602,7 @@ export function AdminArchivePanel({
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
-      {/* v3 KPI Strip */}
+      {/* v2 KPI Strip */}
       <section
         aria-label="Archive lifecycle metrics"
         className="grid grid-cols-2 gap-3.5 xl:grid-cols-4"
@@ -607,6 +616,7 @@ export function AdminArchivePanel({
               value={card.value}
               hint={card.hint}
               tone={card.tone}
+              className={cn("h-full", card.hintClassName)}
               icon={<Icon strokeWidth={2} aria-hidden="true" />}
             />
           )
@@ -748,7 +758,7 @@ export function AdminArchivePanel({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-10"
+                    className={cn("h-10", SOFT_OUTLINE_BTN_CLASS)}
                     disabled={autoRunning}
                   >
                     {autoRunning ? (
@@ -799,7 +809,7 @@ export function AdminArchivePanel({
                 variant="outline"
                 size="icon"
                 aria-label="Refresh archive list"
-                className="size-10"
+                className={cn("size-10", SOFT_OUTLINE_BTN_CLASS)}
                 onClick={() => void archiveQuery.refetch()}
                 disabled={archiveQuery.isFetching}
               >
@@ -813,6 +823,24 @@ export function AdminArchivePanel({
         </FilterToolbar>
 
         <FilterChipsRow chips={activeChips} onResetAll={resetAllFilters} />
+
+        <div
+          className="flex flex-wrap items-center gap-2"
+          aria-label="Archive summary pills"
+        >
+          <span className="inline-flex items-center rounded-full bg-destructive-subtle px-3 py-1 text-xs font-bold text-destructive-text tabular-nums">
+            Active: {summary.totalActive.toLocaleString()}
+          </span>
+          <span className="inline-flex items-center rounded-full bg-accent px-3 py-1 text-xs font-bold text-accent-text tabular-nums">
+            Archived Papers: {summary.totalArchived.toLocaleString()}
+          </span>
+          <span className="inline-flex items-center rounded-full bg-success-subtle px-3 py-1 text-xs font-bold text-success tabular-nums">
+            Concluded Ready: {summary.concludedReadyCount.toLocaleString()}
+          </span>
+          <span className="inline-flex items-center rounded-full bg-warning-subtle px-3 py-1 text-xs font-bold text-warning tabular-nums">
+            Bookmarks: {summary.totalBookmarks.toLocaleString()}
+          </span>
+        </div>
       </div>
 
       {/* Bulk Selection Toolbar */}
@@ -993,6 +1021,7 @@ export function AdminArchivePanel({
                         type="button"
                         variant="outline"
                         size="icon"
+                        className={SOFT_OUTLINE_BTN_CLASS}
                         aria-label={`View lifecycle history for ${item.title}`}
                         onClick={() => setHistoryTarget(item)}
                       >
@@ -1002,6 +1031,7 @@ export function AdminArchivePanel({
                         asChild
                         variant="outline"
                         size="icon"
+                        className={SOFT_OUTLINE_BTN_CLASS}
                         aria-label={`Open ${item.title}`}
                       >
                         <Link href={`/exams/${item.id}`}>
@@ -1014,6 +1044,7 @@ export function AdminArchivePanel({
                             type="button"
                             size="sm"
                             variant="outline"
+                            className={SOFT_OUTLINE_BTN_CLASS}
                             onClick={() => {
                               restoreForm.reset({
                                 targetStatus: "PUBLISHED",

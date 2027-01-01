@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
-import { cn } from "@/lib/utils"
+import { cn, getInitials } from "@/lib/utils"
 import { useZodForm } from "@/hooks/use-zod-form"
 import {
   createChallengeFormSchema,
@@ -29,6 +29,7 @@ import type {
   Topic,
 } from "@/types/domain"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -719,13 +720,13 @@ export function ChallengesClient({
       {/* Primary 2-Column Action Cards */}
       <section
         aria-label="Challenge actions"
-        className="grid grid-cols-1 gap-5 md:grid-cols-2"
+        className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:items-stretch"
       >
         {/* Create Challenge Room */}
         <div
           className={cn(
             CARD_SURFACE_CLASS,
-            "flex min-w-0 flex-col justify-between gap-4 p-5 sm:p-6"
+            "flex h-full min-w-0 flex-col justify-between gap-4 p-5 sm:p-6"
           )}
         >
           <div className="flex flex-col gap-3">
@@ -744,6 +745,53 @@ export function ChallengesClient({
                 friend.
               </p>
             </div>
+            {(eligibleChallengeExams.length > 0 || subjects.length > 0) && (
+              <div
+                className="flex flex-wrap gap-2 pt-0.5"
+                role="group"
+                aria-label="Quick topic and exam shortcuts"
+              >
+                {eligibleChallengeExams.length > 0
+                  ? eligibleChallengeExams.slice(0, 4).map((exam) => {
+                      const isSelected = watchedChallengeExamId === exam.id
+                      return (
+                        <button
+                          key={exam.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() =>
+                            createChallengeForm.setValue("examId", exam.id, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            })
+                          }
+                          className={cn(
+                            "max-w-44 truncate rounded-full border px-3 py-1 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                            isSelected
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-surface-elevated text-foreground hover:border-primary/40 hover:bg-muted/60"
+                          )}
+                        >
+                          {exam.title}
+                        </button>
+                      )
+                    })
+                  : subjects.slice(0, 4).map((subject) => (
+                      <button
+                        key={subject.id}
+                        type="button"
+                        onClick={() => {
+                          battleSetupForm.setValue("subjectId", subject.id)
+                          battleSetupForm.setValue("topicId", "ALL")
+                          setSetupOpen(true)
+                        }}
+                        className="max-w-44 truncate rounded-full border border-border bg-surface-elevated px-3 py-1 text-xs font-bold text-foreground transition-colors hover:border-primary/40 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        {subject.name}
+                      </button>
+                    ))}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col gap-3">
@@ -819,7 +867,7 @@ export function ChallengesClient({
         <div
           className={cn(
             CARD_SURFACE_CLASS,
-            "flex min-w-0 flex-col justify-between gap-4 p-5 sm:p-6"
+            "flex h-full min-w-0 flex-col justify-between gap-4 p-5 sm:p-6"
           )}
         >
           <div className="flex flex-col gap-3">
@@ -1195,17 +1243,24 @@ export function ChallengesClient({
               {filteredMatches.slice(0, 8).map((m) => (
                 <div
                   key={m.id}
-                  className="flex items-center justify-between gap-3 rounded-2xl bg-muted/45 px-4 py-3.5 transition-colors hover:bg-muted/70"
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-muted/45 px-4 py-3 transition-colors hover:bg-muted/70"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-extrabold text-foreground">
-                      vs {m.opponentName}
-                    </p>
-                    <p className="truncate text-xs font-semibold text-muted-foreground">
-                      {m.subjectName}
-                    </p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar className="size-9 rounded-full after:rounded-full after:border-transparent">
+                      <AvatarFallback className="rounded-full bg-accent text-xs font-extrabold text-accent-text">
+                        {getInitials(m.opponentName)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-extrabold text-foreground">
+                        vs {m.opponentName}
+                      </p>
+                      <p className="truncate text-xs font-semibold text-muted-foreground">
+                        {m.subjectName}
+                      </p>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-3">
+                  <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
                     <Badge
                       variant={
                         m.outcome === "WIN"
@@ -1221,6 +1276,18 @@ export function ChallengesClient({
                           ? "LOST"
                           : "DRAW"}
                     </Badge>
+                    {m.xpEarned > 0 && (
+                      <span
+                        className={cn(
+                          "hidden text-xs font-bold tabular-nums sm:inline",
+                          m.outcome === "WIN"
+                            ? "text-success"
+                            : "text-muted-foreground"
+                        )}
+                      >
+                        +{m.xpEarned} XP
+                      </span>
+                    )}
                     <span className="font-display text-sm font-extrabold text-foreground tabular-nums sm:text-base">
                       {m.userScore} - {m.opponentScore}
                     </span>
@@ -1239,81 +1306,91 @@ export function ChallengesClient({
             aria-label="Active challenge rooms"
             className="grid grid-cols-1 gap-4 xl:grid-cols-2"
           >
-            {filteredChallenges.map((c) => (
+            {filteredChallenges.map((c, idx) => (
               <article
                 key={c.id}
                 className={cn(
                   CARD_SURFACE_CLASS,
-                  "flex min-w-0 flex-col justify-between gap-4 p-5 sm:p-6"
+                  "flex min-w-0 flex-col justify-between gap-3.5 p-4 sm:p-5"
                 )}
               >
-                <div className="flex flex-col gap-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Badge
-                        variant="default"
-                        className="px-3 py-1 font-mono text-xs"
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar className="size-10 rounded-full after:rounded-full after:border-transparent">
+                      <AvatarFallback
+                        className={cn(
+                          "rounded-full text-xs font-extrabold",
+                          idx % 2 === 0
+                            ? "bg-accent text-accent-text"
+                            : "bg-muted text-foreground"
+                        )}
                       >
-                        {c.inviteCode}
-                      </Badge>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon-xs"
-                        onClick={() => void copyCode(c.inviteCode)}
-                        aria-label={`Copy invite code ${c.inviteCode}`}
-                      >
-                        {copiedCode === c.inviteCode ? <Check /> : <Copy />}
-                      </Button>
+                        {getInitials(c.hostName)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <h3 className="truncate font-display text-sm leading-snug font-extrabold tracking-tight text-foreground sm:text-base">
+                        {c.examTitle}
+                      </h3>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground">
+                        <span className="truncate">Host: {c.hostName}</span>
+                        <span className="tabular-nums">
+                          {c.entries.length} submitted
+                        </span>
+                      </div>
                     </div>
-                    <Badge variant={c.status === "OPEN" ? "success" : "outline"}>
-                      {c.status}
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <Badge
+                      variant="outline"
+                      className="rounded-full bg-muted/60 px-2.5 py-0.5 font-mono text-xs text-foreground"
+                    >
+                      CODE: {c.inviteCode}
                     </Badge>
-                  </div>
-
-                  <div className="flex flex-col gap-1">
-                    <h3 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
-                      {c.examTitle}
-                    </h3>
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground sm:text-sm">
-                      <span>Host: {c.hostName}</span>
-                      <Badge variant="outline" className="tabular-nums">
-                        {c.entries.length} submitted
-                      </Badge>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-3 border-t border-border/60 pt-4">
-                  {c.entries.length > 0 && (
-                    <div className="flex flex-col gap-2">
-                      {c.entries.slice(0, 3).map((e, idx) => (
-                        <div
-                          key={e.userId}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/45 px-3.5 py-2.5 text-sm"
-                        >
-                          <span className="font-bold text-foreground">
-                            #{idx + 1} {e.displayName}
-                          </span>
-                          <span className="font-mono font-bold text-accent-text tabular-nums">
-                            {formatCentiMarks(e.finalScoreCenti)} pts
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {c.status === "OPEN" && (
-                    <Button asChild className="h-10 w-full rounded-xl">
-                      <Link href={`/exams/${c.examId}?challengeId=${c.id}`}>
-                        Compete Now
-                        <ArrowRight
-                          data-icon="inline-end"
-                          aria-hidden="true"
-                        />
-                      </Link>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-xs"
+                      className="rounded-full"
+                      onClick={() => void copyCode(c.inviteCode)}
+                      aria-label={`Copy invite code ${c.inviteCode}`}
+                    >
+                      {copiedCode === c.inviteCode ? <Check /> : <Copy />}
                     </Button>
-                  )}
+                    {c.status === "OPEN" ? (
+                      <Button
+                        asChild
+                        size="sm"
+                        className="h-8 rounded-full px-3.5 text-xs font-bold"
+                      >
+                        <Link href={`/exams/${c.examId}?challengeId=${c.id}`}>
+                          Join Duel
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Badge variant="outline">{c.status}</Badge>
+                    )}
+                  </div>
                 </div>
+
+                {c.entries.length > 0 && (
+                  <div className="flex flex-col gap-2 border-t border-border/60 pt-3">
+                    {c.entries.slice(0, 3).map((e, entryIdx) => (
+                      <div
+                        key={e.userId}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/45 px-3.5 py-2 text-xs sm:text-sm"
+                      >
+                        <span className="font-bold text-foreground">
+                          #{entryIdx + 1} {e.displayName}
+                        </span>
+                        <span className="font-mono font-bold text-accent-text tabular-nums">
+                          {formatCentiMarks(e.finalScoreCenti)} pts
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </article>
             ))}
           </section>

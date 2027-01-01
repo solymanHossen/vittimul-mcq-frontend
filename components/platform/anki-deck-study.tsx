@@ -27,6 +27,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Eye,
+  Keyboard,
   Lock,
   Pencil,
   RotateCcw,
@@ -505,7 +506,7 @@ export function AnkiDeckStudy({
           </div>
         </section>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-stretch">
           <article
             key={`${current.id}-${session.reviewed}`}
             className={cn(
@@ -514,55 +515,63 @@ export function AnkiDeckStudy({
             )}
             aria-busy={rateMutation.isPending}
           >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <Badge variant="accent" className="tabular-nums">
-                  Card {session.completed + 1} of {total}
-                </Badge>
-                <Badge className={STATE_BADGE[current.cardState].className}>
-                  {STATE_BADGE[current.cardState].label}
-                </Badge>
-                <Badge variant="outline">
-                  {current.kind === "CUSTOM"
-                    ? "Flashcard"
-                    : current.question?.subjectName || "MCQ"}
-                </Badge>
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Badge variant="accent" className="tabular-nums">
+                    Card {session.completed + 1} of {total}
+                  </Badge>
+                  <Badge className={STATE_BADGE[current.cardState].className}>
+                    {STATE_BADGE[current.cardState].label}
+                  </Badge>
+                  <Badge variant="outline">
+                    {current.kind === "CUSTOM"
+                      ? "Flashcard"
+                      : current.question?.subjectName || "MCQ"}
+                  </Badge>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {current.kind === "CUSTOM" && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Edit flashcard"
+                      onClick={() => setEditingCard(current)}
+                      disabled={rateMutation.isPending}
+                    >
+                      <Pencil aria-hidden="true" />
+                    </Button>
+                  )}
+                  {current.questionId && (
+                    <FavoriteQuestionButton
+                      saved={
+                        bookmarkOverrides[current.questionId] ??
+                        current.isBookmarked
+                      }
+                      disabled={rateMutation.isPending}
+                      className="size-9 rounded-xl"
+                      onToggle={() => {
+                        const questionId = current.questionId!
+                        const next = !(
+                          bookmarkOverrides[questionId] ?? current.isBookmarked
+                        )
+                        setBookmarkOverrides((previous) => ({
+                          ...previous,
+                          [questionId]: next,
+                        }))
+                        toggleBookmark(questionId, next)
+                      }}
+                    />
+                  )}
+                </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                {current.kind === "CUSTOM" && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Edit flashcard"
-                    onClick={() => setEditingCard(current)}
-                    disabled={rateMutation.isPending}
-                  >
-                    <Pencil aria-hidden="true" />
-                  </Button>
-                )}
-                {current.questionId && (
-                  <FavoriteQuestionButton
-                    saved={
-                      bookmarkOverrides[current.questionId] ??
-                      current.isBookmarked
-                    }
-                    disabled={rateMutation.isPending}
-                    className="size-9 rounded-xl"
-                    onToggle={() => {
-                      const questionId = current.questionId!
-                      const next = !(
-                        bookmarkOverrides[questionId] ?? current.isBookmarked
-                      )
-                      setBookmarkOverrides((previous) => ({
-                        ...previous,
-                        [questionId]: next,
-                      }))
-                      toggleBookmark(questionId, next)
-                    }}
-                  />
-                )}
-              </div>
+
+              <Progress
+                value={pct}
+                label="Deck session progress"
+                className="h-1.5"
+              />
             </div>
 
             <div className="flex flex-col items-center py-2 text-center">
@@ -745,17 +754,27 @@ export function AnkiDeckStudy({
                       )
                     })}
                   </div>
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border/60 bg-muted/50 px-3.5 py-2 text-xs font-medium text-muted-foreground">
+                    <Keyboard
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>Shortcuts:</span>
+                    <span>Space reveal answer</span>
+                    <span>1 to 4 rate card</span>
+                  </div>
                 </div>
               </div>
             )}
           </article>
 
-          {/* Sticky Queue Summary Sidebar */}
+          {/* Queue Summary Sidebar */}
           <aside
             aria-label="Queue summary"
             className={cn(
               CARD_SURFACE_CLASS,
-              "flex flex-col gap-3.5 p-5 sm:p-6 lg:sticky lg:top-6"
+              "flex flex-col gap-3.5 p-5 sm:p-6"
             )}
           >
             <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
@@ -784,18 +803,22 @@ export function AnkiDeckStudy({
             </div>
 
             <div
-              className="flex flex-col gap-1.5 pt-1"
+              className="mt-auto flex flex-col gap-1.5 pt-2"
               role="status"
               aria-live="polite"
               aria-atomic="true"
             >
               <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground tabular-nums">
-                <span>
-                  {session.completed} / {total} complete
+                <span>Today&apos;s progress</span>
+                <span className="font-bold text-foreground">
+                  {session.completed} / {total}
                 </span>
-                <span>{pct}%</span>
               </div>
-              <Progress value={pct} label="Deck study progress" />
+              <Progress
+                value={pct}
+                label="Deck study progress"
+                className="h-1.5"
+              />
             </div>
           </aside>
         </div>

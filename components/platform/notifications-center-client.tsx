@@ -23,7 +23,6 @@ import { queryKeys } from "@/lib/query-client"
 import {
   formatNotificationRelativeTime,
   getNotificationMeta,
-  groupNotificationsByDay,
   sanitizeNotificationHref,
 } from "@/lib/notifications"
 import { NotificationIcon } from "@/components/platform/notification-icon"
@@ -178,10 +177,24 @@ export function NotificationsCenterClient() {
 
   const unreadCount = listQuery.data?.pages[0]?.unreadCount ?? 0
   const hasReadItems = allNotifications.some((n) => n.read)
-  const grouped = useMemo(
-    () => groupNotificationsByDay(allNotifications, mountNowMs),
-    [allNotifications, mountNowMs]
-  )
+  const grouped = useMemo(() => {
+    const now = new Date(mountNowMs)
+    const startOfToday = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate()
+    ).getTime()
+    const today: WorkspaceNotification[] = []
+    const earlier: WorkspaceNotification[] = []
+    for (const item of allNotifications) {
+      if (item.createdAtMs >= startOfToday) today.push(item)
+      else earlier.push(item)
+    }
+    const groups: Array<{ label: string; items: WorkspaceNotification[] }> = []
+    if (today.length > 0) groups.push({ label: "Today", items: today })
+    if (earlier.length > 0) groups.push({ label: "Earlier", items: earlier })
+    return groups
+  }, [allNotifications, mountNowMs])
 
   const activeFilterKey =
     filter === "UNREAD" ? "UNREAD" : category === "ALL" ? "ALL" : category
@@ -301,7 +314,7 @@ export function NotificationsCenterClient() {
           className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 p-4 sm:p-5")}
         >
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-18 w-full rounded-2xl" />
+            <Skeleton key={i} className="h-18 w-full rounded-[14px]" />
           ))}
         </div>
       ) : grouped.length === 0 ? (
@@ -338,93 +351,49 @@ export function NotificationsCenterClient() {
         </div>
       ) : (
         <div className="flex flex-col gap-5">
-          {grouped.map((group) => (
-            <section
-              key={group.label}
-              aria-label={group.label}
-              className={cn(
-                CARD_SURFACE_CLASS,
-                "flex flex-col gap-3 p-4 sm:p-5"
-              )}
-            >
-              {grouped.length > 1 && (
-                <h2 className="px-1 text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+          <div
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "flex flex-col gap-5 p-4 sm:p-5"
+            )}
+          >
+            {grouped.map((group) => (
+              <section
+                key={group.label}
+                aria-label={group.label}
+                className="flex flex-col gap-2.5"
+              >
+                <h2 className="px-1 text-xs font-extrabold tracking-wide text-muted-foreground">
                   {group.label}
                 </h2>
-              )}
-              <div className="flex flex-col gap-2.5">
-                {group.items.map((item) => {
-                  const meta = getNotificationMeta(item.type)
-                  const safeHref = sanitizeNotificationHref(item.href)
-                  const relTime = formatNotificationRelativeTime(
-                    item.createdAtMs,
-                    mountNowMs
-                  )
-                  const exactTime = new Date(item.createdAtMs).toLocaleString()
-                  return (
-                    <article
-                      key={item.id}
-                      className={cn(
-                        "group flex flex-col gap-3 rounded-2xl px-4 py-3.5 transition-colors sm:flex-row sm:items-center sm:gap-3.5",
-                        item.read
-                          ? "bg-muted/40 hover:bg-muted/65"
-                          : "bg-accent/45 hover:bg-accent/65"
-                      )}
-                    >
-                      <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                        <NotificationIcon
-                          type={item.type}
-                          size="md"
-                          className="rounded-xl"
-                        />
+                <div className="flex flex-col gap-2.5">
+                  {group.items.map((item) => {
+                    const meta = getNotificationMeta(item.type)
+                    const safeHref = sanitizeNotificationHref(item.href)
+                    const relTime = formatNotificationRelativeTime(
+                      item.createdAtMs,
+                      mountNowMs
+                    )
+                    const exactTime = new Date(
+                      item.createdAtMs
+                    ).toLocaleString()
+                    return (
+                      <article
+                        key={item.id}
+                        className={cn(
+                          "group flex flex-col gap-3 rounded-[14px] px-4 py-3.5 transition-colors sm:flex-row sm:items-center sm:gap-3.5",
+                          item.read
+                            ? "bg-muted/40 hover:bg-muted/65"
+                            : "bg-accent/40 hover:bg-accent/60"
+                        )}
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                          <NotificationIcon
+                            type={item.type}
+                            size="md"
+                            className="rounded-xl"
+                          />
 
-                        <Link
-                          href={safeHref}
-                          onClick={() => {
-                            if (!item.read) {
-                              toggleReadMutation.mutate({
-                                id: item.id,
-                                read: true,
-                              })
-                            }
-                          }}
-                          className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-                        >
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-[15px] leading-snug font-extrabold text-foreground">
-                              {item.title}
-                            </h3>
-                            {!item.read && (
-                              <span
-                                aria-label="Unread"
-                                className="size-2 shrink-0 rounded-full bg-primary"
-                              />
-                            )}
-                            <Badge variant="outline" className="text-[11px]">
-                              {meta.label}
-                            </Badge>
-                          </div>
-                          <p className="text-[13px] leading-relaxed font-medium text-muted-foreground">
-                            {item.body}
-                          </p>
-                        </Link>
-                      </div>
-
-                      <div className="flex shrink-0 items-center justify-end gap-2 sm:pl-2">
-                        <time
-                          dateTime={new Date(item.createdAtMs).toISOString()}
-                          title={exactTime}
-                          className="text-xs font-semibold whitespace-nowrap text-muted-foreground tabular-nums"
-                        >
-                          {relTime}
-                        </time>
-
-                        <Button
-                          asChild
-                          variant={item.read ? "outline" : "default"}
-                          size="xs"
-                          className="h-8 rounded-xl px-3.5 font-bold"
-                        >
                           <Link
                             href={safeHref}
                             onClick={() => {
@@ -435,56 +404,104 @@ export function NotificationsCenterClient() {
                                 })
                               }
                             }}
+                            className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
                           >
-                            View
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-[15px] leading-snug font-extrabold text-foreground">
+                                {item.title}
+                              </h3>
+                              {!item.read && (
+                                <span
+                                  aria-label="Unread"
+                                  className="size-2 shrink-0 rounded-full bg-primary"
+                                />
+                              )}
+                              <Badge variant="outline" className="text-[11px]">
+                                {meta.label}
+                              </Badge>
+                            </div>
+                            <p className="text-[13px] leading-relaxed font-medium text-muted-foreground">
+                              {item.body}
+                            </p>
                           </Link>
-                        </Button>
-
-                        <div className="flex items-center gap-0.5">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={
-                              item.read ? "Mark as unread" : "Mark as read"
-                            }
-                            title={
-                              item.read ? "Mark as unread" : "Mark as read"
-                            }
-                            disabled={toggleReadMutation.isPending}
-                            onClick={() =>
-                              toggleReadMutation.mutate({
-                                id: item.id,
-                                read: !item.read,
-                              })
-                            }
-                          >
-                            {item.read ? (
-                              <MailOpen aria-hidden="true" />
-                            ) : (
-                              <MailCheck aria-hidden="true" />
-                            )}
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label="Remove notification"
-                            title="Remove notification"
-                            className="text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
-                            disabled={deleteOneMutation.isPending}
-                            onClick={() => deleteOneMutation.mutate(item.id)}
-                          >
-                            <Trash2 aria-hidden="true" />
-                          </Button>
                         </div>
-                      </div>
-                    </article>
-                  )
-                })}
-              </div>
-            </section>
-          ))}
+
+                        <div className="flex shrink-0 items-center justify-end gap-2 sm:pl-2">
+                          <time
+                            dateTime={new Date(item.createdAtMs).toISOString()}
+                            title={exactTime}
+                            className="text-xs font-semibold whitespace-nowrap text-muted-foreground tabular-nums"
+                          >
+                            {relTime}
+                          </time>
+
+                          <Button
+                            asChild
+                            variant={item.read ? "outline" : "default"}
+                            size="xs"
+                            className="h-8 rounded-xl px-3.5 font-bold"
+                          >
+                            <Link
+                              href={safeHref}
+                              onClick={() => {
+                                if (!item.read) {
+                                  toggleReadMutation.mutate({
+                                    id: item.id,
+                                    read: true,
+                                  })
+                                }
+                              }}
+                            >
+                              View
+                            </Link>
+                          </Button>
+
+                          <div className="flex items-center gap-0.5">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={
+                                item.read ? "Mark as unread" : "Mark as read"
+                              }
+                              title={
+                                item.read ? "Mark as unread" : "Mark as read"
+                              }
+                              disabled={toggleReadMutation.isPending}
+                              onClick={() =>
+                                toggleReadMutation.mutate({
+                                  id: item.id,
+                                  read: !item.read,
+                                })
+                              }
+                            >
+                              {item.read ? (
+                                <MailOpen aria-hidden="true" />
+                              ) : (
+                                <MailCheck aria-hidden="true" />
+                              )}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label="Remove notification"
+                              title="Remove notification"
+                              className="text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                              disabled={deleteOneMutation.isPending}
+                              onClick={() => deleteOneMutation.mutate(item.id)}
+                            >
+                              <Trash2 aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
 
           {listQuery.hasNextPage && (
             <div className="flex justify-center pt-1">

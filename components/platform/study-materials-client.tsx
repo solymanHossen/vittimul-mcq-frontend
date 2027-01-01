@@ -91,6 +91,7 @@ import {
   GitBranch,
   History,
   Lock,
+  Play,
   PlayCircle,
   Video,
 } from "lucide-react"
@@ -170,6 +171,33 @@ function isVideoWatched(
     progress.completedAtMs !== null ||
     progress.watchPercent >= Math.max(1, requiredPercent)
   )
+}
+
+function findContinueVideo(
+  videoItems: StudyMaterialVideoItem[],
+  getProgress: (videoId: string) => UserVideoProgressSummary | null,
+  selectedExamId: string | null
+): { item: StudyMaterialVideoItem; pct: number; remainingSec: number } | null {
+  for (const item of videoItems) {
+    const progress = getProgress(item.id)
+    if (!progress || progress.completedAtMs !== null) continue
+    const requiredPct =
+      item.linkedExams.find(
+        (ex) =>
+          (selectedExamId !== null && ex.id === selectedExamId) ||
+          ex.requireVideoBeforeExam
+      )?.minVideoWatchPercent ?? 80
+    if (isVideoWatched(progress, requiredPct)) continue
+    const pct = progress.watchPercent
+    if (pct > 0 && pct < 100) {
+      const remainingSec =
+        item.durationSec > 0
+          ? Math.max(0, Math.round(item.durationSec * (1 - pct / 100)))
+          : 0
+      return { item, pct, remainingSec }
+    }
+  }
+  return null
 }
 
 export function StudyMaterialsClient() {
@@ -371,6 +399,12 @@ export function StudyMaterialsClient() {
       data?.studyStats?.uniqueExamsTaken,
       watchedInScopeCount,
     ]
+  )
+
+  const continueVideo = findContinueVideo(
+    allVideoItems,
+    getVideoProgress,
+    selectedExam?.id ?? null
   )
 
   const subjects = useMemo(() => {
@@ -1032,6 +1066,59 @@ export function StudyMaterialsClient() {
         </Alert>
       )}
 
+      {continueVideo && (
+        <section
+          aria-label="Continue watching"
+          className="flex flex-col gap-3.5 rounded-[20px] border border-primary/40 bg-accent/20 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-accent/70 text-accent-text">
+              <Video className="size-5" aria-hidden="true" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  variant="accent"
+                  className="px-2 py-0 text-[10px] font-extrabold tracking-wide uppercase"
+                >
+                  Continue Watching
+                </Badge>
+                <span className="text-xs font-semibold text-muted-foreground tabular-nums">
+                  {continueVideo.pct}% watched
+                </span>
+                {continueVideo.remainingSec > 0 && (
+                  <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                    {formatVideoDuration(continueVideo.remainingSec)} left
+                  </span>
+                )}
+                {continueVideo.item.subjectName && (
+                  <span className="truncate text-xs font-medium text-muted-foreground">
+                    {continueVideo.item.subjectName}
+                  </span>
+                )}
+              </div>
+              <h2 className="truncate font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                {continueVideo.item.title}
+              </h2>
+              <Progress
+                value={continueVideo.pct}
+                label={`${continueVideo.item.title} progress`}
+                className="h-1.5 max-w-2xl"
+              />
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            className="shrink-0 font-bold"
+            onClick={() => openVideoFromList(continueVideo.item)}
+          >
+            <Play data-icon="inline-start" aria-hidden="true" />
+            Resume
+          </Button>
+        </section>
+      )}
+
       {/* Subject Filter Chip Pills + Search & Filters */}
       <FilterToolbar
         aria-label="Filter study materials"
@@ -1574,7 +1661,11 @@ export function StudyMaterialsClient() {
                               : "text-muted-foreground"
                         )}
                       >
-                        {watched ? "Completed" : `${watchedPct}% done`}
+                        {watched
+                          ? "Completed"
+                          : watchedPct > 0
+                            ? `${watchedPct}% done`
+                            : "Not started"}
                       </span>
 
                       <div className="flex items-center gap-1.5">
@@ -1621,7 +1712,11 @@ export function StudyMaterialsClient() {
                           type="button"
                           size="sm"
                           variant={watched ? "outline" : "default"}
-                          className="h-8 px-3 text-xs font-bold"
+                          className={cn(
+                            "h-8 px-3 text-xs font-bold",
+                            watched &&
+                              "border-border/70 bg-muted/70 text-foreground hover:bg-muted"
+                          )}
                           onClick={() => openVideoFromList(video)}
                         >
                           {watched
@@ -1778,14 +1873,16 @@ export function StudyMaterialsClient() {
                       >
                         {isCompleted
                           ? "Completed"
-                          : `${subject.avgMastery}% done`}
+                          : subject.avgMastery > 0
+                            ? `${subject.avgMastery}% done`
+                            : "Not started"}
                       </span>
 
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-8 px-3 text-xs font-bold"
+                        className="h-8 border-border/70 bg-muted/70 px-3 text-xs font-bold text-foreground hover:bg-muted"
                         onClick={() => setSelectedSubjectId(subject.id)}
                       >
                         {subject.avgMastery >= 100

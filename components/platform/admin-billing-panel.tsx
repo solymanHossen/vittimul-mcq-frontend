@@ -146,6 +146,8 @@ const MODAL_SELECT_CLASS =
   "h-10 w-full rounded-xl border-border bg-surface-elevated px-3.5 text-sm font-medium"
 const MODAL_TEXTAREA_CLASS =
   "rounded-xl border-border bg-surface-elevated px-3.5 py-2.5 text-sm font-medium"
+const SOFT_OUTLINE_BTN_CLASS =
+  "border-border/70 bg-muted/70 text-foreground hover:border-border hover:bg-muted"
 
 function formatDateShort(ms: number | null): string {
   if (!ms) return "—"
@@ -828,6 +830,7 @@ export function AdminBillingPanel() {
       label: "Paid Subscribers",
       value: (overview?.activePaidSubscribers ?? 0).toLocaleString(),
       hint: "Active paid memberships",
+      hintClassName: "[&>div>p:last-child]:text-accent-text",
       icon: Users,
       tone: "primary" as const,
     },
@@ -835,6 +838,7 @@ export function AdminBillingPanel() {
       label: "Verified Revenue",
       value: formatBdtFromPaisa(overview?.totalRevenuePaisa ?? 0),
       hint: "Approved payments total",
+      hintClassName: "[&>div>p:last-child]:text-success",
       icon: TrendingUp,
       tone: "success" as const,
     },
@@ -842,6 +846,10 @@ export function AdminBillingPanel() {
       label: "Pending MFS",
       value: (overview?.pendingReviewOrders ?? 0).toLocaleString(),
       hint: "Awaiting manual review",
+      hintClassName:
+        (overview?.pendingReviewOrders ?? 0) > 0
+          ? "[&>div>p:last-child]:text-warning"
+          : "[&>div>p:last-child]:text-accent-text",
       icon: Clock,
       tone:
         (overview?.pendingReviewOrders ?? 0) > 0
@@ -852,6 +860,7 @@ export function AdminBillingPanel() {
       label: "Active Coupons",
       value: (overview?.activeCouponsCount ?? 0).toLocaleString(),
       hint: "Redeemable promo codes",
+      hintClassName: "[&>div>p:last-child]:text-muted-foreground",
       icon: Tag,
       tone: "default" as const,
     },
@@ -859,7 +868,7 @@ export function AdminBillingPanel() {
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
-      {/* Row 1: v3 KPI Strip */}
+      {/* Row 1: v2 KPI Strip */}
       {plansLoading ? (
         <div
           className="grid grid-cols-2 gap-3.5 xl:grid-cols-4"
@@ -888,6 +897,7 @@ export function AdminBillingPanel() {
                 value={card.value}
                 hint={card.hint}
                 tone={card.tone}
+                className={cn("h-full", card.hintClassName)}
                 icon={<Icon strokeWidth={2} aria-hidden="true" />}
               />
             )
@@ -1146,6 +1156,7 @@ export function AdminBillingPanel() {
                                   <Button
                                     size="sm"
                                     variant="outline"
+                                    className={SOFT_OUTLINE_BTN_CLASS}
                                     onClick={() => {
                                       orderDecisionForm.reset({
                                         rejectionReason: "",
@@ -1167,8 +1178,11 @@ export function AdminBillingPanel() {
                               {order.status === "PAID" && (
                                 <Button
                                   size="sm"
-                                  variant="ghost"
-                                  className="text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                                  variant="outline"
+                                  className={cn(
+                                    SOFT_OUTLINE_BTN_CLASS,
+                                    "text-muted-foreground hover:border-destructive/35 hover:bg-destructive-subtle hover:text-destructive-text"
+                                  )}
                                   onClick={() => {
                                     orderDecisionForm.reset({
                                       rejectionReason: "",
@@ -1299,14 +1313,14 @@ export function AdminBillingPanel() {
               </Empty>
             </div>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid items-stretch gap-4 lg:grid-cols-3">
               {filteredPlans.map((plan) => (
                 <article
                   key={plan.id}
                   className={cn(
                     CARD_SURFACE_CLASS,
                     CARD_INTERACTIVE_CLASS,
-                    "flex min-w-0 flex-col justify-between gap-4 p-5 ease-out",
+                    "flex h-full min-w-0 flex-col justify-between gap-4 p-5 ease-out",
                     plan.isPopular &&
                       "border-primary/40 bg-linear-to-br from-surface-elevated via-surface-elevated to-accent/35"
                   )}
@@ -1355,7 +1369,7 @@ export function AdminBillingPanel() {
 
                   <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-muted/45 p-3.5">
                     <div>
-                      <span className="text-[11px] font-bold text-muted-foreground uppercase">
+                      <span className="text-xs font-semibold text-muted-foreground">
                         Monthly
                       </span>
                       <p className="mt-0.5 font-display text-base font-extrabold text-foreground tabular-nums sm:text-lg">
@@ -1363,7 +1377,7 @@ export function AdminBillingPanel() {
                       </p>
                     </div>
                     <div>
-                      <span className="text-[11px] font-bold text-muted-foreground uppercase">
+                      <span className="text-xs font-semibold text-muted-foreground">
                         Quarterly
                       </span>
                       <p className="mt-0.5 font-display text-base font-extrabold text-foreground tabular-nums sm:text-lg">
@@ -1371,7 +1385,7 @@ export function AdminBillingPanel() {
                       </p>
                     </div>
                     <div>
-                      <span className="text-[11px] font-bold text-muted-foreground uppercase">
+                      <span className="text-xs font-semibold text-muted-foreground">
                         Yearly
                       </span>
                       <p className="mt-0.5 font-display text-base font-extrabold text-foreground tabular-nums sm:text-lg">
@@ -1379,7 +1393,7 @@ export function AdminBillingPanel() {
                       </p>
                     </div>
                     <div>
-                      <span className="text-[11px] font-bold text-muted-foreground uppercase">
+                      <span className="text-xs font-semibold text-muted-foreground">
                         Lifetime
                       </span>
                       <p className="mt-0.5 font-display text-base font-extrabold text-foreground tabular-nums sm:text-lg">
@@ -1407,7 +1421,7 @@ export function AdminBillingPanel() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="w-full"
+                      className={cn("w-full", SOFT_OUTLINE_BTN_CLASS)}
                       onClick={() => openEditPlan(plan)}
                     >
                       <Pencil data-icon="inline-start" aria-hidden="true" />
@@ -1548,13 +1562,18 @@ export function AdminBillingPanel() {
                         {c.title}
                       </TableCell>
                       <TableCell className="px-4 py-3.5 tabular-nums">
-                        <span className="font-display text-sm font-extrabold text-foreground sm:text-base">
+                        <Badge
+                          variant={
+                            c.discountType === "PERCENT" ? "accent" : "success"
+                          }
+                          className="tabular-nums"
+                        >
                           {c.discountType === "PERCENT"
                             ? `${c.discountValue}%`
                             : formatBdtFromPaisa(c.discountValue)}
-                        </span>
+                        </Badge>
                         {c.minOrderPaisa > 0 && (
-                          <span className="block text-xs font-medium text-muted-foreground">
+                          <span className="mt-1 block text-xs font-medium text-muted-foreground">
                             Min {formatBdtFromPaisa(c.minOrderPaisa)}
                           </span>
                         )}
@@ -1876,7 +1895,7 @@ export function AdminBillingPanel() {
                           {grant.planName}
                         </TableCell>
                         <TableCell className="px-4 py-3.5">
-                          <Badge variant="outline">
+                          <Badge variant="accent">
                             {BILLING_CYCLE_META[grant.billingCycle].label}
                           </Badge>
                         </TableCell>

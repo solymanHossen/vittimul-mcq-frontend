@@ -105,19 +105,15 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import {
   ArrowRight,
-  Bot,
   Check,
   CheckCircle2,
   Copy,
-  Crown,
   FileText,
   Printer,
   Receipt,
   ShieldCheck,
   Sparkles,
-  Swords,
   Tag,
-  Timer,
   Wallet,
 } from "lucide-react"
 
@@ -605,26 +601,42 @@ function PlansExperience({
   const ent = entitlements?.entitlements
   const isStaffBypass = Boolean(entitlements?.isStaffBypass)
 
-  const quotaCards = [
+  const quotaItems = [
     {
-      label: "Exams Today",
+      label: "Daily Exams",
       used: usage?.examsUsedToday ?? 0,
       limit: ent?.dailyExamLimit ?? null,
-      icon: Timer,
     },
     {
-      label: "AI Tutor Today",
+      label: "AI Tutor",
       used: usage?.aiTutorUsedToday ?? 0,
       limit: ent?.dailyAiTutorLimit ?? null,
-      icon: Bot,
     },
     {
-      label: "Challenges Today",
+      label: "Battles",
       used: usage?.challengesCreatedToday ?? 0,
       limit: ent?.maxFriendChallengesPerDay ?? null,
-      icon: Swords,
     },
   ]
+
+  const activePlanStatusLabel = !currentPlan
+    ? "Starter"
+    : isStaffBypass
+      ? "Staff"
+      : currentSub?.cancelAtPeriodEnd
+        ? `${currentPlan.tier === "FREE" ? "Starter" : currentPlan.tier === "PRO" ? "Pro" : "Ultimate"} Ending`
+        : currentPlan.tier === "FREE"
+          ? "Starter"
+          : currentPlan.tier === "PRO"
+            ? "Pro Active"
+            : "Ultimate"
+
+  const activePlanStatusVariant =
+    isStaffBypass || (currentPlan && currentPlan.tier !== "FREE" && !currentSub?.cancelAtPeriodEnd)
+      ? "success"
+      : currentSub?.cancelAtPeriodEnd
+        ? "warning"
+        : "outline"
 
   const perkPills = [
     {
@@ -671,6 +683,68 @@ function PlansExperience({
           actions={billingCycleSwitcher}
         />
       ) : null}
+
+      {/* Compact Active Plan Quota Strip */}
+      {showAccount && entitlements && currentPlan && (
+        <section
+          aria-label="Subscription status and daily usage"
+          className="flex flex-col gap-3 rounded-[18px] border border-primary/35 bg-accent/20 px-5 py-3.5 lg:flex-row lg:items-center lg:gap-6"
+        >
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            <Badge variant={activePlanStatusVariant}>
+              {activePlanStatusLabel}
+            </Badge>
+            <span
+              title={
+                currentSub?.currentPeriodEndMs
+                  ? formatDateShort(currentSub.currentPeriodEndMs)
+                  : undefined
+              }
+              className="text-xs font-bold whitespace-nowrap text-foreground tabular-nums"
+            >
+              {currentSub?.currentPeriodEndMs
+                ? `${currentSub.daysRemaining ?? 0} days left`
+                : currentPlan.tier === "FREE"
+                  ? "Free forever"
+                  : "Lifetime access"}
+            </span>
+          </div>
+
+          <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-5">
+            {quotaItems.map(({ label, used, limit }) => {
+              const unlimited = limit === null || isStaffBypass
+              const pct =
+                unlimited || !limit
+                  ? 100
+                  : Math.min(100, Math.round((used / limit) * 100))
+              const nearCap = !unlimited && limit > 0 && used >= limit
+              return (
+                <div key={label} className="flex min-w-0 flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="truncate font-semibold text-muted-foreground">
+                      {label}
+                    </span>
+                    <span
+                      className={cn(
+                        "shrink-0 font-extrabold tabular-nums",
+                        nearCap ? "text-warning" : "text-foreground"
+                      )}
+                    >
+                      {unlimited ? `${used} / ∞` : `${used} / ${limit}`}
+                    </span>
+                  </div>
+                  <Progress
+                    value={unlimited ? 100 : pct}
+                    label={label}
+                    className="h-1.5"
+                    indicatorClassName={nearCap ? "bg-warning" : "bg-primary"}
+                  />
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       {(catalogError || (showAccount && billingError)) && (
         <QueryErrorAlert
@@ -847,122 +921,6 @@ function PlansExperience({
           })}
         </div>
       </section>
-
-      {/* Active Plan & Live Daily Quota Cards (authenticated workspace/public) */}
-      {showAccount && entitlements && currentPlan && (
-        <section
-          aria-label="Subscription status and daily usage"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-        >
-          <div
-            className={cn(
-              CARD_SURFACE_CLASS,
-              "flex min-w-0 flex-col justify-between gap-3 border-primary/40 p-5"
-            )}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-xs font-semibold text-muted-foreground">
-                Active Plan
-              </span>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
-                <Crown className="size-4" strokeWidth={2.2} aria-hidden="true" />
-              </span>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="truncate font-display text-2xl leading-none font-extrabold tracking-tight text-foreground">
-                  {currentPlan.tier === "FREE"
-                    ? "Starter"
-                    : currentPlan.tier === "PRO"
-                      ? "Pro"
-                      : "Ultimate"}
-                </p>
-                {isStaffBypass ? (
-                  <Badge variant="success">Staff</Badge>
-                ) : currentSub?.cancelAtPeriodEnd ? (
-                  <Badge variant="warning">Ending</Badge>
-                ) : (
-                  <Badge
-                    variant={
-                      currentPlan.tier === "FREE" ? "outline" : "success"
-                    }
-                  >
-                    Active
-                  </Badge>
-                )}
-              </div>
-              <p className="truncate text-xs font-medium text-muted-foreground">
-                {currentSub?.currentPeriodEndMs
-                  ? `${currentSub.daysRemaining ?? 0} days left (${formatDateShort(currentSub.currentPeriodEndMs)})`
-                  : currentPlan.tier === "FREE"
-                    ? "Free forever"
-                    : "Lifetime access"}
-              </p>
-            </div>
-          </div>
-
-          {quotaCards.map(({ label, used, limit, icon: Icon }) => {
-            const unlimited = limit === null || isStaffBypass
-            const pct =
-              unlimited || !limit
-                ? 100
-                : Math.min(100, Math.round((used / limit) * 100))
-            const nearCap = !unlimited && limit > 0 && used >= limit
-
-            return (
-              <div
-                key={label}
-                className={cn(
-                  CARD_SURFACE_CLASS,
-                  "flex min-w-0 flex-col justify-between gap-3 p-5"
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-semibold text-muted-foreground">
-                    {label}
-                  </span>
-                  <span
-                    className={cn(
-                      "flex size-8 shrink-0 items-center justify-center rounded-xl",
-                      nearCap
-                        ? "bg-warning-subtle text-warning"
-                        : "bg-accent text-accent-text"
-                    )}
-                  >
-                    <Icon
-                      className="size-4"
-                      strokeWidth={2.2}
-                      aria-hidden="true"
-                    />
-                  </span>
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <div className="flex flex-wrap items-baseline gap-1.5">
-                    <p
-                      className={cn(
-                        "font-display text-2xl leading-none font-extrabold tracking-tight tabular-nums",
-                        nearCap ? "text-warning" : "text-foreground"
-                      )}
-                    >
-                      {used}
-                    </p>
-                    <span className="text-xs font-semibold text-muted-foreground tabular-nums">
-                      {unlimited ? "/ ∞" : `/ ${limit}`}
-                    </span>
-                  </div>
-                  <Progress
-                    value={unlimited ? 100 : pct}
-                    label={label}
-                    className="h-2"
-                    indicatorClassName={nearCap ? "bg-warning" : "bg-primary"}
-                  />
-                </div>
-              </div>
-            )
-          })}
-        </section>
-      )}
 
       {/* Entitlement Perks Bar + Cancel Renewal Action */}
       {showAccount && entitlements && currentPlan && (

@@ -2,6 +2,7 @@
 
 import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useMemo, useState } from "react"
+import Link from "next/link"
 import { useWatch } from "react-hook-form"
 import {
   keepPreviousData,
@@ -19,7 +20,7 @@ import {
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
 import type { PaginationMeta } from "@/lib/pagination"
-import type { ChatThread, RisingStar } from "@/types/domain"
+import type { ChatMessage, ChatThread, RisingStar } from "@/types/domain"
 import { cn, getInitials } from "@/lib/utils"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -41,7 +42,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { ArrowLeft, Hash, MessageSquare, Send, Users } from "lucide-react"
+import { ArrowLeft, Hash, MessageSquare, Send, Swords, Users } from "lucide-react"
 
 interface MessagesClientProps {
   currentUserId: string
@@ -54,6 +55,54 @@ const EMPTY_THREADS: ChatThread[] = []
 const EMPTY_STARS: RisingStar[] = []
 const EMPTY_TAGS: string[] = []
 
+function formatMessageDateLabel(ms: number, nowMs: number): string {
+  const now = new Date(nowMs)
+  const target = new Date(ms)
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate()
+  ).getTime()
+  const startOfTarget = new Date(
+    target.getFullYear(),
+    target.getMonth(),
+    target.getDate()
+  ).getTime()
+  if (startOfTarget >= startOfToday) return "Today"
+  if (startOfTarget >= startOfToday - 86_400_000) return "Yesterday"
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(target.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
+  }).format(target)
+}
+
+function groupMessagesByDate(
+  messages: ChatMessage[],
+  nowMs: number
+): Array<{ key: string; label: string; messages: ChatMessage[] }> {
+  const groups: Array<{
+    key: string
+    label: string
+    messages: ChatMessage[]
+  }> = []
+  for (const msg of messages) {
+    const d = new Date(msg.createdAtMs)
+    const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+    const last = groups[groups.length - 1]
+    if (last && last.key === key) {
+      last.messages.push(msg)
+    } else {
+      groups.push({
+        key,
+        label: formatMessageDateLabel(msg.createdAtMs, nowMs),
+        messages: [msg],
+      })
+    }
+  }
+  return groups
+}
+
 export function MessagesClient({
   currentUserId,
   currentUserName,
@@ -62,6 +111,7 @@ export function MessagesClient({
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null)
   const [threadFilter, setThreadFilter] = useState<ThreadFilter>("ALL")
   const [search, setSearch] = useState("")
+  const [mountNowMs] = useState(() => Date.now())
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useResettablePage(debouncedSearch)
   const messageForm = useZodForm<ChatMessageFormValues>(chatMessageFormSchema, {
@@ -130,6 +180,13 @@ export function MessagesClient({
   }, [threads, threadFilter])
 
   const activeThread = threads.find((t) => t.id === selectedThreadId) ?? null
+  const messageGroups = useMemo(
+    () =>
+      activeThread
+        ? groupMessagesByDate(activeThread.messages, mountNowMs)
+        : [],
+    [activeThread, mountNowMs]
+  )
 
   const activeChips: ActiveFilterChip[] = []
   if (threadFilter !== "ALL") {
@@ -262,7 +319,7 @@ export function MessagesClient({
       {/* Clean 2-Column Split: Conversations & Chat Pane */}
       <section
         aria-label={`${currentUserName}'s study messages`}
-        className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-12"
+        className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-12 xl:items-stretch"
       >
         {/* Left: Conversations Card */}
         <div
@@ -317,7 +374,7 @@ export function MessagesClient({
                       )}
                     >
                       <div className="relative shrink-0">
-                        <Avatar className="size-9 rounded-full after:rounded-full">
+                        <Avatar className="size-10 rounded-full after:rounded-full">
                           <AvatarFallback
                             className={cn(
                               "rounded-full text-xs font-extrabold",
@@ -430,7 +487,7 @@ export function MessagesClient({
                   >
                     <ArrowLeft aria-hidden="true" />
                   </Button>
-                  <Avatar className="size-9 shrink-0 rounded-full after:rounded-full">
+                  <Avatar className="size-10 shrink-0 rounded-full after:rounded-full">
                     <AvatarFallback className="rounded-full bg-accent text-xs font-extrabold text-accent-text">
                       {getInitials(activeThread.participantName)}
                     </AvatarFallback>
@@ -456,39 +513,60 @@ export function MessagesClient({
                     </div>
                   </div>
                 </div>
+
+                <Button
+                  asChild
+                  variant="outline"
+                  size="xs"
+                  className="h-8 shrink-0 rounded-full border-primary/25 bg-accent/70 px-3.5 font-bold text-accent-text hover:border-primary/40 hover:bg-accent hover:text-accent-text"
+                >
+                  <Link href="/challenges">
+                    <Swords data-icon="inline-start" aria-hidden="true" />
+                    Start 1v1 Duel
+                  </Link>
+                </Button>
               </div>
 
               <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5 sm:px-6">
-                {activeThread.messages.map((msg) => {
-                  const isMine = msg.senderId === currentUserId
-                  return (
-                    <div
-                      key={msg.id}
-                      className={cn(
-                        "flex",
-                        isMine ? "justify-end" : "justify-start"
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "max-w-11/12 min-w-0 rounded-2xl px-4 py-2.5 text-sm sm:max-w-3/4",
-                          isMine
-                            ? "rounded-tr-md bg-primary font-semibold text-primary-foreground"
-                            : "rounded-tl-md bg-muted font-medium text-foreground"
-                        )}
-                      >
-                        {!isMine && activeThread.isGroup && (
-                          <p className="mb-1 text-xs font-extrabold text-accent-text">
-                            {msg.senderName}
-                          </p>
-                        )}
-                        <p className="leading-relaxed wrap-anywhere text-pretty break-words whitespace-pre-wrap">
-                          {msg.content}
-                        </p>
-                      </div>
+                {messageGroups.map((group) => (
+                  <div key={group.key} className="flex flex-col gap-3">
+                    <div className="my-1 flex justify-center">
+                      <span className="rounded-full bg-muted/80 px-3 py-1 text-[11px] font-bold text-muted-foreground">
+                        {group.label}
+                      </span>
                     </div>
-                  )
-                })}
+                    {group.messages.map((msg) => {
+                      const isMine = msg.senderId === currentUserId
+                      return (
+                        <div
+                          key={msg.id}
+                          className={cn(
+                            "flex",
+                            isMine ? "justify-end" : "justify-start"
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "max-w-11/12 min-w-0 rounded-2xl px-4 py-2.5 text-sm sm:max-w-3/4",
+                              isMine
+                                ? "rounded-tr-md bg-primary font-semibold text-primary-foreground"
+                                : "rounded-tl-md bg-muted font-medium text-foreground"
+                            )}
+                          >
+                            {!isMine && activeThread.isGroup && (
+                              <p className="mb-1 text-xs font-extrabold text-accent-text">
+                                {msg.senderName}
+                              </p>
+                            )}
+                            <p className="leading-relaxed wrap-anywhere text-pretty break-words whitespace-pre-wrap">
+                              {msg.content}
+                            </p>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ))}
               </div>
 
               <form

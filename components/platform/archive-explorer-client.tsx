@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { PageHeader } from "@/components/ui/page-header"
+import { Progress } from "@/components/ui/progress"
 import {
   FilterField,
   FilterPopover,
@@ -566,6 +567,27 @@ export function ArchiveExplorerClient({
     [facets.categories]
   )
 
+  const loadedAvgPct = useMemo(() => {
+    const pcts: number[] = []
+    for (const item of displayedItems) {
+      if (!item.userState.attempted || item.userState.bestScoreCenti === null) {
+        continue
+      }
+      const perCorrect =
+        item.marksPerCorrectCenti > 0 ? item.marksPerCorrectCenti : 100
+      const maxMarksCenti = item.questionCount * perCorrect
+      if (maxMarksCenti <= 0) continue
+      const pct = Math.max(
+        0,
+        Math.min(100, (item.userState.bestScoreCenti / maxMarksCenti) * 100)
+      )
+      pcts.push(pct)
+    }
+    if (pcts.length === 0) return null
+    const avg = pcts.reduce((sum, v) => sum + v, 0) / pcts.length
+    return avg > 0 ? avg : null
+  }, [displayedItems])
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
       <PageHeader
@@ -576,49 +598,24 @@ export function ArchiveExplorerClient({
             : "Browse past exams with full merit lists and explanations."
         }
         actions={
-          <div
-            className="flex flex-wrap items-center gap-2"
-            role="group"
-            aria-label="Quick category and year filters"
-          >
-            <Button
-              type="button"
-              size="sm"
-              variant={category === "ALL" && !year ? "outline-primary" : "outline"}
-              onClick={() => {
-                setCategory("ALL")
-                setYear("")
-              }}
-              className={cn(
-                "h-8 rounded-full px-3.5 text-xs font-bold",
-                category === "ALL" && !year
-                  ? "border-primary/40 bg-accent text-accent-text hover:bg-accent"
-                  : "border-border bg-surface-elevated text-foreground hover:border-primary/35 hover:bg-muted/50"
-              )}
-            >
-              {year ? `Year: ${year}` : "All Years"}
-            </Button>
-            {quickCategories.map((cat) => {
-              const active = category === cat.code
-              return (
-                <Button
-                  key={cat.code}
-                  type="button"
-                  size="sm"
-                  variant={active ? "outline-primary" : "outline"}
-                  aria-pressed={active}
-                  onClick={() => setCategory(active ? "ALL" : cat.code)}
-                  className={cn(
-                    "h-8 rounded-full px-3.5 text-xs font-bold",
-                    active
-                      ? "border-primary/40 bg-accent text-accent-text hover:bg-accent"
-                      : "border-border bg-surface-elevated text-foreground hover:border-primary/35 hover:bg-muted/50"
-                  )}
-                >
-                  {cat.name}
-                </Button>
-              )
-            })}
+          <div className="flex flex-wrap items-center gap-2">
+            {facets.totalArchived > 0 && (
+              <Badge
+                variant="accent"
+                className="px-3 py-1 text-xs font-extrabold tabular-nums"
+              >
+                {facets.totalArchived.toLocaleString()}{" "}
+                {facets.totalArchived === 1 ? "Paper" : "Papers"}
+              </Badge>
+            )}
+            {loadedAvgPct !== null && (
+              <Badge
+                variant="success"
+                className="px-3 py-1 text-xs font-extrabold tabular-nums"
+              >
+                Avg {loadedAvgPct.toFixed(1)}%
+              </Badge>
+            )}
           </div>
         }
       />
@@ -828,6 +825,53 @@ export function ArchiveExplorerClient({
         </div>
       </FilterToolbar>
 
+      {(quickCategories.length > 0 || year) && (
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Quick category and year filters"
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant={category === "ALL" && !year ? "outline-primary" : "outline"}
+            onClick={() => {
+              setCategory("ALL")
+              setYear("")
+            }}
+            className={cn(
+              "h-8 rounded-full px-3.5 text-xs font-bold",
+              category === "ALL" && !year
+                ? "border-primary/40 bg-accent text-accent-text hover:bg-accent"
+                : "border-border bg-surface-elevated text-foreground hover:border-primary/35 hover:bg-muted/50"
+            )}
+          >
+            {year ? `Year: ${year}` : "All Years"}
+          </Button>
+          {quickCategories.map((cat) => {
+            const active = category === cat.code
+            return (
+              <Button
+                key={cat.code}
+                type="button"
+                size="sm"
+                variant={active ? "outline-primary" : "outline"}
+                aria-pressed={active}
+                onClick={() => setCategory(active ? "ALL" : cat.code)}
+                className={cn(
+                  "h-8 rounded-full px-3.5 text-xs font-bold",
+                  active
+                    ? "border-primary/40 bg-accent text-accent-text hover:bg-accent"
+                    : "border-border bg-surface-elevated text-foreground hover:border-primary/35 hover:bg-muted/50"
+                )}
+              >
+                {cat.name}
+              </Button>
+            )
+          })}
+        </div>
+      )}
+
       {/* Archive Results Table */}
       {archiveQuery.isLoading ? (
         <div
@@ -921,6 +965,22 @@ export function ArchiveExplorerClient({
                     item.userState.inProgressAttemptId
                   )
                   const isChecked = checkedExamIds.has(item.id)
+                  const perCorrect =
+                    item.marksPerCorrectCenti > 0
+                      ? item.marksPerCorrectCenti
+                      : 100
+                  const maxMarksCenti = item.questionCount * perCorrect
+                  const scorePct =
+                    item.userState.bestScoreCenti !== null && maxMarksCenti > 0
+                      ? Math.max(
+                          0,
+                          Math.min(
+                            100,
+                            (item.userState.bestScoreCenti / maxMarksCenti) *
+                              100
+                          )
+                        )
+                      : null
                   const contextParts = [
                     item.archiveSession,
                     item.subjectName,
@@ -995,10 +1055,29 @@ export function ArchiveExplorerClient({
 
                       <TableCell className="py-4 tabular-nums">
                         {item.userState.bestScoreCenti !== null ? (
-                          <div className="flex flex-col">
+                          <div className="flex flex-col gap-1.5">
                             <span className="text-sm font-extrabold text-foreground">
                               {formatCenti(item.userState.bestScoreCenti)}
+                              {maxMarksCenti > 0 && (
+                                <span className="font-semibold text-muted-foreground">
+                                  {" "}
+                                  /{" "}
+                                  {(maxMarksCenti / 100).toFixed(
+                                    maxMarksCenti % 100 === 0 ? 0 : 2
+                                  )}
+                                </span>
+                              )}
                             </span>
+                            {scorePct !== null && (
+                              <Progress
+                                value={scorePct}
+                                label={`${item.title} score percentage`}
+                                className="h-1 w-24"
+                                indicatorClassName={
+                                  scorePct >= 60 ? "bg-success" : "bg-primary"
+                                }
+                              />
+                            )}
                             <span className="text-[11px] font-medium text-muted-foreground">
                               Top {formatCenti(item.topScoreCenti)}
                             </span>
@@ -1063,6 +1142,7 @@ export function ArchiveExplorerClient({
                             type="button"
                             variant="outline"
                             size="sm"
+                            className="border-border/70 bg-muted/70 text-foreground hover:bg-muted"
                             onClick={() => {
                               setPreviewExamId(item.id)
                               if (!isChecked) {
@@ -1085,6 +1165,11 @@ export function ArchiveExplorerClient({
                                 ? "outline"
                                 : "default"
                             }
+                            className={cn(
+                              item.userState.attempted &&
+                                !hasInProgress &&
+                                "border-border/70 bg-muted/70 text-foreground hover:bg-muted"
+                            )}
                           >
                             <Link href={`/exams/${item.id}`}>
                               {hasInProgress ? (

@@ -6,8 +6,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
-import { cn } from "@/lib/utils"
+import { cn, getInitials } from "@/lib/utils"
 import type { LeaderboardEntry } from "@/types/domain"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/ui/empty-state"
 import { QueryErrorAlert } from "@/components/ui/query-error-alert"
@@ -20,6 +21,7 @@ import {
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
 import { PageHeader } from "@/components/ui/page-header"
+import { Progress } from "@/components/ui/progress"
 import {
   Select,
   SelectContent,
@@ -37,7 +39,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Trophy } from "lucide-react"
+import { Crown, Trophy } from "lucide-react"
 
 const DEFAULT_TRACK_TABS = [
   { value: "ALL", label: "Overall" },
@@ -57,17 +59,23 @@ function getPodiumStyle(rankIndex: number) {
       cardClass:
         "border-warning/60 ring-1 ring-warning/30 shadow-md md:order-2 md:-translate-y-1",
       badgeClass: "border-warning/30 bg-warning-subtle text-warning",
+      avatarClass: "size-14 after:border-warning/30",
+      avatarFallbackClass: "bg-warning-subtle text-warning text-base",
     }
   }
   if (rankIndex === 1) {
     return {
       cardClass: "md:order-1",
       badgeClass: "border-border bg-muted text-foreground",
+      avatarClass: "size-12 after:border-border",
+      avatarFallbackClass: "bg-muted text-foreground text-sm",
     }
   }
   return {
     cardClass: "md:order-3",
     badgeClass: "border-primary/20 bg-accent text-accent-text",
+    avatarClass: "size-12 after:border-primary/20",
+    avatarFallbackClass: "bg-accent text-accent-text text-sm",
   }
 }
 
@@ -151,6 +159,49 @@ export function LeaderboardClient() {
 
   const topThree = entries.slice(0, 3)
 
+  const standingInfo = useMemo(() => {
+    if (!currentUserEntry) return null
+    const entryIndex = entries.findIndex(
+      (e) => e.userId === currentUserEntry.userId
+    )
+    const displayRank =
+      currentUserRank ?? (entryIndex >= 0 ? entryIndex + 1 : null)
+    if (displayRank == null) return null
+
+    const aboveEntry =
+      displayRank > 1 && displayRank - 2 < entries.length
+        ? entries[displayRank - 2]
+        : null
+    const deltaPts = aboveEntry
+      ? Math.max(0, aboveEntry.points - currentUserEntry.points)
+      : null
+    const targetPoints = aboveEntry?.points || entries[0]?.points || 0
+    const progressPct =
+      displayRank === 1
+        ? 100
+        : targetPoints > 0
+          ? Math.min(
+              100,
+              Math.max(
+                0,
+                Math.round((currentUserEntry.points / targetPoints) * 100)
+              )
+            )
+          : 0
+    const activeTrackLabel =
+      track === "ALL"
+        ? "Overall"
+        : (trackOptions.find((t) => t.value === track)?.label ?? track)
+
+    return {
+      displayRank,
+      aboveEntry,
+      deltaPts,
+      progressPct,
+      activeTrackLabel,
+    }
+  }, [currentUserEntry, currentUserRank, entries, track, trackOptions])
+
   const activeFacetCount = [
     minAccuracy !== "ALL",
     sortBy !== "points",
@@ -225,15 +276,65 @@ export function LeaderboardClient() {
 
       {loading ? (
         <div className="flex flex-col gap-5" role="status" aria-busy="true">
+          <Skeleton className="h-20 rounded-[20px]" />
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-36 rounded-[20px]" />
+              <Skeleton key={i} className="h-44 rounded-[20px]" />
             ))}
           </div>
           <Skeleton className="h-96 rounded-[20px]" />
         </div>
       ) : (
         <>
+          {/* Your Standing Progress Banner */}
+          {currentUserEntry && standingInfo && (
+            <section
+              aria-label="Your standing"
+              className={cn(
+                CARD_SURFACE_CLASS,
+                "flex flex-col gap-3.5 border-primary/30 px-5 py-4 sm:flex-row sm:items-center sm:gap-4"
+              )}
+            >
+              <Avatar className="size-10 rounded-full after:rounded-full after:border-transparent">
+                <AvatarFallback className="rounded-full bg-accent text-xs font-extrabold text-accent-text">
+                  {getInitials(currentUserEntry.name)}
+                </AvatarFallback>
+              </Avatar>
+
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-display text-sm font-extrabold tracking-tight text-foreground sm:text-base">
+                    Your Standing: #{standingInfo.displayRank}{" "}
+                    {standingInfo.activeTrackLabel}
+                  </p>
+                  {standingInfo.displayRank > 1 &&
+                  standingInfo.deltaPts !== null ? (
+                    <Badge variant="accent" className="tabular-nums">
+                      {standingInfo.deltaPts.toLocaleString()} pts behind #
+                      {standingInfo.displayRank - 1}
+                    </Badge>
+                  ) : (
+                    <Badge variant="warning">Leading the board</Badge>
+                  )}
+                </div>
+                <Progress
+                  value={standingInfo.progressPct}
+                  label="Progress toward next rank"
+                  className="h-2 rounded-full"
+                />
+              </div>
+
+              <div className="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end">
+                <span className="font-display text-lg font-extrabold tracking-tight text-accent-text tabular-nums sm:text-xl">
+                  {currentUserEntry.points.toLocaleString()} pts
+                </span>
+                <Badge variant="success" className="tabular-nums">
+                  {currentUserEntry.accuracy}% acc
+                </Badge>
+              </div>
+            </section>
+          )}
+
           {/* Top 3 Podium Row: #2 left, #1 elevated center, #3 right */}
           {topThree.length > 0 && (
             <section
@@ -254,6 +355,13 @@ export function LeaderboardClient() {
                     )}
                   >
                     <div className="flex items-center gap-1.5">
+                      {idx === 0 && (
+                        <Crown
+                          className="size-4 text-warning"
+                          strokeWidth={2.2}
+                          aria-hidden="true"
+                        />
+                      )}
                       <Badge
                         variant="outline"
                         className={cn("tabular-nums", style.badgeClass)}
@@ -262,6 +370,22 @@ export function LeaderboardClient() {
                       </Badge>
                       {isMe && <Badge variant="accent">You</Badge>}
                     </div>
+
+                    <Avatar
+                      className={cn(
+                        "mt-1 rounded-full after:rounded-full",
+                        style.avatarClass
+                      )}
+                    >
+                      <AvatarFallback
+                        className={cn(
+                          "rounded-full font-extrabold",
+                          style.avatarFallbackClass
+                        )}
+                      >
+                        {getInitials(entry.name)}
+                      </AvatarFallback>
+                    </Avatar>
 
                     <h2 className="mt-1 max-w-full truncate font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
                       {entry.name}
@@ -430,8 +554,20 @@ export function LeaderboardClient() {
                           <TableCell className="w-16 text-sm font-bold text-muted-foreground tabular-nums">
                             #{rankIndex + 1}
                           </TableCell>
-                          <TableCell className="min-w-44">
-                            <div className="flex min-w-0 items-center gap-2">
+                          <TableCell className="min-w-48">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <Avatar className="size-8 rounded-full after:rounded-full after:border-transparent">
+                                <AvatarFallback
+                                  className={cn(
+                                    "rounded-full text-xs font-extrabold",
+                                    isMe
+                                      ? "bg-primary text-primary-foreground"
+                                      : "bg-muted text-muted-foreground"
+                                  )}
+                                >
+                                  {getInitials(entry.name)}
+                                </AvatarFallback>
+                              </Avatar>
                               {isMe && <Badge variant="accent">You</Badge>}
                               <span
                                 className={cn(
