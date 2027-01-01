@@ -1487,9 +1487,9 @@ export function ExamRoomClient({
           aria-label="Exam score summary"
           className={cn(CARD_SURFACE_CLASS, "overflow-hidden shadow-none")}
         >
-          <div className="px-5 pt-4 sm:px-6 sm:pt-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <Button asChild variant="ghost" size="sm" className="-ml-2 h-9 px-2 text-xs font-medium text-muted-foreground">
+          <div className="px-4 pt-3 sm:px-5 sm:pt-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <Button asChild variant="ghost" size="sm" className="-ml-2 h-9 px-2 text-sm font-semibold text-muted-foreground">
                 <Link href="/exams">
                   <ArrowLeft data-icon="inline-start" aria-hidden="true" />
                   Back to Exams
@@ -1497,7 +1497,7 @@ export function ExamRoomClient({
               </Button>
               <div className="flex items-center gap-2">
                 {videoGate?.videoLesson && (
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setRewatchDialogOpen(true)} className="h-9 px-2 text-xs font-medium text-primary">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setRewatchDialogOpen(true)} className="h-9 px-2 text-sm font-semibold text-primary">
                     <PlayCircle data-icon="inline-start" aria-hidden="true" />
                     Re-watch
                   </Button>
@@ -1505,10 +1505,10 @@ export function ExamRoomClient({
                 <ReadingComfortPopover compact />
               </div>
             </div>
-            <h1 className="font-display text-lg leading-relaxed font-semibold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-xl">
+            <h1 className="font-display text-xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
               {attempt.examTitle}
             </h1>
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-muted-foreground tabular-nums">
               <span>{gradedList.length} questions</span>
               <span aria-hidden="true">·</span>
               <span>{formatElapsed(attempt.durationSec)}</span>
@@ -1516,21 +1516,21 @@ export function ExamRoomClient({
             </p>
           </div>
 
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-5 px-5 py-6 sm:gap-10 sm:px-6 sm:py-7">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-4 px-4 py-4 sm:gap-8 sm:px-5 sm:py-5">
             <div>
-              <p className="text-xs font-medium text-muted-foreground">Final score</p>
-              <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5 text-[clamp(2rem,7vw,3rem)] leading-none font-bold tracking-[-0.04em] text-primary tabular-nums">
+              <p className="text-sm font-bold text-muted-foreground">Final score</p>
+              <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5 text-[clamp(2.5rem,8vw,3.5rem)] leading-none font-extrabold tracking-[-0.04em] text-primary tabular-nums">
                 {formatCentiMarks(attempt.finalScoreCenti)}
-                <span className="text-sm font-normal tracking-normal text-muted-foreground">pts</span>
+                <span className="text-base font-semibold tracking-normal text-muted-foreground">pts</span>
               </p>
             </div>
             <div>
               <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-                <p className="text-xs font-medium text-muted-foreground">Accuracy</p>
-                <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">{accuracyPct}%</p>
+                <p className="text-sm font-bold text-muted-foreground">Accuracy</p>
+                <p className="text-2xl font-extrabold tracking-tight text-foreground tabular-nums">{accuracyPct}%</p>
               </div>
-              <Progress value={accuracyPct} label="Exam accuracy" className="mt-2.5 h-1.5 bg-muted" />
-              <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground tabular-nums">
+              <Progress value={accuracyPct} label="Exam accuracy" className="mt-2 h-2 bg-muted" />
+              <p className="mt-2 text-sm leading-relaxed font-semibold text-muted-foreground tabular-nums">
                 <span className="text-success">{attempt.totalCorrect} correct</span>
                 <span aria-hidden="true"> · </span>
                 <span>{attempt.totalWrong} wrong</span>
@@ -1541,21 +1541,21 @@ export function ExamRoomClient({
           </div>
 
           {meritList && (
-            <div className="mx-5 mb-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-muted/35 px-4 py-3.5 text-xs sm:mx-6 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="mx-4 mb-4 grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-muted/35 px-3 py-3 text-sm font-semibold sm:mx-5 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-baseline gap-2">
                 <span className="text-muted-foreground">{meritList.isHypothetical ? "Estimated rank" : "Your rank"}</span>
-                <span className="text-base font-semibold text-foreground tabular-nums">
+                <span className="text-lg font-bold text-foreground tabular-nums">
                   {(meritList.userRank ?? meritList.hypotheticalRank) != null
                     ? `#${(meritList.userRank ?? meritList.hypotheticalRank)?.toLocaleString()}` : "—"}
-                  {meritList.totalParticipants > 0 && <span className="ml-1 text-xs font-normal text-muted-foreground">/ {meritList.totalParticipants.toLocaleString()}</span>}
+                  {meritList.totalParticipants > 0 && <span className="ml-1 text-sm font-semibold text-muted-foreground">/ {meritList.totalParticipants.toLocaleString()}</span>}
                 </span>
               </div>
               <div className="flex flex-wrap items-baseline gap-2">
                 <span className="text-muted-foreground">Cutoff</span>
-                <span className="font-semibold text-foreground tabular-nums">{typeof meritList.cutoffMarkCenti === "number" ? formatCentiMarks(meritList.cutoffMarkCenti) : "—"}</span>
+                <span className="text-lg font-bold text-foreground tabular-nums">{typeof meritList.cutoffMarkCenti === "number" ? formatCentiMarks(meritList.cutoffMarkCenti) : "—"}</span>
               </div>
               {typeof meritList.userPassed === "boolean" && (
-                <span className={cn("col-span-2 inline-flex items-center gap-1.5 font-medium", meritList.userPassed ? "text-success" : "text-muted-foreground")}>
+                <span className={cn("col-span-2 inline-flex items-center gap-1.5 font-bold", meritList.userPassed ? "text-success" : "text-muted-foreground")}>
                   {meritList.userPassed && <Check className="size-3.5" aria-hidden="true" />}
                   {meritList.userPassed ? "Passed cutoff" : "Below cutoff"}
                 </span>
@@ -1564,26 +1564,26 @@ export function ExamRoomClient({
           )}
 
           <details className="group border-t border-border/50">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/25 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-6 [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted/25 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5 [&::-webkit-details-marker]:hidden">
               View breakdown
               <ChevronDown className="size-3.5 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
             </summary>
-            <div className="border-t border-border/50 px-5 py-4 sm:px-6">
-              <dl className="grid grid-cols-2 gap-4 text-xs">
+            <div className="border-t border-border/50 px-5 py-4 sm:px-5">
+              <dl className="grid grid-cols-2 gap-4 text-sm font-medium">
                 <div>
                   <dt className="text-muted-foreground">Score without guesses</dt>
-                  <dd className="mt-1.5 text-base font-semibold text-foreground tabular-nums">{formatCentiMarks(attempt.whatIfNoGuessScoreCenti)} pts</dd>
+                  <dd className="mt-1.5 text-lg font-bold text-foreground tabular-nums">{formatCentiMarks(attempt.whatIfNoGuessScoreCenti)} pts</dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Marks lost after changing answers</dt>
-                  <dd className="mt-1.5 text-base font-semibold text-foreground tabular-nums">{attempt.secondThoughtLossCenti > 0 ? `−${formatCentiMarks(attempt.secondThoughtLossCenti)}` : "0.00"} pts</dd>
+                  <dd className="mt-1.5 text-lg font-bold text-foreground tabular-nums">{attempt.secondThoughtLossCenti > 0 ? `−${formatCentiMarks(attempt.secondThoughtLossCenti)}` : "0.00"} pts</dd>
                 </div>
               </dl>
               {typeof meritList?.passedCount === "number" && <p className="mt-4 text-xs text-muted-foreground">{meritList.passedCount.toLocaleString()} of {meritList.totalParticipants.toLocaleString()} participants passed.</p>}
             </div>
             {Array.isArray(attempt.subjectMarkSheet) && attempt.subjectMarkSheet.length > 0 && (
               <div className="border-t border-border/50">
-                <h2 className="px-5 pt-4 pb-2 text-xs font-medium text-muted-foreground sm:px-6">বিষয়ভিত্তিক ফলাফল</h2>
+                <h2 className="px-5 pt-4 pb-2 text-sm font-bold text-muted-foreground sm:px-5">বিষয়ভিত্তিক ফলাফল</h2>
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-muted/35">
