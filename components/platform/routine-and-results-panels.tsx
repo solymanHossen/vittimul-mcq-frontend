@@ -41,6 +41,7 @@ import {
   FilterToolbar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
@@ -50,14 +51,7 @@ import {
   Award,
   BookOpen,
   Calendar,
-  CheckCircle2,
-  Clock,
-  FileText,
-  Play,
   Printer,
-  Radio,
-  Trophy,
-  Zap,
 } from "lucide-react"
 
 interface RoutineResponse {
@@ -147,7 +141,6 @@ export function ExamRoutinePanel() {
     () => routineQuery.data?.items ?? [],
     [routineQuery.data?.items]
   )
-  const availableDates = routineQuery.data?.availableDates ?? []
   const subjects = subjectsQuery.data ?? []
 
   const groupedByDate = useMemo(() => {
@@ -256,38 +249,18 @@ export function ExamRoutinePanel() {
         }}
       >
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex items-center">
-            <Calendar
-              className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="date"
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-              aria-label="Go to date"
-              className="h-10 w-44 rounded-md pl-9 text-sm font-bold"
-            />
+          <div role="group" aria-label="Routine dates" className="inline-flex gap-1 rounded-lg bg-muted/60 p-1">
+            <Button size="sm" variant={!dateFilter ? "secondary" : "ghost"} aria-pressed={!dateFilter} onClick={() => setDateFilter("")} className="h-9 rounded-md px-3 text-sm font-bold">All dates</Button>
+            <Button size="sm" variant={dateFilter === agenda?.dateIso ? "secondary" : "ghost"} aria-pressed={dateFilter === agenda?.dateIso} disabled={!agenda} onClick={() => agenda && setDateFilter(agenda.dateIso)} className="h-9 rounded-md px-3 text-sm font-bold">Today</Button>
           </div>
-          {availableDates.slice(0, 4).map((iso) => (
-            <Button
-              key={iso}
-              type="button"
-              size="xs"
-              variant={dateFilter === iso ? "default" : "outline"}
-              onClick={() => setDateFilter(dateFilter === iso ? "" : iso)}
-              className="h-9 rounded-md px-2.5 text-xs font-bold tabular-nums"
-            >
-              {iso.slice(5)}
-            </Button>
-          ))}
+          <Input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} aria-label="Go to date" className="h-11 w-auto min-w-0 flex-1 rounded-lg text-sm font-bold sm:w-44 sm:flex-none" />
         </div>
 
         <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
           <FilterSearchInput
             value={search}
             onChange={setSearch}
-            placeholder="রুটিন বা সিলেবাস খুঁজুন..."
+            placeholder="Search exams or syllabus…"
             ariaLabel="Search routine"
           />
 
@@ -295,7 +268,7 @@ export function ExamRoutinePanel() {
             open={filtersOpen}
             onOpenChange={setFiltersOpen}
             activeCount={activeFilterCount}
-            title="ফিল্টার (ক্যাটাগরি ও বিষয়)"
+            title="Filter exams"
             onClear={() => {
               setSelectedCategories([])
               setSelectedSubjects([])
@@ -304,11 +277,11 @@ export function ExamRoutinePanel() {
           >
             <Tabs defaultValue="categories" className="w-full">
               <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="categories" className="text-xs font-bold">
-                  ক্যাটাগরি ভিত্তিক
+                <TabsTrigger value="categories" className="text-sm font-bold">
+                  ক্যাটাগরি
                 </TabsTrigger>
-                <TabsTrigger value="subjects" className="text-xs font-bold">
-                  বিষয় ভিত্তিক
+                <TabsTrigger value="subjects" className="text-sm font-bold">
+                  বিষয়
                 </TabsTrigger>
               </TabsList>
               <TabsContent
@@ -318,7 +291,7 @@ export function ExamRoutinePanel() {
                 {categories.map((cat) => (
                   <label
                     key={cat.id}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-bold hover:bg-muted/50"
+                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-2.5 text-sm font-bold hover:bg-muted/50"
                   >
                     <Checkbox
                       checked={selectedCategories.includes(cat.code)}
@@ -335,7 +308,7 @@ export function ExamRoutinePanel() {
                 {subjects.map((sub) => (
                   <label
                     key={sub.id}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-bold hover:bg-muted/50"
+                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-2.5 text-sm font-bold hover:bg-muted/50"
                   >
                     <Checkbox
                       checked={selectedSubjects.includes(sub.id)}
@@ -399,163 +372,71 @@ export function ExamRoutinePanel() {
                 </Badge>
               </div>
 
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] items-stretch gap-3">
-                {dayExams.map((exam) => {
-                  const isLaunching = launchingPracticeId === exam.id
-                  return (
-                    <article
-                      key={exam.id}
-                      className={cn(
-                        CARD_SURFACE_CLASS,
-                        CARD_INTERACTIVE_CLASS,
-                        "@container/routine-card flex min-w-0 flex-col justify-between gap-4 rounded-2xl p-4 shadow-none"
-                      )}
-                    >
-                      <div className="flex flex-col gap-2.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge className="rounded-sm border border-primary/20 bg-accent px-2 py-0.5 text-xs font-extrabold text-accent-text">
-                              {exam.categoryName}
-                            </Badge>
-                            {exam.supportsOmr && (
-                              <Badge
-                                variant="warning"
-                                className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
-                              >
-                                OMR
-                              </Badge>
-                            )}
-                            {exam.seasonTag && (
-                              <Badge
-                                variant="outline"
-                                className="rounded-sm px-2 py-0.5 text-xs font-bold"
-                              >
-                                <Trophy
-                                  className="mr-1 size-3 text-warning"
-                                  aria-hidden="true"
-                                />
-                                {exam.seasonTag}
-                              </Badge>
-                            )}
-                          </div>
-
-                          <Badge
-                            className={cn(
-                              "gap-1.5 rounded-sm border px-2 py-0.5 text-xs font-extrabold",
-                              exam.scheduleStatus === "LIVE"
-                                ? "border-destructive/30 bg-destructive-subtle text-destructive-text"
-                                : exam.scheduleStatus === "UPCOMING"
-                                  ? "border-warning/30 bg-warning-subtle text-warning"
-                                  : "border-border bg-muted text-muted-foreground"
-                            )}
-                          >
-                            {exam.scheduleStatus === "LIVE" && (
-                              <Radio
-                                className="size-3 animate-pulse"
-                                aria-hidden="true"
-                              />
-                            )}
-                            {exam.scheduleStatus === "LIVE"
-                              ? "Live"
-                              : exam.scheduleStatus === "UPCOMING"
-                                ? "Upcoming"
-                                : "Completed"}
-                          </Badge>
-                        </div>
-
-                        <h3 className="font-display text-xl leading-[1.45] font-extrabold text-pretty wrap-anywhere text-foreground">
-                          {exam.title}
-                        </h3>
-
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold text-muted-foreground tabular-nums">
-                          <span className="flex items-center gap-1">
-                            <FileText className="size-3.5" aria-hidden="true" />
-                            {exam.totalMarks} marks ({exam.questionCount}{" "}
-                            Qs)
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Clock className="size-3.5" aria-hidden="true" />
-                            {exam.durationMin} min
-                          </span>
-                        </div>
-
-                        {exam.syllabusSummary && (
-                          <details className="group/syllabus">
-                            <summary className="w-fit cursor-pointer py-1 text-sm font-bold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">Syllabus</summary>
-                            <p className="mt-1 text-sm leading-relaxed font-medium text-pretty text-muted-foreground">{exam.syllabusSummary}</p>
-                          </details>
-                        )}
-
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                          <Button
-                            asChild
-                            variant="outline"
-                            size="xs"
-                            className="h-9 rounded-lg border-border bg-transparent px-2.5 text-sm font-bold text-foreground hover:bg-muted"
-                          >
-                            <Link
-                              href={`/study-materials?examId=${exam.id}&view=resources`}
-                            >
-                              <BookOpen
-                                data-icon="inline-start"
-                                aria-hidden="true"
-                              />
-                              Study materials ({Math.max(1, exam.studyMaterialCount)})
-                            </Link>
-                          </Button>
-                          {exam.userAttempted && (
-                            <Badge
-                              variant="success"
-                              className="gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold"
-                            >
-                              <CheckCircle2
-                                className="size-3"
-                                aria-hidden="true"
-                              />
-                              Attempted
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="mt-auto grid grid-cols-1 gap-2 border-t border-border/50 pt-3 @min-[20rem]/routine-card:grid-cols-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isLaunching}
-                          onClick={() => void handleQuickPracticeForExam(exam)}
-                          className="h-11 rounded-lg text-sm font-extrabold"
-                        >
-                          {isLaunching ? (
-                            <Spinner data-icon="inline-start" />
-                          ) : (
-                            <Zap data-icon="inline-start" aria-hidden="true" />
-                          )}
-                          প্র্যাকটিস কুইজ
-                        </Button>
-
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={exam.scheduleStatus === "UPCOMING"}
-                          onClick={() => {
-                            setChosenMode("IN_APP")
-                            setModeExam(exam)
-                          }}
-                          className="h-11 rounded-lg text-sm font-extrabold"
-                        >
-                          <Play data-icon="inline-start" aria-hidden="true" />
-                          {exam.scheduleStatus === "UPCOMING"
-                            ? "Upcoming"
-                            : exam.userInProgress
-                              ? "Resume Exam"
-                              : "লাইভ পরীক্ষা দিন"}
-                        </Button>
-                      </div>
-                    </article>
-                  )
-                })}
+              <div className="@container/routine-view overflow-hidden rounded-2xl border border-border bg-surface-elevated">
+                <Table className="@max-[64rem]/routine-view:block">
+                  <TableHeader className="@max-[64rem]/routine-view:sr-only">
+                    <TableRow className="bg-muted/35 hover:bg-muted/35">
+                      <TableHead className="w-[45%] px-5 text-sm font-bold">Exam</TableHead>
+                      <TableHead className="text-sm font-bold">Details</TableHead>
+                      <TableHead className="text-sm font-bold">Status</TableHead>
+                      <TableHead className="px-5 text-right text-sm font-bold">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="@max-[64rem]/routine-view:grid @max-[64rem]/routine-view:grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]">
+                    {dayExams.map((exam) => {
+                      const isLaunching = launchingPracticeId === exam.id
+                      return (
+                        <TableRow key={exam.id} className="@max-[64rem]/routine-view:flex @max-[64rem]/routine-view:min-w-0 @max-[64rem]/routine-view:flex-col @max-[64rem]/routine-view:gap-3 @max-[64rem]/routine-view:p-4 @max-[64rem]/routine-view:[&>td]:p-0">
+                          <TableCell className="px-5 py-4 whitespace-normal">
+                            <h3 className="font-display text-lg leading-relaxed font-extrabold text-pretty wrap-anywhere text-foreground">{exam.title}</h3>
+                            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-muted-foreground">
+                              <span>{exam.categoryName}</span>
+                              {exam.supportsOmr && <span>· OMR</span>}
+                              {exam.seasonTag && <span>· {exam.seasonTag}</span>}
+                            </p>
+                            <div className="mt-2 flex flex-wrap items-start gap-x-4 gap-y-1">
+                              <Link href={`/study-materials?examId=${exam.id}&view=resources`} className="inline-flex min-h-8 items-center gap-1.5 rounded-sm text-sm font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                                <BookOpen className="size-4" aria-hidden="true" />
+                                Study materials{exam.studyMaterialCount > 0 ? ` (${exam.studyMaterialCount})` : ""}
+                              </Link>
+                              {exam.syllabusSummary && (
+                                <details>
+                                  <summary className="min-h-8 cursor-pointer py-1 text-sm font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">Syllabus</summary>
+                                  <p className="max-w-xl py-2 text-sm leading-relaxed text-muted-foreground">{exam.syllabusSummary}</p>
+                                </details>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4 whitespace-normal text-sm font-semibold text-muted-foreground tabular-nums">
+                            <div className="flex flex-col gap-1 @max-[64rem]/routine-view:flex-row @max-[64rem]/routine-view:flex-wrap @max-[64rem]/routine-view:gap-x-4">
+                              <span><strong className="font-bold text-foreground">{exam.questionCount}</strong> questions · {exam.totalMarks} marks</span>
+                              <span><strong className="font-bold text-foreground">{exam.durationMin}</strong> min</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className={cn("inline-flex items-center gap-1.5 text-sm font-bold", exam.scheduleStatus === "LIVE" ? "text-destructive-text" : "text-muted-foreground")}>
+                                {exam.scheduleStatus === "LIVE" && <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />}
+                                {exam.scheduleStatus === "LIVE" ? "Live" : exam.scheduleStatus === "UPCOMING" ? "Upcoming" : "Completed"}
+                              </span>
+                              {exam.userAttempted && <span className="text-xs font-semibold text-success">Attempted</span>}
+                            </div>
+                          </TableCell>
+                          <TableCell className="px-5 py-4 @max-[64rem]/routine-view:mt-auto">
+                            <div className="flex flex-wrap items-center justify-end gap-2 @max-[64rem]/routine-view:justify-start">
+                              <Button type="button" variant="outline" size="sm" disabled={isLaunching} onClick={() => void handleQuickPracticeForExam(exam)} className="h-11 rounded-lg px-3 text-sm font-bold @max-[64rem]/routine-view:flex-1">
+                                {isLaunching && <Spinner data-icon="inline-start" />}প্র্যাকটিস কুইজ
+                              </Button>
+                              <Button type="button" size="sm" disabled={exam.scheduleStatus === "UPCOMING"} onClick={() => { setChosenMode("IN_APP"); setModeExam(exam) }} className="h-11 rounded-lg px-4 text-sm font-extrabold @max-[64rem]/routine-view:flex-1">
+                                {exam.scheduleStatus === "UPCOMING" ? "Upcoming" : exam.userInProgress ? "Resume Exam" : "লাইভ পরীক্ষা দিন"}
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
               </div>
             </section>
           ))}
