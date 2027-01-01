@@ -15,12 +15,14 @@ import { queryKeys } from "@/lib/query-client"
 import { buildDeckTree, flattenDeckTree } from "@/lib/anki-deck-tree"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
+import { useAnkiSync } from "@/hooks/use-anki-sync"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
 import {
   DeckFormDialog,
   ImportQuestionsDialog,
 } from "@/components/platform/anki-deck-dialogs"
+import { AnkiSettingsDialog } from "@/components/platform/anki-settings-dialog"
 import { AnkiDeckWorkspace } from "@/components/platform/anki-deck-workspace"
 import {
   ZenAddCardView,
@@ -45,7 +47,7 @@ import type {
   UserQuestionProgress,
 } from "@/types/domain"
 import type { DeckOverviewPayload, StudyDeckSummary } from "@/types/study-deck"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -272,6 +274,7 @@ export function FsrsDeckClient({
   const { categories, selectedCode, activeCategory, setSelectedCode } =
     useWorkspaceCategory()
   const { toggleBookmark } = useQuestionBookmarks({ enabled: false })
+  const ankiSync = useAnkiSync()
 
   const [view, setView] = useState<SpacedView>(
     initialMode ? "review" : initialView
@@ -282,6 +285,7 @@ export function FsrsDeckClient({
   const [activeDeckStartStudy, setActiveDeckStartStudy] = useState(false)
   const [activeDeckStudyAll, setActiveDeckStudyAll] = useState(false)
   const [deckDialogOpen, setDeckDialogOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [editingDeck, setEditingDeck] = useState<StudyDeckSummary | null>(null)
   const [starterDeckName, setStarterDeckName] = useState("")
   const [deckSearch, setDeckSearch] = useState("")
@@ -693,14 +697,7 @@ export function FsrsDeckClient({
   const handleSyncAll = async () => {
     setSyncing(true)
     try {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.decks.all }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.workspaceSummary(true),
-        }),
-      ])
-      toast.success("Synced")
+      await ankiSync.flushAndRefresh()
     } finally {
       setSyncing(false)
     }
@@ -844,9 +841,11 @@ export function FsrsDeckClient({
         <ZenTopNav
           activeTab={activeNavValue}
           savedCount={hasCounts ? counts.favorites : 0}
+          pendingCount={ankiSync.pendingCount}
           syncing={syncing}
           onSelectTab={(tab) => selectView(tab)}
           onSync={() => void handleSyncAll()}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
 
         {((view === "decks" && decksQuery.isError) ||
@@ -868,6 +867,35 @@ export function FsrsDeckClient({
         {/* ── 07: DECKS (Simple Anki Nested Deck Tree) ───────────────────────── */}
         {view === "decks" ? (
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+            {overviewQuery.data?.activeLiveExam && (
+              <Alert className="rounded-2xl border-warning/35 bg-warning-subtle/70">
+                <Lock className="text-warning" aria-hidden="true" />
+                <AlertTitle className="text-sm font-bold text-foreground">
+                  Live exam in progress — MCQ reviews are paused
+                </AlertTitle>
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span>
+                    Finish or submit{" "}
+                    {overviewQuery.data.activeLiveExam.title} to unlock MCQ
+                    decks, Review, and Saved answers. Custom flashcards still
+                    work right now.
+                  </span>
+                  <Button
+                    asChild
+                    size="xs"
+                    variant="outline"
+                    className="rounded-full"
+                  >
+                    <Link
+                      href={`/exams/${overviewQuery.data.activeLiveExam.examId}`}
+                    >
+                      Resume exam
+                    </Link>
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            )}
+
             {/* Compact quiet daily review + deck search bar */}
             <section
               aria-label="Daily review"
@@ -1916,8 +1944,21 @@ export function FsrsDeckClient({
             if (!open) setImportTargetDeckId(null)
           }}
           deckId={importTargetDeckId}
+          allDecks={decks}
         />
       )}
+
+      <AnkiSettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        prefs={ankiSync.prefs}
+        pendingCount={ankiSync.pendingCount}
+        lastSyncedAtMs={ankiSync.lastSyncedAtMs}
+        isSaving={ankiSync.isSavingPrefs}
+        isSyncing={syncing}
+        onSave={ankiSync.savePrefsAsync}
+        onSyncNow={handleSyncAll}
+      />
     </div>
   )
 }

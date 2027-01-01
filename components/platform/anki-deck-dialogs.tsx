@@ -1,12 +1,13 @@
 "use client"
 
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Controller, useWatch } from "react-hook-form"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
+import { normalizeDeckPath } from "@/lib/anki-deck-tree"
 import {
   BRAND_COLOR_PRESETS,
   DEFAULT_BRAND_COLOR,
@@ -109,8 +110,9 @@ export function DeckFormDialog({
 
   const mutation = useMutation({
     mutationFn: async (values: DeckFormValues) => {
+      const normalizedName = normalizeDeckPath(values.name)
       const payload = {
-        name: values.name.trim(),
+        name: normalizedName,
         description: values.description.trim(),
         categoryId: values.categoryId === "NONE" ? null : values.categoryId,
         accentColor: normalizeHexColor(
@@ -145,6 +147,12 @@ export function DeckFormDialog({
 
   const onSubmit = (values: DeckFormValues) => {
     form.clearErrors("root")
+    if (!normalizeDeckPath(values.name)) {
+      form.setError("name", {
+        message: "Please enter a deck name (or sub-deck name after ::).",
+      })
+      return
+    }
     mutation.mutate(values)
   }
 
@@ -586,6 +594,7 @@ interface ImportQuestionsDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   deckId: string
+  allDecks?: StudyDeckSummary[]
   defaultCategoryId?: string | null
 }
 
@@ -595,10 +604,27 @@ export function ImportQuestionsDialog({
   open,
   onOpenChange,
   deckId,
+  allDecks,
   defaultCategoryId,
 }: ImportQuestionsDialogProps) {
   const queryClient = useQueryClient()
   const { categories } = useWorkspaceCategory()
+  const [targetDeckOverride, setTargetDeckOverride] = useState<string | null>(
+    null
+  )
+
+  const effectiveDeckId =
+    targetDeckOverride &&
+    allDecks &&
+    allDecks.length > 0 &&
+    allDecks.some((d) => d.id === targetDeckOverride)
+      ? targetDeckOverride
+      : deckId
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) setTargetDeckOverride(null)
+    onOpenChange(nextOpen)
+  }
 
   const defaultValues = useMemo<ImportDeckQuestionsFormValues>(
     () => ({
@@ -649,7 +675,7 @@ export function ImportQuestionsDialog({
   const importMutation = useMutation({
     mutationFn: async (values: ImportDeckQuestionsFormValues) => {
       const res = await api.post<{ addedCount: number }>(
-        `/decks/${encodeURIComponent(deckId)}/cards`,
+        `/decks/${encodeURIComponent(effectiveDeckId)}/cards`,
         {
           mode: "IMPORT",
           ...(values.categoryId !== "ALL"
@@ -670,7 +696,7 @@ export function ImportQuestionsDialog({
       void queryClient.invalidateQueries({ queryKey: queryKeys.decks.all })
       if (data.addedCount > 0) {
         toast.success(`Imported ${data.addedCount} questions into your deck`)
-        onOpenChange(false)
+        handleOpenChange(false)
       } else {
         toast.info("No new matching questions found (duplicates are skipped).")
       }
@@ -681,7 +707,7 @@ export function ImportQuestionsDialog({
   })
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-md gap-3.5 rounded-lg border border-border bg-surface-elevated p-4 shadow-md sm:p-5">
         <DialogHeader className="gap-1">
           <div className="flex items-center gap-3">
@@ -707,6 +733,36 @@ export function ImportQuestionsDialog({
           className="flex flex-col gap-3.5"
         >
           <FieldGroup className="gap-3">
+            {allDecks && allDecks.length > 0 && (
+              <Field>
+                <FieldLabel
+                  htmlFor="import-target-deck"
+                  className="text-xs font-extrabold text-foreground"
+                >
+                  Target Deck
+                </FieldLabel>
+                <Select
+                  value={effectiveDeckId}
+                  onValueChange={setTargetDeckOverride}
+                >
+                  <SelectTrigger
+                    id="import-target-deck"
+                    className="h-9 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-semibold"
+                  >
+                    <SelectValue placeholder="Choose deck" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-lg border border-border bg-popover shadow-md">
+                    <SelectGroup>
+                      {allDecks.map((d) => (
+                        <SelectItem key={d.id} value={d.id}>
+                          {d.name.replaceAll("::", " / ")}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
             <Controller
               control={form.control}
               name="categoryId"

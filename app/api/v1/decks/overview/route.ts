@@ -85,6 +85,7 @@ async function handleGetDeckOverview(request: NextRequest) {
       futureDue,
       retentionPct: null,
       suggestedDeckPaths: [],
+      activeLiveExam: null,
       cards: includeCards ? browseCards : undefined,
     }
     return apiSuccess(payload, "Deck overview retrieved.")
@@ -93,30 +94,60 @@ async function handleGetDeckOverview(request: NextRequest) {
   const todayDbDate = getDhakaDateForDb(nowMs)
   const thirtyDaysAgo = new Date(nowMs - 30 * 86_400_000)
 
-  const [activityRow, reviewAgg, decks, sampleTopics] = await Promise.all([
-    prisma.dailyLearningActivity.findUnique({
-      where: { userId_day: { userId: auth.user.id, day: todayDbDate } },
-      select: { reviewsCompleted: true, questionsAnswered: true, studySec: true },
-    }),
-    prisma.reviewEvent.findMany({
-      where: { userId: auth.user.id, createdAt: { gte: thirtyDaysAgo } },
-      select: { rating: true },
-      take: 2000,
-    }),
-    prisma.studyDeck.findMany({
-      where: { userId: auth.user.id },
-      select: { id: true, name: true },
-      take: 100,
-    }),
-    prisma.topic.findMany({
-      orderBy: { order: "asc" },
-      select: {
-        name: true,
-        subject: { select: { name: true } },
-      },
-      take: 6,
-    }),
-  ])
+  const [activityRow, reviewAgg, decks, sampleTopics, activeLiveAttempt] =
+    await Promise.all([
+      prisma.dailyLearningActivity.findUnique({
+        where: { userId_day: { userId: auth.user.id, day: todayDbDate } },
+        select: {
+          reviewsCompleted: true,
+          questionsAnswered: true,
+          studySec: true,
+        },
+      }),
+      prisma.reviewEvent.findMany({
+        where: { userId: auth.user.id, reviewedAt: { gte: thirtyDaysAgo } },
+        select: { rating: true },
+        take: 2000,
+      }),
+      prisma.studyDeck.findMany({
+        where: { userId: auth.user.id },
+        select: { id: true, name: true },
+        take: 100,
+      }),
+      prisma.topic.findMany({
+        orderBy: { order: "asc" },
+        select: {
+          name: true,
+          subject: { select: { name: true } },
+        },
+        take: 6,
+      }),
+      prisma.examAttempt.findFirst({
+        where: {
+          userId: auth.user.id,
+          status: "IN_PROGRESS",
+          expiresAt: { gt: nowDate },
+          exam: {
+            type: { in: ["LIVE_MODEL_TEST", "FRIEND_CHALLENGE"] },
+          },
+        },
+        orderBy: { expiresAt: "asc" },
+        select: {
+          id: true,
+          expiresAt: true,
+          exam: { select: { id: true, title: true } },
+        },
+      }),
+    ])
+
+  const activeLiveExam = activeLiveAttempt
+    ? {
+        examId: activeLiveAttempt.exam.id,
+        title: activeLiveAttempt.exam.title,
+        attemptId: activeLiveAttempt.id,
+        expiresAtMs: activeLiveAttempt.expiresAt.getTime(),
+      }
+    : null
 
   const suggestedDeckPaths = sampleTopics.map(
     (t) => `${t.subject.name}::${t.name}`
@@ -320,6 +351,7 @@ async function handleGetDeckOverview(request: NextRequest) {
     futureDue,
     retentionPct,
     suggestedDeckPaths,
+    activeLiveExam,
     cards: browseCards,
   }
 

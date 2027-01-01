@@ -6,10 +6,21 @@ import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
+import Link from "next/link"
 import { ManualCardDialog } from "@/components/platform/anki-deck-dialogs"
 import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Empty,
   EmptyContent,
@@ -52,7 +63,20 @@ import type {
   DeckOverviewPayload,
   StudyDeckSummary,
 } from "@/types/study-deck"
-import { Clock, Layers, Plus, RefreshCw, Sparkles } from "lucide-react"
+import {
+  Clock,
+  FolderInput,
+  Layers,
+  Lock,
+  MoreHorizontal,
+  Pencil,
+  Play,
+  Plus,
+  RefreshCw,
+  Settings,
+  Sparkles,
+  Trash2,
+} from "lucide-react"
 
 export type ZenNavTab = "decks" | "add" | "browse" | "stats" | "saved"
 
@@ -64,15 +88,19 @@ export type ZenNavTab = "decks" | "add" | "browse" | "stats" | "saved"
 export function ZenTopNav({
   activeTab,
   savedCount = 0,
+  pendingCount = 0,
   syncing = false,
   onSelectTab,
   onSync,
+  onOpenSettings,
 }: {
   activeTab: ZenNavTab
   savedCount?: number
+  pendingCount?: number
   syncing?: boolean
   onSelectTab: (tab: ZenNavTab) => void
   onSync: () => void
+  onOpenSettings?: () => void
 }) {
   const triggerClass =
     "h-8 flex-none rounded-full border-0 px-3.5 text-[13px] font-semibold text-muted-foreground shadow-none after:hidden hover:text-foreground data-[state=active]:bg-accent data-[state=active]:font-bold data-[state=active]:text-accent-text data-[state=active]:shadow-none sm:px-4 sm:text-sm"
@@ -108,14 +136,36 @@ export function ZenTopNav({
           type="button"
           disabled={syncing}
           onClick={onSync}
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:opacity-60 sm:text-sm"
+          aria-label={
+            pendingCount > 0
+              ? `Sync ${pendingCount} pending review${pendingCount === 1 ? "" : "s"}`
+              : "Sync decks and reviews"
+          }
+          className={cn(
+            "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:opacity-60 sm:text-sm",
+            pendingCount > 0
+              ? "bg-warning-subtle text-foreground hover:bg-warning-subtle/80"
+              : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+          )}
         >
           <RefreshCw
             className={cn("size-3.5", syncing && "animate-spin")}
             aria-hidden="true"
           />
-          Sync
+          {pendingCount > 0 ? `Sync (${pendingCount})` : "Sync"}
         </button>
+
+        {onOpenSettings && (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="Study and sync settings"
+            title="Study & Sync Settings"
+            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+          >
+            <Settings className="size-3.5" aria-hidden="true" />
+          </button>
+        )}
       </div>
     </div>
   )
@@ -378,12 +428,55 @@ export function ZenBrowseCardsView({
   decks: StudyDeckSummary[]
   onOpenDeckStudy: (deckId: string) => void
 }) {
+  const queryClient = useQueryClient()
   const [search, setSearch] = useState("")
   const [stateFilter, setStateFilter] = useState<BrowseFilter>("ALL")
   const [deckFilter, setDeckFilter] = useState<string>("ALL")
   const [editingCard, setEditingCard] = useState<BrowseDeckCardItem | null>(
     null
   )
+
+  const deleteCardMutation = useMutation({
+    mutationFn: async (card: BrowseDeckCardItem) => {
+      await api.delete(
+        `/decks/${encodeURIComponent(card.deckId)}/cards/${encodeURIComponent(card.id)}`
+      )
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.decks.all })
+      toast.success("Card removed")
+    },
+    onError: (err) => {
+      toast.error(
+        err instanceof ApiError ? err.message : "Could not delete card."
+      )
+    },
+  })
+
+  const moveCardMutation = useMutation({
+    mutationFn: async ({
+      card,
+      targetDeckId,
+    }: {
+      card: BrowseDeckCardItem
+      targetDeckId: string
+    }) => {
+      const res = await api.patch(
+        `/decks/${encodeURIComponent(card.deckId)}/cards/${encodeURIComponent(card.id)}`,
+        { targetDeckId }
+      )
+      return res.message
+    },
+    onSuccess: (msg) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.decks.all })
+      toast.success(msg || "Card moved")
+    },
+    onError: (err) => {
+      toast.error(
+        err instanceof ApiError ? err.message : "Could not move card."
+      )
+    },
+  })
 
   const overviewQuery = useQuery({
     queryKey: queryKeys.decks.overview(true),
@@ -522,6 +615,26 @@ export function ZenBrowseCardsView({
 
       {/* Right search + single hairline table card */}
       <div className="flex min-w-0 flex-col gap-3">
+        {overviewQuery.data?.activeLiveExam && (
+          <Alert className="rounded-2xl border-warning/35 bg-warning-subtle/70">
+            <Lock className="text-warning" aria-hidden="true" />
+            <AlertTitle className="text-sm font-bold text-foreground">
+              MCQ cards paused during live exam
+            </AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>
+                Only custom flashcards are shown while{" "}
+                {overviewQuery.data.activeLiveExam.title} is in progress.
+              </span>
+              <Button asChild size="xs" variant="outline" className="rounded-full">
+                <Link href={`/exams/${overviewQuery.data.activeLiveExam.examId}`}>
+                  Resume exam
+                </Link>
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+
         <FilterSearchInput
           value={search}
           onChange={setSearch}
@@ -566,12 +679,16 @@ export function ZenBrowseCardsView({
                     <TableHead className="w-52">Deck</TableHead>
                     <TableHead className="w-24">Due</TableHead>
                     <TableHead className="w-20">Interval</TableHead>
-                    <TableHead className="w-24 pr-5 text-right">State</TableHead>
+                    <TableHead className="w-20 text-right">State</TableHead>
+                    <TableHead className="w-12 pr-4 text-right">
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filtered.map((card) => {
                     const st = STATE_LABEL[card.cardState]
+                    const otherDecks = decks.filter((d) => d.id !== card.deckId)
                     return (
                       <TableRow
                         key={card.id}
@@ -595,10 +712,95 @@ export function ZenBrowseCardsView({
                             ? `${card.intervalDays}d`
                             : "<1d"}
                         </TableCell>
-                        <TableCell className="py-3.5 pr-5 text-right">
+                        <TableCell className="py-3.5 text-right">
                           <span className={cn("text-xs font-bold", st.className)}>
                             {st.label}
                           </span>
+                        </TableCell>
+                        <TableCell
+                          className="py-3.5 pr-4 text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label="Card actions"
+                                className="rounded-full"
+                              >
+                                <MoreHorizontal aria-hidden="true" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              align="end"
+                              className="w-48 rounded-xl p-1"
+                            >
+                              <DropdownMenuGroup>
+                                <DropdownMenuItem
+                                  onClick={() => onOpenDeckStudy(card.deckId)}
+                                >
+                                  <Play aria-hidden="true" />
+                                  Study deck
+                                </DropdownMenuItem>
+                                {card.kind === "CUSTOM" && (
+                                  <DropdownMenuItem
+                                    onClick={() => setEditingCard(card)}
+                                  >
+                                    <Pencil aria-hidden="true" />
+                                    Edit card
+                                  </DropdownMenuItem>
+                                )}
+                              </DropdownMenuGroup>
+                              {otherDecks.length > 0 && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuGroup>
+                                    <DropdownMenuLabel className="text-[11px]">
+                                      Move to deck
+                                    </DropdownMenuLabel>
+                                    {otherDecks.slice(0, 6).map((target) => (
+                                      <DropdownMenuItem
+                                        key={target.id}
+                                        disabled={moveCardMutation.isPending}
+                                        onClick={() =>
+                                          moveCardMutation.mutate({
+                                            card,
+                                            targetDeckId: target.id,
+                                          })
+                                        }
+                                      >
+                                        <FolderInput aria-hidden="true" />
+                                        <span className="truncate">
+                                          {formatDeckDisplay(target.name)}
+                                        </span>
+                                      </DropdownMenuItem>
+                                    ))}
+                                  </DropdownMenuGroup>
+                                </>
+                              )}
+                              <DropdownMenuSeparator />
+                              <DropdownMenuGroup>
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  disabled={deleteCardMutation.isPending}
+                                  onClick={() => {
+                                    if (
+                                      window.confirm(
+                                        "Remove this card from its deck?"
+                                      )
+                                    ) {
+                                      deleteCardMutation.mutate(card)
+                                    }
+                                  }}
+                                >
+                                  <Trash2 aria-hidden="true" />
+                                  Delete card
+                                </DropdownMenuItem>
+                              </DropdownMenuGroup>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </TableCell>
                       </TableRow>
                     )

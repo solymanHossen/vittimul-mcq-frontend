@@ -3,7 +3,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb"
 import { PrismaClient } from "@/lib/generated/prisma/client"
 import { env } from "@/lib/env"
 
-const PRISMA_CLIENT_REVISION = "v13_modern_exam_study_ecosystem"
+const PRISMA_CLIENT_REVISION = "v14_user_anki_prefs"
 
 const globalForPrisma = globalThis as unknown as {
   __vittimulPrisma?: PrismaClient

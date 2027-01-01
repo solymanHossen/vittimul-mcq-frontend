@@ -1,13 +1,22 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
+import {
+  createReviewEventKey,
+  enqueuePendingRating,
+  flushPendingRatings,
+  readPendingRatings,
+} from "@/lib/anki-sync"
+import { useAnkiSync } from "@/hooks/use-anki-sync"
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { ManualCardDialog } from "@/components/platform/anki-deck-dialogs"
+import { AnkiSettingsDialog } from "@/components/platform/anki-settings-dialog"
 import { ZenTopNav, type ZenNavTab } from "@/components/platform/anki-zen-views"
 import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -94,6 +103,53 @@ function freshSession(key: string, cards: StudyDeckCardItem[]): SessionState {
   }
 }
 
+function advanceStudyQueue(
+  prev: SessionState,
+  rating: FsrsRating
+): SessionState {
+  const [active, ...rest] = prev.queue
+  if (!active) return prev
+
+  let nextQueue = rest
+  let nextCompleted = prev.completed
+  if (rating === 1) {
+    const nowMs = Date.now()
+    const nextProg = scheduleFsrsReview(
+      {
+        ...createInitialProgress(active.questionId ?? active.id, nowMs),
+        repetitions: active.repetitions,
+        intervalDays: active.intervalDays,
+        mistakeCount: active.mistakeCount,
+        lastReviewedAtMs: active.lastReviewedAtMs,
+      },
+      1,
+      nowMs
+    )
+    const requeued: StudyDeckCardItem = {
+      ...active,
+      cardState: "RELEARN",
+      repetitions: nextProg.repetitions,
+      mistakeCount: nextProg.mistakeCount,
+      intervalPreviews: previewFsrsIntervals(nextProg, nowMs),
+    }
+    const insertAt = Math.min(3, rest.length)
+    nextQueue = [...rest.slice(0, insertAt), requeued, ...rest.slice(insertAt)]
+  } else {
+    nextCompleted += 1
+  }
+
+  return {
+    ...prev,
+    queue: nextQueue,
+    completed: nextCompleted,
+    revealed: false,
+    selectedKey: null,
+    reviewed: prev.reviewed + 1,
+    remembered: rating >= 3 ? prev.remembered + 1 : prev.remembered,
+    again: rating === 1 ? prev.again + 1 : prev.again,
+  }
+}
+
 export function AnkiDeckStudy({
   deckId,
   initialStudyAll = false,
@@ -107,10 +163,13 @@ export function AnkiDeckStudy({
 }) {
   const queryClient = useQueryClient()
   const { toggleBookmark } = useQuestionBookmarks({ enabled: false })
+  const [studyAll, setStudyAll] = useState(initialStudyAll)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [syncingNow, setSyncingNow] = useState(false)
+  const ankiSync = useAnkiSync({ fetchPrefs: settingsOpen })
+  const { prefs, pendingCount, flushAndRefresh } = ankiSync
   const versionRef = useRef(0)
   const ratingLock = useRef(false)
-
-  const [studyAll, setStudyAll] = useState(initialStudyAll)
   const [sessionState, setSessionState] = useState<SessionState>(() =>
     freshSession("", EMPTY_CARDS)
   )
@@ -132,12 +191,27 @@ export function AnkiDeckStudy({
       )
       return { ...res.data, _version: v }
     },
-    staleTime: 0,
+    staleTime: prefs.syncBeforeStudy ? 0 : 60_000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
 
-  const serverCards = query.data?.cards ?? EMPTY_CARDS
+  const serverCards = useMemo(() => {
+    const raw = query.data?.cards ?? EMPTY_CARDS
+    if (studyAll) return raw
+    let newSeen = 0
+    const capped: StudyDeckCardItem[] = []
+    for (const card of raw) {
+      if (capped.length >= prefs.dailyReviewLimit) break
+      if (card.cardState === "NEW") {
+        if (newSeen >= prefs.dailyNewLimit) continue
+        newSeen += 1
+      }
+      capped.push(card)
+    }
+    return capped
+  }, [query.data?.cards, studyAll, prefs.dailyNewLimit, prefs.dailyReviewLimit])
+
   const deck = query.data?.deck ?? null
   const sessionKey = `${deckId}::${studyAll ? "all" : "due"}::${query.data?._version ?? 0}`
   const session =
@@ -158,64 +232,78 @@ export function AnkiDeckStudy({
     [sessionKey, serverCards]
   )
 
+  const shouldAutoFlushOnExit =
+    prefs.syncMode === "ON_EXIT" || prefs.autoSyncOnExit
+
+  useEffect(() => {
+    const onVisibilityOrPageHide = (e: Event) => {
+      if (
+        e.type === "visibilitychange" &&
+        document.visibilityState !== "hidden"
+      ) {
+        return
+      }
+      if (shouldAutoFlushOnExit && readPendingRatings().length > 0) {
+        void flushPendingRatings({ keepalive: true })
+      }
+    }
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!shouldAutoFlushOnExit && readPendingRatings().length > 0) {
+        e.preventDefault()
+      }
+    }
+    document.addEventListener("visibilitychange", onVisibilityOrPageHide)
+    window.addEventListener("pagehide", onVisibilityOrPageHide)
+    window.addEventListener("beforeunload", onBeforeUnload)
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityOrPageHide)
+      window.removeEventListener("pagehide", onVisibilityOrPageHide)
+      window.removeEventListener("beforeunload", onBeforeUnload)
+    }
+  }, [shouldAutoFlushOnExit])
+
+  const handleExit = useCallback(
+    (nextAction: () => void) => {
+      const queued = readPendingRatings().length
+      if (queued > 0) {
+        if (shouldAutoFlushOnExit) {
+          void flushAndRefresh()
+        } else {
+          toast.info(
+            `${queued} review${queued === 1 ? "" : "s"} kept queued locally — click Sync to save.`
+          )
+        }
+      }
+      nextAction()
+    },
+    [shouldAutoFlushOnExit, flushAndRefresh]
+  )
+
+  const handleSyncClick = useCallback(async () => {
+    setSyncingNow(true)
+    try {
+      await flushAndRefresh()
+      await query.refetch()
+    } finally {
+      setSyncingNow(false)
+    }
+  }, [flushAndRefresh, query])
+
   const rateMutation = useMutation({
-    mutationFn: async (payload: { cardId: string; rating: FsrsRating }) => {
+    mutationFn: async (payload: {
+      cardId: string
+      rating: FsrsRating
+      eventKey: string
+    }) => {
       await api.patch(
         `/decks/${encodeURIComponent(deckId)}/cards/${encodeURIComponent(payload.cardId)}`,
-        { rating: payload.rating }
+        { rating: payload.rating, eventKey: payload.eventKey }
       )
       return payload.rating
     },
     onMutate: () => setSubmitError(""),
     onSuccess: (rating) => {
-      updateSession((prev) => {
-        const [active, ...rest] = prev.queue
-        if (!active) return prev
-
-        let nextQueue = rest
-        let nextCompleted = prev.completed
-        if (rating === 1) {
-          const nowMs = Date.now()
-          const nextProg = scheduleFsrsReview(
-            {
-              ...createInitialProgress(active.questionId ?? active.id, nowMs),
-              repetitions: active.repetitions,
-              intervalDays: active.intervalDays,
-              mistakeCount: active.mistakeCount,
-              lastReviewedAtMs: active.lastReviewedAtMs,
-            },
-            1,
-            nowMs
-          )
-          const requeued: StudyDeckCardItem = {
-            ...active,
-            cardState: "RELEARN",
-            repetitions: nextProg.repetitions,
-            mistakeCount: nextProg.mistakeCount,
-            intervalPreviews: previewFsrsIntervals(nextProg, nowMs),
-          }
-          const insertAt = Math.min(3, rest.length)
-          nextQueue = [
-            ...rest.slice(0, insertAt),
-            requeued,
-            ...rest.slice(insertAt),
-          ]
-        } else {
-          nextCompleted += 1
-        }
-
-        return {
-          ...prev,
-          queue: nextQueue,
-          completed: nextCompleted,
-          revealed: false,
-          selectedKey: null,
-          reviewed: prev.reviewed + 1,
-          remembered: rating >= 3 ? prev.remembered + 1 : prev.remembered,
-          again: rating === 1 ? prev.again + 1 : prev.again,
-        }
-      })
-
+      updateSession((prev) => advanceStudyQueue(prev, rating))
       void queryClient.invalidateQueries({ queryKey: ["decks", "list"] })
       void queryClient.invalidateQueries({ queryKey: ["decks", "overview"] })
       void queryClient.invalidateQueries({
@@ -229,7 +317,23 @@ export function AnkiDeckStudy({
     onSettled: () => {
       ratingLock.current = false
     },
-    onError: (err) => {
+    onError: (err, payload) => {
+      const isNetworkFailure =
+        !(err instanceof ApiError) ||
+        err.statusCode === 0 ||
+        (typeof navigator !== "undefined" && !navigator.onLine)
+      if (isNetworkFailure) {
+        enqueuePendingRating({
+          eventKey: payload.eventKey,
+          deckId,
+          cardId: payload.cardId,
+          rating: payload.rating,
+          reviewedAtMs: Date.now(),
+        })
+        updateSession((prev) => advanceStudyQueue(prev, payload.rating))
+        toast.info("Saved offline — will sync automatically when connected.")
+        return
+      }
       setSubmitError(
         err instanceof ApiError ? err.message : "Could not save rating."
       )
@@ -260,14 +364,35 @@ export function AnkiDeckStudy({
         ratingLock.current
       )
         return
+      const eventKey = createReviewEventKey(current.id)
+      if (prefs.syncMode !== "AUTO") {
+        setSubmitError("")
+        enqueuePendingRating({
+          eventKey,
+          deckId,
+          cardId: current.id,
+          rating,
+          reviewedAtMs: Date.now(),
+        })
+        updateSession((prev) => advanceStudyQueue(prev, rating))
+        return
+      }
       ratingLock.current = true
-      rateMutation.mutate({ cardId: current.id, rating })
+      rateMutation.mutate({ cardId: current.id, rating, eventKey })
     },
-    [current, query.isError, session.revealed, rateMutation]
+    [
+      current,
+      query.isError,
+      session.revealed,
+      rateMutation,
+      prefs.syncMode,
+      deckId,
+      updateSession,
+    ]
   )
 
   useEffect(() => {
-    if (!current || editingCard || query.isError) return
+    if (!current || editingCard || settingsOpen || query.isError || !prefs.keyboardShortcuts) return
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target instanceof HTMLElement ? e.target : null
       if (
@@ -300,7 +425,9 @@ export function AnkiDeckStudy({
   }, [
     current,
     editingCard,
+    settingsOpen,
     query.isError,
+    prefs.keyboardShortcuts,
     session.revealed,
     handleReveal,
     handleRate,
@@ -415,13 +542,17 @@ export function AnkiDeckStudy({
       {/* Shared Top Floating Capsule Nav */}
       <ZenTopNav
         activeTab="decks"
-        syncing={query.isFetching}
+        pendingCount={pendingCount}
+        syncing={query.isFetching || syncingNow}
         onSelectTab={(tab) => {
-          if (tab === "decks") onBack()
-          else if (onNavigateTab) onNavigateTab(tab)
-          else onBack()
+          handleExit(() => {
+            if (tab === "decks") onBack()
+            else if (onNavigateTab) onNavigateTab(tab)
+            else onBack()
+          })
         }}
-        onSync={() => void query.refetch()}
+        onSync={() => void handleSyncClick()}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
 
       <div className="sr-only">
@@ -490,7 +621,7 @@ export function AnkiDeckStudy({
               type="button"
               variant="outline"
               size="lg"
-              onClick={onBack}
+              onClick={() => handleExit(onBack)}
               className="rounded-full px-6"
             >
               <ArrowLeft data-icon="inline-start" aria-hidden="true" />
@@ -655,7 +786,7 @@ export function AnkiDeckStudy({
               size="sm"
               aria-label="Back to deck"
               className="rounded-full px-4 font-semibold"
-              onClick={onBack}
+              onClick={() => handleExit(onBack)}
             >
               <ArrowLeft data-icon="inline-start" aria-hidden="true" />
               Back
@@ -663,6 +794,12 @@ export function AnkiDeckStudy({
           </div>
 
           <div className="flex flex-col items-center gap-2 sm:justify-self-center">
+            {pendingCount > 0 && (
+              <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
+                {pendingCount} queued locally
+                {shouldAutoFlushOnExit ? " · auto-syncs on exit" : " · click Sync to save"}
+              </span>
+            )}
             {!session.revealed ? (
               <>
                 <div
@@ -722,9 +859,11 @@ export function AnkiDeckStudy({
                       key={button.rating}
                       className="flex flex-col items-center gap-1"
                     >
-                      <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
-                        {interval}
-                      </span>
+                      {prefs.showIntervalPreviews && (
+                        <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
+                          {interval}
+                        </span>
+                      )}
                       <Button
                         type="button"
                         variant="outline"
@@ -801,14 +940,16 @@ export function AnkiDeckStudy({
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                  <DropdownMenuItem onClick={onBack}>
+                  <DropdownMenuItem onClick={() => handleExit(onBack)}>
                     <ArrowLeft aria-hidden="true" />
                     Back to deck
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <div className="px-2 py-1.5 text-[11px] font-medium text-muted-foreground">
-                  Space to reveal, 1–4 to rate
+                  {prefs.keyboardShortcuts
+                    ? "Space to reveal, 1–4 to rate"
+                    : "Keyboard shortcuts off"}
                 </div>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -827,6 +968,18 @@ export function AnkiDeckStudy({
           editingCard={editingCard}
         />
       )}
+
+      <AnkiSettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        prefs={prefs}
+        pendingCount={pendingCount}
+        lastSyncedAtMs={ankiSync.lastSyncedAtMs}
+        isSaving={ankiSync.isSavingPrefs}
+        isSyncing={syncingNow}
+        onSave={ankiSync.savePrefsAsync}
+        onSyncNow={handleSyncClick}
+      />
     </div>
   )
 }

@@ -95,5 +95,11 @@ export interface DeckOverviewPayload {
   futureDue: DeckFutureDuePoint[]
   retentionPct: number | null
   suggestedDeckPaths?: string[]
+  activeLiveExam?: {
+    examId: string
+    title: string
+    attemptId: string
+    expiresAtMs: number
+  } | null
   cards?: BrowseDeckCardItem[]
 }

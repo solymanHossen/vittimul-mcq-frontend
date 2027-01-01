@@ -30,6 +30,14 @@ export function splitDeckPath(name: string): string[] {
   return parts.length > 0 ? parts : [name.trim() || "Untitled"]
 }
 
+export function normalizeDeckPath(name: string): string {
+  return name
+    .split("::")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .join("::")
+}
+
 /**
  * Builds an Anki-style collapsible nested deck tree from flat StudyDeck rows
  * using the standard "::" path separator (zero schema migration required).
