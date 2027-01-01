@@ -733,6 +733,7 @@ export function QuickPracticeClient({
         <>
           <PageHeader
             title="Quick Practice"
+            className="[&_h1]:text-3xl [&_h1]:font-extrabold"
             subtitle="Choose a subject and start practicing."
             actions={
               streakDays > 0 ? (
@@ -749,21 +750,21 @@ export function QuickPracticeClient({
 
           <section
             aria-label="Practice setup"
-            className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-5 p-4 sm:p-6")}
+            className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 p-3.5 shadow-none sm:p-4")}
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xl font-extrabold tracking-tight">
+              <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">
                 Start a practice
               </h2>
-              <span className="text-sm font-semibold text-muted-foreground">
+              <span className="text-sm font-bold text-muted-foreground">
                 {sprintMode === "UNTIMED"
                   ? "180 min limit"
                   : `${sprintMinutes} min`}
               </span>
             </div>
-            <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
               <Field className="min-w-0 gap-2">
-                <FieldLabel htmlFor="sprint-subject">Subject</FieldLabel>
+                <FieldLabel className="text-sm font-bold" htmlFor="sprint-subject">Subject</FieldLabel>
                 <Select
                   value={sprintSubjectId}
                   onValueChange={setSprintSubjectId}
@@ -772,7 +773,7 @@ export function QuickPracticeClient({
                   <SelectTrigger
                     id="sprint-subject"
                     aria-label="Practice subject"
-                    className="h-12 w-full rounded-xl"
+                    className="h-12 w-full rounded-lg text-base font-bold"
                   >
                     <SelectValue placeholder="All subjects" />
                   </SelectTrigger>
@@ -801,7 +802,7 @@ export function QuickPracticeClient({
                 )}
               </Field>
               <Field className="min-w-0 gap-2">
-                <FieldLabel>Questions</FieldLabel>
+                <FieldLabel className="text-sm font-bold">Questions</FieldLabel>
                 <ToggleGroup
                   type="single"
                   value={String(activeSprint)}
@@ -810,25 +811,46 @@ export function QuickPracticeClient({
                   }}
                   disabled={quickLaunchingId !== null}
                   aria-label="Question count"
-                  className="grid w-full grid-cols-4 gap-2"
+                  className="grid w-full grid-cols-4 gap-1.5 rounded-lg bg-muted/50 p-1"
                 >
                   {SPRINT_COUNTS.map((count) => (
                     <ToggleGroupItem
                       key={count}
                       value={String(count)}
                       aria-label={`${count} questions`}
-                      className="h-12 min-w-0 rounded-xl border border-border text-lg font-extrabold tabular-nums data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-accent-text"
+                      className="h-10 min-w-0 rounded-md border border-transparent text-lg font-extrabold sm:text-xl tabular-nums data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-accent-text"
                     >
                       {count}
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
               </Field>
+              <div className="md:col-span-2 xl:col-span-1">
+              <Button
+                size="lg"
+                disabled={
+                  quickLaunchingId !== null ||
+                  (sprintSubjectId !== "ALL" && !sprintSubject)
+                }
+                onClick={handleLaunchSprint}
+                className="h-12 w-full rounded-lg px-5 text-base font-extrabold xl:min-w-52"
+              >
+                {isSprintLaunching ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Play data-icon="inline-start" aria-hidden="true" />
+                )}
+                {isSprintLaunching
+                  ? "Starting…"
+                  : `Start ${activeSprint} questions`}
+                <ChevronRight data-icon="inline-end" aria-hidden="true" />
+              </Button>
+              </div>
             </div>
-            <details className="group/settings rounded-xl border border-border/70">
-              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <details className="group/settings border-t border-border/50">
+              <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-1 py-2 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                 <span>More options</span>
-                <span className="ml-auto min-w-0 truncate text-xs font-medium text-muted-foreground">
+                <span className="ml-auto min-w-0 truncate text-sm font-semibold text-muted-foreground">
                   {sprintMode === "WEAK" ? "Adaptive" : sprintDifficultyLabel} ·{" "}
                   {sprintMode === "UNTIMED"
                     ? "Relaxed"
@@ -937,37 +959,7 @@ export function QuickPracticeClient({
                 </div>
               </div>
             </details>
-            <div className="flex flex-col gap-3 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <p
-                aria-live="polite"
-                aria-atomic="true"
-                className="min-w-0 text-sm font-semibold text-muted-foreground"
-              >
-                {sprintSubject?.name ?? "All subjects"} ·{" "}
-                {sprintMode === "WEAK"
-                  ? "Adaptive difficulty"
-                  : `${sprintDifficultyLabel} difficulty`}
-              </p>
-              <Button
-                size="lg"
-                disabled={
-                  quickLaunchingId !== null ||
-                  (sprintSubjectId !== "ALL" && !sprintSubject)
-                }
-                onClick={handleLaunchSprint}
-                className="h-12 w-full shrink-0 rounded-xl px-6 font-extrabold sm:w-auto"
-              >
-                {isSprintLaunching ? (
-                  <Spinner data-icon="inline-start" />
-                ) : (
-                  <Play data-icon="inline-start" aria-hidden="true" />
-                )}
-                {isSprintLaunching
-                  ? "Starting…"
-                  : `Start ${activeSprint} questions`}
-                <ChevronRight data-icon="inline-end" aria-hidden="true" />
-              </Button>
-            </div>
+
           </section>
           <section
             aria-label="Ready practice presets"
@@ -996,7 +988,7 @@ export function QuickPracticeClient({
                   className={cn(
                     CARD_SURFACE_CLASS,
                     CARD_INTERACTIVE_CLASS,
-                    "flex min-h-20 items-center gap-3 p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    "flex min-h-18 items-center gap-3 px-3.5 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                   )}
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
@@ -1007,10 +999,10 @@ export function QuickPracticeClient({
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-extrabold">
+                    <span className="block text-base font-extrabold">
                       {preset.title}
                     </span>
-                    <span className="mt-0.5 block text-xs font-medium text-muted-foreground">
+                    <span className="mt-0.5 block text-sm font-semibold text-muted-foreground">
                       {preset.mode === "FIX_IT_CUSTOM" && weakTopicCount === 0
                         ? "Available after you practice"
                         : preset.hint}
