@@ -1,7 +1,6 @@
 "use client"
 
-import { CONTENT_CARD } from "@/lib/content-card"
-import { EXAM_CARD_CLASS } from "@/components/platform/exam-card-styles"
+import styles from "./exams-catalog.module.css"
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
@@ -370,7 +369,8 @@ export function ExamsCatalogClient({
           ) : (
             <div
               className={cn(
-                "grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3",
+                styles.grid,
+                "transition-opacity",
                 loading && "opacity-60"
               )}
             >
@@ -404,7 +404,7 @@ export function ExamsCatalogClient({
                 return (
                   <article
                     key={exam.id}
-                    className={cn(EXAM_CARD_CLASS, CONTENT_CARD.root)}
+                    className={styles.card}
                   >
                     <div className="flex flex-col gap-2.5">
                       {/* Top Row: Category + Status pinned cleanly */}
@@ -482,7 +482,7 @@ export function ExamsCatalogClient({
 
                       {/* Title & Schedule Subtitle */}
                       <div className="flex flex-col gap-1.5">
-                        <h2 className={cn(CONTENT_CARD.title, "line-clamp-2")}>
+                        <h2 className={cn(styles.title, "font-display text-foreground")}>
                           {exam.title}
                         </h2>
                         {exam.subjectName && (
@@ -522,7 +522,7 @@ export function ExamsCatalogClient({
                     <div className="mt-auto flex flex-col gap-3">
                       <dl
                         aria-label="Exam details"
-                        className={cn(CONTENT_CARD.meta, CONTENT_CARD.metaRow)}
+                        className={styles.meta}
                       >
                         <div className="flex items-center gap-1.5">
                           <dt>
@@ -574,13 +574,13 @@ export function ExamsCatalogClient({
                         </div>
                       </dl>
 
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className={styles.actions}>
                         {hasStudyMaterial && (
                           <Button
                             asChild
                             variant="outline"
                             size="sm"
-                            className="h-11 rounded-xl px-3 text-sm font-semibold"
+                            className="h-11 rounded-xl px-3 text-sm font-bold"
                           >
                             <Link href={`/study-materials?examId=${exam.id}`}>
                               <BookOpen
@@ -602,7 +602,7 @@ export function ExamsCatalogClient({
                             variant={reminded ? "outline-primary" : "outline"}
                             size="sm"
                             className={cn(
-                              "h-11 flex-1 rounded-xl text-sm font-semibold",
+                              "h-11 flex-1 rounded-xl text-sm font-bold",
                               reminded &&
                                 "border-primary/40 bg-accent text-accent-text hover:text-accent-text"
                             )}
@@ -626,7 +626,7 @@ export function ExamsCatalogClient({
                           <Button
                             asChild
                             size="sm"
-                            className="h-11 flex-1 rounded-xl text-sm font-semibold"
+                            className="h-11 flex-1 rounded-xl text-sm font-bold"
                           >
                             <Link href={`/exams/${exam.id}`}>
                               {exam.videoLesson &&
