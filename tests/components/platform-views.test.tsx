@@ -632,6 +632,11 @@ describe("Platform Interactive UI Views", () => {
       await screen.findByText("Article 7 declares constitutional supremacy.")
     ).toBeInTheDocument()
     expect(screen.getAllByText("1.00 pts").length).toBeGreaterThanOrEqual(1)
+    const breakdown = screen.getByText("View breakdown").closest("details")
+    expect(breakdown).not.toHaveAttribute("open")
+    await user.click(screen.getByText("View breakdown"))
+    expect(breakdown).toHaveAttribute("open")
+    expect(screen.getByText("Score without guesses")).toBeVisible()
   })
 
   it("ExamRoomClient renders all questions together without pagination and supports fullscreen mode", async () => {

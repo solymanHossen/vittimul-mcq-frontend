@@ -98,6 +98,7 @@ import {
 } from "@/components/ui/table"
 import {
   ArrowLeft,
+  ChevronDown,
   ArrowRight,
   Bell,
   Check,
@@ -1482,149 +1483,107 @@ export function ExamRoomClient({
 
     return (
       <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-5 pb-12">
-        {/* Clean Unified Result Summary Card */}
         <section
           aria-label="Exam score summary"
-          className={cn(CARD_SURFACE_CLASS, "overflow-hidden")}
+          className={cn(CARD_SURFACE_CLASS, "overflow-hidden shadow-none")}
         >
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/50 px-5 py-5 sm:px-6">
-            <div className="min-w-0 flex-1">
-              <h1 className="font-display text-lg leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-xl">
-                {attempt.examTitle}
-              </h1>
-              <p className="mt-2 flex items-center gap-2 text-xs font-medium text-muted-foreground tabular-nums">
-                <span>{gradedList.length} questions</span>
-                <span aria-hidden="true">·</span>
-                <span>{formatElapsed(attempt.durationSec)}</span>
-                {attempt.tabSwitchCount > 0 && (
-                  <span className="text-warning">· {attempt.tabSwitchCount} tab switches</span>
-                )}
-              </p>
-            </div>
-
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <ReadingComfortPopover compact />
-              {videoGate?.videoLesson && (
-                <Button
-                  type="button"
-                  variant="outline-primary"
-                  size="sm"
-                  onClick={() => setRewatchDialogOpen(true)}
-                  className="h-9 rounded-md font-bold"
-                >
-                  <PlayCircle data-icon="inline-start" aria-hidden="true" />
-                  Re-watch
-                </Button>
-              )}
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="h-9 rounded-md font-bold"
-              >
+          <div className="px-5 pt-4 sm:px-6 sm:pt-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <Button asChild variant="ghost" size="sm" className="-ml-2 h-9 px-2 text-xs font-medium text-muted-foreground">
                 <Link href="/exams">
                   <ArrowLeft data-icon="inline-start" aria-hidden="true" />
                   Back to Exams
                 </Link>
               </Button>
+              <div className="flex items-center gap-2">
+                {videoGate?.videoLesson && (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setRewatchDialogOpen(true)} className="h-9 px-2 text-xs font-medium text-primary">
+                    <PlayCircle data-icon="inline-start" aria-hidden="true" />
+                    Re-watch
+                  </Button>
+                )}
+                <ReadingComfortPopover compact />
+              </div>
+            </div>
+            <h1 className="font-display text-lg leading-relaxed font-semibold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-xl">
+              {attempt.examTitle}
+            </h1>
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
+              <span>{gradedList.length} questions</span>
+              <span aria-hidden="true">·</span>
+              <span>{formatElapsed(attempt.durationSec)}</span>
+              {attempt.tabSwitchCount > 0 && <span className="text-warning">· {attempt.tabSwitchCount} tab switches</span>}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-5 px-5 py-6 sm:gap-10 sm:px-6 sm:py-7">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Final score</p>
+              <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5 text-[clamp(2rem,7vw,3rem)] leading-none font-bold tracking-[-0.04em] text-primary tabular-nums">
+                {formatCentiMarks(attempt.finalScoreCenti)}
+                <span className="text-sm font-normal tracking-normal text-muted-foreground">pts</span>
+              </p>
+            </div>
+            <div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                <p className="text-xs font-medium text-muted-foreground">Accuracy</p>
+                <p className="text-xl font-semibold tracking-tight text-foreground tabular-nums">{accuracyPct}%</p>
+              </div>
+              <Progress value={accuracyPct} label="Exam accuracy" className="mt-2.5 h-1.5 bg-muted" />
+              <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground tabular-nums">
+                <span className="text-success">{attempt.totalCorrect} correct</span>
+                <span aria-hidden="true"> · </span>
+                <span>{attempt.totalWrong} wrong</span>
+                <span aria-hidden="true"> · </span>
+                <span>{attempt.totalSkipped} skipped</span>
+              </p>
             </div>
           </div>
 
-          <div className={cn("grid grid-cols-2 gap-y-5 px-5 py-5 sm:px-6", meritList && "sm:grid-cols-4")}>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Final score</p>
-              <p className="mt-1.5 text-3xl font-bold tracking-tight text-primary tabular-nums">
-                {formatCentiMarks(attempt.finalScoreCenti)}
-                <span className="ml-1 text-xs font-medium tracking-normal text-muted-foreground">pts</span>
-              </p>
-            </div>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Accuracy</p>
-              <p className="mt-1.5 text-3xl font-bold tracking-tight text-foreground tabular-nums">{accuracyPct}%</p>
-            </div>
-            {meritList && (
-              <>
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground">Your rank{meritList.isHypothetical ? " (estimated)" : ""}</p>
-                  <p className="mt-1.5 text-3xl font-bold tracking-tight text-foreground tabular-nums">
-                    {(meritList.userRank ?? meritList.hypotheticalRank) != null
-                      ? `#${(meritList.userRank ?? meritList.hypotheticalRank)?.toLocaleString()}`
-                      : "—"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground">Cutoff</p>
-                  <p className="mt-1.5 text-3xl font-bold tracking-tight text-foreground tabular-nums">
-                    {typeof meritList.cutoffMarkCenti === "number" ? formatCentiMarks(meritList.cutoffMarkCenti) : "—"}
-                  </p>
-                </div>
-              </>
-            )}
-          </div>
-          {meritList && meritList.totalParticipants > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-5 text-xs text-muted-foreground sm:px-6">
-              <p className="tabular-nums">
-                {meritList.totalParticipants.toLocaleString()} participants
-                {typeof meritList.passedCount === "number" && ` · ${meritList.passedCount.toLocaleString()} passed`}
-              </p>
+          {meritList && (
+            <div className="mx-5 mb-5 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-muted/35 px-4 py-3.5 text-xs sm:mx-6 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-muted-foreground">{meritList.isHypothetical ? "Estimated rank" : "Your rank"}</span>
+                <span className="text-base font-semibold text-foreground tabular-nums">
+                  {(meritList.userRank ?? meritList.hypotheticalRank) != null
+                    ? `#${(meritList.userRank ?? meritList.hypotheticalRank)?.toLocaleString()}` : "—"}
+                  {meritList.totalParticipants > 0 && <span className="ml-1 text-xs font-normal text-muted-foreground">/ {meritList.totalParticipants.toLocaleString()}</span>}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-muted-foreground">Cutoff</span>
+                <span className="font-semibold text-foreground tabular-nums">{typeof meritList.cutoffMarkCenti === "number" ? formatCentiMarks(meritList.cutoffMarkCenti) : "—"}</span>
+              </div>
               {typeof meritList.userPassed === "boolean" && (
-                <span className={cn("inline-flex items-center gap-1.5 font-medium", meritList.userPassed ? "text-success" : "text-muted-foreground")}>
+                <span className={cn("col-span-2 inline-flex items-center gap-1.5 font-medium", meritList.userPassed ? "text-success" : "text-muted-foreground")}>
                   {meritList.userPassed && <Check className="size-3.5" aria-hidden="true" />}
                   {meritList.userPassed ? "Passed cutoff" : "Below cutoff"}
                 </span>
               )}
             </div>
           )}
-          <details className="border-t border-border/50 px-5 sm:px-6">
-            <summary className="cursor-pointer py-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-              Score analysis
+
+          <details className="group border-t border-border/50">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/25 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-6 [&::-webkit-details-marker]:hidden">
+              View breakdown
+              <ChevronDown className="size-3.5 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
             </summary>
-            <div className="grid grid-cols-2 gap-4 pb-4 [&>div]:p-0">
-              <div className="px-5 py-3.5">
-                <p className="text-xs font-semibold text-muted-foreground">
-                  Without Guesses
-                </p>
-                <p className="mt-1 font-display text-xl font-extrabold text-foreground tabular-nums sm:text-2xl">
-                  {formatCentiMarks(attempt.whatIfNoGuessScoreCenti)} pts
-                </p>
-                <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-                  Sure answers only
-                </p>
-              </div>
-
-              <div className="px-5 py-3.5">
-                <p className="text-xs font-semibold text-muted-foreground">
-                  Changed Loss
-                </p>
-                <p
-                  className={cn(
-                    "mt-1 font-display text-xl font-extrabold tabular-nums sm:text-2xl",
-                    attempt.secondThoughtLossCenti > 0
-                      ? "text-warning"
-                      : "text-foreground"
-                  )}
-                >
-                  {attempt.secondThoughtLossCenti > 0
-                    ? `-${formatCentiMarks(attempt.secondThoughtLossCenti)} pts`
-                    : "0.00 pts"}
-                </p>
-                <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-                  {attempt.secondThoughtLossCenti > 0
-                    ? "Switched off right"
-                    : "No answer loss"}
-                </p>
-              </div>
+            <div className="border-t border-border/50 px-5 py-4 sm:px-6">
+              <dl className="grid grid-cols-2 gap-4 text-xs">
+                <div>
+                  <dt className="text-muted-foreground">Score without guesses</dt>
+                  <dd className="mt-1.5 text-base font-semibold text-foreground tabular-nums">{formatCentiMarks(attempt.whatIfNoGuessScoreCenti)} pts</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Marks lost after changing answers</dt>
+                  <dd className="mt-1.5 text-base font-semibold text-foreground tabular-nums">{attempt.secondThoughtLossCenti > 0 ? `−${formatCentiMarks(attempt.secondThoughtLossCenti)}` : "0.00"} pts</dd>
+                </div>
+              </dl>
+              {typeof meritList?.passedCount === "number" && <p className="mt-4 text-xs text-muted-foreground">{meritList.passedCount.toLocaleString()} of {meritList.totalParticipants.toLocaleString()} participants passed.</p>}
             </div>
-          </details>
-
-          {/* Subject-Wise Mark Sheet Table */}
-          {Array.isArray(attempt.subjectMarkSheet) &&
-            attempt.subjectMarkSheet.length > 0 && (
-              <details className="border-t border-border/50">
-                <summary className="cursor-pointer px-5 py-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-6">
-                  বিষয়ভিত্তিক ফলাফল
-                </summary>
-                <CardContent className="p-0">
+            {Array.isArray(attempt.subjectMarkSheet) && attempt.subjectMarkSheet.length > 0 && (
+              <div className="border-t border-border/50">
+                <h2 className="px-5 pt-4 pb-2 text-xs font-medium text-muted-foreground sm:px-6">বিষয়ভিত্তিক ফলাফল</h2>
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-muted/35">
@@ -1667,15 +1626,9 @@ export function ExamRoomClient({
                       ))}
                     </TableBody>
                   </Table>
-                </CardContent>
-              </details>
+              </div>
             )}
-
-          <Progress
-            value={accuracyPct}
-            label="Exam accuracy"
-            className="h-0.5 rounded-none"
-          />
+          </details>
         </section>
 
         {/* Official Live Exam Merit List (shown once live exam concludes / publishes) */}
