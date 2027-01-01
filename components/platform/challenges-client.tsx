@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { Controller, useWatch } from "react-hook-form"
@@ -796,7 +797,12 @@ export function ChallengesClient({
         aria-label="Battle statistics"
         className="grid grid-cols-2 gap-4 xl:grid-cols-4"
       >
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-sm font-extrabold text-muted-foreground">
               Matches Played
@@ -811,7 +817,12 @@ export function ChallengesClient({
           </p>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-sm font-extrabold text-muted-foreground">
               Battles Won
@@ -833,7 +844,12 @@ export function ChallengesClient({
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-sm font-extrabold text-muted-foreground">
               Battle XP
@@ -853,7 +869,12 @@ export function ChallengesClient({
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-sm font-extrabold text-muted-foreground">
               Open Rooms
@@ -875,7 +896,12 @@ export function ChallengesClient({
           aria-label="1v1 Battle arena"
           className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12"
         >
-          <div className="flex min-w-0 flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6 xl:col-span-8">
+          <div
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "flex min-w-0 flex-col gap-5 p-4 sm:p-5 xl:col-span-8"
+            )}
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <Swords
@@ -1114,7 +1140,12 @@ export function ChallengesClient({
             )}
           </div>
 
-          <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6 xl:col-span-4">
+          <div
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "flex min-w-0 flex-col gap-4 p-4 sm:p-5 xl:col-span-4"
+            )}
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2.5">
                 <Trophy
@@ -1195,7 +1226,9 @@ export function ChallengesClient({
             aria-label="Friend challenge rooms"
             className="grid grid-cols-1 gap-5 xl:grid-cols-2"
           >
-            <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+            <div
+              className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-4 p-4 sm:p-5")}
+            >
               <div className="flex items-start gap-3">
                 <Hash
                   className="mt-0.5 size-6 shrink-0 text-accent-text"
@@ -1243,7 +1276,9 @@ export function ChallengesClient({
               </form>
             </div>
 
-            <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+            <div
+              className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-4 p-4 sm:p-5")}
+            >
               <div className="flex items-start gap-3">
                 <Plus
                   className="mt-0.5 size-6 shrink-0 text-success"
@@ -1330,7 +1365,10 @@ export function ChallengesClient({
               {filteredChallenges.map((c) => (
                 <article
                   key={c.id}
-                  className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+                  className={cn(
+                    CARD_SURFACE_CLASS,
+                    "flex min-w-0 flex-col justify-between gap-5 p-4 sm:p-5"
+                  )}
                 >
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between gap-2">
@@ -1423,7 +1461,7 @@ export function ChallengesClient({
       {showMnemonics && (filteredMnemonics.length > 0 || section === "MNEMONICS") && (
         <section
           aria-label="Community mnemonics"
-          className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+          className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-4 p-4 sm:p-5")}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">

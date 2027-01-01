@@ -1,6 +1,10 @@
 "use client"
 
 import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
+import {
   EXAM_CARD_CLASS,
   EXAM_CARD_STATS_CLASS,
   EXAM_CARD_ACTIONS_CLASS,
@@ -487,7 +491,12 @@ export function QuestionBankClient({
         className="flex w-full min-w-0 flex-col gap-5 pb-12"
         data-offline-tick={offlineTick}
       >
-        <header className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:flex-row sm:items-center sm:p-6">
+        <header
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6"
+          )}
+        >
           <div className="flex min-w-0 items-start gap-3">
             <Button
               type="button"
@@ -654,7 +663,8 @@ export function QuestionBankClient({
                 <article
                   key={q.id}
                   className={cn(
-                    "flex flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6",
+                    CARD_SURFACE_CLASS,
+                    "flex flex-col gap-4 p-4 sm:p-5",
                     readingSurfaceClass(readingTheme),
                     checkedForAudio && "border-primary/45 bg-accent/25"
                   )}
@@ -1002,7 +1012,11 @@ export function QuestionBankClient({
                 <Link
                   key={child.id}
                   href={`/question-bank/${child.id}`}
-                  className="group flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/35 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
+                  className={cn(
+                    CARD_SURFACE_CLASS,
+                    CARD_INTERACTIVE_CLASS,
+                    "group flex min-w-0 flex-col justify-between gap-5 p-4 ease-out hover:bg-muted/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+                  )}
                 >
                   <div className="flex flex-col gap-4">
                     <div className="flex w-full items-center justify-between gap-3">
@@ -1366,7 +1380,11 @@ export function QuestionBankClient({
                     topicId: t.topicId,
                   })
                 }}
-                className="group flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/35"
+                className={cn(
+                  CARD_SURFACE_CLASS,
+                  CARD_INTERACTIVE_CLASS,
+                  "group flex flex-col justify-between gap-4 p-4 text-left transition-colors hover:bg-muted/35"
+                )}
               >
                 <div className="flex flex-col gap-1.5">
                   <Badge
@@ -1444,7 +1462,11 @@ export function QuestionBankClient({
                     authority: auth.authority,
                   })
                 }}
-                className="group flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/35"
+                className={cn(
+                  CARD_SURFACE_CLASS,
+                  CARD_INTERACTIVE_CLASS,
+                  "group flex flex-col justify-between gap-4 p-4 text-left transition-colors hover:bg-muted/35"
+                )}
               >
                 <div className="flex flex-col gap-2">
                   <span className="flex size-10 items-center justify-center rounded-lg bg-accent text-accent-text">
@@ -1521,7 +1543,11 @@ export function QuestionBankClient({
               <Link
                 key={folder.id}
                 href={`/question-bank/${folder.id}`}
-                className="group flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/35 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
+                className={cn(
+                  CARD_SURFACE_CLASS,
+                  CARD_INTERACTIVE_CLASS,
+                  "group flex min-w-0 flex-col justify-between gap-5 p-4 text-left ease-out hover:bg-muted/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+                )}
               >
                 <div className="flex flex-col gap-4">
                   <div className="flex w-full items-center justify-between gap-3">

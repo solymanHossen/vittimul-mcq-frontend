@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 import { CategoryBadge } from "@/components/ui/category-badge"
 
 import { useCallback, useMemo, useState } from "react"
@@ -675,7 +679,12 @@ export function StudyMaterialsClient() {
           <Skeleton className="h-10 w-52 rounded-md" />
           <Skeleton className="h-10 w-full rounded-md sm:w-80" />
         </div>
-        <div className="flex flex-col divide-y divide-border/50 overflow-hidden rounded-lg border border-border/60 bg-surface-elevated">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex flex-col divide-y divide-border/50 overflow-hidden"
+          )}
+        >
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="flex items-center gap-4 p-4">
               <Skeleton className="aspect-video w-40 shrink-0 rounded-md" />
@@ -693,7 +702,7 @@ export function StudyMaterialsClient() {
 
   if (!data) {
     return (
-      <div className="rounded-lg border border-border bg-surface-elevated py-10 shadow-xs">
+      <div className={cn(CARD_SURFACE_CLASS, "py-10")} >
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -767,7 +776,10 @@ export function StudyMaterialsClient() {
             return (
               <Card
                 key={topic.id}
-                className="flex min-w-0 flex-col justify-between gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs"
+                className={cn(
+                  CARD_SURFACE_CLASS,
+                  "flex min-w-0 flex-col justify-between gap-4 p-4"
+                )}
               >
                 <div className="flex flex-col gap-3.5">
                   <div className="flex items-start justify-between gap-3">
@@ -775,7 +787,7 @@ export function StudyMaterialsClient() {
                       <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-sm font-extrabold text-accent-text tabular-nums">
                         {String(topic.order || idx + 1).padStart(2, "0")}
                       </span>
-                      <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-xl">
+                      <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-xl">
                         {topic.name}
                       </h2>
                     </div>
@@ -935,7 +947,7 @@ export function StudyMaterialsClient() {
         </div>
 
         {data.confusionGroups.length > 0 && (
-          <Card className="rounded-lg border border-border bg-surface-elevated py-4 shadow-2xs">
+          <Card className={cn(CARD_SURFACE_CLASS, "py-4")} >
             <CardHeader className="flex flex-row items-center gap-2.5 px-5">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
                 <BookOpen
@@ -1139,7 +1151,10 @@ export function StudyMaterialsClient() {
       {selectedExam ? (
         <section
           aria-label="Selected exam study plan"
-          className="flex flex-col gap-3.5 rounded-lg border border-border/75 bg-surface-elevated p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:px-5"
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex flex-col gap-3.5 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+          )}
         >
           <div className="flex min-w-0 flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -1169,7 +1184,7 @@ export function StudyMaterialsClient() {
                   </Badge>
                 )}
             </div>
-            <h2 className="font-display text-base leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg">
+            <h2 className="font-display text-base leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg">
               {selectedExam.title}
             </h2>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
@@ -1258,7 +1273,10 @@ export function StudyMaterialsClient() {
       ) : (
         <section
           aria-label="Study materials progress summary"
-          className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-lg border border-border/70 bg-surface-elevated px-4 py-2.5 text-xs font-semibold text-muted-foreground tabular-nums shadow-2xs sm:text-sm"
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-2.5 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm"
+          )}
         >
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <span className="inline-flex items-center gap-1.5">
@@ -1331,7 +1349,7 @@ export function StudyMaterialsClient() {
         <OfflinePacksPanel />
       ) : view === "VIDEOS" ? (
         filteredVideoItems.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border bg-surface-elevated py-10 shadow-2xs">
+          <div className={cn(CARD_SURFACE_CLASS, "border-dashed py-10")} >
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -1380,7 +1398,8 @@ export function StudyMaterialsClient() {
           <div className="flex flex-col gap-2.5">
             <div
               className={cn(
-                "divide-y divide-border/55 overflow-hidden rounded-lg border border-border/75 bg-surface-elevated shadow-2xs transition-opacity",
+                CARD_SURFACE_CLASS,
+                "divide-y divide-border/55 overflow-hidden transition-opacity",
                 fetching && "opacity-60"
               )}
             >
@@ -1644,7 +1663,7 @@ export function StudyMaterialsClient() {
         )
       ) : /* SUBJECTS GRID VIEW */
       subjects.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border bg-surface-elevated py-10 shadow-2xs">
+        <div className={cn(CARD_SURFACE_CLASS, "border-dashed py-10")} >
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -1692,7 +1711,11 @@ export function StudyMaterialsClient() {
                   key={subject.id}
                   type="button"
                   onClick={() => setSelectedSubjectId(subject.id)}
-                  className="group flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/35 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
+                  className={cn(
+                    CARD_SURFACE_CLASS,
+                    CARD_INTERACTIVE_CLASS,
+                    "group flex min-w-0 flex-col justify-between gap-5 p-4 text-left ease-out hover:bg-muted/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+                  )}
                 >
                   <div className="flex flex-col gap-4">
                     <div className="flex items-start justify-between gap-3">
@@ -1734,7 +1757,7 @@ export function StudyMaterialsClient() {
                         ))}
                     </div>
 
-                    <h2 className="line-clamp-2 font-display text-base leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg">
+                    <h2 className="line-clamp-2 font-display text-base leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg">
                       {subject.name}
                     </h2>
                   </div>

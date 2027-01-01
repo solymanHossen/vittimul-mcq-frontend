@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -696,7 +700,7 @@ export function QuestGameClient() {
     return (
       <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-5">
         {/* Clean Minimal Top Bar */}
-        <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-4 shadow-2xs">
+        <div className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 p-4")} >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
               <Button
@@ -824,7 +828,10 @@ export function QuestGameClient() {
         {rescueState ? (
           <section
             aria-label="Mistake Rescue"
-            className="flex flex-col gap-5 rounded-lg border border-warning/40 bg-surface-elevated p-6 shadow-2xs"
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "flex flex-col gap-5 border-warning/40 p-4"
+            )}
           >
             <div className="flex items-center gap-3">
               <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
@@ -957,7 +964,7 @@ export function QuestGameClient() {
           /* Big, Bold, Ultra-Clean Question Card */
           <section
             aria-label="Current question"
-            className="flex flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-7"
+            className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-5 p-4 sm:p-7")}
           >
             {currentQuestion.isConfusionTrap && (
               <div>
@@ -1175,7 +1182,9 @@ export function QuestGameClient() {
 
     return (
       <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-5">
-        <section className="flex flex-col gap-6 rounded-lg border border-border bg-surface-elevated p-6 shadow-2xs sm:p-7">
+        <section
+          className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-6 p-4 sm:p-7")}
+        >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
               <span
@@ -1280,7 +1289,9 @@ export function QuestGameClient() {
         </section>
 
         {/* Clean Answer Review */}
-        <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+        <section
+          className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 p-4 sm:p-5")}
+        >
           <h3 className="font-display text-lg font-extrabold text-foreground">
             Review
           </h3>
@@ -1724,7 +1735,11 @@ export function QuestGameClient() {
                 key={subject.id}
                 type="button"
                 onClick={() => selectSubject(subject.id)}
-                className="group flex w-full cursor-pointer flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-colors hover:border-primary/50 hover:bg-muted/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:p-6"
+                className={cn(
+                  CARD_SURFACE_CLASS,
+                  CARD_INTERACTIVE_CLASS,
+                  "group flex w-full cursor-pointer flex-col justify-between gap-5 p-4 text-left transition-colors hover:bg-muted/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:p-5"
+                )}
               >
                 <div className="flex items-start justify-between gap-3">
                   <span

@@ -1,5 +1,7 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
+
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import {
@@ -259,7 +261,12 @@ export function NotificationsCenterClient() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface-elevated p-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+      <div
+        className={cn(
+          CARD_SURFACE_CLASS,
+          "flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
+        )}
+      >
         <div
           role="group"
           aria-label="Filter notifications by read state"
@@ -341,7 +348,7 @@ export function NotificationsCenterClient() {
           ))}
         </div>
       ) : grouped.length === 0 ? (
-        <Card className="rounded-xl border-border bg-surface-elevated">
+        <Card className="rounded-2xl border-border bg-surface-elevated">
           <CardContent className="p-8">
             <EmptyState
               icon={<Bell aria-hidden="true" />}
@@ -384,7 +391,12 @@ export function NotificationsCenterClient() {
               <h2 className="px-1 text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
                 {group.label}
               </h2>
-              <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-2xs">
+              <div
+                className={cn(
+                  CARD_SURFACE_CLASS,
+                  "flex flex-col divide-y divide-border overflow-hidden"
+                )}
+              >
                 {group.items.map((item) => {
                   const meta = getNotificationMeta(item.type)
                   const safeHref = sanitizeNotificationHref(item.href)

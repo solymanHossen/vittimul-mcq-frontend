@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -222,7 +226,10 @@ export function ExamRoutinePanel() {
       {agenda && (
         <section
           aria-label="Today's activities summary"
-          className="grid grid-cols-2 gap-3 rounded-xl border border-primary/20 bg-surface-elevated p-4 shadow-2xs sm:grid-cols-5"
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "grid grid-cols-2 gap-3 border-primary/20 p-4 sm:grid-cols-5"
+          )}
         >
           <div className="col-span-2 flex flex-col justify-center sm:col-span-1">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-accent-text uppercase">
@@ -429,7 +436,11 @@ export function ExamRoutinePanel() {
                   return (
                     <article
                       key={exam.id}
-                      className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface-elevated p-5 shadow-2xs transition-colors hover:border-primary/40"
+                      className={cn(
+                        CARD_SURFACE_CLASS,
+                        CARD_INTERACTIVE_CLASS,
+                        "flex flex-col justify-between gap-4 p-4 transition-colors"
+                      )}
                     >
                       <div className="flex flex-col gap-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -795,7 +806,11 @@ export function CentralResultsPanel() {
           {results.map((r) => (
             <article
               key={r.attemptId}
-              className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface-elevated p-5 shadow-2xs transition-colors hover:border-primary/40"
+              className={cn(
+                CARD_SURFACE_CLASS,
+                CARD_INTERACTIVE_CLASS,
+                "flex flex-col justify-between gap-4 p-4 transition-colors"
+              )}
             >
               <div className="flex flex-col gap-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">

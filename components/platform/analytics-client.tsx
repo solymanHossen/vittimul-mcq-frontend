@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -494,7 +495,12 @@ export function AnalyticsClient() {
         aria-label="Performance"
         className="grid grid-cols-2 gap-3.5 xl:grid-cols-4 xl:gap-4"
       >
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
               Accuracy
@@ -526,7 +532,12 @@ export function AnalyticsClient() {
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
               Average Score
@@ -559,7 +570,12 @@ export function AnalyticsClient() {
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
               Guess Loss
@@ -598,7 +614,12 @@ export function AnalyticsClient() {
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
               Due Reviews
@@ -636,7 +657,12 @@ export function AnalyticsClient() {
         aria-label="Activity and score diagnostics"
         className="grid grid-cols-1 gap-5 lg:grid-cols-12"
       >
-        <div className="flex min-w-0 flex-col gap-5 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6 lg:col-span-7">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col gap-5 p-4 sm:p-5 lg:col-span-7"
+          )}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
@@ -646,7 +672,7 @@ export function AnalyticsClient() {
                   aria-hidden="true"
                 />
               </span>
-              <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
+              <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
                 Daily Output
               </h2>
             </div>
@@ -806,7 +832,12 @@ export function AnalyticsClient() {
         </div>
 
         {/* Score Diagnostics Card */}
-        <div className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6 lg:col-span-5">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-5 p-4 sm:p-5 lg:col-span-5"
+          )}
+        >
           <div className="flex flex-col gap-4">
             <div className="flex items-center gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
@@ -816,7 +847,7 @@ export function AnalyticsClient() {
                   aria-hidden="true"
                 />
               </span>
-              <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
+              <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
                 Score Diagnostics
               </h2>
             </div>
@@ -871,13 +902,15 @@ export function AnalyticsClient() {
         aria-label="Topics and attempts"
       >
         {/* Topic Mastery Card */}
-        <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6">
+        <div
+          className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-4 p-4 sm:p-5")}
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-success-subtle text-success">
                 <Target className="size-5" strokeWidth={2} aria-hidden="true" />
               </span>
-              <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
+              <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
                 Topic Mastery
               </h2>
             </div>
@@ -949,7 +982,9 @@ export function AnalyticsClient() {
         </div>
 
         {/* Recent Attempts Card */}
-        <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6">
+        <div
+          className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-4 p-4 sm:p-5")}
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
@@ -959,7 +994,7 @@ export function AnalyticsClient() {
                   aria-hidden="true"
                 />
               </span>
-              <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
+              <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
                 Recent Attempts
               </h2>
             </div>

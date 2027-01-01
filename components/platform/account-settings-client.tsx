@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -397,7 +398,10 @@ export function AccountSettingsClient({
       {/* Modern Identity Banner */}
       <section
         aria-label="Account identity"
-        className="relative isolate flex flex-col justify-between gap-5 overflow-hidden rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6 lg:flex-row lg:items-center"
+        className={cn(
+          CARD_SURFACE_CLASS,
+          "relative isolate flex flex-col justify-between gap-5 overflow-hidden p-4 sm:p-5 lg:flex-row lg:items-center"
+        )}
       >
         <div
           aria-hidden="true"
@@ -412,7 +416,7 @@ export function AccountSettingsClient({
           </Avatar>
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate font-display text-xl leading-snug font-bold tracking-tight text-foreground sm:text-2xl">
+              <h2 className="truncate font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
                 {currentUser.name || "Your Account"}
               </h2>
               <Badge
@@ -565,7 +569,7 @@ export function AccountSettingsClient({
           {/* Personal Information Card */}
           <section
             aria-label="Personal information"
-            className="rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
+            className={cn(CARD_SURFACE_CLASS, "p-4 sm:p-5")}
           >
             <form
               onSubmit={profileForm.handleSubmit(handleSaveProfile)}
@@ -577,7 +581,7 @@ export function AccountSettingsClient({
                   <User className="size-5" strokeWidth={2} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
+                  <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
                     Personal Information
                   </h2>
                   <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
@@ -687,7 +691,10 @@ export function AccountSettingsClient({
           {/* Student ID & Referral Program Card */}
           <section
             aria-label="Student ID and referral program"
-            className="grid grid-cols-1 gap-4 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:grid-cols-2 sm:p-6"
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5"
+            )}
           >
             <div className="flex flex-col justify-between gap-3 rounded-lg border border-border/70 bg-muted/30 p-4">
               <div>
@@ -767,14 +774,14 @@ export function AccountSettingsClient({
           {/* Mobile Number Verification Card */}
           <section
             aria-label="Mobile number verification"
-            className="flex flex-col gap-5 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
+            className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-5 p-4 sm:p-5")}
           >
             <div className="flex items-start gap-3.5">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-success-subtle text-success">
                 <Phone className="size-5" strokeWidth={2} aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
+                <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
                   Mobile Number
                 </h2>
                 <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
@@ -998,7 +1005,7 @@ export function AccountSettingsClient({
           <div className="flex min-w-0 flex-col gap-5">
             <section
               aria-label="Password management"
-              className="rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
+              className={cn(CARD_SURFACE_CLASS, "p-4 sm:p-5")}
             >
               <form
                 onSubmit={passwordForm.handleSubmit(handleChangePassword)}
@@ -1014,7 +1021,7 @@ export function AccountSettingsClient({
                     />
                   </span>
                   <div className="min-w-0">
-                    <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
+                    <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
                       {hasPassword ? "Change Password" : "Set Account Password"}
                     </h2>
                     <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
@@ -1230,13 +1237,13 @@ export function AccountSettingsClient({
             {!currentUser.isSyntheticEmail && (
               <section
                 aria-label="Primary email"
-                className="flex items-center gap-3.5 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
+                className={cn(CARD_SURFACE_CLASS, "flex items-center gap-3.5 p-4 sm:p-5")}
               >
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
                   <Mail className="size-5" strokeWidth={2} aria-hidden="true" />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <h2 className="font-display text-base font-bold text-foreground sm:text-lg">
+                  <h2 className="font-display text-base font-extrabold text-foreground sm:text-lg">
                     Primary Email
                   </h2>
                   <p className="truncate text-sm font-medium text-muted-foreground">
@@ -1258,7 +1265,7 @@ export function AccountSettingsClient({
           {/* Right Column: Active Sessions & Devices */}
           <section
             aria-label="Active sessions and devices"
-            className="flex min-w-0 flex-col gap-5 rounded-lg border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6"
+            className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-5 p-4 sm:p-5")}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3.5">
@@ -1270,7 +1277,7 @@ export function AccountSettingsClient({
                   />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-foreground sm:text-xl">
+                  <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
                     Active Sessions &amp; Devices
                   </h2>
                   <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">

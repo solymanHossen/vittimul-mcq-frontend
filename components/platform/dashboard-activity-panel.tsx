@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import Link from "next/link"
 import {
@@ -110,11 +111,11 @@ export function DashboardActivityPanel({
       className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]"
     >
       <div
-        className="flex min-w-0 flex-col rounded-2xl border border-border/70 bg-surface-elevated p-4"
+        className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col p-4")}
         aria-busy={loading}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold tracking-tight">Daily Output</h2>
+          <h2 className="text-lg font-extrabold tracking-tight">Daily Output</h2>
           <ToggleGroup
             type="single"
             value={metric}
@@ -332,9 +333,9 @@ export function DashboardActivityPanel({
         )}
       </div>
 
-      <div className="flex min-w-0 flex-col rounded-2xl border border-border/70 bg-surface-elevated p-4">
+      <div className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col p-4")} >
         <div className="mb-2 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-bold tracking-tight">Leaderboard</h2>
+          <h2 className="text-lg font-extrabold tracking-tight">Leaderboard</h2>
           <Button
             asChild
             variant="ghost"

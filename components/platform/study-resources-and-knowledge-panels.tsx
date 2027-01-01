@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -226,7 +230,11 @@ export function StudyResourcesPanel({
             return (
               <article
                 key={res.id}
-                className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface-elevated p-5 shadow-2xs transition-colors hover:border-primary/40"
+                className={cn(
+                  CARD_SURFACE_CLASS,
+                  CARD_INTERACTIVE_CLASS,
+                  "flex flex-col justify-between gap-4 p-4 transition-colors"
+                )}
               >
                 <div className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between gap-2">
@@ -492,7 +500,7 @@ export function KnowledgeHubPanel() {
             return (
               <article
                 key={entry.id}
-                className="flex flex-col gap-3 rounded-xl border border-border bg-surface-elevated p-5 shadow-2xs"
+                className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 p-4")}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
@@ -599,7 +607,10 @@ export function OfflinePacksPanel() {
         {packs.map((pack) => (
           <article
             key={pack.id}
-            className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface-elevated p-5 shadow-2xs"
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "flex flex-col justify-between gap-3 p-4"
+            )}
           >
             <div>
               <div className="mb-2 flex items-center justify-between gap-2">

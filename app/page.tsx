@@ -1,3 +1,9 @@
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
+import { cn } from "@/lib/utils"
+
 import type { Metadata } from "next"
 import Link from "next/link"
 import Image from "next/image"
@@ -274,7 +280,11 @@ export default function HomePage() {
                 <LandingResources />
                 <Link
                   href="/community"
-                  className="group flex transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md items-center gap-3 rounded-2xl border border-border bg-surface-elevated shadow-sm px-5 py-4 hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                  className={cn(
+                    CARD_SURFACE_CLASS,
+                    CARD_INTERACTIVE_CLASS,
+                    "group flex items-center gap-3 px-5 py-4 ease-out hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                  )}
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
                     <MessageSquare className="size-4.5" aria-hidden="true" />

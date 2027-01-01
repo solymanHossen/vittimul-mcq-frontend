@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { Controller } from "react-hook-form"
@@ -605,7 +606,10 @@ export function AdminArchivePanel({
           return (
             <div
               key={card.label}
-              className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-surface-elevated p-4 shadow-2xs sm:p-5"
+              className={cn(
+                CARD_SURFACE_CLASS,
+                "flex min-w-0 flex-col gap-2.5 p-4 sm:p-5"
+              )}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-sm font-extrabold text-muted-foreground">
@@ -919,7 +923,7 @@ export function AdminArchivePanel({
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+        <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")} >
           <Table>
             <TableHeader>
               <TableRow>

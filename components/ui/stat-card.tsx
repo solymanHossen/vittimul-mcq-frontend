@@ -1,5 +1,6 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 
 interface StatCardProps {
   label: string
@@ -49,7 +50,8 @@ export function StatCard({
     <div
       data-slot="stat-card"
       className={cn(
-        "flex min-w-0 items-center gap-3 rounded-lg border border-border bg-surface-elevated px-3.5 py-2.5 shadow-2xs",
+        CARD_SURFACE_CLASS,
+        "flex min-w-0 items-center gap-3 px-3.5 py-2.5",
         className
       )}
     >

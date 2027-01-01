@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 import { useState } from "react"
 import Link from "next/link"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
@@ -281,7 +285,12 @@ export function FavoritesClient({
           ))}
         </div>
       ) : query.isError ? (
-        <section className="flex flex-col items-center gap-4 rounded-lg border border-border bg-surface-elevated p-6 text-center shadow-2xs sm:p-8">
+        <section
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex flex-col items-center gap-4 p-4 text-center sm:p-8"
+          )}
+        >
           <span className="flex size-12 items-center justify-center rounded-lg bg-warning-subtle text-warning">
             <Lock className="size-6" aria-hidden="true" />
           </span>
@@ -380,7 +389,11 @@ export function FavoritesClient({
               return (
                 <article
                   key={item.questionId}
-                  className="flex flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6"
+                  className={cn(
+                    CARD_SURFACE_CLASS,
+                    CARD_INTERACTIVE_CLASS,
+                    "flex flex-col gap-4 p-4 ease-out sm:p-5"
+                  )}
                 >
                   <div className="flex w-full flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">

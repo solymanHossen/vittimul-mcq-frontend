@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
@@ -360,7 +364,10 @@ export function AiTutorClient() {
         {/* Sessions History Column */}
         <section
           aria-label="Chat sessions"
-          className="order-last flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6 xl:order-first xl:col-span-3"
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "order-last flex min-w-0 flex-col gap-4 p-4 sm:p-5 xl:order-first xl:col-span-3"
+          )}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -434,7 +441,10 @@ export function AiTutorClient() {
         {/* Active Chat Workspace */}
         <section
           aria-label="AI Tutor conversation"
-          className="flex h-148 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-surface-elevated shadow-2xs xl:col-span-9"
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex h-148 min-w-0 flex-col overflow-hidden xl:col-span-9"
+          )}
         >
           <div className="flex items-center justify-between gap-3 border-b border-border/75 px-5 py-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -483,7 +493,11 @@ export function AiTutorClient() {
                       type="button"
                       disabled={sending}
                       onClick={() => void sendMessage(item.prompt)}
-                      className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-surface-elevated p-5 text-left transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/35 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                      className={cn(
+                        CARD_SURFACE_CLASS,
+                        CARD_INTERACTIVE_CLASS,
+                        "flex flex-col justify-between gap-4 p-4 text-left ease-out hover:bg-muted/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                      )}
                     >
                       <Badge
                         variant="accent"

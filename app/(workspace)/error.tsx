@@ -1,5 +1,7 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
+import { cn } from "@/lib/utils"
 import { useEffect } from "react"
 import Link from "next/link"
 import { RefreshCw, Home } from "lucide-react"
@@ -18,7 +20,9 @@ export default function WorkspaceError({
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center p-4">
-      <section className="w-full max-w-lg rounded-lg border border-border bg-surface-elevated p-8 text-center shadow-sm">
+      <section
+        className={cn(CARD_SURFACE_CLASS, "w-full max-w-lg p-8 text-center")}
+      >
         <span className="mx-auto mb-5 flex size-12 items-center justify-center rounded-md bg-destructive-subtle text-destructive-text">
           <RefreshCw className="size-6" aria-hidden="true" />
         </span>

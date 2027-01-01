@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -540,8 +541,10 @@ export function AnkiDeckWorkspace({
             }
           />
         ) : (
-          <section className="flex flex-col gap-5 rounded-3xl border border-border bg-surface-elevated p-5 sm:p-6">
-            <h2 className="text-2xl font-semibold tracking-tight">
+          <section
+            className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-5 p-4 sm:p-5")}
+          >
+            <h2 className="text-2xl font-extrabold tracking-tight">
               Add your first cards
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -605,7 +608,7 @@ export function AnkiDeckWorkspace({
             return (
               <article
                 key={card.id}
-                className="flex min-w-0 flex-col gap-4 rounded-3xl border border-border bg-surface-elevated p-5 sm:p-6"
+                className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-4 p-4 sm:p-5")}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -719,7 +722,7 @@ export function AnkiDeckWorkspace({
                     </Button>
                   </div>
                 </div>
-                <h3 className="text-xl leading-snug font-semibold tracking-tight wrap-anywhere sm:text-2xl">
+                <h3 className="text-xl leading-snug font-extrabold tracking-tight wrap-anywhere sm:text-2xl">
                   {card.front}
                 </h3>
                 <details className="group/answer rounded-2xl bg-muted/35 px-4">

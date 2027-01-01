@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useMemo, useState } from "react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
@@ -297,7 +298,12 @@ export function LeaderboardClient() {
         aria-label="Your ranking"
         className="grid grid-cols-2 gap-4 xl:grid-cols-4"
       >
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-sm font-extrabold text-muted-foreground">
               Your Rank
@@ -312,7 +318,12 @@ export function LeaderboardClient() {
           </p>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-sm font-extrabold text-muted-foreground">
               Total Points
@@ -332,7 +343,12 @@ export function LeaderboardClient() {
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-sm font-extrabold text-muted-foreground">
               Exams Taken
@@ -347,7 +363,12 @@ export function LeaderboardClient() {
           </p>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-sm font-extrabold text-muted-foreground">
               Battles Won
@@ -387,7 +408,8 @@ export function LeaderboardClient() {
                   <article
                     key={entry.userId}
                     className={cn(
-                      "flex min-w-0 flex-col justify-between gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6",
+                      CARD_SURFACE_CLASS,
+                      "flex min-w-0 flex-col justify-between gap-4 p-4 sm:p-5",
                       visual.borderClass,
                       isMe && "bg-accent/35"
                     )}
@@ -463,7 +485,7 @@ export function LeaderboardClient() {
           {/* Full Rankings Table */}
           <section
             aria-label="Full leaderboard rankings"
-            className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+            className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-4 p-4 sm:p-5")}
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">

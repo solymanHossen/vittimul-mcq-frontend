@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { Controller, useWatch } from "react-hook-form"
 import Link from "next/link"
@@ -535,7 +536,12 @@ export function DashboardHubClient() {
           onLaunchPractice={handleLaunchPractice}
         />
         {summary.todayAgenda && summary.todayAgenda.totalLiveExams > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-surface-elevated px-4 py-3 text-xs font-bold shadow-2xs sm:px-5 sm:text-sm">
+          <div
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "flex flex-wrap items-center justify-between gap-3 border-primary/20 px-4 py-3 text-xs font-bold sm:px-5 sm:text-sm"
+            )}
+          >
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
               <span className="font-extrabold text-accent-text">
                 Today&apos;s Live Agenda:
@@ -807,7 +813,10 @@ export function DashboardHubClient() {
 
       <section
         aria-label="Performance metrics"
-        className="grid grid-cols-2 gap-x-4 gap-y-4 rounded-2xl border border-border bg-surface-elevated px-4 py-3 sm:grid-cols-4 sm:py-4"
+        className={cn(
+          CARD_SURFACE_CLASS,
+          "grid grid-cols-2 gap-x-4 gap-y-4 px-4 py-3 sm:grid-cols-4 sm:py-4"
+        )}
       >
         {performanceMetrics.map((metric) => (
           <Link
@@ -816,7 +825,7 @@ export function DashboardHubClient() {
             className="group flex min-w-0 items-center justify-between gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-muted-foreground">
+              <h2 className="text-sm font-extrabold text-muted-foreground">
                 {metric.label}
               </h2>
               <p className="mt-1 text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">

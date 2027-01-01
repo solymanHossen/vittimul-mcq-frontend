@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 import { useMemo, useState } from "react"
 import { Controller, useWatch } from "react-hook-form"
 import { useRouter } from "next/navigation"
@@ -460,7 +464,11 @@ export function QuickPracticeClient({
                 return (
                   <article
                     key={topic.id}
-                    className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6"
+                    className={cn(
+                      CARD_SURFACE_CLASS,
+                      CARD_INTERACTIVE_CLASS,
+                      "flex min-w-0 flex-col justify-between gap-5 p-4 ease-out sm:p-5"
+                    )}
                   >
                     <div className="flex flex-col gap-3.5">
                       <div className="flex w-full items-center justify-between gap-3">
@@ -628,7 +636,11 @@ export function QuickPracticeClient({
                     key={subject.id}
                     type="button"
                     onClick={() => setSelectedSubjectId(subject.id)}
-                    className="group flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/35 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
+                    className={cn(
+                      CARD_SURFACE_CLASS,
+                      CARD_INTERACTIVE_CLASS,
+                      "group flex min-w-0 flex-col justify-between gap-5 p-4 text-left ease-out hover:bg-muted/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+                    )}
                   >
                     <div className="flex flex-col gap-4">
                       <div className="flex w-full items-center justify-between gap-3">

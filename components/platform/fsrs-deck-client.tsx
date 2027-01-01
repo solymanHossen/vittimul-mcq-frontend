@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import {
@@ -905,11 +906,14 @@ export function FsrsDeckClient({
         <div className="flex flex-col gap-5 sm:gap-6">
           <section
             aria-label="Daily review"
-            className="grid gap-5 rounded-3xl border border-primary/20 bg-surface-elevated p-5 sm:p-6 lg:grid-cols-[1.5fr_1fr] lg:items-center"
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "grid gap-5 border-primary/20 p-4 sm:p-5 lg:grid-cols-[1.5fr_1fr] lg:items-center"
+            )}
           >
             <div className="flex flex-wrap items-center justify-between gap-5">
               <div>
-                <h2 className="text-lg font-medium text-muted-foreground">
+                <h2 className="text-lg font-extrabold text-muted-foreground">
                   Ready today
                 </h2>
                 <p className="mt-2 text-5xl font-bold tracking-tight tabular-nums sm:text-6xl">
@@ -1132,7 +1136,7 @@ export function FsrsDeckClient({
                   return (
                     <article
                       key={deck.id}
-                      className="flex min-w-0 flex-col gap-5 rounded-3xl border border-border bg-surface-elevated p-5 sm:p-6"
+                      className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-5 p-4 sm:p-5")}
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="flex size-12 items-center justify-center rounded-2xl bg-accent text-accent-text">
@@ -1195,7 +1199,7 @@ export function FsrsDeckClient({
                         </DropdownMenu>
                       </div>
                       <div>
-                        <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">
+                        <h3 className="text-xl font-extrabold tracking-tight sm:text-2xl">
                           <button
                             type="button"
                             className="min-h-11 cursor-pointer rounded-lg text-left wrap-anywhere hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
@@ -1522,7 +1526,8 @@ export function FsrsDeckClient({
                     aria-busy={submitting}
                     key={`${current.question.id}-${session.reviewed}`}
                     className={cn(
-                      "flex flex-col gap-5 rounded-3xl border border-border bg-surface-elevated p-5 sm:p-8",
+                      CARD_SURFACE_CLASS,
+                      "flex flex-col gap-5 p-4 sm:p-8",
                       switching && "opacity-60"
                     )}
                   >
@@ -1560,7 +1565,7 @@ export function FsrsDeckClient({
                       </div>
                     </div>
 
-                    <h2 className="text-2xl leading-relaxed font-semibold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-3xl">
+                    <h2 className="text-2xl leading-relaxed font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-3xl">
                       {current.question.statement}
                     </h2>
 

@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Controller, useWatch } from "react-hook-form"
 import {
@@ -1993,7 +1994,7 @@ export function AdminStudioClient({
             return (
               <div
                 key={card.label}
-                className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-5.5"
+                className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-3 p-4 sm:p-5")}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
@@ -2211,7 +2212,9 @@ export function AdminStudioClient({
 
           {/* Content Health + Recent Users */}
           <div className="grid items-start gap-5 xl:grid-cols-2">
-            <section className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6">
+            <section
+              className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 p-4 sm:p-5")}
+            >
               <div className="flex items-center gap-3">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
                   <BookOpen
@@ -2220,7 +2223,7 @@ export function AdminStudioClient({
                     aria-hidden="true"
                   />
                 </span>
-                <h2 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
+                <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
                   Content Health
                 </h2>
               </div>
@@ -2290,7 +2293,9 @@ export function AdminStudioClient({
               </div>
             </section>
 
-            <section className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-surface-elevated p-5 shadow-xs sm:p-6">
+            <section
+              className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 p-4 sm:p-5")}
+            >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
@@ -2300,7 +2305,7 @@ export function AdminStudioClient({
                       aria-hidden="true"
                     />
                   </span>
-                  <h2 className="font-display text-lg font-bold tracking-tight text-foreground sm:text-xl">
+                  <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
                     Recent Users
                   </h2>
                 </div>
@@ -2355,7 +2360,7 @@ export function AdminStudioClient({
           </div>
 
           {/* YouTube Video Lessons Library */}
-          <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs">
+          <section className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-4 p-4")} >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
@@ -2609,7 +2614,7 @@ export function AdminStudioClient({
               }
             />
           ) : (
-            <div className="divide-y divide-border/75 rounded-lg border border-border bg-surface-elevated shadow-2xs">
+            <div className={cn(CARD_SURFACE_CLASS, "divide-y divide-border/75")} >
               {filteredQuestions.map((q) => (
                 <article
                   key={q.id}
@@ -2756,7 +2761,7 @@ export function AdminStudioClient({
             />
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+          <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")} >
             <Table>
               <TableHeader>
                 <TableRow>
@@ -2913,7 +2918,7 @@ export function AdminStudioClient({
         {/* =================================================================== */}
         <TabsContent value="CURRICULUM" className="flex flex-col gap-5">
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs">
+            <section className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-4 p-4")} >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
@@ -2979,7 +2984,7 @@ export function AdminStudioClient({
               )}
             </section>
 
-            <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs">
+            <section className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-4 p-4")} >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
@@ -3070,7 +3075,7 @@ export function AdminStudioClient({
           </div>
 
           {/* YouTube Video Lessons Library under Curriculum */}
-          <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs">
+          <section className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-4 p-4")} >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
@@ -3251,7 +3256,7 @@ export function AdminStudioClient({
             <FilterChipsRow chips={qbChips} onResetAll={resetQbFilters} />
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+          <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")} >
             <Table>
               <TableHeader>
                 <TableRow>
@@ -3506,7 +3511,7 @@ export function AdminStudioClient({
             <FilterChipsRow chips={examChips} onResetAll={resetExamFilters} />
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+          <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")} >
             <Table>
               <TableHeader>
                 <TableRow>
@@ -3798,7 +3803,7 @@ export function AdminStudioClient({
             <FilterChipsRow chips={userChips} onResetAll={resetUserFilters} />
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+          <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")} >
             <Table>
               <TableHeader>
                 <TableRow>
@@ -3980,7 +3985,7 @@ export function AdminStudioClient({
               description="Student feedback will appear here when someone flags a question."
             />
           ) : (
-            <div className="divide-y divide-border/75 rounded-lg border border-border bg-surface-elevated shadow-2xs">
+            <div className={cn(CARD_SURFACE_CLASS, "divide-y divide-border/75")} >
               {filteredReports.map((r) => (
                 <article
                   key={r.id}
@@ -4092,7 +4097,7 @@ export function AdminStudioClient({
               description="Choose another severity or clear your search to review recent platform activity."
             />
           ) : (
-            <div className="divide-y divide-border/75 rounded-lg border border-border bg-surface-elevated shadow-2xs">
+            <div className={cn(CARD_SURFACE_CLASS, "divide-y divide-border/75")} >
               {filteredAuditLogs.map((log) => (
                 <div
                   key={log.id}

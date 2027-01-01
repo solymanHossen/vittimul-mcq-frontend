@@ -1,5 +1,10 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
+import { cn } from "@/lib/utils"
 import { useState } from "react"
 import Link from "next/link"
 import {
@@ -255,7 +260,11 @@ export function LandingSubjectDirectory() {
           <Link
             key={query}
             href={`/quick-practice?q=${encodeURIComponent(query)}`}
-            className="group flex min-w-0 transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md flex-col items-start justify-start gap-2.5 rounded-[1.1rem] border border-border bg-surface-elevated shadow-sm p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-4"
+            className={cn(
+              CARD_SURFACE_CLASS,
+              CARD_INTERACTIVE_CLASS,
+              "group flex min-w-0 flex-col items-start justify-start gap-2.5 p-4 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-4"
+            )}
           >
             <span className="flex w-full items-center justify-between gap-3">
               <span

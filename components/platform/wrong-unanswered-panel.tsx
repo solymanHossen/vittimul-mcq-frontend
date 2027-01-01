@@ -1,5 +1,7 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
+
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"
@@ -210,7 +212,12 @@ export function WrongUnansweredPanel() {
       </FilterToolbar>
 
       {/* Action Control Strip: Show All Explanation + Audio Playlist + 1-Click Retest */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-surface-elevated px-4 py-2.5 shadow-2xs">
+      <div
+        className={cn(
+          CARD_SURFACE_CLASS,
+          "flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5"
+        )}
+      >
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex cursor-pointer items-center gap-2 text-xs font-extrabold text-foreground">
             <Switch
@@ -311,7 +318,8 @@ export function WrongUnansweredPanel() {
         <section
           aria-label="Wrong and unanswered question list"
           className={cn(
-            "divide-y divide-border/55 overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-2xs",
+            CARD_SURFACE_CLASS,
+            "divide-y divide-border/55 overflow-hidden",
             readingSurfaceClass(readingTheme)
           )}
         >

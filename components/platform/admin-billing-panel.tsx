@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 import * as React from "react"
 import { useMemo, useState } from "react"
 import { Controller, useWatch } from "react-hook-form"
@@ -886,7 +890,10 @@ export function AdminBillingPanel() {
             return (
               <div
                 key={card.label}
-                className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-surface-elevated p-4 shadow-2xs sm:p-5"
+                className={cn(
+                  CARD_SURFACE_CLASS,
+                  "flex min-w-0 flex-col gap-2.5 p-4 sm:p-5"
+                )}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm font-extrabold text-muted-foreground">
@@ -1054,7 +1061,7 @@ export function AdminBillingPanel() {
           {paymentsLoading ? (
             <Skeleton className="h-60 w-full rounded-lg bg-surface-elevated" />
           ) : filteredOrders.length === 0 ? (
-            <div className="rounded-lg border border-border bg-surface-elevated p-6 shadow-2xs">
+            <div className={cn(CARD_SURFACE_CLASS, "p-4")} >
               <Empty className="py-5">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -1069,7 +1076,7 @@ export function AdminBillingPanel() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+              <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")} >
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -1325,7 +1332,7 @@ export function AdminBillingPanel() {
           </div>
 
           {filteredPlans.length === 0 ? (
-            <div className="rounded-lg border border-border bg-surface-elevated p-6 shadow-2xs">
+            <div className={cn(CARD_SURFACE_CLASS, "p-4")} >
               <Empty className="py-5">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -1344,7 +1351,9 @@ export function AdminBillingPanel() {
                 <article
                   key={plan.id}
                   className={cn(
-                    "flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6",
+                    CARD_SURFACE_CLASS,
+                    CARD_INTERACTIVE_CLASS,
+                    "flex min-w-0 flex-col justify-between gap-5 p-4 ease-out sm:p-5",
                     plan.isPopular &&
                       "border-primary/40 bg-linear-to-br from-surface-elevated via-surface-elevated to-accent/35"
                   )}
@@ -1564,7 +1573,7 @@ export function AdminBillingPanel() {
           </div>
 
           {filteredCoupons.length === 0 ? (
-            <div className="rounded-lg border border-border bg-surface-elevated p-6 shadow-2xs">
+            <div className={cn(CARD_SURFACE_CLASS, "p-4")} >
               <Empty className="py-5">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -1584,7 +1593,7 @@ export function AdminBillingPanel() {
               </Empty>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+            <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")} >
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -1665,7 +1674,12 @@ export function AdminBillingPanel() {
       {/* 4. DIRECT GRANT + RECENT GRANTS TABLE */}
       {activeView === "grant" && (
         <div className="flex min-w-0 flex-col gap-6">
-          <section className="flex max-w-2xl flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+          <section
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "flex max-w-2xl flex-col gap-5 p-4 sm:p-5"
+            )}
+          >
             <div className="flex items-center gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
                 <Gift className="size-5" strokeWidth={2.2} aria-hidden="true" />
@@ -1896,7 +1910,7 @@ export function AdminBillingPanel() {
             {grantsLoading ? (
               <Skeleton className="h-40 w-full rounded-lg bg-surface-elevated" />
             ) : recentGrants.length === 0 ? (
-              <div className="rounded-lg border border-border bg-surface-elevated p-6 shadow-2xs">
+              <div className={cn(CARD_SURFACE_CLASS, "p-4")} >
                 <Empty className="py-4">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
@@ -1910,7 +1924,7 @@ export function AdminBillingPanel() {
                 </Empty>
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-border bg-surface-elevated shadow-2xs">
+              <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")} >
                 <Table>
                   <TableHeader>
                     <TableRow>

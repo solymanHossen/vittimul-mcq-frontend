@@ -1,18 +1,28 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 
 function Card({
   className,
   size = "default",
+  interactive = false,
   ...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+}: React.ComponentProps<"div"> & {
+  size?: "default" | "sm"
+  interactive?: boolean
+}) {
   return (
     <div
       data-slot="card"
       data-size={size}
       className={cn(
-        "group/card flex flex-col gap-2.5 overflow-hidden rounded-lg border border-border bg-surface-elevated py-3 text-sm text-card-foreground shadow-2xs has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-2 data-[size=sm]:py-2.5",
+        CARD_SURFACE_CLASS,
+        "group/card flex min-w-0 flex-col gap-3 overflow-hidden py-4 text-sm text-card-foreground has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-2 data-[size=sm]:py-3",
+        interactive && CARD_INTERACTIVE_CLASS,
         className
       )}
       {...props}
@@ -38,7 +48,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-title"
       className={cn(
-        "font-display text-base leading-snug font-extrabold tracking-tight text-foreground sm:text-lg group-data-[size=sm]/card:text-base",
+        "font-display text-base leading-snug font-extrabold tracking-tight text-foreground group-data-[size=sm]/card:text-base sm:text-lg",
         className
       )}
       {...props}
@@ -50,7 +60,10 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-description"
-      className={cn("text-sm leading-relaxed text-muted-foreground", className)}
+      className={cn(
+        "text-sm leading-relaxed font-medium text-muted-foreground",
+        className
+      )}
       {...props}
     />
   )
@@ -84,7 +97,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-footer"
       className={cn(
-        "flex items-center border-t border-border bg-muted/35 p-3.5 group-data-[size=sm]/card:p-3",
+        "flex items-center border-t border-border/60 bg-muted/35 p-4 group-data-[size=sm]/card:p-3",
         className
       )}
       {...props}

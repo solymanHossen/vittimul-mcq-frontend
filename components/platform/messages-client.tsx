@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useMemo, useState } from "react"
 import { useWatch } from "react-hook-form"
 import {
@@ -258,7 +259,8 @@ export function MessagesClient({
         <section
           aria-label={`${currentUserName}'s study messages`}
           className={cn(
-            "grid h-148 min-w-0 grid-cols-1 overflow-hidden rounded-lg border border-border bg-surface-elevated shadow-2xs xl:grid-cols-12",
+            CARD_SURFACE_CLASS,
+            "grid h-148 min-w-0 grid-cols-1 overflow-hidden xl:grid-cols-12",
             hasContext ? "2xl:col-span-9" : "2xl:col-span-12"
           )}
         >
@@ -508,7 +510,7 @@ export function MessagesClient({
             {trendingTags.length > 0 && (
               <section
                 aria-label="Trending tags"
-                className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+                className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-4 p-4 sm:p-5")}
               >
                 <div className="flex items-center gap-2.5">
                   <Hash
@@ -537,7 +539,7 @@ export function MessagesClient({
             {risingStars.length > 0 && (
               <section
                 aria-label="Active peers"
-                className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+                className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-4 p-4 sm:p-5")}
               >
                 <div className="flex items-center gap-2.5">
                   <Users

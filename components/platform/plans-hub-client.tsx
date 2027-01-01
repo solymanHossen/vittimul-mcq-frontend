@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 import * as React from "react"
 import { useMemo, useRef, useState } from "react"
 import Link from "next/link"
@@ -666,7 +670,12 @@ function PlansExperience({
           aria-label="Subscription status and daily usage"
           className="grid grid-cols-2 gap-4 xl:grid-cols-4"
         >
-          <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-t-4 border-border border-t-primary bg-surface-elevated p-5 shadow-2xs sm:p-6">
+          <div
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "flex min-w-0 flex-col justify-between gap-3 border-t-4 border-t-primary p-4 sm:p-5"
+            )}
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="truncate text-sm font-semibold text-muted-foreground">
                 Active Plan
@@ -732,7 +741,10 @@ function PlansExperience({
             return (
               <div
                 key={label}
-                className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+                className={cn(
+                  CARD_SURFACE_CLASS,
+                  "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+                )}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm font-semibold text-muted-foreground">
@@ -777,7 +789,12 @@ function PlansExperience({
 
       {/* Row 2: Entitlement Perks Bar + Cancel Renewal Action */}
       {showAccount && entitlements && currentPlan && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-elevated px-5 py-4 shadow-2xs sm:px-6">
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6"
+          )}
+        >
           <div className="flex flex-wrap items-center gap-2">
             {perkPills.map((perk) => (
               <Badge
@@ -884,7 +901,9 @@ function PlansExperience({
               <article
                 key={plan.id}
                 className={cn(
-                  "flex flex-col justify-between gap-6 rounded-2xl border bg-card p-6 shadow-sm transition-[border-color,box-shadow] duration-150 hover:border-primary/40 hover:shadow-md",
+                  CARD_SURFACE_CLASS,
+                  CARD_INTERACTIVE_CLASS,
+                  "flex flex-col justify-between gap-6 p-4",
                   plan.isPopular || plan.id === initialPlanId
                     ? "border-primary ring-1 ring-primary/20"
                     : "border-border"
@@ -893,7 +912,7 @@ function PlansExperience({
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-display text-xl leading-snug font-semibold tracking-tight text-foreground sm:text-2xl">
+                      <h3 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
                         {plan.name}
                       </h3>
                       {plan.id === initialPlanId ? (
@@ -1105,7 +1124,7 @@ function PlansExperience({
       {showAccount && (
         <section
           aria-label="Billing history"
-          className="flex min-w-0 flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+          className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-5 p-4 sm:p-5")}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -1114,7 +1133,7 @@ function PlansExperience({
                 strokeWidth={2.2}
                 aria-hidden="true"
               />
-              <h2 className="font-display text-xl leading-snug font-semibold tracking-tight text-foreground sm:text-2xl">
+              <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
                 Billing History
               </h2>
             </div>

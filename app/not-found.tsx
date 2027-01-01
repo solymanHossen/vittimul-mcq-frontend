@@ -1,3 +1,6 @@
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
+import { cn } from "@/lib/utils"
+
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Compass, ArrowLeft } from "lucide-react"
@@ -11,7 +14,12 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background p-5 text-foreground">
-      <section className="w-full max-w-lg rounded-lg border border-border bg-card p-8 text-center shadow-sm sm:p-10">
+      <section
+        className={cn(
+          CARD_SURFACE_CLASS,
+          "w-full max-w-lg p-8 text-center sm:p-10"
+        )}
+      >
         <span className="mx-auto mb-6 flex size-14 items-center justify-center rounded-md bg-accent text-accent-foreground">
           <Compass className="size-7" aria-hidden="true" />
         </span>

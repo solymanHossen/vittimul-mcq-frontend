@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import {
   EXAM_CARD_CLASS,
   EXAM_CARD_STATS_CLASS,
@@ -1180,7 +1181,8 @@ export function ArchiveExplorerClient({
                       <div
                         key={q.questionId}
                         className={cn(
-                          "flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-4 shadow-2xs",
+                          CARD_SURFACE_CLASS,
+                          "flex flex-col gap-3 p-4",
                           readingSurfaceClass(readingTheme)
                         )}
                       >

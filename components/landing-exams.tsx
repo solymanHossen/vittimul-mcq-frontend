@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import {
@@ -132,7 +136,11 @@ export function LandingExams() {
         return (
           <article
             key={exam.id}
-            className="group flex h-full flex-col rounded-[1.4rem] border border-border bg-surface-elevated p-4 shadow-sm transition-[background-color,border-color,box-shadow] transition-[transform,box-shadow,background-color] duration-150 ease-out hover:border-primary/40 hover:shadow-md sm:p-5"
+            className={cn(
+              CARD_SURFACE_CLASS,
+              CARD_INTERACTIVE_CLASS,
+              "group flex h-full flex-col p-4 ease-out sm:p-5"
+            )}
           >
             <div className="flex flex-1 flex-col">
               {/* Top row: category pill + live/upcoming status pill */}
@@ -164,7 +172,7 @@ export function LandingExams() {
                 </span>
               </div>
 
-              <h3 className="mt-3 text-2xl leading-[1.5] font-bold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-foreground xl:text-2xl">
+              <h3 className="mt-3 text-2xl leading-[1.5] font-extrabold text-balance text-foreground transition-colors duration-200 ease-out group-hover:text-foreground xl:text-2xl">
                 {exam.title}
               </h3>
 

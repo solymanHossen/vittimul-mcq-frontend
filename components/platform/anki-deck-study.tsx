@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -533,7 +534,10 @@ export function AnkiDeckStudy({
       ) : (
         <article
           key={`${current.id}-${session.reviewed}`}
-          className="flex flex-col gap-5 rounded-3xl border border-border bg-surface-elevated p-5 sm:gap-6 sm:p-8"
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex flex-col gap-5 p-4 sm:gap-6 sm:p-8"
+          )}
           aria-busy={rateMutation.isPending}
         >
           <div className="flex items-start justify-between gap-3">
@@ -590,7 +594,7 @@ export function AnkiDeckStudy({
               )}
             </div>
           </div>
-          <h2 className="text-2xl leading-relaxed font-semibold tracking-tight wrap-anywhere sm:text-3xl">
+          <h2 className="text-2xl leading-relaxed font-extrabold tracking-tight wrap-anywhere sm:text-3xl">
             {current.front}
           </h2>
 
