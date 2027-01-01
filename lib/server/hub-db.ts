@@ -6160,43 +6160,64 @@ export const hubDb = {
         const lb = buildLeaderboard(currentUser)
         const platform = getPlatformState()
         const notifications = getUserNotifications(currentUser.id)
+        const liveExams = platform.exams.filter(
+          (e) =>
+            e.type === "LIVE_MODEL_TEST" &&
+            (e.status === "PUBLISHED" || e.status === "LIVE")
+        )
         const activeLiveCategoryCodes = Array.from(
           new Set(
-            platform.exams
-              .filter(
-                (e) =>
-                  e.type === "LIVE_MODEL_TEST" &&
-                  (e.status === "PUBLISHED" || e.status === "LIVE")
-              )
-              .map((e) => (e.categoryCode ?? e.targetTrack).toUpperCase())
+            liveExams.map((e) =>
+              (e.categoryCode ?? e.targetTrack).toUpperCase()
+            )
           )
         )
+        const nowMs = Date.now()
+        const dueReviewCount = Object.values(
+          getUserProgressMap(currentUser.id)
+        ).filter((p) => p.nextReviewAtMs <= nowMs).length
         return {
           xp: lb.currentUserEntry.points,
           streakDays: lb.currentUserEntry.streakDays,
           studentCode: computeStudentCode(currentUser.id),
+          liveExamCount: liveExams.length,
+          dueReviewCount,
           activeLiveCategoryCodes,
           notifications,
           unreadNotificationCount: notifications.filter((n) => !n.read).length,
         }
       }
 
-      const [userRow, notifications, liveExams] = await Promise.all([
-        prisma.user.findUnique({
-          where: { id: currentUser.id },
-          select: { contributorPoints: true, streakDays: true, studentCode: true },
-        }),
-        ensureStarterNotificationsPrisma(currentUser.id),
-        prisma.exam.findMany({
-          where: {
-            deletedAt: null,
-            type: "LIVE_MODEL_TEST",
-            status: { in: ["PUBLISHED", "LIVE"] },
-          },
-          select: { targetTrack: true, categoryRef: { select: { code: true } } },
-          take: 50,
-        }),
-      ])
+      const [userRow, notifications, liveExams, dueReviewCount] =
+        await Promise.all([
+          prisma.user.findUnique({
+            where: { id: currentUser.id },
+            select: {
+              contributorPoints: true,
+              streakDays: true,
+              studentCode: true,
+            },
+          }),
+          ensureStarterNotificationsPrisma(currentUser.id),
+          prisma.exam.findMany({
+            where: {
+              deletedAt: null,
+              type: "LIVE_MODEL_TEST",
+              status: { in: ["PUBLISHED", "LIVE"] },
+            },
+            select: {
+              targetTrack: true,
+              categoryRef: { select: { code: true } },
+            },
+            take: 50,
+          }),
+          prisma.userQuestionProgress.count({
+            where: {
+              userId: currentUser.id,
+              nextReviewAt: { lte: new Date() },
+            },
+          }),
+        ])
 
       const activeLiveCategoryCodes = Array.from(
         new Set(
@@ -6210,6 +6231,8 @@ export const hubDb = {
         xp: Math.max(1, userRow?.contributorPoints ?? 1),
         streakDays: Math.max(1, userRow?.streakDays ?? 1),
         studentCode: userRow?.studentCode ?? computeStudentCode(currentUser.id),
+        liveExamCount: liveExams.length,
+        dueReviewCount,
         activeLiveCategoryCodes,
         notifications,
         unreadNotificationCount: notifications.filter((n) => !n.read).length,

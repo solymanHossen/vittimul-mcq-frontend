@@ -146,4 +146,42 @@ function ThemeToggle({
   )
 }
 
-export { ThemeProvider, ThemeToggle }
+/**
+ * Dashboard v3 dual-segment Light / Dark pill switcher, SSR hydration-safe via
+ * Tailwind `.dark` classes applied before first paint.
+ */
+function ThemeSegmentedToggle({ className }: { className?: string }) {
+  const { setTheme } = useTheme()
+
+  return (
+    <div
+      role="group"
+      aria-label="Color theme"
+      className={cn(
+        "inline-flex h-10 shrink-0 items-center gap-0.5 rounded-full bg-muted/85 p-1",
+        className
+      )}
+    >
+      <button
+        type="button"
+        onClick={() => setTheme("light")}
+        aria-label="Switch to light mode"
+        title="Light mode"
+        className="inline-flex size-8 items-center justify-center rounded-full bg-surface-elevated text-primary shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none dark:bg-transparent dark:text-muted-foreground dark:shadow-none dark:hover:text-foreground"
+      >
+        <Sun className="size-4" strokeWidth={1.9} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        onClick={() => setTheme("dark")}
+        aria-label="Switch to dark mode"
+        title="Dark mode"
+        className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none dark:bg-surface-elevated dark:text-primary dark:shadow-xs"
+      >
+        <Moon className="size-4" strokeWidth={1.9} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
+export { ThemeProvider, ThemeToggle, ThemeSegmentedToggle }
