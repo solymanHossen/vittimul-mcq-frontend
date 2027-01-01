@@ -33,7 +33,6 @@ import type {
 } from "@/types/domain"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Card, CardHeader, CardContent } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -54,25 +53,26 @@ import {
   SelectContent,
   SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
-  ArrowRight,
+  AlertCircle,
+  Award,
+  BarChart3,
   BookOpen,
-  Check,
+  Bot,
+  Calendar,
   CheckCheck,
-  ChevronRight,
   Layers,
   Play,
   RefreshCw,
-  Settings2,
+  SlidersHorizontal,
   Target,
+  Timer,
 } from "lucide-react"
 
 interface AttemptSummary {
@@ -156,13 +156,16 @@ function persistDailyGoal(nextGoal: number) {
   }
 }
 
+function getDhakaGreeting(nowMs: number) {
+  const hour = new Date(nowMs + 6 * 60 * 60 * 1000).getUTCHours()
+  if (hour < 12) return "Good morning"
+  if (hour < 17) return "Good afternoon"
+  return "Good evening"
+}
+
 export function DashboardHubClient() {
   const router = useRouter()
-  const {
-    categories,
-    selectedCode: selectedTrack,
-    setSelectedCode,
-  } = useWorkspaceCategory()
+  const { selectedCode: selectedTrack } = useWorkspaceCategory()
 
   const dailyGoal = useSyncExternalStore(
     subscribeDailyGoal,
@@ -292,6 +295,7 @@ export function DashboardHubClient() {
       summaryQuery.refetch(),
     ])
   }
+
   const metrics = useMemo(() => {
     const completed = attempts.filter(
       (attempt) => attempt.status !== "IN_PROGRESS"
@@ -406,19 +410,24 @@ export function DashboardHubClient() {
         role="status"
         aria-busy="true"
         aria-label="Loading dashboard"
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-4"
       >
         <span className="sr-only">Loading dashboard…</span>
-        <Skeleton className="h-9 w-48 rounded-lg" />
-        <Skeleton className="h-11 w-72 max-w-full rounded-xl" />
-        <div className="grid gap-3 lg:grid-cols-[1.6fr_1fr]">
-          <Skeleton className="h-56 rounded-2xl" />
-          <Skeleton className="h-56 rounded-2xl" />
+        <Skeleton className="h-9 w-64 rounded-xl" />
+        <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-20 rounded-[18px]" />
+          ))}
         </div>
-        <Skeleton className="h-20 rounded-2xl" />
-        <div className="grid gap-3 lg:grid-cols-2">
-          <Skeleton className="h-52 rounded-2xl" />
-          <Skeleton className="h-52 rounded-2xl" />
+        <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-[1.2fr_0.95fr_1.05fr]">
+          <Skeleton className="h-60 rounded-[20px]" />
+          <Skeleton className="h-60 rounded-[20px]" />
+          <Skeleton className="h-60 rounded-[20px]" />
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-[1.25fr_1fr_1fr]">
+          <Skeleton className="h-64 rounded-[20px]" />
+          <Skeleton className="h-64 rounded-[20px]" />
+          <Skeleton className="h-64 rounded-[20px]" />
         </div>
       </div>
     )
@@ -448,6 +457,7 @@ export function DashboardHubClient() {
   )
   const todaySolved = todayPoint?.questionsSolved ?? 0
   const todayMinutes = todayPoint?.minutesStudied ?? 0
+  const remainingGoal = Math.max(0, dailyGoal - todaySolved)
   const summaryUnavailable = summaryQuery.isError && !summaryQuery.data
   const reviewsUnavailable = reviewsQuery.isError && !reviewsQuery.data
   const streakDays =
@@ -457,133 +467,236 @@ export function DashboardHubClient() {
   const goalPercent = Math.min(100, Math.round((todaySolved / dailyGoal) * 100))
   const effectiveFocus = activeWeakTopic ? practiceFocus : "MIXED"
   const practiceTopic = effectiveFocus === "WEAKEST" ? activeWeakTopic : null
-  const performanceMetrics = [
+  const firstName = summary.currentUserEntry?.name?.split(" ")[0]
+  const liveCount = summary.liveExamCount ?? 0
+  const nextGoalBatch = goalReached
+    ? 10
+    : Math.max(5, Math.min(remainingGoal, 15))
+
+  // Smooth continuous SVG arc math (exact, zero dash-array glitches)
+  const ringR = 50
+  const ringC = 2 * Math.PI * ringR
+  const ringOffset = ringC * (1 - goalPercent / 100)
+
+  const statTiles = [
     {
       label: "Total Points",
+      shortLabel: "Points",
       value: summaryUnavailable ? "—" : (summary.xp ?? 0).toLocaleString(),
+      sub: summaryUnavailable ? "Unavailable" : "Total XP",
       href: "/leaderboard",
+      icon: Award,
+      chipClass: "bg-accent text-accent-text",
+      subClass: "text-accent-text",
     },
     {
       label: "Accuracy",
+      shortLabel: "Accuracy",
       value: displayAccuracy === undefined ? "—" : `${displayAccuracy}%`,
+      sub: `${metrics.answered} answered`,
       href: "/analytics",
+      icon: Target,
+      chipClass: "bg-success-subtle text-success",
+      subClass: "text-success",
     },
     {
       label: "Best Score",
+      shortLabel: "Best score",
       value: metrics.totalAttempts ? formatCentiMarks(metrics.bestScore) : "—",
+      sub: "Out of 100",
       href: "/exams",
+      icon: BarChart3,
+      chipClass: "",
+      chipStyle: {
+        backgroundColor: "color-mix(in srgb, var(--chart-5) 12%, transparent)",
+        color: "var(--chart-5)",
+      },
+      subClass: "",
+      subStyle: { color: "var(--chart-5)" },
     },
     {
       label: "Due Reviews",
+      shortLabel: "Due reviews",
       value: reviewsUnavailable ? "—" : dueCount.toLocaleString(),
+      sub: dueCount > 0 ? "Ready for recall" : "All caught up",
       href: "/practice",
+      icon: Layers,
+      chipClass: "bg-warning-subtle text-warning",
+      subClass: "text-warning",
     },
   ]
 
+  const focusTopicsCard = (
+    <div
+      className={cn(
+        CARD_SURFACE_CLASS,
+        "flex min-w-0 flex-col justify-between gap-3.5 p-5"
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
+          Focus Topics
+        </h2>
+        <span className="text-xs font-bold text-warning">Weakest</span>
+      </div>
+
+      {activeWeakTopic ? (
+        <>
+          <ToggleGroup
+            type="single"
+            orientation="vertical"
+            value={activeWeakTopic.topicId}
+            onValueChange={(value) => {
+              if (value) setSelectedWeakTopicId(value)
+            }}
+            disabled={launchingKey !== null}
+            aria-label="Weak topics to inspect"
+            className="flex w-full flex-col gap-2"
+          >
+            {weakTopics.map((topic, index) => {
+              const selected = topic.topicId === activeWeakTopic.topicId
+              return (
+                <ToggleGroupItem
+                  key={topic.topicId}
+                  value={topic.topicId}
+                  aria-label={`#${index + 1} ${topic.masteryScore}% ${topic.topicName}`}
+                  className={cn(
+                    "flex h-auto w-full flex-col items-stretch gap-1.5 rounded-xl px-2 py-1.5 text-left whitespace-normal transition-colors",
+                    selected
+                      ? "bg-accent/70 hover:bg-accent"
+                      : "bg-transparent hover:bg-muted/60"
+                  )}
+                >
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-foreground">
+                      {topic.topicName}
+                    </span>
+                    <span
+                      className={cn(
+                        "shrink-0 text-[13.5px] font-extrabold tabular-nums",
+                        selected ? "text-accent-text" : "text-warning"
+                      )}
+                    >
+                      {topic.masteryScore}%
+                    </span>
+                  </span>
+                  <span className="block h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <span
+                      className={cn(
+                        "block h-full rounded-full transition-[width] duration-300",
+                        selected ? "bg-primary" : "bg-warning"
+                      )}
+                      style={{ width: `${Math.max(4, topic.masteryScore)}%` }}
+                    />
+                  </span>
+                </ToggleGroupItem>
+              )
+            })}
+          </ToggleGroup>
+
+          <button
+            type="button"
+            disabled={launchingKey !== null}
+            aria-label={`Practice 10 questions on ${activeWeakTopic.topicName}`}
+            onClick={() =>
+              void handleLaunchPractice(`weak_${activeWeakTopic.topicId}`, {
+                topicId: activeWeakTopic.topicId,
+                maxQuestions: 10,
+                title: `${activeWeakTopic.topicName} (10 Qs)`,
+              })
+            }
+            className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[11px] bg-accent text-[12.5px] font-extrabold text-accent-text transition-colors hover:bg-primary hover:text-primary-foreground disabled:opacity-55"
+          >
+            {launchingKey === `weak_${activeWeakTopic.topicId}` ? (
+              <Spinner className="size-3.5" />
+            ) : (
+              <Play className="size-3.5" aria-hidden="true" />
+            )}
+            <span>Practice Weakest (10 Qs)</span>
+          </button>
+        </>
+      ) : (
+        <Empty className="flex-1 border-0 p-2">
+          <EmptyHeader>
+            <EmptyTitle className="text-sm font-extrabold">
+              {curriculumQuery.isError
+                ? "Topics unavailable"
+                : "No focus topics yet"}
+            </EmptyTitle>
+            <EmptyDescription className="text-xs">
+              {curriculumQuery.isError
+                ? "Refresh to try again."
+                : "Complete a practice to see weak topics."}
+            </EmptyDescription>
+          </EmptyHeader>
+          <Button asChild size="sm" variant="outline" className="rounded-xl">
+            <Link href="/quick-practice">Start practice</Link>
+          </Button>
+        </Empty>
+      )}
+    </div>
+  )
+
   return (
-    <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
-      <header className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex min-w-0 flex-col gap-4">
+      {/* Compact Greeting + Status Strip */}
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <h1
             aria-label="Your learning dashboard"
-            className="text-2xl font-extrabold tracking-tight sm:text-3xl"
+            className="font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-[26px]"
           >
-            Dashboard
+            {getDhakaGreeting(mountNowMs)}
+            {firstName ? `, ${firstName}` : ""}
           </h1>
-          <div className="flex items-center gap-2">
-            <Select value={selectedTrack} onValueChange={setSelectedCode}>
-              <SelectTrigger
-                aria-label="Leaderboard track"
-                className="h-11 w-32 rounded-xl sm:w-48"
-              >
-                <SelectValue placeholder="All Tracks" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectLabel>Leaderboard track</SelectLabel>
-                  <SelectItem value="ALL">All Tracks</SelectItem>
-                  {categories.map((category) => (
-                    <SelectItem key={category.id} value={category.code}>
-                      {category.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            <Button
-              variant="outline"
-              size="icon-lg"
-              aria-label="Refresh dashboard"
-              disabled={refreshing}
-              onClick={refreshDashboard}
-              className="rounded-xl"
+          {liveCount > 0 && (
+            <Link
+              href="/exams"
+              className="inline-flex items-center rounded-full bg-destructive-subtle px-2.5 py-1 text-[11.5px] font-bold text-destructive-text transition-opacity hover:opacity-85"
             >
-              {refreshing ? <Spinner /> : <RefreshCw aria-hidden="true" />}
-            </Button>
-          </div>
+              {liveCount} live {liveCount === 1 ? "exam" : "exams"} today
+            </Link>
+          )}
         </div>
-        <DashboardStatusBar
-          streakDays={streakDays}
-          liveExamCount={summary.liveExamCount ?? 0}
-          todaySolved={todaySolved}
-          todayMinutes={todayMinutes}
-          dailyGoal={dailyGoal}
-          dailyOutput={dailyOutput}
-          selectedTrack={selectedTrack}
-          inProgressExamIds={inProgressExamIds}
-          launchingKey={launchingKey}
-          onUpdateGoal={persistDailyGoal}
-          onLaunchPractice={handleLaunchPractice}
-        />
-        {summary.todayAgenda && summary.todayAgenda.totalLiveExams > 0 && (
-          <div
-            className={cn(
-              CARD_SURFACE_CLASS,
-              "flex flex-wrap items-center justify-between gap-3 border-primary/20 px-4 py-3 text-xs font-bold sm:px-5 sm:text-sm"
-            )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <DashboardStatusBar
+            streakDays={streakDays}
+            liveExamCount={liveCount}
+            todaySolved={todaySolved}
+            todayMinutes={todayMinutes}
+            dailyGoal={dailyGoal}
+            dailyOutput={dailyOutput}
+            selectedTrack={selectedTrack}
+            inProgressExamIds={inProgressExamIds}
+            launchingKey={launchingKey}
+            onUpdateGoal={persistDailyGoal}
+            onLaunchPractice={handleLaunchPractice}
+          />
+          <Link
+            href="/exams?tab=routine"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface-elevated px-3 text-[12.5px] font-bold text-foreground transition-colors hover:bg-muted"
           >
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
-              <span className="font-extrabold text-accent-text">
-                Today&apos;s Live Agenda:
-              </span>
-              <span className="text-foreground">
-                <strong>{summary.todayAgenda.totalLiveExams}</strong> Exams (
-                {summary.todayAgenda.remainingLiveExams} remaining)
-              </span>
-              <span className="text-muted-foreground">
-                {summary.todayAgenda.totalMarks} marks ·{" "}
-                {summary.todayAgenda.totalDurationMin}m
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                asChild
-                variant="outline"
-                size="xs"
-                className="h-8 rounded-lg px-2.5 text-xs font-extrabold"
-              >
-                <Link href="/exams?tab=routine">Routine</Link>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="xs"
-                className="h-8 rounded-lg px-2.5 text-xs font-extrabold"
-              >
-                <Link href="/practice?view=wrong">Wrong Bank</Link>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="xs"
-                className="h-8 rounded-lg px-2.5 text-xs font-extrabold"
-              >
-                <Link href="/study-materials?view=knowledge">Dynamic Info</Link>
-              </Button>
-            </div>
-          </div>
-        )}
+            <Calendar className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            <span>Routine</span>
+          </Link>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Refresh dashboard"
+            disabled={refreshing}
+            onClick={refreshDashboard}
+            className="size-9 rounded-full border border-border bg-surface-elevated text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            {refreshing ? (
+              <Spinner className="size-3.5" />
+            ) : (
+              <RefreshCw className="size-3.5" aria-hidden="true" />
+            )}
+          </Button>
+        </div>
       </header>
+
       <span role="status" aria-live="polite" className="sr-only">
         {launchingKey
           ? "Starting practice…"
@@ -591,15 +704,17 @@ export function DashboardHubClient() {
             ? "Updating dashboard…"
             : ""}
       </span>
+
       {hasLoadError && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="rounded-2xl">
           <AlertDescription className="flex items-center justify-between gap-3">
             <span>Some data is unavailable.</span>
             <Button
               variant="outline"
-              size="lg"
+              size="sm"
               disabled={refreshing}
               onClick={refreshDashboard}
+              className="rounded-xl"
             >
               Retry
             </Button>
@@ -607,20 +722,75 @@ export function DashboardHubClient() {
         </Alert>
       )}
 
+      {/* Row 1: 4 Compact Smooth Stat Tiles */}
+      <section
+        aria-label="Performance metrics"
+        className="grid grid-cols-2 gap-3.5 xl:grid-cols-4"
+      >
+        {statTiles.map((tile) => {
+          const Icon = tile.icon
+          return (
+            <Link
+              key={tile.label}
+              href={tile.href}
+              aria-label={tile.label}
+              className={cn(
+                CARD_SURFACE_CLASS,
+                "group flex min-w-0 items-center gap-3.5 rounded-[18px] px-4 py-3.5 transition-[border-color,box-shadow] duration-150 hover:border-primary/35 hover:shadow-md sm:px-4.5 sm:py-4"
+              )}
+            >
+              <span
+                style={tile.chipStyle}
+                className={cn(
+                  "flex size-10 shrink-0 items-center justify-center rounded-xl sm:size-11",
+                  tile.chipClass
+                )}
+              >
+                <Icon className="size-[19px]" strokeWidth={1.85} aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-bold text-muted-foreground">
+                  {tile.shortLabel}
+                </p>
+                <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <span className="font-display text-2xl leading-none font-extrabold tracking-tight text-foreground tabular-nums sm:text-[26px]">
+                    {tile.value}
+                  </span>
+                  <span
+                    style={tile.subStyle}
+                    className={cn(
+                      "hidden truncate text-[11.5px] font-bold sm:inline",
+                      tile.subClass
+                    )}
+                  >
+                    {tile.sub}
+                  </span>
+                </div>
+              </div>
+            </Link>
+          )
+        })}
+      </section>
+
+      {/* Row 2: 3-Column Action Bento (Quick Practice | Today's Goal | Up Next + 3 shortcuts) */}
       <section
         aria-label="Today's practice"
-        className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
+        className="grid gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.95fr)_minmax(0,1.05fr)]"
       >
-        <Card className="gap-3 rounded-2xl border-primary/20 py-3 sm:py-4">
-          <CardHeader className="flex flex-row items-center justify-between px-4">
-            <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Practice
+        {/* Col 1: Quick Practice */}
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3.5 p-5"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
+              Quick Practice
             </h2>
-            <Button
-              variant="ghost"
-              size="icon-lg"
+            <button
+              type="button"
               aria-label="Customize practice"
-              className="rounded-xl"
               disabled={launchingKey !== null}
               onClick={() => {
                 setLaunchError(null)
@@ -631,108 +801,138 @@ export function DashboardHubClient() {
                 })
                 setQuickTestOpen(true)
               }}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12.5px] font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
             >
-              <Settings2 aria-hidden="true" />
-            </Button>
-          </CardHeader>
-          <CardContent className="flex flex-1 flex-col gap-3 px-4">
-            <ToggleGroup
-              type="single"
-              value={effectiveFocus}
-              onValueChange={(value) => {
-                if (value) setPracticeFocus(value as "MIXED" | "WEAKEST")
-              }}
-              disabled={launchingKey !== null}
-              aria-label="Practice focus"
-              className="grid w-full grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1"
+              <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+              <span>Customize</span>
+            </button>
+          </div>
+
+          <ToggleGroup
+            type="single"
+            value={effectiveFocus}
+            onValueChange={(value) => {
+              if (value) setPracticeFocus(value as "MIXED" | "WEAKEST")
+            }}
+            disabled={launchingKey !== null}
+            aria-label="Practice focus"
+            className="grid w-full grid-cols-2 gap-1 rounded-xl bg-muted p-1"
+          >
+            <ToggleGroupItem
+              value="MIXED"
+              className="h-9 rounded-[9px] text-[13px] font-bold text-muted-foreground data-[state=on]:bg-surface-elevated data-[state=on]:font-extrabold data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
             >
-              <ToggleGroupItem
-                value="MIXED"
-                className="h-11 rounded-lg text-sm font-bold data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-xs"
-              >
-                All topics
-              </ToggleGroupItem>
-              <ToggleGroupItem
-                value="WEAKEST"
-                disabled={!activeWeakTopic}
-                className="h-11 rounded-lg text-sm font-bold data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-xs"
-              >
-                Weak topics
-              </ToggleGroupItem>
-            </ToggleGroup>
-            {practiceTopic && (
-              <p className="line-clamp-2 text-sm font-bold text-accent-text">
-                {practiceTopic.topicName}
-              </p>
-            )}
-            <ToggleGroup
-              type="single"
-              value={String(sprintCount)}
-              onValueChange={(value) => {
-                if (value) setSprintCount(Number(value))
-              }}
-              disabled={launchingKey !== null}
-              aria-label="Instant sprint question count"
-              className="grid w-full grid-cols-3 gap-2"
+              All topics
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="WEAKEST"
+              disabled={!activeWeakTopic}
+              className="h-9 rounded-[9px] text-[13px] font-bold text-muted-foreground data-[state=on]:bg-surface-elevated data-[state=on]:font-extrabold data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
             >
-              {SPRINT_PRESETS.map((count) => (
+              Weak topics
+            </ToggleGroupItem>
+          </ToggleGroup>
+
+          <ToggleGroup
+            type="single"
+            value={String(sprintCount)}
+            onValueChange={(value) => {
+              if (value) setSprintCount(Number(value))
+            }}
+            disabled={launchingKey !== null}
+            aria-label="Instant sprint question count"
+            className="grid w-full grid-cols-3 gap-2.5"
+          >
+            {SPRINT_PRESETS.map((count) => {
+              const isSelected = sprintCount === count
+              return (
                 <ToggleGroupItem
                   key={count}
                   value={String(count)}
                   aria-label={`${count}Q`}
-                  className="h-12 rounded-xl border border-border text-xl font-extrabold tabular-nums data-[state=on]:border-primary/40 data-[state=on]:bg-accent data-[state=on]:text-accent-text sm:h-14 sm:text-2xl"
+                  className={cn(
+                    "flex h-16 flex-col items-center justify-center gap-0.5 rounded-[13px] border text-foreground transition-colors",
+                    isSelected
+                      ? "border-2 border-primary bg-accent text-accent-text data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-accent-text"
+                      : "border-border bg-background hover:bg-muted/70"
+                  )}
                 >
-                  {count}
-                  <span className="text-xs font-semibold">Q</span>
+                  <span className="font-display text-lg leading-none font-extrabold tabular-nums">
+                    {count} Qs
+                  </span>
+                  {count === 10 && (
+                    <span className="text-[10.5px] leading-none font-bold text-primary">
+                      Best pace
+                    </span>
+                  )}
                 </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-            <Button
-              size="lg"
-              disabled={launchingKey !== null}
-              aria-label="Start practice sprint"
-              onClick={() =>
-                void handleLaunchPractice("instant_sprint", {
-                  topicId: practiceTopic?.topicId,
-                  maxQuestions: sprintCount,
-                  title: practiceTopic
-                    ? `${practiceTopic.topicName} (${sprintCount} Qs)`
-                    : `Instant ${sprintCount}-Question Sprint`,
-                })
-              }
-              className="mt-auto h-11 w-full rounded-xl text-sm font-bold"
-            >
-              {launchingKey === "instant_sprint" ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <Play data-icon="inline-start" aria-hidden="true" />
-              )}
+              )
+            })}
+          </ToggleGroup>
+
+          {practiceTopic && (
+            <p className="truncate text-xs font-bold text-accent-text">
+              Focus: {practiceTopic.topicName}
+            </p>
+          )}
+
+          <Button
+            size="lg"
+            disabled={launchingKey !== null}
+            aria-label="Start practice sprint"
+            onClick={() =>
+              void handleLaunchPractice("instant_sprint", {
+                topicId: practiceTopic?.topicId,
+                maxQuestions: sprintCount,
+                title: practiceTopic
+                  ? `${practiceTopic.topicName} (${sprintCount} Qs)`
+                  : `Instant ${sprintCount}-Question Sprint`,
+              })
+            }
+            className="h-11 w-full rounded-[13px] bg-primary text-[14.5px] font-extrabold text-primary-foreground shadow-[0_8px_18px_-6px_rgba(0,111,188,0.3)] hover:bg-primary/92"
+          >
+            {launchingKey === "instant_sprint" ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <Play data-icon="inline-start" className="size-4" aria-hidden="true" />
+            )}
+            <span>
               {launchingKey === "instant_sprint"
                 ? "Starting…"
-                : "Start practice"}
-              <ArrowRight data-icon="inline-end" aria-hidden="true" />
-            </Button>
-            {launchError && !quickTestOpen && (
-              <p role="alert" className="text-sm text-destructive-text">
-                {launchError}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-        <Card className="gap-3 rounded-2xl py-3 sm:py-4">
-          <CardHeader className="px-4">
-            <h2 className="text-lg font-extrabold sm:text-xl">
-              Today&apos;s goal
+                : `Start ${sprintCount}Q Sprint`}
+            </span>
+          </Button>
+          {launchError && !quickTestOpen && (
+            <p role="alert" className="text-xs font-semibold text-destructive-text">
+              {launchError}
+            </p>
+          )}
+        </div>
+
+        {/* Col 2: Today's Goal (smooth continuous SVG arc ring) */}
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3.5 p-5"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
+              Today&apos;s Goal
             </h2>
-          </CardHeader>
-          <CardContent className="flex flex-1 items-center justify-center gap-4 px-4">
+            <span className="text-xs font-bold text-accent-text">
+              {goalReached ? "Done" : `${goalPercent}%`}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-center gap-5">
             {summaryUnavailable ? (
-              <p className="py-4 text-sm font-semibold text-muted-foreground">
+              <p className="py-6 text-sm font-semibold text-muted-foreground">
                 Progress unavailable
               </p>
             ) : (
               <div
-                className="relative size-28 shrink-0 sm:size-32"
+                className="relative size-32 shrink-0"
                 role="progressbar"
                 aria-label="Daily question goal"
                 aria-valuemin={0}
@@ -741,237 +941,157 @@ export function DashboardHubClient() {
                 aria-valuetext={`${todaySolved} of ${dailyGoal} questions solved`}
               >
                 <svg
-                  viewBox="0 0 120 120"
+                  viewBox="0 0 124 124"
                   className="size-full -rotate-90"
                   aria-hidden="true"
                 >
                   <circle
-                    cx="60"
-                    cy="60"
-                    r="52"
+                    cx="62"
+                    cy="62"
+                    r={ringR}
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="7"
+                    strokeWidth="12"
                     className="text-muted"
                   />
-                  <circle
-                    cx="60"
-                    cy="60"
-                    r="52"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="7"
-                    strokeLinecap="round"
-                    pathLength="100"
-                    strokeDasharray={`${goalPercent} 100`}
-                    className={cn(
-                      "motion-safe:transition-[stroke-dasharray] motion-safe:duration-500",
-                      goalReached ? "text-success" : "text-primary"
-                    )}
-                  />
+                  {goalPercent > 0 && (
+                    <circle
+                      cx="62"
+                      cy="62"
+                      r={ringR}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="12"
+                      strokeLinecap="round"
+                      strokeDasharray={ringC}
+                      strokeDashoffset={ringOffset}
+                      className={cn(
+                        "transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none",
+                        goalReached ? "text-success" : "text-primary"
+                      )}
+                    />
+                  )}
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-4xl font-extrabold tracking-tight tabular-nums">
+                  <span className="font-display text-3xl leading-none font-extrabold tracking-tight text-foreground tabular-nums">
                     {todaySolved}
                   </span>
-                  <span className="mt-0.5 text-sm font-semibold text-muted-foreground">
-                    / {dailyGoal}
+                  <span className="mt-1 text-[11.5px] font-bold text-muted-foreground">
+                    of {dailyGoal} Qs
                   </span>
                   {goalReached && (
                     <CheckCheck
-                      className="mt-1 size-5 text-success"
+                      className="mt-0.5 size-4 text-success"
                       aria-label="Goal completed"
                     />
                   )}
                 </div>
               </div>
             )}
-            <dl className="grid min-w-0 flex-1 grid-cols-1 gap-3 text-left">
+
+            <dl className="flex min-w-0 flex-1 flex-col gap-2.5">
               <div>
-                <dt className="text-sm font-semibold text-muted-foreground">
+                <dt className="text-[11.5px] font-bold text-muted-foreground">
                   Study time
                 </dt>
-                <dd className="mt-0.5 text-xl font-extrabold tabular-nums">
-                  {summaryUnavailable ? "—" : todayMinutes}
-                  <span className="ml-1 text-xs font-semibold">min</span>
+                <dd className="font-display text-[17px] leading-tight font-extrabold text-foreground tabular-nums">
+                  {summaryUnavailable ? "—" : `${todayMinutes} min`}
                 </dd>
               </div>
               <div>
-                <dt className="text-sm font-semibold text-muted-foreground">
+                <dt className="text-[11.5px] font-bold text-muted-foreground">
                   Remaining
                 </dt>
-                <dd className="mt-0.5 text-xl font-extrabold tabular-nums">
-                  {summaryUnavailable
-                    ? "—"
-                    : Math.max(0, dailyGoal - todaySolved)}
+                <dd className="font-display text-[17px] leading-tight font-extrabold text-foreground tabular-nums">
+                  {summaryUnavailable ? "—" : `${remainingGoal} Qs`}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11.5px] font-bold text-muted-foreground">
+                  Progress
+                </dt>
+                <dd className="font-display text-[17px] leading-tight font-extrabold text-foreground tabular-nums">
+                  {summaryUnavailable ? "—" : `${goalPercent}%`}
                 </dd>
               </div>
             </dl>
-          </CardContent>
-        </Card>
-      </section>
+          </div>
 
-      <section
-        aria-label="Performance metrics"
-        className={cn(
-          CARD_SURFACE_CLASS,
-          "grid grid-cols-2 gap-x-4 gap-y-4 px-4 py-3 sm:grid-cols-4 sm:py-4"
-        )}
-      >
-        {performanceMetrics.map((metric) => (
-          <Link
-            key={metric.label}
-            href={metric.href}
-            className="group flex min-w-0 items-center justify-between gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <div className="min-w-0">
-              <h2 className="text-sm font-extrabold text-muted-foreground">
-                {metric.label}
-              </h2>
-              <p className="mt-1 text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">
-                {metric.value}
-              </p>
-            </div>
-            <ChevronRight
-              className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
-              aria-hidden="true"
-            />
-          </Link>
-        ))}
-      </section>
+          <div className="flex items-center justify-between gap-2 rounded-[11px] bg-background px-3 py-2.5 text-[12.5px]">
+            <span className="font-bold text-muted-foreground">
+              {goalReached
+                ? "Daily goal completed"
+                : `${remainingGoal} Qs left today`}
+            </span>
+            <button
+              type="button"
+              disabled={launchingKey !== null}
+              onClick={() =>
+                void handleLaunchPractice("goal_quick_cta", {
+                  maxQuestions: nextGoalBatch,
+                  title: goalReached
+                    ? `Bonus ${nextGoalBatch}-Question Sprint`
+                    : `Daily Goal Practice (${nextGoalBatch} Qs)`,
+                })
+              }
+              className="font-extrabold text-accent-text underline-offset-4 hover:underline disabled:opacity-50"
+            >
+              {goalReached ? `Bonus ${nextGoalBatch}Q` : `Practice ${nextGoalBatch}Q`}
+            </button>
+          </div>
+        </div>
 
-      <section
-        aria-label="Learning overview"
-        className="grid gap-3 lg:grid-cols-2"
-      >
-        <Card className="gap-3 rounded-2xl py-3 sm:py-4">
-          <CardHeader className="flex flex-row items-center justify-between px-4">
-            <h2 className="text-lg font-extrabold sm:text-xl">Focus topics</h2>
-            <Target
-              className="size-5 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </CardHeader>
-          <CardContent className="flex flex-1 flex-col gap-3 px-4">
-            {activeWeakTopic ? (
-              <>
-                <ToggleGroup
-                  type="single"
-                  orientation="vertical"
-                  value={activeWeakTopic.topicId}
-                  onValueChange={(value) => {
-                    if (value) setSelectedWeakTopicId(value)
-                  }}
-                  disabled={launchingKey !== null}
-                  aria-label="Weak topics to inspect"
-                  className="w-full gap-1"
-                >
-                  {weakTopics.map((topic, index) => (
-                    <ToggleGroupItem
-                      key={topic.topicId}
-                      value={topic.topicId}
-                      aria-label={`#${index + 1} ${topic.masteryScore}% ${topic.topicName}`}
-                      className="h-auto min-h-12 w-full justify-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left whitespace-normal data-[state=on]:border-primary/25 data-[state=on]:bg-accent/50"
-                    >
-                      <span
-                        className={cn(
-                          "flex size-5 shrink-0 items-center justify-center rounded-full border",
-                          topic.topicId === activeWeakTopic.topicId
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border"
-                        )}
-                      >
-                        {topic.topicId === activeWeakTopic.topicId && (
-                          <Check className="size-3" aria-hidden="true" />
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1 text-sm font-bold">
-                        {topic.topicName}
-                      </span>
-                      <span className="text-lg font-extrabold text-warning tabular-nums">
-                        {topic.masteryScore}%
-                      </span>
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="mt-auto h-11 w-full rounded-xl text-sm font-bold"
-                  disabled={launchingKey !== null}
-                  aria-label={`Practice 10 questions on ${activeWeakTopic.topicName}`}
-                  onClick={() =>
-                    void handleLaunchPractice(
-                      `weak_${activeWeakTopic.topicId}`,
-                      {
-                        topicId: activeWeakTopic.topicId,
-                        maxQuestions: 10,
-                        title: `${activeWeakTopic.topicName} (10 Qs)`,
-                      }
-                    )
-                  }
-                >
-                  {launchingKey === `weak_${activeWeakTopic.topicId}` ? (
-                    <Spinner data-icon="inline-start" />
-                  ) : (
-                    <Play data-icon="inline-start" aria-hidden="true" />
-                  )}
-                  Practice 10 questions
-                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
-                </Button>
-              </>
-            ) : (
-              <Empty className="flex-1 border-0 p-2">
-                <EmptyHeader>
-                  <EmptyTitle>
-                    {curriculumQuery.isError
-                      ? "Topics unavailable"
-                      : "No focus topics yet"}
-                  </EmptyTitle>
-                  <EmptyDescription>
-                    {curriculumQuery.isError
-                      ? "Refresh to try again."
-                      : "Complete a practice to see your focus topics."}
-                  </EmptyDescription>
-                </EmptyHeader>
-                <Button asChild size="lg" variant="outline">
-                  <Link href="/quick-practice">
-                    Practice
-                    <ArrowRight data-icon="inline-end" aria-hidden="true" />
-                  </Link>
-                </Button>
-              </Empty>
-            )}
-          </CardContent>
-        </Card>
-        <Card className="gap-0 rounded-2xl py-0">
-          <CardContent className="flex flex-1 flex-col px-4">
+        {/* Col 3: Up Next + 3 compact shortcut chips */}
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col justify-between gap-3 p-5 lg:col-span-2 xl:col-span-1"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
+              Up Next
+            </h2>
+            <Link
+              href="/exams"
+              className="text-xs font-bold text-accent-text underline-offset-4 hover:underline"
+            >
+              View all
+            </Link>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
             <Link
               href={
                 unfinishedAttempt?.examId
                   ? `/exams/${unfinishedAttempt.examId}`
-                  : "/study-materials"
+                  : "/exams"
               }
               aria-label={
-                unfinishedAttempt ? "Resume unfinished exam" : "Study materials"
+                unfinishedAttempt ? "Resume unfinished exam" : "Open live exams"
               }
-              className="group flex min-h-24 flex-1 items-center gap-3 rounded-xl py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group flex items-center gap-3 rounded-[14px] bg-background p-3 transition-colors hover:bg-muted/80"
             >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
-                <BookOpen className="size-5" aria-hidden="true" />
+              <span className="flex size-9.5 shrink-0 items-center justify-center rounded-xl bg-destructive-subtle text-destructive-text">
+                <Timer className="size-4.5" strokeWidth={1.85} aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
-                <h2 className="text-lg font-extrabold">Continue Learning</h2>
-                <p className="mt-1 line-clamp-2 text-sm font-semibold text-muted-foreground">
-                  {unfinishedAttempt?.examTitle ?? "Study materials"}
+                <p className="truncate text-[13.5px] leading-tight font-extrabold text-foreground">
+                  {unfinishedAttempt?.examTitle ?? "Live Model Tests"}
+                </p>
+                <p className="mt-0.5 truncate text-[11.5px] font-bold text-muted-foreground">
+                  {unfinishedAttempt
+                    ? "In progress exam"
+                    : liveCount > 0
+                      ? `${liveCount} active right now`
+                      : "Browse scheduled exams"}
                 </p>
               </div>
-              <ArrowRight
-                className="size-5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
-                aria-hidden="true"
-              />
+              <span className="shrink-0 rounded-[10px] bg-primary px-3 py-1.5 text-xs font-extrabold text-primary-foreground">
+                {unfinishedAttempt ? "Resume" : "Open"}
+              </span>
             </Link>
-            <Separator />
+
             <Link
               href="/practice"
               aria-label={
@@ -979,37 +1099,61 @@ export function DashboardHubClient() {
                   ? `Review ${dueCount} questions`
                   : "Open spaced review"
               }
-              className="group flex min-h-24 flex-1 items-center gap-3 rounded-xl py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group flex items-center gap-3 rounded-[14px] bg-background p-3 transition-colors hover:bg-muted/80"
             >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-subtle text-warning">
-                <Layers className="size-5" aria-hidden="true" />
+              <span className="flex size-9.5 shrink-0 items-center justify-center rounded-xl bg-warning-subtle text-warning">
+                <Layers className="size-4.5" strokeWidth={1.85} aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
-                <h2 className="text-lg font-extrabold">Spaced Review</h2>
-                <p className="mt-1 text-sm font-semibold text-muted-foreground">
+                <p className="truncate text-[13.5px] leading-tight font-extrabold text-foreground">
+                  Spaced Review
+                </p>
+                <p className="mt-0.5 truncate text-[11.5px] font-bold text-muted-foreground">
                   {reviewsUnavailable
-                    ? "Review status unavailable."
+                    ? "Status unavailable"
                     : dueCount > 0
-                      ? `${dueCount} questions due`
-                      : "Caught up on reviews"}
+                      ? `${dueCount} cards ready`
+                      : "All caught up"}
                 </p>
               </div>
-              <span className="shrink-0 text-2xl font-extrabold tracking-tight tabular-nums">
-                {reviewsUnavailable ? (
-                  "—"
-                ) : dueCount > 0 ? (
-                  dueCount
-                ) : (
-                  <CheckCheck
-                    className="size-6 text-success"
-                    aria-label="Reviews cleared"
-                  />
-                )}
+              <span className="shrink-0 rounded-[10px] border border-border bg-surface-elevated px-3 py-1.5 text-xs font-extrabold text-foreground">
+                Review
               </span>
             </Link>
-          </CardContent>
-        </Card>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <Link
+              href="/practice?view=wrong"
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-destructive-subtle/80 px-2 py-2.5 text-[11.5px] font-extrabold text-destructive-text transition-opacity hover:opacity-85"
+            >
+              <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Wrong Bank</span>
+            </Link>
+            <Link
+              href="/study-materials"
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-accent px-2 py-2.5 text-[11.5px] font-extrabold text-accent-text transition-opacity hover:opacity-85"
+            >
+              <BookOpen className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Notes</span>
+            </Link>
+            <Link
+              href="/ai-tutor"
+              style={{
+                backgroundColor:
+                  "color-mix(in srgb, var(--chart-5) 12%, transparent)",
+                color: "var(--chart-5)",
+              }}
+              className="flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[11.5px] font-extrabold transition-opacity hover:opacity-85"
+            >
+              <Bot className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">AI Tutor</span>
+            </Link>
+          </div>
+        </div>
       </section>
+
+      {/* Row 3: 3-Column Insights Bento (Daily Output | Focus Topics | Leaderboard) */}
       <DashboardActivityPanel
         dailyOutput={dailyOutput}
         dailyGoal={dailyGoal}
@@ -1019,10 +1163,12 @@ export function DashboardHubClient() {
         currentUserEntry={summary.currentUserEntry}
         rank={summary.rank}
         recentFeed={recentFeed}
+        focusTopicsSlot={focusTopicsCard}
         loading={summaryQuery.isFetching}
         unavailable={summaryUnavailable}
       />
 
+      {/* Customize Practice Dialog */}
       <Dialog open={quickTestOpen} onOpenChange={setQuickTestOpen}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-3xl p-6 sm:max-w-md sm:p-6 [&>[data-slot=dialog-close]]:size-11">
           <DialogHeader>

@@ -170,29 +170,36 @@ function WorkspaceSidebar({
   pathname,
   navGroups,
   streakDays,
+  user,
+  planTier,
+  activeCategoryName,
 }: {
   isAdminPage: boolean
   pathname: string
   navGroups: NavGroup[]
   streakDays: number
+  user: SafeUser
+  planTier?: "FREE" | "PRO" | "ULTIMATE"
+  activeCategoryName?: string
 }) {
   const { setOpenMobile } = useSidebar()
   const closeMobile = () => setOpenMobile(false)
+  const initials = getInitials(user.name, user.email)
 
   return (
     <Sidebar
       collapsible="icon"
       variant="sidebar"
-      className="border-r border-border/60"
+      className="border-r border-sidebar-border bg-sidebar"
     >
-      <SidebarHeader className="h-16 justify-center border-b border-border px-3 group-data-[collapsible=icon]:px-2">
+      <SidebarHeader className="h-16 justify-center border-b border-transparent px-3.5 group-data-[collapsible=icon]:px-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               asChild
               size="lg"
               tooltip={isAdminPage ? "Vittimul Admin" : "Vittimul MCQ"}
-              className="h-14 rounded-md px-2 group-data-[collapsible=icon]:h-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-sidebar-hover"
+              className="h-12 rounded-xl px-2 group-data-[collapsible=icon]:h-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-sidebar-hover"
             >
               <Link
                 href={isAdminPage ? "/admin" : "/dashboard"}
@@ -207,7 +214,7 @@ function WorkspaceSidebar({
                   <BrandLogoMark className="size-8" />
                 </span>
                 {isAdminPage && (
-                  <Badge className="rounded-sm px-1.5 py-0 text-xs font-extrabold group-data-[collapsible=icon]:hidden">
+                  <Badge className="rounded-full px-2 py-0 text-[11px] font-extrabold group-data-[collapsible=icon]:hidden">
                     Admin
                   </Badge>
                 )}
@@ -217,17 +224,14 @@ function WorkspaceSidebar({
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent className="gap-0.5 px-2 py-2.5 group-data-[collapsible=icon]:px-1.5">
+      <SidebarContent className="gap-2 px-3 py-1.5 group-data-[collapsible=icon]:px-1.5">
         {navGroups.map((group) => (
-          <SidebarGroup
-            key={group.label}
-            className="border-b border-sidebar-border px-1 py-2 last:border-b-0"
-          >
-            <SidebarGroupLabel className="px-2.5 text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+          <SidebarGroup key={group.label} className="p-0">
+            <SidebarGroupLabel className="h-6 px-2.5 text-[10.5px] font-extrabold tracking-[0.08em] text-muted-foreground/75 uppercase">
               {group.label}
             </SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu className="gap-1">
+              <SidebarMenu className="gap-0.5">
                 {group.items.map((item) => {
                   const Icon = item.icon
                   const active =
@@ -242,14 +246,14 @@ function WorkspaceSidebar({
                         asChild
                         isActive={active}
                         tooltip={item.label}
-                        className="h-10 gap-2.5 rounded-md px-2.5 text-sm font-bold text-muted-foreground transition-colors hover:bg-sidebar-hover hover:text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-extrabold data-[active=true]:text-sidebar-accent-foreground data-[active=true]:hover:bg-sidebar-accent data-[active=true]:hover:text-sidebar-accent-foreground [&>svg]:size-4.5"
+                        className="h-9 gap-2.5 rounded-[10px] px-2.5 text-[13.5px] font-bold text-muted-foreground transition-colors hover:bg-sidebar-hover hover:text-sidebar-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-extrabold data-[active=true]:text-sidebar-accent-foreground data-[active=true]:hover:bg-sidebar-accent data-[active=true]:hover:text-sidebar-accent-foreground [&>svg]:size-4"
                       >
                         <Link
                           href={item.href}
                           onClick={closeMobile}
                           aria-current={active ? "page" : undefined}
                         >
-                          <Icon aria-hidden="true" />
+                          <Icon aria-hidden="true" strokeWidth={active ? 2 : 1.75} />
                           <span>{item.label}</span>
                         </Link>
                       </SidebarMenuButton>
@@ -262,20 +266,29 @@ function WorkspaceSidebar({
         ))}
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-border p-2.5 group-data-[collapsible=icon]:p-2">
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="h-10 w-full rounded-md border-border bg-surface-elevated text-sm font-extrabold shadow-2xs hover:border-primary/40 hover:bg-muted/50 group-data-[collapsible=icon]:hidden"
+      <SidebarFooter className="p-3 group-data-[collapsible=icon]:p-2">
+        <Link
+          href="/profile"
+          onClick={closeMobile}
+          className="flex items-center gap-2.5 rounded-[13px] bg-background p-2.5 transition-colors hover:bg-muted/80 group-data-[collapsible=icon]:hidden"
         >
-          <Link
-            href={isAdminPage ? "/admin/reports" : "/practice"}
-            onClick={closeMobile}
-          >
-            {isAdminPage ? "Review reports" : "Start a review"}
-          </Link>
-        </Button>
+          <span className="flex size-8.5 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-extrabold text-accent-text">
+            {initials}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13px] leading-tight font-extrabold text-foreground">
+              {user.name?.split(" ")[0] || "Account"}
+            </span>
+            <span className="block truncate text-[11px] leading-tight font-bold text-muted-foreground">
+              {activeCategoryName || "All Tracks"}
+            </span>
+          </span>
+          {planTier && (
+            <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-extrabold text-accent-text uppercase">
+              {planTier === "FREE" ? "FREE" : planTier}
+            </span>
+          )}
+        </Link>
 
         <SidebarMenu className="hidden group-data-[collapsible=icon]:flex">
           <SidebarMenuItem>
@@ -284,16 +297,15 @@ function WorkspaceSidebar({
               tooltip={
                 isAdminPage
                   ? "Review moderation reports"
-                  : `${streakDays} day streak · Start a review`
+                  : `${streakDays} day streak`
               }
-              className="justify-center rounded-md bg-sidebar-hover text-primary hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              className="justify-center rounded-xl bg-sidebar-hover text-primary hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
               <Link
-                href={isAdminPage ? "/admin/reports" : "/practice"}
+                href={isAdminPage ? "/admin/reports" : "/profile"}
                 onClick={closeMobile}
               >
-                <Layers aria-hidden="true" />
-                <span>{isAdminPage ? "Review reports" : "Start a review"}</span>
+                <span className="text-[11px] font-extrabold">{initials}</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -502,33 +514,33 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
 
   const studentNavGroups: NavGroup[] = [
     {
-      label: "Learn",
+      label: "Study",
       items: [
         { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-        { href: "/quest", label: "Subject Quest", icon: Gamepad2 },
-        { href: "/study-materials", label: "Study Materials", icon: BookOpen },
         { href: "/exams", label: "Live Exams", icon: Timer },
-        { href: "/archive", label: "Exam Archive", icon: Archive },
         { href: "/quick-practice", label: "Quick Practice", icon: Zap },
-        { href: "/question-bank", label: "Question Bank", icon: Database },
         { href: "/practice", label: "Spaced Review", icon: Layers },
+        { href: "/question-bank", label: "Question Bank", icon: Database },
+        { href: "/study-materials", label: "Study Materials", icon: BookOpen },
+        { href: "/archive", label: "Exam Archive", icon: Archive },
+        { href: "/quest", label: "Subject Quest", icon: Gamepad2 },
       ],
     },
     {
-      label: "Compete & AI",
+      label: "Grow",
       items: [
-        { href: "/challenges", label: "Battle Arena", icon: Swords },
         { href: "/ai-tutor", label: "AI Tutor", icon: Bot },
+        { href: "/challenges", label: "Battle Arena", icon: Swords },
         { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
         { href: "/analytics", label: "Analytics", icon: BarChart3 },
       ],
     },
     {
-      label: "Community & Plans",
+      label: "More",
       items: [
         { href: "/community", label: "Community", icon: Users },
         { href: "/messages", label: "Messages", icon: MessageSquare },
-        { href: "/plans", label: "Plans & Billing", icon: Crown },
+        { href: "/plans", label: "Plans", icon: Crown },
         ...(isStaff
           ? [{ href: "/admin", label: "Admin Studio", icon: Shield }]
           : []),
@@ -660,7 +672,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
       <SidebarProvider
         style={
           {
-            "--sidebar-width": "15.5rem",
+            "--sidebar-width": "14.5rem",
             "--sidebar-width-icon": "3.75rem",
           } as React.CSSProperties
         }
@@ -677,48 +689,47 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           pathname={pathname}
           navGroups={navGroups}
           streakDays={streakDays}
+          user={user}
+          planTier={activePlan?.tier}
+          activeCategoryName={activeCategory?.name}
         />
 
         <SidebarInset className="min-w-0 bg-background">
-          <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface-elevated px-4 transition-colors sm:px-5">
+          <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2.5 border-b border-border bg-surface-elevated/92 px-3.5 backdrop-blur-md transition-colors sm:px-5 lg:px-7">
             <div className="flex min-w-0 items-center gap-2">
               <SidebarTrigger
-                className="-ml-1 min-h-11 min-w-11 rounded-md text-muted-foreground hover:bg-sidebar-hover hover:text-foreground sm:min-h-0 sm:min-w-0 sm:size-9"
+                className="-ml-1 min-h-10 min-w-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground sm:size-9 sm:min-h-0 sm:min-w-0"
                 aria-label="Toggle sidebar"
               />
-              <Separator
-                orientation="vertical"
-                className="mx-1 hidden h-5 sm:block"
-              />
-              <p className="hidden truncate font-display text-base font-extrabold tracking-tight text-foreground lg:block lg:text-lg">
-                {pageTitle}
-              </p>
+              {!isAdminPage ? (
+                <button
+                  type="button"
+                  aria-label="Smart Search (Ctrl+K)"
+                  onClick={() => setSearchOpen(true)}
+                  className="inline-flex h-9.5 items-center gap-2 rounded-full bg-muted/85 px-3 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:w-72 lg:w-[330px]"
+                >
+                  <Search className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="hidden flex-1 truncate text-left md:inline">
+                    Search exams, topics, questions
+                  </span>
+                  <kbd className="hidden rounded-md bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground shadow-2xs lg:inline-block">
+                    Ctrl K
+                  </kbd>
+                </button>
+              ) : (
+                <p className="truncate font-display text-base font-extrabold tracking-tight text-foreground lg:text-lg">
+                  {pageTitle}
+                </p>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
-              {!isAdminPage && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label="Smart Search (Ctrl+K)"
-                  onClick={() => setSearchOpen(true)}
-                  className="h-9 gap-2 rounded-md border-border bg-surface-elevated px-2.5 text-xs font-bold text-muted-foreground shadow-2xs transition-colors hover:border-primary/40 hover:bg-sidebar-hover hover:text-foreground"
-                >
-                  <Search className="size-4" aria-hidden="true" />
-                  <span className="hidden md:inline">Smart Search</span>
-                  <kbd className="hidden rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground lg:inline-block">
-                    ⌘K
-                  </kbd>
-                </Button>
-              )}
-
               {isStaff && (
                 <Button
                   asChild
                   variant={isAdminPage ? "outline" : "default"}
                   size="sm"
-                  className="hidden h-9 rounded-md px-3 text-xs font-extrabold sm:inline-flex"
+                  className="hidden h-9 rounded-full px-3.5 text-xs font-extrabold sm:inline-flex"
                 >
                   <Link href={isAdminPage ? "/dashboard" : "/admin"}>
                     {isAdminPage ? (
@@ -745,14 +756,14 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   <DropdownMenuTrigger asChild>
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       aria-label="Select exam category"
-                      className="h-9 gap-2 rounded-md border-border bg-surface-elevated pr-3 pl-2 text-xs font-extrabold text-foreground shadow-2xs transition-colors hover:border-primary/40 hover:bg-sidebar-hover sm:text-sm"
+                      className="h-9.5 gap-2 rounded-full bg-muted/85 pr-3 pl-2 text-[13px] font-bold text-foreground transition-colors hover:bg-muted"
                     >
                       <span
                         aria-hidden="true"
-                        className="flex size-6 shrink-0 items-center justify-center rounded-sm bg-category-badge-bg text-category-badge-fg"
+                        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-accent-text"
                       >
                         {activeCategory ? (
                           <CategoryBrandIcon
@@ -763,7 +774,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                           <Layers className="size-3.5" strokeWidth={2} />
                         )}
                       </span>
-                      <span className="hidden max-w-24 truncate font-extrabold min-[420px]:inline-block sm:max-w-36 xl:max-w-48">
+                      <span className="hidden max-w-24 truncate font-bold min-[420px]:inline-block sm:max-w-36 xl:max-w-44">
                         {activeCategory
                           ? activeCategory.name
                           : "All Categories"}
@@ -975,18 +986,18 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 <PopoverTrigger asChild>
                   <Button
                     type="button"
-                    variant="outline"
-                    size="icon-sm"
+                    variant="ghost"
+                    size="sm"
                     aria-label={
                       unreadCount > 0
                         ? `Notifications (${unreadCount} unread)`
                         : "Notifications"
                     }
-                    className="relative size-9 rounded-md border-border bg-surface-elevated shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/50"
+                    className="relative h-9.5 gap-1.5 rounded-full bg-muted/85 px-2.5 transition-colors hover:bg-muted"
                   >
-                    <Bell className="size-4" aria-hidden="true" />
+                    <Bell className="size-4 text-muted-foreground" aria-hidden="true" />
                     {unreadCount > 0 && (
-                      <span className="absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-extrabold text-primary-foreground ring-2 ring-surface-elevated tabular-nums">
+                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive-subtle px-1.5 text-[10.5px] leading-none font-extrabold text-destructive-text tabular-nums">
                         {unreadBadgeText}
                       </span>
                     )}
@@ -1146,26 +1157,23 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
 
               {/* Theme Toggle */}
               <ThemeToggle
-                className="size-9 rounded-md border border-border bg-surface-elevated shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/50"
+                className="size-9.5 rounded-full bg-muted/85 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 iconClassName="size-4"
               />
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
-                    className="h-9 gap-2 rounded-md border-border bg-surface-elevated pr-2.5 pl-1.5 text-sm font-extrabold text-foreground shadow-2xs transition-colors hover:border-primary/40 hover:bg-muted/50"
+                    className="h-9.5 gap-1.5 rounded-full bg-muted/85 pr-2.5 pl-1.5 text-sm font-bold text-foreground transition-colors hover:bg-muted"
                     aria-label="Open account menu"
                   >
-                    <Avatar className="size-6 rounded-sm after:hidden">
-                      <AvatarFallback className="rounded-sm bg-primary/12 text-xs leading-none font-extrabold text-accent-text">
+                    <Avatar className="size-6.5 rounded-full after:hidden">
+                      <AvatarFallback className="rounded-full bg-accent text-[11px] leading-none font-extrabold text-accent-text">
                         {initials}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="hidden max-w-28 truncate text-sm font-extrabold text-foreground xl:inline-block">
-                      {user.name?.split(" ")[0] || "Account"}
-                    </span>
                     <ChevronDown
                       data-icon="inline-end"
                       className="size-3.5 text-muted-foreground"
@@ -1447,7 +1455,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           <div
             id="main-content"
             tabIndex={-1}
-            className="workspace-content flex w-full min-w-0 flex-1 flex-col gap-3.5 px-4 py-3.5 pb-20 outline-none sm:px-5 md:pb-5"
+            className="workspace-content flex w-full min-w-0 flex-1 flex-col gap-4 px-3.5 py-4 pb-22 outline-none sm:px-6 sm:py-5 md:pb-6 lg:px-7"
           >
             {children}
           </div>
