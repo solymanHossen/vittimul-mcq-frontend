@@ -1481,33 +1481,23 @@ export function ExamRoomClient({
     }
 
     return (
-      <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 pb-10">
+      <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-5 pb-12">
         {/* Clean Unified Result Summary Card */}
         <section
           aria-label="Exam score summary"
           className={cn(CARD_SURFACE_CLASS, "overflow-hidden")}
         >
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/50 px-5 py-4">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/50 px-5 py-5 sm:px-6">
             <div className="min-w-0 flex-1">
               <h1 className="font-display text-lg leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-xl">
                 {attempt.examTitle}
               </h1>
-              <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
-                <span>{attempt.totalCorrect} right</span>
-                <span aria-hidden="true">·</span>
-                <span>{attempt.totalWrong} wrong</span>
-                <span aria-hidden="true">·</span>
-                <span>{attempt.totalSkipped} skipped</span>
+              <p className="mt-2 flex items-center gap-2 text-xs font-medium text-muted-foreground tabular-nums">
+                <span>{gradedList.length} questions</span>
                 <span aria-hidden="true">·</span>
                 <span>{formatElapsed(attempt.durationSec)}</span>
                 {attempt.tabSwitchCount > 0 && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-warning">
-                      {attempt.tabSwitchCount} tab{" "}
-                      {attempt.tabSwitchCount === 1 ? "switch" : "switches"}
-                    </span>
-                  </>
+                  <span className="text-warning">· {attempt.tabSwitchCount} tab switches</span>
                 )}
               </p>
             </div>
@@ -1540,220 +1530,153 @@ export function ExamRoomClient({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 divide-y divide-border/50 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-            <div className="px-5 py-3.5">
-              <p className="text-xs font-semibold text-muted-foreground">
-                Final Score
-              </p>
-              <p className="mt-1 font-display text-xl font-extrabold text-accent-text tabular-nums sm:text-2xl">
-                {formatCentiMarks(attempt.finalScoreCenti)} pts
-              </p>
-              <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-                {gradedList.length}{" "}
-                {gradedList.length === 1 ? "question" : "questions"}
+          <div className={cn("grid grid-cols-2 gap-y-5 px-5 py-5 sm:px-6", meritList && "sm:grid-cols-4")}>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Final score</p>
+              <p className="mt-1.5 text-3xl font-bold tracking-tight text-primary tabular-nums">
+                {formatCentiMarks(attempt.finalScoreCenti)}
+                <span className="ml-1 text-xs font-medium tracking-normal text-muted-foreground">pts</span>
               </p>
             </div>
-
-            <div className="px-5 py-3.5">
-              <p className="text-xs font-semibold text-muted-foreground">
-                Accuracy
-              </p>
-              <p
-                className={cn(
-                  "mt-1 font-display text-xl font-extrabold tabular-nums sm:text-2xl",
-                  accuracyPct >= 70 ? "text-success" : "text-warning"
-                )}
-              >
-                {accuracyPct}%
-              </p>
-              <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-                {attempt.totalCorrect}/{totalAnswered} answered
-              </p>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Accuracy</p>
+              <p className="mt-1.5 text-3xl font-bold tracking-tight text-foreground tabular-nums">{accuracyPct}%</p>
             </div>
-
-            <div className="px-5 py-3.5">
-              <p className="text-xs font-semibold text-muted-foreground">
-                Without Guesses
-              </p>
-              <p className="mt-1 font-display text-xl font-extrabold text-foreground tabular-nums sm:text-2xl">
-                {formatCentiMarks(attempt.whatIfNoGuessScoreCenti)} pts
-              </p>
-              <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-                Sure answers only
-              </p>
-            </div>
-
-            <div className="px-5 py-3.5">
-              <p className="text-xs font-semibold text-muted-foreground">
-                Changed Loss
-              </p>
-              <p
-                className={cn(
-                  "mt-1 font-display text-xl font-extrabold tabular-nums sm:text-2xl",
-                  attempt.secondThoughtLossCenti > 0
-                    ? "text-warning"
-                    : "text-foreground"
-                )}
-              >
-                {attempt.secondThoughtLossCenti > 0
-                  ? `-${formatCentiMarks(attempt.secondThoughtLossCenti)} pts`
-                  : "0.00 pts"}
-              </p>
-              <p className="mt-0.5 text-xs font-medium text-muted-foreground">
-                {attempt.secondThoughtLossCenti > 0
-                  ? "Switched off right"
-                  : "No answer loss"}
-              </p>
-            </div>
+            {meritList && (
+              <>
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Your rank{meritList.isHypothetical ? " (estimated)" : ""}</p>
+                  <p className="mt-1.5 text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                    {(meritList.userRank ?? meritList.hypotheticalRank) != null
+                      ? `#${(meritList.userRank ?? meritList.hypotheticalRank)?.toLocaleString()}`
+                      : "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">Cutoff</p>
+                  <p className="mt-1.5 text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                    {typeof meritList.cutoffMarkCenti === "number" ? formatCentiMarks(meritList.cutoffMarkCenti) : "—"}
+                  </p>
+                </div>
+              </>
+            )}
           </div>
+          {meritList && meritList.totalParticipants > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-5 text-xs text-muted-foreground sm:px-6">
+              <p className="tabular-nums">
+                {meritList.totalParticipants.toLocaleString()} participants
+                {typeof meritList.passedCount === "number" && ` · ${meritList.passedCount.toLocaleString()} passed`}
+              </p>
+              {typeof meritList.userPassed === "boolean" && (
+                <span className={cn("inline-flex items-center gap-1.5 font-medium", meritList.userPassed ? "text-success" : "text-muted-foreground")}>
+                  {meritList.userPassed && <Check className="size-3.5" aria-hidden="true" />}
+                  {meritList.userPassed ? "Passed cutoff" : "Below cutoff"}
+                </span>
+              )}
+            </div>
+          )}
+          <details className="border-t border-border/50 px-5 sm:px-6">
+            <summary className="cursor-pointer py-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+              Score analysis
+            </summary>
+            <div className="grid grid-cols-2 gap-4 pb-4 [&>div]:p-0">
+              <div className="px-5 py-3.5">
+                <p className="text-xs font-semibold text-muted-foreground">
+                  Without Guesses
+                </p>
+                <p className="mt-1 font-display text-xl font-extrabold text-foreground tabular-nums sm:text-2xl">
+                  {formatCentiMarks(attempt.whatIfNoGuessScoreCenti)} pts
+                </p>
+                <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                  Sure answers only
+                </p>
+              </div>
+
+              <div className="px-5 py-3.5">
+                <p className="text-xs font-semibold text-muted-foreground">
+                  Changed Loss
+                </p>
+                <p
+                  className={cn(
+                    "mt-1 font-display text-xl font-extrabold tabular-nums sm:text-2xl",
+                    attempt.secondThoughtLossCenti > 0
+                      ? "text-warning"
+                      : "text-foreground"
+                  )}
+                >
+                  {attempt.secondThoughtLossCenti > 0
+                    ? `-${formatCentiMarks(attempt.secondThoughtLossCenti)} pts`
+                    : "0.00 pts"}
+                </p>
+                <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                  {attempt.secondThoughtLossCenti > 0
+                    ? "Switched off right"
+                    : "No answer loss"}
+                </p>
+              </div>
+            </div>
+          </details>
+
+          {/* Subject-Wise Mark Sheet Table */}
+          {Array.isArray(attempt.subjectMarkSheet) &&
+            attempt.subjectMarkSheet.length > 0 && (
+              <details className="border-t border-border/50">
+                <summary className="cursor-pointer px-5 py-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-6">
+                  বিষয়ভিত্তিক ফলাফল
+                </summary>
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/35">
+                        <TableHead className="px-4 font-extrabold">
+                          বিষয়
+                        </TableHead>
+                        <TableHead className="text-center font-extrabold text-success">
+                          সঠিক
+                        </TableHead>
+                        <TableHead className="text-center font-extrabold text-destructive-text">
+                          ভুল
+                        </TableHead>
+                        <TableHead className="hidden text-center font-extrabold sm:table-cell">
+                          স্কিপড
+                        </TableHead>
+                        <TableHead className="px-4 text-right font-extrabold">
+                          মার্ক
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody className="tabular-nums">
+                      {attempt.subjectMarkSheet.map((row) => (
+                        <TableRow key={row.subjectId}>
+                          <TableCell className="px-4 font-bold text-foreground">
+                            {row.subjectName}
+                          </TableCell>
+                          <TableCell className="text-center font-bold text-success">
+                            {row.correct}
+                          </TableCell>
+                          <TableCell className="text-center font-bold text-destructive-text">
+                            {row.wrong}
+                          </TableCell>
+                          <TableCell className="hidden text-center font-semibold text-muted-foreground sm:table-cell">
+                            {row.skipped}
+                          </TableCell>
+                          <TableCell className="px-4 text-right font-extrabold text-foreground">
+                            {formatCentiMarks(row.marksCenti)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </details>
+            )}
 
           <Progress
             value={accuracyPct}
             label="Exam accuracy"
-            className="h-1 rounded-none"
+            className="h-0.5 rounded-none"
           />
         </section>
-
-        {/* Competitive Cutoff & Rank Benchmark Strip */}
-        {meritList && (meritList.cutoffMarkCenti !== undefined || meritList.totalParticipants > 0) && (
-          <section
-            aria-label="Competitive benchmark"
-            className={cn(
-              CARD_SURFACE_CLASS,
-              "grid grid-cols-2 gap-3 p-4 sm:grid-cols-4"
-            )}
-          >
-            <div className="rounded-md bg-muted/40 px-3 py-2.5 text-center">
-              <p className="text-xs font-semibold text-muted-foreground">
-                মোট পরীক্ষার্থী
-              </p>
-              <p className="mt-1 font-display text-lg font-extrabold text-foreground tabular-nums">
-                {meritList.totalParticipants.toLocaleString()}
-              </p>
-            </div>
-            <div className="rounded-md bg-success-subtle/60 px-3 py-2.5 text-center">
-              <p className="text-xs font-semibold text-success">
-                উত্তীর্ণ হয়েছে
-              </p>
-              <p className="mt-1 font-display text-lg font-extrabold text-success tabular-nums">
-                {(meritList.passedCount ?? 0).toLocaleString()}
-              </p>
-            </div>
-            <div className="rounded-md bg-accent/60 px-3 py-2.5 text-center">
-              <p className="text-xs font-semibold text-accent-text">
-                কাট মার্ক (Cutoff)
-              </p>
-              <p className="mt-1 font-display text-lg font-extrabold text-accent-text tabular-nums">
-                {typeof meritList.cutoffMarkCenti === "number"
-                  ? formatCentiMarks(meritList.cutoffMarkCenti)
-                  : "—"}
-              </p>
-            </div>
-            <div
-              className={cn(
-                "rounded-md px-3 py-2.5 text-center",
-                meritList.userPassed === true
-                  ? "bg-success-subtle/75"
-                  : meritList.userPassed === false
-                    ? "bg-warning-subtle/75"
-                    : "bg-muted/40"
-              )}
-            >
-              <p className="text-xs font-semibold text-foreground">
-                {meritList.isHypothetical
-                  ? "আপনার অবস্থান হতো"
-                  : "আপনার অবস্থান"}
-              </p>
-              <p className="mt-1 font-display text-lg font-extrabold text-foreground tabular-nums">
-                {meritList.userRank !== null
-                  ? `#${meritList.userRank.toLocaleString()}`
-                  : meritList.hypotheticalRank !== null &&
-                      meritList.hypotheticalRank !== undefined
-                    ? `#${meritList.hypotheticalRank.toLocaleString()}`
-                    : "—"}
-              </p>
-              {meritList.userPassed !== null &&
-                meritList.userPassed !== undefined && (
-                  <p
-                    className={cn(
-                      "text-[11px] font-bold",
-                      meritList.userPassed ? "text-success" : "text-warning"
-                    )}
-                  >
-                    {meritList.userPassed ? "Passed Cutoff ✓" : "Below Cutoff"}
-                  </p>
-                )}
-            </div>
-          </section>
-        )}
-
-        {/* Subject-Wise Mark Sheet Table */}
-        {Array.isArray(attempt.subjectMarkSheet) &&
-          attempt.subjectMarkSheet.length > 0 && (
-            <Card className={cn(CARD_SURFACE_CLASS, "overflow-hidden py-0")} >
-              <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/50 px-5 py-3.5">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2
-                    className="size-4 text-success"
-                    aria-hidden="true"
-                  />
-                  <CardTitle className="font-display text-base font-bold text-foreground">
-                    Subject-Wise Mark Sheet (বিষয়ভিত্তিক মার্কশিট)
-                  </CardTitle>
-                </div>
-                <Badge
-                  variant="outline"
-                  className="rounded-sm text-xs font-bold tabular-nums"
-                >
-                  {attempt.subjectMarkSheet.length} subjects
-                </Badge>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/35">
-                      <TableHead className="px-4 font-extrabold">
-                        বিষয় (Subject)
-                      </TableHead>
-                      <TableHead className="text-center font-extrabold text-success">
-                        সঠিক
-                      </TableHead>
-                      <TableHead className="text-center font-extrabold text-destructive-text">
-                        ভুল
-                      </TableHead>
-                      <TableHead className="hidden text-center font-extrabold sm:table-cell">
-                        স্কিপড
-                      </TableHead>
-                      <TableHead className="px-4 text-right font-extrabold">
-                        মার্ক
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody className="tabular-nums">
-                    {attempt.subjectMarkSheet.map((row) => (
-                      <TableRow key={row.subjectId}>
-                        <TableCell className="px-4 font-bold text-foreground">
-                          {row.subjectName}
-                        </TableCell>
-                        <TableCell className="text-center font-bold text-success">
-                          {row.correct}
-                        </TableCell>
-                        <TableCell className="text-center font-bold text-destructive-text">
-                          {row.wrong}
-                        </TableCell>
-                        <TableCell className="hidden text-center font-semibold text-muted-foreground sm:table-cell">
-                          {row.skipped}
-                        </TableCell>
-                        <TableCell className="px-4 text-right font-extrabold text-foreground">
-                          {formatCentiMarks(row.marksCenti)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          )}
 
         {/* Official Live Exam Merit List (shown once live exam concludes / publishes) */}
         {meritList && meritList.totalParticipants > 0 && (
@@ -1860,7 +1783,7 @@ export function ExamRoomClient({
             <FilterSearchInput
               value={resultSearch}
               onChange={setResultSearch}
-              placeholder="Search questions or explanations..."
+              placeholder="Search review..."
               ariaLabel="Search graded questions"
             />
 
@@ -1999,7 +1922,7 @@ export function ExamRoomClient({
               return (
                 <article
                   key={gq.questionId}
-                  className="px-5 py-5 sm:px-6"
+                  className="px-4 py-6 sm:px-6 sm:py-7"
                 >
                   {/* Clean Question Header */}
                   <div className="flex items-start justify-between gap-3">
@@ -2031,7 +1954,7 @@ export function ExamRoomClient({
                     <div className="flex shrink-0 items-center gap-0.5">
                       <span
                         className={cn(
-                          "mr-1 rounded-sm px-2 py-0.5 text-xs font-extrabold tabular-nums",
+                          "rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap tabular-nums",
                           gq.isCorrect === true
                             ? "bg-success-subtle text-success"
                             : gq.isCorrect === false
@@ -2043,6 +1966,103 @@ export function ExamRoomClient({
                           ? "Skipped"
                           : `${formatCentiMarks(gq.awardedMarksCenti)} pts`}
                       </span>
+
+                    </div>
+                  </div>
+
+                  {/* Calm Borderless Single-Column Option List */}
+                  {options.length > 0 && (
+                    <ul className="mt-3.5 flex flex-col gap-1.5 sm:pl-7">
+                      {options.map((opt) => {
+                        const isSelected =
+                          gq.selectedOptionKey === opt.optionKey
+                        const isRight =
+                          opt.isCorrect || opt.optionKey === gq.correctOptionKey
+                        const isWrongPick = isSelected && !isRight
+
+                        return (
+                          <li
+                            key={opt.optionKey}
+                            className={cn(
+                              "flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm",
+                              isRight
+                                ? "bg-success-subtle/50 font-medium text-foreground"
+                                : isWrongPick
+                                  ? "bg-destructive-subtle/50 font-medium text-foreground"
+                                  : "text-muted-foreground"
+                            )}
+                          >
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              <span
+                                className={cn(
+                                  "flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                                  isRight
+                                    ? "bg-success text-success-subtle"
+                                    : isWrongPick
+                                      ? "bg-destructive text-destructive-foreground"
+                                      : "border border-border/75 text-muted-foreground"
+                                )}
+                              >
+                                {isRight ? (
+                                  <Check
+                                    className="size-3"
+                                    strokeWidth={2.75}
+                                    aria-hidden="true"
+                                  />
+                                ) : isWrongPick ? (
+                                  <X
+                                    className="size-3"
+                                    strokeWidth={2.75}
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  formatOptionKeyLabel(
+                                    opt.optionKey,
+                                    optionLabelStyle,
+                                    statement
+                                  )
+                                )}
+                              </span>
+                              <span className="leading-snug text-pretty wrap-anywhere">
+                                {opt.label}
+                              </span>
+                            </span>
+
+                            {isRight && (
+                              <span className="shrink-0 text-[11px] font-medium text-success">
+                                {isSelected ? "Your answer ✓" : "Correct"}
+                              </span>
+                            )}
+                            {isWrongPick && (
+                              <span className="shrink-0 text-[11px] font-medium text-destructive-text">
+                                Your answer
+                              </span>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+
+                  {/* Quiet Editorial Explanation Note */}
+                  {showExplanations && explanation && (
+                    <div
+                      className={cn(
+                        "mt-4 rounded-xl bg-muted/35 px-4 py-3 leading-relaxed text-pretty wrap-anywhere text-foreground sm:ml-7",
+                        readingFontClass(readingFontScale)
+                      )}
+                    >
+                      <p className="mb-1 text-xs font-bold text-accent-text">
+                        Explanation
+                      </p>
+                      <SafeRichText as="div" content={explanation} />
+                    </div>
+                  )}
+                  <details className="mt-4 text-xs text-muted-foreground sm:ml-7">
+                    <summary className="w-fit cursor-pointer py-2 font-medium transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                      Question tools
+                    </summary>
+                    <div className="flex flex-wrap items-center gap-2 pt-1" role="group" aria-label={`Tools for question ${gq.position}`}>
                       <QuestionAnalyticsButton
                         questionId={gq.questionId}
                         initialStats={gq.crowdStats}
@@ -2095,96 +2115,7 @@ export function ExamRoomClient({
                         onToggle={() => toggleBookmark(gq.questionId)}
                       />
                     </div>
-                  </div>
-
-                  {/* Calm Borderless Single-Column Option List */}
-                  {options.length > 0 && (
-                    <ul className="mt-3.5 flex flex-col gap-1.5 sm:pl-7">
-                      {options.map((opt) => {
-                        const isSelected =
-                          gq.selectedOptionKey === opt.optionKey
-                        const isRight =
-                          opt.isCorrect || opt.optionKey === gq.correctOptionKey
-                        const isWrongPick = isSelected && !isRight
-
-                        return (
-                          <li
-                            key={opt.optionKey}
-                            className={cn(
-                              "flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm",
-                              isRight
-                                ? "bg-success-subtle/75 font-semibold text-foreground"
-                                : isWrongPick
-                                  ? "bg-destructive-subtle/75 font-semibold text-foreground"
-                                  : "text-muted-foreground"
-                            )}
-                          >
-                            <span className="flex min-w-0 items-center gap-2.5">
-                              <span
-                                className={cn(
-                                  "flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                                  isRight
-                                    ? "bg-success text-success-subtle"
-                                    : isWrongPick
-                                      ? "bg-destructive text-destructive-foreground"
-                                      : "border border-border/75 text-muted-foreground"
-                                )}
-                              >
-                                {isRight ? (
-                                  <Check
-                                    className="size-3"
-                                    strokeWidth={2.75}
-                                    aria-hidden="true"
-                                  />
-                                ) : isWrongPick ? (
-                                  <X
-                                    className="size-3"
-                                    strokeWidth={2.75}
-                                    aria-hidden="true"
-                                  />
-                                ) : (
-                                  formatOptionKeyLabel(
-                                    opt.optionKey,
-                                    optionLabelStyle,
-                                    statement
-                                  )
-                                )}
-                              </span>
-                              <span className="leading-snug text-pretty wrap-anywhere">
-                                {opt.label}
-                              </span>
-                            </span>
-
-                            {isRight && (
-                              <span className="shrink-0 text-xs font-bold text-success">
-                                {isSelected ? "Your answer ✓" : "Correct"}
-                              </span>
-                            )}
-                            {isWrongPick && (
-                              <span className="shrink-0 text-xs font-bold text-destructive-text">
-                                Your answer
-                              </span>
-                            )}
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  )}
-
-                  {/* Quiet Editorial Explanation Note */}
-                  {showExplanations && explanation && (
-                    <div
-                      className={cn(
-                        "mt-3.5 rounded-md border-l-2 border-primary/45 bg-muted/40 px-3.5 py-2.5 text-pretty wrap-anywhere text-foreground sm:ml-7",
-                        readingFontClass(readingFontScale)
-                      )}
-                    >
-                      <p className="mb-1 text-xs font-bold text-accent-text">
-                        Explanation
-                      </p>
-                      <SafeRichText as="div" content={explanation} />
-                    </div>
-                  )}
+                  </details>
                 </article>
               )
             })
