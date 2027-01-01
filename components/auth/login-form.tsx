@@ -32,6 +32,7 @@ import { normalizePhoneNumber } from "@/lib/phone"
 import { sanitizeCallbackUrl } from "@/lib/security"
 import { getDefaultWorkspaceRoute } from "@/auth.config"
 import { useAuth } from "@/components/auth-provider"
+import { useSyncAuthShowcase } from "@/components/auth/auth-shell"
 import type { SafeUser } from "@/types/auth"
 import { Button } from "@/components/ui/button"
 import { PhoneInput } from "@/components/auth/phone-input"
@@ -320,6 +321,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
   }
 
   const isMobileOtpVerify = activeTab === "mobile" && otpStep === "otp"
+  useSyncAuthShowcase(isMobileOtpVerify ? "login-otp" : null)
 
   return (
     <Card className="w-full gap-4 rounded-2xl border border-[#e2e8f0]/90 bg-white px-4 pt-5 pb-6 shadow-[0_12px_32px_-16px_rgba(11,53,97,0.08),0_1px_4px_rgba(11,53,97,0.03)] sm:gap-6 sm:rounded-[22px] sm:border-[#e2e8f0] sm:px-[44px] sm:pt-[40px] sm:pb-[40px] sm:shadow-[0_22px_48px_-16px_rgba(11,53,97,0.07),0_2px_6px_rgba(11,53,97,0.025)] dark:border-[#243247] dark:bg-[#121b29] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.45)] sm:dark:shadow-[0_22px_48px_-16px_rgba(0,0,0,0.48)]">

@@ -384,7 +384,7 @@ describe("React Hook Form Auth Components", () => {
     })
   })
 
-  it("AuthShell renders unified Sign In v2 (Pro) showcase across all auth flows", () => {
+  it("AuthShell renders tailored Figma images and showcase copy across all auth flows", () => {
     mockPathname = "/login"
     const { rerender } = render(
       <AuthShell>
@@ -401,12 +401,20 @@ describe("React Hook Form Auth Components", () => {
     expect(
       screen.getByAltText(/minimalist sunlit study desk/i)
     ).toBeInTheDocument()
-    for (const [path, line1, line2, backLabel, backHref] of [
-      ["/register", "Start strong.", "Stay consistent.", /back to home/i, "/"],
+    for (const [path, line1, line2, imgAlt, backLabel, backHref] of [
+      [
+        "/register",
+        "Start strong.",
+        "Stay consistent.",
+        /open blank planner/i,
+        /back to home/i,
+        "/",
+      ],
       [
         "/verify-email",
         "One last step.",
         "Ready to learn.",
+        /cobalt wax seal/i,
         /back to sign in/i,
         "/login",
       ],
@@ -414,6 +422,7 @@ describe("React Hook Form Auth Components", () => {
         "/forgot-password",
         "Never lose",
         "your progress.",
+        /brushed-silver and cobalt key/i,
         /back to sign in/i,
         "/login",
       ],
@@ -421,6 +430,7 @@ describe("React Hook Form Auth Components", () => {
         "/reset-password/token",
         "Stay secure.",
         "Keep learning.",
+        /matte-white and silver padlock/i,
         /back to sign in/i,
         "/login",
       ],
@@ -433,9 +443,7 @@ describe("React Hook Form Auth Components", () => {
       )
       expect(screen.getAllByText(line1).length).toBeGreaterThan(0)
       expect(screen.getAllByText(line2).length).toBeGreaterThan(0)
-      expect(
-        screen.getByAltText(/minimalist sunlit study desk/i)
-      ).toBeInTheDocument()
+      expect(screen.getByAltText(imgAlt)).toBeInTheDocument()
       expect(screen.getByRole("link", { name: backLabel })).toHaveAttribute(
         "href",
         backHref

@@ -21,6 +21,7 @@ import {
 import { normalizePhoneNumber } from "@/lib/phone"
 import { getDefaultWorkspaceRoute } from "@/auth.config"
 import { useAuth } from "@/components/auth-provider"
+import { useSyncAuthShowcase } from "@/components/auth/auth-shell"
 import type { SafeUser } from "@/types/auth"
 import { Button } from "@/components/ui/button"
 import {
@@ -262,6 +263,9 @@ export function RegisterForm({
   }
 
   const isMobileOtpStep = activeTab === "mobile" && mobileStep === "otp"
+  useSyncAuthShowcase(
+    activeTab === "mobile" ? "register-mobile" : "register-email"
+  )
 
   return (
     <Card className={AUTH_CARD_CLASS}>
