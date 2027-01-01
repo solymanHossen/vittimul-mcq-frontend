@@ -7,6 +7,10 @@ import {
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useResettablePage } from "@/hooks/use-resettable-page"
+import { PaginationBar } from "@/components/ui/pagination-bar"
+import type { PaginationMeta } from "@/lib/pagination"
 import { useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
@@ -57,6 +61,7 @@ import {
 interface RoutineResponse {
   todayAgenda: TodayAgendaSummary
   items: RoutineExamItem[]
+  pagination?: PaginationMeta
   availableDates: string[]
 }
 
@@ -110,15 +115,19 @@ export function ExamRoutinePanel() {
     return []
   }, [selectedCategories, selectedCode])
 
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  const [page, setPage] = useResettablePage(JSON.stringify([dateFilter, effectiveCategories, selectedSubjects, debouncedSearch]))
+
   const routineQuery = useQuery({
     queryKey: queryKeys.routine.list({
       date: dateFilter,
       categories: effectiveCategories,
       subjects: selectedSubjects,
-      q: search.trim(),
+      q: debouncedSearch,
+      page, pageSize: 12,
     }),
     queryFn: async ({ signal }) => {
-      const params = new URLSearchParams()
+      const params = new URLSearchParams({ page: String(page), pageSize: "12" })
       if (dateFilter) params.set("date", dateFilter)
       if (effectiveCategories.length > 0) {
         params.set("categories", effectiveCategories.join(","))
@@ -126,7 +135,7 @@ export function ExamRoutinePanel() {
       if (selectedSubjects.length > 0) {
         params.set("subjects", selectedSubjects.join(","))
       }
-      if (search.trim()) params.set("q", search.trim())
+      if (debouncedSearch) params.set("q", debouncedSearch)
       const qs = params.toString()
       const res = await api.get<RoutineResponse>(
         qs ? `/routine?${qs}` : "/routine",
@@ -368,7 +377,7 @@ export function ExamRoutinePanel() {
                   variant="outline"
                   className="rounded-sm text-xs font-bold tabular-nums"
                 >
-                  {dayExams.length} exams
+                  {dayExams.length} exams on this page
                 </Badge>
               </div>
 
@@ -442,6 +451,8 @@ export function ExamRoutinePanel() {
           ))}
         </div>
       )}
+
+      {!routineQuery.isError && <PaginationBar pagination={routineQuery.data?.pagination} onPageChange={setPage} loading={routineQuery.isFetching} />}
 
       {/* Pre-Exam Mode Selector Modal (In-App vs OMR) */}
       <Dialog
@@ -570,27 +581,30 @@ export function CentralResultsPanel() {
   const { selectedCode } = useWorkspaceCategory()
   const [search, setSearch] = useState("")
 
+  const debouncedSearch = useDebouncedValue(search.trim(), 300)
+  const [page, setPage] = useResettablePage(`${selectedCode}::${debouncedSearch}`)
   const resultsQuery = useQuery({
     queryKey: queryKeys.results.list({
       category: selectedCode,
-      q: search.trim(),
+      q: debouncedSearch,
+      page, pageSize: 12,
     }),
     queryFn: async ({ signal }) => {
-      const params = new URLSearchParams()
+      const params = new URLSearchParams({ page: String(page), pageSize: "12" })
       if (selectedCode && selectedCode !== "ALL") {
         params.set("category", selectedCode)
       }
-      if (search.trim()) params.set("q", search.trim())
+      if (debouncedSearch) params.set("q", debouncedSearch)
       const qs = params.toString()
-      const res = await api.get<{ results: CentralResultItem[] }>(
+      const res = await api.get<{ results: CentralResultItem[]; pagination?: PaginationMeta }>(
         qs ? `/results?${qs}` : "/results",
         { signal }
       )
-      return res.data.results ?? []
+      return res.data
     },
   })
 
-  const results = resultsQuery.data ?? []
+  const results = resultsQuery.data?.results ?? []
 
   return (
     <div className="flex flex-col gap-4">
@@ -741,6 +755,7 @@ export function CentralResultsPanel() {
           ))}
         </div>
       )}
+      {!resultsQuery.isError && <PaginationBar pagination={resultsQuery.data?.pagination} onPageChange={setPage} loading={resultsQuery.isFetching} />}
     </div>
   )
 }

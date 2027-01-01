@@ -528,7 +528,6 @@ export async function getRoutineAndTodayAgenda(
         },
       },
       orderBy: [{ startsAt: "asc" }, { createdAt: "desc" }],
-      take: 120,
     })
 
     const routineExamIds = dbExams.map((e) => e.id)
@@ -648,7 +647,7 @@ export async function getRoutineAndTodayAgenda(
       s === "LIVE" ? 0 : s === "UPCOMING" ? 1 : 2
     return (
       rank(a.scheduleStatus) - rank(b.scheduleStatus) ||
-      (a.startsAtMs ?? 0) - (b.startsAtMs ?? 0)
+      (a.startsAtMs ?? 0) - (b.startsAtMs ?? 0) || a.id.localeCompare(b.id)
     )
   })
 
@@ -1295,8 +1294,7 @@ export async function getCentralResults(
         ? { exam: resultExamWhere }
         : {}),
     },
-    orderBy: { submittedAt: "desc" },
-    take: 30,
+    orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
     include: {
       exam: {
         select: {

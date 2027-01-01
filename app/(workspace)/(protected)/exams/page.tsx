@@ -1,20 +1,12 @@
 import type { Metadata } from "next"
-import { Suspense } from "react"
-import { requireServerSession } from "@/auth"
-import { ExamsCatalogClient } from "@/components/platform/exams-catalog-client"
-import { Skeleton } from "@/components/ui/skeleton"
-import { hubDb } from "@/lib/server/hub-db"
+import { redirect } from "next/navigation"
+import { ExamSectionPage, EXAM_SECTIONS } from "@/components/platform/exam-section-page"
 
-export const metadata: Metadata = { title: "Live Exams" }
-
-export default async function ExamsPage() {
-  const session = await requireServerSession()
-
-  const exams = await hubDb.exams.list(session.user.id)
-
-  return (
-    <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
-      <ExamsCatalogClient exams={exams} />
-    </Suspense>
-  )
+export const metadata: Metadata = { title: "Live exams" }
+export default async function ExamsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams
+  const legacy = typeof params.tab === "string" ? params.tab.toUpperCase() : ""
+  const destination = EXAM_SECTIONS.find(item => item.key === legacy)
+  if (destination && destination.key !== "LIVE") redirect(destination.href)
+  return <ExamSectionPage section="LIVE" />
 }

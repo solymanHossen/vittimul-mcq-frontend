@@ -1,3 +1,4 @@
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination"
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { getCentralResults } from "@/lib/server/ecosystem-service"
@@ -16,6 +17,12 @@ async function handleGetResults(request: NextRequest) {
   const q = sp.get("q") ?? null
 
   const results = await getCentralResults(auth.user.id, { category, q })
+  if (sp.has("page") || sp.has("pageSize")) {
+    const { page, pageSize } = parsePaginationParams(sp, 12, 60)
+    const pagination = buildPaginationMeta(results.length, page, pageSize)
+    const start = (pagination.page - 1) * pageSize
+    return apiSuccess({ results: results.slice(start, start + pageSize), pagination }, "Exam results history retrieved.")
+  }
   return apiSuccess({ results }, "Exam results history retrieved.")
 }
 

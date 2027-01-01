@@ -173,6 +173,10 @@ describe("Modern Exam & Study Ecosystem APIs", () => {
     const resultsJson = await resultsRes.json()
     expect(resultsJson.data.results.length).toBeGreaterThan(0)
     expect(resultsJson.data.results[0].subjectPreview.length).toBeGreaterThan(0)
+    const pagedResults = await (await getResults(makeAuthedRequest("http://localhost/api/v1/results?page=999&pageSize=1", token))).json()
+    expect(pagedResults.data.results).toHaveLength(1)
+    expect(pagedResults.data.pagination.total).toBe(resultsJson.data.results.length)
+    expect(pagedResults.data.pagination.page).toBe(pagedResults.data.pagination.totalPages)
   })
 
   it("returns Routine calendar, Smart Search hits, Study Resources, Knowledge Hub, Multi-Lens Bank, and Checked Read Status", async () => {
@@ -184,6 +188,14 @@ describe("Modern Exam & Study Ecosystem APIs", () => {
     const routineJson = await routineRes.json()
     expect(routineJson.data.todayAgenda).toBeDefined()
     expect(Array.isArray(routineJson.data.items)).toBe(true)
+    const routinePage = await (await getRoutine(makeAuthedRequest("http://localhost/api/v1/routine?page=1&pageSize=1", token))).json()
+    expect(routinePage.data.items.length).toBeLessThanOrEqual(1)
+    expect(routinePage.data.pagination.total).toBe(routineJson.data.items.length)
+    expect(routinePage.data.todayAgenda).toEqual(routineJson.data.todayAgenda)
+    if (routineJson.data.items.length > 1) {
+      const nextPage = await (await getRoutine(makeAuthedRequest("http://localhost/api/v1/routine?page=2&pageSize=1", token))).json()
+      expect(nextPage.data.items[0].id).not.toBe(routinePage.data.items[0].id)
+    }
 
     // Global Smart Search
     const searchRes = await getSearch(

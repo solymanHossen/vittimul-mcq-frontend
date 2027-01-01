@@ -1,3 +1,4 @@
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination"
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { getRoutineAndTodayAgenda } from "@/lib/server/ecosystem-service"
@@ -30,6 +31,12 @@ async function handleGetRoutine(request: NextRequest) {
     q,
     view,
   })
+  if (sp.has("page") || sp.has("pageSize")) {
+    const { page, pageSize } = parsePaginationParams(sp, 12, 60)
+    const pagination = buildPaginationMeta(data.items.length, page, pageSize)
+    const start = (pagination.page - 1) * pageSize
+    return apiSuccess({ ...data, items: data.items.slice(start, start + pageSize), pagination }, "Exam routine retrieved.")
+  }
   return apiSuccess(data, "Exam routine retrieved.")
 }
 

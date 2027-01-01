@@ -1,17 +1,12 @@
 "use client"
 
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useWorkspaceStore } from "@/stores/use-workspace-store"
-import {
-  CentralResultsPanel,
-  ExamRoutinePanel,
-} from "@/components/platform/routine-and-results-panels"
 import { cn } from "@/lib/utils"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useResettablePage } from "@/hooks/use-resettable-page"
@@ -31,10 +26,8 @@ import {
   FilterField,
   FilterPopover,
   FilterSearchInput,
-  FilterSegmentGroup,
   FilterToolbar,
   type ActiveFilterChip,
-  type FilterSegmentOption,
 } from "@/components/ui/filter-toolbar"
 import {
   Select,
@@ -61,9 +54,10 @@ import {
 
 interface ExamsCatalogClientProps {
   exams: Exam[]
+  section?: "LIVE" | "UPCOMING" | "ALL"
 }
 
-type ExamTab = "LIVE" | "ROUTINE" | "UPCOMING" | "RESULTS" | "ALL"
+type ExamTab = "LIVE" | "UPCOMING" | "ALL"
 
 const EXAM_SCHEDULE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
@@ -81,6 +75,7 @@ function formatExamSchedule(ms: number): string {
 
 export function ExamsCatalogClient({
   exams: initialExams,
+  section = "LIVE",
 }: ExamsCatalogClientProps) {
   const {
     categories,
@@ -89,28 +84,7 @@ export function ExamsCatalogClient({
     setSelectedCode,
     getCategoryForExam,
   } = useWorkspaceCategory()
-  const router = useRouter()
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
-  const rawUrlTab = (searchParams.get("tab") ?? "").trim().toUpperCase()
-  const urlTab: ExamTab | null =
-    rawUrlTab === "LIVE" ||
-    rawUrlTab === "ROUTINE" ||
-    rawUrlTab === "UPCOMING" ||
-    rawUrlTab === "RESULTS" ||
-    rawUrlTab === "ALL"
-      ? (rawUrlTab as ExamTab)
-      : null
-  const [localTab, setLocalTab] = useState<ExamTab>("LIVE")
-  const tab: ExamTab = urlTab ?? localTab
-  const setTab = (next: ExamTab) => {
-    setLocalTab(next)
-    const params = new URLSearchParams(searchParams.toString())
-    if (next === "LIVE") params.delete("tab")
-    else params.set("tab", next.toLowerCase())
-    const qs = params.toString()
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
-  }
+  const tab: ExamTab = section
   const [search, setSearch] = useState("")
   const [filtersOpen, setFiltersOpen] = useState(false)
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
@@ -127,18 +101,6 @@ export function ExamsCatalogClient({
     }, 30_000)
     return () => window.clearInterval(id)
   }, [])
-
-  const fallbackCounts = useMemo(() => {
-    const upcoming = initialExams.filter(
-      (e) => typeof e.startsAtMs === "number" && e.startsAtMs > nowMs
-    ).length
-    const live = initialExams.filter(
-      (e) =>
-        e.type === "LIVE_MODEL_TEST" &&
-        !(typeof e.startsAtMs === "number" && e.startsAtMs > nowMs)
-    ).length
-    return { live, upcoming, all: initialExams.length }
-  }, [initialExams, nowMs])
 
   const isCatalogTab = tab === "LIVE" || tab === "UPCOMING" || tab === "ALL"
 
@@ -172,48 +134,12 @@ export function ExamsCatalogClient({
   const exams = Array.isArray(examsQuery.data?.exams)
     ? examsQuery.data.exams
     : initialExams
-  const counts = examsQuery.data?.counts ?? fallbackCounts
   const pagination = examsQuery.data?.pagination ?? null
   const loading = examsQuery.isFetching
 
   const toggleReminder = (id: string) => {
     toggleExamReminder(id)
   }
-
-  const statusOptions: FilterSegmentOption[] = useMemo(
-    () => [
-      {
-        value: "LIVE",
-        label: "Live",
-        count: counts.live,
-        icon: (
-          <span
-            aria-hidden="true"
-            className="size-2 shrink-0 rounded-full bg-destructive"
-          />
-        ),
-      },
-      {
-        value: "ROUTINE",
-        label: "Routine",
-      },
-      {
-        value: "UPCOMING",
-        label: "Upcoming",
-        count: counts.upcoming,
-      },
-      {
-        value: "RESULTS",
-        label: "My Results",
-      },
-      {
-        value: "ALL",
-        label: "All",
-        count: counts.all,
-      },
-    ],
-    [counts.live, counts.upcoming, counts.all]
-  )
 
   const activeFacetCount = activeCategory ? 1 : 0
 
@@ -240,20 +166,12 @@ export function ExamsCatalogClient({
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
-      <h1 className="sr-only">Live Exams</h1>
 
       <FilterToolbar
         aria-label="Filter live exams"
         chips={isCatalogTab ? activeChips : []}
         onResetAll={resetAllFilters}
       >
-        <FilterSegmentGroup
-          value={tab}
-          onValueChange={(value) => setTab(value as ExamTab)}
-          options={statusOptions}
-          ariaLabel="Filter exams by status"
-        />
-
         {isCatalogTab && (
           <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
             <FilterSearchInput
@@ -300,11 +218,6 @@ export function ExamsCatalogClient({
         )}
       </FilterToolbar>
 
-      {tab === "ROUTINE" ? (
-        <ExamRoutinePanel />
-      ) : tab === "RESULTS" ? (
-        <CentralResultsPanel />
-      ) : (
         <>
           {examsQuery.isError && (
             <Alert variant="destructive" role="alert">
@@ -326,7 +239,9 @@ export function ExamsCatalogClient({
           )}
 
           {/* Exam Cards Grid */}
-          {exams.length === 0 ? (
+          {examsQuery.isPending ? (
+            <div role="status" aria-label="Loading exams" className="h-52 animate-pulse rounded-2xl bg-muted" />
+          ) : exams.length === 0 ? (
             <EmptyState
               icon={
                 tab === "UPCOMING" ? (
@@ -654,7 +569,6 @@ export function ExamsCatalogClient({
             loading={loading}
           />
         </>
-      )}
     </div>
   )
 }
