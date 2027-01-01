@@ -185,9 +185,7 @@ export function StudyResourcesPanel({
       if (ok) {
         toast.success("অফলাইন পড়ার জন্য সেভ হয়েছে!")
       } else {
-        toast.error(
-          "ব্রাউজার স্টোরেজ পূর্ণ বা সীমাবদ্ধ — অফলাইন সেভ করা যায়নি।"
-        )
+        toast.error("ব্রাউজার স্টোরেজ পূর্ণ বা সীমাবদ্ধ — অফলাইন সেভ করা যায়নি।")
       }
     }
     setOfflineTick((t) => t + 1)
@@ -201,24 +199,25 @@ export function StudyResourcesPanel({
           onValueChange={(v) => setKind(v as StudyResourceKind | "ALL")}
           options={kindOptions}
           ariaLabel="Filter resource type"
+          className="[&_[data-slot=toggle-group-item]]:min-h-11"
         />
-        <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
           <FilterSearchInput
             value={search}
             onChange={setSearch}
             placeholder="PDF, সিলেবাস বা OMR খুঁজুন..."
             ariaLabel="Search study resources"
-            className="rounded-xl"
+            className="h-12 rounded-xl"
           />
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setOmrOpen(true)}
-            className="h-10 font-bold"
+            className="h-11 rounded-xl font-bold"
           >
             <Printer data-icon="inline-start" aria-hidden="true" />
-            200-Mark OMR PDF
+            Print OMR
           </Button>
         </div>
       </FilterToolbar>
@@ -250,7 +249,7 @@ export function StudyResourcesPanel({
               variant="outline"
               size="sm"
               onClick={() => void query.refetch()}
-              className="font-bold"
+              className="min-h-11 rounded-xl font-bold"
             >
               আবার চেষ্টা করুন
             </Button>
@@ -300,7 +299,7 @@ export function StudyResourcesPanel({
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <h3 className="line-clamp-2 font-display text-[15px] leading-snug font-extrabold text-foreground">
+                    <h3 className="line-clamp-2 font-display text-lg leading-snug font-extrabold text-foreground">
                       {res.title}
                     </h3>
                     <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-medium text-muted-foreground tabular-nums">
@@ -310,25 +309,9 @@ export function StudyResourcesPanel({
                       {res.categoryName && <span>{res.categoryName}</span>}
                     </p>
                   </div>
-
-                  {res.description && (
-                    <p className="line-clamp-2 text-xs leading-relaxed font-medium text-muted-foreground">
-                      {res.description}
-                    </p>
-                  )}
                 </div>
 
-                <div className="mt-auto flex flex-col gap-3">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/90">
-                    <div
-                      className="h-full rounded-full transition-all duration-300"
-                      style={{
-                        width: saved ? "100%" : "0%",
-                        backgroundColor: visual.chartVar,
-                      }}
-                    />
-                  </div>
-
+                <div className="mt-auto border-t border-border/60 pt-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
                       className={cn(
@@ -347,28 +330,7 @@ export function StudyResourcesPanel({
                           : "Available"}
                     </span>
 
-                    <div className="flex items-center gap-1.5">
-                      {!res.isLocked && isSafeExternalHttpUrl(res.fileUrl) && (
-                        <Button
-                          asChild
-                          variant="outline"
-                          size="xs"
-                          className="h-8 rounded-[10px] px-2.5 font-bold"
-                        >
-                          <a
-                            href={res.fileUrl!}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <ExternalLink
-                              data-icon="inline-start"
-                              aria-hidden="true"
-                            />
-                            PDF
-                          </a>
-                        </Button>
-                      )}
-
+                    <div className="flex flex-wrap items-center gap-2">
                       {!res.isLocked && (
                         <Button
                           type="button"
@@ -381,7 +343,7 @@ export function StudyResourcesPanel({
                           }
                           onClick={() => toggleOffline(res)}
                           className={cn(
-                            "size-8 rounded-[10px]",
+                            "size-11 rounded-xl",
                             saved &&
                               "border-success/30 bg-success-subtle text-success hover:bg-success-subtle/80 hover:text-success"
                           )}
@@ -395,7 +357,11 @@ export function StudyResourcesPanel({
                       )}
 
                       {res.isLocked ? (
-                        <Button asChild size="sm" className="h-8 px-3 text-xs">
+                        <Button
+                          asChild
+                          size="sm"
+                          className="h-11 rounded-xl px-4 text-sm font-extrabold"
+                        >
                           <a href="/plans">Unlock</a>
                         </Button>
                       ) : res.kind === "OMR_SHEET" ? (
@@ -404,17 +370,34 @@ export function StudyResourcesPanel({
                           variant="outline"
                           size="sm"
                           onClick={() => setOmrOpen(true)}
-                          className="h-8 px-3 text-xs font-bold"
+                          className="h-11 rounded-xl px-4 text-sm font-extrabold"
                         >
                           Open
+                        </Button>
+                      ) : !res.contentMd &&
+                        isSafeExternalHttpUrl(res.fileUrl) ? (
+                        <Button
+                          asChild
+                          className="h-11 rounded-xl px-4 text-sm font-extrabold"
+                        >
+                          <a
+                            href={res.fileUrl!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Open PDF{" "}
+                            <ExternalLink
+                              data-icon="inline-end"
+                              aria-hidden="true"
+                            />
+                          </a>
                         </Button>
                       ) : (
                         <Button
                           type="button"
-                          variant="outline"
                           size="sm"
                           onClick={() => setActiveResource(res)}
-                          className="h-8 px-3 text-xs font-bold"
+                          className="h-11 rounded-xl px-4 text-sm font-extrabold"
                         >
                           Read Now
                         </Button>
@@ -435,7 +418,7 @@ export function StudyResourcesPanel({
           if (!open) setActiveResource(null)
         }}
       >
-        <DialogContent className="max-h-[85svh] max-w-2xl overflow-y-auto rounded-[20px] border border-border bg-surface-elevated p-6">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-[20px] border border-border bg-surface-elevated p-4 sm:max-w-2xl sm:p-6 [&_[data-slot=dialog-close]]:size-11">
           <DialogHeader>
             <DialogTitle className="font-display text-xl font-extrabold">
               {activeResource?.title}
@@ -446,6 +429,22 @@ export function StudyResourcesPanel({
               </DialogDescription>
             )}
           </DialogHeader>
+          {activeResource && isSafeExternalHttpUrl(activeResource.fileUrl) && (
+            <Button
+              asChild
+              variant="outline"
+              className="h-11 w-fit rounded-xl font-bold"
+            >
+              <a
+                href={activeResource.fileUrl!}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open PDF{" "}
+                <ExternalLink data-icon="inline-end" aria-hidden="true" />
+              </a>
+            </Button>
+          )}
           <div className="prose prose-sm dark:prose-invert max-w-none rounded-xl border border-border bg-muted/30 p-4 text-sm leading-relaxed text-foreground">
             {activeResource?.contentMd ? (
               <SafeRichText as="div" content={activeResource.contentMd} />
@@ -542,13 +541,14 @@ export function KnowledgeHubPanel() {
           onValueChange={(v) => setKind(v as KnowledgeEntryKind | "ALL")}
           options={kindOptions}
           ariaLabel="Filter knowledge category"
+          className="[&_[data-slot=toggle-group-item]]:min-h-11"
         />
         <FilterSearchInput
           value={search}
           onChange={setSearch}
           placeholder="ডাইনামিক তথ্য, সাম্প্রতিক বা সংশোধনী খুঁজুন..."
           ariaLabel="Search knowledge hub"
-          className="rounded-xl"
+          className="h-12 rounded-xl"
         />
       </FilterToolbar>
 
@@ -579,7 +579,7 @@ export function KnowledgeHubPanel() {
               variant="outline"
               size="sm"
               onClick={() => void query.refetch()}
-              className="font-bold"
+              className="min-h-11 rounded-xl font-bold"
             >
               আবার চেষ্টা করুন
             </Button>
@@ -629,7 +629,7 @@ export function KnowledgeHubPanel() {
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <h3 className="font-display text-[15px] leading-snug font-extrabold text-foreground">
+                  <h3 className="font-display text-lg leading-snug font-extrabold text-foreground">
                     {entry.title}
                   </h3>
                   {entry.summary && (
@@ -639,9 +639,14 @@ export function KnowledgeHubPanel() {
                   )}
                 </div>
 
-                <div className="rounded-xl border border-border/60 bg-muted/35 p-3.5 text-sm leading-relaxed whitespace-pre-line text-foreground">
-                  <SafeRichText as="div" content={entry.content} />
-                </div>
+                <details className="rounded-xl border border-border/60 bg-muted/35">
+                  <summary className="min-h-11 cursor-pointer rounded-xl px-3 py-3 text-sm font-extrabold text-accent-text focus-visible:outline-2 focus-visible:outline-ring">
+                    Read update
+                  </summary>
+                  <div className="border-t border-border/60 p-3.5 text-sm leading-relaxed whitespace-pre-line text-foreground">
+                    <SafeRichText as="div" content={entry.content} />
+                  </div>
+                </details>
 
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-medium text-muted-foreground tabular-nums">
                   <span>{entry.subjectName ?? "General Knowledge"}</span>
@@ -711,7 +716,7 @@ export function OfflinePacksPanel() {
                 <Badge variant="success">Offline Ready</Badge>
               </div>
               <div className="flex flex-col gap-1">
-                <h3 className="line-clamp-2 font-display text-[15px] leading-snug font-extrabold text-foreground">
+                <h3 className="line-clamp-2 font-display text-lg leading-snug font-extrabold text-foreground">
                   {pack.title}
                 </h3>
                 <p className="truncate text-xs font-medium text-muted-foreground tabular-nums">
@@ -731,7 +736,7 @@ export function OfflinePacksPanel() {
                 variant="outline"
                 size="sm"
                 onClick={() => setActivePack(pack)}
-                className="flex-1 font-bold"
+                className="h-11 flex-1 rounded-xl font-extrabold"
               >
                 <BookOpen data-icon="inline-start" aria-hidden="true" />
                 Open
@@ -746,7 +751,7 @@ export function OfflinePacksPanel() {
                   setPacks(listOfflinePacks())
                   toast.success("অফলাইন প্যাক মুছে ফেলা হয়েছে।")
                 }}
-                className="text-muted-foreground hover:text-destructive-text"
+                className="size-11 rounded-xl text-muted-foreground hover:text-destructive-text"
               >
                 <Trash2 aria-hidden="true" />
               </Button>
@@ -761,7 +766,7 @@ export function OfflinePacksPanel() {
           if (!open) setActivePack(null)
         }}
       >
-        <DialogContent className="max-h-[85svh] max-w-2xl overflow-y-auto rounded-[20px] border border-border bg-surface-elevated p-6">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-[20px] border border-border bg-surface-elevated p-4 sm:max-w-2xl sm:p-6 [&_[data-slot=dialog-close]]:size-11">
           <DialogHeader>
             <DialogTitle className="font-display text-lg font-extrabold">
               {activePack?.title}
@@ -800,7 +805,7 @@ export function OfflinePacksPanel() {
                   key={q.id ?? i}
                   className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3.5"
                 >
-                  <div className="font-bold">
+                  <div className="min-h-11 rounded-xl font-bold">
                     <span>{i + 1}. </span>
                     <SafeRichText as="span" content={q.statement ?? ""} />
                   </div>
