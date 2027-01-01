@@ -15,7 +15,6 @@ import { SignOutButton } from "@/components/sign-out-button"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import {
   DropdownMenu,
@@ -1297,12 +1296,12 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                 <PopoverContent
                   align="end"
                   sideOffset={6}
-                  className="w-92 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover p-0 shadow-lg ring-0"
+                  className="flex max-h-[min(32rem,var(--radix-popover-content-available-height))] w-92 max-w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden rounded-2xl border border-border bg-popover p-0 shadow-lg ring-0"
                 >
-                  <div className="flex flex-col gap-2 px-3.5 pt-3 pb-2.5">
+                  <div className="flex shrink-0 flex-col gap-2 px-3 pt-3 pb-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-display text-sm font-bold text-foreground">
+                        <span className="font-display text-base font-extrabold text-foreground">
                           Notifications
                         </span>
                         {unreadCount > 0 && (
@@ -1320,7 +1319,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                           variant="link"
                           size="xs"
                           onClick={() => void handleMarkAllRead()}
-                          className="h-auto p-0 text-xs font-semibold"
+                          className="h-8 px-1 text-xs font-bold"
                         >
                           Mark all read
                         </Button>
@@ -1338,7 +1337,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                           aria-pressed={notifFilter === mode}
                           onClick={() => setNotifFilter(mode)}
                           className={cn(
-                            "rounded-md px-2.5 py-1 text-xs font-bold transition-colors",
+                            "min-h-8 rounded-md px-3 py-1 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-ring",
                             notifFilter === mode
                               ? "bg-surface-elevated text-foreground shadow-2xs"
                               : "text-muted-foreground hover:text-foreground"
@@ -1349,8 +1348,8 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                       ))}
                     </div>
                   </div>
-                  <Separator />
-                  <ScrollArea className="max-h-80">
+                  <Separator className="shrink-0" />
+                  <div role="region" aria-label="Recent notifications" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                     <div className="flex flex-col divide-y divide-border/70">
                       {visibleNotifications.length === 0 ? (
                         <div className="flex flex-col items-center gap-1.5 px-4 py-8 text-center">
@@ -1371,7 +1370,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                             <div
                               key={n.id}
                               className={cn(
-                                "group/item flex items-start gap-2.5 px-3.5 py-3 transition-colors hover:bg-muted/50",
+                                "group/item flex items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-muted/50",
                                 !n.read && "bg-accent/25"
                               )}
                             >
@@ -1384,22 +1383,16 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                                   }
                                   setNotifOpen(false)
                                 }}
-                                className="flex min-w-0 flex-1 flex-col gap-0.5"
+                                className="flex min-w-0 flex-1 flex-col gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                               >
-                                <div className="flex items-start justify-between gap-2">
-                                  <p className="line-clamp-1 text-xs leading-snug font-bold text-foreground">
-                                    {n.title}
-                                  </p>
-                                  <span className="shrink-0 text-[11px] font-medium text-muted-foreground tabular-nums">
-                                    {formatNotificationRelativeTime(
-                                      n.createdAtMs,
-                                      notifNowMs
-                                    )}
-                                  </span>
-                                </div>
-                                <p className="line-clamp-2 text-xs leading-relaxed font-normal text-muted-foreground">
-                                  {n.body}
+                                <p className="line-clamp-2 text-[13px] leading-snug font-bold text-foreground">
+                                  {n.title}
                                 </p>
+                                <p className="line-clamp-1 text-xs leading-relaxed text-muted-foreground">{n.body}</p>
+                                <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                                  {!n.read && <span className="sr-only">Unread · </span>}
+                                  {formatNotificationRelativeTime(n.createdAtMs, notifNowMs)}
+                                </span>
                               </Link>
                               <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
                                 {!n.read && (
@@ -1410,12 +1403,12 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                                 )}
                                 <button
                                   type="button"
-                                  aria-label="Remove notification"
+                                  aria-label={`Remove notification: ${n.title}`}
                                   onClick={(e) => {
                                     e.stopPropagation()
                                     deleteNotificationMutation.mutate(n.id)
                                   }}
-                                  className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                                  className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
                                 >
                                   <X className="size-3.5" aria-hidden="true" />
                                 </button>
@@ -1425,14 +1418,14 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                         })
                       )}
                     </div>
-                  </ScrollArea>
-                  <Separator />
-                  <div className="px-3 py-2">
+                  </div>
+                  <Separator className="shrink-0" />
+                  <div className="shrink-0 px-2 py-1.5">
                     <Button
                       asChild
                       variant="ghost"
                       size="xs"
-                      className="h-8 w-full justify-between rounded-md text-xs font-bold text-accent-text hover:bg-accent"
+                      className="h-9 w-full justify-between rounded-md text-xs font-bold text-accent-text hover:bg-accent"
                     >
                       <Link
                         href="/notifications"
