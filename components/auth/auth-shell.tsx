@@ -292,31 +292,22 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <div className="flex flex-1 flex-col items-center justify-start gap-3 pt-3.5 pb-5 sm:justify-center sm:gap-5 sm:py-8 lg:py-4">
-          {/* Mobile (< sm): ultra-minimal borderless brand row so the form starts above the fold */}
-          <div className="flex w-full max-w-[512px] items-center justify-between gap-2 px-0.5 sm:hidden">
+          {/* Mobile (< sm): single minimal wordmark only — zero pills, zero duplicate icon */}
+          <div className="flex w-full max-w-[512px] items-center justify-center pt-1 pb-0.5 sm:hidden">
             <Link
               href="/"
-              className="inline-flex shrink-0 items-center dark:rounded-md dark:bg-white/95 dark:px-1.5 dark:py-0.5"
+              aria-label="Vittimul MCQ"
+              className="inline-flex shrink-0 items-center transition-opacity hover:opacity-85 dark:rounded-md dark:bg-white/95 dark:px-2 dark:py-0.5"
             >
               <Image
                 src={logoWordmark}
                 alt="Vittimul MCQ"
                 width={640}
                 height={250}
-                sizes="108px"
-                className="h-8 w-auto object-contain mix-blend-multiply dark:mix-blend-normal"
+                sizes="132px"
+                className="h-9 w-auto object-contain mix-blend-multiply dark:mix-blend-normal"
               />
             </Link>
-            <div className="flex flex-wrap items-center justify-end gap-1">
-              {TRACK_TAGS.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full border border-[#cfe0f2] bg-[#edf5ff] px-2 py-0.5 text-[10.5px] leading-tight font-bold text-[#0d3b66] dark:border-[#273d5e] dark:bg-[#142238]/85 dark:text-[#93c5fd]"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
           </div>
 
           {/* Tablet (sm to < lg): clean editorial summary card with study desk thumbnail */}

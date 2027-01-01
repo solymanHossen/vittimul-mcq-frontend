@@ -327,7 +327,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
         <Link
           href="/"
           aria-label="Vittimul MCQ Home"
-          className="relative inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-[11px] transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#006fbc] sm:size-[42px] dark:bg-white/95 dark:p-0.5"
+          className="relative hidden size-10 shrink-0 items-center justify-center overflow-hidden rounded-[11px] transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#006fbc] lg:inline-flex lg:size-[42px] dark:bg-white/95 dark:p-0.5"
         >
           <Image
             src={logoIcon}
