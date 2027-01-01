@@ -578,8 +578,12 @@ export function QuestionBankClient({
             {activePaper && offlineKey && (
               <Button
                 type="button"
-                variant={paperOfflineSaved ? "secondary" : "outline"}
+                variant="outline"
                 size="sm"
+                className={cn(
+                  paperOfflineSaved &&
+                    "border-success/30 bg-success-subtle text-success hover:bg-success-subtle/80 hover:text-success"
+                )}
                 onClick={() => {
                   if (paperOfflineSaved) {
                     removeOfflinePack(offlineKey)

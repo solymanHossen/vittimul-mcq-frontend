@@ -372,7 +372,7 @@ export function StudyResourcesPanel({
                       {!res.isLocked && (
                         <Button
                           type="button"
-                          variant={saved ? "secondary" : "outline"}
+                          variant="outline"
                           size="icon-sm"
                           aria-label={
                             saved
@@ -380,7 +380,11 @@ export function StudyResourcesPanel({
                               : `Save ${res.title} offline`
                           }
                           onClick={() => toggleOffline(res)}
-                          className="size-8 rounded-[10px]"
+                          className={cn(
+                            "size-8 rounded-[10px]",
+                            saved &&
+                              "border-success/30 bg-success-subtle text-success hover:bg-success-subtle/80 hover:text-success"
+                          )}
                         >
                           {saved ? (
                             <CheckCircle2 aria-hidden="true" />

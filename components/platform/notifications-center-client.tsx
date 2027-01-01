@@ -228,9 +228,9 @@ export function NotificationsCenterClient() {
 
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               size="sm"
-              className="rounded-xl font-bold"
+              className="rounded-xl border-border/70 bg-muted/70 font-bold hover:bg-muted"
               disabled={markAllReadMutation.isPending || unreadCount === 0}
               onClick={() => markAllReadMutation.mutate()}
             >

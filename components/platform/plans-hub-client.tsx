@@ -805,14 +805,12 @@ function PlansExperience({
                 </div>
 
                 <Button
-                  className="h-11 w-full rounded-xl text-sm font-bold"
-                  variant={
-                    isCurrent && plan.tier === "FREE"
-                      ? "secondary"
-                      : plan.isPopular
-                        ? "default"
-                        : "secondary"
-                  }
+                  className={cn(
+                    "h-11 w-full rounded-xl text-sm font-bold",
+                    !plan.isPopular &&
+                      "border-border/70 bg-muted/70 text-foreground hover:border-border hover:bg-muted"
+                  )}
+                  variant={plan.isPopular ? "default" : "outline"}
                   disabled={
                     isPaidCycleUnavailable ||
                     (isCurrent && plan.tier === "FREE")
@@ -863,7 +861,7 @@ function PlansExperience({
             )}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-xs font-bold tracking-wide text-muted-foreground uppercase">
+              <span className="truncate text-xs font-semibold text-muted-foreground">
                 Active Plan
               </span>
               <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
@@ -920,7 +918,7 @@ function PlansExperience({
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-bold tracking-wide text-muted-foreground uppercase">
+                  <span className="truncate text-xs font-semibold text-muted-foreground">
                     {label}
                   </span>
                   <span
@@ -1124,27 +1122,13 @@ function PlansExperience({
                 <Table>
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
-                      <TableHead className="py-3 text-xs font-bold tracking-wide text-muted-foreground uppercase">
-                        Invoice
-                      </TableHead>
-                      <TableHead className="py-3 text-xs font-bold tracking-wide text-muted-foreground uppercase">
-                        Plan
-                      </TableHead>
-                      <TableHead className="py-3 text-xs font-bold tracking-wide text-muted-foreground uppercase">
-                        Payment
-                      </TableHead>
-                      <TableHead className="py-3 text-xs font-bold tracking-wide text-muted-foreground uppercase">
-                        Amount
-                      </TableHead>
-                      <TableHead className="py-3 text-xs font-bold tracking-wide text-muted-foreground uppercase">
-                        Status
-                      </TableHead>
-                      <TableHead className="py-3 text-xs font-bold tracking-wide text-muted-foreground uppercase">
-                        Date
-                      </TableHead>
-                      <TableHead className="py-3 text-right text-xs font-bold tracking-wide text-muted-foreground uppercase">
-                        Receipt
-                      </TableHead>
+                      <TableHead>Invoice</TableHead>
+                      <TableHead>Plan</TableHead>
+                      <TableHead>Payment</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead className="text-right">Receipt</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

@@ -954,10 +954,7 @@ export function ArchiveExplorerClient({
                               {item.totalAttempts.toLocaleString()} attempts
                             </span>
                             {item.supportsOmr !== false && (
-                              <Badge
-                                variant="warning"
-                                className="px-2 py-0 text-[10px]"
-                              >
+                              <Badge variant="warning">
                                 OMR
                               </Badge>
                             )}
@@ -968,7 +965,7 @@ export function ArchiveExplorerClient({
                                 void toggleExamChecked(item.id, !isChecked)
                               }
                               className={cn(
-                                "inline-flex items-center gap-1 rounded-full border px-2 py-0 text-[10px] font-bold transition-colors",
+                                "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-colors",
                                 isChecked
                                   ? "border-primary/25 bg-accent text-accent-text"
                                   : "border-border bg-muted/45 text-muted-foreground hover:text-foreground"
@@ -976,7 +973,7 @@ export function ArchiveExplorerClient({
                             >
                               {isChecked && (
                                 <Check
-                                  className="size-2.5"
+                                  className="size-3"
                                   aria-hidden="true"
                                 />
                               )}

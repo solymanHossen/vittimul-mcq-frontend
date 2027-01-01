@@ -964,8 +964,12 @@ export function CommunityClient({
                         <Button
                           type="button"
                           size="xs"
-                          variant={isFollowing ? "outline" : "secondary"}
-                          className="rounded-full px-2.5 font-bold"
+                          variant="outline"
+                          className={cn(
+                            "rounded-full px-2.5 font-bold",
+                            !isFollowing &&
+                              "border-primary/25 bg-accent text-accent-text hover:bg-accent/80 hover:text-accent-text"
+                          )}
                           onClick={() => void toggleFollow(star.id)}
                         >
                           {isFollowing ? "Following" : "Follow"}

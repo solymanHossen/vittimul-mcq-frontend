@@ -856,7 +856,7 @@ export function FsrsDeckClient({
                 <h2 className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
                   Ready today
                 </h2>
-                <p className="font-display text-4xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-5xl">
+                <div className="font-display text-4xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-5xl">
                   {loadingReviews ? (
                     <Skeleton className="h-12 w-20 rounded-xl" />
                   ) : reviewUnavailable ? (
@@ -864,7 +864,7 @@ export function FsrsDeckClient({
                   ) : (
                     counts.today
                   )}
-                </p>
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
