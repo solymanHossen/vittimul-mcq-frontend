@@ -161,7 +161,7 @@ export function ForgotPasswordForm() {
           </FieldGroup>
         </CardContent>
 
-        <CardFooter className="flex-col items-stretch gap-5 border-0 bg-transparent px-0 pt-0 pb-7 sm:pb-10">
+        <CardFooter className="flex-col items-stretch gap-4 border-0 bg-transparent px-0 pt-0 pb-6 sm:gap-5 sm:pb-10">
           <Button
             type="submit"
             size="lg"

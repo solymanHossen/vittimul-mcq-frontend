@@ -60,7 +60,7 @@ export function PhoneInput({
             onDialCodeChange(nextDial)
             onValueChange(value, normalizePhoneNumber(value, nextDial))
           }}
-          className="h-9 cursor-pointer rounded-md bg-transparent pr-1 text-sm font-bold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-10 cursor-pointer rounded-md bg-transparent pr-1 text-base font-bold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:text-sm"
         >
           {COUNTRY_DIAL_CODES.map((country) => (
             <option

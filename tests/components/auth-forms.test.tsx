@@ -391,8 +391,8 @@ describe("React Hook Form Auth Components", () => {
         <div>Form Slot</div>
       </AuthShell>
     )
-    expect(screen.getByText("Study smarter.")).toBeInTheDocument()
-    expect(screen.getByText("Score higher.")).toBeInTheDocument()
+    expect(screen.getAllByText("Study smarter.").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("Score higher.").length).toBeGreaterThan(0)
     expect(screen.getByRole("link", { name: /back to home/i })).toHaveAttribute(
       "href",
       "/"
@@ -431,8 +431,8 @@ describe("React Hook Form Auth Components", () => {
           <div>Form Slot</div>
         </AuthShell>
       )
-      expect(screen.getByText(line1)).toBeInTheDocument()
-      expect(screen.getByText(line2)).toBeInTheDocument()
+      expect(screen.getAllByText(line1).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(line2).length).toBeGreaterThan(0)
       expect(
         screen.getByAltText(/minimalist sunlit study desk/i)
       ).toBeInTheDocument()

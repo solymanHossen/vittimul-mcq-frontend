@@ -302,15 +302,21 @@ export function RegisterForm({
                 <Mail
                   aria-hidden="true"
                   strokeWidth={1.9}
-                  className="size-4 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
+                  className="size-3.5 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] sm:size-4 dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
                 />
-                <span>Email &amp; Password</span>
+                <span>
+                  Email
+                  <span className="sr-only min-[400px]:not-sr-only">
+                    {" "}
+                    &amp; Password
+                  </span>
+                </span>
               </TabsTrigger>
               <TabsTrigger value="mobile" className={AUTH_TAB_TRIGGER_CLASS}>
                 <Smartphone
                   aria-hidden="true"
                   strokeWidth={1.8}
-                  className="size-4 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
+                  className="size-3.5 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] sm:size-4 dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
                 />
                 <span>Mobile OTP</span>
               </TabsTrigger>
@@ -381,10 +387,10 @@ export function RegisterForm({
                       autoComplete="new-password"
                       disabled={isSubmitting}
                       icon={<Lock />}
-                      className="pr-12"
+                      className="pr-24 sm:pr-12"
                       endAdornment={
                         <AuthShowHidePill
-                          compact
+                          compactFromSm
                           visible={showPassword}
                           onToggle={() => setShowPassword((prev) => !prev)}
                         />
@@ -617,7 +623,7 @@ export function RegisterForm({
                     Boolean(mobileVerifyForm.formState.errors.otp) || undefined
                   }
                 >
-                  <div className="flex items-center justify-between gap-2 px-0.5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-0.5">
                     <FieldLabel
                       htmlFor="register-otp"
                       className={AUTH_LABEL_CLASS}
@@ -628,7 +634,7 @@ export function RegisterForm({
                       type="button"
                       onClick={handleResendMobileOtp}
                       disabled={resendingOtp || resendCooldownSec > 0}
-                      className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-[#64748b] transition-colors hover:text-[#0067b2] disabled:cursor-not-allowed disabled:opacity-70 dark:text-[#8899ae] dark:hover:text-[#7dc1ff]"
+                      className="inline-flex min-h-8 items-center gap-1.5 text-[12.5px] font-bold text-[#64748b] transition-colors hover:text-[#0067b2] disabled:cursor-not-allowed disabled:opacity-70 sm:min-h-0 dark:text-[#8899ae] dark:hover:text-[#7dc1ff]"
                     >
                       <RefreshCw
                         aria-hidden="true"
@@ -651,6 +657,8 @@ export function RegisterForm({
                       <InputOTP
                         id="register-otp"
                         maxLength={6}
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
                         value={field.value}
                         onChange={field.onChange}
                         disabled={mobileVerifyForm.formState.isSubmitting}
@@ -694,7 +702,7 @@ export function RegisterForm({
         </Tabs>
       </CardContent>
 
-      <CardFooter className="flex-col items-stretch gap-5 border-0 bg-transparent px-0 pt-0 pb-7 text-center sm:pb-10">
+      <CardFooter className="flex-col items-stretch gap-4 border-0 bg-transparent px-0 pt-0 pb-6 text-center sm:gap-5 sm:pb-10">
         <div aria-hidden="true" className={AUTH_DIVIDER_CLASS} />
         <p className="text-[15px] leading-[1.25] font-semibold text-[#475569] sm:text-[15.5px] dark:text-[#a8b8cc]">
           Already have an account?{" "}

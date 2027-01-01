@@ -147,27 +147,27 @@ function AuthThemeSegmentedToggle() {
         type="button"
         onClick={() => setTheme("light")}
         aria-label="Switch to light theme"
-        className="inline-flex items-center gap-1.5 rounded-full bg-white py-1.5 pl-3 pr-[13px] text-[13px] leading-[1.15] font-bold text-[#0f172a] shadow-[0_1px_3px_rgba(15,23,42,0.07)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] dark:bg-transparent dark:font-semibold dark:text-[#8899ae] dark:shadow-none dark:hover:text-[#f1f5f9]"
+        className="inline-flex min-h-8 items-center gap-1 rounded-full bg-white px-2.5 py-1.5 text-[12px] leading-[1.15] font-bold text-[#0f172a] shadow-[0_1px_3px_rgba(15,23,42,0.07)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] sm:min-h-0 sm:gap-1.5 sm:pl-3 sm:pr-[13px] sm:text-[13px] dark:bg-transparent dark:font-semibold dark:text-[#8899ae] dark:shadow-none dark:hover:text-[#f1f5f9]"
       >
         <Sun
           aria-hidden="true"
           strokeWidth={2}
           className="size-[13.5px] shrink-0 text-[#006fbc] dark:text-[#8899ae]"
         />
-        <span>Light</span>
+        <span className="sr-only min-[380px]:not-sr-only">Light</span>
       </button>
       <button
         type="button"
         onClick={() => setTheme("dark")}
         aria-label="Switch to dark theme"
-        className="inline-flex items-center gap-1.5 rounded-full bg-transparent py-1.5 pl-3 pr-[13px] text-[13px] leading-[1.15] font-semibold text-[#64748b] transition-colors duration-150 hover:text-[#0f172a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] dark:bg-[#121b29] dark:font-bold dark:text-[#f1f5f9] dark:shadow-[0_1px_3px_rgba(0,0,0,0.3)]"
+        className="inline-flex min-h-8 items-center gap-1 rounded-full bg-transparent px-2.5 py-1.5 text-[12px] leading-[1.15] font-semibold text-[#64748b] transition-colors duration-150 hover:text-[#0f172a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] sm:min-h-0 sm:gap-1.5 sm:pl-3 sm:pr-[13px] sm:text-[13px] dark:bg-[#121b29] dark:font-bold dark:text-[#f1f5f9] dark:shadow-[0_1px_3px_rgba(0,0,0,0.3)]"
       >
         <Moon
           aria-hidden="true"
           strokeWidth={1.9}
           className="size-[13.5px] shrink-0 text-[#64748b] dark:text-[#7dc1ff]"
         />
-        <span>Dark</span>
+        <span className="sr-only min-[380px]:not-sr-only">Dark</span>
       </button>
     </div>
   )
@@ -180,7 +180,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <div
       lang="en"
-      className="grid min-h-svh bg-[#f8fafc] text-[#0f172a] lg:grid-cols-[668fr_772fr] dark:bg-[#0a101a] dark:text-[#f1f5f9]"
+      className="grid min-h-svh overflow-x-clip bg-[#f8fafc] text-[#0f172a] lg:grid-cols-[668fr_772fr] dark:bg-[#0a101a] dark:text-[#f1f5f9]"
     >
       <aside
         className="relative hidden overflow-hidden border-r border-[#d2e2f3] bg-[linear-gradient(150deg,#f4f9ff_0%,#eaf3fe_55%,#dfecfc_100%)] lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:justify-between lg:px-10 lg:py-9 xl:px-12 xl:pt-9 xl:pb-10 dark:border-[#20324d] dark:bg-[linear-gradient(150deg,#111d30_0%,#0d1726_55%,#091220_100%)]"
@@ -272,13 +272,13 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
 
       <main
         id="main-content"
-        className="flex min-h-svh flex-col justify-between px-4 pb-[max(1.75rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-8 lg:px-10 lg:py-8 xl:px-[52px]"
+        className="flex min-h-svh flex-col justify-between px-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-8 lg:px-10 lg:py-8 xl:px-[52px]"
       >
-        <header className="sticky top-0 z-30 -mx-4 flex min-h-16 items-center justify-between gap-3 border-b border-[#e2e8f0]/80 bg-[#f8fafc]/92 px-4 py-3 backdrop-blur-md sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:min-h-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none dark:border-[#243247]/80 dark:bg-[#0a101a]/92 lg:dark:bg-transparent">
+        <header className="sticky top-0 z-30 -mx-3.5 flex min-h-14 items-center justify-between gap-2.5 border-b border-[#e2e8f0]/75 bg-[#f8fafc]/95 px-3.5 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur-md sm:-mx-8 sm:min-h-16 sm:gap-3 sm:px-8 sm:py-3 lg:static lg:mx-0 lg:min-h-0 lg:border-b-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none dark:border-[#243247]/80 dark:bg-[#0a101a]/95 lg:dark:bg-transparent">
           <Link
             href={showcase.backHref}
             aria-label={showcase.backLabel}
-            className="group inline-flex min-h-[38px] shrink-0 items-center gap-[7px] rounded-full border border-[#e2e8f0] bg-white py-[9px] pl-[13px] pr-4 text-[14px] leading-[1.15] font-bold whitespace-nowrap text-[#0f172a] shadow-[0_1px_4px_rgba(15,23,42,0.04)] transition-[border-color,background-color,color,box-shadow,transform] duration-150 hover:border-[#cfe0f2] hover:bg-[#f4f9ff] hover:text-[#0067b2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] active:scale-[0.98] dark:border-[#2a3b54] dark:bg-[#121b29] dark:text-[#f1f5f9] dark:shadow-none dark:hover:border-[#3da3ee]/45 dark:hover:bg-[#162740] dark:hover:text-[#7dc1ff]"
+            className="group inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-white px-3 py-2 text-[13px] leading-[1.15] font-bold whitespace-nowrap text-[#0f172a] shadow-[0_1px_4px_rgba(15,23,42,0.04)] transition-[border-color,background-color,color,box-shadow,transform] duration-150 hover:border-[#cfe0f2] hover:bg-[#f4f9ff] hover:text-[#0067b2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] active:scale-[0.98] sm:min-h-[38px] sm:gap-[7px] sm:py-[9px] sm:pl-[13px] sm:pr-4 sm:text-[14px] dark:border-[#2a3b54] dark:bg-[#121b29] dark:text-[#f1f5f9] dark:shadow-none dark:hover:border-[#3da3ee]/45 dark:hover:bg-[#162740] dark:hover:text-[#7dc1ff]"
           >
             <ChevronLeft
               aria-hidden="true"
@@ -291,41 +291,77 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <AuthThemeSegmentedToggle />
         </header>
 
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 py-5 sm:gap-5 sm:py-8 lg:py-4">
-          <div className="flex w-full max-w-[512px] items-center justify-between gap-4 rounded-[18px] border border-[#d3e3f4] bg-[linear-gradient(150deg,#f4f9ff_0%,#e7f1fd_100%)] px-4 py-3 sm:px-5 sm:py-3.5 lg:hidden dark:border-[#233654] dark:bg-[linear-gradient(150deg,#111d30_0%,#0d1726_100%)]">
+        <div className="flex flex-1 flex-col items-center justify-start gap-3 pt-3.5 pb-5 sm:justify-center sm:gap-5 sm:py-8 lg:py-4">
+          {/* Mobile (< sm): ultra-minimal borderless brand row so the form starts above the fold */}
+          <div className="flex w-full max-w-[512px] items-center justify-between gap-2 px-0.5 sm:hidden">
+            <Link
+              href="/"
+              className="inline-flex shrink-0 items-center dark:rounded-md dark:bg-white/95 dark:px-1.5 dark:py-0.5"
+            >
+              <Image
+                src={logoWordmark}
+                alt="Vittimul MCQ"
+                width={640}
+                height={250}
+                sizes="108px"
+                className="h-8 w-auto object-contain mix-blend-multiply dark:mix-blend-normal"
+              />
+            </Link>
+            <div className="flex flex-wrap items-center justify-end gap-1">
+              {TRACK_TAGS.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full border border-[#cfe0f2] bg-[#edf5ff] px-2 py-0.5 text-[10.5px] leading-tight font-bold text-[#0d3b66] dark:border-[#273d5e] dark:bg-[#142238]/85 dark:text-[#93c5fd]"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Tablet (sm to < lg): clean editorial summary card with study desk thumbnail */}
+          <div className="hidden w-full max-w-[512px] items-center justify-between gap-5 rounded-[20px] border border-[#d3e3f4] bg-[linear-gradient(150deg,#f4f9ff_0%,#e7f1fd_100%)] px-5 py-4 shadow-[0_10px_28px_-16px_rgba(11,63,114,0.12)] sm:flex lg:hidden dark:border-[#233654] dark:bg-[linear-gradient(150deg,#111d30_0%,#0d1726_100%)] dark:shadow-none">
             <div className="min-w-0 flex-1">
-              <Link
-                href="/"
-                className="inline-flex items-center dark:rounded-md dark:bg-white/95 dark:px-1.5 dark:py-0.5"
-              >
-                <Image
-                  src={logoWordmark}
-                  alt="Vittimul MCQ"
-                  width={640}
-                  height={250}
-                  sizes="124px"
-                  className="h-9 w-auto object-contain mix-blend-multiply sm:h-10 dark:mix-blend-normal"
-                />
-              </Link>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Link
+                  href="/"
+                  className="inline-flex shrink-0 items-center dark:rounded-md dark:bg-white/95 dark:px-1.5 dark:py-0.5"
+                >
+                  <Image
+                    src={logoWordmark}
+                    alt="Vittimul MCQ"
+                    width={640}
+                    height={250}
+                    sizes="120px"
+                    className="h-9 w-auto object-contain mix-blend-multiply dark:mix-blend-normal"
+                  />
+                </Link>
+              </div>
+              <p className="mt-2 font-display text-[17px] leading-tight font-extrabold tracking-tight text-[#0d1b2f] dark:text-[#f1f5f9]">
+                {showcase.line1}{" "}
+                <span className="text-[#006fbc] dark:text-[#3da3ee]">
+                  {showcase.line2}
+                </span>
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {TRACK_TAGS.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full border border-[#cfe0f2] bg-white/80 px-2 py-0.5 text-[11px] font-bold text-[#0d3b66] dark:border-[#273d5e] dark:bg-[#142238]/80 dark:text-[#93c5fd]"
+                    className="rounded-full border border-[#cfe0f2] bg-white/85 px-2.5 py-0.5 text-[11px] font-bold text-[#0d3b66] dark:border-[#273d5e] dark:bg-[#142238]/85 dark:text-[#93c5fd]"
                   >
                     {tag}
                   </span>
                 ))}
               </div>
             </div>
-            <div className="hidden shrink-0 rounded-[14px] border border-[#d3e3f4] bg-white/92 p-1 shadow-xs sm:block dark:border-[#233654] dark:bg-[#132033]/90">
-              <div className="relative h-[64px] w-[112px] overflow-hidden rounded-[10px]">
+            <div className="shrink-0 rounded-[14px] border border-[#d3e3f4] bg-white/92 p-1 shadow-xs dark:border-[#233654] dark:bg-[#132033]/90">
+              <div className="relative h-[78px] w-[136px] overflow-hidden rounded-[10px]">
                 <Image
                   src={studyDeskHero}
                   alt=""
                   aria-hidden="true"
                   fill
-                  sizes="112px"
+                  sizes="136px"
                   className="object-cover object-center"
                 />
               </div>
@@ -335,22 +371,22 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <div className="w-full max-w-[512px]">{children}</div>
         </div>
 
-        <footer className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2 pt-2 text-[13px] leading-[1.2] font-semibold text-[#64748b] sm:text-[13.5px] dark:text-[#8899ae]">
+        <footer className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 pt-2 text-[12.5px] leading-[1.2] font-semibold text-[#64748b] sm:gap-x-7 sm:text-[13.5px] dark:text-[#8899ae]">
           <Link
             href="/privacy"
-            className="underline-offset-4 transition-colors hover:text-[#0f172a] hover:underline dark:hover:text-[#f1f5f9]"
+            className="py-1 underline-offset-4 transition-colors hover:text-[#0f172a] hover:underline sm:py-0 dark:hover:text-[#f1f5f9]"
           >
             Privacy Policy
           </Link>
           <Link
             href="/terms"
-            className="underline-offset-4 transition-colors hover:text-[#0f172a] hover:underline dark:hover:text-[#f1f5f9]"
+            className="py-1 underline-offset-4 transition-colors hover:text-[#0f172a] hover:underline sm:py-0 dark:hover:text-[#f1f5f9]"
           >
             Terms
           </Link>
           <Link
             href="/refund-policy"
-            className="underline-offset-4 transition-colors hover:text-[#0f172a] hover:underline dark:hover:text-[#f1f5f9]"
+            className="py-1 underline-offset-4 transition-colors hover:text-[#0f172a] hover:underline sm:py-0 dark:hover:text-[#f1f5f9]"
           >
             Refund Policy
           </Link>

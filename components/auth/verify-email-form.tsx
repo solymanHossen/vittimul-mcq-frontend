@@ -286,7 +286,7 @@ export function VerifyEmailForm() {
               data-invalid={Boolean(errors.otp) || undefined}
               data-disabled={isSubmitting || undefined}
             >
-              <div className="flex items-center justify-between gap-2 px-0.5">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-0.5">
                 <FieldLabel htmlFor="otp" className={AUTH_LABEL_CLASS}>
                   6-digit verification code
                 </FieldLabel>
@@ -294,7 +294,7 @@ export function VerifyEmailForm() {
                   <button
                     type="button"
                     onClick={handleCopyOtp}
-                    className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-[#eef2f6] px-2.5 text-xs font-bold text-[#475569] transition-colors hover:bg-[#e3f1ff] hover:text-[#0067b2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] dark:bg-[#1a2536] dark:text-[#a8b8cc] dark:hover:bg-[#163052] dark:hover:text-[#7dc1ff]"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#eef2f6] px-2.5 text-xs font-bold text-[#475569] transition-colors hover:bg-[#e3f1ff] hover:text-[#0067b2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] sm:h-7 dark:bg-[#1a2536] dark:text-[#a8b8cc] dark:hover:bg-[#163052] dark:hover:text-[#7dc1ff]"
                   >
                     {copiedOtp ? (
                       <Check
@@ -315,6 +315,8 @@ export function VerifyEmailForm() {
                   <InputOTP
                     id="otp"
                     maxLength={6}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
                     value={field.value}
                     onChange={field.onChange}
                     disabled={isSubmitting}
@@ -338,7 +340,7 @@ export function VerifyEmailForm() {
           </FieldGroup>
         </CardContent>
 
-        <CardFooter className="flex-col items-stretch gap-3 border-0 bg-transparent px-0 pt-0 pb-7 sm:pb-10">
+        <CardFooter className="flex-col items-stretch gap-3 border-0 bg-transparent px-0 pt-0 pb-6 sm:pb-10">
           <Button
             type="submit"
             size="lg"
@@ -353,7 +355,7 @@ export function VerifyEmailForm() {
             type="button"
             onClick={handleResend}
             disabled={resending || resendCooldownSec > 0}
-            className="mx-auto inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold text-[#64748b] transition-colors hover:bg-[#eef2f6] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-70 dark:text-[#8899ae] dark:hover:bg-[#1a2536] dark:hover:text-[#f1f5f9]"
+            className="mx-auto inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold text-[#64748b] transition-colors hover:bg-[#eef2f6] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-70 sm:min-h-9 dark:text-[#8899ae] dark:hover:bg-[#1a2536] dark:hover:text-[#f1f5f9]"
           >
             <RefreshCw
               strokeWidth={1.9}

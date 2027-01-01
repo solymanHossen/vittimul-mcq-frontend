@@ -322,8 +322,8 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
   const isMobileOtpVerify = activeTab === "mobile" && otpStep === "otp"
 
   return (
-    <Card className="w-full gap-5 rounded-[22px] border border-[#e2e8f0] bg-white px-5 pt-6 pb-7 shadow-[0_22px_48px_-16px_rgba(11,53,97,0.07),0_2px_6px_rgba(11,53,97,0.025)] sm:gap-6 sm:px-[44px] sm:pt-[40px] sm:pb-[40px] dark:border-[#243247] dark:bg-[#121b29] dark:shadow-[0_22px_48px_-16px_rgba(0,0,0,0.48)]">
-      <CardHeader className="flex flex-col items-start gap-3 p-0 text-left sm:gap-[14px]">
+    <Card className="w-full gap-4 rounded-2xl border border-[#e2e8f0]/90 bg-white px-4 pt-5 pb-6 shadow-[0_12px_32px_-16px_rgba(11,53,97,0.08),0_1px_4px_rgba(11,53,97,0.03)] sm:gap-6 sm:rounded-[22px] sm:border-[#e2e8f0] sm:px-[44px] sm:pt-[40px] sm:pb-[40px] sm:shadow-[0_22px_48px_-16px_rgba(11,53,97,0.07),0_2px_6px_rgba(11,53,97,0.025)] dark:border-[#243247] dark:bg-[#121b29] dark:shadow-[0_14px_34px_-16px_rgba(0,0,0,0.45)] sm:dark:shadow-[0_22px_48px_-16px_rgba(0,0,0,0.48)]">
+      <CardHeader className="flex flex-col items-start gap-2.5 p-0 text-left sm:gap-[14px]">
         <Link
           href="/"
           aria-label="Vittimul MCQ Home"
@@ -338,11 +338,11 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
             className="size-full object-contain"
           />
         </Link>
-        <div className="flex flex-col gap-1.5 sm:gap-[7px]">
+        <div className="flex flex-col gap-1 sm:gap-[7px]">
           <CardTitle
             role="heading"
             aria-level={1}
-            className="font-display text-3xl leading-tight font-extrabold tracking-tight text-[#0f172a] sm:text-4xl dark:text-[#f1f5f9]"
+            className="font-display text-[26px] leading-[1.15] font-extrabold tracking-tight text-[#0f172a] min-[400px]:text-3xl sm:text-4xl sm:leading-tight dark:text-[#f1f5f9]"
           >
             {otpStep === "onboarding"
               ? "Complete your profile"
@@ -562,26 +562,32 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
             className="flex flex-col gap-5 sm:gap-6"
           >
             {!isMobileOtpVerify && (
-              <TabsList className="grid h-[50px] w-full grid-cols-2 gap-[5px] rounded-[14px] bg-[#eef2f6] p-[5px] sm:h-[54px] dark:bg-[#1a2536]">
+              <TabsList className="grid h-12 w-full grid-cols-2 gap-1 rounded-[13px] bg-[#eef2f6] p-1 sm:h-[54px] sm:gap-[5px] sm:rounded-[14px] sm:p-[5px] dark:bg-[#1a2536]">
                 <TabsTrigger
                   value="password"
-                  className="group h-full gap-2 rounded-[10px] text-[14px] font-semibold text-[#475569] transition-[background-color,color,box-shadow] duration-150 data-[state=active]:border data-[state=active]:border-[#e2e8f0] data-[state=active]:bg-white data-[state=active]:font-bold data-[state=active]:text-[#0f172a] data-[state=active]:shadow-[0_2px_4px_rgba(15,23,42,0.06)] sm:text-[15px] dark:text-[#a8b8cc] dark:data-[state=active]:border-[#243247] dark:data-[state=active]:bg-[#121b29] dark:data-[state=active]:text-[#f1f5f9]"
+                  className="group h-full min-w-0 gap-1.5 rounded-[9px] px-2 text-[13.5px] font-semibold whitespace-nowrap text-[#475569] transition-[background-color,color,box-shadow] duration-150 data-[state=active]:border data-[state=active]:border-[#e2e8f0] data-[state=active]:bg-white data-[state=active]:font-bold data-[state=active]:text-[#0f172a] data-[state=active]:shadow-[0_2px_4px_rgba(15,23,42,0.06)] sm:gap-2 sm:rounded-[10px] sm:px-3 sm:text-[15px] dark:text-[#a8b8cc] dark:data-[state=active]:border-[#243247] dark:data-[state=active]:bg-[#121b29] dark:data-[state=active]:text-[#f1f5f9]"
                 >
                   <Mail
                     aria-hidden="true"
                     strokeWidth={1.9}
-                    className="size-4 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
+                    className="size-3.5 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] sm:size-4 dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
                   />
-                  <span>Email &amp; Password</span>
+                  <span>
+                    Email
+                    <span className="sr-only min-[400px]:not-sr-only">
+                      {" "}
+                      &amp; Password
+                    </span>
+                  </span>
                 </TabsTrigger>
                 <TabsTrigger
                   value="mobile"
-                  className="group h-full gap-2 rounded-[10px] text-[14px] font-semibold text-[#475569] transition-[background-color,color,box-shadow] duration-150 data-[state=active]:border data-[state=active]:border-[#e2e8f0] data-[state=active]:bg-white data-[state=active]:font-bold data-[state=active]:text-[#0f172a] data-[state=active]:shadow-[0_2px_4px_rgba(15,23,42,0.06)] sm:text-[15px] dark:text-[#a8b8cc] dark:data-[state=active]:border-[#243247] dark:data-[state=active]:bg-[#121b29] dark:data-[state=active]:text-[#f1f5f9]"
+                  className="group h-full min-w-0 gap-1.5 rounded-[9px] px-2 text-[13.5px] font-semibold whitespace-nowrap text-[#475569] transition-[background-color,color,box-shadow] duration-150 data-[state=active]:border data-[state=active]:border-[#e2e8f0] data-[state=active]:bg-white data-[state=active]:font-bold data-[state=active]:text-[#0f172a] data-[state=active]:shadow-[0_2px_4px_rgba(15,23,42,0.06)] sm:gap-2 sm:rounded-[10px] sm:px-3 sm:text-[15px] dark:text-[#a8b8cc] dark:data-[state=active]:border-[#243247] dark:data-[state=active]:bg-[#121b29] dark:data-[state=active]:text-[#f1f5f9]"
                 >
                   <Smartphone
                     aria-hidden="true"
                     strokeWidth={1.8}
-                    className="size-4 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
+                    className="size-3.5 shrink-0 text-[#64748b] transition-colors group-data-[state=active]:text-[#006fbc] sm:size-4 dark:text-[#8899ae] dark:group-data-[state=active]:text-[#3da3ee]"
                   />
                   <span>Mobile OTP</span>
                 </TabsTrigger>
@@ -728,7 +734,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                       }
                       data-disabled={otpForm.formState.isSubmitting || undefined}
                     >
-                      <div className="flex items-center justify-between gap-2 px-0.5">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-0.5">
                         <FieldLabel htmlFor="otp" className={LOGIN_LABEL_CLASS}>
                           6-digit verification code
                         </FieldLabel>
@@ -759,18 +765,20 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                           <InputOTP
                             id="otp"
                             maxLength={6}
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
                             value={field.value}
                             onChange={field.onChange}
                             disabled={otpForm.formState.isSubmitting}
                             containerClassName="w-full"
                             aria-label="6-digit verification code"
                           >
-                            <InputOTPGroup className="grid w-full grid-cols-6 gap-2 sm:gap-2.5">
+                            <InputOTPGroup className="grid w-full grid-cols-6 gap-1.5 sm:gap-2.5">
                               {[0, 1, 2, 3, 4, 5].map((index) => (
                                 <InputOTPSlot
                                   key={index}
                                   index={index}
-                                  className="h-13 w-full rounded-xl border border-[#cbd5e1] bg-white text-xl font-extrabold text-[#0f172a] transition-[border-color,background-color,box-shadow] duration-150 first:rounded-l-xl first:border-l last:rounded-r-xl data-[filled=true]:border-[#8ac1f7] data-[filled=true]:bg-[#e3f1ff] data-[active=true]:z-10 data-[active=true]:border-[1.75px] data-[active=true]:border-[#006fbc] data-[active=true]:bg-white data-[active=true]:ring-[3px] data-[active=true]:ring-[#006fbc]/12 sm:h-15 sm:text-2xl dark:border-[#33445c] dark:bg-[#0d1520] dark:text-[#f1f5f9] dark:data-[filled=true]:border-[#3da3ee]/50 dark:data-[filled=true]:bg-[#163052] dark:data-[active=true]:border-[#3da3ee] dark:data-[active=true]:bg-[#0d1520] dark:data-[active=true]:ring-[#3da3ee]/16"
+                                  className="h-12 w-full rounded-[10px] border border-[#cbd5e1] bg-white text-lg font-extrabold text-[#0f172a] transition-[border-color,background-color,box-shadow] duration-150 first:rounded-l-[10px] first:border-l last:rounded-r-[10px] data-[filled=true]:border-[#8ac1f7] data-[filled=true]:bg-[#e3f1ff] data-[active=true]:z-10 data-[active=true]:border-[1.75px] data-[active=true]:border-[#006fbc] data-[active=true]:bg-white data-[active=true]:ring-[3px] data-[active=true]:ring-[#006fbc]/12 min-[400px]:h-13 min-[400px]:rounded-xl min-[400px]:text-xl min-[400px]:first:rounded-l-xl min-[400px]:last:rounded-r-xl sm:h-15 sm:text-2xl dark:border-[#33445c] dark:bg-[#0d1520] dark:text-[#f1f5f9] dark:data-[filled=true]:border-[#3da3ee]/50 dark:data-[filled=true]:bg-[#163052] dark:data-[active=true]:border-[#3da3ee] dark:data-[active=true]:bg-[#0d1520] dark:data-[active=true]:ring-[#3da3ee]/16"
                                 />
                               ))}
                             </InputOTPGroup>
@@ -922,7 +930,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
                         aria-label={
                           showPassword ? "Hide password" : "Show password"
                         }
-                        className="absolute top-1/2 right-2.5 inline-flex -translate-y-1/2 items-center gap-1.5 rounded-[8px] bg-[#eef2f6] px-[11px] py-[7px] text-[13.5px] leading-[1.15] font-bold text-[#475569] transition-colors duration-150 hover:bg-[#e3f1ff] hover:text-[#0067b2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] dark:bg-[#1a2536] dark:text-[#a8b8cc] dark:hover:bg-[#163052] dark:hover:text-[#7dc1ff]"
+                        className="absolute top-1/2 right-2 inline-flex min-h-9 -translate-y-1/2 items-center gap-1.5 rounded-[8px] bg-[#eef2f6] px-[11px] py-[7px] text-[13.5px] leading-[1.15] font-bold text-[#475569] transition-colors duration-150 hover:bg-[#e3f1ff] hover:text-[#0067b2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006fbc] sm:right-2.5 sm:min-h-0 dark:bg-[#1a2536] dark:text-[#a8b8cc] dark:hover:bg-[#163052] dark:hover:text-[#7dc1ff]"
                       >
                         {showPassword ? (
                           <EyeOff
@@ -967,7 +975,7 @@ export function LoginForm({ smsEnabled = true }: { smsEnabled?: boolean }) {
       </CardContent>
 
       {otpStep !== "onboarding" && !isMobileOtpVerify && (
-        <CardFooter className="flex-col items-stretch gap-5 border-0 bg-transparent px-0 pt-0 pb-7 text-center sm:gap-6 sm:pb-10">
+        <CardFooter className="flex-col items-stretch gap-4 border-0 bg-transparent px-0 pt-0 pb-6 text-center sm:gap-6 sm:pb-10">
           <p className="inline-flex items-center justify-center gap-[7px] text-[12.5px] leading-[1.25] font-semibold text-[#64748b] sm:text-[13px] dark:text-[#8899ae]">
             <ShieldCheck
               aria-hidden="true"
