@@ -1966,6 +1966,7 @@ export function ExamRoomClient({
       >
         {/* Seamless Sticky Paper Header */}
         <header
+          data-slot="live-exam-header"
           className={cn(
             "sticky z-20 rounded-t-lg border-b border-border/55 bg-surface-elevated/95 backdrop-blur-md",
             isFullscreen ? "top-0" : "top-16"

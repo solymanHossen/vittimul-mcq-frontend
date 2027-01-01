@@ -1,5 +1,7 @@
 "use client"
 
+import "./student-mobile.css"
+
 import * as React from "react"
 import { useEffect, useState } from "react"
 import Link from "next/link"
@@ -8,7 +10,7 @@ import { useTheme } from "next-themes"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { isAdminRole, isStaffRole } from "@/auth.config"
 import { BrandLogo, BrandLogoMark } from "@/components/brand-logo"
-import { ThemeSegmentedToggle } from "@/components/theme-provider"
+import { ThemeSegmentedToggle, ThemeToggle } from "@/components/theme-provider"
 import { SignOutButton } from "@/components/sign-out-button"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -1009,7 +1011,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           accountMenuContent={accountMenuContent}
         />
 
-        <SidebarInset className="min-w-0 bg-background">
+        <SidebarInset data-student-workspace={!isAdminPage ? "true" : undefined} className="min-w-0 bg-background">
           <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2.5 border-b border-border/80 bg-surface-elevated px-3.5 transition-colors sm:px-6 lg:px-7">
             <div className="flex min-w-0 items-center gap-2">
               <SidebarTrigger
@@ -1445,7 +1447,12 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
               </Popover>
 
               {/* Dual-segment Light / Dark Pill Toggle (Dashboard v3) */}
-              <ThemeSegmentedToggle />
+              {isAdminPage ? <ThemeSegmentedToggle /> : (
+                <>
+                  <ThemeSegmentedToggle className="max-md:hidden" />
+                  <ThemeToggle className="size-10 rounded-full md:hidden" />
+                </>
+              )}
 
               {/* Mobile-only account menu trigger (desktop lives in sidebar footer) */}
               <DropdownMenu>
@@ -1486,6 +1493,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
           {!isAdminPage && (
             <nav
               aria-label="Mobile quick navigation"
+              data-slot="student-bottom-nav"
               className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-border bg-surface-elevated/95 px-2 backdrop-blur-md md:hidden"
             >
               {(
@@ -1526,6 +1534,7 @@ export function WorkspaceShell({ user, children }: WorkspaceShellProps) {
                   <Link
                     key={tab.href}
                     href={tab.href}
+                    aria-current={tab.active ? "page" : undefined}
                     className={cn(
                       "flex min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1.5 text-[11px] font-bold transition-colors",
                       tab.active

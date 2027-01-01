@@ -46,6 +46,7 @@ export function FilterToolbar({
 }) {
   return (
     <section
+      data-slot="filter-toolbar"
       aria-label={ariaLabel}
       className={cn("flex min-w-0 flex-col gap-3", className)}
     >

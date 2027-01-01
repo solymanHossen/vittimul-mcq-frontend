@@ -21,7 +21,7 @@ export function PageHeader({
   className,
 }: PageHeaderProps) {
   return (
-    <header className={cn("flex min-w-0 flex-col gap-3", className)}>
+    <header data-slot="page-header" className={cn("flex min-w-0 flex-col gap-3", className)}>
       <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
         <div className="flex min-w-0 items-center gap-3">
           {icon && (

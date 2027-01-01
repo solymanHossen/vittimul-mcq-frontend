@@ -953,7 +953,7 @@ export function ArchiveExplorerClient({
       ) : (
         <>
           <div className={cn(CARD_SURFACE_CLASS, "overflow-hidden")}>
-            <Table>
+            <Table className="student-archive-table">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="min-w-[260px] pl-6">
@@ -999,7 +999,7 @@ export function ArchiveExplorerClient({
 
                   return (
                     <TableRow key={item.id}>
-                      <TableCell className="min-w-[260px] py-4 pl-6 whitespace-normal">
+                      <TableCell data-label="Exam paper" className="min-w-[260px] py-4 pl-6 whitespace-normal">
                         <div className="flex flex-col gap-1">
                           <Link
                             href={`/exams/${item.id}`}
@@ -1045,17 +1045,17 @@ export function ArchiveExplorerClient({
                         </div>
                       </TableCell>
 
-                      <TableCell className="py-4">
+                      <TableCell data-label="Category" className="py-4">
                         <CategoryBadge brandColor={item.categoryColor}>
                           {item.categoryName}
                         </CategoryBadge>
                       </TableCell>
 
-                      <TableCell className="py-4 text-sm font-semibold text-foreground tabular-nums">
+                      <TableCell data-label="Questions" className="py-4 text-sm font-semibold text-foreground tabular-nums">
                         {item.questionCount} Qs
                       </TableCell>
 
-                      <TableCell className="py-4 tabular-nums">
+                      <TableCell data-label="Your score" className="py-4 tabular-nums">
                         {item.userState.bestScoreCenti !== null ? (
                           <div className="flex flex-col gap-1.5">
                             <span className="text-sm font-extrabold text-foreground">
@@ -1096,7 +1096,7 @@ export function ArchiveExplorerClient({
                         )}
                       </TableCell>
 
-                      <TableCell className="py-4">
+                      <TableCell data-label="Status" className="py-4">
                         {hasInProgress ? (
                           <Badge variant="accent">In Progress</Badge>
                         ) : item.userState.attempted ? (
@@ -1113,7 +1113,7 @@ export function ArchiveExplorerClient({
                         )}
                       </TableCell>
 
-                      <TableCell className="py-4 pr-6 text-right">
+                      <TableCell data-label="Actions" className="py-4 pr-6 text-right">
                         <div className="flex items-center justify-end gap-2">
                           <Button
                             type="button"

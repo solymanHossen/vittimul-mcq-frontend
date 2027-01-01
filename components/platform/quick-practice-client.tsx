@@ -1349,7 +1349,7 @@ export function QuickPracticeClient({
                       }}
                       spacing={2}
                       aria-label="Question count presets"
-                      className="grid w-full grid-cols-5 gap-1.5"
+                      className="grid w-full grid-cols-3 gap-1.5 min-[380px]:grid-cols-5"
                     >
                       {QUESTION_PRESETS.map((preset) => (
                         <ToggleGroupItem
