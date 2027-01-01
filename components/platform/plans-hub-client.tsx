@@ -112,7 +112,7 @@ import {
   Printer,
   Receipt,
   ShieldCheck,
-  Sparkles,
+  RefreshCw,
   Tag,
   Wallet,
 } from "lucide-react"
@@ -901,7 +901,7 @@ function PlansExperience({
                     </>
                   ) : isCurrent ? (
                     <>
-                      <Sparkles data-icon="inline-start" aria-hidden="true" />
+                      <RefreshCw data-icon="inline-start" aria-hidden="true" />
                       Renew / Extend
                     </>
                   ) : isHigherTier ? (
@@ -1431,7 +1431,7 @@ function PlansExperience({
                   </Alert>
                 ) : isInstantActivation ? (
                   <Alert className="rounded-lg border-success/30 bg-success-subtle">
-                    <Sparkles className="text-success" aria-hidden="true" />
+                    <ShieldCheck className="text-success" aria-hidden="true" />
                     <AlertTitle className="text-base font-semibold text-success">
                       Ready for Instant Activation
                     </AlertTitle>

@@ -53,7 +53,7 @@ import {
   Pin,
   Printer,
   ShieldAlert,
-  Sparkles,
+  RefreshCw,
   Trash2,
 } from "lucide-react"
 
@@ -466,7 +466,7 @@ const KNOWLEDGE_META: Record<
   {
     label: string
     badgeVariant: "accent" | "success" | "warning" | "secondary"
-    icon: typeof Sparkles
+    icon: typeof RefreshCw
     chartVar: string
     iconClass: string
   }
@@ -474,7 +474,7 @@ const KNOWLEDGE_META: Record<
   DYNAMIC_INFO: {
     label: "Dynamic Info",
     badgeVariant: "accent",
-    icon: Sparkles,
+    icon: RefreshCw,
     chartVar: "var(--chart-1)",
     iconClass: "text-accent-text",
   },

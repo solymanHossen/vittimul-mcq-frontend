@@ -56,7 +56,7 @@ import {
   Play,
   Printer,
   Radio,
-  Sparkles,
+  CalendarDays,
   Trophy,
   Zap,
 } from "lucide-react"
@@ -233,7 +233,7 @@ export function ExamRoutinePanel() {
         >
           <div className="col-span-2 flex flex-col justify-center sm:col-span-1">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-accent-text uppercase">
-              <Sparkles className="size-3.5" aria-hidden="true" />
+              <CalendarDays className="size-3.5" aria-hidden="true" />
               Today&apos;s Activities
             </span>
             <p className="mt-0.5 text-xs font-semibold text-muted-foreground">

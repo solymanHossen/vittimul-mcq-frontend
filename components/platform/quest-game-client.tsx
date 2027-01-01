@@ -55,7 +55,7 @@ import {
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
+  Scissors,
   Star,
   Swords,
   Trophy,
@@ -1097,7 +1097,7 @@ export function QuestGameClient() {
                     {loadingHint === "FIFTY_FIFTY" ? (
                       <Spinner data-icon="inline-start" />
                     ) : (
-                      <Sparkles data-icon="inline-start" aria-hidden="true" />
+                      <Scissors data-icon="inline-start" aria-hidden="true" />
                     )}
                     50/50
                   </Button>

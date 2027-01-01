@@ -45,7 +45,7 @@ import {
   MessageSquare,
   Plus,
   Send,
-  Sparkles,
+  Lightbulb,
 } from "lucide-react"
 
 const STARTER_PROMPTS = [
@@ -552,7 +552,7 @@ export function AiTutorClient() {
                 onClick={() => applyQuickPrompt(chip)}
                 className="rounded-full border-border/70 bg-muted/40 text-foreground hover:border-primary/35 hover:bg-accent hover:text-accent-text"
               >
-                <Sparkles data-icon="inline-start" aria-hidden="true" />
+                <Lightbulb data-icon="inline-start" aria-hidden="true" />
                 {chip.label}
               </Button>
             ))}
@@ -566,7 +566,7 @@ export function AiTutorClient() {
                     aria-hidden="true"
                     className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text"
                   >
-                    <Sparkles className="size-5" strokeWidth={2.2} />
+                    <Lightbulb className="size-5" strokeWidth={2.2} />
                   </span>
                   <div className="min-w-0">
                     <h3 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">

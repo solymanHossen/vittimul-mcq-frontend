@@ -20,7 +20,7 @@ import {
   Moon,
   RotateCw,
   ShieldCheck,
-  Sparkles,
+  UserPlus,
   Sun,
 } from "lucide-react"
 import logoWordmark from "@/public/images/vittimul-logo.webp"
@@ -83,7 +83,7 @@ const PILLARS = {
   free: {
     title: "Free Account",
     description: "Start practicing instantly",
-    icon: Sparkles,
+    icon: UserPlus,
   },
   verified: {
     title: "Verified Access",

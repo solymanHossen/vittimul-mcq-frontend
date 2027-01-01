@@ -18,7 +18,6 @@ import {
   History,
   PlayCircle,
   RefreshCw,
-  Sparkles,
 } from "lucide-react"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
@@ -764,7 +763,7 @@ export function AdminArchivePanel({
                     {autoRunning ? (
                       <Spinner data-icon="inline-start" />
                     ) : (
-                      <Sparkles data-icon="inline-start" aria-hidden="true" />
+                      <Archive data-icon="inline-start" aria-hidden="true" />
                     )}
                     <span>Auto-Archive Ended</span>
                     {summary.concludedReadyCount > 0 && (

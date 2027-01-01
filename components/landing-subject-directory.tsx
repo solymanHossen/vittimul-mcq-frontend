@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { useState } from "react"
 import Link from "next/link"
 import {
+  BookOpen,
   ArrowRight,
   ArrowUpRight,
   Search,
@@ -16,19 +17,6 @@ import {
   Command,
   Star,
 } from "lucide-react"
-
-function SparkleStarIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      fill="currentColor"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M8 1.2L9.55 6.45L14.8 8L9.55 9.55L8 14.8L6.45 9.55L1.2 8L6.45 6.45L8 1.2Z" />
-    </svg>
-  )
-}
 
 function ChemistryGlyphIcon({ className }: { className?: string }) {
   return (
@@ -186,7 +174,7 @@ export function LandingSubjectDirectory() {
       <div className="mb-8 flex flex-col justify-between gap-5 sm:mb-10 sm:flex-row sm:items-end">
         <div>
           <div className="inline-flex items-center gap-2 text-sm font-bold text-primary">
-            <SparkleStarIcon className="size-3.5 shrink-0" />
+            <BookOpen className="size-3.5 shrink-0" aria-hidden="true" />
             <span>বিষয়ভিত্তিক অনুশীলন</span>
           </div>
           <h2 id="subjects-title" className="mt-3 font-display text-3xl leading-tight font-extrabold tracking-tight text-balance text-foreground sm:text-4xl lg:text-5xl">

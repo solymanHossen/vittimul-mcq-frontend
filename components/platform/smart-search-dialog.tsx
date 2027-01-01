@@ -35,7 +35,6 @@ import {
   FileText,
   Lock,
   Search,
-  Sparkles,
   Timer,
 } from "lucide-react"
 
@@ -161,7 +160,7 @@ export function SmartSearchDialog({
         <ScrollArea className="min-h-60 flex-1 p-4">
           {debouncedQ.length < 2 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-              <Sparkles
+              <Search
                 className="size-7 text-accent-text"
                 aria-hidden="true"
               />

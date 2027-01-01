@@ -6,7 +6,7 @@ import {
   Gamepad2,
   MessageSquare,
   ShieldCheck,
-  Sparkles,
+  Info,
   Swords,
   Timer,
 } from "lucide-react"
@@ -50,7 +50,7 @@ function renderNotificationIcon(type: string | null | undefined, size: "sm" | "m
     case "CORRECTION":
       return <ShieldCheck className={iconClass} strokeWidth={2} />
     case "SYSTEM":
-      return <Sparkles className={iconClass} strokeWidth={2} />
+      return <Info className={iconClass} strokeWidth={2} />
     default:
       return <Bell className={iconClass} strokeWidth={2} />
   }

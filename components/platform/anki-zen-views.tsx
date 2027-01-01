@@ -74,7 +74,7 @@ import {
   Plus,
   RefreshCw,
   Settings,
-  Sparkles,
+  FilePlus2,
   Trash2,
 } from "lucide-react"
 
@@ -545,7 +545,7 @@ export function ZenBrowseCardsView({
             { key: "ALL", label: "All Cards", count: counts.ALL, icon: Layers, tone: "" },
             { key: "DUE", label: "Due Today", count: counts.DUE, icon: Clock, tone: "text-success" },
             { key: "RELEARN", label: "Learning", count: counts.RELEARN, icon: Clock, tone: "text-destructive-text" },
-            { key: "NEW", label: "New", count: counts.NEW, icon: Sparkles, tone: "text-primary" },
+            { key: "NEW", label: "New", count: counts.NEW, icon: FilePlus2, tone: "text-primary" },
             { key: "MASTERED", label: "Mature", count: counts.MASTERED, icon: Layers, tone: "text-muted-foreground" },
           ] as const
         ).map(({ key, label, count, icon: Icon, tone }) => {
