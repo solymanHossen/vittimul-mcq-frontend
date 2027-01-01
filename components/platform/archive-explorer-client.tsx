@@ -1,5 +1,11 @@
 "use client"
 
+import {
+  EXAM_CARD_CLASS,
+  EXAM_CARD_STATS_CLASS,
+  EXAM_CARD_ACTIONS_CLASS,
+} from "@/components/platform/exam-card-styles"
+
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -835,10 +841,7 @@ export function ArchiveExplorerClient({
                   : (EXAM_TYPE_LABELS[item.type] ?? item.type)
 
               return (
-                <article
-                  key={item.id}
-                  className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6"
-                >
+                <article key={item.id} className={EXAM_CARD_CLASS}>
                   {/* Top Meta + Title */}
                   <div className="flex flex-col gap-3">
                     <div className="flex w-full items-center justify-between gap-3">
@@ -853,6 +856,7 @@ export function ArchiveExplorerClient({
                         )}
                         <button
                           type="button"
+                          aria-pressed={checkedExamIds.has(item.id)}
                           onClick={() =>
                             void toggleExamChecked(
                               item.id,
@@ -860,18 +864,20 @@ export function ArchiveExplorerClient({
                             )
                           }
                           className={cn(
-                            "inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-extrabold transition-colors",
+                            "inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-xs font-extrabold transition-colors",
                             checkedExamIds.has(item.id)
                               ? "border-primary/30 bg-accent text-accent-text"
                               : "border-border bg-muted/45 text-muted-foreground hover:text-foreground"
                           )}
                         >
-                          {checkedExamIds.has(item.id) ? "✓ Checked" : "Unchecked"}
+                          {checkedExamIds.has(item.id)
+                            ? "✓ Checked"
+                            : "Unchecked"}
                         </button>
                         {item.supportsOmr !== false && (
                           <Badge
                             variant="warning"
-                            className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
+                            className="rounded-lg px-2 py-0.5 text-xs font-extrabold"
                           >
                             OMR
                           </Badge>
@@ -891,7 +897,7 @@ export function ArchiveExplorerClient({
                         disabled={bookmarkBusyId === item.id}
                         onClick={() => void handleToggleBookmark(item)}
                         className={cn(
-                          "size-9 shrink-0 rounded-md",
+                          "size-11 shrink-0 rounded-xl",
                           item.userState.isBookmarked
                             ? "border-warning/35 bg-warning-subtle text-warning hover:border-warning/55 hover:bg-warning-subtle hover:text-warning"
                             : "border-border bg-surface-elevated text-muted-foreground hover:border-primary/40 hover:bg-muted/50 hover:text-foreground"
@@ -906,10 +912,15 @@ export function ArchiveExplorerClient({
                     </div>
 
                     <div className="flex flex-col gap-1">
-                      <h2 className="line-clamp-2 font-display text-base leading-snug font-bold tracking-tight wrap-anywhere text-pretty text-foreground sm:text-lg">
-                        {item.title}
+                      <h2 className="line-clamp-2 font-display text-lg leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg">
+                        <Link
+                          href={`/exams/${item.id}`}
+                          className="rounded-sm transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          {item.title}
+                        </Link>
                       </h2>
-                      <p className="truncate text-sm font-medium text-muted-foreground">
+                      <p className="truncate text-sm font-semibold text-muted-foreground">
                         {subtitleText}
                       </p>
                     </div>
@@ -919,7 +930,7 @@ export function ArchiveExplorerClient({
                       item.userState.bestScoreCenti !== null) && (
                       <div className="flex flex-wrap items-center gap-2">
                         {item.userState.attempted && (
-                          <Badge className="gap-1.5 rounded-sm border border-success/30 bg-success-subtle px-2.5 py-0.5 text-xs font-extrabold text-success tabular-nums sm:text-sm">
+                          <Badge className="gap-1.5 rounded-lg border border-success/30 bg-success-subtle px-2.5 py-0.5 text-xs font-extrabold text-success tabular-nums sm:text-sm">
                             <CheckCircle2
                               className="size-3.5"
                               aria-hidden="true"
@@ -928,7 +939,7 @@ export function ArchiveExplorerClient({
                           </Badge>
                         )}
                         {item.userState.bestScoreCenti !== null && (
-                          <Badge className="gap-1.5 rounded-sm border border-primary/25 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text tabular-nums sm:text-sm">
+                          <Badge className="gap-1.5 rounded-lg border border-primary/25 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text tabular-nums sm:text-sm">
                             <Award className="size-3.5" aria-hidden="true" />
                             Best {formatCenti(item.userState.bestScoreCenti)}
                           </Badge>
@@ -938,8 +949,8 @@ export function ArchiveExplorerClient({
                   </div>
 
                   {/* Clean Borderless Metadata + Actions */}
-                  <div className="mt-auto flex flex-col gap-4">
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/75 pt-3.5 text-sm tabular-nums">
+                  <div className="mt-auto flex flex-col gap-3">
+                    <div className={EXAM_CARD_STATS_CLASS}>
                       <div className="flex items-center gap-2 font-semibold text-muted-foreground">
                         <FileText
                           className="size-4 shrink-0 text-accent-text"
@@ -990,11 +1001,11 @@ export function ArchiveExplorerClient({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className={EXAM_CARD_ACTIONS_CLASS}>
                       <Button
                         asChild
                         size="sm"
-                        className="h-10 flex-1 rounded-md text-sm font-bold"
+                        className="h-11 min-w-0 flex-1 rounded-xl text-sm font-bold"
                       >
                         <Link href={`/exams/${item.id}`}>
                           {hasInProgress ? (
@@ -1029,7 +1040,7 @@ export function ArchiveExplorerClient({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-10 rounded-md px-3.5 text-sm font-bold"
+                        className="h-11 rounded-xl px-3 text-sm font-bold"
                         onClick={() => {
                           setPreviewExamId(item.id)
                           if (!checkedExamIds.has(item.id)) {
@@ -1037,10 +1048,7 @@ export function ArchiveExplorerClient({
                           }
                         }}
                       >
-                        <BookOpen
-                          data-icon="inline-start"
-                          aria-hidden="true"
-                        />
+                        <BookOpen data-icon="inline-start" aria-hidden="true" />
                         Solutions
                       </Button>
                     </div>

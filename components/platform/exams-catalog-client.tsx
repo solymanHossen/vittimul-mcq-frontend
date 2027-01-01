@@ -1,5 +1,7 @@
 "use client"
 
+import { EXAM_CARD_CLASS } from "@/components/platform/exam-card-styles"
+
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -400,10 +402,7 @@ export function ExamsCatalogClient({
             const materialVideoCount = exam.studyMaterialVideoCount ?? 0
 
             return (
-              <article
-                key={exam.id}
-                className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-2xs transition-[border-color,box-shadow] duration-150 hover:border-primary/30 hover:shadow-sm"
-              >
+              <article key={exam.id} className={EXAM_CARD_CLASS}>
                 <div className="flex flex-col gap-2.5">
                   {/* Top Row: Category + Status pinned cleanly */}
                   <div className="flex w-full items-center justify-between gap-3">
@@ -480,11 +479,11 @@ export function ExamsCatalogClient({
 
                   {/* Title & Schedule Subtitle */}
                   <div className="flex flex-col gap-1.5">
-                    <h2 className="line-clamp-2 font-display text-lg leading-snug sm:text-xl font-semibold tracking-tight text-pretty wrap-anywhere text-foreground">
+                    <h2 className="line-clamp-2 font-display text-lg leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-xl">
                       {exam.title}
                     </h2>
                     {exam.subjectName && (
-                      <p className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+                      <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
                         <BookOpen
                           className="size-4 shrink-0 text-muted-foreground"
                           aria-hidden="true"
@@ -493,7 +492,7 @@ export function ExamsCatalogClient({
                       </p>
                     )}
                     {isUpcoming && exam.startsAtMs && (
-                      <p className="inline-flex items-center gap-1.5 text-sm font-medium text-warning tabular-nums">
+                      <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-warning tabular-nums">
                         <Calendar
                           className="size-4 shrink-0"
                           aria-hidden="true"
@@ -578,7 +577,7 @@ export function ExamsCatalogClient({
                         asChild
                         variant="outline"
                         size="sm"
-                        className="h-10 rounded-lg px-3 text-sm font-medium"
+                        className="h-11 rounded-xl px-3 text-sm font-semibold"
                       >
                         <Link href={`/study-materials?examId=${exam.id}`}>
                           <BookOpen
@@ -600,7 +599,7 @@ export function ExamsCatalogClient({
                         variant={reminded ? "outline-primary" : "outline"}
                         size="sm"
                         className={cn(
-                          "h-10 flex-1 rounded-lg text-sm font-semibold",
+                          "h-11 flex-1 rounded-xl text-sm font-semibold",
                           reminded &&
                             "border-primary/40 bg-accent text-accent-text hover:text-accent-text"
                         )}
@@ -624,7 +623,7 @@ export function ExamsCatalogClient({
                       <Button
                         asChild
                         size="sm"
-                        className="h-10 flex-1 rounded-lg text-sm font-semibold"
+                        className="h-11 flex-1 rounded-xl text-sm font-semibold"
                       >
                         <Link href={`/exams/${exam.id}`}>
                           {exam.videoLesson &&

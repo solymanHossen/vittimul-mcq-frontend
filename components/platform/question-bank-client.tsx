@@ -1,5 +1,11 @@
 "use client"
 
+import {
+  EXAM_CARD_CLASS,
+  EXAM_CARD_STATS_CLASS,
+  EXAM_CARD_ACTIONS_CLASS,
+} from "@/components/platform/exam-card-styles"
+
 import { Fragment, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -1050,15 +1056,12 @@ export function QuestionBankClient({
               {filteredPapers.map((paper) => {
                 const isLaunching = launchingPaperId === paper.id
                 return (
-                  <article
-                    key={paper.id}
-                    className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6"
-                  >
+                  <article key={paper.id} className={EXAM_CARD_CLASS}>
                     <div className="flex flex-col gap-3">
                       <div className="flex w-full items-center justify-between gap-3">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                           {paper.unitCode ? (
-                            <Badge className="rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text sm:text-sm">
+                            <Badge className="rounded-lg border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text sm:text-sm">
                               {paper.unitCode}
                             </Badge>
                           ) : (
@@ -1077,6 +1080,7 @@ export function QuestionBankClient({
                           )}
                           <button
                             type="button"
+                            aria-pressed={isPaperChecked(paper.id)}
                             onClick={() =>
                               void markPaperChecked(
                                 paper.id,
@@ -1084,19 +1088,21 @@ export function QuestionBankClient({
                               )
                             }
                             className={cn(
-                              "inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-extrabold transition-colors",
+                              "inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-xs font-extrabold transition-colors",
                               isPaperChecked(paper.id)
                                 ? "border-primary/30 bg-accent text-accent-text"
                                 : "border-border bg-muted/45 text-muted-foreground hover:text-foreground"
                             )}
                           >
-                            {isPaperChecked(paper.id) ? "✓ Checked" : "Unchecked"}
+                            {isPaperChecked(paper.id)
+                              ? "✓ Checked"
+                              : "Unchecked"}
                           </button>
                         </div>
                       </div>
 
                       <div className="flex flex-col gap-1.5">
-                        <h3 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
+                        <h3 className="line-clamp-2 font-display text-lg leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-xl">
                           {paper.title}
                         </h3>
                         {paper.subtitle && (
@@ -1107,8 +1113,8 @@ export function QuestionBankClient({
                       </div>
                     </div>
 
-                    <div className="mt-auto flex flex-col gap-4">
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/75 pt-4 text-sm tabular-nums sm:text-base">
+                    <div className="mt-auto flex flex-col gap-3">
+                      <div className={EXAM_CARD_STATS_CLASS}>
                         <div className="flex items-center gap-2 font-semibold text-muted-foreground">
                           <FileText
                             className="size-4 shrink-0 text-accent-text"
@@ -1135,12 +1141,12 @@ export function QuestionBankClient({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2.5">
+                      <div className={EXAM_CARD_ACTIONS_CLASS}>
                         {paper.examId ? (
                           <Button
                             asChild
                             size="sm"
-                            className="h-11 flex-1 rounded-md text-sm font-extrabold sm:text-base"
+                            className="h-11 min-w-0 flex-1 rounded-xl text-sm font-extrabold sm:text-base"
                           >
                             <Link href={`/exams/${paper.examId}`}>
                               <Play
@@ -1154,7 +1160,7 @@ export function QuestionBankClient({
                           <Button
                             type="button"
                             size="sm"
-                            className="h-11 flex-1 rounded-md text-sm font-extrabold sm:text-base"
+                            className="h-11 min-w-0 flex-1 rounded-xl text-sm font-extrabold sm:text-base"
                             disabled={isLaunching}
                             onClick={() => void handleStartPaperExam(paper)}
                           >
@@ -1173,7 +1179,7 @@ export function QuestionBankClient({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-11 rounded-md px-4 text-sm font-extrabold sm:text-base"
+                          className="h-11 rounded-xl px-3 text-sm font-extrabold sm:text-base"
                           title="Read questions in study mode"
                           onClick={() => void openPaperStudy(paper)}
                         >
