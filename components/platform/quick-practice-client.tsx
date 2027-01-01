@@ -1,5 +1,6 @@
 "use client"
 
+
 import {
   CARD_SURFACE_CLASS,
   CARD_INTERACTIVE_CLASS,
@@ -750,19 +751,20 @@ export function QuickPracticeClient({
 
           <section
             aria-label="Practice setup"
-            className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 p-3.5 shadow-none sm:p-4")}
+            className={cn(CARD_SURFACE_CLASS, "@container/practice-setup", "flex flex-col gap-4 rounded-2xl border-primary/20 p-4 shadow-none sm:p-5")}
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">
                 Start a practice
               </h2>
-              <span className="text-sm font-bold text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-1 text-sm font-bold text-muted-foreground">
+                <Clock className="size-3.5" aria-hidden="true" />
                 {sprintMode === "UNTIMED"
                   ? "180 min limit"
                   : `${sprintMinutes} min`}
               </span>
             </div>
-            <div className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <div className="grid items-end gap-4 @min-[36rem]/practice-setup:grid-cols-2 @min-[58rem]/practice-setup:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_auto]">
               <Field className="min-w-0 gap-2">
                 <FieldLabel className="text-sm font-bold" htmlFor="sprint-subject">Subject</FieldLabel>
                 <Select
@@ -818,14 +820,14 @@ export function QuickPracticeClient({
                       key={count}
                       value={String(count)}
                       aria-label={`${count} questions`}
-                      className="h-10 min-w-0 rounded-md border border-transparent text-lg font-extrabold sm:text-xl tabular-nums data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-accent-text"
+                      className="h-10 min-w-0 rounded-md border border-transparent text-lg font-extrabold sm:text-xl tabular-nums data-[state=on]:border-primary data-[state=on]:bg-surface-elevated data-[state=on]:text-accent-text data-[state=on]:shadow-sm"
                     >
                       {count}
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
               </Field>
-              <div className="md:col-span-2 xl:col-span-1">
+              <div className="w-full @min-[36rem]/practice-setup:col-span-full @min-[58rem]/practice-setup:col-auto">
               <Button
                 size="lg"
                 disabled={
@@ -1028,7 +1030,7 @@ export function QuickPracticeClient({
               onResetAll={() => setSearch("")}
             >
               <div className="flex flex-col gap-0.5">
-                <h2 className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-[17px]">
+                <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
                   Browse by Subject
                 </h2>
               </div>
@@ -1063,7 +1065,7 @@ export function QuickPracticeClient({
             ) : (
               <div
                 className={cn(
-                  "grid grid-cols-1 gap-3.5 transition-opacity sm:grid-cols-2 lg:grid-cols-4",
+                  "grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3 transition-opacity",
                   fetching && "opacity-60"
                 )}
               >
@@ -1094,52 +1096,22 @@ export function QuickPracticeClient({
                         "group flex min-w-0 cursor-pointer flex-col gap-3 p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       )}
                     >
-                      <div className="flex w-full items-center justify-between gap-2">
-                        <span
-                          className={cn(
-                            "flex size-9 shrink-0 items-center justify-center rounded-[11px]",
-                            tone.iconToneClass
-                          )}
-                        >
-                          <Icon
-                            className="size-4.5"
-                            strokeWidth={1.9}
-                            aria-hidden="true"
-                          />
+                      <div className="flex w-full min-w-0 items-center gap-3">
+                        <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", tone.iconToneClass)}>
+                          <Icon className="size-5" strokeWidth={1.8} aria-hidden="true" />
                         </span>
-                        <ChevronRight
-                          className="size-4 shrink-0 text-muted-foreground transition-colors duration-150 group-hover:text-foreground"
-                          aria-hidden="true"
-                        />
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-display text-base leading-snug font-extrabold text-pretty wrap-anywhere text-foreground">{subject.name}</h3>
+                          <p className="mt-1 text-sm font-medium text-muted-foreground">{chapterLabel}</p>
+                        </div>
+                        <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" aria-hidden="true" />
                       </div>
-
-                      <div className="flex min-w-0 flex-col gap-0.5">
-                        <h3 className="truncate font-display text-sm leading-snug font-extrabold tracking-tight text-foreground">
-                          {subject.name}
-                        </h3>
-                        <p className="text-xs font-semibold text-muted-foreground">
-                          {chapterLabel}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-2.5">
-                        <Progress
-                          value={subject.avgMastery}
-                          label={`${subject.name} mastery`}
-                          className="h-1.5 flex-1"
-                          indicatorClassName={tone.barClass}
-                        />
-                        <span
-                          className={cn(
-                            "shrink-0 text-xs font-extrabold tabular-nums",
-                            tone.textClass
-                          )}
-                        >
-                          {subject.hasMastery
-                            ? `${subject.avgMastery}%`
-                            : "New"}
-                        </span>
-                      </div>
+                      {subject.hasMastery && (
+                        <div className="flex items-center gap-2.5 border-t border-border/40 pt-3">
+                          <Progress value={subject.avgMastery} label={`${subject.name} mastery`} className="h-1 flex-1" indicatorClassName={tone.barClass} />
+                          <span className={cn("shrink-0 text-xs font-bold tabular-nums", tone.textClass)}>{subject.avgMastery}%</span>
+                        </div>
+                      )}
                     </button>
                   )
                 })}

@@ -1,6 +1,5 @@
 "use client"
 
-import styles from "./exams-catalog.module.css"
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
@@ -369,7 +368,7 @@ export function ExamsCatalogClient({
           ) : (
             <div
               className={cn(
-                styles.grid,
+                "grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] items-stretch gap-3.5",
                 "transition-opacity",
                 loading && "opacity-60"
               )}
@@ -404,7 +403,7 @@ export function ExamsCatalogClient({
                 return (
                   <article
                     key={exam.id}
-                    className={styles.card}
+                    className="@container/exam-card flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-4 transition-[border-color] duration-150 hover:border-primary/35 motion-reduce:transition-none"
                   >
                     <div className="flex flex-col gap-2.5">
                       {/* Top Row: Category + Status pinned cleanly */}
@@ -482,7 +481,7 @@ export function ExamsCatalogClient({
 
                       {/* Title & Schedule Subtitle */}
                       <div className="flex flex-col gap-1.5">
-                        <h2 className={cn(styles.title, "font-display text-foreground")}>
+                        <h2 className={cn("min-h-[2.9em] font-display text-lg leading-[1.45] font-extrabold text-pretty wrap-anywhere text-foreground")}>
                           {exam.title}
                         </h2>
                         {exam.subjectName && (
@@ -522,7 +521,7 @@ export function ExamsCatalogClient({
                     <div className="mt-auto flex flex-col gap-3">
                       <dl
                         aria-label="Exam details"
-                        className={styles.meta}
+                        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-3 text-[13px] text-muted-foreground tabular-nums"
                       >
                         <div className="flex items-center gap-1.5">
                           <dt>
@@ -574,7 +573,7 @@ export function ExamsCatalogClient({
                         </div>
                       </dl>
 
-                      <div className={styles.actions}>
+                      <div className="grid grid-cols-1 gap-2 @min-[19.5rem]/exam-card:grid-cols-[auto_minmax(0,1fr)] [&>*]:min-h-11 [&>*]:w-full [&>*]:min-w-0 [&>*]:rounded-[10px] [&>*]:text-sm [&>*]:font-bold [&>:only-child]:col-span-full">
                         {hasStudyMaterial && (
                           <Button
                             asChild
