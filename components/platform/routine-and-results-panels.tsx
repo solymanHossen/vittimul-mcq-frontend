@@ -56,7 +56,6 @@ import {
   Play,
   Printer,
   Radio,
-  CalendarDays,
   Trophy,
   Zap,
 } from "lucide-react"
@@ -92,7 +91,6 @@ export function ExamRoutinePanel() {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([])
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [expandedSyllabusIds, setExpandedSyllabusIds] = useState<string[]>([])
   const [launchingPracticeId, setLaunchingPracticeId] = useState<string | null>(
     null
   )
@@ -222,54 +220,26 @@ export function ExamRoutinePanel() {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Today's Activities Summary Banner */}
       {agenda && (
-        <section
-          aria-label="Today's activities summary"
-          className={cn(
-            CARD_SURFACE_CLASS,
-            "grid grid-cols-2 gap-3 border-primary/20 p-4 sm:grid-cols-5"
-          )}
-        >
-          <div className="col-span-2 flex flex-col justify-center sm:col-span-1">
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-accent-text uppercase">
-              <CalendarDays className="size-3.5" aria-hidden="true" />
-              Today&apos;s Activities
-            </span>
-            <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
-              {formatDateHeading(agenda.dateIso)}
-            </p>
-          </div>
-          <div className="rounded-lg bg-muted/40 px-3 py-2 text-center tabular-nums">
-            <p className="text-[11px] font-bold text-muted-foreground">
-              Live Exams
-            </p>
-            <p className="font-display text-lg font-extrabold text-foreground">
-              {agenda.totalLiveExams}
-            </p>
-          </div>
-          <div className="rounded-lg bg-warning-subtle/60 px-3 py-2 text-center tabular-nums">
-            <p className="text-[11px] font-bold text-warning">Remaining</p>
-            <p className="font-display text-lg font-extrabold text-warning">
-              {agenda.remainingLiveExams}
-            </p>
-          </div>
-          <div className="rounded-lg bg-accent/60 px-3 py-2 text-center tabular-nums">
-            <p className="text-[11px] font-bold text-accent-text">
-              Total Marks
-            </p>
-            <p className="font-display text-lg font-extrabold text-accent-text">
-              {agenda.totalMarks}
-            </p>
-          </div>
-          <div className="rounded-lg bg-muted/40 px-3 py-2 text-center tabular-nums">
-            <p className="text-[11px] font-bold text-muted-foreground">
-              Total Time
-            </p>
-            <p className="font-display text-lg font-extrabold text-foreground">
-              {Math.floor(agenda.totalDurationMin / 60)}h{" "}
-              {agenda.totalDurationMin % 60}m
-            </p>
+        <section aria-label="Today's activities summary" className={cn(CARD_SURFACE_CLASS, "@container/agenda rounded-2xl p-4 shadow-none")}>
+          <div className="flex flex-col gap-4 @min-[52rem]/agenda:flex-row @min-[52rem]/agenda:items-center @min-[52rem]/agenda:gap-8">
+            <div className="shrink-0">
+              <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground">Today&apos;s activities</h2>
+              <p className="mt-1 text-sm font-semibold text-muted-foreground">{formatDateHeading(agenda.dateIso)}</p>
+            </div>
+            <dl className="grid flex-1 grid-cols-2 gap-x-5 gap-y-4 @min-[32rem]/agenda:grid-cols-4">
+              {[
+                { label: "Live exams", value: agenda.totalLiveExams },
+                { label: "Remaining", value: agenda.remainingLiveExams },
+                { label: "Total marks", value: agenda.totalMarks },
+                { label: "Total time", value: `${Math.floor(agenda.totalDurationMin / 60)}h ${agenda.totalDurationMin % 60}m` },
+              ].map(({ label, value }) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-sm font-bold text-muted-foreground">{label}</dt>
+                  <dd className="mt-1 font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground tabular-nums sm:text-3xl">{value}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
       )}
@@ -418,7 +388,7 @@ export function ExamRoutinePanel() {
           {groupedByDate.map(([dateIso, dayExams]) => (
             <section key={dateIso} className="flex flex-col gap-3">
               <div className="flex items-center justify-between border-b border-border/70 pb-2">
-                <h2 className="font-display text-base font-extrabold text-foreground">
+                <h2 className="font-display text-lg font-extrabold text-foreground sm:text-xl">
                   {formatDateHeading(dateIso)}
                 </h2>
                 <Badge
@@ -429,9 +399,8 @@ export function ExamRoutinePanel() {
                 </Badge>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] items-stretch gap-3">
                 {dayExams.map((exam) => {
-                  const expanded = expandedSyllabusIds.includes(exam.id)
                   const isLaunching = launchingPracticeId === exam.id
                   return (
                     <article
@@ -439,7 +408,7 @@ export function ExamRoutinePanel() {
                       className={cn(
                         CARD_SURFACE_CLASS,
                         CARD_INTERACTIVE_CLASS,
-                        "flex flex-col justify-between gap-4 p-4 transition-colors"
+                        "@container/routine-card flex min-w-0 flex-col justify-between gap-4 rounded-2xl p-4 shadow-none"
                       )}
                     >
                       <div className="flex flex-col gap-2.5">
@@ -494,43 +463,27 @@ export function ExamRoutinePanel() {
                           </Badge>
                         </div>
 
-                        <h3 className="font-display text-base leading-snug font-extrabold text-foreground sm:text-lg">
+                        <h3 className="font-display text-xl leading-[1.45] font-extrabold text-pretty wrap-anywhere text-foreground">
                           {exam.title}
                         </h3>
 
-                        <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-muted-foreground tabular-nums">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold text-muted-foreground tabular-nums">
                           <span className="flex items-center gap-1">
                             <FileText className="size-3.5" aria-hidden="true" />
-                            Total marks: {exam.totalMarks} ({exam.questionCount}{" "}
+                            {exam.totalMarks} marks ({exam.questionCount}{" "}
                             Qs)
                           </span>
                           <span className="flex items-center gap-1">
                             <Clock className="size-3.5" aria-hidden="true" />
-                            Duration: {exam.durationMin}m
+                            {exam.durationMin} min
                           </span>
                         </div>
 
                         {exam.syllabusSummary && (
-                          <div className="text-xs leading-relaxed text-muted-foreground">
-                            <p className={cn(!expanded && "line-clamp-2")}>
-                              {exam.syllabusSummary}
-                            </p>
-                            {exam.syllabusSummary.length > 90 && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setExpandedSyllabusIds((prev) =>
-                                    prev.includes(exam.id)
-                                      ? prev.filter((x) => x !== exam.id)
-                                      : [...prev, exam.id]
-                                  )
-                                }
-                                className="mt-0.5 font-extrabold text-accent-text hover:underline"
-                              >
-                                {expanded ? "Show Less" : "Show More"}
-                              </button>
-                            )}
-                          </div>
+                          <details className="group/syllabus">
+                            <summary className="w-fit cursor-pointer py-1 text-sm font-bold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">Syllabus</summary>
+                            <p className="mt-1 text-sm leading-relaxed font-medium text-pretty text-muted-foreground">{exam.syllabusSummary}</p>
+                          </details>
                         )}
 
                         <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -538,7 +491,7 @@ export function ExamRoutinePanel() {
                             asChild
                             variant="outline"
                             size="xs"
-                            className="h-8 rounded-full border-warning/30 bg-warning-subtle/50 px-3 text-xs font-extrabold text-warning hover:bg-warning-subtle"
+                            className="h-9 rounded-lg border-border bg-transparent px-2.5 text-sm font-bold text-foreground hover:bg-muted"
                           >
                             <Link
                               href={`/study-materials?examId=${exam.id}&view=resources`}
@@ -565,14 +518,14 @@ export function ExamRoutinePanel() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 border-t border-border/60 pt-3">
+                      <div className="mt-auto grid grid-cols-1 gap-2 border-t border-border/50 pt-3 @min-[20rem]/routine-card:grid-cols-2">
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
                           disabled={isLaunching}
                           onClick={() => void handleQuickPracticeForExam(exam)}
-                          className="h-10 rounded-md text-xs font-extrabold sm:text-sm"
+                          className="h-11 rounded-lg text-sm font-extrabold"
                         >
                           {isLaunching ? (
                             <Spinner data-icon="inline-start" />
@@ -590,7 +543,7 @@ export function ExamRoutinePanel() {
                             setChosenMode("IN_APP")
                             setModeExam(exam)
                           }}
-                          className="h-10 rounded-md text-xs font-extrabold sm:text-sm"
+                          className="h-11 rounded-lg text-sm font-extrabold"
                         >
                           <Play data-icon="inline-start" aria-hidden="true" />
                           {exam.scheduleStatus === "UPCOMING"
