@@ -1,21 +1,13 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import Link from "next/link"
-import {
-  ArrowUpRight,
-  BarChart3,
-  ChevronRight,
-  History,
-  Swords,
-  Trophy,
-} from "lucide-react"
+import { ArrowUpRight, BarChart3, History, Swords, Trophy } from "lucide-react"
 import { cn, getInitials } from "@/lib/utils"
 import type { DailyOutputPoint, LeaderboardEntry } from "@/types/domain"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 interface DashboardActivityPanelProps {
@@ -34,6 +26,7 @@ interface DashboardActivityPanelProps {
     timestampMs: number
     href: string
   }>
+  focusTopicsSlot?: React.ReactNode
   loading?: boolean
   unavailable?: boolean
 }
@@ -47,10 +40,12 @@ export function DashboardActivityPanel({
   currentUserEntry,
   rank,
   recentFeed,
+  focusTopicsSlot,
   loading = false,
   unavailable = false,
 }: DashboardActivityPanelProps) {
   const [metric, setMetric] = useState<"questions" | "minutes">("questions")
+  const [rightTab, setRightTab] = useState<"ranks" | "recent">("ranks")
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const chartViewport = useRef<HTMLDivElement>(null)
   const dayButtons = useRef<Array<HTMLButtonElement | null>>([])
@@ -107,129 +102,121 @@ export function DashboardActivityPanel({
   return (
     <section
       aria-label="Activity and rankings"
-      className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]"
+      className={cn(
+        "grid min-w-0 gap-4",
+        focusTopicsSlot
+          ? "lg:grid-cols-2 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]"
+          : "xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
+      )}
     >
+      {/* Daily Output Card */}
       <div
-        className="flex min-w-0 flex-col rounded-3xl border border-border/70 bg-surface-elevated p-5 sm:p-6"
+        className={cn(
+          CARD_SURFACE_CLASS,
+          "flex min-w-0 flex-col justify-between gap-3 p-5"
+        )}
         aria-busy={loading}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold tracking-tight">Daily Output</h2>
-          <ToggleGroup
-            type="single"
-            value={metric}
-            onValueChange={(value) => {
-              if (value) setMetric(value as "questions" | "minutes")
-            }}
-            aria-label="Daily output metric"
-            className="gap-0 rounded-xl bg-muted/60 p-1"
-          >
-            <ToggleGroupItem
-              value="questions"
-              className="h-11 min-w-12 rounded-lg px-3 text-sm font-semibold data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-xs"
-            >
-              Qs
-            </ToggleGroupItem>
-            <ToggleGroupItem
-              value="minutes"
-              className="h-11 min-w-12 rounded-lg px-3 text-sm font-semibold data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-xs"
-            >
-              Min
-            </ToggleGroupItem>
-          </ToggleGroup>
-        </div>
-
-        <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[2.5rem] leading-none font-bold tracking-tight tabular-nums sm:text-5xl">
-              {unavailable ? "—" : total.toLocaleString()}
-              <span className="text-sm font-normal tracking-normal text-muted-foreground">
-                {metric === "questions" ? "questions" : "minutes"}
-              </span>
-            </p>
-            <p className="mt-2 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-baseline gap-2">
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
+              Daily Output
+            </h2>
+            <span className="text-[13px] font-extrabold text-accent-text tabular-nums">
               {unavailable
-                ? "Activity unavailable"
-                : metric === "minutes"
-                  ? `${totalMinutes.toLocaleString()} min total`
-                  : `${outputDays} days`}
-            </p>
+                ? "—"
+                : `${total.toLocaleString()} ${metric === "questions" ? "Qs" : "min"}`}
+            </span>
           </div>
-          <ToggleGroup
-            type="single"
-            value={outputDays}
-            onValueChange={(value) => {
-              if (!value) return
-              setSelectedDate(null)
-              onOutputDaysChange(value as "7" | "14" | "30")
-            }}
-            aria-label="Select daily output range"
-            className="gap-0 rounded-xl bg-muted/35 p-1"
-          >
-            {(["7", "14", "30"] as const).map((days) => (
+          <div className="flex items-center gap-1.5">
+            <ToggleGroup
+              type="single"
+              value={metric}
+              onValueChange={(value) => {
+                if (value) setMetric(value as "questions" | "minutes")
+              }}
+              aria-label="Daily output metric"
+              className="gap-0.5 rounded-[9px] bg-muted p-0.5"
+            >
               <ToggleGroupItem
-                key={days}
-                value={days}
-                className="h-11 min-w-11 rounded-lg px-3 text-sm font-medium text-muted-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-text"
+                value="questions"
+                className="h-7 min-w-8 rounded-[7px] px-2 text-[11px] font-bold text-muted-foreground data-[state=on]:bg-surface-elevated data-[state=on]:font-extrabold data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
               >
-                {days}D
+                Qs
               </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+              <ToggleGroupItem
+                value="minutes"
+                className="h-7 min-w-8 rounded-[7px] px-2 text-[11px] font-bold text-muted-foreground data-[state=on]:bg-surface-elevated data-[state=on]:font-extrabold data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
+              >
+                Min
+              </ToggleGroupItem>
+            </ToggleGroup>
+            <ToggleGroup
+              type="single"
+              value={outputDays}
+              onValueChange={(value) => {
+                if (!value) return
+                setSelectedDate(null)
+                onOutputDaysChange(value as "7" | "14" | "30")
+              }}
+              aria-label="Select daily output range"
+              className="gap-0.5 rounded-[9px] bg-muted p-0.5"
+            >
+              {(["7", "14", "30"] as const).map((days) => (
+                <ToggleGroupItem
+                  key={days}
+                  value={days}
+                  className="h-7 min-w-8 rounded-[7px] px-2 text-[11px] font-bold text-muted-foreground data-[state=on]:bg-surface-elevated data-[state=on]:font-extrabold data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
+                >
+                  {days}D
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
         </div>
 
         {unavailable ? (
-          <div className="flex min-h-56 flex-1 items-center justify-center gap-3 text-muted-foreground">
+          <div className="flex min-h-32 flex-1 items-center justify-center gap-2 text-muted-foreground">
             <BarChart3 className="size-5" aria-hidden="true" />
-            <p className="text-sm">Use Retry to refresh.</p>
+            <p className="text-sm font-semibold">Activity unavailable</p>
           </div>
         ) : (
           <>
             <div
               className={cn(
-                "mt-6 min-w-0 transition-opacity motion-reduce:transition-none",
+                "min-w-0 flex-1 transition-opacity motion-reduce:transition-none",
                 loading && "opacity-50"
               )}
             >
-              <div className="mb-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                <span>{chartScale}</span>
-                {metric === "questions" && (
-                  <span className="flex items-center gap-1.5 text-success">
-                    <span
-                      className="w-3 border-t border-dashed border-success"
-                      aria-hidden="true"
-                    />
-                    Goal {dailyGoal}Q
-                  </span>
-                )}
-              </div>
               <div
                 ref={chartViewport}
                 className="max-w-full overflow-x-auto overscroll-x-contain pb-1"
               >
                 <div
-                  className="relative flex h-44 items-end sm:h-48"
-                  style={{ minWidth: `${dailyOutput.length * 44}px` }}
+                  className="relative flex h-40 items-end pt-5"
+                  style={{ minWidth: `${dailyOutput.length * 40}px` }}
                   role="group"
                   aria-label={`Daily ${metric} chart for last ${outputDays} days`}
                 >
                   <div
-                    className="pointer-events-none absolute inset-x-0 top-0 bottom-8 flex flex-col justify-between"
+                    className="pointer-events-none absolute inset-x-0 top-5 bottom-7 flex flex-col justify-end"
                     aria-hidden="true"
                   >
-                    <div className="border-t border-dashed border-border/70" />
-                    <div className="border-t border-dashed border-border/70" />
                     <div className="border-t border-border" />
                   </div>
                   {metric === "questions" && (
                     <div
-                      className="pointer-events-none absolute inset-x-0 top-0 bottom-8"
+                      className="pointer-events-none absolute inset-x-0 top-5 bottom-7"
                       aria-hidden="true"
                     >
                       <div
-                        className="absolute inset-x-0 border-t border-dashed border-success/50"
+                        className="absolute inset-x-0 border-t border-dashed border-success/70"
                         style={{ bottom: `${(dailyGoal / chartScale) * 100}%` }}
-                      />
+                      >
+                        <span className="absolute -top-4 left-0 text-[10.5px] font-bold text-success">
+                          {dailyGoal}Q goal
+                        </span>
+                      </div>
                     </div>
                   )}
                   {dailyOutput.map((point, index) => {
@@ -251,7 +238,7 @@ export function DashboardActivityPanel({
                         onKeyDown={(event) => moveDay(event, index)}
                         onFocus={() => setSelectedDate(point.dateIso)}
                         onClick={() => setSelectedDate(point.dateIso)}
-                        className="group relative flex h-full min-w-11 flex-1 flex-col items-center rounded-lg px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                        className="group relative flex h-full min-w-10 flex-1 flex-col items-center rounded-lg px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                       >
                         <span
                           className="relative flex w-full flex-1 items-end justify-center"
@@ -259,20 +246,20 @@ export function DashboardActivityPanel({
                         >
                           <span
                             className={cn(
-                              "relative w-full max-w-9 rounded-t-lg transition-[height,background-color] duration-300 motion-reduce:transition-none",
+                              "relative w-full max-w-8 rounded-t-[8px] transition-[height,background-color] duration-300 motion-reduce:transition-none",
                               selected
                                 ? "bg-primary"
-                                : "bg-primary/25 group-hover:bg-primary/50"
+                                : "bg-primary/18 group-hover:bg-primary/40"
                             )}
                             style={{
                               height:
                                 value > 0
-                                  ? `${Math.max(3, (value / chartScale) * 100)}%`
-                                  : "3px",
+                                  ? `${Math.max(4, (value / chartScale) * 100)}%`
+                                  : "4px",
                             }}
                           >
                             {selected && value > 0 && (
-                              <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-xs font-semibold text-accent-text tabular-nums">
+                              <span className="absolute -top-4.5 left-1/2 -translate-x-1/2 text-[11px] font-extrabold text-accent-text tabular-nums">
                                 {value}
                               </span>
                             )}
@@ -280,9 +267,9 @@ export function DashboardActivityPanel({
                         </span>
                         <span
                           className={cn(
-                            "flex h-8 shrink-0 items-end text-xs tabular-nums",
+                            "flex h-7 shrink-0 items-end text-[11px] font-bold tabular-nums",
                             selected
-                              ? "font-semibold text-accent-text"
+                              ? "font-extrabold text-accent-text"
                               : "text-muted-foreground"
                           )}
                           aria-hidden="true"
@@ -295,19 +282,18 @@ export function DashboardActivityPanel({
                 </div>
               </div>
             </div>
+
             {activePoint && (
               <div
-                className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 text-xs"
                 aria-live="polite"
                 aria-atomic="true"
               >
-                <span className="text-muted-foreground">
+                <span className="font-bold text-muted-foreground">
                   {activePoint.dateIso}
                 </span>
-                <span className="flex items-center gap-3 tabular-nums">
-                  <span className="font-semibold">
-                    {activePoint.questionsSolved} Qs
-                  </span>
+                <span className="flex items-center gap-3 font-extrabold text-foreground tabular-nums">
+                  <span>{activePoint.questionsSolved} Qs</span>
                   <span className="text-muted-foreground">
                     {activePoint.minutesStudied} min
                   </span>
@@ -317,10 +303,10 @@ export function DashboardActivityPanel({
             {!hasActivity && (
               <Link
                 href="/quick-practice"
-                className="mt-4 inline-flex min-h-11 items-center gap-2 self-start rounded-lg text-sm font-medium text-accent-text outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex items-center gap-1.5 self-start text-xs font-extrabold text-accent-text underline-offset-4 hover:underline"
               >
                 Start your first practice
-                <ArrowUpRight className="size-4" aria-hidden="true" />
+                <ArrowUpRight className="size-3.5" aria-hidden="true" />
               </Link>
             )}
           </>
@@ -332,73 +318,108 @@ export function DashboardActivityPanel({
         )}
       </div>
 
-      <div className="flex min-w-0 flex-col rounded-3xl border border-border/70 bg-surface-elevated p-5 sm:p-6">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold tracking-tight">Leaderboard</h2>
-          <Button
-            asChild
-            variant="ghost"
-            className="size-11 shrink-0 rounded-xl text-muted-foreground"
-          >
-            <Link href="/leaderboard" aria-label="View full leaderboard">
-              <ArrowUpRight className="size-5" aria-hidden="true" />
+      {/* Focus Topics Slot (exact Dashboard v3 middle column) */}
+      {focusTopicsSlot}
+
+      {/* Leaderboard Card */}
+      <div
+        className={cn(
+          CARD_SURFACE_CLASS,
+          "flex min-w-0 flex-col justify-between gap-3 p-5"
+        )}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
+            {rightTab === "ranks" ? "Leaderboard" : "Recent Activity"}
+          </h2>
+          <div className="flex items-center gap-2">
+            {recentFeed.length > 0 && (
+              <div
+                role="tablist"
+                aria-label="Leaderboard view"
+                className="inline-flex rounded-[8px] bg-muted p-0.5"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === "ranks"}
+                  onClick={() => setRightTab("ranks")}
+                  className={cn(
+                    "rounded-[6px] px-2 py-0.5 text-[11px] font-bold transition-colors",
+                    rightTab === "ranks"
+                      ? "bg-surface-elevated font-extrabold text-foreground shadow-2xs"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  Top 3
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightTab === "recent"}
+                  onClick={() => setRightTab("recent")}
+                  className={cn(
+                    "rounded-[6px] px-2 py-0.5 text-[11px] font-bold transition-colors",
+                    rightTab === "recent"
+                      ? "bg-surface-elevated font-extrabold text-foreground shadow-2xs"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  Recent
+                </button>
+              </div>
+            )}
+            <Link
+              href="/leaderboard"
+              className="text-xs font-bold text-accent-text underline-offset-4 hover:underline"
+            >
+              View all
             </Link>
-          </Button>
+          </div>
         </div>
-        <Tabs defaultValue="ranks" className="flex flex-1 flex-col gap-4">
-          <TabsList className="grid min-h-13 w-full grid-cols-2 rounded-xl border-0 bg-muted/60 p-1">
-            <TabsTrigger
-              value="ranks"
-              className="h-11 rounded-lg text-sm font-medium"
-            >
-              Top 3
-            </TabsTrigger>
-            <TabsTrigger
-              value="recent"
-              className="h-11 rounded-lg text-sm font-medium"
-            >
-              Recent
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="ranks" className="flex flex-1 flex-col gap-4">
+
+        {rightTab === "ranks" ? (
+          <>
             {unavailable ? (
-              <div className="flex min-h-40 flex-1 items-center justify-center text-sm text-muted-foreground">
+              <div className="flex min-h-28 flex-1 items-center justify-center text-sm font-semibold text-muted-foreground">
                 Rankings unavailable
               </div>
             ) : topLeaderboard.length === 0 ? (
-              <div className="flex min-h-40 flex-1 flex-col items-center justify-center gap-3 text-center">
+              <div className="flex min-h-28 flex-1 flex-col items-center justify-center gap-2 text-center">
                 <Trophy
-                  className="size-7 text-muted-foreground"
+                  className="size-6 text-muted-foreground/70"
                   aria-hidden="true"
                 />
-                <p className="text-base font-medium">No rankings yet</p>
+                <p className="text-sm font-bold text-foreground">
+                  No rankings yet
+                </p>
                 <Link
                   href="/exams"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm text-accent-text outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex items-center gap-1 text-xs font-extrabold text-accent-text underline-offset-4 hover:underline"
                 >
-                  Take a test{" "}
-                  <ArrowUpRight className="size-4" aria-hidden="true" />
+                  Take a test
+                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
                 </Link>
               </div>
             ) : (
-              <ol className="flex flex-col divide-y divide-border/60">
+              <ol className="flex flex-1 flex-col justify-center gap-1.5">
                 {topLeaderboard.slice(0, 3).map((entry, index) => (
                   <li
                     key={entry.userId}
-                    className="flex min-w-0 items-center gap-3 py-4 first:pt-1"
+                    className="flex min-w-0 items-center gap-2.5 py-1"
                   >
                     <span
                       className={cn(
-                        "w-3 shrink-0 text-sm font-semibold tabular-nums",
+                        "w-3 shrink-0 text-[13px] font-extrabold tabular-nums",
                         index === 0 ? "text-warning" : "text-muted-foreground"
                       )}
                     >
                       {index + 1}
                     </span>
-                    <Avatar className="size-10 shrink-0 rounded-full after:rounded-full">
+                    <Avatar className="size-8 shrink-0 rounded-full after:hidden">
                       <AvatarFallback
                         className={cn(
-                          "rounded-full text-sm font-semibold",
+                          "rounded-full text-[11px] font-extrabold",
                           index === 0
                             ? "bg-warning-subtle text-warning"
                             : "bg-muted text-muted-foreground"
@@ -407,88 +428,59 @@ export function DashboardActivityPanel({
                         {getInitials(entry.name)}
                       </AvatarFallback>
                     </Avatar>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-base font-medium">
-                        {entry.name}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {entry.accuracy}% accuracy
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-lg font-semibold tracking-tight tabular-nums">
+                    <p className="min-w-0 flex-1 truncate text-[13.5px] font-bold text-foreground">
+                      {entry.name}
+                    </p>
+                    <span className="shrink-0 text-[13.5px] font-extrabold text-foreground tabular-nums">
                       {entry.points.toLocaleString()}
-                      <span className="ml-1 text-xs font-normal text-muted-foreground">
-                        pts
-                      </span>
                     </span>
                   </li>
                 ))}
               </ol>
             )}
+
             {!unavailable && currentUserEntry && (
-              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-accent/60 p-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-xl font-bold tracking-tight text-accent-text tabular-nums">
-                    #{rank ?? "—"}
+              <div className="flex items-center justify-between gap-2 rounded-[11px] bg-accent px-3 py-2 text-[13px] font-extrabold text-accent-text tabular-nums">
+                <span>#{rank ?? "—"} You</span>
+                <span>{currentUserEntry.points.toLocaleString()} pts</span>
+              </div>
+            )}
+          </>
+        ) : (
+          <ul className="flex flex-1 flex-col gap-2">
+            {recentFeed.slice(0, 4).map((item) => (
+              <li key={item.id}>
+                <Link
+                  href={item.href}
+                  className="group flex items-center gap-2.5 rounded-xl bg-background px-2.5 py-2 transition-colors hover:bg-muted/70"
+                >
+                  <span
+                    className={cn(
+                      "flex size-7 shrink-0 items-center justify-center rounded-lg",
+                      item.type === "BATTLE"
+                        ? "bg-warning-subtle text-warning"
+                        : "bg-accent text-accent-text"
+                    )}
+                  >
+                    {item.type === "BATTLE" ? (
+                      <Swords className="size-3.5" aria-hidden="true" />
+                    ) : (
+                      <History className="size-3.5" aria-hidden="true" />
+                    )}
                   </span>
-                  <span className="text-sm text-muted-foreground">You</span>
-                </div>
-                <span className="text-base font-semibold text-accent-text tabular-nums">
-                  {currentUserEntry.points.toLocaleString()} pts
-                </span>
-              </div>
-            )}
-          </TabsContent>
-          <TabsContent value="recent" className="flex flex-1 flex-col">
-            {recentFeed.length === 0 ? (
-              <div className="flex min-h-40 flex-1 flex-col items-center justify-center gap-3 text-center">
-                <History
-                  className="size-7 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <p className="text-base font-medium">No recent activity</p>
-              </div>
-            ) : (
-              <ul className="flex flex-col divide-y divide-border/60">
-                {recentFeed.map((item) => (
-                  <li key={item.id}>
-                    <Link
-                      href={item.href}
-                      className="group flex min-h-18 items-center gap-3 rounded-xl py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span
-                        className={cn(
-                          "flex size-10 shrink-0 items-center justify-center rounded-xl",
-                          item.type === "BATTLE"
-                            ? "bg-warning-subtle text-warning"
-                            : "bg-accent text-accent-text"
-                        )}
-                      >
-                        {item.type === "BATTLE" ? (
-                          <Swords className="size-5" aria-hidden="true" />
-                        ) : (
-                          <History className="size-5" aria-hidden="true" />
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-base font-medium transition-colors group-hover:text-accent-text">
-                          {item.title}
-                        </span>
-                        <span className="mt-1 block truncate text-xs text-muted-foreground">
-                          {item.detail}
-                        </span>
-                      </span>
-                      <ChevronRight
-                        className="size-4 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </TabsContent>
-        </Tabs>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12.5px] font-bold text-foreground group-hover:text-accent-text">
+                      {item.title}
+                    </span>
+                    <span className="block truncate text-[11px] font-semibold text-muted-foreground">
+                      {item.detail}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </section>
   )

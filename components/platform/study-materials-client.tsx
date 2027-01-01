@@ -1,20 +1,24 @@
 "use client"
 
 import { CONTENT_CARD } from "@/lib/content-card"
-
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { CategoryBadge } from "@/components/ui/category-badge"
 
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
 import { getSubjectVisual } from "@/lib/subject-icons"
 import { formatCentiMarks } from "@/lib/engine/scoring"
-import { formatVideoDuration, getYouTubeThumbnailUrl } from "@/lib/youtube"
+import { formatVideoDuration } from "@/lib/youtube"
 import { YouTubeLessonPlayer } from "@/components/platform/youtube-lesson-player"
 import {
   KnowledgeHubPanel,
@@ -29,11 +33,11 @@ import {
   FilterField,
   FilterPopover,
   FilterSearchInput,
-  FilterSegmentGroup,
   FilterToolbar,
   type ActiveFilterChip,
-  type FilterSegmentOption,
 } from "@/components/ui/filter-toolbar"
+import { PageHeader } from "@/components/ui/page-header"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type {
   ConfusionGroup,
   Exam,
@@ -84,23 +88,49 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
-  ChevronRight,
   ClipboardCheck,
-  Clock,
-  CloudDownload,
-  FileText,
   FilterX,
   GitBranch,
-  History,
-  Layers,
-  Lock,
-  Newspaper,
   Play,
   PlayCircle,
   Video,
 } from "lucide-react"
 
-type StudyViewMode = "VIDEOS" | "RESOURCES" | "KNOWLEDGE" | "SUBJECTS" | "OFFLINE"
+const V3_STUDY_TONES = [
+  {
+    chartVar: "var(--chart-1)",
+    iconClass: "text-accent-text",
+    barClass: "bg-chart-1",
+    badgeVariant: "accent" as const,
+  },
+  {
+    chartVar: "var(--chart-2)",
+    iconClass: "text-success",
+    barClass: "bg-chart-2",
+    badgeVariant: "success" as const,
+  },
+  {
+    chartVar: "var(--chart-3)",
+    iconClass: "text-warning",
+    barClass: "bg-chart-3",
+    badgeVariant: "warning" as const,
+  },
+  {
+    chartVar: "var(--chart-4)",
+    iconClass: "text-success",
+    barClass: "bg-chart-4",
+    badgeVariant: "success" as const,
+  },
+  {
+    chartVar: "var(--chart-5)",
+    iconClass: "text-destructive-text",
+    barClass: "bg-chart-5",
+    badgeVariant: "destructive" as const,
+  },
+]
+
+type StudyViewMode =
+  "VIDEOS" | "RESOURCES" | "KNOWLEDGE" | "SUBJECTS" | "OFFLINE"
 type WatchStatusFilter = "ALL" | "UNWATCHED" | "WATCHED"
 type AttemptStatusFilter = "ALL" | "ATTEMPTED" | "UNATTEMPTED"
 
@@ -144,6 +174,40 @@ function isVideoWatched(
   )
 }
 
+function getRequiredWatchPercent(
+  item: StudyMaterialVideoItem,
+  examId: string | null
+): number {
+  return (
+    (
+      item.linkedExams.find((exam) => exam.id === examId) ??
+      item.linkedExams.find((exam) => exam.requireVideoBeforeExam)
+    )?.minVideoWatchPercent ?? 80
+  )
+}
+
+function findContinueVideo(
+  videoItems: StudyMaterialVideoItem[],
+  getProgress: (videoId: string) => UserVideoProgressSummary | null,
+  selectedExamId: string | null
+): { item: StudyMaterialVideoItem; pct: number; remainingSec: number } | null {
+  for (const item of videoItems) {
+    const progress = getProgress(item.id)
+    if (!progress || progress.completedAtMs !== null) continue
+    const requiredPct = getRequiredWatchPercent(item, selectedExamId)
+    if (isVideoWatched(progress, requiredPct)) continue
+    const pct = progress.watchPercent
+    if (pct > 0 && pct < 100) {
+      const remainingSec =
+        item.durationSec > 0
+          ? Math.max(0, Math.round(item.durationSec * (1 - pct / 100)))
+          : 0
+      return { item, pct, remainingSec }
+    }
+  }
+  return null
+}
+
 export function StudyMaterialsClient() {
   const router = useRouter()
   const pathname = usePathname()
@@ -169,7 +233,9 @@ export function StudyMaterialsClient() {
       ? (rawView as StudyViewMode)
       : "VIDEOS"
 
-  const [search, setSearch] = useState(() => (searchParams.get("q") ?? "").trim())
+  const [search, setSearch] = useState(() =>
+    (searchParams.get("q") ?? "").trim()
+  )
   const [filtersOpen, setFiltersOpen] = useState(false)
 
   const debouncedSearch = useDebouncedValue(search.trim(), 280)
@@ -179,6 +245,7 @@ export function StudyMaterialsClient() {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(
     null
   )
+  const launchLock = useRef(false)
   const [launchingId, setLaunchingId] = useState<string | null>(null)
   const [activeLessonModal, setActiveLessonModal] =
     useState<ActiveLessonModalState | null>(null)
@@ -303,15 +370,21 @@ export function StudyMaterialsClient() {
   const watchedInScopeCount = useMemo(
     () =>
       allVideoItems.filter((item) =>
-        isVideoWatched(getVideoProgress(item.id), 80)
+        isVideoWatched(
+          getVideoProgress(item.id),
+          getRequiredWatchPercent(item, selectedExam?.id ?? null)
+        )
       ).length,
-    [allVideoItems, getVideoProgress]
+    [allVideoItems, getVideoProgress, selectedExam?.id]
   )
 
   const filteredVideoItems = useMemo(() => {
     return allVideoItems.filter((item) => {
       if (watchFilter !== "ALL") {
-        const watched = isVideoWatched(getVideoProgress(item.id), 80)
+        const watched = isVideoWatched(
+          getVideoProgress(item.id),
+          getRequiredWatchPercent(item, selectedExam?.id ?? null)
+        )
         if (watchFilter === "WATCHED" && !watched) return false
         if (watchFilter === "UNWATCHED" && watched) return false
       }
@@ -322,7 +395,14 @@ export function StudyMaterialsClient() {
       }
       return true
     })
-  }, [allVideoItems, attemptFilter, data?.videoAttempts, getVideoProgress, watchFilter])
+  }, [
+    allVideoItems,
+    attemptFilter,
+    data?.videoAttempts,
+    getVideoProgress,
+    watchFilter,
+    selectedExam?.id,
+  ])
 
   const selectedExamAttempt = useMemo(
     () =>
@@ -330,19 +410,10 @@ export function StudyMaterialsClient() {
     [data?.examAttempts, selectedExam]
   )
 
-  const studyStats: StudyMaterialOverviewStats = useMemo(
-    () => ({
-      totalCompletedAttempts: data?.studyStats?.totalCompletedAttempts ?? 0,
-      uniqueExamsTaken: data?.studyStats?.uniqueExamsTaken ?? 0,
-      videosWatched: watchedInScopeCount,
-      totalVideos: allVideoItems.length,
-    }),
-    [
-      allVideoItems.length,
-      data?.studyStats?.totalCompletedAttempts,
-      data?.studyStats?.uniqueExamsTaken,
-      watchedInScopeCount,
-    ]
+  const continueVideo = findContinueVideo(
+    allVideoItems,
+    getVideoProgress,
+    selectedExam?.id ?? null
   )
 
   const subjects = useMemo(() => {
@@ -352,8 +423,8 @@ export function StudyMaterialsClient() {
         (t) => t.subjectId === subject.id
       )
       const topicIds = new Set(subjectTopics.map((t) => t.id))
-      const masteryItems = data.topicMastery.filter((m) =>
-        topicIds.has(m.topicId)
+      const masteryItems = data.topicMastery.filter(
+        (m) => topicIds.has(m.topicId) && m.totalAnswered > 0
       )
       const avgMastery =
         masteryItems.length > 0
@@ -373,6 +444,7 @@ export function StudyMaterialsClient() {
         ...subject,
         topics: subjectTopics,
         avgMastery,
+        hasMastery: masteryItems.length > 0,
         videoCount: subjectVideos.length,
         watchedCount,
         attemptCount: attemptSummary?.attemptCount ?? 0,
@@ -391,7 +463,10 @@ export function StudyMaterialsClient() {
 
   const handleViewChange = (nextView: StudyViewMode) => {
     setSelectedSubjectId(null)
-    syncUrlParams({ view: nextView })
+    syncUrlParams({
+      view: nextView,
+      ...(nextView === "SUBJECTS" ? { watch: "ALL", attempt: "ALL" } : {}),
+    })
   }
 
   const handleExamFilterChange = (nextExam: string) => {
@@ -431,6 +506,8 @@ export function StudyMaterialsClient() {
     topic: Topic,
     options?: { videoLessonId?: string; requireVideoBeforeExam?: boolean }
   ) => {
+    if (launchLock.current) return
+    launchLock.current = true
     setLaunchingId(topic.id)
     try {
       const res = await api.post<{ exam: Exam }>("/exams", {
@@ -455,6 +532,7 @@ export function StudyMaterialsClient() {
           : "Unable to launch topic practice right now."
       )
     } finally {
+      launchLock.current = false
       setLaunchingId(null)
     }
   }
@@ -476,8 +554,8 @@ export function StudyMaterialsClient() {
       requireWatch: Boolean(matchingExam?.requireVideoBeforeExam),
       subtitle:
         parts.length > 0
-          ? `${parts.join(" · ")} — Watch to mark this class as Watched.`
-          : "Watch this YouTube class — your progress is saved automatically.",
+          ? parts.join(" · ")
+          : "Your progress saves automatically.",
     })
   }
 
@@ -489,42 +567,18 @@ export function StudyMaterialsClient() {
       examTitle: selectedExam?.title ?? null,
       requiredWatchPercent: 80,
       requireWatch: false,
-      subtitle: `${topic.name} — Watch this YouTube class then take the chapter MCQ exam.`,
+      subtitle: topic.name,
     })
   }
 
-  const viewSegmentOptions: FilterSegmentOption[] = useMemo(
-    () => [
-      {
-        value: "VIDEOS",
-        label: "Videos",
-        count: allVideoItems.length,
-        icon: <PlayCircle className="size-4" aria-hidden="true" />,
-      },
-      {
-        value: "RESOURCES",
-        label: "PDFs & OMR",
-        icon: <FileText className="size-4" aria-hidden="true" />,
-      },
-      {
-        value: "KNOWLEDGE",
-        label: "Dynamic & Errata",
-        icon: <Newspaper className="size-4" aria-hidden="true" />,
-      },
-      {
-        value: "SUBJECTS",
-        label: "Subjects",
-        count: data?.pagination?.total ?? subjects.length,
-        icon: <BookOpen className="size-4" aria-hidden="true" />,
-      },
-      {
-        value: "OFFLINE",
-        label: "Offline",
-        icon: <CloudDownload className="size-4" aria-hidden="true" />,
-      },
-    ],
-    [allVideoItems.length, data?.pagination?.total, subjects.length]
-  )
+  const viewTabs: Array<{ value: StudyViewMode; label: string }> = [
+    { value: "VIDEOS", label: "Videos" },
+    { value: "RESOURCES", label: "Notes & PDFs" },
+    { value: "SUBJECTS", label: "Subjects" },
+    { value: "KNOWLEDGE", label: "Knowledge" },
+    { value: "OFFLINE", label: "Offline" },
+  ]
+  const isCurriculumView = view === "VIDEOS" || view === "SUBJECTS"
 
   const activeFacetCount = [
     examFilter !== "ALL",
@@ -582,7 +636,7 @@ export function StudyMaterialsClient() {
         if (!open) setActiveLessonModal(null)
       }}
     >
-      <DialogContent className="max-w-3xl rounded-lg p-5">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-[20px] p-4 sm:max-w-3xl sm:p-6 [&_[data-slot=dialog-close]]:size-11">
         {activeLessonModal && (
           <>
             <DialogHeader>
@@ -619,7 +673,7 @@ export function StudyMaterialsClient() {
                 variant="outline"
                 size="sm"
                 onClick={() => setActiveLessonModal(null)}
-                className="rounded-md font-bold"
+                className="min-h-11 rounded-xl font-bold"
               >
                 Close
               </Button>
@@ -636,7 +690,7 @@ export function StudyMaterialsClient() {
                         requireVideoBeforeExam: false,
                       })
                     }
-                    className="rounded-md font-extrabold"
+                    className="min-h-11 rounded-xl font-bold"
                   >
                     {launchingId === activeLessonModal.topic.id && (
                       <Spinner data-icon="inline-start" />
@@ -648,7 +702,7 @@ export function StudyMaterialsClient() {
                   <Button
                     asChild
                     size="sm"
-                    className="rounded-md font-extrabold"
+                    className="min-h-11 rounded-xl font-bold"
                   >
                     <Link href={`/exams/${activeLessonModal.examId}`}>
                       Start Exam
@@ -674,19 +728,20 @@ export function StudyMaterialsClient() {
       >
         <span className="sr-only">Loading study materials…</span>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Skeleton className="h-10 w-52 rounded-md" />
-          <Skeleton className="h-10 w-full rounded-md sm:w-80" />
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-8 w-48 rounded-full" />
+            <Skeleton className="h-4 w-72 rounded-full" />
+          </div>
+          <Skeleton className="h-10 w-full rounded-full sm:w-96" />
         </div>
-        <div className="flex flex-col divide-y divide-border/50 overflow-hidden rounded-lg border border-border/60 bg-surface-elevated">
+        <div className="flex flex-wrap gap-2">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-4 p-4">
-              <Skeleton className="aspect-video w-40 shrink-0 rounded-md" />
-              <div className="flex flex-1 flex-col gap-2">
-                <Skeleton className="h-5 w-2/3 rounded-sm" />
-                <Skeleton className="h-4 w-1/3 rounded-sm" />
-              </div>
-              <Skeleton className="h-9 w-24 shrink-0 rounded-md" />
-            </div>
+            <Skeleton key={i} className="h-8 w-28 rounded-full" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-44 rounded-[20px]" />
           ))}
         </div>
       </div>
@@ -695,7 +750,7 @@ export function StudyMaterialsClient() {
 
   if (!data) {
     return (
-      <div className="rounded-lg border border-border bg-surface-elevated py-10 shadow-xs">
+      <div className={cn(CARD_SURFACE_CLASS, "py-10")}>
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -731,27 +786,26 @@ export function StudyMaterialsClient() {
 
     return (
       <div className="flex min-w-0 flex-col gap-5">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3">
+        <PageHeader
+          title={selectedSubject.name}
+          subtitle={`${selectedSubject.topics.length} ${selectedSubject.topics.length === 1 ? "chapter" : "chapters"} in this subject track.`}
+          badge={
+            <Badge variant="accent" className="tabular-nums">
+              {selectedSubject.avgMastery}% Mastery
+            </Badge>
+          }
+          actions={
             <Button
               type="button"
               variant="outline"
-              size="icon"
-              aria-label="Back to subjects"
+              size="sm"
               onClick={() => setSelectedSubjectId(null)}
             >
-              <ArrowLeft aria-hidden="true" />
+              <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+              All Subjects
             </Button>
-            <div className="flex min-w-0 items-center gap-2.5">
-              <h1 className="truncate font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
-                {selectedSubject.name}
-              </h1>
-              <Badge variant="accent" className="font-extrabold tabular-nums">
-                {selectedSubject.topics.length}
-              </Badge>
-            </div>
-          </div>
-        </header>
+          }
+        />
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {selectedSubject.topics.map((topic, idx) => {
@@ -765,38 +819,45 @@ export function StudyMaterialsClient() {
             )
             const topicAttempt = data.topicAttempts?.[topic.id] ?? null
             const isLaunching = launchingId === topic.id
+            const tone = V3_STUDY_TONES[idx % V3_STUDY_TONES.length]!
 
             return (
               <Card
                 key={topic.id}
-                className={CONTENT_CARD.root}
+                className={cn(
+                  CARD_SURFACE_CLASS,
+                  "flex min-w-0 flex-col justify-between gap-4 p-5"
+                )}
               >
                 <div className="flex flex-col gap-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-sm font-extrabold text-accent-text tabular-nums">
+                      <span
+                        className={cn(
+                          "flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold tabular-nums",
+                          tone.iconClass
+                        )}
+                        style={{
+                          backgroundColor: `color-mix(in oklch, ${tone.chartVar} 14%, transparent)`,
+                        }}
+                      >
                         {String(topic.order || idx + 1).padStart(2, "0")}
                       </span>
-                      <h2 className="font-display text-lg leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-xl">
-                        {topic.name}
-                      </h2>
+                      <h2 className={cn(CONTENT_CARD.title)}>{topic.name}</h2>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {topicAttempt && topicAttempt.attemptCount > 0 && (
-                        <Badge
-                          variant="outline"
-                          className="gap-1 rounded-sm px-2 py-0.5 text-xs font-extrabold text-foreground tabular-nums"
-                        >
+                        <Badge variant="outline" className="tabular-nums">
                           <ClipboardCheck
                             className="size-3 text-accent-text"
                             aria-hidden="true"
                           />
-                          {topicAttempt.attemptCount}×
+                          {topicAttempt.attemptCount}x
                         </Badge>
                       )}
                       <Badge
                         variant={mastery > 0 ? "accent" : "outline"}
-                        className="shrink-0 font-extrabold tabular-nums"
+                        className="shrink-0 tabular-nums"
                       >
                         {mastery}%
                       </Badge>
@@ -804,15 +865,16 @@ export function StudyMaterialsClient() {
                   </div>
 
                   {topic.description && (
-                    <p className="text-sm leading-relaxed font-medium text-pretty wrap-anywhere text-muted-foreground">
+                    <p className="line-clamp-2 text-sm leading-relaxed font-medium text-pretty wrap-anywhere text-muted-foreground">
                       {topic.description}
                     </p>
                   )}
 
                   <Progress
                     value={mastery}
-                    label={`${topic.name} completion`}
+                    label={`${topic.name} mastery`}
                     className="h-1.5"
+                    indicatorClassName={tone.barClass}
                   />
 
                   {prereqs.length > 0 && (
@@ -822,11 +884,7 @@ export function StudyMaterialsClient() {
                         aria-hidden="true"
                       />
                       {prereqs.map((name) => (
-                        <Badge
-                          key={name}
-                          variant="outline"
-                          className="font-semibold text-foreground"
-                        >
+                        <Badge key={name} variant="outline">
                           {name}
                         </Badge>
                       ))}
@@ -834,7 +892,7 @@ export function StudyMaterialsClient() {
                   )}
 
                   {topicVideos.length > 0 && (
-                    <div className="flex flex-col gap-1.5 rounded-md border border-border/70 bg-muted/35 p-2.5">
+                    <div className="flex flex-col gap-1.5 rounded-xl border border-border/70 bg-muted/35 p-2.5">
                       {topicVideos.map((vid) => {
                         const progress = getVideoProgress(vid.id)
                         const watchedPct = progress?.watchPercent ?? 0
@@ -844,7 +902,7 @@ export function StudyMaterialsClient() {
                             key={vid.id}
                             type="button"
                             onClick={() => openVideoFromTopic(topic, vid)}
-                            className="flex w-full items-center justify-between gap-2.5 rounded-md border border-border/70 bg-surface-elevated px-2.5 py-2 text-left text-sm transition-[background-color,border-color] duration-150 hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+                            className="flex min-h-12 w-full items-center justify-between gap-2.5 rounded-xl border border-border/70 bg-surface-elevated px-3 py-2 text-left text-sm transition-[background-color,border-color] duration-150 hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
                           >
                             <span className="flex min-w-0 items-center gap-2 font-bold text-foreground">
                               {watched ? (
@@ -863,19 +921,9 @@ export function StudyMaterialsClient() {
                             </span>
                             <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
                               {watched ? (
-                                <Badge
-                                  variant="success"
-                                  className="rounded-sm px-1.5 py-0 text-xs font-extrabold"
-                                >
-                                  Watched
-                                </Badge>
+                                <Badge variant="success">Watched</Badge>
                               ) : watchedPct > 0 ? (
-                                <Badge
-                                  variant="accent"
-                                  className="rounded-sm px-1.5 py-0 text-xs font-extrabold"
-                                >
-                                  {watchedPct}%
-                                </Badge>
+                                <Badge variant="accent">{watchedPct}%</Badge>
                               ) : null}
                               <span className="text-xs font-semibold text-muted-foreground">
                                 {vid.durationSec > 0
@@ -894,24 +942,19 @@ export function StudyMaterialsClient() {
                   {topicVideos.length > 0 && (
                     <Button
                       type="button"
-                      variant="outline-primary"
+                      variant="outline"
                       size="sm"
-                      className="flex-1 rounded-md font-bold sm:flex-none"
-                      onClick={() =>
-                        openVideoFromTopic(topic, topicVideos[0]!)
-                      }
+                      className="min-h-11 flex-1 rounded-xl font-bold sm:flex-none"
+                      onClick={() => openVideoFromTopic(topic, topicVideos[0]!)}
                     >
-                      <PlayCircle
-                        data-icon="inline-start"
-                        aria-hidden="true"
-                      />
+                      <PlayCircle data-icon="inline-start" aria-hidden="true" />
                       Watch Class
                     </Button>
                   )}
                   <Button
                     type="button"
                     size="sm"
-                    className="flex-1 rounded-md font-bold sm:flex-none"
+                    className="min-h-11 flex-1 rounded-xl font-bold sm:flex-none"
                     disabled={launchingId !== null}
                     onClick={() =>
                       void handlePracticeTopic(topic, {
@@ -937,11 +980,11 @@ export function StudyMaterialsClient() {
         </div>
 
         {data.confusionGroups.length > 0 && (
-          <Card className="rounded-lg border border-border bg-surface-elevated py-4 shadow-2xs">
+          <Card className={cn(CARD_SURFACE_CLASS, "py-4")}>
             <CardHeader className="flex flex-row items-center gap-2.5 px-5">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
                 <BookOpen
-                  className="size-4.5"
+                  className="size-5"
                   strokeWidth={2.1}
                   aria-hidden="true"
                 />
@@ -954,7 +997,7 @@ export function StudyMaterialsClient() {
               {data.confusionGroups.map((cg) => (
                 <div
                   key={cg.id}
-                  className="rounded-md border border-border/70 bg-muted/40 p-4"
+                  className="rounded-xl border border-border/70 bg-muted/40 p-4"
                 >
                   <p className="text-base leading-snug font-bold text-foreground">
                     {cg.title}
@@ -980,10 +1023,55 @@ export function StudyMaterialsClient() {
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <h1 className="sr-only">Study Materials</h1>
+      <PageHeader
+        title="Study Materials"
+        subtitle="Find a lesson. Keep learning."
+      />
+      <div className="sm:hidden">
+        <Select
+          value={view}
+          onValueChange={(value) => handleViewChange(value as StudyViewMode)}
+        >
+          <SelectTrigger
+            aria-label="Study section"
+            className="h-12 w-full rounded-xl bg-surface-elevated text-base font-extrabold"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {viewTabs.map((tab) => (
+                <SelectItem key={tab.value} value={tab.value}>
+                  {tab.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </div>
+      <Tabs
+        className="hidden sm:flex"
+        value={view}
+        onValueChange={(value) => handleViewChange(value as StudyViewMode)}
+      >
+        <TabsList
+          aria-label="Study sections"
+          className="flex w-full flex-wrap justify-start gap-1 rounded-2xl bg-muted/60 p-1.5 sm:w-fit sm:rounded-2xl"
+        >
+          {viewTabs.map((tab) => (
+            <TabsTrigger
+              key={tab.value}
+              value={tab.value}
+              className="min-h-11 flex-auto rounded-xl px-4 text-sm font-extrabold sm:flex-none"
+            >
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       {curriculumQuery.isError && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="rounded-[20px]">
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
             <span className="font-semibold">
               Unable to refresh study materials right now.
@@ -992,7 +1080,7 @@ export function StudyMaterialsClient() {
               type="button"
               variant="outline"
               size="xs"
-              className="font-bold"
+              className="min-h-11 rounded-xl font-bold"
               onClick={() => void curriculumQuery.refetch()}
             >
               Retry
@@ -1001,147 +1089,184 @@ export function StudyMaterialsClient() {
         </Alert>
       )}
 
-      {/* Unified Filter Toolbar */}
-      <FilterToolbar
-        aria-label="Filter study materials"
-        chips={activeChips}
-        onResetAll={resetAllFilters}
-      >
-        <FilterSegmentGroup
-          value={view}
-          onValueChange={(value) => handleViewChange(value as StudyViewMode)}
-          options={viewSegmentOptions}
-          ariaLabel="Switch between video playlist and subjects"
-        />
+      {view === "VIDEOS" && continueVideo && (
+        <section
+          aria-label="Continue watching"
+          className="flex flex-col gap-3.5 rounded-[20px] border border-primary/40 bg-accent/20 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-accent/70 text-accent-text">
+              <Video className="size-5" aria-hidden="true" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <p className="text-sm font-bold text-accent-text">
+                Continue watching
+              </p>
+              <h2 className={cn(CONTENT_CARD.title, "line-clamp-2")}>
+                {continueVideo.item.title}
+              </h2>
+              <Progress
+                value={continueVideo.pct}
+                label={`${continueVideo.item.title} progress`}
+                className="h-1.5 max-w-2xl"
+              />
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            className="h-11 shrink-0 rounded-xl font-extrabold"
+            onClick={() => openVideoFromList(continueVideo.item)}
+          >
+            <Play data-icon="inline-start" aria-hidden="true" />
+            Continue lesson
+          </Button>
+        </section>
+      )}
 
-        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
+      {isCurriculumView && (
+        <FilterToolbar
+          aria-label="Filter study materials"
+          chips={activeChips}
+          onResetAll={resetAllFilters}
+          className={cn(CARD_SURFACE_CLASS, "p-4")}
+        >
           <FilterSearchInput
             value={search}
-            onChange={(val) => setSearch(val)}
-            placeholder="Search videos, subjects, chapters, or exams..."
+            onChange={setSearch}
+            placeholder={
+              view === "VIDEOS" ? "Search lessons…" : "Search subjects…"
+            }
             ariaLabel="Search study materials"
+            className="h-12 rounded-xl"
           />
-
-          <FilterPopover
-            open={filtersOpen}
-            onOpenChange={setFiltersOpen}
-            activeCount={activeFacetCount}
-            title="Filter Study Materials"
-            onClear={() => {
-              syncUrlParams({
-                examId: "ALL",
-                subjectId: "ALL",
-                watch: "ALL",
-                attempt: "ALL",
-              })
-            }}
-          >
-            {linkedExamsList.length > 0 && (
-              <FilterField label="Exam">
-                <Select
-                  value={examFilter}
-                  onValueChange={handleExamFilterChange}
-                >
-                  <SelectTrigger
-                    aria-label="Filter by exam"
-                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
-                  >
-                    <SelectValue placeholder="All Exams" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="ALL">All Exams</SelectItem>
-                      {linkedExamsList.map((ex) => (
-                        <SelectItem key={ex.id} value={ex.id}>
-                          {ex.title}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </FilterField>
-            )}
-
-            {allSubjectsList.length > 0 && (
-              <FilterField label="Subject">
-                <Select
-                  value={subjectFilter}
-                  onValueChange={handleSubjectFilterChange}
-                >
-                  <SelectTrigger
-                    aria-label="Filter by subject"
-                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
-                  >
-                    <SelectValue placeholder="All Subjects" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="ALL">All Subjects</SelectItem>
-                      {allSubjectsList.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </FilterField>
-            )}
-
-            <FilterField label="Watch Status">
-              <Select
-                value={watchFilter}
-                onValueChange={(val) =>
-                  handleWatchFilterChange(val as WatchStatusFilter)
-                }
+          <div className="flex min-w-0 items-center gap-2 xl:w-96">
+            <Select
+              value={subjectFilter}
+              onValueChange={handleSubjectFilterChange}
+            >
+              <SelectTrigger
+                aria-label="Filter by subject"
+                className="h-12 w-full min-w-0 flex-1 rounded-xl font-bold"
               >
-                <SelectTrigger
-                  aria-label="Filter by watch status"
-                  className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
-                >
-                  <SelectValue placeholder="All Videos" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="ALL">All Videos</SelectItem>
-                    <SelectItem value="UNWATCHED">Unwatched</SelectItem>
-                    <SelectItem value="WATCHED">Watched</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </FilterField>
+                <SelectValue placeholder="All subjects" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="ALL">All subjects</SelectItem>
+                  {allSubjectsList.map((subject) => (
+                    <SelectItem key={subject.id} value={subject.id}>
+                      {subject.name}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <FilterPopover
+              open={filtersOpen}
+              onOpenChange={setFiltersOpen}
+              activeCount={activeFacetCount}
+              title="Filter Study Materials"
+              className="h-12 rounded-xl"
+              onClear={() => {
+                syncUrlParams({
+                  examId: "ALL",
+                  subjectId: "ALL",
+                  watch: "ALL",
+                  attempt: "ALL",
+                })
+              }}
+            >
+              {linkedExamsList.length > 0 && (
+                <FilterField label="Exam">
+                  <Select
+                    value={examFilter}
+                    onValueChange={handleExamFilterChange}
+                  >
+                    <SelectTrigger
+                      aria-label="Filter by exam"
+                      className="h-11 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                    >
+                      <SelectValue placeholder="All Exams" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="ALL">All Exams</SelectItem>
+                        {linkedExamsList.map((ex) => (
+                          <SelectItem key={ex.id} value={ex.id}>
+                            {ex.title}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </FilterField>
+              )}
 
-            <FilterField label="Exam Attempt Status">
-              <Select
-                value={attemptFilter}
-                onValueChange={(val) =>
-                  handleAttemptFilterChange(val as AttemptStatusFilter)
-                }
-              >
-                <SelectTrigger
-                  aria-label="Filter by exam attempt status"
-                  className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
-                >
-                  <SelectValue placeholder="All Items" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="ALL">All Items</SelectItem>
-                    <SelectItem value="ATTEMPTED">Exam Taken</SelectItem>
-                    <SelectItem value="UNATTEMPTED">Not Taken Yet</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </FilterField>
-          </FilterPopover>
-        </div>
-      </FilterToolbar>
+              {view === "VIDEOS" && (
+                <>
+                  <FilterField label="Watch Status">
+                    <Select
+                      value={watchFilter}
+                      onValueChange={(val) =>
+                        handleWatchFilterChange(val as WatchStatusFilter)
+                      }
+                    >
+                      <SelectTrigger
+                        aria-label="Filter by watch status"
+                        className="h-11 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                      >
+                        <SelectValue placeholder="All Videos" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">All Videos</SelectItem>
+                          <SelectItem value="UNWATCHED">Unwatched</SelectItem>
+                          <SelectItem value="WATCHED">Watched</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+
+                  <FilterField label="Exam Attempt Status">
+                    <Select
+                      value={attemptFilter}
+                      onValueChange={(val) =>
+                        handleAttemptFilterChange(val as AttemptStatusFilter)
+                      }
+                    >
+                      <SelectTrigger
+                        aria-label="Filter by exam attempt status"
+                        className="h-11 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                      >
+                        <SelectValue placeholder="All Items" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">All Items</SelectItem>
+                          <SelectItem value="ATTEMPTED">Exam Taken</SelectItem>
+                          <SelectItem value="UNATTEMPTED">
+                            Not Taken Yet
+                          </SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+                </>
+              )}
+            </FilterPopover>
+          </div>
+        </FilterToolbar>
+      )}
 
       {/* Compact Study Progress & Exam Attempt Summary Strip */}
-      {selectedExam ? (
+      {isCurriculumView && selectedExam && (
         <section
           aria-label="Selected exam study plan"
-          className="flex flex-col gap-3.5 rounded-lg border border-border/75 bg-surface-elevated p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:px-5"
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex flex-col gap-3.5 p-5 sm:flex-row sm:items-center sm:justify-between"
+          )}
         >
           <div className="flex min-w-0 flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -1149,10 +1274,7 @@ export function StudyMaterialsClient() {
                 {selectedExam.categoryName}
               </CategoryBadge>
               {selectedExam.subjectName && (
-                <Badge
-                  variant="outline"
-                  className="gap-1 rounded-sm px-2 py-0.5 text-xs font-bold text-foreground"
-                >
+                <Badge variant="outline">
                   <BookOpen
                     className="size-3 text-accent-text"
                     aria-hidden="true"
@@ -1162,16 +1284,13 @@ export function StudyMaterialsClient() {
               )}
               {allVideoItems.length > 0 &&
                 watchedInScopeCount === allVideoItems.length && (
-                  <Badge
-                    variant="success"
-                    className="gap-1 rounded-sm px-2 py-0.5 text-xs font-extrabold"
-                  >
+                  <Badge variant="success">
                     <CheckCircle2 className="size-3" aria-hidden="true" />
                     All Watched
                   </Badge>
                 )}
             </div>
-            <h2 className="font-display text-base leading-snug font-bold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg">
+            <h2 className="font-display text-base leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-lg">
               {selectedExam.title}
             </h2>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
@@ -1198,23 +1317,27 @@ export function StudyMaterialsClient() {
                   aria-hidden="true"
                 />
                 {selectedExamAttempt && selectedExamAttempt.attemptCount > 0 ? (
-                  <>
-                    Taken{" "}
-                    <strong className="font-extrabold text-foreground">
-                      {selectedExamAttempt.attemptCount}
-                    </strong>{" "}
-                    {selectedExamAttempt.attemptCount === 1 ? "time" : "times"}
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    <span>
+                      Taken{" "}
+                      <strong className="font-extrabold text-foreground">
+                        {selectedExamAttempt.attemptCount}
+                      </strong>{" "}
+                      {selectedExamAttempt.attemptCount === 1
+                        ? "time"
+                        : "times"}
+                    </span>
                     {selectedExamAttempt.bestScoreCenti !== null ? (
-                      <>
-                        {" · "}Best{" "}
+                      <span>
+                        Best{" "}
                         <strong className="font-extrabold text-foreground">
                           {formatCentiMarks(selectedExamAttempt.bestScoreCenti)}
                         </strong>
-                      </>
+                      </span>
                     ) : selectedExamAttempt.hasSealedResult ? (
-                      <> · Result pending</>
+                      <span>Result pending</span>
                     ) : null}
-                  </>
+                  </span>
                 ) : selectedExamAttempt &&
                   selectedExamAttempt.inProgressCount > 0 ? (
                   <strong className="font-extrabold text-accent-text">
@@ -1232,16 +1355,12 @@ export function StudyMaterialsClient() {
               type="button"
               variant="outline"
               size="sm"
-              className="h-9 rounded-md px-3 text-sm font-bold"
+              className="min-h-11 rounded-xl font-bold"
               onClick={() => handleExamFilterChange("ALL")}
             >
               All Materials
             </Button>
-            <Button
-              asChild
-              size="sm"
-              className="h-9 rounded-md px-4 text-sm font-extrabold"
-            >
+            <Button asChild size="sm" className="min-h-11 rounded-xl font-bold">
               <Link href={`/exams/${selectedExam.id}`}>
                 {selectedExamAttempt && selectedExamAttempt.attemptCount > 0
                   ? selectedExamAttempt.hasSealedResult &&
@@ -1257,71 +1376,6 @@ export function StudyMaterialsClient() {
             </Button>
           </div>
         </section>
-      ) : (
-        <section
-          aria-label="Study materials progress summary"
-          className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-lg border border-border/70 bg-surface-elevated px-4 py-2.5 text-xs font-semibold text-muted-foreground tabular-nums shadow-2xs sm:text-sm"
-        >
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2
-                className="size-4 text-success"
-                aria-hidden="true"
-              />
-              <span>
-                <strong className="font-extrabold text-foreground">
-                  {studyStats.videosWatched}/{studyStats.totalVideos}
-                </strong>{" "}
-                Videos Watched
-              </span>
-            </span>
-            <span
-              aria-hidden="true"
-              className="hidden h-3.5 w-px bg-border sm:inline-block"
-            />
-            <span className="inline-flex items-center gap-1.5">
-              <ClipboardCheck
-                className="size-4 text-accent-text"
-                aria-hidden="true"
-              />
-              <span>
-                <strong className="font-extrabold text-foreground">
-                  {studyStats.uniqueExamsTaken}
-                </strong>{" "}
-                {studyStats.uniqueExamsTaken === 1 ? "Exam" : "Exams"} Taken
-              </span>
-            </span>
-            <span
-              aria-hidden="true"
-              className="hidden h-3.5 w-px bg-border sm:inline-block"
-            />
-            <span className="inline-flex items-center gap-1.5">
-              <History
-                className="size-4 text-accent-text"
-                aria-hidden="true"
-              />
-              <span>
-                <strong className="font-extrabold text-foreground">
-                  {studyStats.totalCompletedAttempts}
-                </strong>{" "}
-                Total{" "}
-                {studyStats.totalCompletedAttempts === 1
-                  ? "Attempt"
-                  : "Attempts"}
-              </span>
-            </span>
-          </div>
-
-          {view === "VIDEOS" && (
-            <span className="text-xs font-semibold text-muted-foreground">
-              Showing{" "}
-              <strong className="font-extrabold text-foreground">
-                {filteredVideoItems.length}
-              </strong>{" "}
-              {filteredVideoItems.length === 1 ? "video" : "videos"}
-            </span>
-          )}
-        </section>
       )}
 
       {/* VIDEOS / RESOURCES / KNOWLEDGE / OFFLINE / SUBJECTS VIEWS */}
@@ -1333,7 +1387,7 @@ export function StudyMaterialsClient() {
         <OfflinePacksPanel />
       ) : view === "VIDEOS" ? (
         filteredVideoItems.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border bg-surface-elevated py-10 shadow-2xs">
+          <div className={cn(CARD_SURFACE_CLASS, "border-dashed py-10")}>
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -1368,7 +1422,7 @@ export function StudyMaterialsClient() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="rounded-md font-bold"
+                    className="min-h-11 rounded-xl font-bold"
                     onClick={resetAllFilters}
                   >
                     <FilterX data-icon="inline-start" aria-hidden="true" />
@@ -1379,274 +1433,201 @@ export function StudyMaterialsClient() {
             </Empty>
           </div>
         ) : (
-          <div className="flex flex-col gap-2.5">
-            <div
-              className={cn(
-                "flex flex-col gap-3 transition-opacity",
-                fetching && "opacity-60"
-              )}
-            >
-              {filteredVideoItems.map((video) => {
-                const progress = getVideoProgress(video.id)
-                const watchedPct = progress?.watchPercent ?? 0
-                const requiredPct =
-                  video.linkedExams.find(
-                    (ex) =>
-                      (selectedExam && ex.id === selectedExam.id) ||
-                      ex.requireVideoBeforeExam
-                  )?.minVideoWatchPercent ?? 80
-                const watched = isVideoWatched(progress, requiredPct)
-                const vidAttempt = data.videoAttempts?.[video.id] ?? null
-                const requiredExam =
-                  video.linkedExams.find((ex) => ex.requireVideoBeforeExam) ??
-                  null
-                const topic = video.topicId
-                  ? (topicById.get(video.topicId) ?? null)
-                  : null
-                const targetExamId =
-                  (selectedExam &&
-                  video.linkedExams.some((ex) => ex.id === selectedExam.id)
-                    ? selectedExam.id
-                    : video.linkedExams[0]?.id) ?? null
+          <div
+            className={cn(
+              "grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3",
+              fetching && "opacity-60"
+            )}
+          >
+            {filteredVideoItems.map((video) => {
+              const progress = getVideoProgress(video.id)
+              const watchedPct = progress?.watchPercent ?? 0
+              const requiredPct = getRequiredWatchPercent(
+                video,
+                selectedExam?.id ?? null
+              )
+              const watched = isVideoWatched(progress, requiredPct)
+              const vidAttempt = data.videoAttempts?.[video.id] ?? null
+              const topic = video.topicId
+                ? (topicById.get(video.topicId) ?? null)
+                : null
+              const targetExamId =
+                (selectedExam &&
+                video.linkedExams.some((ex) => ex.id === selectedExam.id)
+                  ? selectedExam.id
+                  : video.linkedExams[0]?.id) ?? null
+              const watchRequirement = video.linkedExams.find(
+                (exam) =>
+                  exam.id === targetExamId && exam.requireVideoBeforeExam
+              )
+              const progressValue = watched ? 100 : watchedPct
 
-                return (
-                  <article
-                    key={video.id}
-                    className={cn(CONTENT_CARD.root, "sm:flex-row sm:items-center sm:gap-4")}
-                  >
-                    {/* Clickable 16:9 YouTube Thumbnail */}
-                    <button
-                      type="button"
-                      onClick={() => openVideoFromList(video)}
-                      aria-label={`Watch ${video.title}`}
-                      className="group relative aspect-video w-full shrink-0 overflow-hidden rounded-md border border-border/65 bg-muted text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-44"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={getYouTubeThumbnailUrl(
-                          video.youtubeVideoId,
-                          "mqdefault"
-                        )}
-                        alt={video.title}
-                        loading="lazy"
-                        className="size-full object-cover"
-                      />
+              return (
+                <article
+                  key={video.id}
+                  className={cn(
+                    CONTENT_CARD.root,
+                    "flex min-w-0 flex-col justify-between gap-4 p-5"
+                  )}
+                >
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-start justify-between gap-3">
                       <span
-                        aria-hidden="true"
-                        className="absolute inset-0 flex items-center justify-center bg-foreground/20 transition-colors duration-150 group-hover:bg-foreground/35"
+                        className={cn(
+                          "flex size-11 shrink-0 items-center justify-center rounded-xl",
+                          watched
+                            ? "bg-success-subtle text-success"
+                            : "bg-accent text-accent-text"
+                        )}
                       >
-                        <span className="flex size-10 items-center justify-center rounded-full bg-surface-elevated/95 text-primary shadow-xs">
-                          <Play
-                            className="size-4.5 translate-x-0.5 fill-current"
-                            aria-hidden="true"
-                          />
-                        </span>
+                        {watched ? (
+                          <CheckCircle2 className="size-5" aria-hidden="true" />
+                        ) : (
+                          <Video className="size-5" aria-hidden="true" />
+                        )}
                       </span>
-                      {video.durationSec > 0 && (
-                        <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded-sm bg-foreground/85 px-1.5 py-0.5 text-xs font-bold text-background tabular-nums">
-                          <Clock className="size-3" aria-hidden="true" />
-                          {formatVideoDuration(video.durationSec)}
-                        </span>
-                      )}
-                      {watchedPct > 0 && (
-                        <div className="absolute right-0 bottom-0 left-0">
-                          <Progress
-                            value={watched ? 100 : watchedPct}
-                            label={`${video.title} watched`}
-                            className="h-1 rounded-none"
-                          />
-                        </div>
-                      )}
-                    </button>
+                      <span className="text-sm font-bold text-muted-foreground tabular-nums">
+                        {video.durationSec > 0
+                          ? formatVideoDuration(video.durationSec)
+                          : "Video lesson"}
+                      </span>
+                    </div>
 
-                    {/* Title, Watched Status & Linked Subject / Topic / Exam Meta */}
-                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-col gap-1">
+                      <h2 className={cn(CONTENT_CARD.title, "line-clamp-2")}>
                         <button
                           type="button"
                           onClick={() => openVideoFromList(video)}
-                          className={cn(CONTENT_CARD.title, "text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring")}
+                          className="min-h-11 text-left transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
                           {video.title}
                         </button>
-
-                        {watched ? (
-                          <Badge
-                            variant="success"
-                            className="shrink-0 gap-1 rounded-sm px-2 py-0.5 text-xs font-extrabold"
-                          >
-                            <CheckCircle2
-                              className="size-3.5"
-                              aria-hidden="true"
-                            />
-                            Watched
-                          </Badge>
-                        ) : watchedPct > 0 ? (
-                          <Badge
-                            variant="accent"
-                            className="shrink-0 rounded-sm px-2 py-0.5 text-xs font-extrabold tabular-nums"
-                          >
-                            {watchedPct}% watched
-                          </Badge>
-                        ) : null}
-
-                        {vidAttempt && vidAttempt.attemptCount > 0 ? (
-                          <Badge
-                            variant="outline"
-                            className="shrink-0 gap-1 rounded-sm border-border bg-muted/40 px-2 py-0.5 text-xs font-extrabold text-foreground tabular-nums"
-                          >
-                            <ClipboardCheck
-                              className="size-3 text-accent-text"
-                              aria-hidden="true"
-                            />
-                            Taken {vidAttempt.attemptCount}×
-                            {vidAttempt.bestScoreCenti !== null
-                              ? ` · Best ${formatCentiMarks(vidAttempt.bestScoreCenti)}`
-                              : vidAttempt.hasSealedResult
-                                ? " · Pending"
-                                : ""}
-                          </Badge>
-                        ) : vidAttempt && vidAttempt.inProgressCount > 0 ? (
-                          <Badge
-                            variant="accent"
-                            className="shrink-0 rounded-sm px-2 py-0.5 text-xs font-extrabold"
-                          >
-                            In progress
-                          </Badge>
-                        ) : null}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-muted-foreground sm:text-sm">
-                        {video.subjectName && (
-                          <span className="inline-flex items-center gap-1">
-                            <BookOpen
-                              className="size-3.5 shrink-0 text-accent-text"
-                              aria-hidden="true"
-                            />
-                            <span>{video.subjectName}</span>
-                          </span>
-                        )}
+                      </h2>
+                      <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+                        {video.subjectName && <span>{video.subjectName}</span>}
                         {video.topicName && (
-                          <span className="inline-flex items-center gap-1">
-                            <Layers
-                              className="size-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>{video.topicName}</span>
+                          <span className="truncate">{video.topicName}</span>
+                        )}
+                        {vidAttempt && vidAttempt.attemptCount > 0 && (
+                          <span className="font-semibold text-foreground">
+                            Taken {vidAttempt.attemptCount}x
+                            {vidAttempt.bestScoreCenti !== null
+                              ? ` Best ${formatCentiMarks(vidAttempt.bestScoreCenti)}`
+                              : vidAttempt.hasSealedResult
+                                ? " Pending"
+                                : ""}
                           </span>
                         )}
-                        {requiredExam && !watched && (
-                          <span className="inline-flex items-center gap-1 font-bold text-warning">
-                            <Lock
-                              className="size-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>
-                              Watch {requiredExam.minVideoWatchPercent}% for{" "}
-                              {requiredExam.title}
-                            </span>
-                          </span>
-                        )}
-                        {!requiredExam &&
-                          !selectedExam &&
-                          video.linkedExams.length > 0 && (
-                            <span className="inline-flex items-center gap-1 text-accent-text">
-                              <span>
-                                Exam: {video.linkedExams[0]!.title}
-                                {video.linkedExams.length > 1
-                                  ? ` +${video.linkedExams.length - 1}`
-                                  : ""}
-                              </span>
-                            </span>
+                        {!video.durationSec &&
+                          !video.topicName &&
+                          !(vidAttempt && vidAttempt.attemptCount > 0) && (
+                            <span>Video lecture</span>
                           )}
-                      </div>
-
-                      {!watched && watchedPct > 0 && (
-                        <div className="mt-0.5 flex max-w-xs items-center gap-2">
-                          <Progress
-                            value={watchedPct}
-                            label={`${video.title} progress`}
-                            className="h-1.5 flex-1"
-                          />
-                          <span className="text-xs font-bold text-muted-foreground tabular-nums">
-                            {watchedPct}%
-                          </span>
-                        </div>
-                      )}
+                      </p>
                     </div>
+                  </div>
 
-                    {/* Clean Actions */}
-                    <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={watched ? "outline" : "default"}
-                        className="h-9 flex-1 rounded-md px-3.5 text-sm font-bold sm:flex-none"
-                        onClick={() => openVideoFromList(video)}
+                  <div className="mt-auto flex flex-col gap-3">
+                    {(watched || watchedPct > 0) && (
+                      <Progress
+                        value={progressValue}
+                        label={`${video.title} progress`}
+                        className="h-1.5"
+                        indicatorClassName={
+                          watched ? "bg-success" : "bg-primary"
+                        }
+                      />
+                    )}
+
+                    {(watched || watchedPct > 0) && (
+                      <p
+                        className={cn(
+                          "text-xs font-bold tabular-nums",
+                          watched ? "text-success" : "text-accent-text"
+                        )}
                       >
-                        <PlayCircle
-                          data-icon="inline-start"
-                          aria-hidden="true"
-                        />
-                        {watched
-                          ? "Rewatch"
-                          : watchedPct > 0
-                            ? "Continue"
-                            : "Watch"}
-                      </Button>
-
-                      {targetExamId ? (
-                        <Button
-                          asChild
-                          variant="outline"
-                          size="sm"
-                          className="h-9 rounded-md px-3 text-sm font-bold"
-                        >
-                          <Link href={`/exams/${targetExamId}`}>
+                        {watched ? "Watched" : `${watchedPct}% watched`}
+                      </p>
+                    )}
+                    {watchRequirement &&
+                      !isVideoWatched(
+                        progress,
+                        watchRequirement.minVideoWatchPercent
+                      ) && (
+                        <p className="text-xs font-semibold text-muted-foreground">
+                          Watch {watchRequirement.minVideoWatchPercent}% before
+                          the linked exam.
+                        </p>
+                      )}
+                    <div className="border-t border-border/60 pt-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {targetExamId ? (
+                          <Button
+                            asChild
+                            variant="outline"
+                            size="xs"
+                            className="h-11 rounded-xl px-4 text-sm font-bold"
+                          >
+                            <Link href={`/exams/${targetExamId}`}>
+                              {vidAttempt && vidAttempt.attemptCount > 0
+                                ? vidAttempt.hasSealedResult &&
+                                  vidAttempt.bestScoreCenti === null
+                                  ? "Status"
+                                  : "Retake"
+                                : "Exam"}
+                            </Link>
+                          </Button>
+                        ) : topic ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            disabled={launchingId !== null}
+                            className="h-11 rounded-xl px-4 text-sm font-bold"
+                            onClick={() =>
+                              void handlePracticeTopic(topic, {
+                                videoLessonId: video.id,
+                                requireVideoBeforeExam: false,
+                              })
+                            }
+                          >
+                            {launchingId === topic.id && (
+                              <Spinner data-icon="inline-start" />
+                            )}
                             {vidAttempt && vidAttempt.attemptCount > 0
-                              ? vidAttempt.hasSealedResult &&
-                                vidAttempt.bestScoreCenti === null
-                                ? "Status"
-                                : "Retake"
-                              : "Exam"}
-                            <ArrowRight
-                              data-icon="inline-end"
-                              aria-hidden="true"
-                            />
-                          </Link>
-                        </Button>
-                      ) : topic ? (
+                              ? "Retake"
+                              : "Practice"}
+                          </Button>
+                        ) : null}
+
                         <Button
                           type="button"
-                          variant="outline"
                           size="sm"
-                          disabled={launchingId !== null}
-                          className="h-9 rounded-md px-3 text-sm font-bold"
-                          onClick={() =>
-                            void handlePracticeTopic(topic, {
-                              videoLessonId: video.id,
-                              requireVideoBeforeExam: false,
-                            })
-                          }
+                          variant={watched ? "outline" : "default"}
+                          className={cn(
+                            "h-11 flex-1 rounded-xl px-4 text-sm font-extrabold",
+                            watched &&
+                              "border-border/70 bg-muted/70 text-foreground hover:bg-muted"
+                          )}
+                          onClick={() => openVideoFromList(video)}
                         >
-                          {launchingId === topic.id ? (
-                            <Spinner data-icon="inline-start" />
-                          ) : null}
-                          {vidAttempt && vidAttempt.attemptCount > 0
-                            ? "Practice Again"
-                            : "Practice"}
+                          {watched
+                            ? "Review"
+                            : watchedPct > 0
+                              ? "Continue"
+                              : "Watch"}
                         </Button>
-                      ) : null}
+                      </div>
                     </div>
-                  </article>
-                )
-              })}
-            </div>
+                  </div>
+                </article>
+              )
+            })}
           </div>
         )
       ) : /* SUBJECTS GRID VIEW */
       subjects.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border bg-surface-elevated py-10 shadow-2xs">
+        <div className={cn(CARD_SURFACE_CLASS, "border-dashed py-10")}>
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -1678,116 +1659,137 @@ export function StudyMaterialsClient() {
         <>
           <div
             className={cn(
-              "grid grid-cols-1 gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
+              "grid grid-cols-1 gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3",
               fetching && "opacity-60"
             )}
           >
-            {subjects.map((subject) => {
-              const { icon: Icon, iconToneClass } = getSubjectVisual(
+            {subjects.map((subject, idx) => {
+              const { icon: Icon } = getSubjectVisual(
                 `${subject.slug} ${subject.name}`
               )
+              const tone = V3_STUDY_TONES[idx % V3_STUDY_TONES.length]!
               const allSubjectVideosWatched =
                 subject.videoCount > 0 &&
                 subject.watchedCount === subject.videoCount
+              const isCompleted =
+                subject.avgMastery >= 100 || allSubjectVideosWatched
+
               return (
-                <button
+                <article
                   key={subject.id}
-                  type="button"
-                  onClick={() => setSelectedSubjectId(subject.id)}
-                  className={cn(CONTENT_CARD.root, CONTENT_CARD.interactive)}
+                  className={cn(
+                    CONTENT_CARD.root,
+                    "flex min-w-0 flex-col justify-between gap-4 p-5"
+                  )}
                 >
-                  <div className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-3">
                       <span
                         className={cn(
-                          "flex size-12 shrink-0 items-center justify-center rounded-md",
-                          iconToneClass
+                          "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                          isCompleted
+                            ? "bg-success-subtle text-success"
+                            : tone.iconClass
                         )}
+                        style={
+                          isCompleted
+                            ? undefined
+                            : {
+                                backgroundColor: `color-mix(in oklch, ${tone.chartVar} 14%, transparent)`,
+                              }
+                        }
                       >
                         <Icon
-                          className="size-6"
+                          className="size-5"
                           strokeWidth={2}
                           aria-hidden="true"
                         />
                       </span>
 
-                      {subject.videoCount > 0 &&
-                        (allSubjectVideosWatched ? (
-                          <Badge
-                            variant="success"
-                            className="shrink-0 gap-1 rounded-md px-2.5 py-1 text-[13px] font-medium tabular-nums"
-                          >
-                            <CheckCircle2
-                              className="size-3.5"
-                              aria-hidden="true"
-                            />
-                            Watched
-                          </Badge>
+                      {subject.videoCount > 0 ? (
+                        allSubjectVideosWatched ? (
+                          <Badge variant="success">Completed</Badge>
                         ) : (
                           <Badge
-                            variant="outline"
-                            className="shrink-0 gap-1.5 rounded-md border-border bg-muted/40 px-2.5 py-1 text-[13px] font-medium text-foreground tabular-nums"
+                            variant={tone.badgeVariant}
+                            className="tabular-nums"
                           >
-                            <Play className="size-3" aria-hidden="true" />
                             {subject.watchedCount > 0
                               ? `${subject.watchedCount}/${subject.videoCount} Watched`
-                              : `Video ${subject.videoCount}`}
+                              : `${subject.videoCount} Videos`}
                           </Badge>
-                        ))}
-                    </div>
-
-                    <h2 className={cn(CONTENT_CARD.title, "line-clamp-2")}>
-                      {subject.name}
-                    </h2>
-                  </div>
-
-                  <div className="flex flex-col gap-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-muted-foreground tabular-nums">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Layers
-                          className="size-4 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          {subject.topics.length}{" "}
-                          {subject.topics.length === 1 ? "Topic" : "Topics"}
-                        </span>
-                      </span>
-                      {subject.attemptCount > 0 && (
-                        <span className="inline-flex items-center gap-1 text-xs font-extrabold text-foreground">
-                          <ClipboardCheck
-                            className="size-3.5 text-accent-text"
-                            aria-hidden="true"
-                          />
-                          {subject.attemptCount}{" "}
-                          {subject.attemptCount === 1 ? "exam" : "exams"}
-                        </span>
+                        )
+                      ) : (
+                        <Badge variant="outline" className="tabular-nums">
+                          {subject.topics.length} Topics
+                        </Badge>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-3">
-                      <Progress
-                        value={subject.avgMastery}
-                        label={`${subject.name} progress`}
-                        className="h-2 flex-1"
-                      />
-                      <span
-                        className={cn(
-                          "shrink-0 text-sm font-bold tabular-nums",
-                          subject.avgMastery > 0
-                            ? "text-accent-text"
-                            : "text-muted-foreground"
+                    <div className="flex flex-col gap-1">
+                      <h2 className={cn(CONTENT_CARD.title, "line-clamp-2")}>
+                        {subject.name}
+                      </h2>
+                      <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+                        <span>
+                          {subject.topics.length}{" "}
+                          {subject.topics.length === 1 ? "topic" : "topics"}
+                        </span>
+                        {subject.attemptCount > 0 && (
+                          <span>
+                            {subject.attemptCount}{" "}
+                            {subject.attemptCount === 1 ? "exam" : "exams"}{" "}
+                            taken
+                          </span>
                         )}
-                      >
-                        {subject.avgMastery}%
-                      </span>
-                      <ChevronRight
-                        className="size-4.5 shrink-0 text-muted-foreground transition-colors duration-150 group-hover:text-foreground"
-                        aria-hidden="true"
-                      />
+                      </p>
                     </div>
                   </div>
-                </button>
+
+                  <div className="mt-auto flex flex-col gap-3">
+                    {subject.hasMastery && (
+                      <Progress
+                        value={subject.avgMastery}
+                        label={`${subject.name} mastery`}
+                        className="h-1.5"
+                        indicatorClassName={
+                          isCompleted ? "bg-success" : tone.barClass
+                        }
+                      />
+                    )}
+
+                    <div className="flex flex-col items-stretch gap-3">
+                      <span
+                        className={cn(
+                          "text-xs font-bold tabular-nums",
+                          isCompleted
+                            ? "text-success"
+                            : subject.avgMastery > 0
+                              ? "text-accent-text"
+                              : "text-muted-foreground"
+                        )}
+                      >
+                        {subject.hasMastery
+                          ? `${subject.avgMastery}% mastery`
+                          : "No practice yet"}
+                      </span>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-11 w-full rounded-xl border-border bg-muted/50 px-4 text-sm font-extrabold text-foreground hover:bg-muted"
+                        onClick={() => setSelectedSubjectId(subject.id)}
+                      >
+                        {subject.avgMastery >= 100
+                          ? "Review"
+                          : subject.avgMastery > 0
+                            ? "Continue"
+                            : "Open"}
+                      </Button>
+                    </div>
+                  </div>
+                </article>
               )
             })}
           </div>

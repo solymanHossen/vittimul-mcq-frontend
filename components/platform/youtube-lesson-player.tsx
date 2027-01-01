@@ -1,5 +1,7 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
+
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import api from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -387,7 +389,7 @@ export function YouTubeLessonPlayer({
       </div>
 
       {/* Live Watch Progress & Playback Strip */}
-      <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface-elevated p-3 shadow-2xs">
+      <div className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-2 p-3")} >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             {isUnlocked && watchPercent >= effectiveRequired ? (

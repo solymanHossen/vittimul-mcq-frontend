@@ -3,6 +3,7 @@ import { authenticateRequest } from "@/lib/server/auth-service"
 import { prisma } from "@/lib/server/prisma"
 import { isMemoryTestMode } from "@/lib/server/hub-db"
 import { createStudyDeckSchema } from "@/lib/validators/platform"
+import { normalizeDeckPath } from "@/lib/anki-deck-tree"
 import { normalizeHexColor, DEFAULT_BRAND_COLOR } from "@/lib/brand-colors"
 import { normalizeBrandIcon } from "@/lib/category-icons"
 import {
@@ -181,7 +182,15 @@ async function handleCreateDeck(request: NextRequest) {
     return apiSuccess({ deck: created.deck }, "Deck created.", 201)
   }
 
-  const { name, description, categoryId, accentColor, iconKey } = body.data
+  const { description, categoryId, accentColor, iconKey } = body.data
+  const name = normalizeDeckPath(body.data.name)
+  if (!name) {
+    return apiError(
+      "Please enter a valid deck name.",
+      400,
+      "INVALID_DECK_NAME"
+    )
+  }
 
   const existing = await prisma.studyDeck.findUnique({
     where: { userId_name: { userId: auth.user.id, name } },

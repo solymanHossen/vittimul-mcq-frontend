@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useMemo, useState } from "react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import api from "@/lib/api"
@@ -12,13 +13,15 @@ import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/ui/empty-state"
 import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import {
+  FilterChipsRow,
   FilterField,
   FilterPopover,
   FilterSearchInput,
   FilterSegmentGroup,
-  FilterToolbar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
+import { PageHeader } from "@/components/ui/page-header"
+import { Progress } from "@/components/ui/progress"
 import {
   Select,
   SelectContent,
@@ -36,18 +39,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import {
-  BookOpen,
-  Flame,
-  Medal,
-  Swords,
-  Trophy,
-  Users,
-  Zap,
-} from "lucide-react"
+import { Crown, Trophy } from "lucide-react"
 
 const DEFAULT_TRACK_TABS = [
-  { value: "ALL", label: "All Tracks" },
+  { value: "ALL", label: "Overall" },
   { value: "BCS", label: "BCS" },
   { value: "BANK", label: "BANK" },
   { value: "NTRCA", label: "NTRCA" },
@@ -58,28 +53,29 @@ const EMPTY_ENTRIES: LeaderboardEntry[] = []
 
 type LeaderboardSort = "points" | "accuracy" | "streak"
 
-function getRankVisual(index: number) {
-  if (index === 0) {
+function getPodiumStyle(rankIndex: number) {
+  if (rankIndex === 0) {
     return {
-      borderClass: "border-t-4 border-t-warning",
-      numberClass: "text-warning",
+      cardClass:
+        "border-warning/60 ring-1 ring-warning/30 shadow-md md:order-2 md:-translate-y-1",
       badgeClass: "border-warning/30 bg-warning-subtle text-warning",
-      avatarClass: "bg-warning-subtle text-warning",
+      avatarClass: "size-14 after:border-warning/30",
+      avatarFallbackClass: "bg-warning-subtle text-warning text-base",
     }
   }
-  if (index === 1) {
+  if (rankIndex === 1) {
     return {
-      borderClass: "border-t-4 border-t-primary",
-      numberClass: "text-accent-text",
-      badgeClass: "border-primary/25 bg-accent text-accent-text",
-      avatarClass: "bg-accent text-accent-text",
+      cardClass: "md:order-1",
+      badgeClass: "border-border bg-muted text-foreground",
+      avatarClass: "size-12 after:border-border",
+      avatarFallbackClass: "bg-muted text-foreground text-sm",
     }
   }
   return {
-    borderClass: "border-t-4 border-t-border",
-    numberClass: "text-muted-foreground",
-    badgeClass: "border-border bg-muted text-foreground",
-    avatarClass: "bg-muted text-foreground",
+    cardClass: "md:order-3",
+    badgeClass: "border-primary/20 bg-accent text-accent-text",
+    avatarClass: "size-12 after:border-primary/20",
+    avatarFallbackClass: "bg-accent text-accent-text text-sm",
   }
 }
 
@@ -97,7 +93,7 @@ export function LeaderboardClient() {
     }
     const seen = new Set<string>(["ALL"])
     const dynamic: Array<{ value: string; label: string }> = [
-      { value: "ALL", label: "All Tracks" },
+      { value: "ALL", label: "Overall" },
     ]
     for (const cat of categories) {
       const code = cat.code.trim()
@@ -105,7 +101,7 @@ export function LeaderboardClient() {
       seen.add(code)
       dynamic.push({ value: code, label: cat.name })
     }
-    return dynamic.slice(0, 7)
+    return dynamic.slice(0, 6)
   }, [categories])
 
   const leaderboardQuery = useQuery({
@@ -148,8 +144,7 @@ export function LeaderboardClient() {
     if (sortBy === "accuracy") {
       return [...list].sort(
         (a, b) =>
-          b.entry.accuracy - a.entry.accuracy ||
-          b.entry.points - a.entry.points
+          b.entry.accuracy - a.entry.accuracy || b.entry.points - a.entry.points
       )
     }
     if (sortBy === "streak") {
@@ -163,6 +158,49 @@ export function LeaderboardClient() {
   }, [rankedEntries, searchQuery, minAccuracy, sortBy])
 
   const topThree = entries.slice(0, 3)
+
+  const standingInfo = useMemo(() => {
+    if (!currentUserEntry) return null
+    const entryIndex = entries.findIndex(
+      (e) => e.userId === currentUserEntry.userId
+    )
+    const displayRank =
+      currentUserRank ?? (entryIndex >= 0 ? entryIndex + 1 : null)
+    if (displayRank == null) return null
+
+    const aboveEntry =
+      displayRank > 1 && displayRank - 2 < entries.length
+        ? entries[displayRank - 2]
+        : null
+    const deltaPts = aboveEntry
+      ? Math.max(0, aboveEntry.points - currentUserEntry.points)
+      : null
+    const targetPoints = aboveEntry?.points || entries[0]?.points || 0
+    const progressPct =
+      displayRank === 1
+        ? 100
+        : targetPoints > 0
+          ? Math.min(
+              100,
+              Math.max(
+                0,
+                Math.round((currentUserEntry.points / targetPoints) * 100)
+              )
+            )
+          : 0
+    const activeTrackLabel =
+      track === "ALL"
+        ? "Overall"
+        : (trackOptions.find((t) => t.value === track)?.label ?? track)
+
+    return {
+      displayRank,
+      aboveEntry,
+      deltaPts,
+      progressPct,
+      activeTrackLabel,
+    }
+  }, [currentUserEntry, currentUserRank, entries, track, trackOptions])
 
   const activeFacetCount = [
     minAccuracy !== "ALL",
@@ -206,9 +244,27 @@ export function LeaderboardClient() {
     setSortBy("points")
   }
 
+  const isFilteredTable =
+    Boolean(searchQuery.trim()) || minAccuracy !== "ALL" || sortBy !== "points"
+  const tableEntries =
+    !isFilteredTable && filteredRankedEntries.length > 3
+      ? filteredRankedEntries.slice(3)
+      : filteredRankedEntries
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
-      <h1 className="sr-only">Leaderboard</h1>
+      <PageHeader
+        title="Leaderboard"
+        subtitle="Compare accuracy, streaks, and total XP across aspirants."
+        actions={
+          <FilterSegmentGroup
+            value={track}
+            onValueChange={setTrack}
+            ariaLabel="Ranking track"
+            options={trackOptions}
+          />
+        }
+      />
 
       {leaderboardQuery.isError && (
         <QueryErrorAlert
@@ -218,269 +274,241 @@ export function LeaderboardClient() {
         />
       )}
 
-      {/* Unified Filter Toolbar */}
-      <FilterToolbar
-        aria-label="Filter leaderboard"
-        chips={activeChips}
-        onResetAll={resetAllFilters}
-      >
-        <FilterSegmentGroup
-          value={track}
-          onValueChange={setTrack}
-          ariaLabel="Ranking track"
-          options={trackOptions}
-        />
-
-        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-xl xl:justify-end">
-          <FilterSearchInput
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="Search learner or track..."
-            ariaLabel="Search leaderboard learners"
-          />
-
-          <FilterPopover
-            open={filtersOpen}
-            onOpenChange={setFiltersOpen}
-            activeCount={activeFacetCount}
-            title="Filter Rankings"
-            onClear={() => {
-              setMinAccuracy("ALL")
-              setSortBy("points")
-            }}
-          >
-            <FilterField label="Minimum Accuracy">
-              <Select value={minAccuracy} onValueChange={setMinAccuracy}>
-                <SelectTrigger
-                  aria-label="Filter by minimum accuracy"
-                  className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
-                >
-                  <SelectValue placeholder="Any Accuracy" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="ALL">Any Accuracy</SelectItem>
-                    <SelectItem value="50">50% and above</SelectItem>
-                    <SelectItem value="70">70% and above</SelectItem>
-                    <SelectItem value="85">85% and above</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </FilterField>
-
-            <FilterField label="Sort Rankings">
-              <Select
-                value={sortBy}
-                onValueChange={(v) => setSortBy(v as LeaderboardSort)}
-              >
-                <SelectTrigger
-                  aria-label="Sort rankings"
-                  className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
-                >
-                  <SelectValue placeholder="Total Points" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="points">Total Points (Rank)</SelectItem>
-                    <SelectItem value="accuracy">Highest Accuracy</SelectItem>
-                    <SelectItem value="streak">Longest Streak</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </FilterField>
-          </FilterPopover>
-        </div>
-      </FilterToolbar>
-
-      {/* Bold Personal KPI Strip */}
-      <section
-        aria-label="Your ranking"
-        className="grid grid-cols-2 gap-4 xl:grid-cols-4"
-      >
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-sm font-extrabold text-muted-foreground">
-              Your Rank
-            </span>
-            <Trophy
-              className="size-5 shrink-0 text-warning"
-              aria-hidden="true"
-            />
-          </div>
-          <p className="font-display text-3xl leading-none font-extrabold tracking-tight text-warning tabular-nums sm:text-4xl">
-            {currentUserRank == null ? "—" : `#${currentUserRank}`}
-          </p>
-        </div>
-
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-sm font-extrabold text-muted-foreground">
-              Total Points
-            </span>
-            <Zap
-              className="size-5 shrink-0 text-accent-text"
-              aria-hidden="true"
-            />
-          </div>
-          <div className="flex flex-wrap items-baseline gap-1.5">
-            <p className="font-display text-3xl leading-none font-extrabold tracking-tight text-accent-text tabular-nums sm:text-4xl">
-              {(currentUserEntry?.points ?? 0).toLocaleString()}
-            </p>
-            <span className="text-sm font-extrabold text-muted-foreground">
-              pts
-            </span>
-          </div>
-        </div>
-
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-sm font-extrabold text-muted-foreground">
-              Exams Taken
-            </span>
-            <BookOpen
-              className="size-5 shrink-0 text-success"
-              aria-hidden="true"
-            />
-          </div>
-          <p className="font-display text-3xl leading-none font-extrabold tracking-tight text-success tabular-nums sm:text-4xl">
-            {currentUserEntry?.examsTaken ?? 0}
-          </p>
-        </div>
-
-        <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-sm font-extrabold text-muted-foreground">
-              Battles Won
-            </span>
-            <Swords
-              className="size-5 shrink-0 text-foreground"
-              aria-hidden="true"
-            />
-          </div>
-          <p className="font-display text-3xl leading-none font-extrabold tracking-tight text-foreground tabular-nums sm:text-4xl">
-            {currentUserEntry?.battlesWon ?? 0}
-          </p>
-        </div>
-      </section>
-
       {loading ? (
         <div className="flex flex-col gap-5" role="status" aria-busy="true">
+          <Skeleton className="h-20 rounded-[20px]" />
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-36 rounded-lg" />
+              <Skeleton key={i} className="h-44 rounded-[20px]" />
             ))}
           </div>
-          <Skeleton className="h-96 rounded-lg" />
+          <Skeleton className="h-96 rounded-[20px]" />
         </div>
       ) : (
         <>
-          {/* Top 3 Podium Cards */}
+          {/* Your Standing Progress Banner */}
+          {currentUserEntry && standingInfo && (
+            <section
+              aria-label="Your standing"
+              className={cn(
+                CARD_SURFACE_CLASS,
+                "flex flex-col gap-3.5 border-primary/30 px-5 py-4 sm:flex-row sm:items-center sm:gap-4"
+              )}
+            >
+              <Avatar className="size-10 rounded-full after:rounded-full after:border-transparent">
+                <AvatarFallback className="rounded-full bg-accent text-xs font-extrabold text-accent-text">
+                  {getInitials(currentUserEntry.name)}
+                </AvatarFallback>
+              </Avatar>
+
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-display text-sm font-extrabold tracking-tight text-foreground sm:text-base">
+                    Your Standing: #{standingInfo.displayRank}{" "}
+                    {standingInfo.activeTrackLabel}
+                  </p>
+                  {standingInfo.displayRank > 1 &&
+                  standingInfo.deltaPts !== null ? (
+                    <Badge variant="accent" className="tabular-nums">
+                      {standingInfo.deltaPts.toLocaleString()} pts behind #
+                      {standingInfo.displayRank - 1}
+                    </Badge>
+                  ) : (
+                    <Badge variant="warning">Leading the board</Badge>
+                  )}
+                </div>
+                <Progress
+                  value={standingInfo.progressPct}
+                  label="Progress toward next rank"
+                  className="h-2 rounded-full"
+                />
+              </div>
+
+              <div className="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end">
+                <span className="font-display text-lg font-extrabold tracking-tight text-accent-text tabular-nums sm:text-xl">
+                  {currentUserEntry.points.toLocaleString()} pts
+                </span>
+                <Badge variant="success" className="tabular-nums">
+                  {currentUserEntry.accuracy}% acc
+                </Badge>
+              </div>
+            </section>
+          )}
+
+          {/* Top 3 Podium Row: #2 left, #1 elevated center, #3 right */}
           {topThree.length > 0 && (
             <section
               aria-label="Top three learners"
-              className="grid grid-cols-1 gap-4 md:grid-cols-3"
+              className="grid grid-cols-1 items-stretch gap-4 pt-1 md:grid-cols-3"
             >
               {topThree.map((entry, idx) => {
-                const visual = getRankVisual(idx)
+                const style = getPodiumStyle(idx)
                 const isMe = entry.userId === currentUserEntry?.userId
                 return (
                   <article
                     key={entry.userId}
                     className={cn(
-                      "flex min-w-0 flex-col justify-between gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6",
-                      visual.borderClass,
-                      isMe && "bg-accent/35"
+                      CARD_SURFACE_CLASS,
+                      "flex min-w-0 flex-col items-center justify-center gap-2 px-5 py-6 text-center",
+                      style.cardClass,
+                      isMe && idx !== 0 && "bg-accent/35"
                     )}
                   >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Avatar className="size-11 shrink-0 rounded-md after:rounded-md">
-                          <AvatarFallback
-                            className={cn(
-                              "rounded-md text-sm font-extrabold",
-                              visual.avatarClass
-                            )}
-                          >
-                            {getInitials(entry.name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <Badge
-                              variant="outline"
-                              className={cn(
-                                "rounded-sm px-2 py-0.5 text-xs font-extrabold tabular-nums sm:text-sm",
-                                visual.badgeClass
-                              )}
-                            >
-                              #{idx + 1}
-                            </Badge>
-                            {isMe && (
-                              <Badge
-                                variant="accent"
-                                className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
-                              >
-                                You
-                              </Badge>
-                            )}
-                          </div>
-                          <h2 className="mt-1 truncate font-display text-lg font-extrabold text-foreground sm:text-xl">
-                            {entry.name}
-                          </h2>
-                        </div>
-                      </div>
-
-                      <div className="shrink-0 text-right tabular-nums">
-                        <p className="font-display text-2xl leading-none font-extrabold text-foreground sm:text-3xl">
-                          {entry.points.toLocaleString()}
-                        </p>
-                        <p className="mt-1 text-sm font-bold text-muted-foreground">
-                          pts
-                        </p>
-                      </div>
+                    <div className="flex items-center gap-1.5">
+                      {idx === 0 && (
+                        <Crown
+                          className="size-4 text-warning"
+                          strokeWidth={2.2}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <Badge
+                        variant="outline"
+                        className={cn("tabular-nums", style.badgeClass)}
+                      >
+                        #{idx + 1}
+                      </Badge>
+                      {isMe && <Badge variant="accent">You</Badge>}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/75 pt-4 text-sm font-semibold text-muted-foreground tabular-nums sm:text-base">
-                      <span>{entry.track}</span>
-                      <div className="flex items-center gap-3">
-                        <span className="font-extrabold text-foreground">
-                          {entry.accuracy}% acc
-                        </span>
-                        {entry.streakDays > 0 && (
-                          <span className="inline-flex items-center gap-1 font-extrabold text-warning">
-                            <Flame className="size-4" aria-hidden="true" />
-                            {entry.streakDays}d
-                          </span>
+                    <Avatar
+                      className={cn(
+                        "mt-1 rounded-full after:rounded-full",
+                        style.avatarClass
+                      )}
+                    >
+                      <AvatarFallback
+                        className={cn(
+                          "rounded-full font-extrabold",
+                          style.avatarFallbackClass
                         )}
-                      </div>
-                    </div>
+                      >
+                        {getInitials(entry.name)}
+                      </AvatarFallback>
+                    </Avatar>
+
+                    <h2 className="mt-1 max-w-full truncate font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
+                      {entry.name}
+                    </h2>
+
+                    <p className="font-display text-2xl leading-none font-extrabold tracking-tight text-accent-text tabular-nums sm:text-[26px]">
+                      {entry.points.toLocaleString()} pts
+                    </p>
+
+                    <p className="text-xs font-semibold text-muted-foreground tabular-nums">
+                      {entry.accuracy}% accuracy
+                    </p>
                   </article>
                 )
               })}
             </section>
           )}
 
-          {/* Full Rankings Table */}
+          {/* Full Rankings Table Card */}
           <section
             aria-label="Full leaderboard rankings"
-            className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "flex min-w-0 flex-col gap-4 p-4 sm:p-5"
+            )}
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <Medal
-                  className="size-6 shrink-0 text-accent-text"
-                  strokeWidth={2.2}
-                  aria-hidden="true"
-                />
-                <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-display text-base font-extrabold text-foreground">
                   Rankings
-                </h2>
+                </span>
+                <Badge variant="outline" className="tabular-nums">
+                  {totalLearners.toLocaleString()} learners
+                </Badge>
+                {currentUserRank != null && (
+                  <Badge variant="accent" className="tabular-nums">
+                    Your rank #{currentUserRank}
+                  </Badge>
+                )}
+                {currentUserEntry && (
+                  <Badge variant="secondary" className="tabular-nums">
+                    {currentUserEntry.examsTaken} exams
+                  </Badge>
+                )}
+                {currentUserEntry && (
+                  <Badge variant="warning" className="tabular-nums">
+                    {currentUserEntry.battlesWon} battles won
+                  </Badge>
+                )}
               </div>
-              <div className="flex items-center gap-2 text-sm font-extrabold text-muted-foreground tabular-nums sm:text-base">
-                <Users className="size-4" aria-hidden="true" />
-                <span>{totalLearners.toLocaleString()} learners</span>
+
+              <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center lg:max-w-md lg:justify-end">
+                <FilterSearchInput
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  placeholder="Search learner or track..."
+                  ariaLabel="Search leaderboard learners"
+                  className="h-9 rounded-xl border-border/70 bg-muted/40 shadow-none"
+                />
+                <FilterPopover
+                  open={filtersOpen}
+                  onOpenChange={setFiltersOpen}
+                  activeCount={activeFacetCount}
+                  title="Filter Rankings"
+                  className="h-9 rounded-xl"
+                  onClear={() => {
+                    setMinAccuracy("ALL")
+                    setSortBy("points")
+                  }}
+                >
+                  <FilterField label="Minimum Accuracy">
+                    <Select value={minAccuracy} onValueChange={setMinAccuracy}>
+                      <SelectTrigger
+                        aria-label="Filter by minimum accuracy"
+                        className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                      >
+                        <SelectValue placeholder="Any Accuracy" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">Any Accuracy</SelectItem>
+                          <SelectItem value="50">50% and above</SelectItem>
+                          <SelectItem value="70">70% and above</SelectItem>
+                          <SelectItem value="85">85% and above</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+
+                  <FilterField label="Sort Rankings">
+                    <Select
+                      value={sortBy}
+                      onValueChange={(v) => setSortBy(v as LeaderboardSort)}
+                    >
+                      <SelectTrigger
+                        aria-label="Sort rankings"
+                        className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                      >
+                        <SelectValue placeholder="Total Points" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="points">
+                            Total Points (Rank)
+                          </SelectItem>
+                          <SelectItem value="accuracy">
+                            Highest Accuracy
+                          </SelectItem>
+                          <SelectItem value="streak">Longest Streak</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+                </FilterPopover>
               </div>
             </div>
+
+            {activeChips.length > 0 && (
+              <FilterChipsRow
+                chips={activeChips}
+                onResetAll={resetAllFilters}
+              />
+            )}
 
             {filteredRankedEntries.length === 0 ? (
               <EmptyState
@@ -498,89 +526,62 @@ export function LeaderboardClient() {
                 className="border-0 bg-transparent px-2 py-8"
               />
             ) : (
-              <div className="overflow-x-auto border-t border-border/75 pt-2">
+              <div className="overflow-x-auto">
                 <Table
-                  className="table-fixed"
-                  aria-label={`${track === "ALL" ? "All tracks" : track} rankings`}
+                  aria-label={`${track === "ALL" ? "Overall" : track} rankings`}
                 >
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead className="w-18 px-3 py-3 text-sm font-extrabold text-muted-foreground sm:w-20">
-                        Rank
-                      </TableHead>
-                      <TableHead className="px-3 py-3 text-sm font-extrabold text-muted-foreground">
-                        Learner
-                      </TableHead>
-                      <TableHead className="hidden w-36 py-3 text-sm font-extrabold text-muted-foreground sm:table-cell">
-                        Track
-                      </TableHead>
-                      <TableHead className="hidden w-28 py-3 text-right text-sm font-extrabold text-muted-foreground md:table-cell">
-                        Accuracy
-                      </TableHead>
-                      <TableHead className="w-28 px-3 py-3 text-right text-sm font-extrabold text-muted-foreground sm:w-32">
-                        Points
-                      </TableHead>
+                  <TableHeader className="sr-only">
+                    <TableRow>
+                      <TableHead>Rank</TableHead>
+                      <TableHead>Learner</TableHead>
+                      <TableHead>Accuracy</TableHead>
+                      <TableHead>Streak</TableHead>
+                      <TableHead>Exams</TableHead>
+                      <TableHead>Points</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredRankedEntries.map(({ entry, rankIndex }) => {
+                    {tableEntries.map(({ entry, rankIndex }) => {
                       const isMe = entry.userId === currentUserEntry?.userId
-                      const visual = getRankVisual(rankIndex)
                       return (
                         <TableRow
                           key={entry.userId}
                           className={cn(
-                            "transition-[background-color] duration-150 ease-out hover:bg-muted/35",
-                            isMe && "bg-accent/50 hover:bg-accent/65"
+                            "border-border/45 transition-colors hover:bg-muted/35",
+                            isMe && "bg-accent/60 hover:bg-accent/75"
                           )}
                         >
-                          <TableCell className="px-3 py-3.5 font-display text-base font-extrabold tabular-nums sm:text-lg">
-                            <span
-                              className={cn(
-                                rankIndex < 3
-                                  ? visual.numberClass
-                                  : "text-muted-foreground"
-                              )}
-                            >
-                              #{String(rankIndex + 1).padStart(2, "0")}
-                            </span>
+                          <TableCell className="w-16 text-sm font-bold text-muted-foreground tabular-nums">
+                            #{rankIndex + 1}
                           </TableCell>
-                          <TableCell className="px-3 py-3.5">
-                            <div className="flex min-w-0 items-center gap-3">
-                              <Avatar className="hidden size-9 shrink-0 rounded-md after:rounded-md sm:flex">
+                          <TableCell className="min-w-48">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <Avatar className="size-8 rounded-full after:rounded-full after:border-transparent">
                                 <AvatarFallback
                                   className={cn(
-                                    "rounded-md text-xs font-extrabold",
-                                    rankIndex < 3
-                                      ? visual.avatarClass
-                                      : "bg-muted text-foreground"
+                                    "rounded-full text-xs font-extrabold",
+                                    isMe
+                                      ? "bg-primary text-primary-foreground"
+                                      : "bg-muted text-muted-foreground"
                                   )}
                                 >
                                   {getInitials(entry.name)}
                                 </AvatarFallback>
                               </Avatar>
-                              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                <span className="min-w-0 truncate text-sm font-extrabold text-foreground sm:text-base">
-                                  {entry.name}
-                                </span>
-                                {isMe && (
-                                  <Badge
-                                    variant="accent"
-                                    className="rounded-sm px-2 py-0.5 text-xs font-extrabold"
-                                  >
-                                    You
-                                  </Badge>
+                              {isMe && <Badge variant="accent">You</Badge>}
+                              <span
+                                className={cn(
+                                  "truncate text-sm font-extrabold",
+                                  isMe
+                                    ? "text-accent-text"
+                                    : "text-foreground"
                                 )}
-                              </div>
+                              >
+                                {entry.name}
+                              </span>
                             </div>
                           </TableCell>
-                          <TableCell
-                            className="hidden truncate py-3.5 text-sm font-semibold text-muted-foreground sm:table-cell sm:text-base"
-                            title={entry.track}
-                          >
-                            {entry.track}
-                          </TableCell>
-                          <TableCell className="hidden py-3.5 text-right text-sm font-extrabold tabular-nums md:table-cell sm:text-base">
+                          <TableCell className="text-right text-sm font-bold tabular-nums">
                             <span
                               className={cn(
                                 entry.accuracy >= 70
@@ -593,8 +594,19 @@ export function LeaderboardClient() {
                               {entry.accuracy}%
                             </span>
                           </TableCell>
-                          <TableCell className="px-3 py-3.5 text-right font-display text-base font-extrabold text-foreground tabular-nums sm:text-lg">
-                            {entry.points.toLocaleString()}
+                          <TableCell className="hidden text-right text-xs font-bold text-warning tabular-nums sm:table-cell">
+                            {entry.streakDays}d streak
+                          </TableCell>
+                          <TableCell className="hidden text-right text-xs font-semibold text-muted-foreground tabular-nums md:table-cell">
+                            {entry.examsTaken} exams
+                          </TableCell>
+                          <TableCell
+                            className={cn(
+                              "w-28 text-right font-display text-sm font-extrabold tabular-nums sm:w-32",
+                              isMe ? "text-accent-text" : "text-foreground"
+                            )}
+                          >
+                            {entry.points.toLocaleString()} pts
                           </TableCell>
                         </TableRow>
                       )

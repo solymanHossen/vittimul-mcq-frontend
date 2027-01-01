@@ -1,5 +1,6 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 
 interface StatCardProps {
   label: string
@@ -18,19 +19,19 @@ const TONE_STYLES = {
   },
   primary: {
     icon: "bg-accent text-accent-text",
-    value: "text-accent-text",
+    value: "text-foreground",
   },
   success: {
     icon: "bg-success-subtle text-success",
-    value: "text-success",
+    value: "text-foreground",
   },
   warning: {
     icon: "bg-warning-subtle text-warning",
-    value: "text-warning",
+    value: "text-foreground",
   },
   destructive: {
     icon: "bg-destructive-subtle text-destructive-text",
-    value: "text-destructive-text",
+    value: "text-foreground",
   },
 } as const
 
@@ -49,7 +50,8 @@ export function StatCard({
     <div
       data-slot="stat-card"
       className={cn(
-        "flex min-w-0 items-center gap-3 rounded-lg border border-border bg-surface-elevated px-3.5 py-2.5 shadow-2xs",
+        CARD_SURFACE_CLASS,
+        "flex min-w-0 items-center gap-3.5 px-4 py-3.5",
         className
       )}
     >
@@ -57,7 +59,7 @@ export function StatCard({
         <span
           aria-hidden="true"
           className={cn(
-            "flex size-9 shrink-0 items-center justify-center rounded-md [&_svg]:size-4.5",
+            "flex size-10 shrink-0 items-center justify-center rounded-xl [&_svg]:size-4.5",
             styles.icon
           )}
         >
@@ -65,26 +67,26 @@ export function StatCard({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-extrabold text-muted-foreground">
+        <p className="truncate text-xs font-semibold text-muted-foreground">
           {label}
         </p>
         <div className="mt-1 flex flex-wrap items-baseline gap-1">
           <p
             className={cn(
-              "text-xl leading-none font-extrabold tracking-tight wrap-anywhere tabular-nums sm:text-2xl",
+              "font-display text-xl leading-none font-extrabold tracking-tight wrap-anywhere tabular-nums sm:text-[22px]",
               styles.value
             )}
           >
             {value}
           </p>
           {unit && (
-            <span className="text-xs font-extrabold text-muted-foreground">
+            <span className="text-xs font-bold text-muted-foreground">
               {unit}
             </span>
           )}
         </div>
         {hint && (
-          <p className="mt-1 truncate text-xs font-bold text-muted-foreground">
+          <p className="mt-1 truncate text-xs font-semibold text-muted-foreground">
             {hint}
           </p>
         )}

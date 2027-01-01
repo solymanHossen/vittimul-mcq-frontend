@@ -24,7 +24,7 @@ export function SearchInput({
   return (
     <InputGroup
       className={cn(
-        "h-10 rounded-md border-border bg-surface-elevated shadow-2xs has-[[data-slot=input-group-control]:focus-visible]:border-primary",
+        "h-10 rounded-xl border-border bg-surface-elevated shadow-2xs has-[[data-slot=input-group-control]:focus-visible]:border-primary",
         containerClassName
       )}
     >

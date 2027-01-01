@@ -190,6 +190,7 @@ model User {
   dailyGoalMin         Int                     @default(30) @db.SmallInt
   streakDays           Int                     @default(0) @db.SmallInt
   contributorPoints    Int                     @default(0)
+  ankiPrefs            Json?
   disabledAt           DateTime?
   deletedAt            DateTime?
   lastActiveAt         DateTime?

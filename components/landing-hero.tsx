@@ -1,3 +1,9 @@
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
+import { cn } from "@/lib/utils"
+
 import Image from "next/image"
 import Link from "next/link"
 import { ArrowUpRight, BookOpen, Check, CirclePlay, Layers } from "lucide-react"
@@ -90,7 +96,11 @@ export function LandingHero() {
                   <Link
                     key={href}
                     href={href}
-                    className="group flex min-w-0 transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md items-center gap-4 rounded-2xl border border-border bg-surface-elevated shadow-sm p-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-24 sm:gap-3 xl:min-h-28 xl:gap-4 xl:p-5"
+                    className={cn(
+                      CARD_SURFACE_CLASS,
+                      CARD_INTERACTIVE_CLASS,
+                      "group flex min-w-0 items-center gap-4 p-4 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-24 sm:gap-3 xl:min-h-28 xl:gap-4 xl:p-5"
+                    )}
                   >
                     <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-background text-primary">
                       <Icon

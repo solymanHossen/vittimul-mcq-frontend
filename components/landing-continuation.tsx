@@ -1,3 +1,5 @@
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
+
 import Link from "next/link"
 import { ArrowUpRight, ChevronRight, Play, RotateCcw } from "lucide-react"
 import { SITE_CHANNEL } from "@/lib/site"
@@ -133,7 +135,7 @@ const RING_OFFSET = RING_CIRCUMFERENCE * (1 - RING_PROGRESS)
 
 export function LandingProgress() {
   return (
-    <div className="rounded-3xl border border-border bg-surface-elevated shadow-sm p-5 sm:p-6">
+    <div className={cn(CARD_SURFACE_CLASS, "p-4 sm:p-5")} >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-2xl leading-snug font-extrabold text-foreground sm:text-3xl">
           আপনার অগ্রগতি
@@ -241,7 +243,7 @@ export function LandingProgress() {
 
 export function LandingResources() {
   return (
-    <div className="rounded-3xl border border-border bg-surface-elevated shadow-sm p-5 sm:p-6">
+    <div className={cn(CARD_SURFACE_CLASS, "p-4 sm:p-5")} >
       <h2
         id="resources-title"
         className="text-2xl leading-snug font-extrabold text-foreground sm:text-3xl"

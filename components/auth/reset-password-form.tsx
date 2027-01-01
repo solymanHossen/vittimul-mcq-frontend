@@ -3,23 +3,25 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { ArrowLeft, Lock, ShieldCheck } from "lucide-react"
+import { KeyRound, Lock, ShieldCheck } from "lucide-react"
 import api, { ApiError } from "@/lib/api"
 import { resetPasswordSchema, type ResetPasswordInput } from "@/lib/validators"
 import { Button } from "@/components/ui/button"
 import {
-  AuthInput,
   AUTH_BUTTON_CLASS,
+  AUTH_CARD_CLASS,
   AUTH_DESCRIPTION_CLASS,
-  AUTH_EYEBROW_CLASS,
+  AUTH_DIVIDER_CLASS,
+  AUTH_FOOTER_LINK_CLASS,
+  AUTH_ICON_BADGE_CLASS,
   AUTH_LABEL_CLASS,
-  AUTH_TITLE_ACCENT_CLASS,
-  AUTH_TITLE_ACCENT_STYLE,
-  AUTH_TITLE_BASE_STYLE,
   AUTH_TITLE_CLASS,
-  PasswordVisibilityToggle,
+  AuthInlineInput,
+  AuthShowHidePill,
+  PasswordPolicyPills,
+  PasswordStrengthMeter,
 } from "@/components/auth/auth-input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
@@ -51,6 +53,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
     register,
     handleSubmit,
     setValue,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<ResetPasswordInput>({
     resolver: zodResolver(resetPasswordSchema),
@@ -61,31 +64,44 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
     },
   })
 
+  const watchedPassword = useWatch({ control, name: "password" }) ?? ""
+
   useEffect(() => {
     setValue("token", token)
   }, [token, setValue])
 
   if (!token) {
     return (
-      <Card className="w-full gap-5 rounded-none border-0 bg-transparent p-0 text-left shadow-none">
-        <CardHeader className="gap-2 p-0">
-          <CardTitle
-            role="heading"
-            aria-level={1}
-            style={AUTH_TITLE_BASE_STYLE}
-            className={AUTH_TITLE_CLASS}
-          >
-            This link is no longer valid
-          </CardTitle>
-          <CardDescription className={AUTH_DESCRIPTION_CLASS}>
-            This password reset link is invalid or has expired. Please request a
-            new link.
-          </CardDescription>
+      <Card className={AUTH_CARD_CLASS}>
+        <CardHeader className="flex flex-col items-start gap-3 p-0 text-left sm:gap-3.5">
+          <span className={AUTH_ICON_BADGE_CLASS}>
+            <KeyRound aria-hidden="true" strokeWidth={1.9} className="size-5" />
+          </span>
+          <div className="flex flex-col gap-1.5">
+            <CardTitle
+              role="heading"
+              aria-level={1}
+              className={AUTH_TITLE_CLASS}
+            >
+              This link is no longer valid
+            </CardTitle>
+            <CardDescription className={AUTH_DESCRIPTION_CLASS}>
+              This password reset link is invalid or has expired. Please request
+              a new link.
+            </CardDescription>
+          </div>
         </CardHeader>
-        <CardFooter className="justify-start border-0 bg-transparent p-0">
+        <CardFooter className="flex-col items-stretch gap-4 border-0 bg-transparent px-0 pt-0 pb-6 sm:gap-5 sm:pb-10">
           <Button asChild size="lg" className={AUTH_BUTTON_CLASS}>
             <Link href="/forgot-password">Request a new link</Link>
           </Button>
+          <div aria-hidden="true" className={AUTH_DIVIDER_CLASS} />
+          <p className="text-center text-[15px] leading-[1.25] font-semibold text-[#475569] sm:text-[15.5px] dark:text-[#a8b8cc]">
+            Remembered your password?{" "}
+            <Link href="/login" className={AUTH_FOOTER_LINK_CLASS}>
+              Sign in
+            </Link>
+          </p>
         </CardFooter>
       </Card>
     )
@@ -109,103 +125,100 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   }
 
   return (
-    <Card className="w-full gap-4 rounded-none border-0 bg-transparent p-0 shadow-none sm:gap-5">
-      <CardHeader className="flex flex-col gap-1.5 p-0 text-left sm:gap-2">
-        <span className={AUTH_EYEBROW_CLASS}>
-          <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>Security update</span>
+    <Card className={AUTH_CARD_CLASS}>
+      <CardHeader className="flex flex-col items-start gap-3 p-0 text-left sm:gap-3.5">
+        <span className={AUTH_ICON_BADGE_CLASS}>
+          <ShieldCheck
+            aria-hidden="true"
+            strokeWidth={1.9}
+            className="size-5"
+          />
         </span>
-        <CardTitle
-          role="heading"
-          aria-level={1}
-          style={AUTH_TITLE_BASE_STYLE}
-          className={AUTH_TITLE_CLASS}
-        >
-          Create a new{" "}
-          <span
-            style={AUTH_TITLE_ACCENT_STYLE}
-            className={AUTH_TITLE_ACCENT_CLASS}
-          >
-            password
-          </span>
-        </CardTitle>
-        <CardDescription className={AUTH_DESCRIPTION_CLASS}>
-          Choose a strong new password to keep your account secure.
-        </CardDescription>
+        <div className="flex flex-col gap-1.5">
+          <CardTitle role="heading" aria-level={1} className={AUTH_TITLE_CLASS}>
+            Create a new password
+          </CardTitle>
+          <CardDescription className={AUTH_DESCRIPTION_CLASS}>
+            Choose a strong password for your account.
+          </CardDescription>
+        </div>
       </CardHeader>
 
       <form
         onSubmit={handleSubmit(onSubmit)}
         noValidate
-        className="flex flex-col gap-4 sm:gap-5"
+        className="flex flex-col gap-5 sm:gap-6"
       >
         <input type="hidden" {...register("token")} />
 
         <CardContent className="p-0">
-          <FieldGroup className="gap-3.5 sm:gap-4">
+          <FieldGroup className="gap-4">
             {serverError && (
               <Alert variant="destructive" role="alert">
                 <AlertDescription>{serverError}</AlertDescription>
               </Alert>
             )}
 
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
-              <Field
-                data-invalid={Boolean(errors.password) || undefined}
-                data-disabled={isSubmitting || undefined}
-              >
-                <FieldLabel htmlFor="password" className={AUTH_LABEL_CLASS}>
-                  New password
-                </FieldLabel>
-                <AuthInput
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Min. 8 characters"
-                  autoComplete="new-password"
-                  disabled={isSubmitting}
-                  icon={<Lock aria-hidden="true" />}
-                  endAdornment={
-                    <PasswordVisibilityToggle
-                      visible={showPassword}
-                      onToggle={() => setShowPassword((prev) => !prev)}
-                    />
-                  }
-                  aria-invalid={Boolean(errors.password)}
-                  {...register("password")}
-                />
-                <FieldError errors={[errors.password]} className="pl-1" />
-              </Field>
+            <Field
+              className="gap-2"
+              data-invalid={Boolean(errors.password) || undefined}
+              data-disabled={isSubmitting || undefined}
+            >
+              <FieldLabel htmlFor="password" className={AUTH_LABEL_CLASS}>
+                New password
+              </FieldLabel>
+              <AuthInlineInput
+                id="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Min. 8 characters"
+                autoComplete="new-password"
+                disabled={isSubmitting}
+                icon={<Lock />}
+                endAdornment={
+                  <AuthShowHidePill
+                    visible={showPassword}
+                    onToggle={() => setShowPassword((prev) => !prev)}
+                  />
+                }
+                aria-invalid={Boolean(errors.password)}
+                {...register("password")}
+              />
+              <FieldError errors={[errors.password]} className="pl-0.5" />
+            </Field>
 
-              <Field
-                data-invalid={Boolean(errors.confirmPassword) || undefined}
-                data-disabled={isSubmitting || undefined}
+            <Field
+              className="gap-2"
+              data-invalid={Boolean(errors.confirmPassword) || undefined}
+              data-disabled={isSubmitting || undefined}
+            >
+              <FieldLabel
+                htmlFor="confirmPassword"
+                className={AUTH_LABEL_CLASS}
               >
-                <FieldLabel
-                  htmlFor="confirmPassword"
-                  className={AUTH_LABEL_CLASS}
-                >
-                  Confirm new password
-                </FieldLabel>
-                <AuthInput
-                  id="confirmPassword"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Re-enter password"
-                  autoComplete="new-password"
-                  disabled={isSubmitting}
-                  icon={<Lock aria-hidden="true" />}
-                  aria-invalid={Boolean(errors.confirmPassword)}
-                  {...register("confirmPassword")}
-                />
-                <FieldError
-                  errors={[errors.confirmPassword]}
-                  className="pl-1"
-                />
-              </Field>
-            </div>
+                Confirm new password
+              </FieldLabel>
+              <AuthInlineInput
+                id="confirmPassword"
+                type={showPassword ? "text" : "password"}
+                placeholder="Re-enter password"
+                autoComplete="new-password"
+                disabled={isSubmitting}
+                icon={<Lock />}
+                aria-invalid={Boolean(errors.confirmPassword)}
+                {...register("confirmPassword")}
+              />
+              <FieldError
+                errors={[errors.confirmPassword]}
+                className="pl-0.5"
+              />
+            </Field>
+
+            <PasswordStrengthMeter password={watchedPassword} />
+            <PasswordPolicyPills password={watchedPassword} />
           </FieldGroup>
         </CardContent>
 
-        <CardFooter className="flex-col items-stretch gap-3 border-0 bg-transparent p-0">
+        <CardFooter className="flex-col items-stretch gap-4 border-0 bg-transparent px-0 pt-0 pb-6 sm:gap-5 sm:pb-10">
           <Button
             type="submit"
             size="lg"
@@ -213,16 +226,17 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
             disabled={isSubmitting}
           >
             {isSubmitting && <Spinner data-icon="inline-start" />}
-            {isSubmitting ? "Updating password..." : "Save new password"}
+            {isSubmitting ? "Updating password..." : "Save New Password"}
           </Button>
 
-          <Link
-            href="/login"
-            className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground sm:text-[15px]"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            Back to Sign In
-          </Link>
+          <div aria-hidden="true" className={AUTH_DIVIDER_CLASS} />
+
+          <p className="text-center text-[15px] leading-[1.25] font-semibold text-[#475569] sm:text-[15.5px] dark:text-[#a8b8cc]">
+            Link expired?{" "}
+            <Link href="/forgot-password" className={AUTH_FOOTER_LINK_CLASS}>
+              Request a new link
+            </Link>
+          </p>
         </CardFooter>
       </form>
     </Card>

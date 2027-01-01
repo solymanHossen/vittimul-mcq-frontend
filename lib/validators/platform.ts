@@ -109,9 +109,46 @@ export const updateStudyDeckCardSchema = z.object({
   back: z.string().trim().min(1).max(2000).optional(),
   note: z.string().trim().max(2000).optional(),
   targetDeckId: z.string().regex(SAFE_ID).optional(),
+  eventKey: z
+    .string()
+    .trim()
+    .min(4)
+    .max(64)
+    .regex(/^[a-zA-Z0-9:_-]+$/)
+    .optional(),
   rating: z
     .union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
     .optional(),
+})
+
+export const ankiStudyPrefsSchema = z.object({
+  syncMode: z.enum(["AUTO", "ON_EXIT", "BEFORE_STUDY"]).default("AUTO"),
+  syncBeforeStudy: z.boolean().default(true),
+  autoSyncOnExit: z.boolean().default(true),
+  dailyNewLimit: z.coerce.number().int().min(5).max(100).default(20),
+  dailyReviewLimit: z.coerce.number().int().min(20).max(500).default(200),
+  showIntervalPreviews: z.boolean().default(true),
+  keyboardShortcuts: z.boolean().default(true),
+})
+
+export const ankiSyncBatchSchema = z.object({
+  ratings: z
+    .array(
+      z.object({
+        eventKey: z
+          .string()
+          .trim()
+          .min(4)
+          .max(64)
+          .regex(/^[a-zA-Z0-9:_-]+$/),
+        deckId: z.string().regex(SAFE_ID),
+        cardId: z.string().regex(SAFE_ID),
+        rating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+        reviewedAtMs: z.number().int().positive().optional(),
+      })
+    )
+    .min(1)
+    .max(100),
 })
 
 export const createChallengeSchema = z.object({

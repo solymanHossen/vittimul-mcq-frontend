@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 import { useEffect, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import api from "@/lib/api"
@@ -256,7 +260,11 @@ export function LandingQuestionBank() {
                 key={query}
                 style={style}
                 href={`/question-bank?q=${encodeURIComponent(query)}`}
-                className="group flex min-w-0 items-center gap-3 rounded-xl border border-border bg-surface-elevated p-4 shadow-sm transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-4"
+                className={cn(
+                  CARD_SURFACE_CLASS,
+                  CARD_INTERACTIVE_CLASS,
+                  "group flex min-w-0 items-center gap-3 p-4 ease-out focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:p-4"
+                )}
               >
                 <span
                   className={cn(

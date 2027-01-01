@@ -384,53 +384,70 @@ describe("React Hook Form Auth Components", () => {
     })
   })
 
-  it("AuthShell preserves login and shows unique imagery for other auth flows", () => {
+  it("AuthShell renders tailored Figma images and showcase copy across all auth flows", () => {
     mockPathname = "/login"
     const { rerender } = render(
       <AuthShell>
         <div>Form Slot</div>
       </AuthShell>
     )
-    expect(screen.getByText("Prepare with confidence.")).toBeInTheDocument()
+    expect(screen.getAllByText("Study smarter.").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("Score higher.").length).toBeGreaterThan(0)
     expect(screen.getByRole("link", { name: /back to home/i })).toHaveAttribute(
       "href",
       "/"
     )
     expect(screen.getByText("Form Slot")).toBeInTheDocument()
-    expect(screen.getByAltText(/two students studying/i)).toBeInTheDocument()
-    for (const [path, guidance, imageAlt] of [
+    expect(
+      screen.getByAltText(/minimalist sunlit study desk/i)
+    ).toBeInTheDocument()
+    for (const [path, line1, line2, imgAlt, backLabel, backHref] of [
       [
         "/register",
-        "Prepare with confidence.",
-        "Student holding books in a library",
-      ],
-      [
-        "/forgot-password",
-        "Never lose your progress.",
-        "Student checking account recovery details on a phone in a library",
-      ],
-      [
-        "/reset-password/token",
-        "Stay protected.",
-        "Student checking account recovery details on a phone in a library",
+        "Start strong.",
+        "Stay consistent.",
+        /open blank planner/i,
+        /back to home/i,
+        "/",
       ],
       [
         "/verify-email",
-        "Verify to begin.",
-        "Student studying with a notebook in a library",
+        "One last step.",
+        "Ready to learn.",
+        /cobalt wax seal/i,
+        /back to sign in/i,
+        "/login",
       ],
-    ]) {
-      mockPathname = path!
+      [
+        "/forgot-password",
+        "Never lose",
+        "your progress.",
+        /brushed-silver and cobalt key/i,
+        /back to sign in/i,
+        "/login",
+      ],
+      [
+        "/reset-password/token",
+        "Stay secure.",
+        "Keep learning.",
+        /matte-white and silver padlock/i,
+        /back to sign in/i,
+        "/login",
+      ],
+    ] as const) {
+      mockPathname = path
       rerender(
         <AuthShell>
           <div>Form Slot</div>
         </AuthShell>
       )
-      expect(screen.getByText(guidance!)).toBeInTheDocument()
-      expect(screen.getByAltText(imageAlt!)).toBeInTheDocument()
-      expect(
-        screen.getByRole("link", { name: /back to home/i })
-      ).toHaveAttribute("href", "/")
+      expect(screen.getAllByText(line1).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(line2).length).toBeGreaterThan(0)
+      expect(screen.getByAltText(imgAlt)).toBeInTheDocument()
+      expect(screen.getByRole("link", { name: backLabel })).toHaveAttribute(
+        "href",
+        backHref
+      )
       expect(
         screen.getByRole("link", { name: /vittimul mcq home/i })
       ).toHaveAttribute("href", "/")

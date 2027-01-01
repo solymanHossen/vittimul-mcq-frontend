@@ -1,5 +1,7 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
+
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import {
@@ -21,7 +23,6 @@ import { queryKeys } from "@/lib/query-client"
 import {
   formatNotificationRelativeTime,
   getNotificationMeta,
-  groupNotificationsByDay,
   sanitizeNotificationHref,
 } from "@/lib/notifications"
 import { NotificationIcon } from "@/components/platform/notification-icon"
@@ -33,8 +34,8 @@ import { cn } from "@/lib/utils"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { EmptyState } from "@/components/ui/empty-state"
+import { PageHeader } from "@/components/ui/page-header"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 
@@ -45,20 +46,18 @@ interface NotificationPagePayload {
   hasMore: boolean
 }
 
-const FILTER_OPTIONS = [
-  { value: "ALL", label: "All" },
-  { value: "UNREAD", label: "Unread" },
-] as const
-
-const CATEGORY_OPTIONS: Array<{
-  value: "ALL" | NotificationCategory
+const PRIMARY_FILTERS: Array<{
+  key: string
   label: string
+  filter: "ALL" | "UNREAD"
+  category: "ALL" | NotificationCategory
 }> = [
-  { value: "ALL", label: "All types" },
-  { value: "EXAMS", label: "Exams" },
-  { value: "STUDY", label: "Study" },
-  { value: "SOCIAL", label: "Social" },
-  { value: "SYSTEM", label: "System" },
+  { key: "ALL", label: "All", filter: "ALL", category: "ALL" },
+  { key: "UNREAD", label: "Unread", filter: "UNREAD", category: "ALL" },
+  { key: "EXAMS", label: "Exams", filter: "ALL", category: "EXAMS" },
+  { key: "STUDY", label: "Study", filter: "ALL", category: "STUDY" },
+  { key: "SOCIAL", label: "Social", filter: "ALL", category: "SOCIAL" },
+  { key: "SYSTEM", label: "System", filter: "ALL", category: "SYSTEM" },
 ]
 
 export function NotificationsCenterClient() {
@@ -178,57 +177,74 @@ export function NotificationsCenterClient() {
 
   const unreadCount = listQuery.data?.pages[0]?.unreadCount ?? 0
   const hasReadItems = allNotifications.some((n) => n.read)
-  const grouped = useMemo(
-    () => groupNotificationsByDay(allNotifications, mountNowMs),
-    [allNotifications, mountNowMs]
-  )
+  const grouped = useMemo(() => {
+    const now = new Date(mountNowMs)
+    const startOfToday = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate()
+    ).getTime()
+    const today: WorkspaceNotification[] = []
+    const earlier: WorkspaceNotification[] = []
+    for (const item of allNotifications) {
+      if (item.createdAtMs >= startOfToday) today.push(item)
+      else earlier.push(item)
+    }
+    const groups: Array<{ label: string; items: WorkspaceNotification[] }> = []
+    if (today.length > 0) groups.push({ label: "Today", items: today })
+    if (earlier.length > 0) groups.push({ label: "Earlier", items: earlier })
+    return groups
+  }, [allNotifications, mountNowMs])
+
+  const activeFilterKey =
+    filter === "UNREAD" ? "UNREAD" : category === "ALL" ? "ALL" : category
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
-            <Bell className="size-5" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
-                Notifications
-              </h1>
-              {unreadCount > 0 && (
-                <Badge variant="accent" className="font-bold tabular-nums">
-                  {unreadCount} unread
-                </Badge>
-              )}
+      {/* Header with inline pill filters & Mark all read */}
+      <PageHeader
+        title="Notifications"
+        subtitle="Stay updated on live exams, FSRS reviews, and battle invites."
+        actions={
+          <>
+            <div
+              role="group"
+              aria-label="Filter notifications"
+              className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-[14px] border border-border/70 bg-muted/75 p-1 sm:rounded-full"
+            >
+              {PRIMARY_FILTERS.map((opt) => {
+                const active = activeFilterKey === opt.key
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setFilter(opt.filter)
+                      setCategory(opt.category)
+                    }}
+                    className={cn(
+                      "rounded-full px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:text-[13px]",
+                      active
+                        ? "bg-surface-elevated font-extrabold text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {opt.label}
+                    {opt.key === "UNREAD" && unreadCount > 0
+                      ? ` (${unreadCount})`
+                      : ""}
+                  </button>
+                )
+              })}
             </div>
-            <p className="text-xs font-medium text-muted-foreground sm:text-sm">
-              Exam reminders, results, spaced reviews, battles, and system
-              updates.
-            </p>
-          </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void listQuery.refetch()}
-            disabled={listQuery.isFetching}
-          >
-            <RefreshCw
-              data-icon="inline-start"
-              aria-hidden="true"
-              className={cn(listQuery.isFetching && "animate-spin")}
-            />
-            Refresh
-          </Button>
-          {unreadCount > 0 && (
             <Button
               type="button"
+              variant="outline"
               size="sm"
-              disabled={markAllReadMutation.isPending}
+              className="rounded-xl border-border/70 bg-muted/70 font-bold hover:bg-muted"
+              disabled={markAllReadMutation.isPending || unreadCount === 0}
               onClick={() => markAllReadMutation.mutate()}
             >
               {markAllReadMutation.isPending ? (
@@ -238,87 +254,46 @@ export function NotificationsCenterClient() {
               )}
               Mark all read
             </Button>
-          )}
-          {hasReadItems && (
+
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              disabled={clearReadMutation.isPending}
-              onClick={() => clearReadMutation.mutate()}
+              size="icon-sm"
+              aria-label="Refresh notifications"
+              title="Refresh notifications"
+              onClick={() => void listQuery.refetch()}
+              disabled={listQuery.isFetching}
             >
-              {clearReadMutation.isPending ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <Trash2 data-icon="inline-start" aria-hidden="true" />
-              )}
-              Clear read
+              <RefreshCw
+                aria-hidden="true"
+                className={cn(listQuery.isFetching && "animate-spin")}
+              />
             </Button>
-          )}
-        </div>
-      </div>
 
-      {/* Filters */}
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface-elevated p-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-        <div
-          role="group"
-          aria-label="Filter notifications by read state"
-          className="inline-flex w-fit items-center gap-1 rounded-lg bg-muted/70 p-1"
-        >
-          {FILTER_OPTIONS.map((opt) => {
-            const active = filter === opt.value
-            return (
-              <button
-                key={opt.value}
+            {hasReadItems && (
+              <Button
                 type="button"
-                aria-pressed={active}
-                onClick={() => setFilter(opt.value)}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-xs font-bold transition-colors",
-                  active
-                    ? "bg-surface-elevated text-foreground shadow-2xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
+                variant="outline"
+                size="sm"
+                className="rounded-xl font-bold"
+                disabled={clearReadMutation.isPending}
+                onClick={() => clearReadMutation.mutate()}
               >
-                {opt.label}
-                {opt.value === "UNREAD" && unreadCount > 0
-                  ? ` (${unreadCount})`
-                  : ""}
-              </button>
-            )
-          })}
-        </div>
-
-        <div
-          role="group"
-          aria-label="Filter notifications by category"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          {CATEGORY_OPTIONS.map((opt) => {
-            const active = category === opt.value
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setCategory(opt.value)}
-                className={cn(
-                  "rounded-md border px-2.5 py-1 text-xs font-bold transition-colors",
-                  active
-                    ? "border-primary/40 bg-accent text-accent-text"
-                    : "border-border bg-background text-muted-foreground hover:border-primary/30 hover:text-foreground"
+                {clearReadMutation.isPending ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Trash2 data-icon="inline-start" aria-hidden="true" />
                 )}
-              >
-                {opt.label}
-              </button>
-            )
-          })}
-        </div>
-      </div>
+                Clear read
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* Error State */}
       {listQuery.isError && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="rounded-2xl">
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
             <span>Unable to load notifications right now.</span>
             <Button
@@ -335,157 +310,198 @@ export function NotificationsCenterClient() {
 
       {/* Loading State */}
       {listQuery.isLoading ? (
-        <div className="flex flex-col gap-3">
+        <div
+          className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 p-4 sm:p-5")}
+        >
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-20 w-full rounded-xl" />
+            <Skeleton key={i} className="h-18 w-full rounded-[14px]" />
           ))}
         </div>
       ) : grouped.length === 0 ? (
-        <Card className="rounded-xl border-border bg-surface-elevated">
-          <CardContent className="p-8">
-            <EmptyState
-              icon={<Bell aria-hidden="true" />}
-              title={
-                filter === "UNREAD"
-                  ? "All caught up!"
-                  : "No notifications found"
-              }
-              description={
-                filter === "UNREAD" || category !== "ALL"
-                  ? "Try clearing your filters to see earlier updates."
-                  : "Exam alerts, results, and study reminders will appear here."
-              }
-              action={
-                filter !== "ALL" || category !== "ALL" ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setFilter("ALL")
-                      setCategory("ALL")
-                    }}
-                  >
-                    Show all notifications
-                  </Button>
-                ) : undefined
-              }
-            />
-          </CardContent>
-        </Card>
+        <div className={cn(CARD_SURFACE_CLASS, "p-8")}>
+          <EmptyState
+            icon={<Bell aria-hidden="true" />}
+            title={
+              filter === "UNREAD"
+                ? "All caught up!"
+                : "No notifications found"
+            }
+            description={
+              filter === "UNREAD" || category !== "ALL"
+                ? "Try clearing your filters to see earlier updates."
+                : "Exam alerts, results, and study reminders will appear here."
+            }
+            className="border-0 bg-transparent"
+            action={
+              filter !== "ALL" || category !== "ALL" ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setFilter("ALL")
+                    setCategory("ALL")
+                  }}
+                >
+                  Show all notifications
+                </Button>
+              ) : undefined
+            }
+          />
+        </div>
       ) : (
         <div className="flex flex-col gap-5">
-          {grouped.map((group) => (
-            <section
-              key={group.label}
-              aria-label={group.label}
-              className="flex flex-col gap-2"
-            >
-              <h2 className="px-1 text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
-                {group.label}
-              </h2>
-              <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-2xs">
-                {group.items.map((item) => {
-                  const meta = getNotificationMeta(item.type)
-                  const safeHref = sanitizeNotificationHref(item.href)
-                  const relTime = formatNotificationRelativeTime(
-                    item.createdAtMs,
-                    mountNowMs
-                  )
-                  const exactTime = new Date(item.createdAtMs).toLocaleString()
-                  return (
-                    <article
-                      key={item.id}
-                      className={cn(
-                        "group flex items-start gap-3 p-4 transition-colors hover:bg-muted/40",
-                        !item.read && "bg-accent/25"
-                      )}
-                    >
-                      <NotificationIcon type={item.type} size="md" />
-
-                      <Link
-                        href={safeHref}
-                        onClick={() => {
-                          if (!item.read) {
-                            toggleReadMutation.mutate({
-                              id: item.id,
-                              read: true,
-                            })
-                          }
-                        }}
-                        className="flex min-w-0 flex-1 flex-col gap-1 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+          <div
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "flex flex-col gap-5 p-4 sm:p-5"
+            )}
+          >
+            {grouped.map((group) => (
+              <section
+                key={group.label}
+                aria-label={group.label}
+                className="flex flex-col gap-2.5"
+              >
+                <h2 className="px-1 text-xs font-extrabold tracking-wide text-muted-foreground">
+                  {group.label}
+                </h2>
+                <div className="flex flex-col gap-2.5">
+                  {group.items.map((item) => {
+                    const meta = getNotificationMeta(item.type)
+                    const safeHref = sanitizeNotificationHref(item.href)
+                    const relTime = formatNotificationRelativeTime(
+                      item.createdAtMs,
+                      mountNowMs
+                    )
+                    const exactTime = new Date(
+                      item.createdAtMs
+                    ).toLocaleString()
+                    return (
+                      <article
+                        key={item.id}
+                        className={cn(
+                          "group flex flex-col gap-3 rounded-[14px] px-4 py-3.5 transition-colors sm:flex-row sm:items-center sm:gap-3.5",
+                          item.read
+                            ? "bg-muted/40 hover:bg-muted/65"
+                            : "bg-accent/40 hover:bg-accent/60"
+                        )}
                       >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-sm leading-snug font-bold text-foreground">
-                            {item.title}
-                          </h3>
-                          {!item.read && (
-                            <span
-                              aria-label="Unread"
-                              className="size-2 shrink-0 rounded-full bg-primary"
-                            />
-                          )}
-                          <Badge
-                            variant="outline"
-                            className="rounded-sm px-1.5 py-0 text-[11px] font-semibold"
-                          >
-                            {meta.label}
-                          </Badge>
-                        </div>
-                        <p className="text-xs leading-relaxed font-medium text-muted-foreground sm:text-sm">
-                          {item.body}
-                        </p>
-                        <time
-                          dateTime={new Date(item.createdAtMs).toISOString()}
-                          title={exactTime}
-                          className="text-xs font-medium text-muted-foreground/90 tabular-nums"
-                        >
-                          {relTime}
-                        </time>
-                      </Link>
+                        <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                          <NotificationIcon
+                            type={item.type}
+                            size="md"
+                            className="rounded-xl"
+                          />
 
-                      <div className="flex shrink-0 items-center gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={
-                            item.read ? "Mark as unread" : "Mark as read"
-                          }
-                          title={item.read ? "Mark as unread" : "Mark as read"}
-                          disabled={toggleReadMutation.isPending}
-                          onClick={() =>
-                            toggleReadMutation.mutate({
-                              id: item.id,
-                              read: !item.read,
-                            })
-                          }
-                        >
-                          {item.read ? (
-                            <MailOpen aria-hidden="true" />
-                          ) : (
-                            <MailCheck aria-hidden="true" />
-                          )}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label="Remove notification"
-                          title="Remove notification"
-                          className="text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
-                          disabled={deleteOneMutation.isPending}
-                          onClick={() => deleteOneMutation.mutate(item.id)}
-                        >
-                          <Trash2 aria-hidden="true" />
-                        </Button>
-                      </div>
-                    </article>
-                  )
-                })}
-              </div>
-            </section>
-          ))}
+                          <Link
+                            href={safeHref}
+                            onClick={() => {
+                              if (!item.read) {
+                                toggleReadMutation.mutate({
+                                  id: item.id,
+                                  read: true,
+                                })
+                              }
+                            }}
+                            className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                          >
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-[15px] leading-snug font-extrabold text-foreground">
+                                {item.title}
+                              </h3>
+                              {!item.read && (
+                                <span
+                                  aria-label="Unread"
+                                  className="size-2 shrink-0 rounded-full bg-primary"
+                                />
+                              )}
+                              <Badge variant="outline" className="text-[11px]">
+                                {meta.label}
+                              </Badge>
+                            </div>
+                            <p className="text-[13px] leading-relaxed font-medium text-muted-foreground">
+                              {item.body}
+                            </p>
+                          </Link>
+                        </div>
+
+                        <div className="flex shrink-0 items-center justify-end gap-2 sm:pl-2">
+                          <time
+                            dateTime={new Date(item.createdAtMs).toISOString()}
+                            title={exactTime}
+                            className="text-xs font-semibold whitespace-nowrap text-muted-foreground tabular-nums"
+                          >
+                            {relTime}
+                          </time>
+
+                          <Button
+                            asChild
+                            variant={item.read ? "outline" : "default"}
+                            size="xs"
+                            className="h-8 rounded-xl px-3.5 font-bold"
+                          >
+                            <Link
+                              href={safeHref}
+                              onClick={() => {
+                                if (!item.read) {
+                                  toggleReadMutation.mutate({
+                                    id: item.id,
+                                    read: true,
+                                  })
+                                }
+                              }}
+                            >
+                              View
+                            </Link>
+                          </Button>
+
+                          <div className="flex items-center gap-0.5">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={
+                                item.read ? "Mark as unread" : "Mark as read"
+                              }
+                              title={
+                                item.read ? "Mark as unread" : "Mark as read"
+                              }
+                              disabled={toggleReadMutation.isPending}
+                              onClick={() =>
+                                toggleReadMutation.mutate({
+                                  id: item.id,
+                                  read: !item.read,
+                                })
+                              }
+                            >
+                              {item.read ? (
+                                <MailOpen aria-hidden="true" />
+                              ) : (
+                                <MailCheck aria-hidden="true" />
+                              )}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label="Remove notification"
+                              title="Remove notification"
+                              className="text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                              disabled={deleteOneMutation.isPending}
+                              onClick={() => deleteOneMutation.mutate(item.id)}
+                            >
+                              <Trash2 aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
 
           {listQuery.hasNextPage && (
             <div className="flex justify-center pt-1">
@@ -493,6 +509,7 @@ export function NotificationsCenterClient() {
                 type="button"
                 variant="outline"
                 size="sm"
+                className="rounded-xl font-bold"
                 disabled={listQuery.isFetchingNextPage}
                 onClick={() => void listQuery.fetchNextPage()}
               >

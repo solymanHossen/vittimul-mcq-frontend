@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -15,6 +19,7 @@ import {
   ManualCardDialog,
 } from "@/components/platform/anki-deck-dialogs"
 import { AnkiDeckStudy } from "@/components/platform/anki-deck-study"
+import type { ZenNavTab } from "@/components/platform/anki-zen-views"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -46,7 +51,7 @@ import type {
 } from "@/types/study-deck"
 import {
   ArrowLeft,
-  ArrowRight,
+  ChevronDown,
   Download,
   FilterX,
   FolderInput,
@@ -54,9 +59,8 @@ import {
   Pencil,
   Play,
   Plus,
-  Search,
   RefreshCw,
-  ChevronDown,
+  Search,
   Trash2,
 } from "lucide-react"
 
@@ -90,6 +94,7 @@ export function AnkiDeckWorkspace({
   initialStudyAll = false,
   onBack,
   onDeleted,
+  onNavigateTab,
 }: {
   deckId: string
   allDecks: StudyDeckSummary[]
@@ -97,6 +102,7 @@ export function AnkiDeckWorkspace({
   initialStudyAll?: boolean
   onBack: () => void
   onDeleted: () => void
+  onNavigateTab?: (tab: ZenNavTab) => void
 }) {
   const queryClient = useQueryClient()
   const [studying, setStudying] = useState(initialStudying)
@@ -225,6 +231,7 @@ export function AnkiDeckWorkspace({
       <AnkiDeckStudy
         deckId={deckId}
         initialStudyAll={studyAll}
+        onNavigateTab={onNavigateTab}
         onBack={() => {
           setStudying(false)
           setStudyAll(false)
@@ -267,30 +274,30 @@ export function AnkiDeckWorkspace({
       value: "NEW",
       label: "New",
       count: deck?.newCount,
-      tone: "text-accent-text",
+      surface: "bg-accent/55 text-accent-text",
     },
     {
       value: "RELEARN",
       label: "Learning",
       count: deck?.learningCount,
-      tone: "text-destructive-text",
+      surface: "bg-destructive-subtle/75 text-destructive-text",
     },
     {
       value: "DUE",
       label: "Due today",
       count: deck?.dueCount,
-      tone: "text-success",
+      surface: "bg-success-subtle/75 text-success",
     },
     {
       value: "ALL",
       label: "Total cards",
       count: deck?.totalCards,
-      tone: "text-foreground",
+      surface: "bg-muted/65 text-foreground",
     },
   ]
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-5 sm:gap-6">
+    <div className="flex w-full min-w-0 flex-col gap-5">
       {detailQuery.isError && (
         <QueryErrorAlert
           title="Could not load deck cards"
@@ -298,15 +305,15 @@ export function AnkiDeckWorkspace({
           onRetry={() => void detailQuery.refetch()}
         />
       )}
-      <header className="flex min-w-0 flex-col gap-5 rounded-3xl border border-border bg-surface-elevated p-5 sm:p-6">
+
+      <header
+        className={cn(
+          CARD_SURFACE_CLASS,
+          "flex min-w-0 flex-col gap-5 p-5 sm:p-6"
+        )}
+      >
         <div className="flex items-center justify-between gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            onClick={onBack}
-            className="h-11 rounded-xl px-3"
-          >
+          <Button type="button" variant="ghost" size="sm" onClick={onBack}>
             <ArrowLeft data-icon="inline-start" aria-hidden="true" />
             All decks
           </Button>
@@ -314,11 +321,10 @@ export function AnkiDeckWorkspace({
             <Button
               type="button"
               variant="ghost"
-              size="icon-lg"
+              size="icon-sm"
               aria-label="Refresh deck"
               disabled={detailQuery.isFetching}
               onClick={() => void detailQuery.refetch()}
-              className="rounded-xl"
             >
               {detailQuery.isFetching ? (
                 <Spinner />
@@ -331,9 +337,8 @@ export function AnkiDeckWorkspace({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon-lg"
+                  size="icon-sm"
                   aria-label="Deck actions"
-                  className="rounded-xl"
                 >
                   <MoreHorizontal aria-hidden="true" />
                 </Button>
@@ -346,7 +351,7 @@ export function AnkiDeckWorkspace({
                   <DropdownMenuItem
                     onClick={() => setEditDeckOpen(true)}
                     disabled={!deck}
-                    className="min-h-11 rounded-lg"
+                    className="min-h-10 rounded-lg"
                   >
                     <Pencil aria-hidden="true" />
                     Edit deck
@@ -363,7 +368,7 @@ export function AnkiDeckWorkspace({
                     }}
                     disabled={!deck || deleteDeckMutation.isPending}
                     variant="destructive"
-                    className="min-h-11 rounded-lg"
+                    className="min-h-10 rounded-lg"
                   >
                     <Trash2 aria-hidden="true" />
                     Delete deck
@@ -374,16 +379,16 @@ export function AnkiDeckWorkspace({
           </div>
         </div>
 
-        <div className="flex min-w-0 items-start gap-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-text">
+        <div className="flex min-w-0 items-start gap-3.5">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
             <CategoryBrandIcon
               iconKey={deck?.iconKey ?? "layers"}
-              className="size-6"
+              className="size-5"
             />
           </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-              <h1 className="min-w-0 text-3xl leading-tight font-bold tracking-tight wrap-anywhere sm:text-4xl">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h1 className="min-w-0 font-display text-2xl leading-tight font-extrabold tracking-tight wrap-anywhere text-foreground sm:text-[26px]">
                 {deck?.name ?? "Deck"}
               </h1>
               <span
@@ -392,23 +397,18 @@ export function AnkiDeckWorkspace({
                 aria-hidden="true"
               />
               {deck?.categoryName && (
-                <Badge
-                  variant="outline"
-                  className="rounded-full px-2.5 py-1 text-xs"
-                >
-                  {deck.categoryName}
-                </Badge>
+                <Badge variant="outline">{deck.categoryName}</Badge>
               )}
             </div>
             {deck?.description && (
-              <p className="line-clamp-2 text-base leading-relaxed text-muted-foreground">
+              <p className="line-clamp-2 text-sm leading-relaxed font-medium text-muted-foreground">
                 {deck.description}
               </p>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:flex md:flex-wrap">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
             type="button"
             size="lg"
@@ -417,22 +417,19 @@ export function AnkiDeckWorkspace({
               setStudyAll(readyCount === 0)
               setStudying(true)
             }}
-            className="h-14 rounded-2xl px-6 sm:col-span-2 md:mr-auto"
           >
             <Play data-icon="inline-start" aria-hidden="true" />
             {readyCount > 0 ? `Study now (${readyCount})` : "Practice all"}
-            <ArrowRight data-icon="inline-end" aria-hidden="true" />
           </Button>
           <Button
             type="button"
             variant="outline"
-            size="lg"
+            size="default"
             disabled={!deck}
             onClick={() => {
               setEditingCard(null)
               setAddCardOpen(true)
             }}
-            className="h-12 rounded-xl px-4"
           >
             <Plus data-icon="inline-start" aria-hidden="true" />
             Add card
@@ -440,16 +437,17 @@ export function AnkiDeckWorkspace({
           <Button
             type="button"
             variant="outline"
-            size="lg"
+            size="default"
             disabled={!deck}
             onClick={() => setImportOpen(true)}
-            className="h-12 rounded-xl px-4"
           >
             <Download data-icon="inline-start" aria-hidden="true" />
             Import MCQs
           </Button>
         </div>
+
         <Separator />
+
         <ToggleGroup
           type="single"
           value={stateFilter}
@@ -457,24 +455,22 @@ export function AnkiDeckWorkspace({
             if (value) setStateFilter(value as CardStateFilter)
           }}
           aria-label="Deck card counts and filters"
-          className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4"
+          className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-4"
         >
           {deckCounters.map((counter) => (
             <ToggleGroupItem
               key={counter.value}
               value={counter.value}
               aria-label={`Show ${counter.label.toLowerCase()}`}
-              className="flex h-auto min-h-24 flex-col items-start gap-1 rounded-2xl border border-transparent px-4 py-3 text-left data-[state=on]:border-primary/20 data-[state=on]:bg-accent/40"
+              className={cn(
+                "flex h-auto min-h-20 flex-col items-start gap-1 rounded-xl border border-transparent px-4 py-3 text-left transition-colors data-[state=on]:border-primary/35 data-[state=on]:ring-1 data-[state=on]:ring-primary/25",
+                counter.surface
+              )}
             >
-              <span
-                className={cn(
-                  "text-3xl leading-tight font-bold tracking-tight tabular-nums sm:text-4xl",
-                  counter.tone
-                )}
-              >
+              <span className="font-display text-2xl leading-tight font-extrabold tracking-tight tabular-nums sm:text-3xl">
                 {counter.count ?? "—"}
               </span>
-              <span className="text-sm font-normal text-muted-foreground">
+              <span className="text-xs font-bold opacity-85">
                 {counter.label}
               </span>
             </ToggleGroupItem>
@@ -493,7 +489,6 @@ export function AnkiDeckWorkspace({
             onValueChange={(value) => setStateFilter(value as CardStateFilter)}
             options={stateSegmentOptions}
             ariaLabel="Filter cards by status"
-            className="rounded-xl [&_[data-slot=toggle-group-item]]:h-11 [&_[data-slot=toggle-group-item]]:rounded-lg"
           />
           <div className="flex min-w-0 flex-1 xl:max-w-md xl:justify-end">
             <FilterSearchInput
@@ -501,7 +496,7 @@ export function AnkiDeckWorkspace({
               onChange={setSearch}
               placeholder="Search cards"
               ariaLabel="Search cards in this deck"
-              className="h-12 rounded-xl [&_[data-slot=input-group-button]]:size-11"
+              className="rounded-xl"
             />
           </div>
         </FilterToolbar>
@@ -509,13 +504,13 @@ export function AnkiDeckWorkspace({
 
       {detailQuery.isPending && !detailQuery.data ? (
         <div
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-3.5"
           role="status"
           aria-label="Loading deck cards"
           aria-busy="true"
         >
           {Array.from({ length: 4 }).map((_, index) => (
-            <Skeleton key={index} className="h-36 w-full rounded-3xl" />
+            <Skeleton key={index} className="h-32 w-full rounded-[20px]" />
           ))}
         </div>
       ) : detailQuery.isError &&
@@ -525,14 +520,12 @@ export function AnkiDeckWorkspace({
             icon={<Search aria-hidden="true" />}
             title="No matching cards"
             description="Try another status or search."
-            className="rounded-3xl"
             action={
               <Button
                 type="button"
-                size="lg"
+                size="sm"
                 variant="outline"
                 onClick={resetCardFilters}
-                className="rounded-xl"
               >
                 <FilterX data-icon="inline-start" aria-hidden="true" />
                 Reset filters
@@ -540,31 +533,32 @@ export function AnkiDeckWorkspace({
             }
           />
         ) : (
-          <section className="flex flex-col gap-5 rounded-3xl border border-border bg-surface-elevated p-5 sm:p-6">
-            <h2 className="text-2xl font-semibold tracking-tight">
+          <section
+            className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-4 p-5 sm:p-6")}
+          >
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
               Add your first cards
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => setImportOpen(true)}
-                className="group flex min-h-28 items-center gap-4 rounded-2xl border border-border p-4 text-left transition-colors hover:border-primary/40 hover:bg-accent/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+                className={cn(
+                  CARD_INTERACTIVE_CLASS,
+                  "flex min-h-24 cursor-pointer items-center gap-3.5 rounded-2xl border border-border bg-surface-elevated p-4 text-left hover:bg-accent/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                )}
               >
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-text">
-                  <Download className="size-6" aria-hidden="true" />
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                  <Download className="size-5" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xl font-semibold">
+                  <span className="block font-display text-base font-extrabold text-foreground">
                     Import MCQs
                   </span>
-                  <span className="mt-1 block text-sm text-muted-foreground">
+                  <span className="mt-0.5 block text-xs font-semibold text-muted-foreground">
                     Choose existing questions
                   </span>
                 </span>
-                <ArrowRight
-                  className="size-5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
               </button>
               <button
                 type="button"
@@ -572,23 +566,22 @@ export function AnkiDeckWorkspace({
                   setEditingCard(null)
                   setAddCardOpen(true)
                 }}
-                className="group flex min-h-28 items-center gap-4 rounded-2xl border border-border p-4 text-left transition-colors hover:border-primary/40 hover:bg-accent/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
+                className={cn(
+                  CARD_INTERACTIVE_CLASS,
+                  "flex min-h-24 cursor-pointer items-center gap-3.5 rounded-2xl border border-border bg-surface-elevated p-4 text-left hover:bg-accent/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                )}
               >
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-text">
-                  <Plus className="size-6" aria-hidden="true" />
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                  <Plus className="size-5" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xl font-semibold">
+                  <span className="block font-display text-base font-extrabold text-foreground">
                     Write a card
                   </span>
-                  <span className="mt-1 block text-sm text-muted-foreground">
+                  <span className="mt-0.5 block text-xs font-semibold text-muted-foreground">
                     Add a question and answer
                   </span>
                 </span>
-                <ArrowRight
-                  className="size-5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
               </button>
             </div>
           </section>
@@ -596,7 +589,7 @@ export function AnkiDeckWorkspace({
       ) : (
         <section
           aria-label="Cards in this deck"
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-3.5"
         >
           {visibleCards.map((card, index) => {
             const pill = STATE_PILL[card.cardState]
@@ -605,25 +598,18 @@ export function AnkiDeckWorkspace({
             return (
               <article
                 key={card.id}
-                className="flex min-w-0 flex-col gap-4 rounded-3xl border border-border bg-surface-elevated p-5 sm:p-6"
+                className={cn(
+                  CARD_SURFACE_CLASS,
+                  "flex min-w-0 flex-col gap-3.5 p-5"
+                )}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span className="text-sm text-muted-foreground tabular-nums">
+                    <span className="text-xs font-bold text-muted-foreground tabular-nums">
                       #{index + 1}
                     </span>
-                    <Badge
-                      className={cn(
-                        "rounded-full px-2.5 py-1 text-xs font-medium",
-                        pill.className
-                      )}
-                    >
-                      {pill.label}
-                    </Badge>
-                    <Badge
-                      variant="outline"
-                      className="max-w-56 rounded-full px-2.5 py-1 text-xs font-medium"
-                    >
+                    <Badge className={pill.className}>{pill.label}</Badge>
+                    <Badge variant="outline" className="max-w-56">
                       <span className="truncate">
                         {card.kind === "CUSTOM"
                           ? "Custom"
@@ -632,7 +618,7 @@ export function AnkiDeckWorkspace({
                     </Badge>
                     {card.intervalDays > 0 && (
                       <span
-                        className="text-sm text-muted-foreground tabular-nums"
+                        className="text-xs font-bold text-muted-foreground tabular-nums"
                         title="Review interval"
                       >
                         {card.intervalDays}d
@@ -644,14 +630,13 @@ export function AnkiDeckWorkspace({
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon-lg"
+                        size="icon-sm"
                         aria-label="Edit card"
                         disabled={mutatingCard}
                         onClick={() => {
                           setEditingCard(card)
                           setAddCardOpen(true)
                         }}
-                        className="rounded-xl"
                       >
                         <Pencil aria-hidden="true" />
                       </Button>
@@ -662,10 +647,9 @@ export function AnkiDeckWorkspace({
                           <Button
                             type="button"
                             variant="ghost"
-                            size="icon-lg"
+                            size="icon-sm"
                             aria-label="Move to another deck"
                             disabled={mutatingCard}
-                            className="rounded-xl"
                           >
                             <FolderInput aria-hidden="true" />
                           </Button>
@@ -687,7 +671,7 @@ export function AnkiDeckWorkspace({
                                     targetDeckId: target.id,
                                   })
                                 }
-                                className="min-h-11 rounded-lg"
+                                className="min-h-10 rounded-lg"
                               >
                                 <span
                                   className="size-2 shrink-0 rounded-full"
@@ -709,28 +693,28 @@ export function AnkiDeckWorkspace({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon-lg"
+                      size="icon-sm"
                       aria-label="Remove card"
                       disabled={mutatingCard}
                       onClick={() => deleteCardMutation.mutate(card.id)}
-                      className="rounded-xl text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                      className="text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
                     >
                       <Trash2 aria-hidden="true" />
                     </Button>
                   </div>
                 </div>
-                <h3 className="text-xl leading-snug font-semibold tracking-tight wrap-anywhere sm:text-2xl">
+                <h3 className="font-display text-lg leading-snug font-extrabold tracking-tight wrap-anywhere text-foreground">
                   {card.front}
                 </h3>
-                <details className="group/answer rounded-2xl bg-muted/35 px-4">
-                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-lg text-sm font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <details className="group/answer rounded-xl bg-muted/45 px-4">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg text-xs font-bold text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                     Answer
                     <ChevronDown
                       className="size-4 shrink-0 group-open/answer:rotate-180 motion-safe:transition-transform"
                       aria-hidden="true"
                     />
                   </summary>
-                  <p className="pb-4 text-base leading-relaxed wrap-anywhere text-foreground">
+                  <p className="pb-3.5 text-sm leading-relaxed font-medium wrap-anywhere text-foreground">
                     {card.back}
                   </p>
                 </details>

@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -15,6 +19,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { FilterSearchInput } from "@/components/ui/filter-toolbar"
+import { PageHeader } from "@/components/ui/page-header"
 import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -87,6 +92,39 @@ const RANK_LABELS: Record<
 }
 
 const SOUND_STORAGE_KEY = "vittimul:quest-sound"
+
+const V3_QUEST_TONES = [
+  {
+    chartVar: "var(--chart-1)",
+    iconClass: "text-accent-text",
+    barClass: "bg-chart-1",
+    badgeVariant: "accent" as const,
+  },
+  {
+    chartVar: "var(--chart-2)",
+    iconClass: "text-success",
+    barClass: "bg-chart-2",
+    badgeVariant: "success" as const,
+  },
+  {
+    chartVar: "var(--chart-3)",
+    iconClass: "text-warning",
+    barClass: "bg-chart-3",
+    badgeVariant: "warning" as const,
+  },
+  {
+    chartVar: "var(--chart-4)",
+    iconClass: "text-success",
+    barClass: "bg-chart-4",
+    badgeVariant: "success" as const,
+  },
+  {
+    chartVar: "var(--chart-5)",
+    iconClass: "text-destructive-text",
+    barClass: "bg-chart-5",
+    badgeVariant: "destructive" as const,
+  },
+]
 
 interface RecordedAnswer {
   questionId: string
@@ -696,9 +734,9 @@ export function QuestGameClient() {
     return (
       <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-5">
         {/* Clean Minimal Top Bar */}
-        <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-4 shadow-2xs">
+        <div className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 p-4 sm:p-5")}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-3">
               <Button
                 type="button"
                 variant="outline"
@@ -708,9 +746,8 @@ export function QuestGameClient() {
                   setActiveRun(null)
                   setRescueState(null)
                 }}
-                className="size-9 rounded-md"
               >
-                <ArrowLeft className="size-4" aria-hidden="true" />
+                <ArrowLeft aria-hidden="true" />
               </Button>
               <div className="min-w-0">
                 <p className="truncate font-display text-base font-extrabold text-foreground">
@@ -726,16 +763,16 @@ export function QuestGameClient() {
               {combo >= 2 && (
                 <Badge
                   variant={isFever ? "warning" : "accent"}
-                  className="gap-1 px-2.5 py-1 text-sm font-extrabold tabular-nums"
+                  className="px-2.5 py-1 text-xs font-extrabold tabular-nums"
                 >
-                  <Flame className="size-4" aria-hidden="true" />
+                  <Flame className="size-3.5" aria-hidden="true" />
                   {isFever ? `${combo}x FEVER` : `${combo}x`}
                 </Badge>
               )}
 
               {activeRun.maxHearts !== null && hearts !== null && (
                 <div
-                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2.5 py-1.5"
+                  className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-3 py-1.5"
                   aria-label={`${hearts} of ${activeRun.maxHearts} hearts`}
                 >
                   {Array.from({ length: activeRun.maxHearts }).map((_, idx) => (
@@ -762,9 +799,9 @@ export function QuestGameClient() {
                         ? "warning"
                         : "secondary"
                   }
-                  className="gap-1 px-2.5 py-1 text-sm font-extrabold tabular-nums"
+                  className="px-2.5 py-1 text-xs font-extrabold tabular-nums"
                 >
-                  <Clock className="size-4" aria-hidden="true" />
+                  <Clock className="size-3.5" aria-hidden="true" />
                   {secondsLeft}s
                 </Badge>
               )}
@@ -775,12 +812,11 @@ export function QuestGameClient() {
                 size="icon-sm"
                 onClick={toggleSound}
                 aria-label={soundEnabled ? "Mute sounds" : "Enable sounds"}
-                className="size-9 rounded-md"
               >
                 {soundEnabled ? (
-                  <Volume2 className="size-4" aria-hidden="true" />
+                  <Volume2 aria-hidden="true" />
                 ) : (
-                  <VolumeX className="size-4" aria-hidden="true" />
+                  <VolumeX aria-hidden="true" />
                 )}
               </Button>
             </div>
@@ -791,7 +827,7 @@ export function QuestGameClient() {
               value={progressPercent}
               max={100}
               label="Stage progress"
-              className="h-2.5 flex-1"
+              className="h-2 flex-1"
             />
             <span className="shrink-0 text-sm font-extrabold text-foreground tabular-nums">
               {currentIndex + 1}/{totalQuestions}
@@ -801,7 +837,7 @@ export function QuestGameClient() {
 
         {/* Boss HP Bar */}
         {activeRun.bossMaxHp !== null && bossHp !== null && (
-          <div className="flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive-subtle/40 px-4 py-3.5">
+          <div className="flex flex-col gap-2 rounded-[20px] border border-destructive/30 bg-destructive-subtle/40 px-5 py-4">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-sm font-extrabold text-destructive-text">
                 <Swords className="size-4" aria-hidden="true" />
@@ -815,7 +851,8 @@ export function QuestGameClient() {
               value={Math.round((bossHp / activeRun.bossMaxHp) * 100)}
               max={100}
               label="Boss health"
-              className="h-3"
+              className="h-2.5"
+              indicatorClassName="bg-destructive"
             />
           </div>
         )}
@@ -824,11 +861,14 @@ export function QuestGameClient() {
         {rescueState ? (
           <section
             aria-label="Mistake Rescue"
-            className="flex flex-col gap-5 rounded-lg border border-warning/40 bg-surface-elevated p-6 shadow-2xs"
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "flex flex-col gap-5 border-warning/40 p-5"
+            )}
           >
             <div className="flex items-center gap-3">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
-                <HeartCrack className="size-6" aria-hidden="true" />
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-subtle text-warning">
+                <HeartCrack className="size-5" aria-hidden="true" />
               </span>
               <div>
                 <h2 className="font-display text-xl font-extrabold text-foreground">
@@ -849,7 +889,7 @@ export function QuestGameClient() {
                 return (
                   <div
                     key={rq.id}
-                    className="flex flex-col gap-3 rounded-md border border-border bg-muted/25 p-4"
+                    className="flex flex-col gap-3 rounded-xl border border-border bg-muted/25 p-4"
                   >
                     <p className="text-base leading-snug font-extrabold text-foreground">
                       {idx + 1}. {rq.statement}
@@ -880,7 +920,7 @@ export function QuestGameClient() {
                               )
                             }
                             className={cn(
-                              "flex items-center gap-3 rounded-md border px-3.5 py-3 text-left text-base font-bold transition-colors",
+                              "flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-base font-bold transition-colors",
                               isCorrectOpt
                                 ? "border-success bg-success-subtle text-success"
                                 : isWrongPicked
@@ -890,7 +930,7 @@ export function QuestGameClient() {
                                     : "border-border bg-surface-elevated text-foreground hover:border-primary/40"
                             )}
                           >
-                            <span className="flex size-7 shrink-0 items-center justify-center rounded-sm border border-current/25 text-xs font-extrabold">
+                            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-current/25 text-xs font-extrabold">
                               {opt.optionKey}
                             </span>
                             <span className="min-w-0 flex-1">{opt.text}</span>
@@ -925,10 +965,10 @@ export function QuestGameClient() {
                 <Button
                   type="button"
                   onClick={handleResumeAfterRescue}
-                  className="h-11 rounded-md px-6 text-base font-extrabold"
+                  className="h-11 px-6 text-base font-extrabold"
                 >
                   {rescueState.result.healed ? "Continue" : "See Results"}
-                  <ArrowRight className="size-4" aria-hidden="true" />
+                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
                 </Button>
               </div>
             ) : (
@@ -937,7 +977,7 @@ export function QuestGameClient() {
                   type="button"
                   variant="outline"
                   onClick={() => void finishRun(activeRun, recordedAnswers)}
-                  className="h-10 rounded-md px-4 text-sm font-bold"
+                  className="px-4 font-bold"
                 >
                   End Run
                 </Button>
@@ -945,7 +985,7 @@ export function QuestGameClient() {
                   type="button"
                   disabled={rescueState.verifying}
                   onClick={() => void handleVerifyRescue()}
-                  className="h-10 rounded-md px-5 text-sm font-extrabold"
+                  className="px-5 font-extrabold"
                 >
                   {rescueState.verifying && <Spinner data-icon="inline-start" />}
                   Check &amp; Heal
@@ -957,14 +997,11 @@ export function QuestGameClient() {
           /* Big, Bold, Ultra-Clean Question Card */
           <section
             aria-label="Current question"
-            className="flex flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-7"
+            className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-5 p-5 sm:p-7")}
           >
             {currentQuestion.isConfusionTrap && (
               <div>
-                <Badge
-                  variant="warning"
-                  className="gap-1.5 px-2.5 py-1 text-xs font-extrabold"
-                >
+                <Badge variant="warning">
                   <AlertTriangle className="size-3.5" aria-hidden="true" />
                   Trap Question
                 </Badge>
@@ -976,7 +1013,7 @@ export function QuestGameClient() {
             </h2>
 
             {activeHintText && !isAnswered && (
-              <div className="flex items-start gap-2.5 rounded-md border border-primary/25 bg-accent/50 px-4 py-3 text-sm leading-relaxed font-bold text-accent-text">
+              <div className="flex items-start gap-2.5 rounded-xl border border-primary/25 bg-accent/50 px-4 py-3 text-sm leading-relaxed font-bold text-accent-text">
                 <Lightbulb
                   className="mt-0.5 size-4 shrink-0"
                   aria-hidden="true"
@@ -1001,7 +1038,7 @@ export function QuestGameClient() {
                     disabled={isAnswered || submittingAnswer || isEliminated}
                     onClick={() => void handleSelectOption(opt.optionKey)}
                     className={cn(
-                      "group flex w-full items-center gap-3.5 rounded-md border px-4 py-4 text-left text-base font-bold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:text-lg",
+                      "group flex w-full items-center gap-3.5 rounded-xl border px-4 py-4 text-left text-base font-bold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:text-lg",
                       isCorrectOpt
                         ? "border-success bg-success-subtle text-success"
                         : isWrongSelected
@@ -1015,7 +1052,7 @@ export function QuestGameClient() {
                   >
                     <span
                       className={cn(
-                        "flex size-9 shrink-0 items-center justify-center rounded-sm border text-sm font-extrabold",
+                        "flex size-9 shrink-0 items-center justify-center rounded-lg border text-sm font-extrabold",
                         isCorrectOpt
                           ? "border-success/40 bg-surface-elevated text-success"
                           : isWrongSelected
@@ -1055,12 +1092,12 @@ export function QuestGameClient() {
                     size="sm"
                     disabled={eliminatedKeys.length > 0 || loadingHint !== null}
                     onClick={() => void handleUseLifeline("FIFTY_FIFTY")}
-                    className="h-9 gap-1.5 rounded-md px-3 text-sm font-bold text-muted-foreground hover:text-foreground"
+                    className="font-bold text-muted-foreground hover:text-foreground"
                   >
                     {loadingHint === "FIFTY_FIFTY" ? (
-                      <Spinner />
+                      <Spinner data-icon="inline-start" />
                     ) : (
-                      <Sparkles className="size-4" aria-hidden="true" />
+                      <Sparkles data-icon="inline-start" aria-hidden="true" />
                     )}
                     50/50
                   </Button>
@@ -1072,12 +1109,12 @@ export function QuestGameClient() {
                     size="sm"
                     disabled={Boolean(activeHintText) || loadingHint !== null}
                     onClick={() => void handleUseLifeline("MNEMONIC")}
-                    className="h-9 gap-1.5 rounded-md px-3 text-sm font-bold text-muted-foreground hover:text-foreground"
+                    className="font-bold text-muted-foreground hover:text-foreground"
                   >
                     {loadingHint === "MNEMONIC" ? (
-                      <Spinner />
+                      <Spinner data-icon="inline-start" />
                     ) : (
-                      <Lightbulb className="size-4" aria-hidden="true" />
+                      <Lightbulb data-icon="inline-start" aria-hidden="true" />
                     )}
                     Hint
                   </Button>
@@ -1089,7 +1126,7 @@ export function QuestGameClient() {
             {isAnswered && (
               <div
                 className={cn(
-                  "flex flex-col gap-3.5 rounded-md border p-4 sm:p-5",
+                  "flex flex-col gap-3.5 rounded-xl border p-4 sm:p-5",
                   feedback?.isCorrect
                     ? "border-success/35 bg-success-subtle/40"
                     : "border-destructive/30 bg-destructive-subtle/40"
@@ -1109,20 +1146,27 @@ export function QuestGameClient() {
                     ) : (
                       <XCircle className="size-5" aria-hidden="true" />
                     )}
-                    {timedOutCurrent
-                      ? "Time's Up"
-                      : feedback?.isCorrect
-                        ? combo >= 2
-                          ? `Correct · ${combo}x`
-                          : "Correct"
-                        : `Answer: ${feedback?.correctOptionKey}`}
+                    {timedOutCurrent ? (
+                      "Time's Up"
+                    ) : feedback?.isCorrect ? (
+                      <span className="inline-flex items-center gap-2">
+                        <span>Correct</span>
+                        {combo >= 2 && (
+                          <Badge variant="success" className="tabular-nums">
+                            {combo}x combo
+                          </Badge>
+                        )}
+                      </span>
+                    ) : (
+                      `Answer: ${feedback?.correctOptionKey}`
+                    )}
                   </p>
 
                   <Button
                     type="button"
                     disabled={completingRun || startingRescue}
                     onClick={() => void advanceToNextQuestion()}
-                    className="h-11 rounded-md px-6 text-base font-extrabold"
+                    className="h-11 px-6 text-base font-extrabold"
                   >
                     {(completingRun || startingRescue) && (
                       <Spinner data-icon="inline-start" />
@@ -1132,7 +1176,7 @@ export function QuestGameClient() {
                       : isLastQuestion || isOutOfHearts
                         ? "Finish"
                         : "Next"}
-                    <ArrowRight className="size-4" aria-hidden="true" />
+                    <ArrowRight data-icon="inline-end" aria-hidden="true" />
                   </Button>
                 </div>
 
@@ -1143,13 +1187,13 @@ export function QuestGameClient() {
                 )}
 
                 {feedback?.mnemonic && (
-                  <p className="rounded-md border border-primary/20 bg-surface-elevated px-3.5 py-2.5 text-sm leading-relaxed font-bold text-accent-text">
+                  <p className="rounded-xl border border-primary/20 bg-surface-elevated px-3.5 py-2.5 text-sm leading-relaxed font-bold text-accent-text">
                     Trick: {feedback.mnemonic}
                   </p>
                 )}
 
                 {feedback?.confusionNote && (
-                  <p className="rounded-md border border-warning/30 bg-surface-elevated px-3.5 py-2.5 text-sm leading-relaxed font-bold text-warning">
+                  <p className="rounded-xl border border-warning/30 bg-surface-elevated px-3.5 py-2.5 text-sm leading-relaxed font-bold text-warning">
                     {feedback.confusionTitle ?? "Note"}: {feedback.confusionNote}
                   </p>
                 )}
@@ -1175,23 +1219,25 @@ export function QuestGameClient() {
 
     return (
       <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-5">
-        <section className="flex flex-col gap-6 rounded-lg border border-border bg-surface-elevated p-6 shadow-2xs sm:p-7">
+        <section
+          className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-6 p-5 sm:p-7")}
+        >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
               <span
                 className={cn(
-                  "flex size-12 shrink-0 items-center justify-center rounded-md",
+                  "flex size-10 shrink-0 items-center justify-center rounded-xl",
                   runSummary.passed
                     ? "bg-success-subtle text-success"
                     : "bg-warning-subtle text-warning"
                 )}
               >
                 {runSummary.bossDefeated ? (
-                  <Crown className="size-6" aria-hidden="true" />
+                  <Crown className="size-5" aria-hidden="true" />
                 ) : runSummary.shieldRestored ? (
-                  <ShieldCheck className="size-6" aria-hidden="true" />
+                  <ShieldCheck className="size-5" aria-hidden="true" />
                 ) : (
-                  <Trophy className="size-6" aria-hidden="true" />
+                  <Trophy className="size-5" aria-hidden="true" />
                 )}
               </span>
               <div>
@@ -1207,7 +1253,7 @@ export function QuestGameClient() {
           </div>
 
           <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-md border border-border bg-muted/30 p-4 text-center">
+            <div className="rounded-xl border border-border bg-muted/30 p-4 text-center">
               <p className="font-display text-2xl font-extrabold text-foreground tabular-nums sm:text-3xl">
                 {runSummary.accuracyPercent}%
               </p>
@@ -1216,14 +1262,14 @@ export function QuestGameClient() {
               </p>
             </div>
 
-            <div className="rounded-md border border-border bg-muted/30 p-4 text-center">
+            <div className="rounded-xl border border-border bg-muted/30 p-4 text-center">
               <p className="font-display text-2xl font-extrabold text-accent-text tabular-nums sm:text-3xl">
                 +{runSummary.xpEarned}
               </p>
               <p className="mt-1 text-sm font-bold text-muted-foreground">XP</p>
             </div>
 
-            <div className="rounded-md border border-border bg-muted/30 p-4 text-center">
+            <div className="rounded-xl border border-border bg-muted/30 p-4 text-center">
               <p className="font-display text-2xl font-extrabold text-success tabular-nums sm:text-3xl">
                 {runSummary.updatedMasteryScore}%
               </p>
@@ -1245,9 +1291,9 @@ export function QuestGameClient() {
                   )
                 }
                 disabled={startingTopicId !== null}
-                className="h-11 flex-1 rounded-md px-6 text-base font-extrabold sm:flex-none"
+                className="h-11 flex-1 px-6 text-base font-extrabold sm:flex-none"
               >
-                <Play className="size-4" aria-hidden="true" />
+                <Play data-icon="inline-start" aria-hidden="true" />
                 Next: {STAGE_LABELS[runSummary.nextRecommendedStage]}
               </Button>
             ) : (
@@ -1262,9 +1308,9 @@ export function QuestGameClient() {
                   )
                 }
                 disabled={startingTopicId !== null}
-                className="h-11 flex-1 rounded-md px-6 text-base font-extrabold sm:flex-none"
+                className="h-11 flex-1 px-6 text-base font-extrabold sm:flex-none"
               >
-                <RotateCcw className="size-4" aria-hidden="true" />
+                <RotateCcw data-icon="inline-start" aria-hidden="true" />
                 Play Again
               </Button>
             )}
@@ -1272,7 +1318,7 @@ export function QuestGameClient() {
               type="button"
               variant="outline"
               onClick={() => setRunSummary(null)}
-              className="h-11 rounded-md px-5 text-base font-bold"
+              className="h-11 px-5 text-base font-bold"
             >
               Topic Map
             </Button>
@@ -1280,7 +1326,9 @@ export function QuestGameClient() {
         </section>
 
         {/* Clean Answer Review */}
-        <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6">
+        <section
+          className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 p-5")}
+        >
           <h3 className="font-display text-lg font-extrabold text-foreground">
             Review
           </h3>
@@ -1290,7 +1338,7 @@ export function QuestGameClient() {
               <div
                 key={item.questionId}
                 className={cn(
-                  "flex flex-col gap-2 rounded-md border p-4",
+                  "flex flex-col gap-2 rounded-xl border p-4",
                   item.isCorrect
                     ? "border-border bg-muted/20"
                     : "border-destructive/30 bg-destructive-subtle/30"
@@ -1312,19 +1360,20 @@ export function QuestGameClient() {
                     />
                   )}
                 </div>
-                <p className="text-sm font-bold text-muted-foreground">
-                  Correct:{" "}
-                  <span className="text-success">
-                    Option {item.correctOptionKey}
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold text-muted-foreground">
+                  <span>
+                    Correct:{" "}
+                    <span className="text-success">
+                      Option {item.correctOptionKey}
+                    </span>
                   </span>
                   {!item.isCorrect && (
-                    <>
-                      {" "}
-                      · You picked{" "}
+                    <span>
+                      You picked{" "}
                       <span className="text-destructive-text">
                         {item.selectedOptionKey ?? "None"}
                       </span>
-                    </>
+                    </span>
                   )}
                 </p>
                 {item.explanation && (
@@ -1346,11 +1395,21 @@ export function QuestGameClient() {
   if (overviewQuery.isLoading) {
     return (
       <div className="flex w-full min-w-0 flex-col gap-5">
-        <Skeleton className="h-14 w-64 rounded-lg" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-8 w-44 rounded-full" />
+            <Skeleton className="h-4 w-72 rounded-full" />
+          </div>
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-9 w-28 rounded-full" />
+            <Skeleton className="h-9 w-24 rounded-full" />
+            <Skeleton className="h-9 w-24 rounded-full" />
+          </div>
+        </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-40 rounded-lg" />
-          <Skeleton className="h-40 rounded-lg" />
-          <Skeleton className="h-40 rounded-lg" />
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <Skeleton key={idx} className="h-48 rounded-[20px]" />
+          ))}
         </div>
       </div>
     )
@@ -1358,7 +1417,7 @@ export function QuestGameClient() {
 
   if (overviewQuery.isError) {
     return (
-      <Alert variant="destructive" className="rounded-lg">
+      <Alert variant="destructive" className="rounded-[20px]">
         <AlertTitle className="text-base font-extrabold">
           Could not load Subject Quest
         </AlertTitle>
@@ -1373,9 +1432,9 @@ export function QuestGameClient() {
             variant="outline"
             size="sm"
             onClick={() => void overviewQuery.refetch()}
-            className="rounded-md font-bold"
+            className="font-bold"
           >
-            <RefreshCw className="size-4" aria-hidden="true" />
+            <RefreshCw data-icon="inline-start" aria-hidden="true" />
             Retry
           </Button>
         </AlertDescription>
@@ -1393,44 +1452,18 @@ export function QuestGameClient() {
 
     return (
       <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-5">
-        {/* Clean Bold Subject Header */}
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                aria-label="Back to subjects"
-                onClick={() => selectSubject(null)}
-                className="size-10 rounded-md"
-              >
-                <ArrowLeft className="size-4" aria-hidden="true" />
-              </Button>
-              <span
-                className={cn(
-                  "flex size-11 shrink-0 items-center justify-center rounded-md",
-                  visual.iconToneClass
-                )}
-              >
-                <SubjectIcon className="size-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="truncate font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-                    {activeSubject.name}
-                  </h1>
-                  <Badge variant={rankMeta.variant} className="text-xs font-extrabold">
-                    {rankMeta.label}
-                  </Badge>
-                </div>
-                <p className="text-sm font-bold text-muted-foreground tabular-nums">
-                  {activeSubject.conqueredCount}/{activeSubject.topicCount}{" "}
-                  Topics Mastered
-                </p>
-              </div>
-            </div>
-
+        <PageHeader
+          title={activeSubject.name}
+          subtitle={`${activeSubject.conqueredCount}/${activeSubject.topicCount} Topics Mastered`}
+          icon={
+            <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-accent-text">
+              <SubjectIcon className="size-5" aria-hidden="true" />
+            </span>
+          }
+          badge={
+            <Badge variant={rankMeta.variant}>{rankMeta.label}</Badge>
+          }
+          actions={
             <div className="flex items-center gap-2.5">
               <span className="font-display text-2xl font-extrabold text-foreground tabular-nums">
                 {activeSubject.masteryPercent}%
@@ -1438,59 +1471,68 @@ export function QuestGameClient() {
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
+                onClick={() => selectSubject(null)}
+              >
+                <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+                Subjects
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
                 size="icon-sm"
                 onClick={toggleSound}
                 aria-label={soundEnabled ? "Mute sounds" : "Enable sounds"}
-                className="size-10 rounded-md"
               >
                 {soundEnabled ? (
-                  <Volume2 className="size-4" aria-hidden="true" />
+                  <Volume2 aria-hidden="true" />
                 ) : (
-                  <VolumeX className="size-4" aria-hidden="true" />
+                  <VolumeX aria-hidden="true" />
                 )}
               </Button>
             </div>
-          </div>
+          }
+        />
 
-          <Progress
-            value={activeSubject.masteryPercent}
-            max={100}
-            label={`${activeSubject.name} mastery`}
-            className="h-2.5"
-          />
+        <Progress
+          value={activeSubject.masteryPercent}
+          max={100}
+          label={`${activeSubject.name} mastery`}
+          className="h-2"
+        />
 
-          {/* Single Clean Mode Bar */}
-          <div
-            role="radiogroup"
-            aria-label="Select game mode"
-            className="inline-flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/50 p-1"
-          >
-            {MODE_OPTIONS.map((mode) => {
-              const active = selectedMode === mode.id
-              return (
-                <button
-                  key={mode.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setSelectedMode(mode.id)}
-                  className={cn(
-                    "cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-extrabold transition-colors",
-                    active
-                      ? "bg-surface-elevated text-foreground shadow-2xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {mode.label}
-                </button>
-              )
-            })}
-          </div>
+        {/* Single Clean Pill Mode Bar */}
+        <div
+          role="radiogroup"
+          aria-label="Select game mode"
+          className="inline-flex w-fit max-w-full flex-wrap items-center gap-1 rounded-full border border-border/70 bg-muted/75 p-1"
+        >
+          {MODE_OPTIONS.map((mode) => {
+            const active = selectedMode === mode.id
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setSelectedMode(mode.id)}
+                className={cn(
+                  "cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold transition-colors sm:text-[13px]",
+                  active
+                    ? "bg-surface-elevated font-extrabold text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {mode.label}
+              </button>
+            )
+          })}
         </div>
 
         {/* Clean Single-Action Topic Path */}
         {topics.length === 0 ? (
           <EmptyState
+            className={cn(CARD_SURFACE_CLASS, "border-dashed")}
             title="No topics yet"
             description="Topics will appear here once published."
             action={
@@ -1498,7 +1540,7 @@ export function QuestGameClient() {
                 type="button"
                 variant="outline"
                 onClick={() => selectSubject(null)}
-                className="rounded-md font-bold"
+                className="font-bold"
               >
                 All Subjects
               </Button>
@@ -1533,18 +1575,19 @@ export function QuestGameClient() {
                 <li
                   key={topic.id}
                   className={cn(
-                    "flex flex-col gap-4 rounded-lg border bg-surface-elevated p-4 shadow-2xs transition-colors sm:flex-row sm:items-center sm:justify-between sm:p-5",
+                    CARD_SURFACE_CLASS,
+                    "flex flex-col gap-4 p-4 transition-colors sm:flex-row sm:items-center sm:justify-between sm:p-5",
                     isShieldWeak
                       ? "border-warning/45"
                       : isConquered
                         ? "border-success/35"
-                        : "border-border hover:border-primary/40"
+                        : "hover:border-primary/35"
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-4">
                     <span
                       className={cn(
-                        "flex size-11 shrink-0 items-center justify-center rounded-md text-base font-extrabold tabular-nums",
+                        "flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold tabular-nums",
                         isConquered
                           ? "bg-success-subtle text-success"
                           : isShieldWeak
@@ -1567,13 +1610,13 @@ export function QuestGameClient() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2.5">
-                        <h2 className="truncate font-display text-lg font-extrabold tracking-tight text-foreground">
+                        <h2 className="truncate font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
                           {topic.name}
                         </h2>
                         <StarRow count={topic.stars} />
                       </div>
 
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold text-muted-foreground tabular-nums">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-muted-foreground tabular-nums sm:text-sm">
                         <span className="text-foreground">
                           {topic.masteryScore}%
                         </span>
@@ -1610,14 +1653,14 @@ export function QuestGameClient() {
                         effectiveDefend
                       )
                     }
-                    className="h-10 shrink-0 rounded-md px-5 text-sm font-extrabold sm:min-w-32"
+                    className="shrink-0 px-5 font-extrabold sm:min-w-32"
                   >
                     {isStarting ? (
                       <Spinner data-icon="inline-start" />
                     ) : effectiveStage === "BOSS" ? (
-                      <Swords className="size-4" aria-hidden="true" />
+                      <Swords data-icon="inline-start" aria-hidden="true" />
                     ) : (
-                      <Play className="size-4" aria-hidden="true" />
+                      <Play data-icon="inline-start" aria-hidden="true" />
                     )}
                     {actionLabel}
                   </Button>
@@ -1631,61 +1674,159 @@ export function QuestGameClient() {
   }
 
   // ============================================================================
-  // VIEW 4: ULTRA-CLEAN SUBJECT HUB
+  // VIEW 4: ULTRA-CLEAN SUBJECT HUB (MATCHING 08.PNG)
   // ============================================================================
   const firstWeakSubject = subjects.find((s) => s.shieldWeakCount > 0)
+  const unfinishedSubjects = [...subjects]
+    .filter((s) => s.conqueredCount < s.topicCount)
+    .sort((a, b) => a.masteryPercent - b.masteryPercent)
+  const dailyQuestSubject =
+    unfinishedSubjects[0] ?? firstWeakSubject ?? subjects[0] ?? null
+  const remainingXpRuns = summary
+    ? Math.max(0, summary.dailyXpCapRuns - summary.dailyRunsUsed)
+    : null
+  const xpRunsPct =
+    summary && summary.dailyXpCapRuns > 0
+      ? Math.min(
+          100,
+          Math.round((summary.dailyRunsUsed / summary.dailyXpCapRuns) * 100)
+        )
+      : 0
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
-      {/* Bold Minimal Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-            Choose a Subject
-          </h1>
+      <PageHeader
+        title="Subject Quest"
+        subtitle="Choose a subject, protect your hearts, and unlock mastery levels."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {summary && (
+              <>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-destructive-subtle px-3.5 py-1.5 text-xs font-extrabold text-destructive-text tabular-nums">
+                  <Heart className="size-3.5 fill-current" aria-hidden="true" />
+                  {remainingXpRuns} / {summary.dailyXpCapRuns} XP Runs
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-subtle px-3.5 py-1.5 text-xs font-extrabold text-warning tabular-nums">
+                  <Flame className="size-3.5" aria-hidden="true" />
+                  {summary.streakDays}d Streak
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-xs font-extrabold text-accent-text tabular-nums">
+                  <Star className="size-3.5 fill-current" aria-hidden="true" />
+                  {summary.totalXp.toLocaleString()} XP
+                </span>
+              </>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              onClick={toggleSound}
+              aria-label={soundEnabled ? "Mute sounds" : "Enable sounds"}
+              className="rounded-full"
+            >
+              {soundEnabled ? (
+                <Volume2 aria-hidden="true" />
+              ) : (
+                <VolumeX aria-hidden="true" />
+              )}
+            </Button>
+          </div>
+        }
+      />
+
+      {summary && dailyQuestSubject && (
+        <section
+          aria-label="Daily quest"
+          className="flex flex-col gap-3.5 rounded-[20px] border border-primary/40 bg-accent/15 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-warning-subtle text-warning">
+              <Trophy className="size-5" aria-hidden="true" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  variant="warning"
+                  className="px-2 py-0 text-[10px] font-extrabold tracking-wide uppercase"
+                >
+                  Daily Quest
+                </Badge>
+                <h2 className="truncate font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+                  {dailyQuestSubject.shieldWeakCount > 0
+                    ? `Defend ${dailyQuestSubject.name} shield today`
+                    : dailyQuestSubject.conqueredCount <
+                        dailyQuestSubject.topicCount
+                      ? `Complete 1 ${dailyQuestSubject.name} level today`
+                      : `Practice ${dailyQuestSubject.name} to stay sharp`}
+                </h2>
+              </div>
+              <div className="flex items-center gap-3">
+                <Progress
+                  value={xpRunsPct}
+                  max={100}
+                  label="Daily XP runs progress"
+                  className="h-2 max-w-2xl flex-1"
+                  indicatorClassName="bg-warning"
+                />
+                <span className="shrink-0 text-xs font-bold text-muted-foreground tabular-nums">
+                  {summary.dailyRunsUsed} / {summary.dailyXpCapRuns} runs
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <Badge
+              variant={remainingXpRuns === 0 ? "outline" : "success"}
+              className="tabular-nums"
+            >
+              {remainingXpRuns === 0
+                ? "Cap reached"
+                : `${remainingXpRuns} left`}
+            </Badge>
+            <Button
+              type="button"
+              size="sm"
+              className="font-bold"
+              onClick={() => selectSubject(dailyQuestSubject.id)}
+            >
+              <Play data-icon="inline-start" aria-hidden="true" />
+              Continue
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {/* Search Bar & Mastery Count (shown cleanly when needed) */}
+      {(subjects.length > 4 || summary) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
           {summary && (
-            <p className="mt-1 text-sm font-bold text-muted-foreground tabular-nums">
+            <p className="text-xs font-bold text-muted-foreground tabular-nums sm:text-sm">
               {summary.conqueredTopics}/{summary.totalTopics} Topics Mastered
             </p>
           )}
-        </div>
-
-        <div className="flex items-center gap-2">
           {subjects.length > 4 && (
-            <div className="w-52 sm:w-64">
+            <div className="w-full sm:w-64">
               <FilterSearchInput
                 value={subjectSearch}
                 onChange={setSubjectSearch}
                 placeholder="Search subject..."
                 ariaLabel="Search subject"
+                className="rounded-xl"
               />
             </div>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            onClick={toggleSound}
-            aria-label={soundEnabled ? "Mute sounds" : "Enable sounds"}
-            className="size-10 rounded-md"
-          >
-            {soundEnabled ? (
-              <Volume2 className="size-4" aria-hidden="true" />
-            ) : (
-              <VolumeX className="size-4" aria-hidden="true" />
-            )}
-          </Button>
         </div>
-      </div>
+      )}
 
       {/* Shield Defense Alert (Only When Needed) */}
       {firstWeakSubject && summary && summary.dueShields > 0 && (
         <button
           type="button"
           onClick={() => selectSubject(firstWeakSubject.id)}
-          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning-subtle/40 px-4 py-3.5 text-left transition-colors hover:bg-warning-subtle/60"
+          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[20px] border border-warning/35 bg-warning-subtle/50 px-5 py-3.5 text-left transition-colors hover:bg-warning-subtle/75"
         >
-          <span className="flex items-center gap-2.5 text-base font-extrabold text-warning">
+          <span className="flex items-center gap-2.5 text-sm font-extrabold text-warning sm:text-base">
             <ShieldAlert className="size-5 shrink-0" aria-hidden="true" />
             Defend {summary.dueShields}{" "}
             {summary.dueShields === 1 ? "Shield" : "Shields"}
@@ -1694,9 +1835,10 @@ export function QuestGameClient() {
         </button>
       )}
 
-      {/* Clean Clickable Subject Cards */}
+      {/* Clean Clickable Subject Cards (3-column v3 grid) */}
       {filteredSubjects.length === 0 ? (
         <EmptyState
+          className={cn(CARD_SURFACE_CLASS, "border-dashed")}
           title="No subjects found"
           description="Try another search term or switch category."
           action={
@@ -1705,7 +1847,7 @@ export function QuestGameClient() {
                 type="button"
                 variant="outline"
                 onClick={() => setSubjectSearch("")}
-                className="rounded-md font-bold"
+                className="font-bold"
               >
                 Clear Search
               </Button>
@@ -1714,67 +1856,93 @@ export function QuestGameClient() {
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredSubjects.map((subject: QuestSubjectCard) => {
+          {filteredSubjects.map((subject: QuestSubjectCard, idx: number) => {
             const visual = getSubjectVisual(subject.slug || subject.name)
             const SubjectIcon = visual.icon
             const rankMeta = RANK_LABELS[subject.rank]
+            const tone = V3_QUEST_TONES[idx % V3_QUEST_TONES.length]!
+            const isFeatured =
+              idx === 0 || subject.shieldWeakCount > 0
 
             return (
-              <button
+              <article
                 key={subject.id}
-                type="button"
-                onClick={() => selectSubject(subject.id)}
-                className="group flex w-full cursor-pointer flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-colors hover:border-primary/50 hover:bg-muted/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:p-6"
+                className={cn(
+                  CARD_SURFACE_CLASS,
+                  CARD_INTERACTIVE_CLASS,
+                  "flex min-w-0 flex-col justify-between gap-4 p-5"
+                )}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <span
-                    className={cn(
-                      "flex size-12 shrink-0 items-center justify-center rounded-md",
-                      visual.iconToneClass
-                    )}
-                  >
-                    <SubjectIcon className="size-6" aria-hidden="true" />
-                  </span>
-                  <Badge
-                    variant={rankMeta.variant}
-                    className="px-2.5 py-0.5 text-xs font-extrabold"
-                  >
-                    {rankMeta.label}
-                  </Badge>
-                </div>
+                <div className="flex flex-col gap-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <span
+                      className={cn(
+                        "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                        tone.iconClass
+                      )}
+                      style={{
+                        backgroundColor: `color-mix(in oklch, ${tone.chartVar} 14%, transparent)`,
+                      }}
+                    >
+                      <SubjectIcon className="size-5" aria-hidden="true" />
+                    </span>
+                    <Badge variant={tone.badgeVariant}>
+                      <Star className="size-3" aria-hidden="true" />
+                      {rankMeta.label}
+                    </Badge>
+                  </div>
 
-                <div className="min-w-0">
-                  <h2 className="truncate font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
-                    {subject.name}
-                  </h2>
-                  <p className="mt-1 text-sm font-bold text-muted-foreground tabular-nums">
-                    {subject.conqueredCount}/{subject.topicCount} Topics
-                    {subject.shieldWeakCount > 0 && (
-                      <span className="ml-2 text-warning">
-                        · {subject.shieldWeakCount} due
+                  <div className="min-w-0">
+                    <h2 className="truncate font-display text-lg font-extrabold tracking-tight text-foreground">
+                      {subject.name}
+                    </h2>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                      <span>
+                        {subject.conqueredCount}/{subject.topicCount} Topics
                       </span>
-                    )}
-                  </p>
+                      <span>{subject.masteryPercent}% mastery</span>
+                      {subject.shieldWeakCount > 0 && (
+                        <span className="font-bold text-warning">
+                          {subject.shieldWeakCount} due
+                        </span>
+                      )}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-display text-xl font-extrabold text-foreground tabular-nums">
+                <div className="mt-auto flex flex-col gap-3.5">
+                  <div className="flex items-center gap-3">
+                    <Progress
+                      value={subject.masteryPercent}
+                      max={100}
+                      label={`${subject.name} mastery`}
+                      className="h-2 flex-1"
+                      indicatorClassName={tone.barClass}
+                    />
+                    <span
+                      className={cn(
+                        "shrink-0 text-xs font-extrabold tabular-nums",
+                        tone.iconClass
+                      )}
+                    >
                       {subject.masteryPercent}%
                     </span>
-                    <ArrowRight
-                      className="size-5 text-muted-foreground transition-transform duration-150 group-hover:translate-x-1 group-hover:text-foreground"
-                      aria-hidden="true"
-                    />
                   </div>
-                  <Progress
-                    value={subject.masteryPercent}
-                    max={100}
-                    label={`${subject.name} mastery`}
-                    className="h-2.5"
-                  />
+                  <Button
+                    type="button"
+                    variant={isFeatured ? "default" : "outline"}
+                    onClick={() => selectSubject(subject.id)}
+                    className={cn(
+                      "w-full font-bold",
+                      !isFeatured &&
+                        "border-border/70 bg-muted/70 text-foreground hover:border-primary/40 hover:bg-muted"
+                    )}
+                  >
+                    <Play data-icon="inline-start" aria-hidden="true" />
+                    Play Level
+                  </Button>
                 </div>
-              </button>
+              </article>
             )
           })}
         </div>

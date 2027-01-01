@@ -1,7 +1,6 @@
 "use client"
 
 import { CONTENT_CARD } from "@/lib/content-card"
-
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import {
@@ -134,7 +133,10 @@ export function LandingExams() {
         return (
           <article
             key={exam.id}
-            className={cn(CONTENT_CARD.root, "group", "h-full")}
+            className={cn(
+              CONTENT_CARD.root,
+              "group flex h-full flex-col p-4 ease-out sm:p-5"
+            )}
           >
             <div className="flex flex-1 flex-col">
               {/* Top row: category pill + live/upcoming status pill */}
@@ -171,7 +173,9 @@ export function LandingExams() {
               </h3>
 
               {/* Metadata pills */}
-              <div className={cn(CONTENT_CARD.meta, CONTENT_CARD.metaRow, "mt-3")}>
+              <div
+                className={cn(CONTENT_CARD.meta, CONTENT_CARD.metaRow, "mt-3")}
+              >
                 <span className="inline-flex items-center gap-1.5">
                   <FileText
                     className="size-4 text-muted-foreground"
@@ -181,7 +185,10 @@ export function LandingExams() {
                   প্রশ্ন
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Clock className="size-4 text-muted-foreground" aria-hidden="true" />
+                  <Clock
+                    className="size-4 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                   {bn.format(exam.durationMin)} মিনিট
                 </span>
               </div>

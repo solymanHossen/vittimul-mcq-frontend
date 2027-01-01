@@ -45,7 +45,6 @@ import {
   BarChart2,
   Check,
   CheckCircle2,
-  ChevronDown,
   Flame,
   Minus,
   Plus,
@@ -198,7 +197,7 @@ export function DashboardStatusBar({
     : ""
 
   const controlClass =
-    "h-11 gap-2 rounded-xl border-border/75 bg-surface-elevated px-3 text-sm font-medium shadow-none transition-colors hover:border-primary/30 hover:bg-accent/50 data-[state=open]:border-primary/30 data-[state=open]:bg-accent/50"
+    "h-9 gap-1.5 rounded-full border-0 px-3 text-[12.5px] font-bold shadow-none transition-colors hover:opacity-90 data-[state=open]:ring-2 data-[state=open]:ring-ring/25"
   const popoverClass =
     "max-h-(--radix-popover-content-available-height) w-[min(22rem,calc(100vw-2rem))] gap-5 overflow-y-auto rounded-2xl p-5"
 
@@ -211,22 +210,21 @@ export function DashboardStatusBar({
         <PopoverTrigger asChild>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             aria-label={`Study streak: ${streakDays} days`}
-            className={controlClass}
+            className={cn(
+              controlClass,
+              "bg-warning-subtle text-warning hover:bg-warning-subtle/85"
+            )}
           >
-            <Flame className="size-4 text-warning" aria-hidden="true" />
+            <Flame className="size-3.5" aria-hidden="true" />
             <span className="tabular-nums">{streakDays}d streak</span>
-            <ChevronDown
-              className="size-3.5 text-muted-foreground"
-              aria-hidden="true"
-            />
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className={popoverClass}>
           <div className="flex items-center justify-between gap-3">
             <PopoverHeader>
-              <PopoverTitle className="text-xl font-semibold tracking-tight">
+              <PopoverTitle className="text-lg font-extrabold tracking-tight">
                 Study Streak
               </PopoverTitle>
             </PopoverHeader>
@@ -368,28 +366,26 @@ export function DashboardStatusBar({
         <PopoverTrigger asChild>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             aria-label={`Live exams: ${displayedLiveCount} active`}
-            className={controlClass}
+            className={cn(
+              controlClass,
+              displayedLiveCount > 0
+                ? "bg-destructive-subtle text-destructive-text hover:bg-destructive-subtle/85"
+                : "border border-border bg-surface-elevated text-muted-foreground hover:bg-muted"
+            )}
           >
-            <Radio
-              className="size-4 text-destructive-text"
-              aria-hidden="true"
-            />
+            <Radio className="size-3.5" aria-hidden="true" />
             <span className="tabular-nums">
               {displayedLiveCount > 0
-                ? `${displayedLiveCount} Live`
+                ? `${displayedLiveCount} live`
                 : "Live exams"}
             </span>
-            <ChevronDown
-              className="size-3.5 text-muted-foreground"
-              aria-hidden="true"
-            />
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className={popoverClass}>
           <PopoverHeader>
-            <PopoverTitle className="text-xl font-semibold tracking-tight">
+            <PopoverTitle className="text-lg font-extrabold tracking-tight">
               Live exams
             </PopoverTitle>
             {effectiveTrack !== "ALL" && (
@@ -539,33 +535,28 @@ export function DashboardStatusBar({
         <PopoverTrigger asChild>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             aria-label="Adjust daily question goal"
-            className={controlClass}
+            className={cn(
+              controlClass,
+              goalReached
+                ? "bg-success-subtle text-success hover:bg-success-subtle/85"
+                : "bg-accent text-accent-text hover:bg-accent/85"
+            )}
           >
             {goalReached ? (
-              <CheckCircle2
-                className="size-4 text-success"
-                aria-hidden="true"
-              />
+              <CheckCircle2 className="size-3.5" aria-hidden="true" />
             ) : (
-              <Target
-                className="size-4 text-muted-foreground"
-                aria-hidden="true"
-              />
+              <Target className="size-3.5" aria-hidden="true" />
             )}
             <span className="tabular-nums">
-              Goal {todaySolved}/{dailyGoal}
+              {todaySolved} / {dailyGoal} goal
             </span>
-            <ChevronDown
-              className="size-3.5 text-muted-foreground"
-              aria-hidden="true"
-            />
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className={popoverClass}>
           <PopoverHeader>
-            <PopoverTitle className="text-xl font-semibold tracking-tight">
+            <PopoverTitle className="text-lg font-extrabold tracking-tight">
               Daily Question Goal
             </PopoverTitle>
           </PopoverHeader>
@@ -627,7 +618,9 @@ export function DashboardStatusBar({
             <FieldGroup className="gap-2">
               <Field
                 className="gap-2"
-                data-invalid={Boolean(goalForm.formState.errors.goal) || undefined}
+                data-invalid={
+                  Boolean(goalForm.formState.errors.goal) || undefined
+                }
               >
                 <FieldLabel
                   htmlFor="custom-daily-goal"

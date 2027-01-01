@@ -63,7 +63,7 @@ function SheetContent({
       >
         {children}
         <Dialog.Close className="absolute top-4 right-4 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none">
-          <X className="h-4 w-4" />
+          <X className="size-4" />
           <span className="sr-only">Close menu</span>
         </Dialog.Close>
       </Dialog.Content>

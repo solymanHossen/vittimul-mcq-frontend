@@ -1,5 +1,6 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useQueryClient } from "@tanstack/react-query"
@@ -846,7 +847,7 @@ export function ExamRoomClient({
         aria-label="Loading exam"
         aria-busy="true"
       >
-        <div className="overflow-hidden rounded-lg border border-border/60 bg-surface-elevated shadow-2xs">
+        <div className={cn(CARD_SURFACE_CLASS, "overflow-hidden")} >
           <div className="flex items-center justify-between border-b border-border/50 px-5 py-3">
             <Skeleton className="h-4 w-48 rounded-sm" />
             <div className="flex items-center gap-2">
@@ -995,7 +996,7 @@ export function ExamRoomClient({
         <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-12">
           {/* Left: Interactive YouTube Video Classroom */}
           <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">
-            <Card className="rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs">
+            <Card className={cn(CARD_SURFACE_CLASS, "py-3")} >
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
@@ -1025,7 +1026,9 @@ export function ExamRoomClient({
           </div>
 
           {/* Right: Exam Brief & Unlock Action Card */}
-          <Card className="flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated py-3 shadow-2xs lg:col-span-4">
+          <Card
+            className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 py-3 lg:col-span-4")}
+          >
             <CardHeader className="px-3.5 sm:px-4">
               <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
                 <h2>Exam Readiness</h2>
@@ -1249,7 +1252,7 @@ export function ExamRoomClient({
 
     return (
       <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-4 py-2">
-        <div className="overflow-hidden rounded-lg border border-border/60 bg-surface-elevated shadow-2xs">
+        <div className={cn(CARD_SURFACE_CLASS, "overflow-hidden")} >
           {/* Header Banner */}
           <div className="flex flex-col items-center gap-3 border-b border-border/50 px-5 py-7 text-center sm:px-8">
             <span className="flex size-12 items-center justify-center rounded-full bg-success-subtle text-success">
@@ -1482,7 +1485,7 @@ export function ExamRoomClient({
         {/* Clean Unified Result Summary Card */}
         <section
           aria-label="Exam score summary"
-          className="overflow-hidden rounded-lg border border-border/65 bg-surface-elevated shadow-2xs"
+          className={cn(CARD_SURFACE_CLASS, "overflow-hidden")}
         >
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/50 px-5 py-4">
             <div className="min-w-0 flex-1">
@@ -1615,7 +1618,10 @@ export function ExamRoomClient({
         {meritList && (meritList.cutoffMarkCenti !== undefined || meritList.totalParticipants > 0) && (
           <section
             aria-label="Competitive benchmark"
-            className="grid grid-cols-2 gap-3 rounded-lg border border-border/65 bg-surface-elevated p-4 shadow-2xs sm:grid-cols-4"
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "grid grid-cols-2 gap-3 p-4 sm:grid-cols-4"
+            )}
           >
             <div className="rounded-md bg-muted/40 px-3 py-2.5 text-center">
               <p className="text-xs font-semibold text-muted-foreground">
@@ -1684,7 +1690,7 @@ export function ExamRoomClient({
         {/* Subject-Wise Mark Sheet Table */}
         {Array.isArray(attempt.subjectMarkSheet) &&
           attempt.subjectMarkSheet.length > 0 && (
-            <Card className="overflow-hidden rounded-lg border border-border/65 bg-surface-elevated py-0 shadow-2xs">
+            <Card className={cn(CARD_SURFACE_CLASS, "overflow-hidden py-0")} >
               <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-border/50 px-5 py-3.5">
                 <div className="flex items-center gap-2">
                   <CheckCircle2
@@ -1751,7 +1757,7 @@ export function ExamRoomClient({
 
         {/* Official Live Exam Merit List (shown once live exam concludes / publishes) */}
         {meritList && meritList.totalParticipants > 0 && (
-          <Card className="overflow-hidden rounded-lg border border-border/65 bg-surface-elevated py-0 shadow-2xs">
+          <Card className={cn(CARD_SURFACE_CLASS, "overflow-hidden py-0")} >
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border/50 px-5 py-3.5">
               <div className="flex items-center gap-2.5">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
@@ -1959,7 +1965,8 @@ export function ExamRoomClient({
         <section
           aria-label="Answer review"
           className={cn(
-            "divide-y divide-border/55 overflow-hidden rounded-lg border border-border/65 bg-surface-elevated shadow-2xs",
+            CARD_SURFACE_CLASS,
+            "divide-y divide-border/55 overflow-hidden",
             readingSurfaceClass(readingTheme)
           )}
         >
@@ -2216,7 +2223,8 @@ export function ExamRoomClient({
       {/* Single Seamless Editorial Exam Paper */}
       <div
         className={cn(
-          "mx-auto w-full max-w-2xl min-w-0 rounded-lg border border-border/60 bg-surface-elevated shadow-2xs",
+          CARD_SURFACE_CLASS,
+          "mx-auto w-full max-w-2xl min-w-0",
           readingSurfaceClass(readingTheme)
         )}
       >

@@ -81,7 +81,7 @@ export function FilterSegmentGroup({
       }}
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/50 p-1",
+        "inline-flex w-fit max-w-full flex-wrap items-center gap-1 rounded-[14px] border border-border/70 bg-muted/75 p-1 sm:rounded-full",
         className
       )}
     >
@@ -90,7 +90,7 @@ export function FilterSegmentGroup({
           key={option.value}
           value={option.value}
           size="sm"
-          className="h-8 gap-1.5 rounded-md px-3 text-sm font-bold text-muted-foreground hover:text-foreground data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-2xs"
+          className="h-8 gap-1.5 rounded-full px-3.5 text-[13px] font-bold text-muted-foreground hover:text-foreground data-[state=on]:bg-surface-elevated data-[state=on]:font-extrabold data-[state=on]:text-foreground data-[state=on]:shadow-xs"
         >
           {option.icon}
           <span>{option.label}</span>

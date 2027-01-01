@@ -1,6 +1,6 @@
 "use client"
 
-import { CONTENT_CARD } from "@/lib/content-card"
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
@@ -9,19 +9,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import {
   Archive,
-  Award,
   BookOpen,
   Bookmark,
   BookmarkCheck,
-  CheckCircle2,
-  Clock,
-  FileText,
+  Check,
   FilterX,
   Lock,
   Play,
   RotateCcw,
-  Trophy,
-  Users,
+  X,
 } from "lucide-react"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
@@ -45,6 +41,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
+import { PageHeader } from "@/components/ui/page-header"
+import { Progress } from "@/components/ui/progress"
 import {
   FilterField,
   FilterPopover,
@@ -52,6 +50,14 @@ import {
   FilterSegmentGroup,
   FilterToolbar,
 } from "@/components/ui/filter-toolbar"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import {
   AskAiQuestionButton,
   PlayQuestionAudioButton,
@@ -160,8 +166,12 @@ export function ArchiveExplorerClient({
 
   // Hydrate initial filter state from URL query params (shareable & bookmarkable!)
   const [searchInput, setSearchInput] = useState(searchParams.get("q") ?? "")
-  const [category, setCategory] = useState(searchParams.get("category") ?? "ALL")
-  const [subjectId, setSubjectId] = useState(searchParams.get("subjectId") ?? "")
+  const [category, setCategory] = useState(
+    searchParams.get("category") ?? "ALL"
+  )
+  const [subjectId, setSubjectId] = useState(
+    searchParams.get("subjectId") ?? ""
+  )
   const [year, setYear] = useState(searchParams.get("year") ?? "")
   const [examType, setExamType] = useState(searchParams.get("type") ?? "")
   const [difficulty, setDifficulty] = useState(
@@ -193,7 +203,9 @@ export function ArchiveExplorerClient({
   >({})
   const [bookmarkBusyId, setBookmarkBusyId] = useState<string | null>(null)
   const [previewExamId, setPreviewExamId] = useState<string | null>(null)
-  const [checkedOverride, setCheckedOverride] = useState<Record<string, boolean>>({})
+  const [checkedOverride, setCheckedOverride] = useState<
+    Record<string, boolean>
+  >({})
   const [audioQueue, setAudioQueue] = useState<AudioQuestionItem[] | null>(null)
   const [audioStartIndex, setAudioStartIndex] = useState(0)
   const optionLabelStyle = useWorkspaceStore((s) => s.optionLabelStyle)
@@ -483,8 +495,11 @@ export function ArchiveExplorerClient({
     setSort("newest")
   }
 
-  const activeChips: Array<{ key: string; label: string; onClear: () => void }> =
-    []
+  const activeChips: Array<{
+    key: string
+    label: string
+    onClear: () => void
+  }> = []
   if (category !== "ALL") {
     const catName =
       facets.categories.find((c) => c.code === category)?.name ?? category
@@ -556,11 +571,65 @@ export function ArchiveExplorerClient({
 
   const statusTabValue = bookmarkedOnly ? "SAVED" : attemptStatus
 
+  const quickCategories = useMemo(
+    () => facets.categories.slice(0, 3),
+    [facets.categories]
+  )
+
+  const loadedAvgPct = useMemo(() => {
+    const pcts: number[] = []
+    for (const item of displayedItems) {
+      if (!item.userState.attempted || item.userState.bestScoreCenti === null) {
+        continue
+      }
+      const perCorrect =
+        item.marksPerCorrectCenti > 0 ? item.marksPerCorrectCenti : 100
+      const maxMarksCenti = item.questionCount * perCorrect
+      if (maxMarksCenti <= 0) continue
+      const pct = Math.max(
+        0,
+        Math.min(100, (item.userState.bestScoreCenti / maxMarksCenti) * 100)
+      )
+      pcts.push(pct)
+    }
+    if (pcts.length === 0) return null
+    const avg = pcts.reduce((sum, v) => sum + v, 0) / pcts.length
+    return avg > 0 ? avg : null
+  }, [displayedItems])
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
-      <h1 className="sr-only">Exam Archive</h1>
+      <PageHeader
+        title="Exam Archive"
+        subtitle={
+          facets.totalArchived > 0
+            ? `Browse ${facets.totalArchived.toLocaleString()} past exams with full merit lists and explanations.`
+            : "Browse past exams with full merit lists and explanations."
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {facets.totalArchived > 0 && (
+              <Badge
+                variant="accent"
+                className="px-3 py-1 text-xs font-extrabold tabular-nums"
+              >
+                {facets.totalArchived.toLocaleString()}{" "}
+                {facets.totalArchived === 1 ? "Paper" : "Papers"}
+              </Badge>
+            )}
+            {loadedAvgPct !== null && (
+              <Badge
+                variant="success"
+                className="px-3 py-1 text-xs font-extrabold tabular-nums"
+              >
+                Avg {loadedAvgPct.toFixed(1)}%
+              </Badge>
+            )}
+          </div>
+        }
+      />
 
-      {/* Minimal Unified Filter & Search Toolbar */}
+      {/* Unified Filter & Search Toolbar */}
       <FilterToolbar
         aria-label="Filter archived exams"
         chips={activeChips}
@@ -605,6 +674,7 @@ export function ArchiveExplorerClient({
             onChange={setSearchInput}
             placeholder="Search archived exams in English or বাংলা..."
             ariaLabel="Search archived exams"
+            className="rounded-xl"
           />
 
           <div className="flex items-center gap-2">
@@ -613,6 +683,7 @@ export function ArchiveExplorerClient({
               onOpenChange={setFiltersOpen}
               activeCount={activeFacetCount}
               title="Filter Archive"
+              className="rounded-xl"
               onClear={() => {
                 setCategory("ALL")
                 setSubjectId("")
@@ -625,7 +696,7 @@ export function ArchiveExplorerClient({
                 <Select value={category} onValueChange={setCategory}>
                   <SelectTrigger
                     aria-label="Filter by category"
-                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                    className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
                   >
                     <SelectValue placeholder="All Categories" />
                   </SelectTrigger>
@@ -649,7 +720,7 @@ export function ArchiveExplorerClient({
                 >
                   <SelectTrigger
                     aria-label="Filter by subject"
-                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                    className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
                   >
                     <SelectValue placeholder="All Subjects" />
                   </SelectTrigger>
@@ -674,7 +745,7 @@ export function ArchiveExplorerClient({
                   >
                     <SelectTrigger
                       aria-label="Filter by year"
-                      className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                      className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
                     >
                       <SelectValue placeholder="All Years" />
                     </SelectTrigger>
@@ -698,7 +769,7 @@ export function ArchiveExplorerClient({
                   >
                     <SelectTrigger
                       aria-label="Filter by difficulty"
-                      className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                      className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
                     >
                       <SelectValue placeholder="All Levels" />
                     </SelectTrigger>
@@ -721,7 +792,7 @@ export function ArchiveExplorerClient({
                 >
                   <SelectTrigger
                     aria-label="Filter by exam type"
-                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                    className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
                   >
                     <SelectValue placeholder="All Exam Types" />
                   </SelectTrigger>
@@ -745,7 +816,7 @@ export function ArchiveExplorerClient({
             >
               <SelectTrigger
                 aria-label="Sort archived exams"
-                className="h-11 w-44 rounded-md border-border bg-surface-elevated px-3.5 text-sm font-extrabold text-foreground shadow-2xs"
+                className="h-10 w-44 rounded-xl border-border bg-surface-elevated px-3.5 text-sm font-bold text-foreground shadow-2xs"
               >
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
@@ -763,23 +834,84 @@ export function ArchiveExplorerClient({
         </div>
       </FilterToolbar>
 
-      {/* Archive Results Grid */}
+      {(quickCategories.length > 0 || year) && (
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Quick category and year filters"
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant={
+              category === "ALL" && !year ? "outline-primary" : "outline"
+            }
+            onClick={() => {
+              setCategory("ALL")
+              setYear("")
+            }}
+            className={cn(
+              "h-8 rounded-full px-3.5 text-xs font-bold",
+              category === "ALL" && !year
+                ? "border-primary/40 bg-accent text-accent-text hover:bg-accent"
+                : "border-border bg-surface-elevated text-foreground hover:border-primary/35 hover:bg-muted/50"
+            )}
+          >
+            {year ? `Year: ${year}` : "All Years"}
+          </Button>
+          {quickCategories.map((cat) => {
+            const active = category === cat.code
+            return (
+              <Button
+                key={cat.code}
+                type="button"
+                size="sm"
+                variant={active ? "outline-primary" : "outline"}
+                aria-pressed={active}
+                onClick={() => setCategory(active ? "ALL" : cat.code)}
+                className={cn(
+                  "h-8 rounded-full px-3.5 text-xs font-bold",
+                  active
+                    ? "border-primary/40 bg-accent text-accent-text hover:bg-accent"
+                    : "border-border bg-surface-elevated text-foreground hover:border-primary/35 hover:bg-muted/50"
+                )}
+              >
+                {cat.name}
+              </Button>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Archive Results Table */}
       {archiveQuery.isLoading ? (
         <div
-          className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+          className={cn(CARD_SURFACE_CLASS, "overflow-hidden")}
           role="status"
           aria-label="Loading archived exams"
           aria-busy="true"
         >
-          {Array.from({ length: 6 }).map((_, idx) => (
-            <Skeleton
-              key={idx}
-              className="h-64 w-full rounded-lg bg-surface-elevated shadow-2xs"
-            />
-          ))}
+          <div className="flex flex-col divide-y divide-border/50">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="flex items-center justify-between gap-4 px-6 py-4"
+              >
+                <div className="flex flex-1 flex-col gap-2">
+                  <Skeleton className="h-4 w-56 rounded-full" />
+                  <Skeleton className="h-3 w-36 rounded-full" />
+                </div>
+                <Skeleton className="h-6 w-16 rounded-full" />
+                <Skeleton className="h-4 w-16 rounded-full" />
+                <Skeleton className="h-4 w-24 rounded-full" />
+                <Skeleton className="h-6 w-20 rounded-full" />
+                <Skeleton className="h-9 w-28 rounded-[10px]" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : archiveQuery.isError ? (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="alert" className="rounded-[20px]">
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2.5">
             <span className="text-sm font-bold">
               Could not load archived exams right now.
@@ -788,7 +920,7 @@ export function ArchiveExplorerClient({
               type="button"
               variant="outline"
               size="xs"
-              className="rounded-md font-extrabold"
+              className="font-bold"
               onClick={() => void archiveQuery.refetch()}
             >
               Try Again
@@ -797,6 +929,7 @@ export function ArchiveExplorerClient({
         </Alert>
       ) : displayedItems.length === 0 ? (
         <EmptyState
+          className={cn(CARD_SURFACE_CLASS, "border-dashed py-12")}
           icon={<Archive aria-hidden="true" />}
           title={
             activeChips.length > 0
@@ -810,12 +943,7 @@ export function ArchiveExplorerClient({
           }
           action={
             activeChips.length > 0 ? (
-              <Button
-                type="button"
-                size="sm"
-                className="rounded-md font-extrabold"
-                onClick={resetAllFilters}
-              >
+              <Button type="button" size="sm" onClick={resetAllFilters}>
                 <FilterX data-icon="inline-start" aria-hidden="true" />
                 Reset Filters
               </Button>
@@ -824,232 +952,262 @@ export function ArchiveExplorerClient({
         />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {displayedItems.map((item) => {
-              const hasInProgress = Boolean(item.userState.inProgressAttemptId)
-              const contextParts = [
-                item.archiveSession,
-                item.subjectName,
-              ].filter(Boolean)
-              const subtitleText =
-                contextParts.length > 0
-                  ? contextParts.join(" · ")
-                  : (EXAM_TYPE_LABELS[item.type] ?? item.type)
+          <div className={cn(CARD_SURFACE_CLASS, "overflow-hidden")}>
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="min-w-[260px] pl-6">
+                    Exam Paper
+                  </TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Questions</TableHead>
+                  <TableHead>Your Score</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="pr-6 text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {displayedItems.map((item) => {
+                  const hasInProgress = Boolean(
+                    item.userState.inProgressAttemptId
+                  )
+                  const isChecked = checkedExamIds.has(item.id)
+                  const perCorrect =
+                    item.marksPerCorrectCenti > 0
+                      ? item.marksPerCorrectCenti
+                      : 100
+                  const maxMarksCenti = item.questionCount * perCorrect
+                  const scorePct =
+                    item.userState.bestScoreCenti !== null && maxMarksCenti > 0
+                      ? Math.max(
+                          0,
+                          Math.min(
+                            100,
+                            (item.userState.bestScoreCenti / maxMarksCenti) *
+                              100
+                          )
+                        )
+                      : null
+                  const contextParts = [
+                    item.archiveSession,
+                    item.subjectName,
+                  ].filter(Boolean)
+                  const subtitleText =
+                    contextParts.length > 0
+                      ? contextParts.join(", ")
+                      : (EXAM_TYPE_LABELS[item.type] ?? item.type)
 
-              return (
-                <article
-                  key={item.id}
-                  className={CONTENT_CARD.root}
-                >
-                  {/* Top Meta + Title */}
-                  <div className="flex flex-col gap-3">
-                    <div className="flex w-full items-center justify-between gap-3">
-                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  return (
+                    <TableRow key={item.id}>
+                      <TableCell className="min-w-[260px] py-4 pl-6 whitespace-normal">
+                        <div className="flex flex-col gap-1">
+                          <Link
+                            href={`/exams/${item.id}`}
+                            className="font-display text-sm leading-snug font-extrabold text-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            {item.title}
+                          </Link>
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-muted-foreground">
+                            <span>{subtitleText}</span>
+                            {item.archiveYear && (
+                              <span className="tabular-nums">
+                                {item.archiveYear}
+                              </span>
+                            )}
+                            <span className="tabular-nums">
+                              {item.durationMin} min
+                            </span>
+                            <span className="tabular-nums">
+                              {item.totalAttempts.toLocaleString()} attempts
+                            </span>
+                            {item.supportsOmr !== false && (
+                              <Badge variant="warning">OMR</Badge>
+                            )}
+                            <button
+                              type="button"
+                              aria-pressed={isChecked}
+                              onClick={() =>
+                                void toggleExamChecked(item.id, !isChecked)
+                              }
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-colors",
+                                isChecked
+                                  ? "border-primary/25 bg-accent text-accent-text"
+                                  : "border-border bg-muted/45 text-muted-foreground hover:text-foreground"
+                              )}
+                            >
+                              {isChecked && (
+                                <Check className="size-3" aria-hidden="true" />
+                              )}
+                              {isChecked ? "Checked" : "Unchecked"}
+                            </button>
+                          </div>
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="py-4">
                         <CategoryBadge brandColor={item.categoryColor}>
                           {item.categoryName}
                         </CategoryBadge>
-                        {item.archiveYear && (
-                          <span className="text-sm font-extrabold text-muted-foreground tabular-nums">
-                            {item.archiveYear}
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void toggleExamChecked(
-                              item.id,
-                              !checkedExamIds.has(item.id)
-                            )
-                          }
-                          className={cn(
-                            "inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-extrabold transition-colors",
-                            checkedExamIds.has(item.id)
-                              ? "border-primary/30 bg-accent text-accent-text"
-                              : "border-border bg-muted/45 text-muted-foreground hover:text-foreground"
-                          )}
-                        >
-                          {checkedExamIds.has(item.id) ? "✓ Checked" : "Unchecked"}
-                        </button>
-                        {item.supportsOmr !== false && (
-                          <Badge
-                            variant="warning"
-                            className="rounded-md px-2 py-0.5 text-[13px] font-medium"
-                          >
-                            OMR
-                          </Badge>
-                        )}
-                      </div>
+                      </TableCell>
 
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon-sm"
-                        aria-label={
-                          item.userState.isBookmarked
-                            ? `Remove ${item.title} from bookmarks`
-                            : `Bookmark ${item.title}`
-                        }
-                        aria-pressed={item.userState.isBookmarked}
-                        disabled={bookmarkBusyId === item.id}
-                        onClick={() => void handleToggleBookmark(item)}
-                        className={cn(
-                          "size-9 shrink-0 rounded-md",
-                          item.userState.isBookmarked
-                            ? "border-warning/35 bg-warning-subtle text-warning hover:border-warning/55 hover:bg-warning-subtle hover:text-warning"
-                            : "border-border bg-surface-elevated text-muted-foreground hover:border-primary/40 hover:bg-muted/50 hover:text-foreground"
-                        )}
-                      >
-                        {item.userState.isBookmarked ? (
-                          <BookmarkCheck aria-hidden="true" />
+                      <TableCell className="py-4 text-sm font-semibold text-foreground tabular-nums">
+                        {item.questionCount} Qs
+                      </TableCell>
+
+                      <TableCell className="py-4 tabular-nums">
+                        {item.userState.bestScoreCenti !== null ? (
+                          <div className="flex flex-col gap-1.5">
+                            <span className="text-sm font-extrabold text-foreground">
+                              {formatCenti(item.userState.bestScoreCenti)}
+                              {maxMarksCenti > 0 && (
+                                <span className="font-semibold text-muted-foreground">
+                                  {" "}
+                                  /{" "}
+                                  {(maxMarksCenti / 100).toFixed(
+                                    maxMarksCenti % 100 === 0 ? 0 : 2
+                                  )}
+                                </span>
+                              )}
+                            </span>
+                            {scorePct !== null && (
+                              <Progress
+                                value={scorePct}
+                                label={`${item.title} score percentage`}
+                                className="h-1 w-24"
+                                indicatorClassName={
+                                  scorePct >= 60 ? "bg-success" : "bg-primary"
+                                }
+                              />
+                            )}
+                            <span className="text-[11px] font-medium text-muted-foreground">
+                              Top {formatCenti(item.topScoreCenti)}
+                            </span>
+                          </div>
                         ) : (
-                          <Bookmark aria-hidden="true" />
+                          <div className="flex flex-col">
+                            <span className="text-sm font-semibold text-muted-foreground">
+                              Not attempted
+                            </span>
+                            <span className="text-[11px] font-medium text-muted-foreground">
+                              Top {formatCenti(item.topScoreCenti)}
+                            </span>
+                          </div>
                         )}
-                      </Button>
-                    </div>
+                      </TableCell>
 
-                    <div className="flex flex-col gap-1">
-                      <h2 className={cn(CONTENT_CARD.title, "line-clamp-2")}>
-                        {item.title}
-                      </h2>
-                      <p className="truncate text-sm font-medium text-muted-foreground">
-                        {subtitleText}
-                      </p>
-                    </div>
+                      <TableCell className="py-4">
+                        {hasInProgress ? (
+                          <Badge variant="accent">In Progress</Badge>
+                        ) : item.userState.attempted ? (
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="success">Completed</Badge>
+                            {item.userState.attemptCount > 1 && (
+                              <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
+                                {item.userState.attemptCount}x
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <Badge variant="secondary">New</Badge>
+                        )}
+                      </TableCell>
 
-                    {/* Personal Progress Pill (only shown when attempted) */}
-                    {(item.userState.attempted ||
-                      item.userState.bestScoreCenti !== null) && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        {item.userState.attempted && (
-                          <Badge className="gap-1.5 rounded-md border border-success/30 bg-success-subtle px-2.5 py-0.5 text-[13px] font-medium text-success tabular-nums">
-                            <CheckCircle2
-                              className="size-3.5"
+                      <TableCell className="py-4 pr-6 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-sm"
+                            aria-label={
+                              item.userState.isBookmarked
+                                ? `Remove ${item.title} from bookmarks`
+                                : `Bookmark ${item.title}`
+                            }
+                            aria-pressed={item.userState.isBookmarked}
+                            disabled={bookmarkBusyId === item.id}
+                            onClick={() => void handleToggleBookmark(item)}
+                            className={cn(
+                              item.userState.isBookmarked
+                                ? "border-warning/35 bg-warning-subtle text-warning hover:border-warning/55 hover:bg-warning-subtle hover:text-warning"
+                                : "text-muted-foreground"
+                            )}
+                          >
+                            {item.userState.isBookmarked ? (
+                              <BookmarkCheck aria-hidden="true" />
+                            ) : (
+                              <Bookmark aria-hidden="true" />
+                            )}
+                          </Button>
+
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="border-border/70 bg-muted/70 text-foreground hover:bg-muted"
+                            onClick={() => {
+                              setPreviewExamId(item.id)
+                              if (!isChecked) {
+                                void toggleExamChecked(item.id, true)
+                              }
+                            }}
+                          >
+                            <BookOpen
+                              data-icon="inline-start"
                               aria-hidden="true"
                             />
-                            Attempted ({item.userState.attemptCount}x)
-                          </Badge>
-                        )}
-                        {item.userState.bestScoreCenti !== null && (
-                          <Badge className="gap-1.5 rounded-md border border-primary/25 bg-accent px-2.5 py-0.5 text-[13px] font-medium text-accent-text tabular-nums">
-                            <Award className="size-3.5" aria-hidden="true" />
-                            Best {formatCenti(item.userState.bestScoreCenti)}
-                          </Badge>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                            Solutions
+                          </Button>
 
-                  {/* Clean Borderless Metadata + Actions */}
-                  <div className="mt-auto flex flex-col gap-4">
-                    <div className={cn(CONTENT_CARD.meta, CONTENT_CARD.metaGrid)}>
-                      <div className="flex items-center gap-2 font-semibold text-muted-foreground">
-                        <FileText
-                          className="size-4 shrink-0 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          <strong className="font-semibold text-foreground">
-                            {item.questionCount}
-                          </strong>{" "}
-                          MCQs
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 font-semibold text-muted-foreground">
-                        <Clock
-                          className="size-4 shrink-0 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          <strong className="font-semibold text-foreground">
-                            {item.durationMin}
-                          </strong>{" "}
-                          min
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 font-semibold text-muted-foreground">
-                        <Users
-                          className="size-4 shrink-0 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          <strong className="font-semibold text-foreground">
-                            {item.totalAttempts.toLocaleString()}
-                          </strong>{" "}
-                          attempts
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 font-semibold text-muted-foreground">
-                        <Trophy
-                          className="size-4 shrink-0 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          Top{" "}
-                          <strong className="font-semibold text-foreground">
-                            {formatCenti(item.topScoreCenti)}
-                          </strong>
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <Button
-                        asChild
-                        size="sm"
-                        className="h-10 flex-1 rounded-lg text-sm font-semibold"
-                      >
-                        <Link href={`/exams/${item.id}`}>
-                          {hasInProgress ? (
-                            <>
-                              <Play
-                                data-icon="inline-start"
-                                aria-hidden="true"
-                              />
-                              Resume
-                            </>
-                          ) : item.userState.attempted ? (
-                            <>
-                              <RotateCcw
-                                data-icon="inline-start"
-                                aria-hidden="true"
-                              />
-                              Retake Practice
-                            </>
-                          ) : (
-                            <>
-                              <Play
-                                data-icon="inline-start"
-                                aria-hidden="true"
-                              />
-                              Start Practice
-                            </>
-                          )}
-                        </Link>
-                      </Button>
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-10 rounded-lg px-3.5 text-sm font-semibold"
-                        onClick={() => {
-                          setPreviewExamId(item.id)
-                          if (!checkedExamIds.has(item.id)) {
-                            void toggleExamChecked(item.id, true)
-                          }
-                        }}
-                      >
-                        <BookOpen
-                          data-icon="inline-start"
-                          aria-hidden="true"
-                        />
-                        Solutions
-                      </Button>
-                    </div>
-                  </div>
-                </article>
-              )
-            })}
+                          <Button
+                            asChild
+                            size="sm"
+                            variant={
+                              item.userState.attempted && !hasInProgress
+                                ? "outline"
+                                : "default"
+                            }
+                            className={cn(
+                              item.userState.attempted &&
+                                !hasInProgress &&
+                                "border-border/70 bg-muted/70 text-foreground hover:bg-muted"
+                            )}
+                          >
+                            <Link href={`/exams/${item.id}`}>
+                              {hasInProgress ? (
+                                <>
+                                  <Play
+                                    data-icon="inline-start"
+                                    aria-hidden="true"
+                                  />
+                                  Resume
+                                </>
+                              ) : item.userState.attempted ? (
+                                <>
+                                  <RotateCcw
+                                    data-icon="inline-start"
+                                    aria-hidden="true"
+                                  />
+                                  Retake
+                                </>
+                              ) : (
+                                <>
+                                  <Play
+                                    data-icon="inline-start"
+                                    aria-hidden="true"
+                                  />
+                                  Start Test
+                                </>
+                              )}
+                            </Link>
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
           </div>
 
           {/* Cursor Pagination Footer */}
@@ -1058,8 +1216,8 @@ export function ArchiveExplorerClient({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
-                className="h-11 min-w-56 rounded-md text-sm font-extrabold sm:text-base"
+                size="default"
+                className="min-w-56 font-bold"
                 disabled={loadingMore}
                 onClick={() => void handleLoadMore()}
               >
@@ -1081,25 +1239,25 @@ export function ArchiveExplorerClient({
           }
         }}
       >
-        <DialogContent className="flex max-h-svh max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-surface-elevated p-0">
-          <DialogHeader className="border-b border-border px-5 py-4">
+        <DialogContent className="flex max-h-svh max-w-3xl flex-col overflow-hidden rounded-[20px] border border-border bg-surface-elevated p-0">
+          <DialogHeader className="border-b border-border/70 px-6 py-4">
             <DialogTitle className="pr-8 font-display text-xl font-extrabold tracking-tight text-foreground">
               {detailQuery.data?.exam.title ?? "Archived Exam Solutions"}
             </DialogTitle>
-            <DialogDescription className="text-sm font-semibold text-muted-foreground">
-              Immutable question snapshot &amp; explanations — practice attempts
+            <DialogDescription className="text-sm font-medium text-muted-foreground">
+              Immutable question snapshot and explanations. Practice attempts
               stay separate from live exam rankings.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto px-5 py-4">
+          <div className="flex-1 overflow-y-auto px-6 py-4">
             {detailQuery.isLoading ? (
               <div className="flex flex-col gap-3" role="status">
-                <Skeleton className="h-24 w-full rounded-md" />
-                <Skeleton className="h-24 w-full rounded-md" />
+                <Skeleton className="h-24 w-full rounded-xl" />
+                <Skeleton className="h-24 w-full rounded-xl" />
               </div>
             ) : detailQuery.isError || !detailQuery.data ? (
-              <Alert variant="destructive" role="alert">
+              <Alert variant="destructive" role="alert" className="rounded-xl">
                 <AlertDescription className="text-sm font-bold">
                   Unable to load archived exam details.
                 </AlertDescription>
@@ -1116,19 +1274,28 @@ export function ArchiveExplorerClient({
                       {detailQuery.data.userAttempts.slice(0, 4).map((att) => (
                         <div
                           key={att.id}
-                          className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/35 px-3.5 py-2.5 text-sm"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/35 px-3.5 py-2.5 text-sm"
                         >
-                          <div className="flex flex-col">
-                            <span className="font-extrabold text-foreground">
-                              Attempt #{att.attemptNumber} ·{" "}
-                              {att.isArchivePractice ? "Practice" : "Ranked"}
+                          <div className="flex flex-col gap-0.5">
+                            <span className="flex items-center gap-2 font-extrabold text-foreground">
+                              <span>Attempt #{att.attemptNumber}</span>
+                              <Badge variant="outline">
+                                {att.isArchivePractice ? "Practice" : "Ranked"}
+                              </Badge>
                             </span>
-                            <span className="font-bold text-muted-foreground tabular-nums">
-                              {att.totalCorrect}✓ · {att.totalWrong}✗ ·{" "}
-                              {att.totalSkipped} skipped
+                            <span className="flex items-center gap-3 text-xs font-bold text-muted-foreground tabular-nums">
+                              <span className="inline-flex items-center gap-1 text-success">
+                                <Check className="size-3" aria-hidden="true" />
+                                {att.totalCorrect}
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-destructive-text">
+                                <X className="size-3" aria-hidden="true" />
+                                {att.totalWrong}
+                              </span>
+                              <span>{att.totalSkipped} skipped</span>
                             </span>
                           </div>
-                          <Badge className="rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-sm font-extrabold text-accent-text tabular-nums">
+                          <Badge variant="accent" className="tabular-nums">
                             {formatCenti(att.finalScoreCenti)} pts
                           </Badge>
                         </div>
@@ -1139,14 +1306,14 @@ export function ArchiveExplorerClient({
 
                 {/* Solutions List */}
                 {detailQuery.data.solutionsLocked ? (
-                  <Alert className="border-warning/35 bg-warning-subtle/60 text-foreground">
+                  <Alert className="rounded-xl border-warning/35 bg-warning-subtle/60 text-foreground">
                     <Lock className="size-4 text-warning" aria-hidden="true" />
                     <AlertDescription className="text-sm font-bold text-foreground">
                       {detailQuery.data.solutionsLockReason}
                     </AlertDescription>
                   </Alert>
                 ) : detailQuery.data.questions.length === 0 ? (
-                  <p className="text-base font-semibold text-muted-foreground">
+                  <p className="text-sm font-medium text-muted-foreground">
                     No question snapshots available for this archived exam yet.
                   </p>
                 ) : (
@@ -1158,11 +1325,7 @@ export function ArchiveExplorerClient({
                       </h3>
                       <div className="flex items-center gap-2">
                         <ReadingComfortPopover compact />
-                        <Button
-                          asChild
-                          size="sm"
-                          className="h-9 rounded-md px-3.5 text-sm font-extrabold"
-                        >
+                        <Button asChild size="sm">
                           <Link href={`/exams/${detailQuery.data.exam.id}`}>
                             <Play data-icon="inline-start" aria-hidden="true" />
                             Practice Now
@@ -1174,7 +1337,8 @@ export function ArchiveExplorerClient({
                       <div
                         key={q.questionId}
                         className={cn(
-                          "flex flex-col gap-3 rounded-lg border border-border bg-surface-elevated p-4 shadow-2xs",
+                          CARD_SURFACE_CLASS,
+                          "flex flex-col gap-3 p-4",
                           readingSurfaceClass(readingTheme)
                         )}
                       >
@@ -1231,7 +1395,7 @@ export function ArchiveExplorerClient({
                             <div
                               key={opt.optionKey}
                               className={cn(
-                                "flex items-center gap-2 rounded-md border px-3.5 py-2.5 text-sm sm:text-base",
+                                "flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm sm:text-base",
                                 opt.isCorrect
                                   ? "border-success/45 bg-success-subtle font-extrabold text-success"
                                   : "border-border bg-muted/35 font-semibold text-foreground"
@@ -1254,7 +1418,7 @@ export function ArchiveExplorerClient({
                         {q.explanation && (
                           <div
                             className={cn(
-                              "rounded-md border border-primary/20 bg-accent/45 px-3.5 py-3 text-pretty wrap-anywhere text-foreground",
+                              "rounded-xl border border-primary/20 bg-accent/45 px-3.5 py-3 text-pretty wrap-anywhere text-foreground",
                               readingFontClass(readingFontScale)
                             )}
                           >

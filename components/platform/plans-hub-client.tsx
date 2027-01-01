@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
 import * as React from "react"
 import { useMemo, useRef, useState } from "react"
 import Link from "next/link"
@@ -85,6 +89,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group"
 import { PaginationBar } from "@/components/ui/pagination-bar"
+import { PageHeader } from "@/components/ui/page-header"
 import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -100,19 +105,15 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import {
   ArrowRight,
-  Bot,
   Check,
   CheckCircle2,
   Copy,
-  Crown,
   FileText,
   Printer,
   Receipt,
   ShieldCheck,
   Sparkles,
-  Swords,
   Tag,
-  Timer,
   Wallet,
 } from "lucide-react"
 
@@ -581,14 +582,13 @@ function PlansExperience({
         aria-label="Loading plans"
         aria-busy="true"
       >
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-36 rounded-lg" />
-          ))}
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <Skeleton className="h-10 w-64 rounded-xl" />
+          <Skeleton className="h-10 w-80 rounded-full" />
         </div>
         <div className="grid gap-5 lg:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-112 rounded-lg" />
+            <Skeleton key={i} className="h-96 rounded-[20px]" />
           ))}
         </div>
       </div>
@@ -601,26 +601,42 @@ function PlansExperience({
   const ent = entitlements?.entitlements
   const isStaffBypass = Boolean(entitlements?.isStaffBypass)
 
-  const quotaCards = [
+  const quotaItems = [
     {
-      label: "Exams Today",
+      label: "Daily Exams",
       used: usage?.examsUsedToday ?? 0,
       limit: ent?.dailyExamLimit ?? null,
-      icon: Timer,
     },
     {
-      label: "AI Tutor Today",
+      label: "AI Tutor",
       used: usage?.aiTutorUsedToday ?? 0,
       limit: ent?.dailyAiTutorLimit ?? null,
-      icon: Bot,
     },
     {
-      label: "Challenges Today",
+      label: "Battles",
       used: usage?.challengesCreatedToday ?? 0,
       limit: ent?.maxFriendChallengesPerDay ?? null,
-      icon: Swords,
     },
   ]
+
+  const activePlanStatusLabel = !currentPlan
+    ? "Starter"
+    : isStaffBypass
+      ? "Staff"
+      : currentSub?.cancelAtPeriodEnd
+        ? `${currentPlan.tier === "FREE" ? "Starter" : currentPlan.tier === "PRO" ? "Pro" : "Ultimate"} Ending`
+        : currentPlan.tier === "FREE"
+          ? "Starter"
+          : currentPlan.tier === "PRO"
+            ? "Pro Active"
+            : "Ultimate"
+
+  const activePlanStatusVariant =
+    isStaffBypass || (currentPlan && currentPlan.tier !== "FREE" && !currentSub?.cancelAtPeriodEnd)
+      ? "success"
+      : currentSub?.cancelAtPeriodEnd
+        ? "warning"
+        : "outline"
 
   const perkPills = [
     {
@@ -641,13 +657,94 @@ function PlansExperience({
     },
   ]
 
+  const billingCycleSwitcher = (
+    <FilterSegmentGroup
+      value={selectedCycle}
+      onValueChange={(val) => {
+        if (!checkoutPlan) setSelectedCycle(val as BillingCycle)
+      }}
+      ariaLabel="Billing cycle"
+      options={CYCLES.map((cycle) => ({
+        value: cycle,
+        label:
+          cycle === "YEARLY" && maxYearlySavingsPct > 0
+            ? `${BILLING_CYCLE_META[cycle].labelBn} (Save ${maxYearlySavingsPct}%)`
+            : BILLING_CYCLE_META[cycle].labelBn,
+      }))}
+    />
+  )
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
       {variant === "workspace" ? (
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          Plans &amp; billing
-        </h1>
+        <PageHeader
+          title="Plans & Billing"
+          subtitle="Simple, transparent pricing for every BCS, Bank, and NTRCA aspirant."
+          actions={billingCycleSwitcher}
+        />
       ) : null}
+
+      {/* Compact Active Plan Quota Strip */}
+      {showAccount && entitlements && currentPlan && (
+        <section
+          aria-label="Subscription status and daily usage"
+          className="flex flex-col gap-3 rounded-[18px] border border-primary/35 bg-accent/20 px-5 py-3.5 lg:flex-row lg:items-center lg:gap-6"
+        >
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            <Badge variant={activePlanStatusVariant}>
+              {activePlanStatusLabel}
+            </Badge>
+            <span
+              title={
+                currentSub?.currentPeriodEndMs
+                  ? formatDateShort(currentSub.currentPeriodEndMs)
+                  : undefined
+              }
+              className="text-xs font-bold whitespace-nowrap text-foreground tabular-nums"
+            >
+              {currentSub?.currentPeriodEndMs
+                ? `${currentSub.daysRemaining ?? 0} days left`
+                : currentPlan.tier === "FREE"
+                  ? "Free forever"
+                  : "Lifetime access"}
+            </span>
+          </div>
+
+          <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-5">
+            {quotaItems.map(({ label, used, limit }) => {
+              const unlimited = limit === null || isStaffBypass
+              const pct =
+                unlimited || !limit
+                  ? 100
+                  : Math.min(100, Math.round((used / limit) * 100))
+              const nearCap = !unlimited && limit > 0 && used >= limit
+              return (
+                <div key={label} className="flex min-w-0 flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="truncate font-semibold text-muted-foreground">
+                      {label}
+                    </span>
+                    <span
+                      className={cn(
+                        "shrink-0 font-extrabold tabular-nums",
+                        nearCap ? "text-warning" : "text-foreground"
+                      )}
+                    >
+                      {unlimited ? `${used} / ∞` : `${used} / ${limit}`}
+                    </span>
+                  </div>
+                  <Progress
+                    value={unlimited ? 100 : pct}
+                    label={label}
+                    className="h-1.5"
+                    indicatorClassName={nearCap ? "bg-warning" : "bg-primary"}
+                  />
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       {(catalogError || (showAccount && billingError)) && (
         <QueryErrorAlert
@@ -660,212 +757,23 @@ function PlansExperience({
         />
       )}
 
-      {/* Row 1: Bold Active Plan + 3 Live Daily Quota KPI Cards */}
-      {showAccount && entitlements && currentPlan && (
-        <section
-          aria-label="Subscription status and daily usage"
-          className="grid grid-cols-2 gap-4 xl:grid-cols-4"
-        >
-          <div className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-t-4 border-border border-t-primary bg-surface-elevated p-5 shadow-2xs sm:p-6">
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-sm font-semibold text-muted-foreground">
-                Active Plan
-              </span>
-              <Crown
-                className="size-5 shrink-0 text-accent-text"
-                strokeWidth={2.2}
-                aria-hidden="true"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="truncate font-display text-3xl leading-none font-semibold tracking-tight text-foreground sm:text-4xl">
-                  {currentPlan.tier === "FREE"
-                    ? "Starter"
-                    : currentPlan.tier === "PRO"
-                      ? "Pro"
-                      : "Ultimate"}
-                </p>
-                {isStaffBypass ? (
-                  <Badge
-                    variant="success"
-                    className="rounded-sm px-2 py-0.5 text-xs font-semibold sm:text-sm"
-                  >
-                    Staff
-                  </Badge>
-                ) : currentSub?.cancelAtPeriodEnd ? (
-                  <Badge
-                    variant="warning"
-                    className="rounded-sm px-2 py-0.5 text-xs font-semibold sm:text-sm"
-                  >
-                    Ending
-                  </Badge>
-                ) : (
-                  <Badge
-                    variant={
-                      currentPlan.tier === "FREE" ? "outline" : "success"
-                    }
-                    className="rounded-sm px-2 py-0.5 text-xs font-semibold sm:text-sm"
-                  >
-                    Active
-                  </Badge>
-                )}
-              </div>
-              <p className="truncate text-sm font-semibold text-muted-foreground">
-                {currentSub?.currentPeriodEndMs
-                  ? `${currentSub.daysRemaining ?? 0} days left · ${formatDateShort(currentSub.currentPeriodEndMs)}`
-                  : currentPlan.tier === "FREE"
-                    ? "Free forever"
-                    : "Lifetime access"}
-              </p>
-            </div>
-          </div>
-
-          {quotaCards.map(({ label, used, limit, icon: Icon }) => {
-            const unlimited = limit === null || isStaffBypass
-            const pct =
-              unlimited || !limit
-                ? 100
-                : Math.min(100, Math.round((used / limit) * 100))
-            const nearCap = !unlimited && limit > 0 && used >= limit
-
-            return (
-              <div
-                key={label}
-                className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-semibold text-muted-foreground">
-                    {label}
-                  </span>
-                  <Icon
-                    className={cn(
-                      "size-5 shrink-0",
-                      nearCap ? "text-warning" : "text-accent-text"
-                    )}
-                    strokeWidth={2.2}
-                    aria-hidden="true"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <div className="flex flex-wrap items-baseline gap-1.5">
-                    <p
-                      className={cn(
-                        "font-display text-3xl leading-none font-semibold tracking-tight tabular-nums sm:text-4xl",
-                        nearCap ? "text-warning" : "text-foreground"
-                      )}
-                    >
-                      {used}
-                    </p>
-                    <span className="text-sm font-semibold text-muted-foreground tabular-nums">
-                      {unlimited ? "/ ∞" : `/ ${limit}`}
-                    </span>
-                  </div>
-                  <Progress
-                    value={unlimited ? 100 : pct}
-                    label={label}
-                    className="h-2 rounded-sm"
-                    indicatorClassName={nearCap ? "bg-warning" : "bg-primary"}
-                  />
-                </div>
-              </div>
-            )
-          })}
-        </section>
-      )}
-
-      {/* Row 2: Entitlement Perks Bar + Cancel Renewal Action */}
-      {showAccount && entitlements && currentPlan && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-elevated px-5 py-4 shadow-2xs sm:px-6">
-          <div className="flex flex-wrap items-center gap-2">
-            {perkPills.map((perk) => (
-              <Badge
-                key={perk.label}
-                variant={perk.enabled ? "success" : "outline"}
-                dot={perk.enabled}
-                className="rounded-sm px-2.5 py-1 text-xs font-semibold sm:text-sm"
-              >
-                {perk.label}
-              </Badge>
-            ))}
-          </div>
-
-          {currentSub &&
-            currentPlan.tier !== "FREE" &&
-            !currentSub.cancelAtPeriodEnd &&
-            currentSub.currentPeriodEndMs !== null && (
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-9 rounded-md px-3 text-sm font-semibold text-muted-foreground hover:text-destructive-text"
-                  >
-                    Cancel renewal
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent className="rounded-lg p-6">
-                  <AlertDialogHeader>
-                    <AlertDialogTitle className="font-display text-xl font-semibold">
-                      Cancel subscription renewal?
-                    </AlertDialogTitle>
-                    <AlertDialogDescription className="text-sm font-semibold sm:text-base">
-                      Your {currentPlan.name} access remains active until{" "}
-                      {formatDateShort(currentSub.currentPeriodEndMs)}. All
-                      progress and exam scores stay completely safe.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel className="h-10 rounded-md font-bold">
-                      Keep Plan
-                    </AlertDialogCancel>
-                    <AlertDialogAction
-                      className="h-10 rounded-md font-semibold"
-                      onClick={() => cancelMutation.mutate()}
-                      disabled={cancelMutation.isPending}
-                    >
-                      {cancelMutation.isPending && (
-                        <Spinner data-icon="inline-start" />
-                      )}
-                      Confirm Cancel
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            )}
-        </div>
-      )}
-
-      {/* Row 3: Plans Grid with Unified FilterToolbar Billing Cycle Switcher */}
+      {/* Plans Grid */}
       <section aria-label="Subscription plans" className="flex flex-col gap-5">
-        <FilterToolbar aria-label="Select billing cycle">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="font-display text-xl leading-snug font-semibold tracking-tight text-foreground sm:text-2xl">
-              Choose your plan
-            </h2>
-            <span className="text-sm font-semibold text-muted-foreground sm:text-base">
-              One clear price. More room to learn.
-            </span>
-          </div>
+        {variant !== "workspace" && (
+          <FilterToolbar aria-label="Select billing cycle">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
+                Choose your plan
+              </h2>
+              <span className="text-sm font-medium text-muted-foreground">
+                One clear price. More room to learn.
+              </span>
+            </div>
+            {billingCycleSwitcher}
+          </FilterToolbar>
+        )}
 
-          <FilterSegmentGroup
-            value={selectedCycle}
-            onValueChange={(val) => {
-              if (!checkoutPlan) setSelectedCycle(val as BillingCycle)
-            }}
-            ariaLabel="Billing cycle"
-            options={CYCLES.map((cycle) => ({
-              value: cycle,
-              label:
-                cycle === "YEARLY" && maxYearlySavingsPct > 0
-                  ? `${BILLING_CYCLE_META[cycle].labelBn} (-${maxYearlySavingsPct}%)`
-                  : BILLING_CYCLE_META[cycle].labelBn,
-            }))}
-          />
-        </FilterToolbar>
-
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-3">
           {plans.map((plan) => {
             const pricePaisa = getPlanPriceForCycle(plan, selectedCycle)
             const savingsPct = computeCycleSavingsPercent(
@@ -879,81 +787,74 @@ function PlansExperience({
               PLAN_TIER_RANK[plan.tier] > PLAN_TIER_RANK[currentPlan.tier]
             const isPaidCycleUnavailable =
               plan.tier !== "FREE" && pricePaisa <= 0
+            const isHighlighted = plan.isPopular || plan.id === initialPlanId
 
             return (
               <article
                 key={plan.id}
                 className={cn(
-                  "flex flex-col justify-between gap-6 rounded-2xl border bg-card p-6 shadow-sm transition-[border-color,box-shadow] duration-150 hover:border-primary/40 hover:shadow-md",
-                  plan.isPopular || plan.id === initialPlanId
-                    ? "border-primary ring-1 ring-primary/20"
+                  CARD_SURFACE_CLASS,
+                  CARD_INTERACTIVE_CLASS,
+                  "flex h-full flex-col justify-between gap-6 p-6",
+                  isHighlighted
+                    ? "border-primary/60 ring-1 ring-primary/20"
                     : "border-border"
                 )}
               >
-                <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-5">
                   <div className="flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-display text-xl leading-snug font-semibold tracking-tight text-foreground sm:text-2xl">
+                      <h3 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground">
                         {plan.name}
                       </h3>
                       {plan.id === initialPlanId ? (
                         <Badge variant="outline">Selected</Badge>
                       ) : (
                         plan.badgeText && (
-                          <Badge
-                            variant={plan.isPopular ? "default" : "accent"}
-                            className="rounded-sm px-2.5 py-0.5 text-xs font-semibold sm:text-sm"
-                          >
+                          <Badge variant={plan.isPopular ? "accent" : "secondary"}>
                             {plan.badgeText}
                           </Badge>
                         )
                       )}
                     </div>
 
-                    <p className="text-sm font-semibold text-muted-foreground sm:text-base">
+                    <div className="flex flex-wrap items-baseline gap-1.5 pt-1">
+                      <span
+                        className={cn(
+                          "font-display text-3xl leading-none font-extrabold tracking-tight tabular-nums sm:text-[34px]",
+                          isHighlighted ? "text-primary" : "text-foreground"
+                        )}
+                      >
+                        {isPaidCycleUnavailable
+                          ? "Unavailable"
+                          : formatBdtFromPaisa(pricePaisa)}
+                      </span>
+                      <span className="text-sm font-medium text-muted-foreground">
+                        {plan.tier === "FREE"
+                          ? "forever"
+                          : BILLING_CYCLE_META[selectedCycle].shortLabel}
+                      </span>
+                      {savingsPct > 0 && (
+                        <Badge variant="success" className="ml-auto">
+                          Save {savingsPct}%
+                        </Badge>
+                      )}
+                    </div>
+
+                    <p className="text-[13px] font-medium text-muted-foreground">
                       {plan.tagline}
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <span className="font-display text-3xl leading-none font-semibold tracking-tight text-foreground tabular-nums sm:text-4xl">
-                      {isPaidCycleUnavailable
-                        ? "Unavailable"
-                        : formatBdtFromPaisa(pricePaisa)}
-                    </span>
-                    <span className="text-sm font-semibold text-muted-foreground">
-                      {plan.tier === "FREE"
-                        ? "forever"
-                        : BILLING_CYCLE_META[selectedCycle].shortLabel}
-                    </span>
-                    {savingsPct > 0 && (
-                      <Badge
-                        variant="success"
-                        className="ml-auto rounded-sm px-2.5 py-0.5 text-xs font-semibold sm:text-sm"
-                      >
-                        Save {savingsPct}%
-                      </Badge>
-                    )}
-                  </div>
-
                   {/* Clean Quota Summary Pills */}
-                  <div className="flex flex-wrap gap-2">
-                    <Badge
-                      variant="secondary"
-                      className="rounded-sm px-2.5 py-1 text-xs font-semibold sm:text-sm"
-                    >
+                  <div className="flex flex-wrap gap-1.5">
+                    <Badge variant="secondary">
                       {formatLimitLabel(plan.dailyExamLimit, "Exams")}
                     </Badge>
-                    <Badge
-                      variant="secondary"
-                      className="rounded-sm px-2.5 py-1 text-xs font-semibold sm:text-sm"
-                    >
+                    <Badge variant="secondary">
                       {formatLimitLabel(plan.dailyAiTutorLimit, "AI Tutor")}
                     </Badge>
-                    <Badge
-                      variant="secondary"
-                      className="rounded-sm px-2.5 py-1 text-xs font-semibold sm:text-sm"
-                    >
+                    <Badge variant="secondary">
                       {formatLimitLabel(
                         plan.maxFriendChallengesPerDay,
                         "Battles"
@@ -961,15 +862,15 @@ function PlansExperience({
                     </Badge>
                   </div>
 
-                  <ul className="flex flex-1 flex-col gap-2.5 border-t border-border/75 pt-4 text-sm text-foreground sm:text-base">
+                  <ul className="flex flex-1 flex-col gap-2.5 text-sm text-foreground">
                     {plan.features.map((feature) => (
                       <li key={feature} className="flex items-start gap-2.5">
                         <Check
-                          className="mt-0.5 size-5 shrink-0 text-success"
-                          strokeWidth={2.5}
+                          className="mt-0.5 size-4 shrink-0 text-success"
+                          strokeWidth={2.6}
                           aria-hidden="true"
                         />
-                        <span className="leading-snug font-semibold">
+                        <span className="leading-snug font-medium">
                           {feature}
                         </span>
                       </li>
@@ -978,15 +879,12 @@ function PlansExperience({
                 </div>
 
                 <Button
-                  size="sm"
-                  className="h-11 w-full rounded-md text-sm font-semibold sm:text-base"
-                  variant={
-                    isCurrent && plan.tier === "FREE"
-                      ? "outline"
-                      : plan.isPopular
-                        ? "default"
-                        : "outline"
-                  }
+                  className={cn(
+                    "h-11 w-full rounded-xl text-sm font-bold",
+                    !plan.isPopular &&
+                      "border-border/70 bg-muted/70 text-foreground hover:border-border hover:bg-muted"
+                  )}
+                  variant={plan.isPopular ? "default" : "outline"}
                   disabled={
                     isPaidCycleUnavailable ||
                     (isCurrent && plan.tier === "FREE")
@@ -1024,14 +922,272 @@ function PlansExperience({
         </div>
       </section>
 
+      {/* Entitlement Perks Bar + Cancel Renewal Action */}
+      {showAccount && entitlements && currentPlan && (
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+          )}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            {perkPills.map((perk) => (
+              <Badge
+                key={perk.label}
+                variant={perk.enabled ? "success" : "outline"}
+                dot={perk.enabled}
+              >
+                {perk.label}
+              </Badge>
+            ))}
+          </div>
+
+          {currentSub &&
+            currentPlan.tier !== "FREE" &&
+            !currentSub.cancelAtPeriodEnd &&
+            currentSub.currentPeriodEndMs !== null && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="rounded-xl text-xs font-bold text-muted-foreground hover:text-destructive-text"
+                  >
+                    Cancel renewal
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent className="rounded-[20px] p-6">
+                  <AlertDialogHeader>
+                    <AlertDialogTitle className="font-display text-xl font-extrabold">
+                      Cancel subscription renewal?
+                    </AlertDialogTitle>
+                    <AlertDialogDescription className="text-sm font-medium">
+                      Your {currentPlan.name} access remains active until{" "}
+                      {formatDateShort(currentSub.currentPeriodEndMs)}. All
+                      progress and exam scores stay completely safe.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel className="rounded-xl font-bold">
+                      Keep Plan
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                      className="rounded-xl font-bold"
+                      onClick={() => cancelMutation.mutate()}
+                      disabled={cancelMutation.isPending}
+                    >
+                      {cancelMutation.isPending && (
+                        <Spinner data-icon="inline-start" />
+                      )}
+                      Confirm Cancel
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
+        </div>
+      )}
+
+      {/* Billing & Invoice History */}
+      {showAccount && (
+        <section
+          aria-label="Billing history"
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex min-w-0 flex-col gap-4 p-5 sm:p-6"
+          )}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <Receipt
+                className="size-5 shrink-0 text-accent-text"
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+              <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
+                Billing History
+              </h2>
+              <Badge variant="secondary" className="tabular-nums">
+                {ordersPagination?.total ?? orders.length}
+              </Badge>
+            </div>
+            <span className="text-xs font-medium text-muted-foreground">
+              bKash, Nagad &amp; Rocket supported
+            </span>
+          </div>
+
+          {orders.length > 0 && (
+            <FilterToolbar
+              aria-label="Filter billing history"
+              chips={orderFilterChips}
+              onResetAll={resetOrderFilters}
+            >
+              <FilterSegmentGroup
+                value={orderStatusFilter}
+                onValueChange={(v) =>
+                  setOrderStatusFilter(v as OrderStatusFilter)
+                }
+                ariaLabel="Filter invoices by status"
+                options={[
+                  { value: "ALL", label: "All", count: orders.length },
+                  {
+                    value: "PAID",
+                    label: "Paid",
+                    count: orderStatusCounts.paid,
+                  },
+                  {
+                    value: "PENDING",
+                    label: "Pending",
+                    count: orderStatusCounts.pending,
+                  },
+                  {
+                    value: "REJECTED",
+                    label: "Rejected",
+                    count: orderStatusCounts.rejected,
+                  },
+                ]}
+              />
+              <div className="flex flex-1 sm:max-w-sm">
+                <FilterSearchInput
+                  value={orderSearch}
+                  onChange={setOrderSearch}
+                  placeholder="Search invoice, plan, or TrxID..."
+                  ariaLabel="Search billing history"
+                  className="rounded-full border-border/80"
+                />
+              </div>
+            </FilterToolbar>
+          )}
+
+          {filteredOrders.length === 0 ? (
+            <EmptyState
+              icon={<FileText aria-hidden="true" />}
+              title={
+                orders.length === 0
+                  ? "No invoices yet"
+                  : "No invoices match your filter"
+              }
+              description={
+                orders.length === 0
+                  ? "Your subscription receipts and bKash, Nagad, or Rocket verification records will show here."
+                  : "Try clearing your search or status filter."
+              }
+              className="border-0 bg-transparent px-2 py-8"
+            />
+          ) : (
+            <div className="flex flex-col gap-4">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>Invoice</TableHead>
+                      <TableHead>Plan</TableHead>
+                      <TableHead>Payment</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead className="text-right">Receipt</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredOrders.map((order) => {
+                      const statusMeta = ORDER_STATUS_LABELS[order.status]
+                      const badgeVariant =
+                        statusMeta.variant === "secondary"
+                          ? "outline"
+                          : statusMeta.variant
+                      return (
+                        <TableRow
+                          key={order.id}
+                          className="transition-colors hover:bg-muted/35"
+                        >
+                          <TableCell className="py-3.5 font-mono text-xs font-bold">
+                            {order.invoiceNumber}
+                          </TableCell>
+                          <TableCell className="py-3.5">
+                            <div className="flex flex-col">
+                              <span className="text-sm font-bold text-foreground">
+                                {order.planName}
+                              </span>
+                              <span className="text-xs font-medium text-muted-foreground">
+                                {BILLING_CYCLE_META[order.billingCycle].label}
+                                {order.couponCode ? ` (${order.couponCode})` : ""}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3.5">
+                            <div className="flex flex-col">
+                              <span className="text-sm font-semibold text-foreground">
+                                {PAYMENT_METHOD_LABELS[order.paymentMethod]}
+                              </span>
+                              {order.transactionId && (
+                                <span className="font-mono text-xs font-medium text-muted-foreground">
+                                  {order.transactionId}
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3.5 text-sm font-extrabold tabular-nums">
+                            {formatBdtFromPaisa(order.finalAmountPaisa)}
+                            {order.discountPaisa > 0 && (
+                              <span className="block text-xs font-medium text-muted-foreground line-through">
+                                {formatBdtFromPaisa(order.subtotalPaisa)}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="py-3.5">
+                            <div className="flex flex-col gap-1">
+                              <Badge variant={badgeVariant} className="w-fit">
+                                {statusMeta.label}
+                              </Badge>
+                              {order.rejectionReason && (
+                                <span className="max-w-44 truncate text-xs font-semibold text-destructive-text">
+                                  {order.rejectionReason}
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                            {formatDateShort(order.createdAtMs)}
+                          </TableCell>
+                          <TableCell className="py-3.5 text-right">
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              className="rounded-xl px-3 font-bold"
+                              onClick={() => setReceiptOrder(order)}
+                            >
+                              View
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {ordersPagination && ordersPagination.totalPages > 1 && (
+                <PaginationBar
+                  pagination={ordersPagination}
+                  onPageChange={setOrdersPage}
+                />
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       {variant !== "landing" && plans.length > 0 && (
         <section
           aria-label="Compare plan features"
-          className="overflow-hidden rounded-2xl border bg-card"
+          className={cn(CARD_SURFACE_CLASS, "overflow-hidden")}
         >
           <div className="px-6 py-5">
-            <h2 className="text-xl font-semibold">Everything, side by side</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
+              Everything, side by side
+            </h2>
+            <p className="mt-1 text-sm font-medium text-muted-foreground">
               Choose the access that fits your preparation.
             </p>
           </div>
@@ -1101,209 +1257,6 @@ function PlansExperience({
         </Button>
       )}
 
-      {/* Row 4: Billing & Invoice History */}
-      {showAccount && (
-        <section
-          aria-label="Billing history"
-          className="flex min-w-0 flex-col gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs sm:p-6"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <Receipt
-                className="size-6 shrink-0 text-accent-text"
-                strokeWidth={2.2}
-                aria-hidden="true"
-              />
-              <h2 className="font-display text-xl leading-snug font-semibold tracking-tight text-foreground sm:text-2xl">
-                Billing History
-              </h2>
-            </div>
-            <span className="text-sm font-semibold text-muted-foreground tabular-nums sm:text-base">
-              {ordersPagination?.total ?? orders.length} records
-            </span>
-          </div>
-
-          {orders.length > 0 && (
-            <FilterToolbar
-              aria-label="Filter billing history"
-              chips={orderFilterChips}
-              onResetAll={resetOrderFilters}
-            >
-              <FilterSegmentGroup
-                value={orderStatusFilter}
-                onValueChange={(v) =>
-                  setOrderStatusFilter(v as OrderStatusFilter)
-                }
-                ariaLabel="Filter invoices by status"
-                options={[
-                  { value: "ALL", label: "All", count: orders.length },
-                  {
-                    value: "PAID",
-                    label: "Paid",
-                    count: orderStatusCounts.paid,
-                  },
-                  {
-                    value: "PENDING",
-                    label: "Pending",
-                    count: orderStatusCounts.pending,
-                  },
-                  {
-                    value: "REJECTED",
-                    label: "Rejected",
-                    count: orderStatusCounts.rejected,
-                  },
-                ]}
-              />
-              <div className="flex flex-1 sm:max-w-sm">
-                <FilterSearchInput
-                  value={orderSearch}
-                  onChange={setOrderSearch}
-                  placeholder="Search invoice, plan, or TrxID..."
-                  ariaLabel="Search billing history"
-                />
-              </div>
-            </FilterToolbar>
-          )}
-
-          {filteredOrders.length === 0 ? (
-            <EmptyState
-              icon={<FileText aria-hidden="true" />}
-              title={
-                orders.length === 0
-                  ? "No invoices yet"
-                  : "No invoices match your filter"
-              }
-              description={
-                orders.length === 0
-                  ? "Your subscription receipts and bKash, Nagad, or Rocket verification records will show here."
-                  : "Try clearing your search or status filter."
-              }
-              className="border-0 bg-transparent px-2 py-8"
-            />
-          ) : (
-            <div className="flex flex-col gap-4 border-t border-border/75 pt-2">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead className="py-3 text-sm font-semibold text-muted-foreground">
-                        Invoice
-                      </TableHead>
-                      <TableHead className="py-3 text-sm font-semibold text-muted-foreground">
-                        Plan
-                      </TableHead>
-                      <TableHead className="py-3 text-sm font-semibold text-muted-foreground">
-                        Payment
-                      </TableHead>
-                      <TableHead className="py-3 text-sm font-semibold text-muted-foreground">
-                        Amount
-                      </TableHead>
-                      <TableHead className="py-3 text-sm font-semibold text-muted-foreground">
-                        Status
-                      </TableHead>
-                      <TableHead className="py-3 text-sm font-semibold text-muted-foreground">
-                        Date
-                      </TableHead>
-                      <TableHead className="py-3 text-right text-sm font-semibold text-muted-foreground">
-                        Receipt
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredOrders.map((order) => {
-                      const statusMeta = ORDER_STATUS_LABELS[order.status]
-                      const badgeVariant =
-                        statusMeta.variant === "secondary"
-                          ? "outline"
-                          : statusMeta.variant
-                      return (
-                        <TableRow
-                          key={order.id}
-                          className="transition-[background-color] duration-150 ease-out hover:bg-muted/35"
-                        >
-                          <TableCell className="py-3.5 font-mono text-sm font-semibold">
-                            {order.invoiceNumber}
-                          </TableCell>
-                          <TableCell className="py-3.5">
-                            <div className="flex flex-col">
-                              <span className="text-sm font-semibold text-foreground sm:text-base">
-                                {order.planName}
-                              </span>
-                              <span className="text-sm font-semibold text-muted-foreground">
-                                {BILLING_CYCLE_META[order.billingCycle].label}
-                                {order.couponCode
-                                  ? ` · ${order.couponCode}`
-                                  : ""}
-                              </span>
-                            </div>
-                          </TableCell>
-                          <TableCell className="py-3.5">
-                            <div className="flex flex-col">
-                              <span className="text-sm font-bold text-foreground sm:text-base">
-                                {PAYMENT_METHOD_LABELS[order.paymentMethod]}
-                              </span>
-                              {order.transactionId && (
-                                <span className="font-mono text-xs font-semibold text-muted-foreground sm:text-sm">
-                                  {order.transactionId}
-                                </span>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="py-3.5 text-sm font-semibold tabular-nums sm:text-base">
-                            {formatBdtFromPaisa(order.finalAmountPaisa)}
-                            {order.discountPaisa > 0 && (
-                              <span className="block text-xs font-bold text-muted-foreground line-through sm:text-sm">
-                                {formatBdtFromPaisa(order.subtotalPaisa)}
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell className="py-3.5">
-                            <div className="flex flex-col gap-1">
-                              <Badge
-                                variant={badgeVariant}
-                                dot
-                                className="w-fit rounded-sm px-2.5 py-0.5 text-xs font-semibold sm:text-sm"
-                              >
-                                {statusMeta.label}
-                              </Badge>
-                              {order.rejectionReason && (
-                                <span className="max-w-44 truncate text-xs font-bold text-destructive-text sm:text-sm">
-                                  {order.rejectionReason}
-                                </span>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="py-3.5 text-sm font-semibold text-muted-foreground tabular-nums">
-                            {formatDateShort(order.createdAtMs)}
-                          </TableCell>
-                          <TableCell className="py-3.5 text-right">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-9 rounded-md px-3.5 text-sm font-semibold"
-                              onClick={() => setReceiptOrder(order)}
-                            >
-                              View
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-
-              {ordersPagination && ordersPagination.totalPages > 1 && (
-                <PaginationBar
-                  pagination={ordersPagination}
-                  onPageChange={setOrdersPage}
-                />
-              )}
-            </div>
-          )}
-        </section>
-      )}
-
       {/* Checkout Dialog */}
       <Dialog
         open={Boolean(checkoutPlan)}
@@ -1316,19 +1269,19 @@ function PlansExperience({
       >
         <DialogContent
           showCloseButton={!checkoutMutation.isPending}
-          className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-2xl sm:p-0"
+          className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-[20px] p-0 sm:max-w-2xl sm:p-0"
         >
-          <DialogHeader className="shrink-0 border-b px-5 py-5 sm:px-6">
-            <DialogTitle className="flex items-center gap-2.5 font-display text-xl font-semibold tracking-tight sm:text-2xl">
+          <DialogHeader className="shrink-0 border-b border-border/60 px-5 py-5 sm:px-6">
+            <DialogTitle className="flex items-center gap-2.5 font-display text-xl font-extrabold tracking-tight sm:text-2xl">
               <ShieldCheck
                 className="size-5 shrink-0 text-accent-text"
                 aria-hidden="true"
               />
               Complete your upgrade
             </DialogTitle>
-            <DialogDescription className="text-sm font-semibold sm:text-base">
-              {checkoutPlan?.name} · {BILLING_CYCLE_META[selectedCycle].label}{" "}
-              billing
+            <DialogDescription className="text-sm font-medium">
+              {checkoutPlan?.name} ({BILLING_CYCLE_META[selectedCycle].label}{" "}
+              billing)
             </DialogDescription>
           </DialogHeader>
 
@@ -1541,7 +1494,7 @@ function PlansExperience({
                               aria-hidden="true"
                             />
                             <span>
-                              Send {formatBdtFromPaisa(checkoutFinal)} ·{" "}
+                              Send {formatBdtFromPaisa(checkoutFinal)} via{" "}
                               {activeMfs.label} ({activeMfs.accountType})
                             </span>
                           </div>
@@ -1706,12 +1659,11 @@ function PlansExperience({
                   .
                 </p>
               </fieldset>
-              <DialogFooter className="shrink-0 gap-2.5 bg-background px-5 py-4 sm:px-6">
+              <DialogFooter className="shrink-0 gap-2.5 border-t border-border/60 bg-surface-elevated px-5 py-4 sm:px-6">
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
-                  className="h-11 rounded-md px-5 text-sm font-semibold sm:text-base"
+                  className="rounded-xl px-5 font-bold"
                   disabled={checkoutMutation.isPending}
                   onClick={() => {
                     quoteRequestRef.current += 1
@@ -1722,8 +1674,7 @@ function PlansExperience({
                 </Button>
                 <Button
                   type="submit"
-                  size="sm"
-                  className="h-11 rounded-md px-5 text-sm font-semibold sm:text-base"
+                  className="rounded-xl px-5 font-bold"
                   disabled={
                     !appliedQuote ||
                     quoteMutation.isPending ||
@@ -1737,7 +1688,7 @@ function PlansExperience({
                   )}
                   {isInstantActivation
                     ? `Activate ${checkoutPlan.name}`
-                    : `Submit for verification · ${formatBdtFromPaisa(checkoutFinal)}`}
+                    : `Submit for verification (${formatBdtFromPaisa(checkoutFinal)})`}
                 </Button>
               </DialogFooter>
             </form>
@@ -1752,32 +1703,32 @@ function PlansExperience({
           if (!open) setReceiptOrder(null)
         }}
       >
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl p-6 sm:max-w-lg">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[20px] p-6 sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2.5 font-display text-xl font-semibold tracking-tight sm:text-2xl">
+            <DialogTitle className="flex items-center gap-2.5 font-display text-xl font-extrabold tracking-tight sm:text-2xl">
               <Receipt
                 className="size-5 shrink-0 text-accent-text"
                 aria-hidden="true"
               />
               Invoice Receipt
             </DialogTitle>
-            <DialogDescription className="text-sm font-semibold sm:text-base">
-              Vittimul MCQ · Official Payment Record
+            <DialogDescription className="text-sm font-medium">
+              Vittimul MCQ Official Payment Record
             </DialogDescription>
           </DialogHeader>
 
           {receiptOrder && (
-            <div className="flex flex-col gap-3 border-y border-border/75 py-4 text-sm sm:text-base">
+            <div className="flex flex-col gap-3 border-y border-border/60 py-4 text-sm">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-muted-foreground">
+                <span className="font-medium text-muted-foreground">
                   Invoice
                 </span>
-                <span className="font-mono font-semibold text-foreground">
+                <span className="font-mono font-bold text-foreground">
                   {receiptOrder.invoiceNumber}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-muted-foreground">
+                <span className="font-medium text-muted-foreground">
                   Status
                 </span>
                 <Badge
@@ -1787,20 +1738,16 @@ function PlansExperience({
                       ? "outline"
                       : ORDER_STATUS_LABELS[receiptOrder.status].variant
                   }
-                  dot
-                  className="rounded-sm px-2.5 py-0.5 text-xs font-semibold sm:text-sm"
                 >
                   {ORDER_STATUS_LABELS[receiptOrder.status].label}
                 </Badge>
               </div>
               <Separator />
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-muted-foreground">
-                  Plan
-                </span>
-                <span className="font-semibold text-foreground">
-                  {receiptOrder.planName} ·{" "}
-                  {BILLING_CYCLE_META[receiptOrder.billingCycle].label}
+                <span className="font-medium text-muted-foreground">Plan</span>
+                <span className="font-bold text-foreground">
+                  {receiptOrder.planName} (
+                  {BILLING_CYCLE_META[receiptOrder.billingCycle].label})
                 </span>
               </div>
               <div className="flex items-center justify-between">

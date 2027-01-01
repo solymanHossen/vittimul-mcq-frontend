@@ -68,3 +68,38 @@ export interface FavoriteQuestionItem {
   savedAt: string
   deckIds: string[]
 }
+
+export interface BrowseDeckCardItem extends StudyDeckCardItem {
+  deckName: string
+}
+
+export interface DeckFutureDuePoint {
+  dayLabel: string
+  count: number
+  isToday: boolean
+}
+
+export interface DeckOverviewPayload {
+  today: {
+    reviewedCount: number
+    studySec: number
+    avgSecPerCard: number
+  }
+  cardCounts: {
+    newCount: number
+    learningCount: number
+    youngCount: number
+    matureCount: number
+    totalCards: number
+  }
+  futureDue: DeckFutureDuePoint[]
+  retentionPct: number | null
+  suggestedDeckPaths?: string[]
+  activeLiveExam?: {
+    examId: string
+    title: string
+    attemptId: string
+    expiresAtMs: number
+  } | null
+  cards?: BrowseDeckCardItem[]
+}

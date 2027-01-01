@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto"
 import type { NextRequest } from "next/server"
 import { authenticateRequest } from "@/lib/server/auth-service"
 import { prisma } from "@/lib/server/prisma"
@@ -94,7 +95,12 @@ async function handleUpdateDeckCard(
 
   // 2. Submit FSRS review rating (1..4)
   if (body.data.rating) {
+    const rating = body.data.rating
     const now = Date.now()
+    const eventKey = (
+      body.data.eventKey ||
+      `dk:${card.id.slice(0, 25)}:${randomBytes(12).toString("hex")}`
+    ).slice(0, 64)
     if (card.questionId) {
       const { hasActiveRankedOrLive } = await getActiveExamLockState(
         auth.user.id,
@@ -106,6 +112,18 @@ async function handleUpdateDeckCard(
           403,
           "LIVE_EXAM_IN_PROGRESS"
         )
+      }
+      if (body.data.eventKey) {
+        const dup = await prisma.reviewEvent.findUnique({
+          where: { eventKey },
+          select: { id: true },
+        })
+        if (dup) {
+          return apiSuccess(
+            { deduplicated: true },
+            "Card review already saved."
+          )
+        }
       }
     }
     const current: UserQuestionProgress = {
@@ -125,7 +143,7 @@ async function handleUpdateDeckCard(
         : null,
     }
 
-    const updated = scheduleFsrsReview(current, body.data.rating, now)
+    const updated = scheduleFsrsReview(current, rating, now)
     const today = getDhakaDateForDb(now)
 
     await prisma.$transaction(async (tx) => {
@@ -175,6 +193,29 @@ async function handleUpdateDeckCard(
             mistakeCount: updated.mistakeCount,
             nextReviewAt: new Date(updated.nextReviewAtMs),
             lastReviewedAt: new Date(now),
+          },
+        })
+
+        await tx.reviewEvent.create({
+          data: {
+            userId: auth.user.id,
+            questionId: card.questionId,
+            eventKey,
+            rating,
+            schedulerVersion: FSRS_SCHEDULER_VERSION,
+            beforeState: {
+              repetitions: current.repetitions,
+              intervalDays: current.intervalDays,
+              stability: current.stability,
+              difficulty: current.difficulty,
+            },
+            afterState: {
+              repetitions: updated.repetitions,
+              intervalDays: updated.intervalDays,
+              stability: updated.stability,
+              difficulty: updated.difficulty,
+            },
+            reviewedAt: new Date(now),
           },
         })
       }

@@ -1,6 +1,10 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import {
+  CARD_SURFACE_CLASS,
+  CARD_INTERACTIVE_CLASS,
+} from "@/components/ui/card-styles"
+import { useMemo, useRef, useState } from "react"
 import { Controller, useWatch } from "react-hook-form"
 import { useRouter } from "next/navigation"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
@@ -18,6 +22,7 @@ import {
 } from "@/lib/validators/forms"
 import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
+import { PageHeader } from "@/components/ui/page-header"
 import type { Exam, Subject, Topic, TopicMastery } from "@/types/domain"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -31,7 +36,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import {
   FilterSearchInput,
   FilterSegmentGroup,
@@ -54,15 +64,21 @@ import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   ArrowLeft,
-  ArrowRight,
   ChevronRight,
   Clock,
+  Flame,
   Layers,
-  Plus,
+  Play,
   Search,
+  ChevronDown,
+  RotateCcw,
   Target,
   Zap,
 } from "lucide-react"
+
+interface ShellStreakSummary {
+  streakDays?: number
+}
 
 interface CurriculumPayload {
   subjects: Subject[]
@@ -78,8 +94,94 @@ interface TestModalTarget {
   showSelectors?: boolean
 }
 
-const SPRINT_COUNTS = [5, 15, 25] as const
+type SprintDifficulty = "ALL" | "1" | "3" | "4"
+type SprintMode = "TIMED" | "UNTIMED" | "WEAK"
+
+const SPRINT_COUNTS = [5, 10, 20, 30] as const
+const CHAPTER_SPRINT_COUNTS = [5, 15, 25] as const
 const QUESTION_PRESETS = [5, 10, 15, 25, 50] as const
+
+const DIFFICULTY_OPTIONS: Array<{ value: SprintDifficulty; label: string }> = [
+  { value: "ALL", label: "Mixed" },
+  { value: "1", label: "Easy" },
+  { value: "3", label: "Medium" },
+  { value: "4", label: "Hard" },
+]
+
+const SMART_PRESETS = [
+  {
+    key: "preset_weak",
+    title: "Weak topics",
+    hint: "15 questions · 12 min",
+    icon: Target,
+    mode: "FIX_IT_CUSTOM" as const,
+    count: 15,
+    durationMin: 12,
+  },
+  {
+    key: "preset_pace",
+    title: "Exam pace",
+    hint: "25 questions · 19 min",
+    icon: Clock,
+    mode: "CUSTOM_PRACTICE" as const,
+    count: 25,
+    durationMin: 19,
+  },
+] as const
+
+function getSubjects(graph: CurriculumPayload | null) {
+  if (!graph) return []
+  return graph.subjects.map((subject) => {
+    const topics = graph.topics.filter(
+      (topic) => topic.subjectId === subject.id
+    )
+    const ids = new Set(topics.map((topic) => topic.id))
+    const mastery = graph.topicMastery.filter(
+      (item) => ids.has(item.topicId) && item.totalAnswered > 0
+    )
+    return {
+      ...subject,
+      topics,
+      hasMastery: mastery.length > 0,
+      avgMastery: mastery.length
+        ? Math.round(
+            mastery.reduce((sum, item) => sum + item.masteryScore, 0) /
+              mastery.length
+          )
+        : 0,
+    }
+  })
+}
+
+function getMasteryTone(score: number): {
+  textClass: string
+  barClass: string
+  iconToneClass: string
+} {
+  if (score >= 70) {
+    return {
+      textClass: "text-success",
+      barClass: "bg-success",
+      iconToneClass: "bg-success-subtle text-success",
+    }
+  }
+  if (score >= 60) {
+    return {
+      textClass: "text-warning",
+      barClass: "bg-warning",
+      iconToneClass: "bg-warning-subtle text-warning",
+    }
+  }
+  return {
+    textClass: "text-destructive-text",
+    barClass: "bg-destructive",
+    iconToneClass: "bg-destructive-subtle text-destructive-text",
+  }
+}
+
+function getSprintMinutes(count: number): number {
+  return Math.max(5, Math.min(180, Math.round(count * 0.75)))
+}
 
 export function QuickPracticeClient({
   initialSearch = "",
@@ -91,10 +193,16 @@ export function QuickPracticeClient({
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useResettablePage(debouncedSearch)
   const [chapterSearch, setChapterSearch] = useState("")
+  const [chapterSprintCount, setChapterSprintCount] = useState<number>(5)
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(
     null
   )
-  const [activeSprint, setActiveSprint] = useState<number>(5)
+  const [activeSprint, setActiveSprint] = useState<number>(10)
+  const [sprintSubjectId, setSprintSubjectId] = useState<string>("ALL")
+  const [sprintDifficulty, setSprintDifficulty] =
+    useState<SprintDifficulty>("ALL")
+  const launchLock = useRef(false)
+  const [sprintMode, setSprintMode] = useState<SprintMode>("TIMED")
 
   const [modalTarget, setModalTarget] = useState<TestModalTarget | null>(null)
   const [quickLaunchingId, setQuickLaunchingId] = useState<string | null>(null)
@@ -107,7 +215,7 @@ export function QuickPracticeClient({
         subjectId: "ALL",
         topicId: "ALL",
         difficulty: "ALL",
-        questionCount: "15",
+        questionCount: "20",
       },
     }
   )
@@ -141,6 +249,27 @@ export function QuickPracticeClient({
     placeholderData: keepPreviousData,
   })
 
+  // Keep launch choices independent from paginated browse/search results.
+  const catalogQuery = useQuery({
+    queryKey: queryKeys.curriculum.list({}),
+    queryFn: async ({ signal }) =>
+      (await api.get<CurriculumPayload>("/curriculum", { signal })).data,
+    staleTime: 5 * 60 * 1000,
+  })
+
+  // Reuse the shell summary already cached by WorkspaceShell (no duplicate fetch).
+  const shellQuery = useQuery({
+    queryKey: queryKeys.workspaceSummary(true),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<ShellStreakSummary>(
+        "/workspace/summary?shell=true",
+        { signal }
+      )
+      return res.data
+    },
+    staleTime: 60 * 1000,
+  })
+
   const data = curriculumQuery.data ?? null
   const loading = curriculumQuery.isPending && !curriculumQuery.data
   const fetching = curriculumQuery.isFetching
@@ -148,34 +277,26 @@ export function QuickPracticeClient({
   const masteryByTopic = useMemo(() => {
     const map = new Map<string, number>()
     if (!data) return map
-    for (const m of data.topicMastery) {
+    for (const m of data.topicMastery.filter(
+      (item) => item.totalAnswered > 0
+    )) {
       map.set(m.topicId, m.masteryScore)
     }
     return map
   }, [data])
 
-  const subjects = useMemo(() => {
-    if (!data) return []
-    return data.subjects.map((subject) => {
-      const topics = data.topics.filter((t) => t.subjectId === subject.id)
-      const topicIds = new Set(topics.map((t) => t.id))
-      const masteryItems = data.topicMastery.filter((m) =>
-        topicIds.has(m.topicId)
-      )
-      const avgMastery =
-        masteryItems.length > 0
-          ? Math.round(
-              masteryItems.reduce((s, m) => s + m.masteryScore, 0) /
-                masteryItems.length
-            )
-          : 0
-      return { ...subject, topics, avgMastery }
-    })
-  }, [data])
+  const subjects = useMemo(() => getSubjects(data), [data])
+  const catalog = catalogQuery.data ?? data
+  const launchSubjects = useMemo(() => getSubjects(catalog), [catalog])
 
   const selectedSubject = useMemo(
     () => subjects.find((s) => s.id === selectedSubjectId) ?? null,
     [subjects, selectedSubjectId]
+  )
+
+  const sprintSubject = useMemo(
+    () => launchSubjects.find((s) => s.id === sprintSubjectId) ?? null,
+    [launchSubjects, sprintSubjectId]
   )
 
   const filteredChapters = useMemo(() => {
@@ -190,10 +311,10 @@ export function QuickPracticeClient({
   }, [selectedSubject, chapterSearch])
 
   const modalTopics = useMemo(() => {
-    if (!data) return []
-    if (watchedModalSubjectId === "ALL") return data.topics
-    return data.topics.filter((t) => t.subjectId === watchedModalSubjectId)
-  }, [data, watchedModalSubjectId])
+    if (!catalog) return []
+    if (watchedModalSubjectId === "ALL") return catalog.topics
+    return catalog.topics.filter((t) => t.subjectId === watchedModalSubjectId)
+  }, [catalog, watchedModalSubjectId])
 
   const openModal = (target: TestModalTarget, defaultCount = activeSprint) => {
     setErrorMsg("")
@@ -211,27 +332,37 @@ export function QuickPracticeClient({
     params: {
       subjectId?: string
       topicId?: string
+      difficulty?: number
+      durationMin?: number
+      mode?: "CUSTOM_PRACTICE" | "FIX_IT_CUSTOM"
       maxQuestions: number
       title: string
     }
   ) => {
+    if (launchLock.current) return
+    launchLock.current = true
+    setErrorMsg("")
     setQuickLaunchingId(key)
     try {
       const res = await api.post<{ exam: Exam }>("/exams", {
-        mode: "CUSTOM_PRACTICE",
+        mode: params.mode ?? "CUSTOM_PRACTICE",
         subjectId: params.subjectId,
         topicId: params.topicId,
+        difficulty: params.difficulty,
+        durationMin: params.durationMin,
         maxQuestions: params.maxQuestions,
         title: params.title,
       })
       router.push(`/exams/${res.data.exam.id}`)
     } catch (error) {
-      toast.error(
+      const message =
         error instanceof ApiError
           ? error.message
-          : "Unable to launch practice session right now."
-      )
+          : "Unable to start practice. Try again."
+      setErrorMsg(message)
+      toast.error(message)
     } finally {
+      launchLock.current = false
       setQuickLaunchingId(null)
     }
   }
@@ -239,17 +370,29 @@ export function QuickPracticeClient({
   const handleStartPractice = async (
     values: QuickPracticeSessionFormValues
   ) => {
-    if (!modalTarget) return
-    const clamped = Math.max(1, Math.min(100, Number(values.questionCount) || 15))
+    if (!modalTarget || launchLock.current) return
+    launchLock.current = true
+    setQuickLaunchingId("custom_test")
+    const clamped = Math.max(
+      1,
+      Math.min(100, Number(values.questionCount) || 15)
+    )
     setErrorMsg("")
     try {
-      const resolvedSubject =
-        values.subjectId !== "ALL" ? values.subjectId : modalTarget.subjectId
-      const resolvedTopic =
-        values.topicId !== "ALL" ? values.topicId : modalTarget.topicId
+      const resolvedSubject = modalTarget.showSelectors
+        ? values.subjectId !== "ALL"
+          ? values.subjectId
+          : undefined
+        : modalTarget.subjectId
+      const resolvedTopic = modalTarget.showSelectors
+        ? values.topicId !== "ALL"
+          ? values.topicId
+          : undefined
+        : modalTarget.topicId
       const res = await api.post<{ exam: Exam }>("/exams", {
         mode: "CUSTOM_PRACTICE",
         maxQuestions: clamped,
+        durationMin: getSprintMinutes(clamped),
         subjectId: resolvedSubject || undefined,
         topicId: resolvedTopic || undefined,
         difficulty:
@@ -264,26 +407,64 @@ export function QuickPracticeClient({
           ? error.message
           : "Could not create practice session. Please try again."
       )
+    } finally {
+      launchLock.current = false
+      setQuickLaunchingId(null)
     }
   }
 
-  const sprintOptions: FilterSegmentOption[] = useMemo(
-    () =>
-      SPRINT_COUNTS.map((count) => {
-        const key = `preset_${count}`
-        const isLaunching = quickLaunchingId === key
-        return {
-          value: String(count),
-          label: isLaunching ? "Starting..." : `${count} Qs`,
-          icon: isLaunching ? (
-            <Spinner />
-          ) : (
-            <Zap className="size-3.5" aria-hidden="true" />
-          ),
-        }
-      }),
-    [quickLaunchingId]
+  const sprintMinutes = getSprintMinutes(activeSprint)
+  const sprintDifficultyLabel =
+    DIFFICULTY_OPTIONS.find((opt) => opt.value === sprintDifficulty)?.label ??
+    "Mixed"
+
+  const sprintModeOptions: FilterSegmentOption[] = useMemo(
+    () => [
+      { value: "TIMED", label: "Timed" },
+      { value: "UNTIMED", label: "Relaxed" },
+      { value: "WEAK", label: "Weak Topics" },
+    ],
+    []
   )
+
+  const streakDays =
+    typeof shellQuery.data?.streakDays === "number"
+      ? shellQuery.data.streakDays
+      : 0
+
+  const weakTopicCount = useMemo(
+    () =>
+      (catalog?.topicMastery ?? []).filter(
+        (item) => item.totalAnswered > 0 && item.masteryScore < 65
+      ).length,
+    [catalog]
+  )
+
+  const handleResetBuilder = () => {
+    setSprintSubjectId("ALL")
+    setSprintDifficulty("ALL")
+    setActiveSprint(10)
+    setSprintMode("TIMED")
+  }
+
+  const handleLaunchSprint = () => {
+    const resolvedSubjectId =
+      sprintSubjectId !== "ALL" ? sprintSubjectId : undefined
+    const resolvedDifficulty =
+      sprintDifficulty !== "ALL" ? Number(sprintDifficulty) : undefined
+    const labelPrefix = sprintSubject ? sprintSubject.name : "All Mixed"
+    const modeSuffix =
+      sprintMode === "WEAK" ? "Weak Topics Sprint" : "Quick Practice Sprint"
+
+    void handleInstantLaunch("sprint_summary", {
+      mode: sprintMode === "WEAK" ? "FIX_IT_CUSTOM" : "CUSTOM_PRACTICE",
+      subjectId: resolvedSubjectId,
+      difficulty: sprintMode === "WEAK" ? undefined : resolvedDifficulty,
+      durationMin: sprintMode === "UNTIMED" ? 180 : sprintMinutes,
+      maxQuestions: activeSprint,
+      title: `${labelPrefix} ${modeSuffix} (${activeSprint} Qs)`,
+    })
+  }
 
   const rootChips: ActiveFilterChip[] = debouncedSearch
     ? [
@@ -314,20 +495,13 @@ export function QuickPracticeClient({
         aria-busy="true"
       >
         <span className="sr-only">Loading quick practice subjects…</span>
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <Skeleton className="h-11 w-64 rounded-lg" />
-          <div className="flex flex-1 flex-col gap-2.5 sm:flex-row xl:max-w-2xl xl:justify-end">
-            <Skeleton className="h-11 flex-1 rounded-md" />
-            <Skeleton className="h-11 w-36 rounded-md" />
-          </div>
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-8 w-52 rounded-xl" />
+          <Skeleton className="h-4 w-80 max-w-full rounded-lg" />
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton
-              key={i}
-              className="h-48 w-full rounded-lg bg-surface-elevated shadow-2xs"
-            />
-          ))}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <Skeleton className="h-88 w-full rounded-[20px] bg-surface-elevated" />
+          <Skeleton className="h-72 w-full rounded-[20px] bg-surface-elevated" />
         </div>
       </div>
     )
@@ -335,11 +509,20 @@ export function QuickPracticeClient({
 
   const estimatedMinutes = Math.max(
     5,
-    Math.min(180, Math.round((Number(watchedQuestionCount) || 15) * 1.2))
+    Math.min(180, Math.round((Number(watchedQuestionCount) || 20) * 0.75))
   )
+  const isSprintLaunching = quickLaunchingId === "sprint_summary"
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
+      {errorMsg && !modalTarget && (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{errorMsg}</AlertDescription>
+        </Alert>
+      )}
+      <span role="status" className="sr-only">
+        {quickLaunchingId ? "Creating your practice session…" : ""}
+      </span>
       {curriculumQuery.isError && (
         <Alert variant="destructive">
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2.5">
@@ -350,8 +533,11 @@ export function QuickPracticeClient({
               type="button"
               variant="outline"
               size="xs"
-              className="rounded-md font-extrabold"
-              onClick={() => void curriculumQuery.refetch()}
+              className="rounded-lg font-extrabold"
+              onClick={() => {
+                void curriculumQuery.refetch()
+                void catalogQuery.refetch()
+              }}
             >
               Retry
             </Button>
@@ -361,67 +547,65 @@ export function QuickPracticeClient({
 
       {selectedSubject ? (
         <div className="flex w-full min-w-0 flex-col gap-5">
-          {/* Chapter Drill-down Header */}
-          <header className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="shrink-0 rounded-md"
-                aria-label="Back to subjects"
-                onClick={() => {
-                  setSelectedSubjectId(null)
-                  setChapterSearch("")
-                }}
-              >
-                <ArrowLeft aria-hidden="true" />
-              </Button>
-              <div className="flex min-w-0 items-center gap-2.5">
-                <h1 className="truncate font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-                  {selectedSubject.name}
-                </h1>
-                <Badge
-                  variant="accent"
-                  className="px-2.5 py-0.5 text-sm font-extrabold tabular-nums"
+          <PageHeader
+            title={selectedSubject.name}
+            subtitle={`${filteredChapters.length} ${filteredChapters.length === 1 ? "chapter" : "chapters"} available for focused practice.`}
+            badge={
+              <Badge variant="accent" className="tabular-nums">
+                {filteredChapters.length}
+              </Badge>
+            }
+            actions={
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  aria-label="Back to subjects"
+                  onClick={() => {
+                    setSelectedSubjectId(null)
+                    setChapterSearch("")
+                  }}
                 >
-                  {filteredChapters.length}
-                </Badge>
+                  <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+                  Subjects
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline-primary"
+                  size="sm"
+                  onClick={() =>
+                    openModal(
+                      {
+                        title: `${selectedSubject.name} All Chapters`,
+                        subjectId: selectedSubject.id,
+                      },
+                      chapterSprintCount
+                    )
+                  }
+                >
+                  All Chapters Test
+                  <ChevronRight data-icon="inline-end" aria-hidden="true" />
+                </Button>
               </div>
-            </div>
+            }
+          />
 
-            <Button
-              type="button"
-              variant="outline-primary"
-              size="sm"
-              className="h-11 rounded-md px-4 text-sm font-extrabold text-accent-text hover:text-accent-text sm:text-base"
-              onClick={() =>
-                openModal({
-                  title: `${selectedSubject.name} — All Chapters`,
-                  subjectId: selectedSubject.id,
-                })
-              }
-            >
-              All Chapters Test
-              <ChevronRight data-icon="inline-end" aria-hidden="true" />
-            </Button>
-          </header>
-
-          {/* Chapter Filter Toolbar */}
           <FilterToolbar
             aria-label="Filter chapters and sprint length"
             chips={chapterChips}
             onResetAll={() => setChapterSearch("")}
           >
             <FilterSegmentGroup
-              value={String(activeSprint)}
-              onValueChange={(value) => setActiveSprint(Number(value))}
-              options={SPRINT_COUNTS.map((count) => ({
+              value={String(chapterSprintCount)}
+              onValueChange={(value) => setChapterSprintCount(Number(value))}
+              options={CHAPTER_SPRINT_COUNTS.map((count) => ({
                 value: String(count),
                 label: `${count} Qs`,
                 icon: <Zap className="size-3.5" aria-hidden="true" />,
               }))}
               ariaLabel="Chapter sprint question count"
+              className="[&_[data-slot=toggle-group-item]]:min-h-11"
             />
 
             <div className="flex flex-1 xl:max-w-md xl:justify-end">
@@ -430,6 +614,7 @@ export function QuickPracticeClient({
                 onChange={setChapterSearch}
                 placeholder="Search chapters in English or বাংলা..."
                 ariaLabel="Search chapters"
+                className="rounded-xl"
               />
             </div>
           </FilterToolbar>
@@ -444,7 +629,6 @@ export function QuickPracticeClient({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-10 rounded-md px-4 text-sm font-extrabold"
                   onClick={() => setChapterSearch("")}
                 >
                   Clear Search
@@ -454,33 +638,38 @@ export function QuickPracticeClient({
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {filteredChapters.map((topic, idx) => {
+                const knownMastery = masteryByTopic.has(topic.id)
                 const mastery = masteryByTopic.get(topic.id) ?? 0
                 const quickTopicKey = `topic_${topic.id}`
                 const isLaunching = quickLaunchingId === quickTopicKey
                 return (
                   <article
                     key={topic.id}
-                    className="flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:shadow-xs sm:p-6"
+                    className={cn(
+                      CARD_SURFACE_CLASS,
+                      CARD_INTERACTIVE_CLASS,
+                      "flex min-w-0 flex-col justify-between gap-4 p-5"
+                    )}
                   >
-                    <div className="flex flex-col gap-3.5">
+                    <div className="flex flex-col gap-3">
                       <div className="flex w-full items-center justify-between gap-3">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-sm font-extrabold text-accent-text tabular-nums">
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-xs font-extrabold text-accent-text tabular-nums">
                           {String(topic.order || idx + 1).padStart(2, "0")}
                         </span>
                         <Badge
-                          variant={mastery > 0 ? "accent" : "outline"}
-                          className="shrink-0 px-2.5 py-0.5 text-sm font-extrabold tabular-nums"
+                          variant={knownMastery ? "accent" : "outline"}
+                          className="tabular-nums"
                         >
-                          {mastery}%
+                          {knownMastery ? `${mastery}%` : "New"}
                         </Badge>
                       </div>
 
-                      <div className="flex flex-col gap-1.5">
-                        <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
+                      <div className="flex flex-col gap-1">
+                        <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground">
                           {topic.name}
                         </h2>
                         {topic.description && (
-                          <p className="line-clamp-2 text-sm leading-relaxed font-semibold text-pretty wrap-anywhere text-muted-foreground sm:text-base">
+                          <p className="line-clamp-2 text-[13px] leading-relaxed font-medium text-pretty wrap-anywhere text-muted-foreground">
                             {topic.description}
                           </p>
                         )}
@@ -489,22 +678,20 @@ export function QuickPracticeClient({
                       <Progress
                         value={mastery}
                         label={`${topic.name} mastery`}
-                        className="h-2"
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2.5 border-t border-border/75 pt-4">
+                    <div className="grid grid-cols-1 gap-2.5 border-t border-border/60 pt-3.5 min-[380px]:grid-cols-2">
                       <Button
                         type="button"
-                        size="sm"
+                        size="lg"
                         disabled={quickLaunchingId !== null}
-                        className="h-11 rounded-md text-sm font-extrabold sm:text-base"
                         onClick={() =>
                           void handleInstantLaunch(quickTopicKey, {
                             subjectId: selectedSubject.id,
                             topicId: topic.id,
-                            maxQuestions: activeSprint,
-                            title: `${topic.name} — Quick Practice`,
+                            maxQuestions: chapterSprintCount,
+                            title: `${topic.name} Quick Practice`,
                           })
                         }
                       >
@@ -515,19 +702,22 @@ export function QuickPracticeClient({
                         )}
                         {isLaunching
                           ? "Starting..."
-                          : `Start (${activeSprint} Qs)`}
+                          : `Start (${chapterSprintCount} Qs)`}
                       </Button>
                       <Button
                         type="button"
                         variant="outline"
-                        size="sm"
-                        className="h-11 rounded-md text-sm font-extrabold sm:text-base"
+                        size="lg"
+                        disabled={quickLaunchingId !== null}
                         onClick={() =>
-                          openModal({
-                            title: topic.name,
-                            subjectId: selectedSubject.id,
-                            topicId: topic.id,
-                          })
+                          openModal(
+                            {
+                              title: topic.name,
+                              subjectId: selectedSubject.id,
+                              topicId: topic.id,
+                            },
+                            chapterSprintCount
+                          )
                         }
                       >
                         Customize
@@ -541,158 +731,435 @@ export function QuickPracticeClient({
         </div>
       ) : (
         <>
-          <h1 className="sr-only">Quick Practice</h1>
+          <PageHeader
+            title="Quick Practice"
+            subtitle="Choose a subject and start practicing."
+            actions={
+              streakDays > 0 ? (
+                <Badge
+                  variant="outline"
+                  className="gap-1.5 px-3 py-1.5 text-sm font-semibold"
+                >
+                  <Flame className="size-4" aria-hidden="true" />
+                  {streakDays}d streak
+                </Badge>
+              ) : undefined
+            }
+          />
 
-          {/* Unified Top Toolbar: Rapid Sprints | Search | + Create Test */}
-          <FilterToolbar
-            aria-label="Quick practice controls"
-            chips={rootChips}
-            onResetAll={() => setSearch("")}
+          <section
+            aria-label="Practice setup"
+            className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-5 p-4 sm:p-6")}
           >
-            <FilterSegmentGroup
-              value={String(activeSprint)}
-              onValueChange={(value) => {
-                if (quickLaunchingId !== null) return
-                const count = Number(value)
-                setActiveSprint(count)
-                void handleInstantLaunch(`preset_${count}`, {
-                  maxQuestions: count,
-                  title: `Rapid ${count}-Question Sprint`,
-                })
-              }}
-              options={sprintOptions}
-              ariaLabel="Quick sprint question count"
-            />
-
-            <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
-              <FilterSearchInput
-                value={search}
-                onChange={setSearch}
-                placeholder="Search subjects or chapters in English or বাংলা..."
-                ariaLabel="Search subjects or chapters"
-              />
-
-              <Button
-                type="button"
-                size="sm"
-                className="h-11 w-full shrink-0 rounded-md px-4 text-sm font-extrabold sm:w-auto sm:text-base"
-                onClick={() =>
-                  openModal({
-                    title: "Customized Mock Test",
-                    showSelectors: true,
-                  })
-                }
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-extrabold tracking-tight">
+                Start a practice
+              </h2>
+              <span className="text-sm font-semibold text-muted-foreground">
+                {sprintMode === "UNTIMED"
+                  ? "180 min limit"
+                  : `${sprintMinutes} min`}
+              </span>
+            </div>
+            <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <Field className="min-w-0 gap-2">
+                <FieldLabel htmlFor="sprint-subject">Subject</FieldLabel>
+                <Select
+                  value={sprintSubjectId}
+                  onValueChange={setSprintSubjectId}
+                  disabled={quickLaunchingId !== null || catalogQuery.isPending}
+                >
+                  <SelectTrigger
+                    id="sprint-subject"
+                    aria-label="Practice subject"
+                    className="h-12 w-full rounded-xl"
+                  >
+                    <SelectValue placeholder="All subjects" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All subjects</SelectItem>
+                      {launchSubjects.map((subject) => (
+                        <SelectItem key={subject.id} value={subject.id}>
+                          {subject.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                {catalogQuery.isError && (
+                  <p className="text-sm text-destructive-text">
+                    Subject choices could not refresh.{" "}
+                    <button
+                      type="button"
+                      onClick={() => void catalogQuery.refetch()}
+                      className="min-h-11 underline underline-offset-2"
+                    >
+                      Retry
+                    </button>
+                  </p>
+                )}
+              </Field>
+              <Field className="min-w-0 gap-2">
+                <FieldLabel>Questions</FieldLabel>
+                <ToggleGroup
+                  type="single"
+                  value={String(activeSprint)}
+                  onValueChange={(value) => {
+                    if (value) setActiveSprint(Number(value))
+                  }}
+                  disabled={quickLaunchingId !== null}
+                  aria-label="Question count"
+                  className="grid w-full grid-cols-4 gap-2"
+                >
+                  {SPRINT_COUNTS.map((count) => (
+                    <ToggleGroupItem
+                      key={count}
+                      value={String(count)}
+                      aria-label={`${count} questions`}
+                      className="h-12 min-w-0 rounded-xl border border-border text-lg font-extrabold tabular-nums data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-accent-text"
+                    >
+                      {count}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </Field>
+            </div>
+            <details className="group/settings rounded-xl border border-border/70">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <span>More options</span>
+                <span className="ml-auto min-w-0 truncate text-xs font-medium text-muted-foreground">
+                  {sprintMode === "WEAK" ? "Adaptive" : sprintDifficultyLabel} ·{" "}
+                  {sprintMode === "UNTIMED"
+                    ? "Relaxed"
+                    : sprintMode === "WEAK"
+                      ? "Weak topics"
+                      : "Timed"}
+                </span>
+                <ChevronDown
+                  className="size-4 shrink-0 text-muted-foreground transition-transform group-open/settings:rotate-180 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
+              </summary>
+              <div className="flex flex-col gap-4 border-t border-border/60 p-3 sm:p-4">
+                <div className="grid gap-4 md:grid-cols-2">
+                  <Field>
+                    <FieldLabel>Difficulty</FieldLabel>
+                    <ToggleGroup
+                      type="single"
+                      value={sprintDifficulty}
+                      onValueChange={(value) => {
+                        if (value)
+                          setSprintDifficulty(value as SprintDifficulty)
+                      }}
+                      disabled={
+                        quickLaunchingId !== null || sprintMode === "WEAK"
+                      }
+                      aria-label="Difficulty level"
+                      className="grid w-full grid-cols-2 gap-1.5 min-[400px]:grid-cols-4"
+                    >
+                      {DIFFICULTY_OPTIONS.map((option) => (
+                        <ToggleGroupItem
+                          key={option.value}
+                          value={option.value}
+                          className="h-11 min-w-0 rounded-lg border border-border px-1 text-sm font-bold data-[state=on]:border-primary/50 data-[state=on]:bg-accent data-[state=on]:text-accent-text"
+                        >
+                          {option.label}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </Field>
+                  <Field>
+                    <FieldLabel>Session mode</FieldLabel>
+                    <ToggleGroup
+                      type="single"
+                      value={sprintMode}
+                      onValueChange={(value) => {
+                        if (value) setSprintMode(value as SprintMode)
+                      }}
+                      disabled={quickLaunchingId !== null}
+                      aria-label="Practice mode"
+                      className="grid w-full grid-cols-3 gap-1.5"
+                    >
+                      {sprintModeOptions.map((option) => (
+                        <ToggleGroupItem
+                          key={option.value}
+                          value={option.value}
+                          disabled={
+                            option.value === "WEAK" && weakTopicCount === 0
+                          }
+                          className="h-11 min-w-0 rounded-lg border border-border px-2 text-sm font-bold whitespace-normal data-[state=on]:border-primary/50 data-[state=on]:bg-accent data-[state=on]:text-accent-text"
+                        >
+                          {option.label}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </Field>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {sprintMode === "WEAK"
+                    ? "Difficulty adapts to your progress. "
+                    : ""}
+                  {sprintMode === "UNTIMED"
+                    ? "Relaxed practice has a 180-minute limit. "
+                    : ""}
+                  Wrong answers deduct 0.50 marks.
+                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    disabled={quickLaunchingId !== null}
+                    className="h-11 rounded-xl text-sm"
+                    onClick={() =>
+                      openModal({
+                        title: sprintSubject
+                          ? `${sprintSubject.name} Custom Test`
+                          : "Custom Test",
+                        subjectId: sprintSubject?.id,
+                        showSelectors: true,
+                      })
+                    }
+                  >
+                    <Layers data-icon="inline-start" aria-hidden="true" />
+                    Choose a chapter
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="lg"
+                    disabled={quickLaunchingId !== null}
+                    onClick={handleResetBuilder}
+                    className="h-11 rounded-xl text-sm"
+                  >
+                    <RotateCcw data-icon="inline-start" aria-hidden="true" />
+                    Reset
+                  </Button>
+                </div>
+              </div>
+            </details>
+            <div className="flex flex-col gap-3 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <p
+                aria-live="polite"
+                aria-atomic="true"
+                className="min-w-0 text-sm font-semibold text-muted-foreground"
               >
-                <Plus data-icon="inline-start" aria-hidden="true" />
-                Create Test
+                {sprintSubject?.name ?? "All subjects"} ·{" "}
+                {sprintMode === "WEAK"
+                  ? "Adaptive difficulty"
+                  : `${sprintDifficultyLabel} difficulty`}
+              </p>
+              <Button
+                size="lg"
+                disabled={
+                  quickLaunchingId !== null ||
+                  (sprintSubjectId !== "ALL" && !sprintSubject)
+                }
+                onClick={handleLaunchSprint}
+                className="h-12 w-full shrink-0 rounded-xl px-6 font-extrabold sm:w-auto"
+              >
+                {isSprintLaunching ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Play data-icon="inline-start" aria-hidden="true" />
+                )}
+                {isSprintLaunching
+                  ? "Starting…"
+                  : `Start ${activeSprint} questions`}
+                <ChevronRight data-icon="inline-end" aria-hidden="true" />
               </Button>
             </div>
-          </FilterToolbar>
-
-          {/* 4-Column Subject Grid */}
-          {subjects.length === 0 ? (
-            <EmptyState
-              icon={<Search aria-hidden="true" />}
-              title="No matching subjects found"
-              description="Try another keyword or clear your search."
-              action={
-                <Button
+          </section>
+          <section
+            aria-label="Ready practice presets"
+            className="grid gap-3 sm:grid-cols-2"
+          >
+            {SMART_PRESETS.map((preset) => {
+              const Icon = preset.icon
+              const busy = quickLaunchingId === preset.key
+              return (
+                <button
+                  key={preset.key}
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-10 rounded-md px-4 text-sm font-extrabold"
-                  onClick={() => setSearch("")}
+                  disabled={
+                    quickLaunchingId !== null ||
+                    (preset.mode === "FIX_IT_CUSTOM" &&
+                      (weakTopicCount === 0 || catalogQuery.isError))
+                  }
+                  onClick={() =>
+                    void handleInstantLaunch(preset.key, {
+                      mode: preset.mode,
+                      durationMin: preset.durationMin,
+                      maxQuestions: preset.count,
+                      title: preset.title,
+                    })
+                  }
+                  className={cn(
+                    CARD_SURFACE_CLASS,
+                    CARD_INTERACTIVE_CLASS,
+                    "flex min-h-20 items-center gap-3 p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  )}
                 >
-                  Reset Search
-                </Button>
-              }
-            />
-          ) : (
-            <div
-              className={cn(
-                "grid grid-cols-1 gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
-                fetching && "opacity-60"
-              )}
-            >
-              {subjects.map((subject) => {
-                const { icon: Icon, iconToneClass } = getSubjectVisual(
-                  `${subject.slug} ${subject.name}`
-                )
-                const chapterLabel =
-                  subject.topics.length === 1
-                    ? "1 Chapter"
-                    : `${subject.topics.length} Chapters`
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                    {busy ? (
+                      <Spinner />
+                    ) : (
+                      <Icon className="size-5" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-extrabold">
+                      {preset.title}
+                    </span>
+                    <span className="mt-0.5 block text-xs font-medium text-muted-foreground">
+                      {preset.mode === "FIX_IT_CUSTOM" && weakTopicCount === 0
+                        ? "Available after you practice"
+                        : preset.hint}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                </button>
+              )
+            })}
+          </section>
 
-                return (
-                  <button
-                    key={subject.id}
+          {/* Row 3: Browse by Subject */}
+          <section
+            aria-label="Browse by subject"
+            className="flex flex-col gap-3 pt-1"
+          >
+            <FilterToolbar
+              aria-label="Search subjects"
+              chips={rootChips}
+              onResetAll={() => setSearch("")}
+            >
+              <div className="flex flex-col gap-0.5">
+                <h2 className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-[17px]">
+                  Browse by Subject
+                </h2>
+              </div>
+
+              <div className="flex flex-1 items-center gap-2.5 xl:max-w-xs xl:justify-end">
+                <FilterSearchInput
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Search subjects or chapters"
+                  ariaLabel="Search subjects or chapters"
+                  className="h-11 rounded-xl"
+                />
+              </div>
+            </FilterToolbar>
+
+            {curriculumQuery.isError && !data ? null : subjects.length === 0 ? (
+              <EmptyState
+                icon={<Search aria-hidden="true" />}
+                title="No matching subjects found"
+                description="Try another keyword or clear your search."
+                action={
+                  <Button
                     type="button"
-                    onClick={() => setSelectedSubjectId(subject.id)}
-                    className="group flex min-w-0 flex-col justify-between gap-5 rounded-lg border border-border bg-surface-elevated p-5 text-left shadow-2xs transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/35 hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSearch("")}
                   >
-                    <div className="flex flex-col gap-4">
-                      <div className="flex w-full items-center justify-between gap-3">
+                    Reset Search
+                  </Button>
+                }
+              />
+            ) : (
+              <div
+                className={cn(
+                  "grid grid-cols-1 gap-3.5 transition-opacity sm:grid-cols-2 lg:grid-cols-4",
+                  fetching && "opacity-60"
+                )}
+              >
+                {subjects.map((subject) => {
+                  const { icon: Icon } = getSubjectVisual(
+                    `${subject.slug} ${subject.name}`
+                  )
+                  const tone = subject.hasMastery
+                    ? getMasteryTone(subject.avgMastery)
+                    : {
+                        textClass: "text-muted-foreground",
+                        barClass: "bg-primary",
+                        iconToneClass: "bg-accent text-accent-text",
+                      }
+                  const chapterLabel =
+                    subject.topics.length === 1
+                      ? "1 Chapter"
+                      : `${subject.topics.length} Chapters`
+
+                  return (
+                    <button
+                      key={subject.id}
+                      type="button"
+                      onClick={() => setSelectedSubjectId(subject.id)}
+                      className={cn(
+                        CARD_SURFACE_CLASS,
+                        CARD_INTERACTIVE_CLASS,
+                        "group flex min-w-0 cursor-pointer flex-col gap-3 p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      )}
+                    >
+                      <div className="flex w-full items-center justify-between gap-2">
                         <span
                           className={cn(
-                            "flex size-12 shrink-0 items-center justify-center rounded-md",
-                            iconToneClass
+                            "flex size-9 shrink-0 items-center justify-center rounded-[11px]",
+                            tone.iconToneClass
                           )}
                         >
                           <Icon
-                            className="size-6"
-                            strokeWidth={2}
+                            className="size-4.5"
+                            strokeWidth={1.9}
                             aria-hidden="true"
                           />
                         </span>
                         <ChevronRight
-                          className="size-5 shrink-0 text-muted-foreground transition-colors duration-150 group-hover:text-foreground"
+                          className="size-4 shrink-0 text-muted-foreground transition-colors duration-150 group-hover:text-foreground"
                           aria-hidden="true"
                         />
                       </div>
 
-                      <h2 className="line-clamp-2 font-display text-xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
-                        {subject.name}
-                      </h2>
-                    </div>
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <h3 className="truncate font-display text-sm leading-snug font-extrabold tracking-tight text-foreground">
+                          {subject.name}
+                        </h3>
+                        <p className="text-xs font-semibold text-muted-foreground">
+                          {chapterLabel}
+                        </p>
+                      </div>
 
-                    <div className="flex flex-col gap-3 border-t border-border/75 pt-4">
-                      <p className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground sm:text-base">
-                        <Layers
-                          className="size-4 shrink-0 text-accent-text"
-                          aria-hidden="true"
-                        />
-                        <span>{chapterLabel}</span>
-                      </p>
-
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2.5">
                         <Progress
                           value={subject.avgMastery}
                           label={`${subject.name} mastery`}
-                          className="h-2 flex-1"
+                          className="h-1.5 flex-1"
+                          indicatorClassName={tone.barClass}
                         />
                         <span
                           className={cn(
-                            "shrink-0 text-base font-extrabold tabular-nums",
-                            subject.avgMastery > 0
-                              ? "text-accent-text"
-                              : "text-muted-foreground"
+                            "shrink-0 text-xs font-extrabold tabular-nums",
+                            tone.textClass
                           )}
                         >
-                          {subject.avgMastery}%
+                          {subject.hasMastery
+                            ? `${subject.avgMastery}%`
+                            : "New"}
                         </span>
                       </div>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          )}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
 
-          <PaginationBar
-            pagination={data?.pagination}
-            onPageChange={setPage}
-            loading={fetching}
-          />
+            <PaginationBar
+              pagination={data?.pagination}
+              onPageChange={setPage}
+              loading={fetching}
+            />
+          </section>
         </>
       )}
 
@@ -703,10 +1170,10 @@ export function QuickPracticeClient({
           if (!open) setModalTarget(null)
         }}
       >
-        <DialogContent className="max-h-svh overflow-y-auto rounded-lg border border-border bg-surface-elevated p-5 sm:max-w-md sm:p-6">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-[20px] border border-border bg-surface-elevated p-5 sm:max-w-md sm:p-6 [&>[data-slot=dialog-close]]:size-11">
           <DialogHeader className="pb-1">
             <div className="flex items-center gap-3">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
                 <Target
                   className="size-5"
                   strokeWidth={2.2}
@@ -714,10 +1181,10 @@ export function QuickPracticeClient({
                 />
               </span>
               <div className="flex min-w-0 flex-col gap-0.5 text-left">
-                <DialogTitle className="font-display text-xl font-extrabold tracking-tight">
+                <DialogTitle className="font-display text-lg font-extrabold tracking-tight">
                   Create Test
                 </DialogTitle>
-                <DialogDescription className="truncate text-sm font-semibold text-muted-foreground">
+                <DialogDescription className="truncate text-xs font-semibold text-muted-foreground">
                   {modalTarget?.title}
                 </DialogDescription>
               </div>
@@ -725,17 +1192,19 @@ export function QuickPracticeClient({
           </DialogHeader>
 
           <form
-            onSubmit={practiceForm.handleSubmit(handleStartPractice)}
+            onSubmit={(event) => {
+              void practiceForm.handleSubmit(handleStartPractice)(event)
+            }}
             noValidate
             className="flex flex-col gap-4"
           >
             <FieldGroup className="gap-4 py-1">
-              {modalTarget?.showSelectors && data && (
+              {modalTarget?.showSelectors && catalog && (
                 <>
                   <Field>
                     <FieldLabel
                       htmlFor="practice-subject"
-                      className="text-sm font-bold text-foreground"
+                      className="text-xs font-bold text-foreground"
                     >
                       Subject
                     </FieldLabel>
@@ -752,14 +1221,14 @@ export function QuickPracticeClient({
                         >
                           <SelectTrigger
                             id="practice-subject"
-                            className="h-10 w-full rounded-md border-border bg-background px-3 text-sm font-bold"
+                            className="h-11 w-full rounded-xl border-border bg-background px-3 text-sm font-bold"
                           >
                             <SelectValue placeholder="All Subjects" />
                           </SelectTrigger>
                           <SelectContent>
                             <SelectGroup>
                               <SelectItem value="ALL">All Subjects</SelectItem>
-                              {data.subjects.map((s) => (
+                              {catalog.subjects.map((s) => (
                                 <SelectItem key={s.id} value={s.id}>
                                   {s.name}
                                 </SelectItem>
@@ -775,7 +1244,7 @@ export function QuickPracticeClient({
                     <Field>
                       <FieldLabel
                         htmlFor="practice-chapter"
-                        className="text-sm font-bold text-foreground"
+                        className="text-xs font-bold text-foreground"
                       >
                         Chapter
                       </FieldLabel>
@@ -789,7 +1258,7 @@ export function QuickPracticeClient({
                           >
                             <SelectTrigger
                               id="practice-chapter"
-                              className="h-10 w-full rounded-md border-border bg-background px-3 text-sm font-bold"
+                              className="h-11 w-full rounded-xl border-border bg-background px-3 text-sm font-bold"
                             >
                               <SelectValue placeholder="All Chapters" />
                             </SelectTrigger>
@@ -813,7 +1282,7 @@ export function QuickPracticeClient({
                     <Field>
                       <FieldLabel
                         htmlFor="practice-difficulty"
-                        className="text-sm font-bold text-foreground"
+                        className="text-xs font-bold text-foreground"
                       >
                         Difficulty
                       </FieldLabel>
@@ -827,7 +1296,7 @@ export function QuickPracticeClient({
                           >
                             <SelectTrigger
                               id="practice-difficulty"
-                              className="h-10 w-full rounded-md border-border bg-background px-3 text-sm font-bold"
+                              className="h-11 w-full rounded-xl border-border bg-background px-3 text-sm font-bold"
                             >
                               <SelectValue placeholder="Mixed" />
                             </SelectTrigger>
@@ -855,15 +1324,15 @@ export function QuickPracticeClient({
                   undefined
                 }
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <FieldLabel
                     htmlFor="question-count"
-                    className="text-sm font-bold text-foreground"
+                    className="text-xs font-bold text-foreground"
                   >
                     Questions
                   </FieldLabel>
-                  <Badge className="rounded-sm border border-primary/20 bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-text tabular-nums sm:text-sm">
-                    <Clock className="size-3.5" aria-hidden="true" />~
+                  <Badge variant="accent" className="tabular-nums">
+                    <Clock className="size-3" aria-hidden="true" />
                     {estimatedMinutes} min
                   </Badge>
                 </div>
@@ -886,7 +1355,7 @@ export function QuickPracticeClient({
                         <ToggleGroupItem
                           key={preset}
                           value={String(preset)}
-                          className="h-10 min-w-0 rounded-md border border-border bg-background text-sm font-extrabold text-foreground tabular-nums transition-colors hover:bg-muted/60 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                          className="h-11 min-w-0 rounded-xl border border-border bg-background text-sm font-extrabold text-foreground tabular-nums transition-colors hover:bg-muted/60 data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-accent-text"
                         >
                           {preset}
                         </ToggleGroupItem>
@@ -905,11 +1374,11 @@ export function QuickPracticeClient({
                       Boolean(practiceForm.formState.errors.questionCount) ||
                       undefined
                     }
-                    className="h-11 rounded-md border-border bg-background px-3 text-base font-extrabold tabular-nums"
+                    className="h-11 rounded-xl border-border bg-background px-3 text-sm font-extrabold tabular-nums"
                     {...practiceForm.register("questionCount")}
                   />
-                  <span className="shrink-0 text-sm font-semibold text-muted-foreground">
-                    −0.50 negative
+                  <span className="shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">
+                    -0.50 negative
                   </span>
                 </div>
                 <FieldError
@@ -929,9 +1398,12 @@ export function QuickPracticeClient({
             <DialogFooter className="pt-1">
               <Button
                 type="submit"
-                size="sm"
-                className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
-                disabled={practiceForm.formState.isSubmitting}
+                size="lg"
+                className="h-11 w-full rounded-xl text-sm font-extrabold"
+                disabled={
+                  quickLaunchingId !== null ||
+                  practiceForm.formState.isSubmitting
+                }
               >
                 {practiceForm.formState.isSubmitting && (
                   <Spinner data-icon="inline-start" />
@@ -939,9 +1411,6 @@ export function QuickPracticeClient({
                 {practiceForm.formState.isSubmitting
                   ? "Starting..."
                   : "Start Practice"}
-                {!practiceForm.formState.isSubmitting && (
-                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
-                )}
               </Button>
             </DialogFooter>
           </form>

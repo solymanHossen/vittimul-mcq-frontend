@@ -8,6 +8,7 @@ import {
   updateMemoryDeck,
 } from "@/lib/server/deck-memory-store"
 import { updateStudyDeckSchema } from "@/lib/validators/platform"
+import { normalizeDeckPath } from "@/lib/anki-deck-tree"
 import { normalizeHexColor, DEFAULT_BRAND_COLOR } from "@/lib/brand-colors"
 import { normalizeBrandIcon } from "@/lib/category-icons"
 import {
@@ -300,9 +301,19 @@ async function handleUpdateDeck(request: NextRequest, context: RouteContext) {
     return apiError("Deck not found.", 404, "DECK_NOT_FOUND")
   }
 
-  if (body.data.name && body.data.name !== existing.name) {
+  const normalizedName =
+    body.data.name !== undefined ? normalizeDeckPath(body.data.name) : undefined
+  if (body.data.name !== undefined && !normalizedName) {
+    return apiError(
+      "Please enter a valid deck name.",
+      400,
+      "INVALID_DECK_NAME"
+    )
+  }
+
+  if (normalizedName && normalizedName !== existing.name) {
     const dup = await prisma.studyDeck.findUnique({
-      where: { userId_name: { userId: auth.user.id, name: body.data.name } },
+      where: { userId_name: { userId: auth.user.id, name: normalizedName } },
       select: { id: true },
     })
     if (dup) {
@@ -331,7 +342,7 @@ async function handleUpdateDeck(request: NextRequest, context: RouteContext) {
   const updated = await prisma.studyDeck.update({
     where: { id: existing.id },
     data: {
-      ...(body.data.name !== undefined ? { name: body.data.name } : {}),
+      ...(normalizedName !== undefined ? { name: normalizedName } : {}),
       ...(body.data.description !== undefined
         ? { description: body.data.description || null }
         : {}),

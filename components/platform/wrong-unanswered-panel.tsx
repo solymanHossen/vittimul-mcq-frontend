@@ -1,5 +1,7 @@
 "use client"
 
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
+
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"
@@ -52,14 +54,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
-import {
-  Check,
-  FileSearch,
-  Lock,
-  Play,
-  Volume2,
-  X,
-} from "lucide-react"
+import { Check, FileSearch, Lock, Play, Volume2, X } from "lucide-react"
 
 interface MistakesPayload {
   items: WrongUnansweredItem[]
@@ -166,7 +161,7 @@ export function WrongUnansweredPanel() {
           <Select value={subjectId} onValueChange={setSubjectId}>
             <SelectTrigger
               aria-label="Filter by subject"
-              className="h-10 w-44 rounded-md text-xs font-bold"
+              className="h-10 w-44 rounded-xl text-xs font-bold"
             >
               <SelectValue placeholder="সকল বিষয়" />
             </SelectTrigger>
@@ -188,7 +183,7 @@ export function WrongUnansweredPanel() {
           >
             <SelectTrigger
               aria-label="Filter exam scope"
-              className="h-10 w-36 rounded-md text-xs font-bold"
+              className="h-10 w-36 rounded-xl text-xs font-bold"
             >
               <SelectValue />
             </SelectTrigger>
@@ -205,12 +200,18 @@ export function WrongUnansweredPanel() {
             onChange={setSearch}
             placeholder="প্রশ্ন বা ব্যাখ্যা খুঁজুন..."
             ariaLabel="Search mistakes"
+            className="rounded-xl"
           />
         </div>
       </FilterToolbar>
 
       {/* Action Control Strip: Show All Explanation + Audio Playlist + 1-Click Retest */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-surface-elevated px-4 py-2.5 shadow-2xs">
+      <div
+        className={cn(
+          CARD_SURFACE_CLASS,
+          "flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
+        )}
+      >
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex cursor-pointer items-center gap-2 text-xs font-extrabold text-foreground">
             <Switch
@@ -235,7 +236,7 @@ export function WrongUnansweredPanel() {
                   setAudioStartIndex(0)
                 }
               }}
-              className="h-8 rounded-md px-2.5 text-xs font-extrabold text-accent-text"
+              className="text-accent-text"
             >
               <Volume2 data-icon="inline-start" aria-hidden="true" />
               Play Selected ({selectedAudioIds.length})
@@ -248,7 +249,6 @@ export function WrongUnansweredPanel() {
           size="sm"
           disabled={launchingRetest || counts.wrong + counts.unanswered === 0}
           onClick={() => void handleStartMistakeRetest()}
-          className="h-9 rounded-md px-3.5 text-xs font-extrabold"
         >
           {launchingRetest ? (
             <Spinner data-icon="inline-start" />
@@ -261,9 +261,9 @@ export function WrongUnansweredPanel() {
 
       {/* Question List */}
       {query.isLoading ? (
-        <div className="flex flex-col gap-3">
-          <Skeleton className="h-36 rounded-xl" />
-          <Skeleton className="h-36 rounded-xl" />
+        <div className="flex flex-col gap-3.5">
+          <Skeleton className="h-40 rounded-[20px]" />
+          <Skeleton className="h-40 rounded-[20px]" />
         </div>
       ) : query.isError ? (
         <EmptyState
@@ -285,7 +285,6 @@ export function WrongUnansweredPanel() {
               variant="outline"
               size="sm"
               onClick={() => void query.refetch()}
-              className="rounded-md font-bold"
             >
               আবার চেষ্টা করুন
             </Button>
@@ -310,10 +309,7 @@ export function WrongUnansweredPanel() {
       ) : (
         <section
           aria-label="Wrong and unanswered question list"
-          className={cn(
-            "divide-y divide-border/55 overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-2xs",
-            readingSurfaceClass(readingTheme)
-          )}
+          className="flex flex-col gap-3.5"
         >
           {items.map((item, idx) => {
             const expVisible =
@@ -325,59 +321,49 @@ export function WrongUnansweredPanel() {
               <article
                 key={`${item.questionId}-${item.outcome}`}
                 className={cn(
-                  "px-5 py-5 transition-colors",
-                  checkedForAudio && "bg-accent/25"
+                  CARD_SURFACE_CLASS,
+                  "flex flex-col gap-4 p-5 transition-colors",
+                  readingSurfaceClass(readingTheme),
+                  checkedForAudio && "border-primary/45 bg-accent/20"
                 )}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                    <Checkbox
-                      checked={checkedForAudio}
-                      aria-label={`Select question ${idx + 1} for audio playlist`}
-                      onCheckedChange={(checked) => {
-                        setSelectedAudioIds((prev) =>
-                          checked
-                            ? [...prev, item.questionId]
-                            : prev.filter((id) => id !== item.questionId)
-                        )
-                      }}
-                      className="mt-1 shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-                        <Badge
-                          variant="accent"
-                          className="rounded-sm px-2 py-0 text-[11px] font-bold"
-                        >
-                          {item.subjectName}
-                        </Badge>
-                        <Badge
-                          variant="outline"
-                          className="rounded-sm px-2 py-0 text-[11px] font-semibold"
-                        >
-                          {item.examTitle}
-                        </Badge>
-                      </div>
-                      <h3
-                        className={cn(
-                          "font-bold text-pretty wrap-anywhere text-foreground",
-                          readingFontClass(readingFontScale)
-                        )}
-                      >
-                        <span className="mr-1.5 text-accent-text tabular-nums">
-                          {formatQuestionNumber(
-                            idx + 1,
-                            optionLabelStyle,
-                            item.statement
-                          )}
-                        </span>
-                        {item.statement}
-                      </h3>
+                <div className="flex items-start gap-3">
+                  <Checkbox
+                    checked={checkedForAudio}
+                    aria-label={`Select question ${idx + 1} for audio playlist`}
+                    onCheckedChange={(checked) => {
+                      setSelectedAudioIds((prev) =>
+                        checked
+                          ? [...prev, item.questionId]
+                          : prev.filter((id) => id !== item.questionId)
+                      )
+                    }}
+                    className="mt-1 shrink-0"
+                  />
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="accent">{item.subjectName}</Badge>
+                      <Badge variant="outline">{item.examTitle}</Badge>
                     </div>
+                    <h3
+                      className={cn(
+                        "font-display font-extrabold text-pretty wrap-anywhere text-foreground",
+                        readingFontClass(readingFontScale)
+                      )}
+                    >
+                      <span className="mr-1.5 text-accent-text tabular-nums">
+                        {formatQuestionNumber(
+                          idx + 1,
+                          optionLabelStyle,
+                          item.statement
+                        )}
+                      </span>
+                      {item.statement}
+                    </h3>
                   </div>
                 </div>
 
-                <ul className="mt-3 flex flex-col gap-1.5 sm:pl-7">
+                <ul className="flex flex-col gap-2 sm:pl-7">
                   {item.options.map((opt) => {
                     const isRight = opt.isCorrect
                     const isWrongPick =
@@ -386,29 +372,29 @@ export function WrongUnansweredPanel() {
                       <li
                         key={opt.optionKey}
                         className={cn(
-                          "flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm",
+                          "flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-sm",
                           isRight
-                            ? "bg-success-subtle/75 font-semibold text-foreground"
+                            ? "border-success/35 bg-success-subtle font-bold text-success"
                             : isWrongPick
-                              ? "bg-destructive-subtle/75 font-semibold text-foreground"
-                              : "text-muted-foreground"
+                              ? "border-destructive/35 bg-destructive-subtle font-bold text-destructive-text"
+                              : "border-border/70 bg-muted/30 font-medium text-muted-foreground"
                         )}
                       >
                         <span className="flex min-w-0 items-center gap-2.5">
                           <span
                             className={cn(
-                              "flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                              "flex size-6 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold",
                               isRight
                                 ? "bg-success text-success-subtle"
                                 : isWrongPick
                                   ? "bg-destructive text-destructive-foreground"
-                                  : "border border-border/75 text-muted-foreground"
+                                  : "border border-border bg-surface-elevated text-muted-foreground"
                             )}
                           >
                             {isRight ? (
-                              <Check className="size-3" aria-hidden="true" />
+                              <Check className="size-3.5" aria-hidden="true" />
                             ) : isWrongPick ? (
-                              <X className="size-3" aria-hidden="true" />
+                              <X className="size-3.5" aria-hidden="true" />
                             ) : (
                               formatOptionKeyLabel(
                                 opt.optionKey,
@@ -420,12 +406,12 @@ export function WrongUnansweredPanel() {
                           <span className="leading-snug">{opt.label}</span>
                         </span>
                         {isRight && (
-                          <span className="shrink-0 text-xs font-bold text-success">
+                          <span className="shrink-0 text-xs font-extrabold text-success">
                             সঠিক উত্তর
                           </span>
                         )}
                         {isWrongPick && (
-                          <span className="shrink-0 text-xs font-bold text-destructive-text">
+                          <span className="shrink-0 text-xs font-extrabold text-destructive-text">
                             আপনার উত্তর
                           </span>
                         )}
@@ -435,7 +421,7 @@ export function WrongUnansweredPanel() {
                 </ul>
 
                 {/* Unified 6-Tool Action Row */}
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 sm:pl-7">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 sm:pl-7">
                   <Button
                     type="button"
                     variant="outline"
@@ -447,12 +433,11 @@ export function WrongUnansweredPanel() {
                           : [...prev, item.questionId]
                       )
                     }
-                    className="h-8 rounded-md px-3 text-xs font-extrabold"
                   >
                     {expVisible ? "ব্যাখ্যা লুকান" : "ব্যাখ্যা দেখুন"}
                   </Button>
 
-                  <div className="flex items-center gap-0.5">
+                  <div className="flex flex-wrap items-center gap-0.5">
                     <QuestionAnalyticsButton
                       questionId={item.questionId}
                       initialStats={item.crowdStats}
@@ -483,11 +468,11 @@ export function WrongUnansweredPanel() {
                 {expVisible && item.explanation && (
                   <div
                     className={cn(
-                      "mt-3 rounded-md border-l-2 border-primary/45 bg-muted/40 px-3.5 py-2.5 text-foreground sm:ml-7",
+                      "flex flex-col gap-1 rounded-xl border border-primary/20 bg-accent/50 px-4 py-3 text-foreground sm:ml-7",
                       readingFontClass(readingFontScale)
                     )}
                   >
-                    <p className="mb-1 text-xs font-extrabold text-accent-text">
+                    <p className="text-xs font-extrabold text-accent-text">
                       ব্যাখ্যা (Explanation)
                     </p>
                     <SafeRichText as="div" content={item.explanation} />
