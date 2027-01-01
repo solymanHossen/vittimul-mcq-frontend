@@ -27,20 +27,20 @@ export function PageHeader({
           {icon && (
             <span
               aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-text shadow-2xs sm:size-11 [&_svg]:size-5"
+              className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text [&_svg]:size-5"
             >
               {icon}
             </span>
           )}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="min-w-0 truncate font-display text-xl leading-tight font-extrabold tracking-tight text-foreground sm:text-2xl">
+              <h1 className="min-w-0 truncate font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground sm:text-[26px]">
                 {title}
               </h1>
               {badge}
             </div>
             {subtitle && (
-              <p className="mt-0.5 truncate text-xs font-bold text-muted-foreground sm:text-sm">
+              <p className="mt-0.5 truncate text-[13px] font-semibold text-muted-foreground sm:text-sm">
                 {subtitle}
               </p>
             )}

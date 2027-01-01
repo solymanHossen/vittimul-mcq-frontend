@@ -50,6 +50,7 @@ import {
   CloudOff,
   ExternalLink,
   FileText,
+  Layers,
   Newspaper,
   Pin,
   Printer,
@@ -67,6 +68,41 @@ const RESOURCE_KIND_LABELS: Record<StudyResourceKind, string> = {
   SYLLABUS: "Syllabus",
   OMR_SHEET: "OMR Sheet",
   STUDY_NOTE: "Study Note",
+}
+
+const RESOURCE_VISUAL_META: Record<
+  StudyResourceKind,
+  {
+    icon: typeof FileText
+    badgeVariant: "accent" | "success" | "warning" | "secondary"
+    chartVar: string
+    iconClass: string
+  }
+> = {
+  PDF_LECTURE: {
+    icon: FileText,
+    badgeVariant: "accent",
+    chartVar: "var(--chart-1)",
+    iconClass: "text-accent-text",
+  },
+  SYLLABUS: {
+    icon: Layers,
+    badgeVariant: "success",
+    chartVar: "var(--chart-2)",
+    iconClass: "text-success",
+  },
+  OMR_SHEET: {
+    icon: Printer,
+    badgeVariant: "warning",
+    chartVar: "var(--chart-3)",
+    iconClass: "text-warning",
+  },
+  STUDY_NOTE: {
+    icon: BookOpen,
+    badgeVariant: "secondary",
+    chartVar: "var(--chart-4)",
+    iconClass: "text-success",
+  },
 }
 
 function isSafeExternalHttpUrl(url: string | null | undefined): boolean {
@@ -172,13 +208,14 @@ export function StudyResourcesPanel({
             onChange={setSearch}
             placeholder="PDF, সিলেবাস বা OMR খুঁজুন..."
             ariaLabel="Search study resources"
+            className="rounded-xl"
           />
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setOmrOpen(true)}
-            className="h-10 rounded-md px-3.5 text-xs font-extrabold"
+            className="h-10 font-bold"
           >
             <Printer data-icon="inline-start" aria-hidden="true" />
             200-Mark OMR PDF
@@ -187,12 +224,14 @@ export function StudyResourcesPanel({
       </FilterToolbar>
 
       {query.isLoading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Skeleton className="h-44 rounded-xl" />
-          <Skeleton className="h-44 rounded-xl" />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <Skeleton className="h-48 rounded-[20px]" />
+          <Skeleton className="h-48 rounded-[20px]" />
+          <Skeleton className="h-48 rounded-[20px]" />
         </div>
       ) : query.isError ? (
         <EmptyState
+          className={cn(CARD_SURFACE_CLASS, "border-dashed")}
           icon={<FileText aria-hidden="true" />}
           title={
             query.error instanceof ApiError &&
@@ -211,7 +250,7 @@ export function StudyResourcesPanel({
               variant="outline"
               size="sm"
               onClick={() => void query.refetch()}
-              className="rounded-md font-bold"
+              className="font-bold"
             >
               আবার চেষ্টা করুন
             </Button>
@@ -219,57 +258,59 @@ export function StudyResourcesPanel({
         />
       ) : resources.length === 0 ? (
         <EmptyState
+          className={cn(CARD_SURFACE_CLASS, "border-dashed")}
           icon={<FileText aria-hidden="true" />}
           title="কোনো PDF বা স্টাডি ম্যাটেরিয়াল পাওয়া যায়নি"
           description="ফিল্টার পরিবর্তন করে আবার চেষ্টা করুন।"
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {resources.map((res) => {
             const saved = isSavedOffline(`resource:${res.id}`)
+            const visual = RESOURCE_VISUAL_META[res.kind]
+            const Icon = visual.icon
             return (
               <article
                 key={res.id}
                 className={cn(
                   CARD_SURFACE_CLASS,
                   CARD_INTERACTIVE_CLASS,
-                  "flex flex-col justify-between gap-4 p-4 transition-colors"
+                  "flex min-w-0 flex-col justify-between gap-4 p-5"
                 )}
               >
-                <div className="flex flex-col gap-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge
-                        variant={res.kind === "OMR_SHEET" ? "warning" : "accent"}
-                        className="rounded-sm text-xs font-extrabold"
-                      >
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <span
+                      className={cn(
+                        "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                        visual.iconClass
+                      )}
+                      style={{
+                        backgroundColor: `color-mix(in oklch, ${visual.chartVar} 14%, transparent)`,
+                      }}
+                    >
+                      <Icon className="size-5" aria-hidden="true" />
+                    </span>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <Badge variant={visual.badgeVariant}>
                         {RESOURCE_KIND_LABELS[res.kind]}
                       </Badge>
-                      {res.isFree && (
-                        <Badge
-                          variant="success"
-                          className="rounded-sm text-xs font-bold"
-                        >
-                          Free
-                        </Badge>
-                      )}
-                      {res.categoryName && (
-                        <Badge
-                          variant="outline"
-                          className="rounded-sm text-xs font-semibold"
-                        >
-                          {res.categoryName}
-                        </Badge>
-                      )}
+                      {res.isFree && <Badge variant="success">Free</Badge>}
                     </div>
-                    <span className="text-xs font-bold text-muted-foreground tabular-nums">
-                      {res.pageCount} {res.pageCount === 1 ? "page" : "pages"}
-                    </span>
                   </div>
 
-                  <h3 className="font-display text-base font-extrabold text-foreground">
-                    {res.title}
-                  </h3>
+                  <div className="flex flex-col gap-1">
+                    <h3 className="line-clamp-2 font-display text-[15px] leading-snug font-extrabold text-foreground">
+                      {res.title}
+                    </h3>
+                    <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+                      <span>
+                        {res.pageCount} {res.pageCount === 1 ? "page" : "pages"}
+                      </span>
+                      {res.categoryName && <span>{res.categoryName}</span>}
+                    </p>
+                  </div>
+
                   {res.description && (
                     <p className="line-clamp-2 text-xs leading-relaxed font-medium text-muted-foreground">
                       {res.description}
@@ -277,85 +318,105 @@ export function StudyResourcesPanel({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
-                  {res.isLocked ? (
-                    <Button
-                      asChild
-                      size="sm"
-                      className="h-9 flex-1 rounded-md text-xs font-extrabold"
-                    >
-                      <a href="/plans">Pro প্ল্যানে আনলক করুন</a>
-                    </Button>
-                  ) : res.kind === "OMR_SHEET" ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setOmrOpen(true)}
-                      className="h-9 flex-1 rounded-md text-xs font-extrabold"
-                    >
-                      <Printer data-icon="inline-start" aria-hidden="true" />
-                      Print / Save OMR
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setActiveResource(res)}
-                      className="h-9 flex-1 rounded-md text-xs font-extrabold"
-                    >
-                      <BookOpen data-icon="inline-start" aria-hidden="true" />
-                      পড়ুন (Open Sheet)
-                    </Button>
-                  )}
+                <div className="mt-auto flex flex-col gap-3">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/90">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: saved ? "100%" : "0%",
+                        backgroundColor: visual.chartVar,
+                      }}
+                    />
+                  </div>
 
-                  {!res.isLocked && isSafeExternalHttpUrl(res.fileUrl) && (
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="sm"
-                      className="h-9 rounded-md px-3 text-xs font-bold"
-                    >
-                      <a
-                        href={res.fileUrl!}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <ExternalLink
-                          data-icon="inline-start"
-                          aria-hidden="true"
-                        />
-                        PDF
-                      </a>
-                    </Button>
-                  )}
-
-                  {!res.isLocked && (
-                    <Button
-                      type="button"
-                      variant={saved ? "secondary" : "outline"}
-                      size="sm"
-                      onClick={() => toggleOffline(res)}
-                      className="h-9 rounded-md px-3 text-xs font-bold"
-                    >
-                      {saved ? (
-                        <>
-                          <CheckCircle2
-                            data-icon="inline-start"
-                            aria-hidden="true"
-                          />
-                          Offline Ready
-                        </>
-                      ) : (
-                        <>
-                          <CloudDownload
-                            data-icon="inline-start"
-                            aria-hidden="true"
-                          />
-                          Save Offline
-                        </>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className={cn(
+                        "text-xs font-bold",
+                        res.isLocked
+                          ? "text-warning"
+                          : saved
+                            ? "text-success"
+                            : "text-muted-foreground"
                       )}
-                    </Button>
-                  )}
+                    >
+                      {res.isLocked
+                        ? "Pro Required"
+                        : saved
+                          ? "Offline Ready"
+                          : "Available"}
+                    </span>
+
+                    <div className="flex items-center gap-1.5">
+                      {!res.isLocked && isSafeExternalHttpUrl(res.fileUrl) && (
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="xs"
+                          className="h-8 rounded-[10px] px-2.5 font-bold"
+                        >
+                          <a
+                            href={res.fileUrl!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <ExternalLink
+                              data-icon="inline-start"
+                              aria-hidden="true"
+                            />
+                            PDF
+                          </a>
+                        </Button>
+                      )}
+
+                      {!res.isLocked && (
+                        <Button
+                          type="button"
+                          variant={saved ? "secondary" : "outline"}
+                          size="icon-sm"
+                          aria-label={
+                            saved
+                              ? `Remove ${res.title} from offline`
+                              : `Save ${res.title} offline`
+                          }
+                          onClick={() => toggleOffline(res)}
+                          className="size-8 rounded-[10px]"
+                        >
+                          {saved ? (
+                            <CheckCircle2 aria-hidden="true" />
+                          ) : (
+                            <CloudDownload aria-hidden="true" />
+                          )}
+                        </Button>
+                      )}
+
+                      {res.isLocked ? (
+                        <Button asChild size="sm" className="h-8 px-3 text-xs">
+                          <a href="/plans">Unlock</a>
+                        </Button>
+                      ) : res.kind === "OMR_SHEET" ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setOmrOpen(true)}
+                          className="h-8 px-3 text-xs font-bold"
+                        >
+                          Open
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setActiveResource(res)}
+                          className="h-8 px-3 text-xs font-bold"
+                        >
+                          Read Now
+                        </Button>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </article>
             )
@@ -370,7 +431,7 @@ export function StudyResourcesPanel({
           if (!open) setActiveResource(null)
         }}
       >
-        <DialogContent className="max-h-[85svh] max-w-2xl overflow-y-auto rounded-xl border border-border bg-surface-elevated p-6">
+        <DialogContent className="max-h-[85svh] max-w-2xl overflow-y-auto rounded-[20px] border border-border bg-surface-elevated p-6">
           <DialogHeader>
             <DialogTitle className="font-display text-xl font-extrabold">
               {activeResource?.title}
@@ -381,7 +442,7 @@ export function StudyResourcesPanel({
               </DialogDescription>
             )}
           </DialogHeader>
-          <div className="prose prose-sm dark:prose-invert max-w-none rounded-lg border border-border bg-muted/30 p-4 text-sm leading-relaxed text-foreground">
+          <div className="prose prose-sm dark:prose-invert max-w-none rounded-xl border border-border bg-muted/30 p-4 text-sm leading-relaxed text-foreground">
             {activeResource?.contentMd ? (
               <SafeRichText as="div" content={activeResource.contentMd} />
             ) : (
@@ -402,12 +463,42 @@ export function StudyResourcesPanel({
 
 const KNOWLEDGE_META: Record<
   KnowledgeEntryKind,
-  { label: string; badgeVariant: "accent" | "success" | "warning" | "secondary" }
+  {
+    label: string
+    badgeVariant: "accent" | "success" | "warning" | "secondary"
+    icon: typeof Sparkles
+    chartVar: string
+    iconClass: string
+  }
 > = {
-  DYNAMIC_INFO: { label: "Dynamic Info", badgeVariant: "accent" },
-  CURRENT_AFFAIRS: { label: "সাম্প্রতিক সমাচার", badgeVariant: "success" },
-  ENCYCLOPEDIA: { label: "তথ্যকল্পদ্রুম", badgeVariant: "secondary" },
-  CORRECTION: { label: "সংশোধনী পোস্ট", badgeVariant: "warning" },
+  DYNAMIC_INFO: {
+    label: "Dynamic Info",
+    badgeVariant: "accent",
+    icon: Sparkles,
+    chartVar: "var(--chart-1)",
+    iconClass: "text-accent-text",
+  },
+  CURRENT_AFFAIRS: {
+    label: "সাম্প্রতিক সমাচার",
+    badgeVariant: "success",
+    icon: Newspaper,
+    chartVar: "var(--chart-2)",
+    iconClass: "text-success",
+  },
+  ENCYCLOPEDIA: {
+    label: "তথ্যকল্পদ্রুম",
+    badgeVariant: "secondary",
+    icon: BookOpen,
+    chartVar: "var(--chart-4)",
+    iconClass: "text-success",
+  },
+  CORRECTION: {
+    label: "সংশোধনী পোস্ট",
+    badgeVariant: "warning",
+    icon: ShieldAlert,
+    chartVar: "var(--chart-3)",
+    iconClass: "text-warning",
+  },
 }
 
 export function KnowledgeHubPanel() {
@@ -453,16 +544,19 @@ export function KnowledgeHubPanel() {
           onChange={setSearch}
           placeholder="ডাইনামিক তথ্য, সাম্প্রতিক বা সংশোধনী খুঁজুন..."
           ariaLabel="Search knowledge hub"
+          className="rounded-xl"
         />
       </FilterToolbar>
 
       {query.isLoading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Skeleton className="h-48 rounded-xl" />
-          <Skeleton className="h-48 rounded-xl" />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <Skeleton className="h-52 rounded-[20px]" />
+          <Skeleton className="h-52 rounded-[20px]" />
+          <Skeleton className="h-52 rounded-[20px]" />
         </div>
       ) : query.isError ? (
         <EmptyState
+          className={cn(CARD_SURFACE_CLASS, "border-dashed")}
           icon={<Newspaper aria-hidden="true" />}
           title={
             query.error instanceof ApiError &&
@@ -481,7 +575,7 @@ export function KnowledgeHubPanel() {
               variant="outline"
               size="sm"
               onClick={() => void query.refetch()}
-              className="rounded-md font-bold"
+              className="font-bold"
             >
               আবার চেষ্টা করুন
             </Button>
@@ -489,73 +583,64 @@ export function KnowledgeHubPanel() {
         />
       ) : entries.length === 0 ? (
         <EmptyState
+          className={cn(CARD_SURFACE_CLASS, "border-dashed")}
           icon={<Newspaper aria-hidden="true" />}
           title="কোনো আপডেট পাওয়া যায়নি"
           description="অন্য ট্যাব বা কিওয়ার্ড দিয়ে খুঁজে দেখুন।"
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {entries.map((entry) => {
             const meta = KNOWLEDGE_META[entry.kind]
+            const Icon = meta.icon
             return (
               <article
                 key={entry.id}
-                className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 p-4")}
+                className={cn(
+                  CARD_SURFACE_CLASS,
+                  "flex min-w-0 flex-col gap-3.5 p-5"
+                )}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <Badge
-                      variant={meta.badgeVariant}
-                      className="rounded-sm text-xs font-extrabold"
-                    >
-                      {entry.kind === "CORRECTION" ? (
-                        <ShieldAlert
-                          className="mr-1 size-3"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Sparkles
-                          className="mr-1 size-3"
-                          aria-hidden="true"
-                        />
-                      )}
-                      {meta.label}
-                    </Badge>
-                    {entry.categoryTag && (
-                      <Badge
-                        variant="outline"
-                        className="rounded-sm text-xs font-semibold"
-                      >
-                        {entry.categoryTag}
+                <div className="flex items-start justify-between gap-3">
+                  <span
+                    className={cn(
+                      "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                      meta.iconClass
+                    )}
+                    style={{
+                      backgroundColor: `color-mix(in oklch, ${meta.chartVar} 14%, transparent)`,
+                    }}
+                  >
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    <Badge variant={meta.badgeVariant}>{meta.label}</Badge>
+                    {entry.isPinned && (
+                      <Badge variant="outline">
+                        <Pin className="size-3" aria-hidden="true" />
+                        Pinned
                       </Badge>
                     )}
                   </div>
-                  {entry.isPinned && (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-accent-text">
-                      <Pin className="size-3" aria-hidden="true" />
-                      Pinned
-                    </span>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <h3 className="font-display text-[15px] leading-snug font-extrabold text-foreground">
+                    {entry.title}
+                  </h3>
+                  {entry.summary && (
+                    <p className="text-xs font-medium text-muted-foreground">
+                      {entry.summary}
+                    </p>
                   )}
                 </div>
 
-                <h3 className="font-display text-base font-extrabold text-foreground">
-                  {entry.title}
-                </h3>
-
-                {entry.summary && (
-                  <p className="text-xs font-semibold text-muted-foreground">
-                    {entry.summary}
-                  </p>
-                )}
-
-                <div className="rounded-lg border border-border/60 bg-muted/35 p-3.5 text-sm leading-relaxed whitespace-pre-line text-foreground">
+                <div className="rounded-xl border border-border/60 bg-muted/35 p-3.5 text-sm leading-relaxed whitespace-pre-line text-foreground">
                   <SafeRichText as="div" content={entry.content} />
                 </div>
 
-                <div className="mt-auto flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
-                  <span>
-                    {entry.subjectName ?? "General Knowledge"}
-                  </span>
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-medium text-muted-foreground tabular-nums">
+                  <span>{entry.subjectName ?? "General Knowledge"}</span>
                   <span>
                     Updated{" "}
                     {new Date(
@@ -594,6 +679,7 @@ export function OfflinePacksPanel() {
   if (packs.length === 0) {
     return (
       <EmptyState
+        className={cn(CARD_SURFACE_CLASS, "border-dashed")}
         icon={<CloudOff aria-hidden="true" />}
         title="অফলাইন সেকশন এখনো খালি"
         description="PDF, সিলেবাস বা কোয়েশ্চেন ব্যাংক পেপার থেকে 'Save Offline' চাপলে ইন্টারনেট ছাড়াই এখান থেকে পড়তে পারবেন।"
@@ -603,43 +689,48 @@ export function OfflinePacksPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {packs.map((pack) => (
           <article
             key={pack.id}
             className={cn(
               CARD_SURFACE_CLASS,
-              "flex flex-col justify-between gap-3 p-4"
+              CARD_INTERACTIVE_CLASS,
+              "flex min-w-0 flex-col justify-between gap-4 p-5"
             )}
           >
-            <div>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <Badge variant="success" className="rounded-sm text-xs font-bold">
-                  Offline Ready
-                </Badge>
-                <span className="text-xs font-semibold text-muted-foreground">
-                  {new Date(pack.savedAtMs).toLocaleDateString("en-GB")}
+            <div className="flex flex-col gap-3">
+              <div className="flex items-start justify-between gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-success-subtle text-success">
+                  <CloudDownload className="size-5" aria-hidden="true" />
                 </span>
+                <Badge variant="success">Offline Ready</Badge>
               </div>
-              <h3 className="font-display text-base font-extrabold text-foreground">
-                {pack.title}
-              </h3>
+              <div className="flex flex-col gap-1">
+                <h3 className="line-clamp-2 font-display text-[15px] leading-snug font-extrabold text-foreground">
+                  {pack.title}
+                </h3>
+                <p className="truncate text-xs font-medium text-muted-foreground tabular-nums">
+                  Saved {new Date(pack.savedAtMs).toLocaleDateString("en-GB")}
+                </p>
+              </div>
               {pack.subtitle && (
-                <p className="mt-1 line-clamp-2 text-xs font-medium text-muted-foreground">
+                <p className="line-clamp-2 text-xs font-medium text-muted-foreground">
                   {pack.subtitle}
                 </p>
               )}
             </div>
 
-            <div className="flex items-center gap-2 border-t border-border/60 pt-3">
+            <div className="mt-auto flex items-center gap-2 pt-1">
               <Button
                 type="button"
+                variant="outline"
                 size="sm"
                 onClick={() => setActivePack(pack)}
-                className="h-9 flex-1 rounded-md text-xs font-extrabold"
+                className="flex-1 font-bold"
               >
                 <BookOpen data-icon="inline-start" aria-hidden="true" />
-                Open Offline
+                Open
               </Button>
               <Button
                 type="button"
@@ -651,9 +742,9 @@ export function OfflinePacksPanel() {
                   setPacks(listOfflinePacks())
                   toast.success("অফলাইন প্যাক মুছে ফেলা হয়েছে।")
                 }}
-                className="size-9 rounded-md text-muted-foreground hover:text-destructive-text"
+                className="text-muted-foreground hover:text-destructive-text"
               >
-                <Trash2 className="size-4" aria-hidden="true" />
+                <Trash2 aria-hidden="true" />
               </Button>
             </div>
           </article>
@@ -666,7 +757,7 @@ export function OfflinePacksPanel() {
           if (!open) setActivePack(null)
         }}
       >
-        <DialogContent className="max-h-[85svh] max-w-2xl overflow-y-auto rounded-xl border border-border bg-surface-elevated p-6">
+        <DialogContent className="max-h-[85svh] max-w-2xl overflow-y-auto rounded-[20px] border border-border bg-surface-elevated p-6">
           <DialogHeader>
             <DialogTitle className="font-display text-lg font-extrabold">
               {activePack?.title}

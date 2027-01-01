@@ -14,7 +14,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -26,7 +25,6 @@ import type {
 } from "@/types/study-deck"
 import {
   ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   Eye,
   Lock,
@@ -96,7 +94,7 @@ const RATINGS: Array<{
     rating: 3,
     label: "Good",
     className:
-      "border border-primary bg-primary text-primary-foreground hover:bg-primary/90",
+      "border border-primary/25 bg-accent text-accent-text hover:border-primary/50",
   },
   {
     rating: 4,
@@ -334,15 +332,17 @@ export function AnkiDeckStudy({
   if (query.isPending && !query.data) {
     return (
       <div
-        className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-5"
+        className="flex w-full min-w-0 flex-col gap-5"
         role="status"
         aria-label="Loading deck study session"
         aria-busy="true"
       >
         <span className="sr-only">Loading study session…</span>
-        <Skeleton className="h-12 w-64 max-w-full rounded-xl" />
-        <Skeleton className="h-2 w-full rounded-full" />
-        <Skeleton className="h-96 w-full rounded-3xl" />
+        <Skeleton className="h-10 w-64 max-w-full rounded-xl" />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+          <Skeleton className="h-88 w-full rounded-[20px]" />
+          <Skeleton className="h-56 w-full rounded-[20px]" />
+        </div>
       </div>
     )
   }
@@ -352,37 +352,33 @@ export function AnkiDeckStudy({
       query.error instanceof ApiError &&
       query.error.code === "LIVE_EXAM_IN_PROGRESS"
     return (
-      <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-5">
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          onClick={onBack}
-          className="w-fit rounded-xl"
-        >
+      <div className="flex w-full min-w-0 flex-col gap-5">
+        <Button type="button" variant="outline" size="sm" onClick={onBack} className="w-fit">
           <ArrowLeft data-icon="inline-start" aria-hidden="true" />
           Back
         </Button>
-        <section className="flex flex-col items-center gap-5 rounded-3xl border border-border bg-surface-elevated px-5 py-10 text-center sm:px-8">
-          <span className="flex size-14 items-center justify-center rounded-2xl bg-warning-subtle text-warning">
+        <section
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex flex-col items-center gap-5 px-5 py-10 text-center sm:px-8"
+          )}
+        >
+          <span className="flex size-12 items-center justify-center rounded-xl bg-warning-subtle text-warning">
             <Lock className="size-6" aria-hidden="true" />
           </span>
-          <div className="flex max-w-md flex-col gap-2">
-            <h2 className="text-2xl font-semibold tracking-tight">
+          <div className="flex max-w-md flex-col gap-1.5">
+            <h2 className="font-display text-2xl font-extrabold tracking-tight text-foreground">
               {isLocked ? "Deck Paused During Exam" : "Could not load deck"}
             </h2>
-            <p className="text-base text-muted-foreground">
+            <p className="text-sm font-medium text-muted-foreground">
               {query.error instanceof ApiError
                 ? query.error.message
                 : "Please try again."}
             </p>
           </div>
           {isLocked ? (
-            <Button asChild size="lg" className="rounded-xl">
-              <Link href="/exams">
-                Go to Live Exams
-                <ArrowRight data-icon="inline-end" aria-hidden="true" />
-              </Link>
+            <Button asChild size="lg">
+              <Link href="/exams">Go to Live Exams</Link>
             </Button>
           ) : (
             <Button
@@ -390,7 +386,6 @@ export function AnkiDeckStudy({
               size="lg"
               disabled={query.isFetching}
               onClick={() => void query.refetch()}
-              className="rounded-xl"
             >
               {query.isFetching ? (
                 <Spinner data-icon="inline-start" />
@@ -423,55 +418,36 @@ export function AnkiDeckStudy({
       : null
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-5 sm:gap-6">
-      <header className="flex flex-col gap-4">
-        <div className="flex items-center gap-3 sm:gap-4">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-lg"
-            aria-label="Back to deck"
-            onClick={onBack}
-            className="shrink-0 rounded-xl"
-          >
-            <ArrowLeft aria-hidden="true" />
-          </Button>
-          <h1 className="min-w-0 flex-1 text-2xl font-bold tracking-tight break-words sm:text-3xl">
-            {deck?.name ?? "Study deck"}
-          </h1>
-        </div>
-        {current && (
-          <div className="flex flex-col gap-2.5">
-            <div
-              className="flex items-center justify-between gap-3 text-sm text-muted-foreground tabular-nums"
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-            >
-              <span>
-                {session.completed} / {total} complete
-              </span>
-              <span>{session.queue.length} left</span>
-            </div>
-            <Progress
-              value={pct}
-              label="Deck study progress"
-              className="h-2 rounded-full"
-            />
-          </div>
-        )}
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      <header className="flex items-center gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label="Back to deck"
+          onClick={onBack}
+          className="shrink-0"
+        >
+          <ArrowLeft aria-hidden="true" />
+        </Button>
+        <h1 className="min-w-0 flex-1 truncate font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-[26px]">
+          {deck?.name ?? "Study deck"}
+        </h1>
       </header>
 
       {!current ? (
         <section
-          className="flex flex-col items-center gap-6 rounded-3xl border border-border bg-surface-elevated px-5 py-8 text-center sm:px-8 sm:py-10"
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex flex-col items-center gap-5 px-5 py-10 text-center sm:px-8"
+          )}
           aria-live="polite"
         >
-          <span className="flex size-16 items-center justify-center rounded-2xl bg-success-subtle text-success">
-            <CheckCircle2 className="size-8" aria-hidden="true" />
+          <span className="flex size-14 items-center justify-center rounded-2xl bg-success-subtle text-success">
+            <CheckCircle2 className="size-7" aria-hidden="true" />
           </span>
-          <div className="flex max-w-md flex-col gap-2">
-            <h2 className="text-3xl font-bold tracking-tight">
+          <div className="flex max-w-md flex-col gap-1.5">
+            <h2 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
               {session.reviewed > 0
                 ? "Session complete"
                 : deck && deck.totalCards > 0
@@ -479,7 +455,7 @@ export function AnkiDeckStudy({
                   : "No cards yet"}
             </h2>
             {session.reviewed === 0 && (
-              <p className="text-base text-muted-foreground">
+              <p className="text-sm font-medium text-muted-foreground">
                 {deck && deck.totalCards > 0
                   ? "Your scheduled cards are up to date."
                   : "Add cards to start studying."}
@@ -487,33 +463,31 @@ export function AnkiDeckStudy({
             )}
           </div>
           {session.reviewed > 0 && (
-            <dl className="grid w-full max-w-lg grid-cols-3 gap-2 sm:gap-4">
-              {[
-                { label: "Completed", value: session.completed },
-                { label: "Recalled", value: session.remembered },
-                { label: "Again", value: session.again },
-              ].map((stat) => (
-                <div
-                  key={stat.label}
-                  className="rounded-2xl bg-muted/45 px-2 py-4"
-                >
-                  <dt className="text-sm text-muted-foreground">
-                    {stat.label}
-                  </dt>
-                  <dd className="mt-2 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
-                    {stat.value}
-                  </dd>
-                </div>
-              ))}
+            <dl className="grid w-full max-w-md grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="rounded-xl bg-muted/65 px-3 py-3">
+                <dt className="text-xs font-bold text-muted-foreground">
+                  Completed
+                </dt>
+                <dd className="mt-1 font-display text-2xl font-extrabold tracking-tight tabular-nums">
+                  {session.completed}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-success-subtle px-3 py-3">
+                <dt className="text-xs font-bold text-success">Recalled</dt>
+                <dd className="mt-1 font-display text-2xl font-extrabold tracking-tight text-success tabular-nums">
+                  {session.remembered}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-warning-subtle px-3 py-3">
+                <dt className="text-xs font-bold text-warning">Again</dt>
+                <dd className="mt-1 font-display text-2xl font-extrabold tracking-tight text-warning tabular-nums">
+                  {session.again}
+                </dd>
+              </div>
             </dl>
           )}
-          <div className="flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
-            <Button
-              type="button"
-              onClick={onBack}
-              size="lg"
-              className="rounded-xl"
-            >
+          <div className="flex w-full flex-col justify-center gap-2.5 sm:w-auto sm:flex-row">
+            <Button type="button" onClick={onBack} size="lg">
               <ArrowLeft data-icon="inline-start" aria-hidden="true" />
               Back to deck
             </Button>
@@ -523,7 +497,6 @@ export function AnkiDeckStudy({
                 variant="outline"
                 size="lg"
                 onClick={() => setStudyAll(true)}
-                className="rounded-xl"
               >
                 <RotateCcw data-icon="inline-start" aria-hidden="true" />
                 Practice all cards
@@ -532,258 +505,302 @@ export function AnkiDeckStudy({
           </div>
         </section>
       ) : (
-        <article
-          key={`${current.id}-${session.reviewed}`}
-          className={cn(
-            CARD_SURFACE_CLASS,
-            "flex flex-col gap-5 p-4 sm:gap-6 sm:p-8"
-          )}
-          aria-busy={rateMutation.isPending}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <Badge
-                variant="outline"
-                className={cn(
-                  "rounded-full px-3 py-1 text-sm font-medium",
-                  STATE_BADGE[current.cardState].className
-                )}
-              >
-                {STATE_BADGE[current.cardState].label}
-              </Badge>
-              <span className="min-w-0 text-sm break-words text-muted-foreground">
-                {current.kind === "CUSTOM"
-                  ? "Flashcard"
-                  : current.question?.subjectName || "MCQ"}
-              </span>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {current.kind === "CUSTOM" && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-lg"
-                  aria-label="Edit flashcard"
-                  onClick={() => setEditingCard(current)}
-                  disabled={rateMutation.isPending}
-                  className="rounded-xl"
-                >
-                  <Pencil aria-hidden="true" />
-                </Button>
-              )}
-              {current.questionId && (
-                <FavoriteQuestionButton
-                  saved={
-                    bookmarkOverrides[current.questionId] ??
-                    current.isBookmarked
-                  }
-                  disabled={rateMutation.isPending}
-                  className="size-11 rounded-xl"
-                  onToggle={() => {
-                    const questionId = current.questionId!
-                    const next = !(
-                      bookmarkOverrides[questionId] ?? current.isBookmarked
-                    )
-                    setBookmarkOverrides((previous) => ({
-                      ...previous,
-                      [questionId]: next,
-                    }))
-                    toggleBookmark(questionId, next)
-                  }}
-                />
-              )}
-            </div>
-          </div>
-          <h2 className="text-2xl leading-relaxed font-extrabold tracking-tight wrap-anywhere sm:text-3xl">
-            {current.front}
-          </h2>
-
-          {current.kind === "MCQ" && current.question && (
-            <div
-              className="grid gap-3"
-              role="group"
-              aria-label="Answer options"
-            >
-              {current.question.options.map((option) => {
-                const selected = session.selectedKey === option.optionKey
-                const correct = session.revealed && option.isCorrect
-                const wrong = session.revealed && selected && !option.isCorrect
-                const dimmed =
-                  session.revealed && !option.isCorrect && !selected
-                return (
-                  <button
-                    key={option.optionKey}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
+          <article
+            key={`${current.id}-${session.reviewed}`}
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "flex flex-col gap-6 p-6 sm:p-8"
+            )}
+            aria-busy={rateMutation.isPending}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <Badge variant="accent" className="tabular-nums">
+                  Card {session.completed + 1} of {total}
+                </Badge>
+                <Badge className={STATE_BADGE[current.cardState].className}>
+                  {STATE_BADGE[current.cardState].label}
+                </Badge>
+                <Badge variant="outline">
+                  {current.kind === "CUSTOM"
+                    ? "Flashcard"
+                    : current.question?.subjectName || "MCQ"}
+                </Badge>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {current.kind === "CUSTOM" && (
+                  <Button
                     type="button"
-                    disabled={session.revealed || rateMutation.isPending}
-                    aria-pressed={selected}
-                    onClick={() => handleSelectOption(option.optionKey)}
-                    className={cn(
-                      "group flex min-h-16 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left text-base transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:gap-4 sm:text-lg",
-                      !session.revealed &&
-                        "border-border text-foreground hover:border-primary/40 hover:bg-accent/30",
-                      correct &&
-                        "border-success/40 bg-success-subtle text-success",
-                      wrong &&
-                        "border-destructive/40 bg-destructive-subtle text-destructive-text",
-                      dimmed && "border-border/60 text-muted-foreground"
-                    )}
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Edit flashcard"
+                    onClick={() => setEditingCard(current)}
+                    disabled={rateMutation.isPending}
                   >
-                    <span
-                      className={cn(
-                        "flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-semibold",
-                        correct
-                          ? "bg-success text-success-subtle"
-                          : wrong
-                            ? "bg-destructive text-destructive-foreground"
-                            : "bg-muted text-muted-foreground"
-                      )}
-                    >
-                      {option.optionKey}
-                    </span>
-                    <span className="min-w-0 flex-1 leading-relaxed wrap-anywhere">
-                      {option.label}
-                    </span>
-                    {correct && (
-                      <>
-                        <CheckCircle2
-                          className="size-5 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span className="sr-only">Correct answer</span>
-                      </>
-                    )}
-                    {wrong && (
-                      <>
-                        <XCircle
-                          className="size-5 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span className="sr-only">
-                          Your answer was incorrect
-                        </span>
-                      </>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          )}
-
-          {!session.revealed ? (
-            <Button
-              type="button"
-              size="lg"
-              onClick={handleReveal}
-              className="h-14 w-full rounded-2xl"
-            >
-              <Eye data-icon="inline-start" aria-hidden="true" />
-              <span>Show Answer</span>
-              <kbd
-                aria-hidden="true"
-                className="ml-auto hidden rounded-md border border-current/25 px-2 py-1 text-xs font-normal opacity-80 sm:block"
-              >
-                Space
-              </kbd>
-            </Button>
-          ) : (
-            <>
-              <Separator />
-              <section
-                className="flex flex-col gap-3"
-                aria-label="Answer"
-                aria-live="polite"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-muted-foreground">
-                    Answer
-                  </span>
-                  {(pickedRight || pickedWrong) && (
-                    <Badge
-                      className={cn(
-                        "rounded-full px-3 py-1 text-sm font-medium",
-                        pickedRight
-                          ? "border-success/25 bg-success-subtle text-success"
-                          : "border-destructive/25 bg-destructive-subtle text-destructive-text"
-                      )}
-                    >
-                      {pickedRight ? "Correct" : "Missed"}
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-xl leading-relaxed font-semibold wrap-anywhere sm:text-2xl">
-                  {current.back}
-                </p>
-                {current.note.trim().length > 0 && (
-                  <SafeRichText
-                    as="div"
-                    content={current.note}
-                    className="text-base leading-relaxed wrap-anywhere text-muted-foreground"
+                    <Pencil aria-hidden="true" />
+                  </Button>
+                )}
+                {current.questionId && (
+                  <FavoriteQuestionButton
+                    saved={
+                      bookmarkOverrides[current.questionId] ??
+                      current.isBookmarked
+                    }
+                    disabled={rateMutation.isPending}
+                    className="size-9 rounded-xl"
+                    onToggle={() => {
+                      const questionId = current.questionId!
+                      const next = !(
+                        bookmarkOverrides[questionId] ?? current.isBookmarked
+                      )
+                      setBookmarkOverrides((previous) => ({
+                        ...previous,
+                        [questionId]: next,
+                      }))
+                      toggleBookmark(questionId, next)
+                    }}
                   />
                 )}
-              </section>
-              {submitError && (
-                <Alert variant="destructive" role="alert">
-                  <AlertDescription>{submitError}</AlertDescription>
-                </Alert>
-              )}
-              <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-base font-medium">Rate your recall</p>
-                  {rateMutation.isPending && (
-                    <span
-                      role="status"
-                      className="inline-flex items-center gap-2 text-sm text-muted-foreground"
+              </div>
+            </div>
+
+            <div className="flex flex-col items-center py-2 text-center">
+              <h2 className="max-w-2xl font-display text-2xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-[28px]">
+                {current.front}
+              </h2>
+            </div>
+
+            {current.kind === "MCQ" && current.question && (
+              <div
+                className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+                role="group"
+                aria-label="Answer options"
+              >
+                {current.question.options.map((option) => {
+                  const selected = session.selectedKey === option.optionKey
+                  const correct = session.revealed && option.isCorrect
+                  const wrong =
+                    session.revealed && selected && !option.isCorrect
+                  const dimmed =
+                    session.revealed && !option.isCorrect && !selected
+                  return (
+                    <button
+                      key={option.optionKey}
+                      type="button"
+                      disabled={session.revealed || rateMutation.isPending}
+                      aria-pressed={selected}
+                      onClick={() => handleSelectOption(option.optionKey)}
+                      className={cn(
+                        "group flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:text-[15px]",
+                        !session.revealed &&
+                          "cursor-pointer border-border bg-surface-elevated font-semibold text-foreground hover:border-primary/40 hover:bg-muted/45",
+                        correct &&
+                          "border-success/45 bg-success-subtle font-bold text-success",
+                        wrong &&
+                          "border-destructive/45 bg-destructive-subtle font-bold text-destructive-text",
+                        dimmed && "border-border/60 text-muted-foreground"
+                      )}
                     >
-                      <Spinner />
-                      Saving…
-                    </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {RATINGS.map((button) => {
-                    const interval =
-                      button.rating === 1
-                        ? "This session"
-                        : current.intervalPreviews[button.rating]
-                    const suggested = suggestedRating === button.rating
-                    return (
-                      <button
-                        key={button.rating}
-                        type="button"
-                        disabled={rateMutation.isPending}
-                        aria-label={`[${button.rating}] ${button.label} (${interval})`}
-                        onClick={() => handleRate(button.rating)}
+                      <span
                         className={cn(
-                          "flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-3 py-3 text-base font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none",
-                          button.className,
-                          suggested &&
-                            "ring-2 ring-ring ring-offset-2 ring-offset-background"
+                          "flex size-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold",
+                          correct
+                            ? "bg-success text-success-subtle"
+                            : wrong
+                              ? "bg-destructive text-destructive-foreground"
+                              : "bg-muted text-muted-foreground"
                         )}
                       >
-                        <span className="inline-flex items-center gap-2">
-                          <span>{button.label}</span>
-                          <kbd
+                        {option.optionKey}
+                      </span>
+                      <span className="min-w-0 flex-1 leading-snug wrap-anywhere">
+                        {option.label}
+                      </span>
+                      {correct && (
+                        <>
+                          <CheckCircle2
+                            className="size-4 shrink-0"
                             aria-hidden="true"
-                            className="hidden text-xs font-normal opacity-75 sm:inline"
-                          >
-                            {button.rating}
-                          </kbd>
-                        </span>
-                        <span className="text-sm font-normal tabular-nums opacity-90">
-                          {interval}
-                        </span>
-                        {suggested && (
-                          <span className="sr-only">Suggested</span>
-                        )}
-                      </button>
-                    )
-                  })}
+                          />
+                          <span className="sr-only">Correct answer</span>
+                        </>
+                      )}
+                      {wrong && (
+                        <>
+                          <XCircle
+                            className="size-4 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="sr-only">
+                            Your answer was incorrect
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {!session.revealed ? (
+              <Button
+                type="button"
+                size="lg"
+                onClick={handleReveal}
+                className="h-12 w-full rounded-xl font-extrabold"
+              >
+                <Eye data-icon="inline-start" aria-hidden="true" />
+                <span>Show Answer</span>
+                <kbd
+                  aria-hidden="true"
+                  className="hidden rounded-md border border-current/25 px-2 py-0.5 text-[11px] font-bold opacity-80 sm:inline"
+                >
+                  Space
+                </kbd>
+              </Button>
+            ) : (
+              <div className="flex flex-col gap-5">
+                <section
+                  className="mx-auto flex w-full max-w-xl flex-col items-center gap-2 rounded-2xl border border-primary/20 bg-accent/55 px-5 py-4 text-center"
+                  aria-label="Answer"
+                  aria-live="polite"
+                >
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <span className="text-xs font-bold text-muted-foreground">
+                      Answer
+                    </span>
+                    {(pickedRight || pickedWrong) && (
+                      <Badge
+                        variant={pickedRight ? "success" : "destructive"}
+                      >
+                        {pickedRight ? "Correct" : "Missed"}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="font-display text-lg leading-snug font-extrabold wrap-anywhere text-accent-text sm:text-xl">
+                    {current.back}
+                  </p>
+                  {current.note.trim().length > 0 && (
+                    <SafeRichText
+                      as="div"
+                      content={current.note}
+                      className="text-xs leading-relaxed font-semibold wrap-anywhere text-muted-foreground sm:text-sm"
+                    />
+                  )}
+                </section>
+
+                {submitError && (
+                  <Alert variant="destructive" role="alert">
+                    <AlertDescription className="text-sm font-bold">
+                      {submitError}
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-muted-foreground">
+                      Rate your recall
+                    </p>
+                    {rateMutation.isPending && (
+                      <span
+                        role="status"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
+                      >
+                        <Spinner />
+                        Saving…
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {RATINGS.map((button) => {
+                      const interval =
+                        button.rating === 1
+                          ? "This session"
+                          : current.intervalPreviews[button.rating]
+                      const suggested = suggestedRating === button.rating
+                      return (
+                        <button
+                          key={button.rating}
+                          type="button"
+                          disabled={rateMutation.isPending}
+                          aria-label={`[${button.rating}] ${button.label} (${interval})`}
+                          onClick={() => handleRate(button.rating)}
+                          className={cn(
+                            "flex min-h-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-3 py-3 text-sm font-extrabold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none",
+                            button.className,
+                            suggested &&
+                              "ring-2 ring-ring ring-offset-2 ring-offset-background"
+                          )}
+                        >
+                          <span>{button.label}</span>
+                          <span className="text-[11px] font-bold tabular-nums opacity-85">
+                            {interval}
+                          </span>
+                          {suggested && (
+                            <span className="sr-only">Suggested</span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
               </div>
-            </>
-          )}
-        </article>
+            )}
+          </article>
+
+          {/* Sticky Queue Summary Sidebar */}
+          <aside
+            aria-label="Queue summary"
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "flex flex-col gap-3.5 p-5 sm:p-6 lg:sticky lg:top-6"
+            )}
+          >
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
+              Queue Summary
+            </h2>
+
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between rounded-xl bg-warning-subtle px-4 py-3 text-warning">
+                <span className="text-sm font-bold">Remaining</span>
+                <span className="font-display text-lg font-extrabold tabular-nums">
+                  {session.queue.length}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-xl bg-accent px-4 py-3 text-accent-text">
+                <span className="text-sm font-bold">Recalled</span>
+                <span className="font-display text-lg font-extrabold tabular-nums">
+                  {session.remembered}
+                </span>
+              </div>
+              <div className="flex items-center justify-between rounded-xl bg-success-subtle px-4 py-3 text-success">
+                <span className="text-sm font-bold">Completed</span>
+                <span className="font-display text-lg font-extrabold tabular-nums">
+                  {session.completed}
+                </span>
+              </div>
+            </div>
+
+            <div
+              className="flex flex-col gap-1.5 pt-1"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground tabular-nums">
+                <span>
+                  {session.completed} / {total} complete
+                </span>
+                <span>{pct}%</span>
+              </div>
+              <Progress value={pct} label="Deck study progress" />
+            </div>
+          </aside>
+        </div>
       )}
+
       {editingCard && (
         <ManualCardDialog
           open={Boolean(editingCard)}

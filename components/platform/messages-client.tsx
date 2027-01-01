@@ -205,10 +205,13 @@ export function MessagesClient({
         aria-busy="true"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Skeleton className="h-11 w-80 rounded-lg" />
-          <Skeleton className="h-11 w-72 rounded-md" />
+          <Skeleton className="h-10 w-80 rounded-full" />
+          <Skeleton className="h-10 w-64 rounded-full" />
         </div>
-        <Skeleton className="h-148 rounded-lg" />
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+          <Skeleton className="h-136 rounded-[20px] xl:col-span-4" />
+          <Skeleton className="h-136 rounded-[20px] xl:col-span-8" />
+        </div>
       </div>
     )
   }
@@ -245,339 +248,357 @@ export function MessagesClient({
           ]}
         />
 
-        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-md xl:justify-end">
+        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-sm xl:justify-end">
           <FilterSearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Search conversations or study peers..."
+            placeholder="Search conversations..."
             ariaLabel="Search study contacts"
+            className="rounded-full border-border/80"
           />
         </div>
       </FilterToolbar>
 
-      <div className="grid min-w-0 grid-cols-1 gap-5 2xl:grid-cols-12">
-        <section
-          aria-label={`${currentUserName}'s study messages`}
+      {/* Clean 2-Column Split: Conversations & Chat Pane */}
+      <section
+        aria-label={`${currentUserName}'s study messages`}
+        className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-12"
+      >
+        {/* Left: Conversations Card */}
+        <div
           className={cn(
             CARD_SURFACE_CLASS,
-            "grid h-148 min-w-0 grid-cols-1 overflow-hidden xl:grid-cols-12",
-            hasContext ? "2xl:col-span-9" : "2xl:col-span-12"
+            "flex h-136 min-h-0 min-w-0 flex-col p-4 xl:col-span-4",
+            activeThread && "hidden xl:flex"
           )}
         >
-          {/* Conversations List Column */}
-          <div
-            className={cn(
-              "flex min-h-0 min-w-0 flex-col xl:col-span-4 xl:border-r xl:border-border",
-              activeThread && "hidden xl:flex"
-            )}
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-border/75 px-5 py-4">
-              <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
-                Conversations
-              </h2>
-              <span className="text-sm font-extrabold text-muted-foreground tabular-nums">
-                {filteredThreads.length}
-              </span>
-            </div>
-
-            <ScrollArea className="min-h-0 flex-1">
-              {filteredThreads.length === 0 ? (
-                <div className="p-4">
-                  <EmptyState
-                    icon={<MessageSquare aria-hidden="true" />}
-                    title={
-                      search || threadFilter !== "ALL"
-                        ? "No matching conversations"
-                        : "Direct messaging is quiet"
-                    }
-                    description={
-                      search || threadFilter !== "ALL"
-                        ? "Try clearing your search or conversation filter."
-                        : "Your study group and peer conversations will appear here as you join exam discussions."
-                    }
-                    className="border-0 bg-transparent py-8"
-                  />
-                </div>
-              ) : (
-                <div className="flex flex-col divide-y divide-border/75">
-                  {filteredThreads.map((thread) => {
-                    const isSelected = thread.id === selectedThreadId
-                    return (
-                      <button
-                        key={thread.id}
-                        type="button"
-                        aria-current={isSelected ? "true" : undefined}
-                        onClick={() => setSelectedThreadId(thread.id)}
-                        className={cn(
-                          "flex w-full items-start gap-3 px-5 py-4 text-left transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
-                          isSelected
-                            ? "bg-accent/60 text-foreground"
-                            : "text-foreground hover:bg-muted/40"
-                        )}
-                      >
-                        <div className="relative shrink-0">
-                          <Avatar className="size-10 rounded-md after:rounded-md">
-                            <AvatarFallback className="rounded-md bg-muted text-sm font-extrabold text-foreground">
-                              {getInitials(thread.participantName)}
-                            </AvatarFallback>
-                          </Avatar>
-                          {thread.online && (
-                            <span
-                              aria-label="Online"
-                              className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-success ring-2 ring-surface-elevated"
-                            />
-                          )}
-                        </div>
-                        <div className="flex min-w-0 flex-1 flex-col gap-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-base font-extrabold text-foreground">
-                              {thread.participantName}
-                            </span>
-                            {thread.unreadCount > 0 && (
-                              <Badge
-                                variant="default"
-                                className="rounded-sm px-2 py-0.5 text-xs font-extrabold tabular-nums"
-                              >
-                                {thread.unreadCount}
-                              </Badge>
-                            )}
-                          </div>
-                          <span className="truncate text-sm font-semibold text-muted-foreground">
-                            {thread.lastMessagePreview}
-                          </span>
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-            </ScrollArea>
-
-            {pagination && pagination.totalPages > 1 && (
-              <div className="flex items-center justify-between border-t border-border/75 px-5 py-3 text-sm font-bold text-muted-foreground">
-                <span className="tabular-nums">
-                  Page {pagination.page}/{pagination.totalPages}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="h-9 rounded-md px-3 text-sm font-extrabold"
-                  >
-                    Prev
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!pagination.hasMore}
-                    onClick={() => setPage((p) => p + 1)}
-                    className="h-9 rounded-md px-3 text-sm font-extrabold"
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
-            )}
+          <div className="flex items-center justify-between gap-2 px-1 pb-3">
+            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
+              Conversations
+            </h2>
+            <span className="text-xs font-bold text-muted-foreground tabular-nums">
+              {filteredThreads.length}
+            </span>
           </div>
 
-          {/* Active Conversation Column */}
-          <div
-            className={cn(
-              "flex min-h-0 min-w-0 flex-col xl:col-span-8",
-              !activeThread && "hidden xl:flex"
-            )}
-          >
-            {!activeThread ? (
-              <div className="flex flex-1 items-center justify-center p-6">
+          <ScrollArea className="min-h-0 flex-1 pr-1">
+            {filteredThreads.length === 0 ? (
+              <div className="p-2">
                 <EmptyState
                   icon={<MessageSquare aria-hidden="true" />}
-                  title="Choose a conversation"
-                  description="Select a thread on the left to read messages and reply."
-                  className="border-0 bg-transparent"
+                  title={
+                    search || threadFilter !== "ALL"
+                      ? "No matching conversations"
+                      : "Direct messaging is quiet"
+                  }
+                  description={
+                    search || threadFilter !== "ALL"
+                      ? "Try clearing your search or conversation filter."
+                      : "Your study group and peer conversations will appear here as you join exam discussions."
+                  }
+                  className="border-0 bg-transparent py-8"
                 />
               </div>
             ) : (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/75 px-5 py-4 sm:px-6">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <Button
+              <div className="flex flex-col gap-2">
+                {filteredThreads.map((thread) => {
+                  const isSelected = thread.id === selectedThreadId
+                  return (
+                    <button
+                      key={thread.id}
                       type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="rounded-md xl:hidden"
-                      aria-label="Back to conversations"
-                      onClick={() => setSelectedThreadId(null)}
+                      aria-current={isSelected ? "true" : undefined}
+                      onClick={() => setSelectedThreadId(thread.id)}
+                      className={cn(
+                        "flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                        isSelected
+                          ? "bg-accent/70 text-foreground"
+                          : "bg-muted/35 text-foreground hover:bg-muted/70"
+                      )}
                     >
-                      <ArrowLeft />
+                      <div className="relative shrink-0">
+                        <Avatar className="size-9 rounded-full after:rounded-full">
+                          <AvatarFallback
+                            className={cn(
+                              "rounded-full text-xs font-extrabold",
+                              isSelected
+                                ? "bg-surface-elevated text-accent-text"
+                                : "bg-muted text-foreground"
+                            )}
+                          >
+                            {getInitials(thread.participantName)}
+                          </AvatarFallback>
+                        </Avatar>
+                        {thread.online && (
+                          <span
+                            aria-label="Online"
+                            className="absolute right-0 bottom-0 size-2.5 rounded-full bg-success ring-2 ring-surface-elevated"
+                          />
+                        )}
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={cn(
+                              "truncate text-sm font-extrabold",
+                              isSelected
+                                ? "text-accent-text"
+                                : "text-foreground"
+                            )}
+                          >
+                            {thread.participantName}
+                          </span>
+                          {thread.unreadCount > 0 && (
+                            <Badge
+                              variant="default"
+                              className="shrink-0 px-2 py-0 text-[11px] font-bold tabular-nums"
+                            >
+                              {thread.unreadCount}
+                            </Badge>
+                          )}
+                        </div>
+                        <span className="truncate text-xs font-medium text-muted-foreground">
+                          {thread.lastMessagePreview}
+                        </span>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </ScrollArea>
+
+          {pagination && pagination.totalPages > 1 && (
+            <div className="mt-3 flex items-center justify-between border-t border-border/50 px-1 pt-3 text-xs font-semibold text-muted-foreground">
+              <span className="tabular-nums">
+                Page {pagination.page}/{pagination.totalPages}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="rounded-lg px-2.5 font-bold"
+                >
+                  Prev
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  disabled={!pagination.hasMore}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="rounded-lg px-2.5 font-bold"
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Right: Active Chat Pane Card */}
+        <div
+          className={cn(
+            CARD_SURFACE_CLASS,
+            "flex h-136 min-h-0 min-w-0 flex-col overflow-hidden xl:col-span-8",
+            !activeThread && "hidden xl:flex"
+          )}
+        >
+          {!activeThread ? (
+            <div className="flex flex-1 items-center justify-center p-6">
+              <EmptyState
+                icon={<MessageSquare aria-hidden="true" />}
+                title="Choose a conversation"
+                description="Select a thread on the left to read messages and reply."
+                className="border-0 bg-transparent"
+              />
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 px-5 py-4 sm:px-6">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="rounded-full xl:hidden"
+                    aria-label="Back to conversations"
+                    onClick={() => setSelectedThreadId(null)}
+                  >
+                    <ArrowLeft aria-hidden="true" />
+                  </Button>
+                  <Avatar className="size-9 shrink-0 rounded-full after:rounded-full">
+                    <AvatarFallback className="rounded-full bg-accent text-xs font-extrabold text-accent-text">
+                      {getInitials(activeThread.participantName)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="truncate font-display text-base font-extrabold text-foreground">
+                        {activeThread.participantName}
+                      </h2>
+                      <Badge
+                        variant={activeThread.online ? "success" : "outline"}
+                      >
+                        {activeThread.online ? "Online" : "Offline"}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+                      <span className="truncate">
+                        {activeThread.participantHandle}
+                      </span>
+                      <span className="truncate">
+                        {activeThread.participantBadge}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-5 sm:px-6">
+                {activeThread.messages.map((msg) => {
+                  const isMine = msg.senderId === currentUserId
+                  return (
+                    <div
+                      key={msg.id}
+                      className={cn(
+                        "flex",
+                        isMine ? "justify-end" : "justify-start"
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          "max-w-11/12 min-w-0 rounded-2xl px-4 py-2.5 text-sm sm:max-w-3/4",
+                          isMine
+                            ? "rounded-tr-md bg-primary font-semibold text-primary-foreground"
+                            : "rounded-tl-md bg-muted font-medium text-foreground"
+                        )}
+                      >
+                        {!isMine && activeThread.isGroup && (
+                          <p className="mb-1 text-xs font-extrabold text-accent-text">
+                            {msg.senderName}
+                          </p>
+                        )}
+                        <p className="leading-relaxed wrap-anywhere text-pretty break-words whitespace-pre-wrap">
+                          {msg.content}
+                        </p>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <form
+                onSubmit={messageForm.handleSubmit(sendMessage)}
+                noValidate
+                className="px-5 pt-2 pb-5 sm:px-6"
+              >
+                <InputGroup className="h-12 rounded-full border-border/70 bg-muted/50 pr-1.5 pl-2 shadow-none transition-colors focus-within:border-primary/40 focus-within:bg-surface-elevated">
+                  <InputGroupInput
+                    placeholder="Write a message..."
+                    aria-label="Write a message"
+                    aria-invalid={
+                      Boolean(messageForm.formState.errors.content) || undefined
+                    }
+                    className="text-sm font-medium"
+                    {...messageForm.register("content")}
+                  />
+                  <InputGroupAddon align="inline-end" className="pr-0">
+                    <Button
+                      type="submit"
+                      size="icon-sm"
+                      disabled={sending || !watchedContent.trim()}
+                      aria-label="Send chat message"
+                      className="size-9 rounded-full"
+                    >
+                      {sending ? <Spinner /> : <Send aria-hidden="true" />}
                     </Button>
-                    <Avatar className="size-10 shrink-0 rounded-md after:rounded-md">
-                      <AvatarFallback className="rounded-md bg-accent text-sm font-extrabold text-accent-text">
-                        {getInitials(activeThread.participantName)}
+                  </InputGroupAddon>
+                </InputGroup>
+              </form>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* Optional Community Context Strip */}
+      {hasContext && (
+        <aside className="grid min-w-0 grid-cols-1 gap-5 md:grid-cols-2">
+          {trendingTags.length > 0 && (
+            <section
+              aria-label="Trending tags"
+              className={cn(
+                CARD_SURFACE_CLASS,
+                "flex min-w-0 flex-col gap-3.5 p-5"
+              )}
+            >
+              <div className="flex items-center gap-2">
+                <Hash
+                  className="size-4 shrink-0 text-accent-text"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <h2 className="font-display text-base font-extrabold tracking-tight text-foreground">
+                  Trending Tags
+                </h2>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {trendingTags.slice(0, 8).map((tag) => (
+                  <Badge key={tag} variant="accent" className="px-3 py-1">
+                    #{tag}
+                  </Badge>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {risingStars.length > 0 && (
+            <section
+              aria-label="Active peers"
+              className={cn(
+                CARD_SURFACE_CLASS,
+                "flex min-w-0 flex-col gap-3.5 p-5"
+              )}
+            >
+              <div className="flex items-center gap-2">
+                <Users
+                  className="size-4 shrink-0 text-success"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <h2 className="font-display text-base font-extrabold tracking-tight text-foreground">
+                  Active Peers
+                </h2>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {risingStars.slice(0, 4).map((star) => (
+                  <div
+                    key={star.id}
+                    className="flex items-center gap-2.5 rounded-xl bg-muted/45 px-3 py-2"
+                  >
+                    <Avatar className="size-8 shrink-0 rounded-full after:rounded-full">
+                      <AvatarFallback className="rounded-full bg-surface-elevated text-xs font-extrabold text-foreground">
+                        {getInitials(star.name)}
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0">
-                      <h2 className="truncate font-display text-lg font-extrabold text-foreground sm:text-xl">
-                        {activeThread.participantName}
-                      </h2>
-                      <p className="truncate text-sm font-semibold text-muted-foreground">
-                        {activeThread.participantHandle} ·{" "}
-                        {activeThread.participantBadge}
+                      <p className="truncate text-sm font-bold text-foreground">
+                        {star.name}
+                      </p>
+                      <p className="truncate text-[11px] font-medium text-muted-foreground">
+                        {star.track}
                       </p>
                     </div>
                   </div>
-                  <Badge
-                    variant={activeThread.online ? "success" : "outline"}
-                    dot={activeThread.online}
-                    className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
-                  >
-                    {activeThread.online ? "Online" : "Offline"}
-                  </Badge>
-                </div>
-
-                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5 sm:p-6">
-                  {activeThread.messages.map((msg) => {
-                    const isMine = msg.senderId === currentUserId
-                    return (
-                      <div
-                        key={msg.id}
-                        className={cn(
-                          "flex",
-                          isMine ? "justify-end" : "justify-start"
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            "max-w-11/12 min-w-0 rounded-lg border px-4 py-3 text-sm sm:max-w-4/5 sm:text-base",
-                            isMine
-                              ? "border-primary/30 bg-accent/65 text-foreground"
-                              : "border-border bg-muted/40 text-foreground"
-                          )}
-                        >
-                          {!isMine && activeThread.isGroup && (
-                            <p className="mb-1 text-xs font-extrabold text-accent-text sm:text-sm">
-                              {msg.senderName}
-                            </p>
-                          )}
-                          <p className="leading-relaxed font-semibold wrap-anywhere text-pretty break-words whitespace-pre-wrap">
-                            {msg.content}
-                          </p>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-
-                <form
-                  onSubmit={messageForm.handleSubmit(sendMessage)}
-                  noValidate
-                  className="flex items-center gap-2.5 border-t border-border/75 p-4 sm:px-6"
-                >
-                  <InputGroup className="h-11 flex-1 rounded-md border-border bg-surface-elevated">
-                    <InputGroupInput
-                      placeholder="Write a message..."
-                      aria-label="Write a message"
-                      aria-invalid={
-                        Boolean(messageForm.formState.errors.content) || undefined
-                      }
-                      className="text-sm font-semibold sm:text-base"
-                      {...messageForm.register("content")}
-                    />
-                    <InputGroupAddon align="inline-end" className="pr-1">
-                      <Button
-                        type="submit"
-                        size="icon-sm"
-                        disabled={sending || !watchedContent.trim()}
-                        aria-label="Send chat message"
-                        className="rounded-md"
-                      >
-                        {sending ? <Spinner /> : <Send />}
-                      </Button>
-                    </InputGroupAddon>
-                  </InputGroup>
-                </form>
-              </>
-            )}
-          </div>
-        </section>
-
-        {/* Optional Context Sidebar */}
-        {hasContext && (
-          <aside className="flex min-w-0 flex-col gap-5 2xl:col-span-3">
-            {trendingTags.length > 0 && (
-              <section
-                aria-label="Trending tags"
-                className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-4 p-4 sm:p-5")}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Hash
-                    className="size-5 shrink-0 text-accent-text"
-                    strokeWidth={2.2}
-                    aria-hidden="true"
-                  />
-                  <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
-                    Trending Tags
-                  </h2>
-                </div>
-                <div className="flex flex-wrap gap-2 border-t border-border/75 pt-4">
-                  {trendingTags.slice(0, 6).map((tag) => (
-                    <Badge
-                      key={tag}
-                      variant="accent"
-                      className="rounded-sm px-2.5 py-1 text-sm font-extrabold"
-                    >
-                      #{tag}
-                    </Badge>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {risingStars.length > 0 && (
-              <section
-                aria-label="Active peers"
-                className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-4 p-4 sm:p-5")}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Users
-                    className="size-5 shrink-0 text-success"
-                    strokeWidth={2.2}
-                    aria-hidden="true"
-                  />
-                  <h2 className="font-display text-xl leading-snug font-extrabold tracking-tight text-foreground sm:text-2xl">
-                    Active Peers
-                  </h2>
-                </div>
-                <div className="flex flex-col divide-y divide-border/75 border-t border-border/75">
-                  {risingStars.slice(0, 4).map((star) => (
-                    <div
-                      key={star.id}
-                      className="flex items-center gap-3 py-3.5 first:pt-4 last:pb-0"
-                    >
-                      <Avatar className="size-10 shrink-0 rounded-md after:rounded-md">
-                        <AvatarFallback className="rounded-md bg-muted text-sm font-extrabold text-foreground">
-                          {getInitials(star.name)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0">
-                        <p className="truncate text-base font-extrabold text-foreground">
-                          {star.name}
-                        </p>
-                        <p className="truncate text-sm font-semibold text-muted-foreground">
-                          {star.track}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-          </aside>
-        )}
-      </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </aside>
+      )}
     </div>
   )
 }

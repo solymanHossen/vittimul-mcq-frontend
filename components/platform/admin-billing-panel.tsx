@@ -4,6 +4,7 @@ import {
   CARD_SURFACE_CLASS,
   CARD_INTERACTIVE_CLASS,
 } from "@/components/ui/card-styles"
+import { StatCard } from "@/components/ui/stat-card"
 import * as React from "react"
 import { useMemo, useState } from "react"
 import { Controller, useWatch } from "react-hook-form"
@@ -140,11 +141,11 @@ interface AdminPaymentsResponse {
 type BillingView = "orders" | "plans" | "coupons" | "grant"
 
 const MODAL_INPUT_CLASS =
-  "h-11 rounded-md border-border bg-surface-elevated px-3.5 text-sm font-semibold sm:text-base"
+  "h-10 rounded-xl border-border bg-surface-elevated px-3.5 text-sm font-medium"
 const MODAL_SELECT_CLASS =
-  "h-11 w-full rounded-md border-border bg-surface-elevated px-3.5 text-sm font-semibold sm:text-base"
+  "h-10 w-full rounded-xl border-border bg-surface-elevated px-3.5 text-sm font-medium"
 const MODAL_TEXTAREA_CLASS =
-  "rounded-md border-border bg-surface-elevated px-3.5 py-2.5 text-sm font-semibold sm:text-base"
+  "rounded-xl border-border bg-surface-elevated px-3.5 py-2.5 text-sm font-medium"
 
 function formatDateShort(ms: number | null): string {
   if (!ms) return "—"
@@ -809,12 +810,12 @@ export function AdminBillingPanel() {
 
   if (plansError instanceof ApiError && plansError.statusCode === 403) {
     return (
-      <Alert className="rounded-lg border border-border bg-surface-elevated shadow-2xs">
+      <Alert className="rounded-[20px] border border-border bg-surface-elevated shadow-sm">
         <CreditCard aria-hidden="true" />
         <AlertTitle className="font-display text-lg font-extrabold">
           Administrator Access Required
         </AlertTitle>
-        <AlertDescription className="text-sm font-semibold sm:text-base">
+        <AlertDescription className="text-sm font-medium">
           Subscription plans, promo codes, and MFS payment approvals are
           restricted to Administrator accounts.
         </AlertDescription>
@@ -828,44 +829,37 @@ export function AdminBillingPanel() {
       value: (overview?.activePaidSubscribers ?? 0).toLocaleString(),
       hint: "Active paid memberships",
       icon: Users,
-      iconClass: "bg-accent text-accent-text",
-      valueClass: "text-accent-text",
+      tone: "primary" as const,
     },
     {
       label: "Verified Revenue",
       value: formatBdtFromPaisa(overview?.totalRevenuePaisa ?? 0),
       hint: "Approved payments total",
       icon: TrendingUp,
-      iconClass: "bg-success-subtle text-success",
-      valueClass: "text-success",
+      tone: "success" as const,
     },
     {
       label: "Pending MFS",
       value: (overview?.pendingReviewOrders ?? 0).toLocaleString(),
       hint: "Awaiting manual review",
       icon: Clock,
-      iconClass:
+      tone:
         (overview?.pendingReviewOrders ?? 0) > 0
-          ? "bg-warning-subtle text-warning"
-          : "bg-accent text-accent-text",
-      valueClass:
-        (overview?.pendingReviewOrders ?? 0) > 0
-          ? "text-warning"
-          : "text-accent-text",
+          ? ("warning" as const)
+          : ("primary" as const),
     },
     {
       label: "Active Coupons",
       value: (overview?.activeCouponsCount ?? 0).toLocaleString(),
       hint: "Redeemable promo codes",
       icon: Tag,
-      iconClass: "bg-muted text-foreground",
-      valueClass: "text-foreground",
+      tone: "default" as const,
     },
   ]
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
-      {/* Row 1: Bold KPI Strip */}
+      {/* Row 1: v3 KPI Strip */}
       {plansLoading ? (
         <div
           className="grid grid-cols-2 gap-3.5 xl:grid-cols-4"
@@ -876,7 +870,7 @@ export function AdminBillingPanel() {
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton
               key={i}
-              className="h-28 rounded-lg bg-surface-elevated shadow-2xs"
+              className="h-24 rounded-[20px] bg-surface-elevated"
             />
           ))}
         </div>
@@ -888,46 +882,21 @@ export function AdminBillingPanel() {
           {billingKpis.map((card) => {
             const Icon = card.icon
             return (
-              <div
+              <StatCard
                 key={card.label}
-                className={cn(
-                  CARD_SURFACE_CLASS,
-                  "flex min-w-0 flex-col gap-2.5 p-4 sm:p-5"
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-extrabold text-muted-foreground">
-                    {card.label}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "flex size-9 shrink-0 items-center justify-center rounded-md",
-                      card.iconClass
-                    )}
-                  >
-                    <Icon className="size-4.5" strokeWidth={2.2} />
-                  </span>
-                </div>
-                <p
-                  className={cn(
-                    "font-display text-3xl leading-none font-extrabold tracking-tight tabular-nums sm:text-4xl",
-                    card.valueClass
-                  )}
-                >
-                  {card.value}
-                </p>
-                <p className="truncate text-sm font-semibold text-muted-foreground">
-                  {card.hint}
-                </p>
-              </div>
+                label={card.label}
+                value={card.value}
+                hint={card.hint}
+                tone={card.tone}
+                icon={<Icon strokeWidth={2} aria-hidden="true" />}
+              />
             )
           })}
         </section>
       )}
 
       {/* Row 2: Main Billing View Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/75 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <FilterSegmentGroup
           value={activeView}
           onValueChange={(next) => setActiveView(next as BillingView)}
@@ -1003,7 +972,7 @@ export function AdminBillingPanel() {
                     >
                       <SelectTrigger
                         aria-label="Filter by payment provider"
-                        className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
                       >
                         <SelectValue placeholder="All Providers" />
                       </SelectTrigger>
@@ -1028,7 +997,7 @@ export function AdminBillingPanel() {
                     <Select value={cycleFilter} onValueChange={setCycleFilter}>
                       <SelectTrigger
                         aria-label="Filter by billing cycle"
-                        className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
                       >
                         <SelectValue placeholder="All Cycles" />
                       </SelectTrigger>
@@ -1059,9 +1028,9 @@ export function AdminBillingPanel() {
           </div>
 
           {paymentsLoading ? (
-            <Skeleton className="h-60 w-full rounded-lg bg-surface-elevated" />
+            <Skeleton className="h-60 w-full rounded-[20px] bg-surface-elevated" />
           ) : filteredOrders.length === 0 ? (
-            <div className={cn(CARD_SURFACE_CLASS, "p-4")} >
+            <div className={cn(CARD_SURFACE_CLASS, "p-6")}>
               <Empty className="py-5">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -1076,31 +1045,17 @@ export function AdminBillingPanel() {
             </div>
           ) : (
             <>
-              <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")} >
+              <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")}>
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="h-12 px-4 text-sm font-extrabold">
-                        Invoice
-                      </TableHead>
-                      <TableHead className="h-12 px-4 text-sm font-extrabold">
-                        Student
-                      </TableHead>
-                      <TableHead className="h-12 px-4 text-sm font-extrabold">
-                        Plan
-                      </TableHead>
-                      <TableHead className="h-12 px-4 text-sm font-extrabold">
-                        MFS / TrxID
-                      </TableHead>
-                      <TableHead className="h-12 px-4 text-sm font-extrabold">
-                        Amount
-                      </TableHead>
-                      <TableHead className="h-12 px-4 text-sm font-extrabold">
-                        Status
-                      </TableHead>
-                      <TableHead className="h-12 px-4 text-right text-sm font-extrabold">
-                        Action
-                      </TableHead>
+                      <TableHead className="px-4">Invoice</TableHead>
+                      <TableHead className="px-4">Student</TableHead>
+                      <TableHead className="px-4">Plan</TableHead>
+                      <TableHead className="px-4">MFS / TrxID</TableHead>
+                      <TableHead className="px-4">Amount</TableHead>
+                      <TableHead className="px-4">Status</TableHead>
+                      <TableHead className="px-4 text-right">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1114,63 +1069,63 @@ export function AdminBillingPanel() {
                         <TableRow key={order.id}>
                           <TableCell className="px-4 py-3.5">
                             <div className="flex flex-col gap-0.5">
-                              <span className="font-mono text-sm font-extrabold text-foreground">
+                              <span className="font-mono text-sm font-bold text-foreground">
                                 {order.invoiceNumber}
                               </span>
-                              <span className="text-sm font-semibold text-muted-foreground tabular-nums">
+                              <span className="text-xs font-medium text-muted-foreground tabular-nums">
                                 {formatDateShort(order.createdAtMs)}
                               </span>
                             </div>
                           </TableCell>
                           <TableCell className="px-4 py-3.5">
                             <div className="flex flex-col gap-0.5">
-                              <span className="text-sm font-extrabold text-foreground sm:text-base">
+                              <span className="text-sm font-bold text-foreground">
                                 {order.userName || "Student"}
                               </span>
-                              <span className="text-sm font-semibold text-muted-foreground">
+                              <span className="text-xs font-medium text-muted-foreground">
                                 {order.userEmail}
                               </span>
                             </div>
                           </TableCell>
                           <TableCell className="px-4 py-3.5">
                             <div className="flex flex-col gap-0.5">
-                              <span className="text-sm font-extrabold text-foreground sm:text-base">
+                              <span className="text-sm font-bold text-foreground">
                                 {order.planName}
                               </span>
-                              <span className="text-sm font-semibold text-muted-foreground">
-                                {BILLING_CYCLE_META[order.billingCycle].label}
-                                {order.couponCode
-                                  ? ` · ${order.couponCode}`
-                                  : ""}
-                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                                <span>
+                                  {BILLING_CYCLE_META[order.billingCycle].label}
+                                </span>
+                                {order.couponCode && (
+                                  <Badge variant="accent" className="px-1.5 py-0 font-mono">
+                                    {order.couponCode}
+                                  </Badge>
+                                )}
+                              </div>
                             </div>
                           </TableCell>
                           <TableCell className="px-4 py-3.5">
                             <div className="flex flex-col gap-0.5">
-                              <span className="text-sm font-extrabold text-foreground">
+                              <span className="text-sm font-bold text-foreground">
                                 {PAYMENT_METHOD_LABELS[order.paymentMethod]}
                               </span>
                               {order.transactionId && (
-                                <span className="font-mono text-sm font-bold text-foreground">
+                                <span className="font-mono text-xs font-semibold text-foreground">
                                   {order.transactionId}
                                 </span>
                               )}
                               {order.senderNumber && (
-                                <span className="font-mono text-sm font-semibold text-muted-foreground">
+                                <span className="font-mono text-xs font-medium text-muted-foreground">
                                   {order.senderNumber}
                                 </span>
                               )}
                             </div>
                           </TableCell>
-                          <TableCell className="px-4 py-3.5 font-display text-base font-extrabold text-foreground tabular-nums sm:text-lg">
+                          <TableCell className="px-4 py-3.5 font-display text-sm font-extrabold text-foreground tabular-nums sm:text-base">
                             {formatBdtFromPaisa(order.finalAmountPaisa)}
                           </TableCell>
                           <TableCell className="px-4 py-3.5">
-                            <Badge
-                              variant={meta.variant}
-                              dot
-                              className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
-                            >
+                            <Badge variant={meta.variant} dot>
                               {meta.label}
                             </Badge>
                           </TableCell>
@@ -1180,7 +1135,6 @@ export function AdminBillingPanel() {
                                 <>
                                   <Button
                                     size="sm"
-                                    className="h-10 rounded-md px-3.5 text-sm font-extrabold"
                                     onClick={() => setApproveTarget(order)}
                                   >
                                     <CheckCircle2
@@ -1192,7 +1146,6 @@ export function AdminBillingPanel() {
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    className="h-10 rounded-md px-3.5 text-sm font-extrabold"
                                     onClick={() => {
                                       orderDecisionForm.reset({
                                         rejectionReason: "",
@@ -1215,7 +1168,7 @@ export function AdminBillingPanel() {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  className="h-10 rounded-md px-3.5 text-sm font-extrabold text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
+                                  className="text-muted-foreground hover:bg-destructive-subtle hover:text-destructive-text"
                                   onClick={() => {
                                     orderDecisionForm.reset({
                                       rejectionReason: "",
@@ -1300,7 +1253,7 @@ export function AdminBillingPanel() {
                       >
                         <SelectTrigger
                           aria-label="Filter by plan tier"
-                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                          className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
                         >
                           <SelectValue placeholder="All Tiers" />
                         </SelectTrigger>
@@ -1318,7 +1271,7 @@ export function AdminBillingPanel() {
 
                   <Button
                     size="sm"
-                    className="h-11 rounded-md px-4 text-sm font-extrabold"
+                    className="h-10"
                     onClick={openNewPlan}
                   >
                     <Plus data-icon="inline-start" aria-hidden="true" />
@@ -1332,7 +1285,7 @@ export function AdminBillingPanel() {
           </div>
 
           {filteredPlans.length === 0 ? (
-            <div className={cn(CARD_SURFACE_CLASS, "p-4")} >
+            <div className={cn(CARD_SURFACE_CLASS, "p-6")}>
               <Empty className="py-5">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -1353,26 +1306,26 @@ export function AdminBillingPanel() {
                   className={cn(
                     CARD_SURFACE_CLASS,
                     CARD_INTERACTIVE_CLASS,
-                    "flex min-w-0 flex-col justify-between gap-5 p-4 ease-out sm:p-5",
+                    "flex min-w-0 flex-col justify-between gap-4 p-5 ease-out",
                     plan.isPopular &&
                       "border-primary/40 bg-linear-to-br from-surface-elevated via-surface-elevated to-accent/35"
                   )}
                 >
                   <div className="flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
                           <Crown
-                            className="size-5"
-                            strokeWidth={2.2}
+                            className="size-4.5"
+                            strokeWidth={2}
                             aria-hidden="true"
                           />
                         </span>
                         <div className="min-w-0">
-                          <h2 className="truncate font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                          <h2 className="truncate font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
                             {plan.name}
                           </h2>
-                          <p className="truncate text-sm font-semibold text-muted-foreground">
+                          <p className="truncate text-xs font-medium text-muted-foreground sm:text-sm">
                             {plan.tagline}
                           </p>
                         </div>
@@ -1390,80 +1343,60 @@ export function AdminBillingPanel() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge
-                        variant="outline"
-                        className="rounded-sm border-border bg-muted/45 font-mono text-xs font-extrabold text-foreground sm:text-sm"
-                      >
+                      <Badge variant="secondary" className="font-mono">
                         {plan.code}
                       </Badge>
-                      <Badge
-                        variant="outline"
-                        className="rounded-sm text-xs font-extrabold sm:text-sm"
-                      >
-                        {plan.tier}
-                      </Badge>
-                      <Badge
-                        variant="success"
-                        className="rounded-sm text-xs font-extrabold tabular-nums sm:text-sm"
-                      >
+                      <Badge variant="accent">{plan.tier}</Badge>
+                      <Badge variant="success" className="tabular-nums">
                         {plan.activeSubscriberCount ?? 0} active
                       </Badge>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border/75 pt-4">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-muted/45 p-3.5">
                     <div>
-                      <span className="text-xs font-extrabold text-muted-foreground uppercase">
+                      <span className="text-[11px] font-bold text-muted-foreground uppercase">
                         Monthly
                       </span>
-                      <p className="mt-0.5 font-display text-lg font-extrabold text-foreground tabular-nums sm:text-xl">
+                      <p className="mt-0.5 font-display text-base font-extrabold text-foreground tabular-nums sm:text-lg">
                         {formatBdtFromPaisa(plan.monthlyPricePaisa)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-xs font-extrabold text-muted-foreground uppercase">
+                      <span className="text-[11px] font-bold text-muted-foreground uppercase">
                         Quarterly
                       </span>
-                      <p className="mt-0.5 font-display text-lg font-extrabold text-foreground tabular-nums sm:text-xl">
+                      <p className="mt-0.5 font-display text-base font-extrabold text-foreground tabular-nums sm:text-lg">
                         {formatBdtFromPaisa(plan.quarterlyPricePaisa)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-xs font-extrabold text-muted-foreground uppercase">
+                      <span className="text-[11px] font-bold text-muted-foreground uppercase">
                         Yearly
                       </span>
-                      <p className="mt-0.5 font-display text-lg font-extrabold text-foreground tabular-nums sm:text-xl">
+                      <p className="mt-0.5 font-display text-base font-extrabold text-foreground tabular-nums sm:text-lg">
                         {formatBdtFromPaisa(plan.yearlyPricePaisa)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-xs font-extrabold text-muted-foreground uppercase">
+                      <span className="text-[11px] font-bold text-muted-foreground uppercase">
                         Lifetime
                       </span>
-                      <p className="mt-0.5 font-display text-lg font-extrabold text-foreground tabular-nums sm:text-xl">
+                      <p className="mt-0.5 font-display text-base font-extrabold text-foreground tabular-nums sm:text-lg">
                         {formatBdtFromPaisa(plan.lifetimePricePaisa)}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-3 border-t border-border/75 pt-4">
-                    <div className="flex flex-wrap gap-2">
-                      <Badge
-                        variant="outline"
-                        className="rounded-sm bg-muted/40 px-2.5 py-0.5 text-xs font-bold text-foreground sm:text-sm"
-                      >
+                  <div className="flex flex-col gap-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      <Badge variant="outline">
                         {formatLimitLabel(plan.dailyExamLimit, "Exams")}
                       </Badge>
-                      <Badge
-                        variant="outline"
-                        className="rounded-sm bg-muted/40 px-2.5 py-0.5 text-xs font-bold text-foreground sm:text-sm"
-                      >
+                      <Badge variant="outline">
                         {formatLimitLabel(plan.dailyAiTutorLimit, "AI")}
                       </Badge>
-                      <Badge
-                        variant="outline"
-                        className="rounded-sm bg-muted/40 px-2.5 py-0.5 text-xs font-bold text-foreground sm:text-sm"
-                      >
+                      <Badge variant="outline">
                         {formatLimitLabel(
                           plan.maxFriendChallengesPerDay,
                           "Rooms"
@@ -1474,7 +1407,7 @@ export function AdminBillingPanel() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-11 w-full rounded-md text-sm font-extrabold sm:text-base"
+                      className="w-full"
                       onClick={() => openEditPlan(plan)}
                     >
                       <Pencil data-icon="inline-start" aria-hidden="true" />
@@ -1535,7 +1468,7 @@ export function AdminBillingPanel() {
                       >
                         <SelectTrigger
                           aria-label="Filter by discount type"
-                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                          className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
                         >
                           <SelectValue placeholder="All Types" />
                         </SelectTrigger>
@@ -1556,7 +1489,7 @@ export function AdminBillingPanel() {
 
                   <Button
                     size="sm"
-                    className="h-11 rounded-md px-4 text-sm font-extrabold"
+                    className="h-10"
                     onClick={() => setCouponOpen(true)}
                   >
                     <Plus data-icon="inline-start" aria-hidden="true" />
@@ -1573,7 +1506,7 @@ export function AdminBillingPanel() {
           </div>
 
           {filteredCoupons.length === 0 ? (
-            <div className={cn(CARD_SURFACE_CLASS, "p-4")} >
+            <div className={cn(CARD_SURFACE_CLASS, "p-6")}>
               <Empty className="py-5">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -1593,61 +1526,49 @@ export function AdminBillingPanel() {
               </Empty>
             </div>
           ) : (
-            <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")} >
+            <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")}>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="h-12 px-4 text-sm font-extrabold">
-                      Code
-                    </TableHead>
-                    <TableHead className="h-12 px-4 text-sm font-extrabold">
-                      Title
-                    </TableHead>
-                    <TableHead className="h-12 px-4 text-sm font-extrabold">
-                      Discount
-                    </TableHead>
-                    <TableHead className="h-12 px-4 text-sm font-extrabold">
-                      Redemptions
-                    </TableHead>
-                    <TableHead className="h-12 px-4 text-sm font-extrabold">
-                      Expires
-                    </TableHead>
-                    <TableHead className="h-12 px-4 text-right text-sm font-extrabold">
-                      Active
-                    </TableHead>
+                    <TableHead className="px-4">Code</TableHead>
+                    <TableHead className="px-4">Title</TableHead>
+                    <TableHead className="px-4">Discount</TableHead>
+                    <TableHead className="px-4">Redemptions</TableHead>
+                    <TableHead className="px-4">Expires</TableHead>
+                    <TableHead className="px-4 text-right">Active</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredCoupons.map((c) => (
                     <TableRow key={c.id}>
-                      <TableCell className="px-4 py-3.5 font-mono text-sm font-extrabold text-foreground sm:text-base">
+                      <TableCell className="px-4 py-3.5 font-mono text-sm font-bold text-foreground">
                         {c.code}
                       </TableCell>
-                      <TableCell className="px-4 py-3.5 text-sm font-extrabold text-foreground sm:text-base">
+                      <TableCell className="px-4 py-3.5 text-sm font-bold text-foreground">
                         {c.title}
                       </TableCell>
                       <TableCell className="px-4 py-3.5 tabular-nums">
-                        <span className="font-display text-base font-extrabold text-foreground sm:text-lg">
+                        <span className="font-display text-sm font-extrabold text-foreground sm:text-base">
                           {c.discountType === "PERCENT"
                             ? `${c.discountValue}%`
                             : formatBdtFromPaisa(c.discountValue)}
                         </span>
                         {c.minOrderPaisa > 0 && (
-                          <span className="block text-sm font-semibold text-muted-foreground">
+                          <span className="block text-xs font-medium text-muted-foreground">
                             Min {formatBdtFromPaisa(c.minOrderPaisa)}
                           </span>
                         )}
                       </TableCell>
                       <TableCell className="px-4 py-3.5 tabular-nums">
-                        <span className="text-sm font-extrabold text-foreground sm:text-base">
+                        <span className="text-sm font-bold text-foreground">
                           {c.redeemedCount} /{" "}
                           {c.maxRedemptions === null ? "∞" : c.maxRedemptions}
                         </span>
-                        <span className="block text-sm font-semibold text-muted-foreground">
+                        <span className="block text-xs font-medium text-muted-foreground">
                           Max {c.maxPerUser}/user
                         </span>
                       </TableCell>
-                      <TableCell className="px-4 py-3.5 text-sm font-bold text-muted-foreground tabular-nums sm:text-base">
+                      <TableCell className="px-4 py-3.5 text-sm font-medium text-muted-foreground tabular-nums">
                         {formatDateShort(c.expiresAtMs)}
                       </TableCell>
                       <TableCell className="px-4 py-3.5 text-right">
@@ -1677,18 +1598,18 @@ export function AdminBillingPanel() {
           <section
             className={cn(
               CARD_SURFACE_CLASS,
-              "flex max-w-2xl flex-col gap-5 p-4 sm:p-5"
+              "flex max-w-2xl flex-col gap-5 p-5"
             )}
           >
             <div className="flex items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
-                <Gift className="size-5" strokeWidth={2.2} aria-hidden="true" />
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                <Gift className="size-4.5" strokeWidth={2} aria-hidden="true" />
               </span>
               <div className="flex flex-col gap-0.5">
-                <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
                   Grant Subscription
                 </h2>
-                <p className="text-sm font-semibold text-muted-foreground sm:text-base">
+                <p className="text-xs font-medium text-muted-foreground sm:text-sm">
                   Activate a plan directly for scholarship, staff, or support
                   accounts.
                 </p>
@@ -1700,7 +1621,7 @@ export function AdminBillingPanel() {
                 grantMutation.mutate(values)
               )}
               noValidate
-              className="flex flex-col gap-4 border-t border-border/75 pt-5"
+              className="flex flex-col gap-4 border-t border-border/50 pt-5"
             >
               <FieldGroup className="gap-4">
                 <Field
@@ -1836,8 +1757,6 @@ export function AdminBillingPanel() {
 
               <Button
                 type="submit"
-                size="sm"
-                className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
                 disabled={grantMutation.isPending}
               >
                 {grantMutation.isPending && (
@@ -1848,8 +1767,8 @@ export function AdminBillingPanel() {
             </form>
           </section>
 
-          <section className="flex min-w-0 flex-col gap-4 border-t border-border/75 pt-5">
-            <h3 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+          <section className="flex min-w-0 flex-col gap-4">
+            <h3 className="font-display text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
               Recent Direct Grants
             </h3>
 
@@ -1877,7 +1796,7 @@ export function AdminBillingPanel() {
                       >
                         <SelectTrigger
                           aria-label="Filter grants by cycle"
-                          className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                          className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
                         >
                           <SelectValue placeholder="All Cycles" />
                         </SelectTrigger>
@@ -1908,9 +1827,9 @@ export function AdminBillingPanel() {
             </div>
 
             {grantsLoading ? (
-              <Skeleton className="h-40 w-full rounded-lg bg-surface-elevated" />
+              <Skeleton className="h-40 w-full rounded-[20px] bg-surface-elevated" />
             ) : recentGrants.length === 0 ? (
-              <div className={cn(CARD_SURFACE_CLASS, "p-4")} >
+              <div className={cn(CARD_SURFACE_CLASS, "p-6")}>
                 <Empty className="py-4">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
@@ -1924,23 +1843,15 @@ export function AdminBillingPanel() {
                 </Empty>
               </div>
             ) : (
-              <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")} >
+              <div className={cn(CARD_SURFACE_CLASS, "overflow-x-auto")}>
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="h-12 px-4 text-sm font-extrabold">
-                        Invoice
-                      </TableHead>
-                      <TableHead className="h-12 px-4 text-sm font-extrabold">
-                        Student
-                      </TableHead>
-                      <TableHead className="h-12 px-4 text-sm font-extrabold">
-                        Plan
-                      </TableHead>
-                      <TableHead className="h-12 px-4 text-sm font-extrabold">
-                        Cycle
-                      </TableHead>
-                      <TableHead className="h-12 px-4 text-right text-sm font-extrabold">
+                      <TableHead className="px-4">Invoice</TableHead>
+                      <TableHead className="px-4">Student</TableHead>
+                      <TableHead className="px-4">Plan</TableHead>
+                      <TableHead className="px-4">Cycle</TableHead>
+                      <TableHead className="px-4 text-right">
                         Granted On
                       </TableHead>
                     </TableRow>
@@ -1948,31 +1859,28 @@ export function AdminBillingPanel() {
                   <TableBody>
                     {recentGrants.map((grant) => (
                       <TableRow key={grant.id}>
-                        <TableCell className="px-4 py-3.5 font-mono text-sm font-extrabold text-foreground">
+                        <TableCell className="px-4 py-3.5 font-mono text-sm font-bold text-foreground">
                           {grant.invoiceNumber}
                         </TableCell>
                         <TableCell className="px-4 py-3.5">
                           <div className="flex flex-col gap-0.5">
-                            <span className="text-sm font-extrabold text-foreground sm:text-base">
+                            <span className="text-sm font-bold text-foreground">
                               {grant.userName || "Student"}
                             </span>
-                            <span className="text-sm font-semibold text-muted-foreground">
+                            <span className="text-xs font-medium text-muted-foreground">
                               {grant.userEmail}
                             </span>
                           </div>
                         </TableCell>
-                        <TableCell className="px-4 py-3.5 text-sm font-extrabold text-foreground sm:text-base">
+                        <TableCell className="px-4 py-3.5 text-sm font-bold text-foreground">
                           {grant.planName}
                         </TableCell>
                         <TableCell className="px-4 py-3.5">
-                          <Badge
-                            variant="outline"
-                            className="rounded-sm px-2.5 py-0.5 text-xs font-extrabold sm:text-sm"
-                          >
+                          <Badge variant="outline">
                             {BILLING_CYCLE_META[grant.billingCycle].label}
                           </Badge>
                         </TableCell>
-                        <TableCell className="px-4 py-3.5 text-right text-sm font-bold text-muted-foreground tabular-nums sm:text-base">
+                        <TableCell className="px-4 py-3.5 text-right text-sm font-medium text-muted-foreground tabular-nums">
                           {formatDateShort(grant.createdAtMs)}
                         </TableCell>
                       </TableRow>
@@ -1992,12 +1900,12 @@ export function AdminBillingPanel() {
           if (!open) setApproveTarget(null)
         }}
       >
-        <AlertDialogContent className="rounded-lg">
+        <AlertDialogContent className="rounded-[20px]">
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+            <AlertDialogTitle className="font-display text-xl font-extrabold tracking-tight">
               Approve MFS Payment?
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-sm font-semibold sm:text-base">
+            <AlertDialogDescription className="text-sm font-medium">
               Confirm{" "}
               <strong>
                 {formatBdtFromPaisa(approveTarget?.finalAmountPaisa ?? 0)}
@@ -2014,11 +1922,11 @@ export function AdminBillingPanel() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-10 rounded-md px-4 text-sm font-extrabold">
+            <AlertDialogCancel className="rounded-[10px] font-bold">
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
-              className="h-10 rounded-md px-4 text-sm font-extrabold"
+              className="rounded-[10px] font-bold"
               onClick={() => {
                 if (!approveTarget) return
                 reviewMutation.mutate({
@@ -2042,16 +1950,16 @@ export function AdminBillingPanel() {
           if (!open) setRejectTarget(null)
         }}
       >
-        <DialogContent className="rounded-lg sm:max-w-md">
+        <DialogContent className="rounded-[20px] sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight">
               {rejectTarget?.mode === "REFUND"
                 ? "Refund Paid Order"
                 : "Reject Payment Order"}
             </DialogTitle>
-            <DialogDescription className="text-sm font-semibold sm:text-base">
-              {rejectTarget?.order.invoiceNumber} ·{" "}
-              {rejectTarget?.order.userEmail}
+            <DialogDescription className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
+              <span className="font-mono">{rejectTarget?.order.invoiceNumber}</span>
+              <span>{rejectTarget?.order.userEmail}</span>
             </DialogDescription>
           </DialogHeader>
 
@@ -2104,7 +2012,6 @@ export function AdminBillingPanel() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-10 rounded-md px-4 text-sm font-extrabold"
                 onClick={() => setRejectTarget(null)}
               >
                 Cancel
@@ -2113,7 +2020,6 @@ export function AdminBillingPanel() {
                 type="submit"
                 variant="destructive"
                 size="sm"
-                className="h-10 rounded-md px-4 text-sm font-extrabold"
                 disabled={reviewMutation.isPending}
               >
                 {reviewMutation.isPending && (
@@ -2128,12 +2034,12 @@ export function AdminBillingPanel() {
 
       {/* Create / Edit Plan Dialog */}
       <Dialog open={createPlanOpen} onOpenChange={setCreatePlanOpen}>
-        <DialogContent className="max-h-11/12 overflow-y-auto rounded-lg sm:max-w-2xl">
+        <DialogContent className="max-h-11/12 overflow-y-auto rounded-[20px] sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight">
               {editingPlan ? `Edit ${editingPlan.name}` : "Create Plan"}
             </DialogTitle>
-            <DialogDescription className="text-sm font-semibold sm:text-base">
+            <DialogDescription className="text-sm font-medium">
               Leave daily limit inputs blank for unlimited access.
             </DialogDescription>
           </DialogHeader>
@@ -2400,7 +2306,7 @@ export function AdminBillingPanel() {
                 ))}
               </div>
 
-              <div className="grid gap-3 rounded-md border border-border bg-muted/35 p-4 sm:grid-cols-2">
+              <div className="grid gap-3 rounded-2xl bg-muted/45 p-4 sm:grid-cols-2">
                 {(
                   [
                     {
@@ -2457,7 +2363,6 @@ export function AdminBillingPanel() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-10 rounded-md px-4 text-sm font-extrabold"
                 onClick={() => setCreatePlanOpen(false)}
               >
                 Cancel
@@ -2465,7 +2370,6 @@ export function AdminBillingPanel() {
               <Button
                 type="submit"
                 size="sm"
-                className="h-10 rounded-md px-4 text-sm font-extrabold"
                 disabled={savePlanMutation.isPending}
               >
                 {savePlanMutation.isPending && (
@@ -2480,12 +2384,12 @@ export function AdminBillingPanel() {
 
       {/* Create Coupon Dialog */}
       <Dialog open={couponOpen} onOpenChange={setCouponOpen}>
-        <DialogContent className="rounded-lg sm:max-w-lg">
+        <DialogContent className="rounded-[20px] sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">
+            <DialogTitle className="font-display text-xl font-extrabold tracking-tight">
               New Promo Coupon
             </DialogTitle>
-            <DialogDescription className="text-sm font-semibold sm:text-base">
+            <DialogDescription className="text-sm font-medium">
               Validated and redeemed atomically on the server.
             </DialogDescription>
           </DialogHeader>
@@ -2749,7 +2653,6 @@ export function AdminBillingPanel() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-10 rounded-md px-4 text-sm font-extrabold"
                 onClick={() => setCouponOpen(false)}
               >
                 Cancel
@@ -2757,7 +2660,6 @@ export function AdminBillingPanel() {
               <Button
                 type="submit"
                 size="sm"
-                className="h-10 rounded-md px-4 text-sm font-extrabold"
                 disabled={createCouponMutation.isPending}
               >
                 {createCouponMutation.isPending && (

@@ -39,15 +39,7 @@ import {
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { FavoriteQuestionItem } from "@/types/study-deck"
-import {
-  ArrowRight,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  FilterX,
-  Lock,
-  Star,
-} from "lucide-react"
+import { CheckCircle2, Eye, EyeOff, FilterX, Lock, Star } from "lucide-react"
 
 interface FavoritesPayload {
   items: FavoriteQuestionItem[]
@@ -183,6 +175,7 @@ export function FavoritesClient({
             onChange={setSearch}
             placeholder="Search saved questions or topics..."
             ariaLabel="Search favorite questions"
+            className="rounded-xl"
           />
 
           {categories.length > 0 && (
@@ -192,6 +185,7 @@ export function FavoritesClient({
               activeCount={activeFacetCount}
               title="Filter Saved Questions"
               onClear={() => setSelectedCode("ALL")}
+              className="rounded-xl"
             >
               <FilterField label="Category">
                 <Select
@@ -200,7 +194,7 @@ export function FavoritesClient({
                 >
                   <SelectTrigger
                     aria-label="Filter by category"
-                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                    className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
                   >
                     <SelectValue placeholder="All Categories" />
                   </SelectTrigger>
@@ -220,14 +214,13 @@ export function FavoritesClient({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {items.length > 0 && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleToggleRevealAll}
-              className="h-11 rounded-md px-4 text-sm font-extrabold sm:text-base"
             >
               {revealAll ? (
                 <>
@@ -249,21 +242,12 @@ export function FavoritesClient({
               size="sm"
               disabled={items.length === 0}
               onClick={onStartReview}
-              className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
             >
               Review Saved ({totalCount})
-              <ArrowRight data-icon="inline-end" aria-hidden="true" />
             </Button>
           ) : (
-            <Button
-              asChild
-              size="sm"
-              className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
-            >
-              <Link href="/practice?mode=FAVORITES">
-                Study in Anki
-                <ArrowRight data-icon="inline-end" aria-hidden="true" />
-              </Link>
+            <Button asChild size="sm">
+              <Link href="/practice?mode=FAVORITES">Study in Anki</Link>
             </Button>
           )}
         </div>
@@ -272,7 +256,7 @@ export function FavoritesClient({
       {/* States */}
       {loading ? (
         <div
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-3.5"
           role="status"
           aria-label="Loading favorites"
           aria-busy="true"
@@ -280,7 +264,7 @@ export function FavoritesClient({
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton
               key={i}
-              className="h-48 w-full rounded-lg bg-surface-elevated shadow-2xs"
+              className="h-44 w-full rounded-[20px] bg-surface-elevated"
             />
           ))}
         </div>
@@ -288,10 +272,10 @@ export function FavoritesClient({
         <section
           className={cn(
             CARD_SURFACE_CLASS,
-            "flex flex-col items-center gap-4 p-4 text-center sm:p-8"
+            "flex flex-col items-center gap-4 p-6 text-center sm:p-8"
           )}
         >
-          <span className="flex size-12 items-center justify-center rounded-lg bg-warning-subtle text-warning">
+          <span className="flex size-12 items-center justify-center rounded-xl bg-warning-subtle text-warning">
             <Lock className="size-6" aria-hidden="true" />
           </span>
           <div className="flex max-w-md flex-col gap-1.5">
@@ -300,30 +284,21 @@ export function FavoritesClient({
                 ? "Favorites Paused During Exam"
                 : "Could Not Load List"}
             </h2>
-            <p className="text-sm font-semibold text-muted-foreground sm:text-base">
+            <p className="text-sm font-medium text-muted-foreground">
               {query.error instanceof ApiError
                 ? query.error.message
                 : "Please refresh and try again."}
             </p>
           </div>
           {isLocked ? (
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
-            >
-              <Link href="/exams">
-                Go to Live Exams
-                <ArrowRight data-icon="inline-end" aria-hidden="true" />
-              </Link>
+            <Button asChild variant="outline" size="default">
+              <Link href="/exams">Go to Live Exams</Link>
             </Button>
           ) : (
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="h-11 rounded-md px-5 text-sm font-extrabold sm:text-base"
+              size="default"
               onClick={() => void query.refetch()}
             >
               Try Again
@@ -344,28 +319,20 @@ export function FavoritesClient({
               : "Tap the star icon on any question while taking an exam, practicing, or reading the Question Bank to keep it here."
           }
           action={
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               {activeChips.length > 0 && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={resetAllFilters}
-                  className="h-10 rounded-md px-4 text-sm font-extrabold"
                 >
                   <FilterX data-icon="inline-start" aria-hidden="true" />
                   Reset Filters
                 </Button>
               )}
-              <Button
-                asChild
-                size="sm"
-                className="h-10 rounded-md px-4 text-sm font-extrabold"
-              >
-                <Link href="/question-bank">
-                  Browse Question Bank
-                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
-                </Link>
+              <Button asChild size="sm">
+                <Link href="/question-bank">Browse Question Bank</Link>
               </Button>
             </div>
           }
@@ -374,7 +341,7 @@ export function FavoritesClient({
         <>
           <div
             className={cn(
-              "flex flex-col gap-4 transition-opacity duration-150",
+              "flex flex-col gap-3.5 transition-opacity duration-150",
               fetching && query.isPlaceholderData && "opacity-60"
             )}
           >
@@ -392,35 +359,23 @@ export function FavoritesClient({
                   className={cn(
                     CARD_SURFACE_CLASS,
                     CARD_INTERACTIVE_CLASS,
-                    "flex flex-col gap-4 p-4 ease-out sm:p-5"
+                    "flex flex-col gap-4 p-5 sm:p-6"
                   )}
                 >
                   <div className="flex w-full flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-sm border border-primary/20 bg-accent px-2.5 text-sm font-extrabold text-accent-text tabular-nums">
+                      <Badge variant="accent" className="tabular-nums">
                         {String(serial).padStart(2, "0")}
-                      </span>
+                      </Badge>
                       {item.subjectName && (
-                        <Badge
-                          variant="outline"
-                          className="rounded-sm border-border bg-muted/45 px-2.5 py-0.5 text-xs font-extrabold text-foreground sm:text-sm"
-                        >
-                          {item.subjectName}
-                        </Badge>
+                        <Badge variant="outline">{item.subjectName}</Badge>
                       )}
                       {item.topicName && (
-                        <Badge
-                          variant="outline"
-                          className="max-w-56 truncate rounded-sm border-border bg-background px-2.5 py-0.5 text-xs font-bold text-muted-foreground sm:text-sm"
-                        >
-                          {item.topicName}
+                        <Badge variant="secondary" className="max-w-56">
+                          <span className="truncate">{item.topicName}</span>
                         </Badge>
                       )}
-                      {item.isDue && (
-                        <Badge className="rounded-sm border border-warning/30 bg-warning-subtle px-2.5 py-0.5 text-xs font-extrabold text-warning sm:text-sm">
-                          Due
-                        </Badge>
-                      )}
+                      {item.isDue && <Badge variant="warning">Due</Badge>}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -434,7 +389,6 @@ export function FavoritesClient({
                         variant="outline"
                         size="sm"
                         onClick={() => toggleReveal(item.questionId)}
-                        className="h-9 rounded-md px-3 text-sm font-extrabold text-foreground"
                       >
                         {revealed ? (
                           <>
@@ -458,7 +412,7 @@ export function FavoritesClient({
                     </div>
                   </div>
 
-                  <h2 className="font-display text-xl leading-relaxed font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-2xl">
+                  <h2 className="font-display text-lg leading-relaxed font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-xl">
                     {item.statement}
                   </h2>
 
@@ -469,15 +423,15 @@ export function FavoritesClient({
                         <div
                           key={opt.optionKey}
                           className={cn(
-                            "flex items-center gap-3 rounded-md border px-4 py-3 text-sm transition-colors sm:text-base",
+                            "flex items-center gap-3 rounded-xl border px-4 py-3 text-sm transition-colors sm:text-base",
                             isCorrectShown
-                              ? "border-success/45 bg-success-subtle font-extrabold text-success"
+                              ? "border-success/40 bg-success-subtle font-bold text-success"
                               : "border-border bg-muted/35 font-semibold text-foreground"
                           )}
                         >
                           <span
                             className={cn(
-                              "flex size-8 shrink-0 items-center justify-center rounded-sm text-sm font-extrabold",
+                              "flex size-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold",
                               isCorrectShown
                                 ? "bg-success text-success-subtle"
                                 : "border border-border bg-surface-elevated text-foreground"
@@ -490,7 +444,7 @@ export function FavoritesClient({
                           </span>
                           {isCorrectShown && (
                             <CheckCircle2
-                              className="size-5 shrink-0 text-success"
+                              className="size-4 shrink-0 text-success"
                               aria-hidden="true"
                             />
                           )}
@@ -500,7 +454,7 @@ export function FavoritesClient({
                   </div>
 
                   {revealed && item.explanation.trim().length > 0 && (
-                    <div className="rounded-md border border-primary/20 bg-accent/45 p-4 text-sm leading-relaxed text-pretty wrap-anywhere text-foreground sm:text-base">
+                    <div className="rounded-xl border border-primary/20 bg-accent/50 p-4 text-sm leading-relaxed text-pretty wrap-anywhere text-foreground sm:text-base">
                       <span className="font-extrabold text-accent-text">
                         Explanation:{" "}
                       </span>

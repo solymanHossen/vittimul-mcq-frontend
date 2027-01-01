@@ -16,13 +16,14 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import {
+  FilterChipsRow,
   FilterField,
   FilterPopover,
   FilterSearchInput,
   FilterSegmentGroup,
-  FilterToolbar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
+import { PageHeader } from "@/components/ui/page-header"
 import { Progress } from "@/components/ui/progress"
 import {
   Select,
@@ -32,24 +33,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
+import { StatCard } from "@/components/ui/stat-card"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import {
-  AlertTriangle,
   ArrowRight,
   Award,
   BarChart2,
   ChevronRight,
+  Clock,
   History,
-  Layers,
   Target,
-  TrendingDown,
   Zap,
 } from "lucide-react"
 
@@ -67,30 +66,33 @@ interface AttemptRow {
 
 type MasteryTier = "ALL" | "WEAK" | "BUILDING" | "STRONG"
 type OutputMetric = "questions" | "minutes" | "accuracy"
+type Timeframe = "7D" | "30D" | "ALL"
 
 const EMPTY_ATTEMPTS: AttemptRow[] = []
 const EMPTY_MASTERY: TopicMastery[] = []
 const EMPTY_DAILY: DailyOutputPoint[] = []
 
 function getMasteryTone(score: number) {
+  if (score >= 80) {
+    return {
+      textClass: "text-success",
+      barClass: "bg-success",
+    }
+  }
   if (score >= 70) {
     return {
-      label: "Strong",
-      badgeClass: "border-success/30 bg-success-subtle text-success",
-      barClass: "bg-success",
+      textClass: "text-accent-text",
+      barClass: "bg-primary",
     }
   }
   if (score >= 40) {
     return {
-      label: "Building",
-      badgeClass: "border-warning/30 bg-warning-subtle text-warning",
+      textClass: "text-warning",
       barClass: "bg-warning",
     }
   }
   return {
-    label: "Needs focus",
-    badgeClass:
-      "border-destructive/30 bg-destructive-subtle text-destructive-text",
+    textClass: "text-destructive-text",
     barClass: "bg-destructive",
   }
 }
@@ -98,6 +100,7 @@ function getMasteryTone(score: number) {
 export function AnalyticsClient() {
   const router = useRouter()
   const [launching, setLaunching] = useState(false)
+  const [timeframe, setTimeframe] = useState<Timeframe>("7D")
   const [selectedDateIso, setSelectedDateIso] = useState<string | null>(null)
   const [masteryTier, setMasteryTier] = useState<MasteryTier>("ALL")
   const [subjectFilter, setSubjectFilter] = useState("ALL")
@@ -153,12 +156,26 @@ export function AnalyticsClient() {
     (attemptsQuery.isPending && !attemptsQuery.data) ||
     (curriculumQuery.isPending && !curriculumQuery.data)
 
+  const windowedDaily = useMemo(() => {
+    if (timeframe === "7D") return dailyOutput.slice(-7)
+    if (timeframe === "30D") return dailyOutput.slice(-30)
+    return dailyOutput
+  }, [dailyOutput, timeframe])
+
   const stats = useMemo(() => {
     const totalCorrect = attempts.reduce((s, a) => s + a.totalCorrect, 0)
     const totalWrong = attempts.reduce((s, a) => s + a.totalWrong, 0)
+    const totalSkipped = attempts.reduce((s, a) => s + a.totalSkipped, 0)
     const answered = totalCorrect + totalWrong
+    const totalQuestions = answered + totalSkipped
     const accuracy =
       answered > 0 ? Math.round((totalCorrect / answered) * 100) : 0
+    const correctShare =
+      totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0
+    const wrongShare =
+      totalQuestions > 0 ? Math.round((totalWrong / totalQuestions) * 100) : 0
+    const skippedShare =
+      totalQuestions > 0 ? Math.round((totalSkipped / totalQuestions) * 100) : 0
     const avgScoreCenti =
       attempts.length > 0
         ? Math.round(
@@ -182,6 +199,12 @@ export function AnalyticsClient() {
     const strongCount = weakest.filter((m) => m.masteryScore >= 70).length
     const needsWorkCount = weakest.filter((m) => m.masteryScore < 70).length
     return {
+      totalCorrect,
+      totalWrong,
+      totalSkipped,
+      correctShare,
+      wrongShare,
+      skippedShare,
       accuracy,
       avgScoreCenti,
       totalGuessGainCenti,
@@ -243,7 +266,7 @@ export function AnalyticsClient() {
     const labelMap: Record<MasteryTier, string> = {
       ALL: "All Topics",
       WEAK: "Needs Focus (<40%)",
-      BUILDING: "Building (40–69%)",
+      BUILDING: "Building (40-69%)",
       STRONG: "Strong (70%+)",
     }
     activeChips.push({
@@ -312,17 +335,17 @@ export function AnalyticsClient() {
         aria-busy="true"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Skeleton className="h-11 w-80 rounded-lg" />
-          <Skeleton className="h-11 w-72 rounded-lg" />
+          <Skeleton className="h-12 w-64 rounded-xl" />
+          <Skeleton className="h-10 w-60 rounded-full" />
         </div>
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-32 rounded-lg" />
+            <Skeleton key={i} className="h-24 rounded-[20px]" />
           ))}
         </div>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <Skeleton className="h-72 rounded-lg lg:col-span-7" />
-          <Skeleton className="h-72 rounded-lg lg:col-span-5" />
+          <Skeleton className="h-80 rounded-[20px] lg:col-span-8" />
+          <Skeleton className="h-80 rounded-[20px] lg:col-span-4" />
         </div>
       </div>
     )
@@ -337,38 +360,52 @@ export function AnalyticsClient() {
   const maxDaily = Math.max(
     1,
     outputMetric === "accuracy" ? 100 : 1,
-    ...dailyOutput.map(getMetricValue)
+    ...windowedDaily.map(getMetricValue)
   )
-  const totalSolved = dailyOutput.reduce((s, d) => s + d.questionsSolved, 0)
-  const totalMinutes = dailyOutput.reduce((s, d) => s + d.minutesStudied, 0)
-  const latestPoint = dailyOutput[dailyOutput.length - 1]
+  const totalSolved = windowedDaily.reduce((s, d) => s + d.questionsSolved, 0)
+  const totalMinutes = windowedDaily.reduce((s, d) => s + d.minutesStudied, 0)
+  const studyTimeDisplay =
+    totalMinutes >= 60
+      ? `${(totalMinutes / 60).toFixed(1)}h`
+      : `${totalMinutes}m`
+  const timeframeHint =
+    timeframe === "7D"
+      ? "Last 7 days"
+      : timeframe === "30D"
+        ? "Last 30 days"
+        : "All recorded days"
+
+  const latestPoint = windowedDaily[windowedDaily.length - 1]
   const activePoint =
-    dailyOutput.find((d) => d.dateIso === selectedDateIso) ?? latestPoint
+    windowedDaily.find((d) => d.dateIso === selectedDateIso) ?? latestPoint
 
   const accuracyTone =
     attempts.length === 0
-      ? {
-          iconWrap: "bg-accent text-accent-text",
-          value: "text-foreground",
-        }
+      ? "primary"
       : stats.accuracy >= 70
-        ? {
-            iconWrap: "bg-success-subtle text-success",
-            value: "text-success",
-          }
+        ? "success"
         : stats.accuracy >= 40
-          ? {
-              iconWrap: "bg-warning-subtle text-warning",
-              value: "text-warning",
-            }
-          : {
-              iconWrap: "bg-destructive-subtle text-destructive-text",
-              value: "text-destructive-text",
-            }
+          ? "warning"
+          : "destructive"
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
-      <h1 className="sr-only">Analytics</h1>
+      <PageHeader
+        title="Analytics"
+        subtitle="Deep insights into accuracy, pacing, and weak subjects."
+        actions={
+          <FilterSegmentGroup
+            value={timeframe}
+            onValueChange={(v) => setTimeframe(v as Timeframe)}
+            ariaLabel="Timeframe filter"
+            options={[
+              { value: "7D", label: "7 Days" },
+              { value: "30D", label: "30 Days" },
+              { value: "ALL", label: "All Time" },
+            ]}
+          />
+        }
+      />
 
       {(attemptsQuery.isError ||
         curriculumQuery.isError ||
@@ -386,301 +423,327 @@ export function AnalyticsClient() {
         />
       )}
 
-      {/* Unified Filter Toolbar + Fix-It Drill CTA */}
-      <FilterToolbar
-        aria-label="Filter analytics"
-        chips={activeChips}
-        onResetAll={resetAllFilters}
-      >
-        <FilterSegmentGroup
-          value={masteryTier}
-          onValueChange={(v) => setMasteryTier(v as MasteryTier)}
-          ariaLabel="Topic mastery filter"
-          options={[
-            { value: "ALL", label: "All Topics", count: mastery.length },
-            { value: "WEAK", label: "Needs Focus", count: stats.weakCount },
-            {
-              value: "BUILDING",
-              label: "Building",
-              count: stats.buildingCount,
-            },
-            { value: "STRONG", label: "Strong", count: stats.strongCount },
-          ]}
-        />
-
-        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl xl:justify-end">
-          <FilterSearchInput
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="Search topics, subjects, or exams..."
-            ariaLabel="Search analytics topics and attempts"
-          />
-
-          <div className="flex items-center gap-2">
-            <FilterPopover
-              open={filtersOpen}
-              onOpenChange={setFiltersOpen}
-              activeCount={activeFacetCount}
-              title="Analytics Options"
-              onClear={() => {
-                setSubjectFilter("ALL")
-                setOutputMetric("questions")
-              }}
-            >
-              <FilterField label="Subject">
-                <Select value={subjectFilter} onValueChange={setSubjectFilter}>
-                  <SelectTrigger
-                    aria-label="Filter by subject"
-                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
-                  >
-                    <SelectValue placeholder="All Subjects" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="ALL">All Subjects</SelectItem>
-                      {uniqueSubjects.map((subj) => (
-                        <SelectItem key={subj} value={subj}>
-                          {subj}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </FilterField>
-
-              <FilterField label="Daily Chart Metric">
-                <Select
-                  value={outputMetric}
-                  onValueChange={(v) => setOutputMetric(v as OutputMetric)}
-                >
-                  <SelectTrigger
-                    aria-label="Select daily output chart metric"
-                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
-                  >
-                    <SelectValue placeholder="Questions Solved" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="questions">
-                        Questions Solved
-                      </SelectItem>
-                      <SelectItem value="minutes">Minutes Studied</SelectItem>
-                      <SelectItem value="accuracy">Accuracy %</SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </FilterField>
-            </FilterPopover>
-
-            <Button
-              type="button"
-              size="sm"
-              disabled={launching}
-              className="h-10 shrink-0 rounded-full px-5 text-sm font-semibold shadow-2xs"
-              onClick={() => void launchFixIt()}
-            >
-              {launching ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <Zap data-icon="inline-start" aria-hidden="true" />
-              )}
-              {launching ? "Building..." : "Fix-It Drill"}
-            </Button>
-          </div>
-        </div>
-      </FilterToolbar>
-
-      {/* Modern Performance KPI Row */}
+      {/* 4-Column StatCard KPI Strip */}
       <section
         aria-label="Performance"
         className="grid grid-cols-2 gap-3.5 xl:grid-cols-4 xl:gap-4"
       >
-        <div
-          className={cn(
-            CARD_SURFACE_CLASS,
-            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
-          )}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
-              Accuracy
-            </span>
-            <span
-              aria-hidden="true"
-              className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-md",
-                accuracyTone.iconWrap
-              )}
-            >
-              <Target className="size-4.5" strokeWidth={2} />
-            </span>
-          </div>
-          <div>
-            <p
-              className={cn(
-                "font-display text-3xl leading-none font-bold tracking-tight tabular-nums sm:text-4xl",
-                accuracyTone.value
-              )}
-            >
-              {attempts.length > 0 ? `${stats.accuracy}%` : "—"}
-            </p>
-            <p className="mt-1.5 truncate text-xs font-medium text-muted-foreground tabular-nums">
-              {stats.answered > 0
-                ? `Across ${stats.answered} answered Qs`
-                : "Take a test to measure"}
-            </p>
-          </div>
-        </div>
+        <StatCard
+          label="Avg Score"
+          value={
+            attempts.length > 0 ? formatCentiMarks(stats.avgScoreCenti) : "—"
+          }
+          unit={attempts.length > 0 ? "pts" : undefined}
+          hint={
+            attempts.length > 0
+              ? `${attempts.length} exam attempt${attempts.length === 1 ? "" : "s"}`
+              : "No attempts yet"
+          }
+          icon={<Award />}
+          tone="primary"
+        />
+        <StatCard
+          label="Accuracy"
+          value={attempts.length > 0 ? `${stats.accuracy}%` : "—"}
+          hint={
+            stats.totalCorrect > 0
+              ? `${stats.totalCorrect} correct`
+              : "Take a test to measure"
+          }
+          icon={<Target />}
+          tone={accuracyTone}
+        />
+        <StatCard
+          label="Study Time"
+          value={studyTimeDisplay}
+          hint={timeframeHint}
+          icon={<Clock />}
+          tone="default"
+        />
+        <StatCard
+          label="Solved"
+          value={totalSolved.toLocaleString()}
+          hint="Total MCQs"
+          icon={<BarChart2 />}
+          tone="warning"
+        />
+      </section>
 
+      {/* Main 2-Column Bento: Topic Mastery Breakdown + Score Diagnostics */}
+      <section
+        aria-label="Topic mastery and score diagnostics"
+        className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12"
+      >
+        {/* Left: Topic Mastery Breakdown */}
         <div
           className={cn(
             CARD_SURFACE_CLASS,
-            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+            "flex min-w-0 flex-col gap-4 p-5 sm:p-6 lg:col-span-8"
           )}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
-              Average Score
-            </span>
-            <span
-              aria-hidden="true"
-              className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text"
-            >
-              <Award className="size-4.5" strokeWidth={2} />
-            </span>
-          </div>
-          <div>
-            <div className="flex flex-wrap items-baseline gap-1.5">
-              <p className="font-display text-3xl leading-none font-bold tracking-tight text-accent-text tabular-nums sm:text-4xl">
-                {attempts.length > 0
-                  ? formatCentiMarks(stats.avgScoreCenti)
-                  : "—"}
-              </p>
-              {attempts.length > 0 && (
-                <span className="text-xs font-semibold text-muted-foreground sm:text-sm">
-                  pts
-                </span>
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
+              Topic Mastery Breakdown
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              {stats.needsWorkCount > 0 && (
+                <Badge variant="warning" className="tabular-nums">
+                  {stats.needsWorkCount} need focus
+                </Badge>
+              )}
+              {dueCount > 0 && (
+                <Badge variant="accent" className="tabular-nums">
+                  {dueCount} due reviews
+                </Badge>
               )}
             </div>
-            <p className="mt-1.5 truncate text-xs font-medium text-muted-foreground tabular-nums">
-              {attempts.length > 0
-                ? `From ${attempts.length} exam attempt${attempts.length === 1 ? "" : "s"}`
-                : "No attempts yet"}
-            </p>
           </div>
-        </div>
 
-        <div
-          className={cn(
-            CARD_SURFACE_CLASS,
-            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
-          )}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
-              Guess Loss
-            </span>
-            <span
-              aria-hidden="true"
-              className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-md",
-                stats.totalGuessGainCenti > 0
-                  ? "bg-warning-subtle text-warning"
-                  : "bg-success-subtle text-success"
-              )}
-            >
-              <TrendingDown className="size-4.5" strokeWidth={2} />
-            </span>
-          </div>
-          <div>
-            <div className="flex flex-wrap items-baseline gap-1.5">
-              <p
-                className={cn(
-                  "font-display text-3xl leading-none font-bold tracking-tight tabular-nums sm:text-4xl",
-                  stats.totalGuessGainCenti > 0
-                    ? "text-warning"
-                    : "text-success"
-                )}
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <FilterSegmentGroup
+              value={masteryTier}
+              onValueChange={(v) => setMasteryTier(v as MasteryTier)}
+              ariaLabel="Topic mastery filter"
+              options={[
+                { value: "ALL", label: "All", count: mastery.length },
+                { value: "WEAK", label: "Weak", count: stats.weakCount },
+                {
+                  value: "BUILDING",
+                  label: "Building",
+                  count: stats.buildingCount,
+                },
+                { value: "STRONG", label: "Strong", count: stats.strongCount },
+              ]}
+            />
+
+            <div className="flex flex-1 items-center gap-2 sm:max-w-xs">
+              <FilterSearchInput
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder="Search topics or exams..."
+                ariaLabel="Search analytics topics and attempts"
+                className="h-9 rounded-xl border-border/70 bg-muted/40 shadow-none"
+              />
+              <FilterPopover
+                open={filtersOpen}
+                onOpenChange={setFiltersOpen}
+                activeCount={activeFacetCount}
+                title="Analytics Options"
+                className="h-9 rounded-xl"
+                onClear={() => {
+                  setSubjectFilter("ALL")
+                  setOutputMetric("questions")
+                }}
               >
-                {formatCentiMarks(stats.totalGuessGainCenti)}
-              </p>
-              <span className="text-xs font-semibold text-muted-foreground sm:text-sm">
-                pts
-              </span>
+                <FilterField label="Subject">
+                  <Select
+                    value={subjectFilter}
+                    onValueChange={setSubjectFilter}
+                  >
+                    <SelectTrigger
+                      aria-label="Filter by subject"
+                      className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                    >
+                      <SelectValue placeholder="All Subjects" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="ALL">All Subjects</SelectItem>
+                        {uniqueSubjects.map((subj) => (
+                          <SelectItem key={subj} value={subj}>
+                            {subj}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </FilterField>
+
+                <FilterField label="Daily Chart Metric">
+                  <Select
+                    value={outputMetric}
+                    onValueChange={(v) => setOutputMetric(v as OutputMetric)}
+                  >
+                    <SelectTrigger
+                      aria-label="Select daily output chart metric"
+                      className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                    >
+                      <SelectValue placeholder="Questions Solved" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="questions">
+                          Questions Solved
+                        </SelectItem>
+                        <SelectItem value="minutes">Minutes Studied</SelectItem>
+                        <SelectItem value="accuracy">Accuracy %</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </FilterField>
+              </FilterPopover>
             </div>
-            <p className="mt-1.5 truncate text-xs font-medium text-muted-foreground">
-              What-If no-guess gap
-            </p>
           </div>
+
+          {activeChips.length > 0 && (
+            <FilterChipsRow chips={activeChips} onResetAll={resetAllFilters} />
+          )}
+
+          {filteredTopics.length === 0 ? (
+            <EmptyState
+              icon={<Target aria-hidden="true" />}
+              title={
+                mastery.length === 0
+                  ? "No topic results yet"
+                  : "No matching topics"
+              }
+              description={
+                mastery.length === 0
+                  ? "Take an exam or quick practice to map your topic mastery."
+                  : "Try clearing your search or mastery filter."
+              }
+              className="border-0 bg-transparent px-2 py-8"
+            />
+          ) : (
+            <div className="flex flex-col gap-4 pt-1">
+              {filteredTopics.map((m) => {
+                const tone = getMasteryTone(m.masteryScore)
+                return (
+                  <div key={m.topicId} className="flex flex-col gap-1.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 truncate text-sm font-bold text-foreground">
+                        {m.topicName}
+                      </span>
+                      <span
+                        className={cn(
+                          "shrink-0 text-sm font-extrabold tabular-nums",
+                          tone.textClass
+                        )}
+                      >
+                        {m.masteryScore}%
+                      </span>
+                    </div>
+                    <Progress
+                      value={m.masteryScore}
+                      label={m.topicName}
+                      className="h-2.5 rounded-full"
+                      indicatorClassName={tone.barClass}
+                    />
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
 
+        {/* Right: Score Diagnostics */}
         <div
           className={cn(
             CARD_SURFACE_CLASS,
-            "flex min-w-0 flex-col justify-between gap-3 p-4 sm:p-5"
+            "flex min-w-0 flex-col justify-between gap-5 p-5 sm:p-6 lg:col-span-4"
           )}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-semibold tracking-wide text-muted-foreground sm:text-sm">
-              Due Reviews
-            </span>
-            <span
-              aria-hidden="true"
-              className={cn(
-                "flex size-9 shrink-0 items-center justify-center rounded-md",
-                dueCount > 0
-                  ? "bg-warning-subtle text-warning"
-                  : "bg-success-subtle text-success"
-              )}
-            >
-              <Layers className="size-4.5" strokeWidth={2} />
-            </span>
+          <div className="flex flex-col gap-4">
+            <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
+              Score Diagnostics
+            </h2>
+
+            <dl className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-success-subtle px-4 py-3">
+                <dt className="text-sm font-bold text-success">
+                  Correct Answers
+                </dt>
+                <dd className="text-sm font-extrabold text-success tabular-nums">
+                  {stats.totalCorrect} ({stats.correctShare}%)
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-destructive-subtle px-4 py-3">
+                <dt className="text-sm font-bold text-destructive-text">
+                  Wrong Answers
+                </dt>
+                <dd className="text-sm font-extrabold text-destructive-text tabular-nums">
+                  {stats.totalWrong} ({stats.wrongShare}%)
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-muted px-4 py-3">
+                <dt className="text-sm font-bold text-muted-foreground">
+                  Skipped
+                </dt>
+                <dd className="text-sm font-extrabold text-foreground tabular-nums">
+                  {stats.totalSkipped} ({stats.skippedShare}%)
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/65 px-4 py-3">
+                <dt className="text-sm font-bold text-muted-foreground">
+                  Guess loss
+                </dt>
+                <dd
+                  className={cn(
+                    "text-sm font-extrabold tabular-nums",
+                    stats.totalGuessGainCenti > 0
+                      ? "text-destructive-text"
+                      : "text-foreground"
+                  )}
+                >
+                  {stats.totalGuessGainCenti > 0
+                    ? `-${formatCentiMarks(stats.totalGuessGainCenti)} pts`
+                    : "0.00 pts"}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/65 px-4 py-3">
+                <dt className="text-sm font-bold text-muted-foreground">
+                  Changed answers loss
+                </dt>
+                <dd
+                  className={cn(
+                    "text-sm font-extrabold tabular-nums",
+                    stats.totalSecondThoughtLossCenti > 0
+                      ? "text-warning"
+                      : "text-foreground"
+                  )}
+                >
+                  {stats.totalSecondThoughtLossCenti > 0
+                    ? `-${formatCentiMarks(stats.totalSecondThoughtLossCenti)} pts`
+                    : "0.00 pts"}
+                </dd>
+              </div>
+            </dl>
           </div>
-          <div>
-            <p
-              className={cn(
-                "font-display text-3xl leading-none font-bold tracking-tight tabular-nums sm:text-4xl",
-                dueCount > 0 ? "text-warning" : "text-success"
-              )}
-            >
-              {dueCount}
-            </p>
-            <p className="mt-1.5 truncate text-xs font-medium text-muted-foreground">
-              {dueCount > 0 ? "Ready in Spaced Review" : "All caught up"}
-            </p>
-          </div>
+
+          <Button
+            type="button"
+            className="h-11 w-full rounded-xl font-bold"
+            disabled={launching}
+            onClick={() => void launchFixIt()}
+          >
+            {launching ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <Zap data-icon="inline-start" aria-hidden="true" />
+            )}
+            {launching ? "Building..." : "Launch Fix-It Drill"}
+            <ArrowRight data-icon="inline-end" aria-hidden="true" />
+          </Button>
         </div>
       </section>
 
-      {/* Daily Output Chart + Score Diagnostics */}
+      {/* Secondary Row: Daily Output Chart + Recent Attempts */}
       <section
-        aria-label="Activity and score diagnostics"
+        aria-label="Daily output and recent attempts"
         className="grid grid-cols-1 gap-5 lg:grid-cols-12"
       >
         <div
           className={cn(
             CARD_SURFACE_CLASS,
-            "flex min-w-0 flex-col gap-5 p-4 sm:p-5 lg:col-span-7"
+            "flex min-w-0 flex-col gap-4 p-5 sm:p-6 lg:col-span-7"
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
-                <BarChart2
-                  className="size-5"
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-              </span>
-              <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
-                Daily Output
-              </h2>
-            </div>
-            {dailyOutput.length > 0 && (
-              <Badge
-                variant="accent"
-                className="rounded-full px-3 py-1 text-xs font-semibold tabular-nums sm:text-sm"
-              >
+            <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
+              Daily Output
+            </h2>
+            {windowedDaily.length > 0 && (
+              <Badge variant="accent" className="tabular-nums">
                 {outputMetric === "minutes"
                   ? `${totalMinutes.toLocaleString()} min total`
                   : `${totalSolved.toLocaleString()} Qs total`}
@@ -688,41 +751,32 @@ export function AnalyticsClient() {
             )}
           </div>
 
-          {dailyOutput.length === 0 ? (
+          {windowedDaily.length === 0 ? (
             <EmptyState
               icon={<BarChart2 aria-hidden="true" />}
               title="No activity yet"
               description="Solve practice questions to unlock your daily output trend."
               action={
-                <Button
-                  asChild
-                  variant="outline"
-                  size="sm"
-                  className="h-10 rounded-full px-5 text-sm font-semibold"
-                >
+                <Button asChild variant="outline" size="sm">
                   <Link href="/quick-practice">Start practice</Link>
                 </Button>
               }
               className="border-0 bg-transparent px-2 py-8"
             />
           ) : (
-            <div className="flex flex-col gap-4 border-t border-border/70 pt-4">
+            <div className="flex flex-col gap-4">
               {activePoint && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/35 px-3.5 py-2.5 text-xs sm:text-sm">
-                  <div className="flex items-center gap-2.5 font-semibold text-foreground tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/45 px-4 py-2.5 text-xs sm:text-sm">
+                  <div className="flex items-center gap-2 font-bold text-foreground tabular-nums">
                     <span>{activePoint.dateIso}</span>
-                    <Separator
-                      orientation="vertical"
-                      className="h-4 bg-border"
-                    />
-                    <span className="text-accent-text">
+                    <Badge variant="accent" className="tabular-nums">
                       {activePoint.questionsSolved} Qs
-                    </span>
+                    </Badge>
                   </div>
-                  <span className="font-medium text-muted-foreground tabular-nums">
-                    {activePoint.minutesStudied} min studied ·{" "}
-                    {activePoint.accuracy}% acc
-                  </span>
+                  <div className="flex items-center gap-3 font-semibold text-muted-foreground tabular-nums">
+                    <span>{activePoint.minutesStudied} min studied</span>
+                    <span>{activePoint.accuracy}% acc</span>
+                  </div>
                 </div>
               )}
 
@@ -745,261 +799,107 @@ export function AnalyticsClient() {
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-x-0 top-0 bottom-6 flex flex-col justify-between"
                   >
-                    <Separator className="border-dashed bg-border/60" />
-                    <Separator className="border-dashed bg-border/60" />
-                    <Separator className="bg-border" />
+                    <div className="border-t border-dashed border-border/60" />
+                    <div className="border-t border-dashed border-border/60" />
+                    <div className="border-t border-border" />
                   </div>
 
-                  {dailyOutput.map((point, idx) => {
-                      const isSelected = activePoint?.dateIso === point.dateIso
-                      const isLatest = idx === dailyOutput.length - 1
-                      const val = getMetricValue(point)
-                      const pct =
-                        val > 0
-                          ? Math.max(8, Math.round((val / maxDaily) * 100))
-                          : 0
-                      return (
-                        <Tooltip key={point.dateIso}>
-                          <TooltipTrigger asChild>
-                            <button
-                              type="button"
-                              aria-pressed={isSelected}
-                              aria-label={`${point.dateIso}: ${point.questionsSolved} questions, ${point.minutesStudied} minutes, ${point.accuracy}% accuracy`}
-                              onClick={() => setSelectedDateIso(point.dateIso)}
-                              className={cn(
-                                "relative flex h-full min-w-0 flex-1 flex-col items-center gap-1.5 rounded-md transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                isSelected && "bg-accent/35"
-                              )}
-                            >
-                              <div className="flex w-full flex-1 items-end justify-center pt-6">
-                                <div
-                                  style={
-                                    val > 0
-                                      ? { height: `${pct}%` }
-                                      : undefined
-                                  }
-                                  className={cn(
-                                    "relative w-full max-w-10 rounded-t-lg transition-colors duration-150 ease-out",
-                                    val === 0
-                                      ? "h-0.5 bg-border"
-                                      : isSelected || isLatest
-                                        ? "bg-primary"
-                                        : "bg-primary/35 hover:bg-primary/65"
-                                  )}
-                                >
-                                  <span
-                                    className={cn(
-                                      "absolute -top-5 left-1/2 -translate-x-1/2 text-xs font-semibold tabular-nums",
-                                      val === 0
-                                        ? "text-muted-foreground"
-                                        : isSelected
-                                          ? "text-accent-text"
-                                          : "text-foreground"
-                                    )}
-                                  >
-                                    {val}
-                                  </span>
-                                </div>
-                              </div>
-                              <span
+                  {windowedDaily.map((point, idx) => {
+                    const isSelected = activePoint?.dateIso === point.dateIso
+                    const isLatest = idx === windowedDaily.length - 1
+                    const val = getMetricValue(point)
+                    const pct =
+                      val > 0
+                        ? Math.max(8, Math.round((val / maxDaily) * 100))
+                        : 0
+                    return (
+                      <Tooltip key={point.dateIso}>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            aria-pressed={isSelected}
+                            aria-label={`${point.dateIso}: ${point.questionsSolved} questions, ${point.minutesStudied} minutes, ${point.accuracy}% accuracy`}
+                            onClick={() => setSelectedDateIso(point.dateIso)}
+                            className={cn(
+                              "relative flex h-full min-w-0 flex-1 flex-col items-center gap-1.5 rounded-xl transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              isSelected && "bg-accent/35"
+                            )}
+                          >
+                            <div className="flex w-full flex-1 items-end justify-center pt-6">
+                              <div
+                                style={
+                                  val > 0
+                                    ? {
+                                        height: `${pct}%`,
+                                        backgroundColor:
+                                          isSelected || isLatest
+                                            ? "var(--chart-1)"
+                                            : "color-mix(in oklch, var(--chart-1) 38%, transparent)",
+                                      }
+                                    : undefined
+                                }
                                 className={cn(
-                                  "flex h-5 items-center text-xs font-medium tabular-nums",
-                                  isSelected || isLatest
-                                    ? "font-semibold text-accent-text"
-                                    : "text-muted-foreground"
+                                  "relative w-full max-w-10 rounded-t-xl transition-all duration-150 ease-out",
+                                  val === 0 && "h-0.5 bg-border"
                                 )}
                               >
-                                {point.dayLabel}
-                              </span>
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p className="text-sm font-semibold">
-                              {point.dateIso}
-                            </p>
-                            <p className="text-xs font-medium opacity-90">
-                              {point.questionsSolved} Qs ·{" "}
-                              {point.minutesStudied} min · {point.accuracy}%
-                            </p>
-                          </TooltipContent>
-                        </Tooltip>
-                      )
-                    })}
+                                <span
+                                  className={cn(
+                                    "absolute -top-5 left-1/2 -translate-x-1/2 text-xs font-bold tabular-nums",
+                                    val === 0
+                                      ? "text-muted-foreground"
+                                      : isSelected
+                                        ? "text-accent-text"
+                                        : "text-foreground"
+                                  )}
+                                >
+                                  {val}
+                                </span>
+                              </div>
+                            </div>
+                            <span
+                              className={cn(
+                                "flex h-5 items-center text-xs font-medium tabular-nums",
+                                isSelected || isLatest
+                                  ? "font-bold text-accent-text"
+                                  : "text-muted-foreground"
+                              )}
+                            >
+                              {point.dayLabel}
+                            </span>
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p className="text-sm font-semibold">
+                            {point.dateIso}
+                          </p>
+                          <p className="text-xs font-medium opacity-90">
+                            {point.questionsSolved} Qs, {point.minutesStudied}{" "}
+                            min, {point.accuracy}%
+                          </p>
+                        </TooltipContent>
+                      </Tooltip>
+                    )
+                  })}
                 </div>
               </div>
             </div>
           )}
         </div>
 
-        {/* Score Diagnostics Card */}
+        {/* Recent Attempts */}
         <div
           className={cn(
             CARD_SURFACE_CLASS,
-            "flex min-w-0 flex-col justify-between gap-5 p-4 sm:p-5 lg:col-span-5"
+            "flex min-w-0 flex-col gap-4 p-5 sm:p-6 lg:col-span-5"
           )}
         >
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-warning-subtle text-warning">
-                <AlertTriangle
-                  className="size-5"
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-              </span>
-              <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
-                Score Diagnostics
-              </h2>
-            </div>
-
-            <dl className="flex flex-col gap-3 border-t border-border/70 pt-4">
-              <div className="flex flex-col gap-1.5 rounded-md border border-border/70 border-l-4 border-l-warning bg-muted/25 px-4 py-3.5">
-                <dt className="text-xs font-semibold text-muted-foreground sm:text-sm">
-                  Loss from low-confidence guesses
-                </dt>
-                <dd className="flex items-baseline gap-1.5 font-display text-2xl font-bold tracking-tight text-warning tabular-nums sm:text-3xl">
-                  {formatCentiMarks(stats.totalGuessGainCenti)}
-                  <span className="text-xs font-semibold text-muted-foreground sm:text-sm">
-                    pts
-                  </span>
-                </dd>
-              </div>
-              <div className="flex flex-col gap-1.5 rounded-md border border-border/70 border-l-4 border-l-destructive bg-muted/25 px-4 py-3.5">
-                <dt className="text-xs font-semibold text-muted-foreground sm:text-sm">
-                  Loss from changed answers
-                </dt>
-                <dd className="flex items-baseline gap-1.5 font-display text-2xl font-bold tracking-tight text-destructive-text tabular-nums sm:text-3xl">
-                  {formatCentiMarks(stats.totalSecondThoughtLossCenti)}
-                  <span className="text-xs font-semibold text-muted-foreground sm:text-sm">
-                    pts
-                  </span>
-                </dd>
-              </div>
-            </dl>
-          </div>
-
-          <Button
-            type="button"
-            size="sm"
-            className="h-11 w-full rounded-full text-sm font-semibold shadow-2xs"
-            disabled={launching}
-            onClick={() => void launchFixIt()}
-          >
-            {launching ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <Zap data-icon="inline-start" aria-hidden="true" />
-            )}
-            {launching ? "Building..." : "Launch Fix-It Drill"}
-            <ArrowRight data-icon="inline-end" aria-hidden="true" />
-          </Button>
-        </div>
-      </section>
-
-      {/* Topic Mastery & Recent Attempts */}
-      <section
-        className="grid grid-cols-1 gap-5 lg:grid-cols-2"
-        aria-label="Topics and attempts"
-      >
-        {/* Topic Mastery Card */}
-        <div
-          className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-4 p-4 sm:p-5")}
-        >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-success-subtle text-success">
-                <Target className="size-5" strokeWidth={2} aria-hidden="true" />
-              </span>
-              <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
-                Topic Mastery
-              </h2>
-            </div>
-            {stats.needsWorkCount > 0 && (
-              <Badge
-                variant="warning"
-                className="rounded-full px-3 py-0.5 text-xs font-semibold tabular-nums"
-              >
-                {stats.needsWorkCount} need focus
-              </Badge>
-            )}
-          </div>
-
-          {filteredTopics.length === 0 ? (
-            <EmptyState
-              icon={<Target aria-hidden="true" />}
-              title={
-                mastery.length === 0
-                  ? "No topic results yet"
-                  : "No matching topics"
-              }
-              description={
-                mastery.length === 0
-                  ? "Take an exam or quick practice to map your topic mastery."
-                  : "Try clearing your search or mastery filter."
-              }
-              className="border-0 bg-transparent px-2 py-8"
-            />
-          ) : (
-            <div className="flex flex-col divide-y divide-border/60 border-t border-border/70">
-              {filteredTopics.map((m) => {
-                const tone = getMasteryTone(m.masteryScore)
-                return (
-                  <div
-                    key={m.topicId}
-                    className="flex flex-col gap-2 py-3.5 first:pt-4 last:pb-0"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-foreground sm:text-base">
-                          {m.topicName}
-                        </p>
-                        <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-                          {m.subjectName} · {m.totalCorrect}/{m.totalAnswered}{" "}
-                          correct
-                        </p>
-                      </div>
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums",
-                          tone.badgeClass
-                        )}
-                      >
-                        {m.masteryScore}%
-                      </Badge>
-                    </div>
-                    <Progress
-                      value={m.masteryScore}
-                      label={m.topicName}
-                      className="h-2 rounded-full"
-                      indicatorClassName={tone.barClass}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Recent Attempts Card */}
-        <div
-          className={cn(CARD_SURFACE_CLASS, "flex min-w-0 flex-col gap-4 p-4 sm:p-5")}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
-                <History
-                  className="size-5"
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-              </span>
-              <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
-                Recent Attempts
-              </h2>
-            </div>
+            <h2 className="font-display text-lg leading-snug font-extrabold tracking-tight text-foreground sm:text-xl">
+              Recent Attempts
+            </h2>
             {filteredAttempts.length > 0 && (
-              <span className="text-xs font-semibold text-muted-foreground tabular-nums sm:text-sm">
+              <span className="text-xs font-bold text-muted-foreground tabular-nums sm:text-sm">
                 {filteredAttempts.length} total
               </span>
             )}
@@ -1020,12 +920,7 @@ export function AnalyticsClient() {
               }
               action={
                 attempts.length === 0 ? (
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="h-10 rounded-full px-5 text-sm font-semibold"
-                  >
+                  <Button asChild variant="outline" size="sm">
                     <Link href="/exams">Browse exams</Link>
                   </Button>
                 ) : undefined
@@ -1033,27 +928,24 @@ export function AnalyticsClient() {
               className="border-0 bg-transparent px-2 py-8"
             />
           ) : (
-            <div className="flex flex-col gap-2 border-t border-border/70 pt-4">
-              {filteredAttempts.slice(0, 8).map((att) => (
+            <div className="flex flex-col gap-2.5">
+              {filteredAttempts.slice(0, 6).map((att) => (
                 <Link
                   key={att.id}
                   href={`/exams/${att.examId}`}
-                  className="group flex items-center justify-between gap-3 rounded-md border border-border/60 bg-muted/20 px-4 py-3 transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-primary/40 hover:bg-muted/45 hover:shadow-2xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="group flex items-center justify-between gap-3 rounded-2xl bg-muted/45 px-4 py-3 transition-colors duration-150 ease-out hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-accent-text sm:text-base">
+                    <p className="truncate text-sm font-bold text-foreground transition-colors group-hover:text-accent-text">
                       {att.examTitle}
                     </p>
-                    <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-                      {att.totalCorrect} correct · {att.totalWrong} wrong ·{" "}
+                    <p className="mt-0.5 text-xs font-semibold text-muted-foreground tabular-nums">
+                      {att.totalCorrect} correct, {att.totalWrong} wrong,{" "}
                       {att.totalSkipped} skipped
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <Badge
-                      variant="accent"
-                      className="rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums"
-                    >
+                    <Badge variant="accent" className="tabular-nums">
                       {formatCentiMarks(att.finalScoreCenti)} pts
                     </Badge>
                     <ChevronRight
