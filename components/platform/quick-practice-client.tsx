@@ -70,7 +70,6 @@ import {
   Layers,
   Play,
   Search,
-  SlidersHorizontal,
   ChevronDown,
   RotateCcw,
   Target,
@@ -194,6 +193,7 @@ export function QuickPracticeClient({
   const debouncedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useResettablePage(debouncedSearch)
   const [chapterSearch, setChapterSearch] = useState("")
+  const [chapterSprintCount, setChapterSprintCount] = useState<number>(5)
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(
     null
   )
@@ -392,6 +392,7 @@ export function QuickPracticeClient({
       const res = await api.post<{ exam: Exam }>("/exams", {
         mode: "CUSTOM_PRACTICE",
         maxQuestions: clamped,
+        durationMin: getSprintMinutes(clamped),
         subjectId: resolvedSubject || undefined,
         topicId: resolvedTopic || undefined,
         difficulty:
@@ -574,10 +575,13 @@ export function QuickPracticeClient({
                   variant="outline-primary"
                   size="sm"
                   onClick={() =>
-                    openModal({
-                      title: `${selectedSubject.name} All Chapters`,
-                      subjectId: selectedSubject.id,
-                    })
+                    openModal(
+                      {
+                        title: `${selectedSubject.name} All Chapters`,
+                        subjectId: selectedSubject.id,
+                      },
+                      chapterSprintCount
+                    )
                   }
                 >
                   All Chapters Test
@@ -593,8 +597,8 @@ export function QuickPracticeClient({
             onResetAll={() => setChapterSearch("")}
           >
             <FilterSegmentGroup
-              value={String(activeSprint)}
-              onValueChange={(value) => setActiveSprint(Number(value))}
+              value={String(chapterSprintCount)}
+              onValueChange={(value) => setChapterSprintCount(Number(value))}
               options={CHAPTER_SPRINT_COUNTS.map((count) => ({
                 value: String(count),
                 label: `${count} Qs`,
@@ -686,7 +690,7 @@ export function QuickPracticeClient({
                           void handleInstantLaunch(quickTopicKey, {
                             subjectId: selectedSubject.id,
                             topicId: topic.id,
-                            maxQuestions: activeSprint,
+                            maxQuestions: chapterSprintCount,
                             title: `${topic.name} Quick Practice`,
                           })
                         }
@@ -698,7 +702,7 @@ export function QuickPracticeClient({
                         )}
                         {isLaunching
                           ? "Starting..."
-                          : `Start (${activeSprint} Qs)`}
+                          : `Start (${chapterSprintCount} Qs)`}
                       </Button>
                       <Button
                         type="button"
@@ -706,11 +710,14 @@ export function QuickPracticeClient({
                         size="lg"
                         disabled={quickLaunchingId !== null}
                         onClick={() =>
-                          openModal({
-                            title: topic.name,
-                            subjectId: selectedSubject.id,
-                            topicId: topic.id,
-                          })
+                          openModal(
+                            {
+                              title: topic.name,
+                              subjectId: selectedSubject.id,
+                              topicId: topic.id,
+                            },
+                            chapterSprintCount
+                          )
                         }
                       >
                         Customize
@@ -819,13 +826,9 @@ export function QuickPracticeClient({
               </Field>
             </div>
             <details className="group/settings rounded-xl border border-border/70">
-              <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                <SlidersHorizontal
-                  className="size-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                 <span>More options</span>
-                <span className="ml-auto text-xs font-medium text-muted-foreground">
+                <span className="ml-auto min-w-0 truncate text-xs font-medium text-muted-foreground">
                   {sprintMode === "WEAK" ? "Adaptive" : sprintDifficultyLabel} ·{" "}
                   {sprintMode === "UNTIMED"
                     ? "Relaxed"
@@ -853,7 +856,7 @@ export function QuickPracticeClient({
                         quickLaunchingId !== null || sprintMode === "WEAK"
                       }
                       aria-label="Difficulty level"
-                      className="grid w-full grid-cols-4 gap-1.5"
+                      className="grid w-full grid-cols-2 gap-1.5 min-[400px]:grid-cols-4"
                     >
                       {DIFFICULTY_OPTIONS.map((option) => (
                         <ToggleGroupItem

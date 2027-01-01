@@ -218,4 +218,29 @@ describe("Quick practice simplified flow", () => {
     expect(payloads[0]).not.toHaveProperty("subjectId")
     expect(payloads[0]).not.toHaveProperty("topicId")
   })
+  it("keeps chapter length separate from the main session and launches the chosen chapter", async () => {
+    const { payloads } = setup()
+    await screen.findByRole("button", { name: "Start 10 questions" })
+    const user = userEvent.setup()
+    await user.click(
+      within(
+        screen.getByRole("region", { name: "Browse by subject" })
+      ).getByRole("button", { name: /^English/ })
+    )
+    expect(
+      await screen.findByRole("heading", { name: "Grammar" })
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole("radio", { name: "15 Qs" }))
+    await user.click(screen.getByRole("button", { name: "Start (15 Qs)" }))
+    await waitFor(() => expect(push).toHaveBeenCalled())
+    expect(payloads[0]).toMatchObject({
+      subjectId: "english",
+      topicId: "grammar",
+      maxQuestions: 15,
+    })
+    await user.click(screen.getByRole("button", { name: "Back to subjects" }))
+    expect(
+      await screen.findByRole("button", { name: "Start 10 questions" })
+    ).toBeInTheDocument()
+  })
 })
