@@ -70,6 +70,8 @@ export const queryKeys = {
     detail: (deckId: string, params?: { view?: string; q?: string }) =>
       ["decks", "detail", deckId, params ?? {}] as const,
     memberships: ["decks", "memberships"] as const,
+    overview: (includeCards = false) =>
+      ["decks", "overview", includeCards ? "cards" : "stats"] as const,
   },
   favorites: {
     all: ["favorites"] as const,

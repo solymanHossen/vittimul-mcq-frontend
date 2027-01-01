@@ -1,6 +1,5 @@
 "use client"
 
-import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -8,29 +7,37 @@ import { cn } from "@/lib/utils"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
-import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { ManualCardDialog } from "@/components/platform/anki-deck-dialogs"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Progress } from "@/components/ui/progress"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Separator } from "@/components/ui/separator"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { SafeRichText } from "@/components/ui/safe-rich-text"
-import { Skeleton } from "@/components/ui/skeleton"
+import {
+  createInitialProgress,
+  previewFsrsIntervals,
+  scheduleFsrsReview,
+} from "@/lib/engine/fsrs"
 import type { FsrsRating, OptionKey } from "@/types/domain"
-import type {
-  DeckCardState,
-  StudyDeckCardItem,
-  StudyDeckSummary,
-} from "@/types/study-deck"
+import type { StudyDeckCardItem, StudyDeckSummary } from "@/types/study-deck"
 import {
   ArrowLeft,
   CheckCircle2,
-  Eye,
-  Keyboard,
+  ChevronDown,
   Lock,
   Pencil,
+  RefreshCw,
   RotateCcw,
+  Star,
   XCircle,
 } from "lucide-react"
 
@@ -53,56 +60,14 @@ interface SessionState {
 
 const EMPTY_CARDS: StudyDeckCardItem[] = []
 
-const STATE_BADGE: Record<DeckCardState, { label: string; className: string }> =
-  {
-    NEW: {
-      label: "New",
-      className: "border border-primary/25 bg-accent text-accent-text",
-    },
-    RELEARN: {
-      label: "Learn",
-      className:
-        "border border-destructive/25 bg-destructive-subtle text-destructive-text",
-    },
-    DUE: {
-      label: "Due",
-      className: "border border-success/25 bg-success-subtle text-success",
-    },
-    MASTERED: {
-      label: "Review",
-      className: "border border-border bg-muted text-muted-foreground",
-    },
-  }
-
 const RATINGS: Array<{
   rating: FsrsRating
   label: string
-  className: string
 }> = [
-  {
-    rating: 1,
-    label: "Again",
-    className:
-      "border border-destructive/25 bg-destructive-subtle text-destructive-text hover:border-destructive/50",
-  },
-  {
-    rating: 2,
-    label: "Hard",
-    className:
-      "border border-warning/25 bg-warning-subtle text-warning hover:border-warning/50",
-  },
-  {
-    rating: 3,
-    label: "Good",
-    className:
-      "border border-primary/25 bg-accent text-accent-text hover:border-primary/50",
-  },
-  {
-    rating: 4,
-    label: "Easy",
-    className:
-      "border border-success/25 bg-success-subtle text-success hover:border-success/50",
-  },
+  { rating: 1, label: "Again" },
+  { rating: 2, label: "Hard" },
+  { rating: 3, label: "Good" },
+  { rating: 4, label: "Easy" },
 ]
 
 function isEditable(target: EventTarget | null): boolean {
@@ -132,10 +97,12 @@ export function AnkiDeckStudy({
   deckId,
   initialStudyAll = false,
   onBack,
+  onNavigateTab,
 }: {
   deckId: string
   initialStudyAll?: boolean
   onBack: () => void
+  onNavigateTab?: (tab: "decks" | "add" | "browse" | "stats") => void
 }) {
   const queryClient = useQueryClient()
   const { toggleBookmark } = useQuestionBookmarks({ enabled: false })
@@ -207,17 +174,24 @@ export function AnkiDeckStudy({
         let nextQueue = rest
         let nextCompleted = prev.completed
         if (rating === 1) {
+          const nowMs = Date.now()
+          const nextProg = scheduleFsrsReview(
+            {
+              ...createInitialProgress(active.questionId ?? active.id, nowMs),
+              repetitions: active.repetitions,
+              intervalDays: active.intervalDays,
+              mistakeCount: active.mistakeCount,
+              lastReviewedAtMs: active.lastReviewedAtMs,
+            },
+            1,
+            nowMs
+          )
           const requeued: StudyDeckCardItem = {
             ...active,
             cardState: "RELEARN",
-            repetitions: 0,
-            mistakeCount: active.mistakeCount + 1,
-            intervalPreviews: {
-              1: "10 min",
-              2: "1 day",
-              3: "2 days",
-              4: "4 days",
-            },
+            repetitions: nextProg.repetitions,
+            mistakeCount: nextProg.mistakeCount,
+            intervalPreviews: previewFsrsIntervals(nextProg, nowMs),
           }
           const insertAt = Math.min(3, rest.length)
           nextQueue = [
@@ -242,6 +216,7 @@ export function AnkiDeckStudy({
       })
 
       void queryClient.invalidateQueries({ queryKey: ["decks", "list"] })
+      void queryClient.invalidateQueries({ queryKey: ["decks", "overview"] })
       void queryClient.invalidateQueries({
         queryKey: queryKeys.reviews.all,
         refetchType: "inactive",
@@ -330,20 +305,28 @@ export function AnkiDeckStudy({
     handleRate,
   ])
 
+  const queueCounts = session.queue.reduce(
+    (acc, item) => {
+      if (item.cardState === "NEW") acc.newCount += 1
+      else if (item.cardState === "RELEARN") acc.learnCount += 1
+      else acc.dueCount += 1
+      return acc
+    },
+    { newCount: 0, learnCount: 0, dueCount: 0 }
+  )
+
   if (query.isPending && !query.data) {
     return (
       <div
-        className="flex w-full min-w-0 flex-col gap-5"
+        className="flex min-h-[calc(100dvh-10rem)] w-full min-w-0 flex-col items-center justify-between rounded-[20px] border border-border bg-surface-elevated p-6"
         role="status"
         aria-label="Loading deck study session"
         aria-busy="true"
       >
         <span className="sr-only">Loading study session…</span>
-        <Skeleton className="h-10 w-64 max-w-full rounded-xl" />
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
-          <Skeleton className="h-88 w-full rounded-[20px]" />
-          <Skeleton className="h-56 w-full rounded-[20px]" />
-        </div>
+        <Skeleton className="h-9 w-80 max-w-full rounded-full" />
+        <Skeleton className="h-10 w-2/3 max-w-xl rounded-xl" />
+        <Skeleton className="h-9 w-40 rounded-full" />
       </div>
     )
   }
@@ -353,18 +336,19 @@ export function AnkiDeckStudy({
       query.error instanceof ApiError &&
       query.error.code === "LIVE_EXAM_IN_PROGRESS"
     return (
-      <div className="flex w-full min-w-0 flex-col gap-5">
-        <Button type="button" variant="outline" size="sm" onClick={onBack} className="w-fit">
+      <div className="flex min-h-[calc(100dvh-10rem)] w-full min-w-0 flex-col rounded-[20px] border border-border bg-surface-elevated p-6 sm:p-10">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onBack}
+          className="w-fit rounded-full"
+        >
           <ArrowLeft data-icon="inline-start" aria-hidden="true" />
           Back
         </Button>
-        <section
-          className={cn(
-            CARD_SURFACE_CLASS,
-            "flex flex-col items-center gap-5 px-5 py-10 text-center sm:px-8"
-          )}
-        >
-          <span className="flex size-12 items-center justify-center rounded-xl bg-warning-subtle text-warning">
+        <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-warning-subtle text-warning">
             <Lock className="size-6" aria-hidden="true" />
           </span>
           <div className="flex max-w-md flex-col gap-1.5">
@@ -378,13 +362,14 @@ export function AnkiDeckStudy({
             </p>
           </div>
           {isLocked ? (
-            <Button asChild size="lg">
+            <Button asChild size="lg" className="rounded-full px-6">
               <Link href="/exams">Go to Live Exams</Link>
             </Button>
           ) : (
             <Button
               type="button"
               size="lg"
+              className="rounded-full px-6"
               disabled={query.isFetching}
               onClick={() => void query.refetch()}
             >
@@ -396,13 +381,11 @@ export function AnkiDeckStudy({
               Try again
             </Button>
           )}
-        </section>
+        </div>
       </div>
     )
   }
 
-  const total = session.completed + session.queue.length
-  const pct = total > 0 ? Math.round((session.completed / total) * 100) : 0
   const correctOption = current?.question?.options.find(
     (option) => option.isCorrect
   )
@@ -418,36 +401,78 @@ export function AnkiDeckStudy({
       ? 3
       : null
 
-  return (
-    <div className="flex w-full min-w-0 flex-col gap-5">
-      <header className="flex items-center gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          aria-label="Back to deck"
-          onClick={onBack}
-          className="shrink-0"
-        >
-          <ArrowLeft aria-hidden="true" />
-        </Button>
-        <h1 className="min-w-0 flex-1 truncate font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-[26px]">
-          {deck?.name ?? "Study deck"}
-        </h1>
-      </header>
+  const activeSaved =
+    current?.questionId != null
+      ? (bookmarkOverrides[current.questionId] ?? current.isBookmarked)
+      : false
 
+  return (
+    <div className="flex min-h-[calc(100dvh-10rem)] w-full min-w-0 flex-col justify-between gap-8 rounded-[20px] border border-border bg-surface-elevated px-4 py-5 sm:px-8 sm:py-6">
+      {/* Top Centered Floating Pill Bar (matches Figma v4 Zen Anki UX) */}
+      <div className="flex flex-col items-center gap-3">
+        <nav
+          aria-label="Study navigation"
+          className="inline-flex flex-wrap items-center justify-center gap-1 rounded-full border border-border bg-surface-elevated p-1 shadow-xs"
+        >
+          <button
+            type="button"
+            onClick={onBack}
+            className="cursor-pointer rounded-full bg-accent px-4 py-1.5 text-sm font-bold text-accent-text transition-colors"
+          >
+            Decks
+          </button>
+          <button
+            type="button"
+            onClick={() => (onNavigateTab ? onNavigateTab("add") : onBack())}
+            className="cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+          >
+            Add
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onNavigateTab ? onNavigateTab("browse") : onBack()
+            }
+            className="cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+          >
+            Browse
+          </button>
+          <button
+            type="button"
+            onClick={() => (onNavigateTab ? onNavigateTab("stats") : onBack())}
+            className="cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+          >
+            Stats
+          </button>
+          <button
+            type="button"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+          >
+            <RefreshCw
+              className={cn("size-3.5", query.isFetching && "animate-spin")}
+              aria-hidden="true"
+            />
+            Sync
+          </button>
+        </nav>
+
+        <div className="sr-only">
+          <span>{deck?.name ?? "Study deck"}</span>
+        </div>
+      </div>
+
+      {/* Main Zen White Canvas */}
       {!current ? (
         <section
-          className={cn(
-            CARD_SURFACE_CLASS,
-            "flex flex-col items-center gap-5 px-5 py-10 text-center sm:px-8"
-          )}
+          className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center gap-5 py-10 text-center"
           aria-live="polite"
         >
           <span className="flex size-14 items-center justify-center rounded-2xl bg-success-subtle text-success">
             <CheckCircle2 className="size-7" aria-hidden="true" />
           </span>
-          <div className="flex max-w-md flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
             <h2 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
               {session.reviewed > 0
                 ? "Session complete"
@@ -464,40 +489,46 @@ export function AnkiDeckStudy({
             )}
           </div>
           {session.reviewed > 0 && (
-            <dl className="grid w-full max-w-md grid-cols-3 gap-2.5 sm:gap-3">
-              <div className="rounded-xl bg-muted/65 px-3 py-3">
+            <dl className="grid w-full grid-cols-3 gap-3">
+              <div className="rounded-xl border border-border bg-muted/40 px-3 py-3">
                 <dt className="text-xs font-bold text-muted-foreground">
                   Completed
                 </dt>
-                <dd className="mt-1 font-display text-2xl font-extrabold tracking-tight tabular-nums">
+                <dd className="mt-1 font-display text-2xl font-extrabold tabular-nums">
                   {session.completed}
                 </dd>
               </div>
-              <div className="rounded-xl bg-success-subtle px-3 py-3">
+              <div className="rounded-xl border border-success/25 bg-success-subtle px-3 py-3">
                 <dt className="text-xs font-bold text-success">Recalled</dt>
-                <dd className="mt-1 font-display text-2xl font-extrabold tracking-tight text-success tabular-nums">
+                <dd className="mt-1 font-display text-2xl font-extrabold text-success tabular-nums">
                   {session.remembered}
                 </dd>
               </div>
-              <div className="rounded-xl bg-warning-subtle px-3 py-3">
+              <div className="rounded-xl border border-warning/25 bg-warning-subtle px-3 py-3">
                 <dt className="text-xs font-bold text-warning">Again</dt>
-                <dd className="mt-1 font-display text-2xl font-extrabold tracking-tight text-warning tabular-nums">
+                <dd className="mt-1 font-display text-2xl font-extrabold text-warning tabular-nums">
                   {session.again}
                 </dd>
               </div>
             </dl>
           )}
-          <div className="flex w-full flex-col justify-center gap-2.5 sm:w-auto sm:flex-row">
-            <Button type="button" onClick={onBack} size="lg">
+          <div className="flex flex-wrap justify-center gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={onBack}
+              className="rounded-full px-6"
+            >
               <ArrowLeft data-icon="inline-start" aria-hidden="true" />
               Back to deck
             </Button>
             {deck && deck.totalCards > 0 && !studyAll && (
               <Button
                 type="button"
-                variant="outline"
                 size="lg"
                 onClick={() => setStudyAll(true)}
+                className="rounded-full px-6"
               >
                 <RotateCcw data-icon="inline-start" aria-hidden="true" />
                 Practice all cards
@@ -506,322 +537,310 @@ export function AnkiDeckStudy({
           </div>
         </section>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-stretch">
-          <article
-            key={`${current.id}-${session.reviewed}`}
+        <article
+          key={`${current.id}-${session.reviewed}`}
+          aria-busy={rateMutation.isPending}
+          className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center gap-6 pt-4 pb-8 text-center"
+        >
+          {/* Single clean question prompt (exact Pic 1 & Pic 2 Zen rhythm) */}
+          <h1
             className={cn(
-              CARD_SURFACE_CLASS,
-              "flex flex-col gap-6 p-6 sm:p-8"
+              "max-w-3xl font-display leading-snug tracking-tight text-pretty wrap-anywhere text-foreground",
+              session.revealed
+                ? "text-lg font-medium sm:text-xl"
+                : "text-xl font-semibold sm:text-2xl"
             )}
-            aria-busy={rateMutation.isPending}
           >
-            <div className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <Badge variant="accent" className="tabular-nums">
-                    Card {session.completed + 1} of {total}
-                  </Badge>
-                  <Badge className={STATE_BADGE[current.cardState].className}>
-                    {STATE_BADGE[current.cardState].label}
-                  </Badge>
-                  <Badge variant="outline">
-                    {current.kind === "CUSTOM"
-                      ? "Flashcard"
-                      : current.question?.subjectName || "MCQ"}
-                  </Badge>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {current.kind === "CUSTOM" && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label="Edit flashcard"
-                      onClick={() => setEditingCard(current)}
-                      disabled={rateMutation.isPending}
+            {current.front}
+          </h1>
+
+          {/* Options grid ONLY for MCQ cards */}
+          {current.kind === "MCQ" && current.question && (
+            <div
+              className="grid w-full max-w-2xl grid-cols-1 gap-2.5 pt-2 sm:grid-cols-2"
+              role="group"
+              aria-label="Answer options"
+            >
+              {current.question.options.map((option) => {
+                const selected = session.selectedKey === option.optionKey
+                const correct = session.revealed && option.isCorrect
+                const wrong = session.revealed && selected && !option.isCorrect
+                const dimmed =
+                  session.revealed && !option.isCorrect && !selected
+                return (
+                  <button
+                    key={option.optionKey}
+                    type="button"
+                    disabled={session.revealed || rateMutation.isPending}
+                    aria-pressed={selected}
+                    onClick={() => handleSelectOption(option.optionKey)}
+                    className={cn(
+                      "group flex min-h-12 w-full items-center gap-3 rounded-xl border px-4 py-2.5 text-left text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      !session.revealed &&
+                        "cursor-pointer border-border bg-surface-elevated font-medium text-foreground hover:border-primary/45 hover:bg-muted/40",
+                      correct &&
+                        "border-success/45 bg-success-subtle font-bold text-success",
+                      wrong &&
+                        "border-destructive/45 bg-destructive-subtle font-bold text-destructive-text",
+                      dimmed && "border-border/60 text-muted-foreground"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "flex size-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold",
+                        correct
+                          ? "bg-success text-success-subtle"
+                          : wrong
+                            ? "bg-destructive text-destructive-foreground"
+                            : "bg-muted text-muted-foreground"
+                      )}
                     >
+                      {option.optionKey}
+                    </span>
+                    <span className="min-w-0 flex-1 leading-snug wrap-anywhere">
+                      {option.label}
+                    </span>
+                    {correct && (
+                      <>
+                        <CheckCircle2
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="sr-only">Correct answer</span>
+                      </>
+                    )}
+                    {wrong && (
+                      <>
+                        <XCircle
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="sr-only">
+                          Your answer was incorrect
+                        </span>
+                      </>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Answer Revealed Section (exact Pic 2: crisp hairline divider -> bold answer -> clean mnemonic/list) */}
+          {session.revealed && (
+            <section
+              className="flex w-full max-w-3xl flex-col items-center gap-5"
+              aria-label="Answer"
+              aria-live="polite"
+            >
+              <Separator className="my-1" />
+
+              <p className="font-display text-2xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-[26px]">
+                {current.back}
+              </p>
+
+              {current.note.trim().length > 0 && (
+                <SafeRichText
+                  as="div"
+                  content={current.note}
+                  className="max-w-2xl text-sm leading-relaxed font-medium whitespace-pre-line wrap-anywhere text-foreground/85 sm:text-base"
+                />
+              )}
+
+              {submitError && (
+                <Alert variant="destructive" role="alert" className="max-w-xl">
+                  <AlertDescription className="text-sm font-bold">
+                    {submitError}
+                  </AlertDescription>
+                </Alert>
+              )}
+            </section>
+          )}
+        </article>
+      )}
+
+      {/* Bottom 3-Zone Anki Dock (Left: Edit/Back | Center: Counts + Show Answer or Again/Hard/Good/Easy | Right: More) */}
+      {current && (
+        <footer className="flex flex-wrap items-end justify-between gap-3 pt-2">
+          <div className="flex items-center gap-2">
+            {current.kind === "CUSTOM" && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="rounded-full px-5 font-semibold"
+                onClick={() => setEditingCard(current)}
+                disabled={rateMutation.isPending}
+              >
+                <Pencil data-icon="inline-start" aria-hidden="true" />
+                Edit
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label="Back to deck"
+              className="rounded-full px-4 font-semibold"
+              onClick={onBack}
+            >
+              <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+              Back
+            </Button>
+          </div>
+
+          <div className="flex flex-col items-center gap-2">
+            {!session.revealed ? (
+              <>
+                <div
+                  className="flex items-center gap-1.5 text-xs font-bold tabular-nums"
+                  aria-label={`${queueCounts.newCount} new, ${queueCounts.learnCount} learning, ${queueCounts.dueCount} due remaining`}
+                >
+                  <span
+                    className={cn(
+                      "text-primary",
+                      current.cardState === "NEW" &&
+                        "underline decoration-2 underline-offset-4"
+                    )}
+                  >
+                    {queueCounts.newCount}
+                  </span>
+                  <span className="text-muted-foreground/60">+</span>
+                  <span
+                    className={cn(
+                      "text-destructive-text",
+                      current.cardState === "RELEARN" &&
+                        "underline decoration-2 underline-offset-4"
+                    )}
+                  >
+                    {queueCounts.learnCount}
+                  </span>
+                  <span className="text-muted-foreground/60">+</span>
+                  <span
+                    className={cn(
+                      "text-success",
+                      (current.cardState === "DUE" ||
+                        current.cardState === "MASTERED") &&
+                        "underline decoration-2 underline-offset-4"
+                    )}
+                  >
+                    {queueCounts.dueCount}
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="default"
+                  onClick={handleReveal}
+                  className="rounded-full border-border px-7 font-bold shadow-xs"
+                >
+                  Show Answer
+                </Button>
+              </>
+            ) : (
+              <div className="flex flex-wrap items-end justify-center gap-2.5">
+                {RATINGS.map((button) => {
+                  const interval = current.intervalPreviews[button.rating]
+                  const suggested =
+                    suggestedRating === button.rating ||
+                    (suggestedRating === null && button.rating === 3)
+                  return (
+                    <div
+                      key={button.rating}
+                      className="flex flex-col items-center gap-1"
+                    >
+                      <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
+                        {interval}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={rateMutation.isPending}
+                        aria-label={`[${button.rating}] ${button.label} (${interval})`}
+                        onClick={() => handleRate(button.rating)}
+                        className={cn(
+                          "min-w-21 rounded-full px-5 font-semibold shadow-xs",
+                          suggested &&
+                            "border-primary bg-accent font-bold text-accent-text hover:bg-accent/90"
+                        )}
+                      >
+                        {button.label}
+                      </Button>
+                    </div>
+                  )
+                })}
+                {rateMutation.isPending && (
+                  <span role="status" className="sr-only">
+                    Saving rating…
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full px-4 font-semibold"
+                >
+                  More
+                  <ChevronDown data-icon="inline-end" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48 rounded-xl p-1.5">
+                <DropdownMenuGroup>
+                  {current.kind === "CUSTOM" && (
+                    <DropdownMenuItem onClick={() => setEditingCard(current)}>
                       <Pencil aria-hidden="true" />
-                    </Button>
+                      Edit card
+                    </DropdownMenuItem>
                   )}
                   {current.questionId && (
-                    <FavoriteQuestionButton
-                      saved={
-                        bookmarkOverrides[current.questionId] ??
-                        current.isBookmarked
-                      }
-                      disabled={rateMutation.isPending}
-                      className="size-9 rounded-xl"
-                      onToggle={() => {
+                    <DropdownMenuItem
+                      onClick={() => {
                         const questionId = current.questionId!
-                        const next = !(
-                          bookmarkOverrides[questionId] ?? current.isBookmarked
-                        )
-                        setBookmarkOverrides((previous) => ({
-                          ...previous,
+                        const next = !activeSaved
+                        setBookmarkOverrides((prev) => ({
+                          ...prev,
                           [questionId]: next,
                         }))
                         toggleBookmark(questionId, next)
                       }}
-                    />
-                  )}
-                </div>
-              </div>
-
-              <Progress
-                value={pct}
-                label="Deck session progress"
-                className="h-1.5"
-              />
-            </div>
-
-            <div className="flex flex-col items-center py-2 text-center">
-              <h2 className="max-w-2xl font-display text-2xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-[28px]">
-                {current.front}
-              </h2>
-            </div>
-
-            {current.kind === "MCQ" && current.question && (
-              <div
-                className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
-                role="group"
-                aria-label="Answer options"
-              >
-                {current.question.options.map((option) => {
-                  const selected = session.selectedKey === option.optionKey
-                  const correct = session.revealed && option.isCorrect
-                  const wrong =
-                    session.revealed && selected && !option.isCorrect
-                  const dimmed =
-                    session.revealed && !option.isCorrect && !selected
-                  return (
-                    <button
-                      key={option.optionKey}
-                      type="button"
-                      disabled={session.revealed || rateMutation.isPending}
-                      aria-pressed={selected}
-                      onClick={() => handleSelectOption(option.optionKey)}
-                      className={cn(
-                        "group flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:text-[15px]",
-                        !session.revealed &&
-                          "cursor-pointer border-border bg-surface-elevated font-semibold text-foreground hover:border-primary/40 hover:bg-muted/45",
-                        correct &&
-                          "border-success/45 bg-success-subtle font-bold text-success",
-                        wrong &&
-                          "border-destructive/45 bg-destructive-subtle font-bold text-destructive-text",
-                        dimmed && "border-border/60 text-muted-foreground"
-                      )}
                     >
-                      <span
-                        className={cn(
-                          "flex size-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold",
-                          correct
-                            ? "bg-success text-success-subtle"
-                            : wrong
-                              ? "bg-destructive text-destructive-foreground"
-                              : "bg-muted text-muted-foreground"
-                        )}
-                      >
-                        {option.optionKey}
-                      </span>
-                      <span className="min-w-0 flex-1 leading-snug wrap-anywhere">
-                        {option.label}
-                      </span>
-                      {correct && (
-                        <>
-                          <CheckCircle2
-                            className="size-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span className="sr-only">Correct answer</span>
-                        </>
-                      )}
-                      {wrong && (
-                        <>
-                          <XCircle
-                            className="size-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span className="sr-only">
-                            Your answer was incorrect
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-
-            {!session.revealed ? (
-              <Button
-                type="button"
-                size="lg"
-                onClick={handleReveal}
-                className="h-12 w-full rounded-xl font-extrabold"
-              >
-                <Eye data-icon="inline-start" aria-hidden="true" />
-                <span>Show Answer</span>
-                <kbd
-                  aria-hidden="true"
-                  className="hidden rounded-md border border-current/25 px-2 py-0.5 text-[11px] font-bold opacity-80 sm:inline"
-                >
-                  Space
-                </kbd>
-              </Button>
-            ) : (
-              <div className="flex flex-col gap-5">
-                <section
-                  className="mx-auto flex w-full max-w-xl flex-col items-center gap-2 rounded-2xl border border-primary/20 bg-accent/55 px-5 py-4 text-center"
-                  aria-label="Answer"
-                  aria-live="polite"
-                >
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <span className="text-xs font-bold text-muted-foreground">
-                      Answer
-                    </span>
-                    {(pickedRight || pickedWrong) && (
-                      <Badge
-                        variant={pickedRight ? "success" : "destructive"}
-                      >
-                        {pickedRight ? "Correct" : "Missed"}
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="font-display text-lg leading-snug font-extrabold wrap-anywhere text-accent-text sm:text-xl">
-                    {current.back}
-                  </p>
-                  {current.note.trim().length > 0 && (
-                    <SafeRichText
-                      as="div"
-                      content={current.note}
-                      className="text-xs leading-relaxed font-semibold wrap-anywhere text-muted-foreground sm:text-sm"
-                    />
+                      <Star
+                        className={cn(activeSaved && "fill-current")}
+                        aria-hidden="true"
+                      />
+                      {activeSaved ? "Remove from saved" : "Save question"}
+                    </DropdownMenuItem>
                   )}
-                </section>
-
-                {submitError && (
-                  <Alert variant="destructive" role="alert">
-                    <AlertDescription className="text-sm font-bold">
-                      {submitError}
-                    </AlertDescription>
-                  </Alert>
-                )}
-
-                <div className="flex flex-col gap-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-muted-foreground">
-                      Rate your recall
-                    </p>
-                    {rateMutation.isPending && (
-                      <span
-                        role="status"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"
-                      >
-                        <Spinner />
-                        Saving…
-                      </span>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {RATINGS.map((button) => {
-                      const interval =
-                        button.rating === 1
-                          ? "This session"
-                          : current.intervalPreviews[button.rating]
-                      const suggested = suggestedRating === button.rating
-                      return (
-                        <button
-                          key={button.rating}
-                          type="button"
-                          disabled={rateMutation.isPending}
-                          aria-label={`[${button.rating}] ${button.label} (${interval})`}
-                          onClick={() => handleRate(button.rating)}
-                          className={cn(
-                            "flex min-h-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-3 py-3 text-sm font-extrabold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none",
-                            button.className,
-                            suggested &&
-                              "ring-2 ring-ring ring-offset-2 ring-offset-background"
-                          )}
-                        >
-                          <span>{button.label}</span>
-                          <span className="text-[11px] font-bold tabular-nums opacity-85">
-                            {interval}
-                          </span>
-                          {suggested && (
-                            <span className="sr-only">Suggested</span>
-                          )}
-                        </button>
-                      )
-                    })}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border/60 bg-muted/50 px-3.5 py-2 text-xs font-medium text-muted-foreground">
-                    <Keyboard
-                      className="size-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>Shortcuts:</span>
-                    <span>Space reveal answer</span>
-                    <span>1 to 4 rate card</span>
-                  </div>
+                  {!studyAll && (
+                    <DropdownMenuItem onClick={() => setStudyAll(true)}>
+                      <RotateCcw aria-hidden="true" />
+                      Practice all cards
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={onBack}>
+                    <ArrowLeft aria-hidden="true" />
+                    Back to deck
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <div className="px-2 py-1.5 text-[11px] font-medium text-muted-foreground">
+                  Space to reveal, 1–4 to rate
                 </div>
-              </div>
-            )}
-          </article>
-
-          {/* Queue Summary Sidebar */}
-          <aside
-            aria-label="Queue summary"
-            className={cn(
-              CARD_SURFACE_CLASS,
-              "flex flex-col gap-3.5 p-5 sm:p-6"
-            )}
-          >
-            <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
-              Queue Summary
-            </h2>
-
-            <div className="flex flex-col gap-2.5">
-              <div className="flex items-center justify-between rounded-xl bg-warning-subtle px-4 py-3 text-warning">
-                <span className="text-sm font-bold">Remaining</span>
-                <span className="font-display text-lg font-extrabold tabular-nums">
-                  {session.queue.length}
-                </span>
-              </div>
-              <div className="flex items-center justify-between rounded-xl bg-accent px-4 py-3 text-accent-text">
-                <span className="text-sm font-bold">Recalled</span>
-                <span className="font-display text-lg font-extrabold tabular-nums">
-                  {session.remembered}
-                </span>
-              </div>
-              <div className="flex items-center justify-between rounded-xl bg-success-subtle px-4 py-3 text-success">
-                <span className="text-sm font-bold">Completed</span>
-                <span className="font-display text-lg font-extrabold tabular-nums">
-                  {session.completed}
-                </span>
-              </div>
-            </div>
-
-            <div
-              className="mt-auto flex flex-col gap-1.5 pt-2"
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-            >
-              <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground tabular-nums">
-                <span>Today&apos;s progress</span>
-                <span className="font-bold text-foreground">
-                  {session.completed} / {total}
-                </span>
-              </div>
-              <Progress
-                value={pct}
-                label="Deck study progress"
-                className="h-1.5"
-              />
-            </div>
-          </aside>
-        </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </footer>
       )}
 
       {editingCard && (

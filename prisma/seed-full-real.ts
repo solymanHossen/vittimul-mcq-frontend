@@ -271,7 +271,6 @@ async function main() {
   const allSubjects = [...BANGLA_EXTRA_SUBJECTS, ...EXTRA_SUBJECTS]
   const allTopics = [...BANGLA_EXTRA_TOPICS, ...EXTRA_TOPICS]
   const topicToSubject = new Map(allTopics.map((t) => [t.id, t.subjectId]))
-  const subjectById = new Map(allSubjects.map((s) => [s.id, s]))
 
   await prisma.subject.createMany({
     data: allSubjects.map((s) => ({
@@ -1020,6 +1019,110 @@ async function main() {
         repetitions: k % 3 === 0 ? 0 : 1,
         intervalDays: k % 3 === 0 ? 0 : 3,
         nextReviewAt: k < 8 ? new Date(Date.now() - 3600_000) : new Date(Date.now() + (k % 4 + 1) * 86_400_000),
+      })),
+    })
+  }
+
+  // 10b. Nested Anki-Style Decks (Parent::Child hierarchy using standard "::" separator)
+  const nestedDeckDefs = [
+    {
+      id: "dk_en_noun",
+      name: "English Grammar::Parts of Speech::Noun",
+      categoryCode: "BCS",
+      cards: [
+        { id: "crd_en_noun_1", front: "Proper Noun কাকে বলে?", back: "নির্দিষ্ট ব্যক্তি, স্থান বা বস্তুর নাম", note: "উদাহরণ: Dhaka, Padma, Rahim (সবসময় Capital letter দিয়ে শুরু হয়)।" },
+        { id: "crd_en_noun_2", front: "Collective Noun এর উদাহরণ কী?", back: "Team, Jury, Army, Flock, Committee", note: "সমষ্টিগত নাম বোঝায়; একক হিসেবে ধরলে singular verb বসে।" },
+      ],
+    },
+    {
+      id: "dk_en_pron",
+      name: "English Grammar::Parts of Speech::Pronoun",
+      categoryCode: "BCS",
+      cards: [
+        { id: "crd_en_pron_1", front: "Pronoun প্রধানত কত প্রকার?", back: "৮ প্রকার", note: "Personal, Demonstrative, Interrogative, Relative, Indefinite, Distributive, Reflexive, Reciprocal." },
+      ],
+    },
+    {
+      id: "dk_en_verb",
+      name: "English Grammar::Parts of Speech::Verb",
+      categoryCode: "BCS",
+      cards: [
+        { id: "crd_en_verb_1", front: "Linking Verb এর পর কী বসে?", back: "Adjective (Complement)", note: "উদাহরণ: He looks happy (happily নয়)।" },
+      ],
+    },
+    {
+      id: "dk_bn_ups",
+      name: "বাংলা::বাংলা ব্যাকরণ::উপসর্গ",
+      categoryCode: "BCS",
+      cards: [
+        {
+          id: "crd_bn_ups_1",
+          front: "ইংরেজি উপসর্গ কয়টি ও কী কী? (মনে রাখার শর্টকাট টেকনিকসহ)",
+          back: 'মনে রাখার ছন্দ: "হেড সাব বাড়িতে হাফ এবং স্কুলে ফুল হাতা শার্ট পড়েন।"',
+          note: "মোট: ৪ টি।\nউপসর্গসমূহ:\n১. হেড\n২. সাব\n৩. হাফ\n৪. ফুল",
+        },
+        {
+          id: "crd_bn_ups_2",
+          front: "বাংলা (খাঁটি বাংলা) উপসর্গ কয়টি?",
+          back: "২১ টি",
+          note: "অ, অঘা, অজ, অনা, আ, আড়, আন, আব, ইতি, ঊন, কদ, কু, নি, পাতি, বি, ভর, রাম, স, সা, সু, হা।",
+        },
+      ],
+    },
+    {
+      id: "dk_bn_snd",
+      name: "বাংলা::বাংলা ব্যাকরণ::সন্ধি::নিপাতনে সিদ্ধ সন্ধি",
+      categoryCode: "BCS",
+      cards: [
+        {
+          id: "crd_bn_snd_1",
+          front: "নিচের কোন শব্দটি নিপাতনে সিদ্ধ স্বরসন্ধির উদাহরণ?",
+          back: "গবাক্ষ (গো + অক্ষ)",
+          note: "সাধারণ নিয়ম না মেনে গঠিত: গো + অক্ষ = গবাক্ষ, কুল + অটা = কুলটা, প্র + ঊঢ় = প্রৌঢ়।",
+        },
+      ],
+    },
+    {
+      id: "dk_bn_krk",
+      name: "বাংলা::বাংলা ব্যাকরণ::কারক",
+      categoryCode: "BCS",
+      cards: [
+        {
+          id: "crd_bn_krk_1",
+          front: "কারক প্রধানত কত প্রকার?",
+          back: "৬ প্রকার",
+          note: "কর্তৃ, কর্ম, করণ, সম্প্রদান, অপাদান ও অধিকরণ কারক।",
+        },
+      ],
+    },
+  ]
+  for (const nd of nestedDeckDefs) {
+    await prisma.studyDeck.create({
+      data: {
+        id: nd.id,
+        userId: "usr_student",
+        categoryId: catIdByCode.get(nd.categoryCode) ?? null,
+        name: nd.name,
+        description: "Nested Anki study deck",
+        accentColor: "#2563eb",
+        iconKey: "layers",
+        isOfficial: false,
+      },
+    })
+    await prisma.studyDeckCard.createMany({
+      data: nd.cards.map((c, idx) => ({
+        id: c.id,
+        deckId: nd.id,
+        userId: "usr_student",
+        front: c.front,
+        back: c.back,
+        note: c.note,
+        schedulerVersion: "fsrs-v1",
+        repetitions: idx === 0 ? 0 : 1,
+        intervalDays: idx === 0 ? 0 : 2,
+        mistakeCount: idx === 0 ? 1 : 0,
+        nextReviewAt: new Date(Date.now() - 3600_000),
+        lastReviewedAt: idx === 0 ? new Date(Date.now() - 86_400_000) : null,
       })),
     })
   }

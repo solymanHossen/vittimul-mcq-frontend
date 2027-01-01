@@ -93,6 +93,7 @@ export function AnkiDeckWorkspace({
   initialStudyAll = false,
   onBack,
   onDeleted,
+  onNavigateTab,
 }: {
   deckId: string
   allDecks: StudyDeckSummary[]
@@ -100,6 +101,7 @@ export function AnkiDeckWorkspace({
   initialStudyAll?: boolean
   onBack: () => void
   onDeleted: () => void
+  onNavigateTab?: (tab: "decks" | "add" | "browse" | "stats") => void
 }) {
   const queryClient = useQueryClient()
   const [studying, setStudying] = useState(initialStudying)
@@ -228,6 +230,7 @@ export function AnkiDeckWorkspace({
       <AnkiDeckStudy
         deckId={deckId}
         initialStudyAll={studyAll}
+        onNavigateTab={onNavigateTab}
         onBack={() => {
           setStudying(false)
           setStudyAll(false)

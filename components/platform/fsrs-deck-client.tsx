@@ -1,10 +1,6 @@
 "use client"
 
-import {
-  CARD_SURFACE_CLASS,
-  CARD_INTERACTIVE_CLASS,
-} from "@/components/ui/card-styles"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import {
   keepPreviousData,
@@ -16,15 +12,28 @@ import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
-import { CategoryBrandIcon } from "@/lib/category-icons"
+import { buildDeckTree, flattenDeckTree } from "@/lib/anki-deck-tree"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { FavoriteQuestionButton } from "@/components/platform/favorite-question-button"
 import { AddToDeckButton } from "@/components/platform/add-to-deck-button"
-import { DeckFormDialog } from "@/components/platform/anki-deck-dialogs"
+import {
+  DeckFormDialog,
+  ImportQuestionsDialog,
+} from "@/components/platform/anki-deck-dialogs"
 import { AnkiDeckWorkspace } from "@/components/platform/anki-deck-workspace"
+import {
+  ZenAddCardView,
+  ZenBrowseCardsView,
+  ZenStatsView,
+} from "@/components/platform/anki-zen-views"
 import { FavoritesClient } from "@/components/platform/favorites-client"
 import { WrongUnansweredPanel } from "@/components/platform/wrong-unanswered-panel"
+import {
+  createInitialProgress,
+  previewFsrsIntervals,
+  scheduleFsrsReview,
+} from "@/lib/engine/fsrs"
 import type {
   FsrsRating,
   OptionKey,
@@ -32,11 +41,26 @@ import type {
   Subject,
   UserQuestionProgress,
 } from "@/types/domain"
-import type { StudyDeckSummary } from "@/types/study-deck"
+import type { DeckOverviewPayload, StudyDeckSummary } from "@/types/study-deck"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Empty,
   EmptyContent,
@@ -54,18 +78,6 @@ import {
   type ActiveFilterChip,
   type FilterSegmentOption,
 } from "@/components/ui/filter-toolbar"
-import { PageHeader } from "@/components/ui/page-header"
-import { Progress } from "@/components/ui/progress"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
-import { SafeRichText } from "@/components/ui/safe-rich-text"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -74,36 +86,43 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { Separator } from "@/components/ui/separator"
+import { Skeleton } from "@/components/ui/skeleton"
+import { SafeRichText } from "@/components/ui/safe-rich-text"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   CalendarCheck,
   CheckCircle2,
-  Eye,
+  ChevronDown,
+  FolderPlus,
+  Globe,
   HelpCircle,
-  Keyboard,
   Layers,
   Lock,
-  MoreHorizontal,
+  Minus,
   Pencil,
   Play,
   Plus,
   RefreshCw,
   RotateCcw,
+  Settings,
   Star,
   Target,
   Trash2,
+  Upload,
   XCircle,
 } from "lucide-react"
 
 export type ReviewDeckMode = "TODAY" | "DUE" | "MISTAKES" | "FAVORITES" | "NEW"
 type ReviewCardState = "RELEARN" | "DUE" | "FAVORITE" | "NEW"
+type SpacedView =
+  | "decks"
+  | "add"
+  | "browse"
+  | "stats"
+  | "saved"
+  | "wrong"
+  | "review"
 
 interface ReviewCounts {
   today: number
@@ -151,13 +170,7 @@ interface SessionState {
 const EMPTY_CARDS: ReviewCard[] = []
 const EMPTY_DECKS: StudyDeckSummary[] = []
 const EMPTY_SUBJECTS: Subject[] = []
-
-const STARTER_DECK_NAMES = [
-  "Vocabulary Booster Pro (BCS & Bank)",
-  "English Idioms & Prepositions",
-  "বাংলা বাগধারা ও সমার্থক শব্দ",
-  "Tricky Mistakes & Formulas",
-] as const
+const EMPTY_TEMPLATES: string[] = []
 
 const MODE_TABS: Array<{
   value: ReviewDeckMode
@@ -171,7 +184,7 @@ const MODE_TABS: Array<{
     label: "Today",
     countKey: "today",
     emptyTitle: "All Due Cards Reviewed!",
-    emptyHint: "You have finished today's Anki review queue.",
+    emptyHint: "You have finished today's review queue.",
   },
   {
     value: "DUE",
@@ -204,58 +217,14 @@ const MODE_TABS: Array<{
   },
 ]
 
-const CARD_STATE_META: Record<
-  ReviewCardState,
-  { label: string; className: string }
-> = {
-  RELEARN: {
-    label: "Relearn",
-    className:
-      "border border-destructive/25 bg-destructive-subtle text-destructive-text",
-  },
-  DUE: {
-    label: "Due",
-    className: "border border-primary/25 bg-accent text-accent-text",
-  },
-  FAVORITE: {
-    label: "Saved",
-    className: "border border-warning/25 bg-warning-subtle text-warning",
-  },
-  NEW: {
-    label: "New",
-    className: "border border-success/25 bg-success-subtle text-success",
-  },
-}
-
 const RATING_OPTIONS: Array<{
   rating: FsrsRating
   label: string
-  className: string
 }> = [
-  {
-    rating: 1,
-    label: "Again",
-    className:
-      "border border-destructive/25 bg-destructive-subtle text-destructive-text hover:border-destructive/50",
-  },
-  {
-    rating: 2,
-    label: "Hard",
-    className:
-      "border border-warning/25 bg-warning-subtle text-warning hover:border-warning/50",
-  },
-  {
-    rating: 3,
-    label: "Good",
-    className:
-      "border border-primary/25 bg-accent text-accent-text hover:border-primary/50",
-  },
-  {
-    rating: 4,
-    label: "Easy",
-    className:
-      "border border-success/25 bg-success-subtle text-success hover:border-success/50",
-  },
+  { rating: 1, label: "Again" },
+  { rating: 2, label: "Hard" },
+  { rating: 3, label: "Good" },
+  { rating: 4, label: "Easy" },
 ]
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -303,7 +272,7 @@ export function FsrsDeckClient({
     useWorkspaceCategory()
   const { toggleBookmark } = useQuestionBookmarks({ enabled: false })
 
-  const [view, setView] = useState<"decks" | "review" | "saved" | "wrong">(
+  const [view, setView] = useState<SpacedView>(
     initialMode ? "review" : initialView
   )
   const [activeDeckId, setActiveDeckId] = useState<string | null>(
@@ -315,6 +284,14 @@ export function FsrsDeckClient({
   const [editingDeck, setEditingDeck] = useState<StudyDeckSummary | null>(null)
   const [starterDeckName, setStarterDeckName] = useState("")
   const [deckSearch, setDeckSearch] = useState("")
+  const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(
+    () => new Set()
+  )
+  const [sharedOpen, setSharedOpen] = useState(false)
+  const [importTargetDeckId, setImportTargetDeckId] = useState<string | null>(
+    null
+  )
+  const [syncing, setSyncing] = useState(false)
 
   const [mode, setMode] = useState<ReviewDeckMode>(initialMode ?? "TODAY")
   const [subjectId, setSubjectId] = useState<string>("ALL")
@@ -345,9 +322,25 @@ export function FsrsDeckClient({
       })
       return res.data.decks ?? []
     },
-    enabled: view === "decks" || Boolean(activeDeckId),
+    enabled:
+      view === "decks" ||
+      view === "add" ||
+      view === "browse" ||
+      Boolean(activeDeckId),
     staleTime: 60 * 1000,
     refetchOnMount: "always",
+  })
+
+  const overviewQuery = useQuery({
+    queryKey: queryKeys.decks.overview(false),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<DeckOverviewPayload>("/decks/overview", {
+        signal,
+      })
+      return res.data
+    },
+    enabled: view === "decks" || sharedOpen,
+    staleTime: 30 * 1000,
   })
 
   const subjectsQuery = useQuery({
@@ -420,6 +413,39 @@ export function FsrsDeckClient({
     )
   }, [decks, deckSearch])
 
+  const deckTree = useMemo(
+    () => buildDeckTree(filteredDecks),
+    [filteredDecks]
+  )
+
+  const expandedPaths = useMemo(() => {
+    const allParents = new Set<string>()
+    const collect = (nodes: typeof deckTree) => {
+      for (const n of nodes) {
+        if (n.children.length > 0) {
+          if (!collapsedPaths.has(n.path)) allParents.add(n.path)
+          collect(n.children)
+        }
+      }
+    }
+    collect(deckTree)
+    return allParents
+  }, [deckTree, collapsedPaths])
+
+  const visibleRows = useMemo(
+    () => flattenDeckTree(deckTree, expandedPaths),
+    [deckTree, expandedPaths]
+  )
+
+  const toggleTreePath = (path: string) => {
+    setCollapsedPaths((prev) => {
+      const next = new Set(prev)
+      if (next.has(path)) next.delete(path)
+      else next.add(path)
+      return next
+    })
+  }
+
   const subjects = subjectsQuery.data?.subjects ?? EMPTY_SUBJECTS
   const serverCards = reviewsQuery.data?.cards ?? EMPTY_CARDS
   const deckVersion = reviewsQuery.data?._deckVersion ?? 0
@@ -464,20 +490,20 @@ export function FsrsDeckClient({
         let nextQueue = rest
         let nextCompleted = prev.completed
         if (rating === 1) {
+          const nowMs = Date.now()
+          const nextProg = scheduleFsrsReview(
+            {
+              ...createInitialProgress(active.question.id, nowMs),
+              ...active.progress,
+            },
+            1,
+            nowMs
+          )
           const requeuedCard: ReviewCard = {
             ...active,
             cardState: "RELEARN",
-            progress: {
-              ...active.progress,
-              repetitions: 0,
-              mistakeCount: (active.progress?.mistakeCount ?? 0) + 1,
-            },
-            intervalPreviews: {
-              1: "10 min",
-              2: "1 day",
-              3: "2 days",
-              4: "4 days",
-            },
+            progress: nextProg,
+            intervalPreviews: previewFsrsIntervals(nextProg, nowMs),
           }
           const insertAt = Math.min(3, rest.length)
           nextQueue = [
@@ -521,6 +547,7 @@ export function FsrsDeckClient({
         queryKey: ["reviews", "deck"],
         refetchType: "inactive",
       })
+      void queryClient.invalidateQueries({ queryKey: ["decks", "overview"] })
       void queryClient.invalidateQueries({
         queryKey: queryKeys.workspaceSummary(true),
       })
@@ -662,7 +689,22 @@ export function FsrsDeckClient({
     setActiveDeckId(deckId)
   }
 
-  // Drill into a personal Anki Deck (browse cards / add / import / study)
+  const handleSyncAll = async () => {
+    setSyncing(true)
+    try {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.decks.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.workspaceSummary(true),
+        }),
+      ])
+      toast.success("Synced")
+    } finally {
+      setSyncing(false)
+    }
+  }
+
   if (activeDeckId) {
     return (
       <AnkiDeckWorkspace
@@ -670,6 +712,12 @@ export function FsrsDeckClient({
         allDecks={decks}
         initialStudying={activeDeckStartStudy}
         initialStudyAll={activeDeckStudyAll}
+        onNavigateTab={(tab) => {
+          setActiveDeckId(null)
+          setActiveDeckStartStudy(false)
+          setActiveDeckStudyAll(false)
+          setView(tab)
+        }}
         onBack={() => {
           setActiveDeckId(null)
           setActiveDeckStartStudy(false)
@@ -709,11 +757,8 @@ export function FsrsDeckClient({
 
   const hasCounts = Boolean(reviewsQuery.data?.counts)
   const activeTabMeta = MODE_TABS.find((t) => t.value === mode) ?? MODE_TABS[0]!
-  const totalInSession = session.completed + session.queue.length
-  const progressPercent =
-    totalInSession > 0
-      ? Math.min(100, Math.round((session.completed / totalInSession) * 100))
-      : 0
+  const reviewUnavailable = reviewsQuery.isError && !reviewsQuery.data
+  const totalDeckCards = decks.reduce((sum, d) => sum + d.totalCards, 0)
 
   const reviewModeOptions: FilterSegmentOption[] = MODE_TABS.map((tab) => ({
     value: tab.value,
@@ -753,23 +798,7 @@ export function FsrsDeckClient({
     setSelectedCode("ALL")
   }
 
-  const deckChips: ActiveFilterChip[] = []
-  if (activeCategory) {
-    deckChips.push({
-      key: "category",
-      label: `Category: ${activeCategory.name}`,
-      onClear: () => setSelectedCode("ALL"),
-    })
-  }
-  if (deckSearch.trim()) {
-    deckChips.push({
-      key: "deckSearch",
-      label: `Search: "${deckSearch.trim()}"`,
-      onClear: () => setDeckSearch(""),
-    })
-  }
-
-  const selectView = (next: "decks" | "review" | "saved" | "wrong") => {
+  const selectView = (next: SpacedView) => {
     if (next === "decks" && view !== "decks") {
       setMode("TODAY")
       setSubjectId("ALL")
@@ -777,18 +806,13 @@ export function FsrsDeckClient({
     }
     setView(next)
   }
+
   const startReview = (nextMode: ReviewDeckMode) => {
     setSubmitError("")
     if (mode === nextMode) void reviewsQuery.refetch()
     setMode(nextMode)
     setView("review")
   }
-  const reviewUnavailable = reviewsQuery.isError && !reviewsQuery.data
-  const refreshing = decksQuery.isFetching || reviewsQuery.isFetching
-  const totalDeckCards = decks.reduce(
-    (total, deck) => total + deck.totalCards,
-    0
-  )
 
   const openCreateDeck = (prefillName = "") => {
     setEditingDeck(null)
@@ -796,288 +820,200 @@ export function FsrsDeckClient({
     setDeckDialogOpen(true)
   }
 
+  const openImportMcqs = () => {
+    if (decks.length === 0) {
+      openCreateDeck()
+      toast.info("Create a deck first, then import MCQs into it.")
+      return
+    }
+    setImportTargetDeckId(decks[0]!.id)
+  }
+
+  const todayStats = overviewQuery.data?.today
+  const suggestedDeckPaths =
+    overviewQuery.data?.suggestedDeckPaths ?? EMPTY_TEMPLATES
+  const activeNavValue =
+    view === "review" || view === "wrong" ? "decks" : view
+
+  const currentNavCapsule = (
+    <div className="flex justify-center">
+      <Tabs
+        value={activeNavValue}
+        onValueChange={(next) => selectView(next as SpacedView)}
+        aria-label="Spaced Review views"
+      >
+        <div className="inline-flex flex-wrap items-center justify-center gap-1 rounded-full border border-border bg-surface-elevated p-1 shadow-xs">
+          <TabsList className="h-auto gap-0.5 bg-transparent p-0">
+            <TabsTrigger
+              value="decks"
+              className="rounded-full px-4 py-1.5 text-sm font-semibold data-[state=active]:bg-accent data-[state=active]:font-bold data-[state=active]:text-accent-text data-[state=active]:shadow-none"
+            >
+              Decks
+            </TabsTrigger>
+            <TabsTrigger
+              value="add"
+              className="rounded-full px-4 py-1.5 text-sm font-semibold data-[state=active]:bg-accent data-[state=active]:font-bold data-[state=active]:text-accent-text data-[state=active]:shadow-none"
+            >
+              Add
+            </TabsTrigger>
+            <TabsTrigger
+              value="browse"
+              className="rounded-full px-4 py-1.5 text-sm font-semibold data-[state=active]:bg-accent data-[state=active]:font-bold data-[state=active]:text-accent-text data-[state=active]:shadow-none"
+            >
+              Browse
+            </TabsTrigger>
+            <TabsTrigger
+              value="stats"
+              className="rounded-full px-4 py-1.5 text-sm font-semibold data-[state=active]:bg-accent data-[state=active]:font-bold data-[state=active]:text-accent-text data-[state=active]:shadow-none"
+            >
+              Stats
+            </TabsTrigger>
+            <TabsTrigger
+              value="saved"
+              className="rounded-full px-4 py-1.5 text-sm font-semibold data-[state=active]:bg-accent data-[state=active]:font-bold data-[state=active]:text-accent-text data-[state=active]:shadow-none"
+            >
+              {hasCounts && counts.favorites > 0
+                ? `Saved (${counts.favorites})`
+                : "Saved"}
+            </TabsTrigger>
+          </TabsList>
+          <button
+            type="button"
+            disabled={syncing}
+            onClick={() => void handleSyncAll()}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+          >
+            <RefreshCw
+              className={cn("size-3.5", syncing && "animate-spin")}
+              aria-hidden="true"
+            />
+            Sync
+          </button>
+        </div>
+      </Tabs>
+    </div>
+  )
+
   return (
-    <div className="flex w-full min-w-0 flex-col gap-5">
-      <PageHeader
-        title="Spaced Review"
-        subtitle="Smart FSRS memory queue tailored to your forgetting curve."
-        actions={
-          <Tabs
-            value={view}
-            onValueChange={(next) => selectView(next as typeof view)}
-            aria-label="Practice views"
-          >
-            <TabsList>
-              <TabsTrigger value="review">
-                {hasCounts ? `Review (${counts.today})` : "Review"}
-              </TabsTrigger>
-              <TabsTrigger value="decks">My Decks</TabsTrigger>
-              <TabsTrigger value="wrong">
-                {hasCounts && counts.mistakes > 0
-                  ? `Wrong Bank (${counts.mistakes})`
-                  : "Wrong Bank"}
-              </TabsTrigger>
-              <TabsTrigger value="saved">
-                {hasCounts && counts.favorites > 0
-                  ? `Saved (${counts.favorites})`
-                  : "Saved"}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        }
-      />
+    <div className="flex min-h-[calc(100dvh-8.5rem)] w-full min-w-0 flex-col justify-between gap-6 rounded-[20px] border border-border bg-surface-elevated px-4 py-5 sm:px-8 sm:py-6">
+      <div className="flex flex-col gap-6">
+        <h1 className="sr-only">Spaced Review</h1>
 
-      {((view === "decks" && decksQuery.isError) ||
-        subjectsQuery.isError ||
-        (reviewsQuery.isError && !reviewLocked)) && (
-        <QueryErrorAlert
-          title="Could not load practice data"
-          description="Try refreshing your decks or review queue."
-          onRetry={() => {
-            if (decksQuery.isError) void decksQuery.refetch()
-            if (reviewsQuery.isError) void reviewsQuery.refetch()
-            if (subjectsQuery.isError) void subjectsQuery.refetch()
-          }}
-        />
-      )}
+        {currentNavCapsule}
 
-      {view === "decks" ? (
-        <div className="flex flex-col gap-5">
-          {/* Daily Review Hero Strip */}
-          <section
-            aria-label="Daily review"
-            className={cn(
-              CARD_SURFACE_CLASS,
-              "grid gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-center"
-            )}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-col gap-1">
-                <h2 className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
-                  Ready today
-                </h2>
-                <div className="font-display text-4xl font-extrabold tracking-tight text-foreground tabular-nums sm:text-5xl">
-                  {loadingReviews ? (
-                    <Skeleton className="h-12 w-20 rounded-xl" />
-                  ) : reviewUnavailable ? (
-                    "—"
-                  ) : (
-                    counts.today
-                  )}
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="lg"
-                  disabled={loadingReviews || reviewUnavailable}
-                  onClick={() => startReview("TODAY")}
-                >
-                  <Play data-icon="inline-start" aria-hidden="true" />
-                  Start review
-                </Button>
-                <Button
-                  variant="outline"
-                  size="icon-lg"
-                  aria-label="Refresh practice"
-                  disabled={refreshing}
-                  onClick={() => {
-                    void decksQuery.refetch()
-                    void reviewsQuery.refetch()
-                  }}
-                >
-                  {refreshing ? <Spinner /> : <RefreshCw aria-hidden="true" />}
-                </Button>
-              </div>
-            </div>
+        {((view === "decks" && decksQuery.isError) ||
+          subjectsQuery.isError ||
+          (reviewsQuery.isError && !reviewLocked)) && (
+          <QueryErrorAlert
+            title="Could not load practice data"
+            description="Try refreshing your decks or review queue."
+            onRetry={() => {
+              if (decksQuery.isError) void decksQuery.refetch()
+              if (reviewsQuery.isError) void reviewsQuery.refetch()
+              if (subjectsQuery.isError) void subjectsQuery.refetch()
+            }}
+          />
+        )}
 
-            <dl className="grid grid-cols-2 gap-3">
-              <div className="rounded-xl bg-accent/60 px-4 py-3">
-                <dt className="text-xs font-bold text-accent-text">My decks</dt>
-                <dd className="mt-1 font-display text-2xl font-extrabold text-foreground tabular-nums">
-                  {decksQuery.isPending ||
-                  (decksQuery.isError && !decksQuery.data)
-                    ? "—"
-                    : decks.length}
-                </dd>
-              </div>
-              <div className="rounded-xl bg-muted/65 px-4 py-3">
-                <dt className="text-xs font-bold text-muted-foreground">
-                  Cards
-                </dt>
-                <dd className="mt-1 font-display text-2xl font-extrabold text-foreground tabular-nums">
+        {/* ── 07: DECKS (Simple Anki Nested Deck Tree) ───────────────────────── */}
+        {view === "decks" ? (
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+            {/* Compact quiet daily review + deck search bar */}
+            <section
+              aria-label="Daily review"
+              className="flex flex-wrap items-center justify-between gap-3 px-1"
+            >
+              <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold text-muted-foreground">
+                <span>Ready today</span>
+                <span className="font-bold text-foreground tabular-nums">
+                  {loadingReviews || reviewUnavailable ? "—" : counts.today}
+                </span>
+                <Separator orientation="vertical" className="h-3.5" />
+                <span>Cards</span>
+                <span className="font-bold text-foreground tabular-nums">
                   {decksQuery.isPending ||
                   (decksQuery.isError && !decksQuery.data)
                     ? "—"
                     : totalDeckCards}
-                </dd>
-              </div>
-            </dl>
-          </section>
-
-          {/* Smart Review Set Cards */}
-          <section
-            aria-label="Smart review sets"
-            className="grid grid-cols-2 gap-3 sm:grid-cols-4"
-          >
-            {[
-              {
-                mode: "DUE" as const,
-                label: "Due today",
-                count: counts.due,
-                icon: CalendarCheck,
-                tone: "bg-warning-subtle text-warning",
-              },
-              {
-                mode: "MISTAKES" as const,
-                label: "Mistakes",
-                count: counts.mistakes,
-                icon: Target,
-                tone: "bg-destructive-subtle text-destructive-text",
-              },
-              {
-                mode: "FAVORITES" as const,
-                label: "Saved",
-                count: counts.favorites,
-                icon: Star,
-                tone: "bg-accent text-accent-text",
-              },
-              {
-                mode: "NEW" as const,
-                label: "New cards",
-                count: counts.new,
-                icon: Layers,
-                tone: "bg-success-subtle text-success",
-              },
-            ].map(({ mode: targetMode, label, count, icon: Icon, tone }) => (
-              <button
-                key={targetMode}
-                type="button"
-                disabled={loadingReviews || reviewUnavailable}
-                onClick={() => startReview(targetMode)}
-                className={cn(
-                  CARD_SURFACE_CLASS,
-                  CARD_INTERACTIVE_CLASS,
-                  "flex min-w-0 cursor-pointer items-center justify-between gap-3 p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
-                )}
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-muted-foreground">
-                    {label}
-                  </p>
-                  <p className="mt-1 font-display text-2xl font-extrabold tracking-tight text-foreground tabular-nums">
-                    {loadingReviews || reviewUnavailable ? "—" : count}
-                  </p>
-                </div>
-                <span
-                  className={cn(
-                    "flex size-10 shrink-0 items-center justify-center rounded-xl",
-                    tone
-                  )}
-                >
-                  <Icon className="size-4.5" aria-hidden="true" />
                 </span>
-              </button>
-            ))}
-          </section>
-
-          {/* Personal Decks */}
-          <section className="flex flex-col gap-4" aria-label="Personal decks">
-            <FilterToolbar
-              aria-label="Filter personal decks"
-              chips={deckChips}
-              onResetAll={() => {
-                setDeckSearch("")
-                setSelectedCode("ALL")
-              }}
-            >
-              <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
-                My decks
-              </h2>
-              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                {decks.length > 0 && (
-                  <div className="w-full sm:w-64">
-                    <FilterSearchInput
-                      value={deckSearch}
-                      onChange={setDeckSearch}
-                      placeholder="Search decks"
-                      ariaLabel="Search your Anki decks"
-                      className="rounded-xl"
-                    />
-                  </div>
-                )}
-                {categories.length > 0 && (
-                  <Select
-                    value={selectedCode || "ALL"}
-                    onValueChange={setSelectedCode}
-                  >
-                    <SelectTrigger
-                      aria-label="Deck category"
-                      className="h-10 w-full rounded-xl sm:w-44"
-                    >
-                      <SelectValue placeholder="All categories" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="ALL">All categories</SelectItem>
-                        {categories.map((category) => (
-                          <SelectItem key={category.id} value={category.code}>
-                            {category.name}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                )}
-                <Button size="sm" onClick={() => openCreateDeck()}>
-                  <Plus data-icon="inline-start" aria-hidden="true" />
-                  New Deck
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  disabled={loadingReviews || reviewUnavailable}
+                  onClick={() => startReview("TODAY")}
+                  className="rounded-full text-primary hover:text-primary"
+                >
+                  <Play data-icon="inline-start" aria-hidden="true" />
+                  Study now
                 </Button>
               </div>
-            </FilterToolbar>
 
+              {decks.length > 0 && (
+                <div className="w-full sm:w-56">
+                  <FilterSearchInput
+                    value={deckSearch}
+                    onChange={setDeckSearch}
+                    placeholder="Filter decks..."
+                    ariaLabel="Search your Anki decks"
+                    className="h-8 rounded-full text-xs"
+                  />
+                </div>
+              )}
+            </section>
+
+            {/* Single Calm Elevated Deck Tree Card */}
             {decksQuery.isPending && !decksQuery.data ? (
               <div
-                className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+                className="flex flex-col gap-2 rounded-2xl border border-border bg-surface-elevated p-5"
                 role="status"
                 aria-label="Loading decks"
               >
-                {[0, 1, 2].map((index) => (
-                  <Skeleton key={index} className="h-64 rounded-[20px]" />
+                {[0, 1, 2, 3, 4].map((index) => (
+                  <Skeleton key={index} className="h-9 w-full rounded-lg" />
                 ))}
               </div>
             ) : decksQuery.isError && !decksQuery.data ? null : decks.length ===
               0 ? (
-              <Empty className="rounded-[20px] border border-dashed border-border bg-surface-elevated p-6 sm:p-10">
+              <Empty className="rounded-2xl border border-dashed border-border bg-surface-elevated p-8">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
                     <Layers aria-hidden="true" />
                   </EmptyMedia>
                   <EmptyTitle>Create your first deck</EmptyTitle>
                   <EmptyDescription>
-                    Group cards by subject or topic.
+                    Use Parent::Child names (like Bangla::Grammar) to build
+                    nested Anki folders.
                   </EmptyDescription>
                 </EmptyHeader>
                 <EmptyContent>
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {STARTER_DECK_NAMES.map((name) => (
-                      <Button
-                        key={name}
-                        variant="outline"
-                        size="sm"
-                        onClick={() => openCreateDeck(name)}
-                      >
-                        {name}
-                      </Button>
-                    ))}
-                  </div>
-                  <Button size="lg" onClick={() => openCreateDeck()}>
+                  {suggestedDeckPaths.length > 0 && (
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {suggestedDeckPaths.map((name) => (
+                        <Button
+                          key={name}
+                          variant="outline"
+                          size="sm"
+                          className="rounded-full"
+                          onClick={() => openCreateDeck(name)}
+                        >
+                          {name}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                  <Button
+                    size="default"
+                    className="rounded-full px-6"
+                    onClick={() => openCreateDeck()}
+                  >
                     <Plus data-icon="inline-start" aria-hidden="true" />
-                    Create deck
+                    Create Deck
                   </Button>
                 </EmptyContent>
               </Empty>
             ) : filteredDecks.length === 0 ? (
-              <Empty className="rounded-[20px] border border-dashed border-border bg-surface-elevated p-8">
+              <Empty className="rounded-2xl border border-dashed border-border bg-surface-elevated p-8">
                 <EmptyHeader>
                   <EmptyTitle>No matching decks</EmptyTitle>
                   <EmptyDescription>Try another name.</EmptyDescription>
@@ -1086,6 +1022,7 @@ export function FsrsDeckClient({
                   <Button
                     variant="outline"
                     size="sm"
+                    className="rounded-full"
                     onClick={() => setDeckSearch("")}
                   >
                     Clear search
@@ -1093,510 +1030,531 @@ export function FsrsDeckClient({
                 </EmptyContent>
               </Empty>
             ) : (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {filteredDecks.map((deck) => {
-                  const ready =
-                    deck.newCount + deck.learningCount + deck.dueCount
-                  return (
-                    <article
-                      key={deck.id}
-                      className={cn(
-                        CARD_SURFACE_CLASS,
-                        CARD_INTERACTIVE_CLASS,
-                        "flex min-w-0 flex-col gap-4 p-5"
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
-                          <CategoryBrandIcon
-                            iconKey={deck.iconKey}
-                            className="size-5"
-                          />
-                        </span>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={`${deck.name} options`}
-                            >
-                              <MoreHorizontal aria-hidden="true" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent
-                            align="end"
-                            className="w-48 rounded-xl"
-                          >
-                            <DropdownMenuGroup>
-                              <DropdownMenuItem
-                                onClick={() => openDeck(deck.id)}
-                              >
-                                <Layers aria-hidden="true" />
-                                Manage cards
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => {
-                                  setEditingDeck(deck)
-                                  setDeckDialogOpen(true)
-                                }}
-                              >
-                                <Pencil aria-hidden="true" />
-                                Edit deck
-                              </DropdownMenuItem>
-                            </DropdownMenuGroup>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuGroup>
-                              <DropdownMenuItem
-                                variant="destructive"
-                                disabled={deleteDeckMutation.isPending}
-                                onClick={() => {
-                                  if (
-                                    window.confirm(
-                                      `Delete "${deck.name}" and its cards?`
-                                    )
-                                  )
-                                    deleteDeckMutation.mutate(deck.id)
-                                }}
-                              >
-                                <Trash2 aria-hidden="true" />
-                                Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuGroup>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-
-                      <div className="flex flex-col gap-1">
-                        <h3 className="font-display text-lg font-extrabold tracking-tight text-foreground">
-                          <button
-                            type="button"
-                            className="cursor-pointer rounded-lg text-left wrap-anywhere hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
-                            onClick={() => openDeck(deck.id)}
-                          >
-                            {deck.name}
-                          </button>
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground">
-                          <span>{deck.totalCards} cards</span>
-                          {deck.categoryName && (
-                            <Badge variant="outline">{deck.categoryName}</Badge>
-                          )}
-                        </div>
-                      </div>
-
-                      <dl className="grid grid-cols-3 gap-2">
-                        <div className="rounded-xl bg-accent/55 px-3 py-2">
-                          <dt className="text-[11px] font-bold text-accent-text">
-                            New
-                          </dt>
-                          <dd className="mt-0.5 font-display text-lg font-extrabold text-accent-text tabular-nums">
-                            {deck.newCount}
-                          </dd>
-                        </div>
-                        <div className="rounded-xl bg-warning-subtle px-3 py-2">
-                          <dt className="text-[11px] font-bold text-warning">
-                            Learning
-                          </dt>
-                          <dd className="mt-0.5 font-display text-lg font-extrabold text-warning tabular-nums">
-                            {deck.learningCount}
-                          </dd>
-                        </div>
-                        <div className="rounded-xl bg-success-subtle px-3 py-2">
-                          <dt className="text-[11px] font-bold text-success">
-                            Due
-                          </dt>
-                          <dd className="mt-0.5 font-display text-lg font-extrabold text-success tabular-nums">
-                            {deck.dueCount}
-                          </dd>
-                        </div>
-                      </dl>
-
-                      <div className="mt-auto flex gap-2">
-                        <Button
-                          size="default"
-                          variant={deck.totalCards > 0 ? "default" : "outline"}
-                          className="flex-1"
-                          onClick={() =>
-                            openDeck(
-                              deck.id,
-                              deck.totalCards > 0,
-                              deck.totalCards > 0 && ready === 0
-                            )
-                          }
-                        >
-                          {deck.totalCards > 0 ? (
-                            <Play data-icon="inline-start" aria-hidden="true" />
-                          ) : (
-                            <Plus data-icon="inline-start" aria-hidden="true" />
-                          )}
-                          {deck.totalCards > 0
-                            ? ready > 0
-                              ? `Study (${ready})`
-                              : "Study all"
-                            : "Add cards"}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          aria-label={`Manage ${deck.name}`}
-                          onClick={() => openDeck(deck.id)}
-                        >
-                          <Layers aria-hidden="true" />
-                        </Button>
-                      </div>
-                    </article>
-                  )
-                })}
-              </div>
-            )}
-          </section>
-        </div>
-      ) : view === "wrong" ? (
-        <WrongUnansweredPanel />
-      ) : view === "saved" ? (
-        <FavoritesClient
-          embedded
-          onStartReview={() => startReview("FAVORITES")}
-        />
-      ) : (
-        <div className="flex flex-col gap-5">
-          <FilterToolbar
-            aria-label="Filter spaced review queue"
-            chips={reviewChips}
-            onResetAll={resetReviewFilters}
-          >
-            <FilterSegmentGroup
-              value={mode}
-              onValueChange={(next) => {
-                setSubmitError("")
-                setMode(next as ReviewDeckMode)
-              }}
-              options={reviewModeOptions}
-              ariaLabel="Review deck mode"
-            />
-            <div className="flex items-center gap-2">
-              {(subjects.length > 0 || categories.length > 0) && (
-                <FilterPopover
-                  open={reviewFiltersOpen}
-                  onOpenChange={setReviewFiltersOpen}
-                  activeCount={activeReviewFacetCount}
-                  title="Review filters"
-                  onClear={resetReviewFilters}
-                  className="rounded-xl"
-                >
-                  {subjects.length > 0 && (
-                    <FilterField label="Subject">
-                      <Select value={subjectId} onValueChange={setSubjectId}>
-                        <SelectTrigger
-                          aria-label="Filter by subject"
-                          className="h-10 w-full rounded-xl"
-                        >
-                          <SelectValue placeholder="All subjects" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value="ALL">All subjects</SelectItem>
-                            {subjects.map((subject) => (
-                              <SelectItem key={subject.id} value={subject.id}>
-                                {subject.name}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </FilterField>
-                  )}
-                  {categories.length > 0 && (
-                    <FilterField label="Category">
-                      <Select
-                        value={selectedCode || "ALL"}
-                        onValueChange={setSelectedCode}
-                      >
-                        <SelectTrigger
-                          aria-label="Filter by category"
-                          className="h-10 w-full rounded-xl"
-                        >
-                          <SelectValue placeholder="All categories" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value="ALL">All categories</SelectItem>
-                            {categories.map((category) => (
-                              <SelectItem
-                                key={category.id}
-                                value={category.code}
-                              >
-                                {category.name}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </FilterField>
-                  )}
-                </FilterPopover>
-              )}
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="How Spaced Review works"
-                  >
-                    <HelpCircle aria-hidden="true" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent
-                  align="end"
-                  className="w-[min(22rem,calc(100vw-2rem))] rounded-[20px] p-5"
-                >
-                  <div className="flex flex-col gap-3">
-                    <p className="font-display text-base font-extrabold text-foreground">
-                      Choose, Reveal, Rate
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      Again repeats a card during this session. Good and Easy
-                      schedule it further out.
-                    </p>
-                    <Separator />
-                    <div className="flex flex-wrap gap-2 text-xs font-bold text-muted-foreground">
-                      <Badge variant="outline">Space: Reveal</Badge>
-                      <Badge variant="outline">1-4: Rate</Badge>
-                      <Badge variant="outline">F: Save</Badge>
-                    </div>
-                  </div>
-                </PopoverContent>
-              </Popover>
-            </div>
-          </FilterToolbar>
-
-          {/* 2-column Dashboard v3 Spaced Review Layout: Flashcard + Queue Summary */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-stretch">
-            <div className="flex min-w-0 flex-col gap-4">
-              {loadingReviews || switching ? (
-                <div
-                  role="status"
-                  aria-busy="true"
-                  aria-label="Loading review deck"
-                  className={cn(
-                    CARD_SURFACE_CLASS,
-                    "flex flex-col gap-5 p-6 sm:p-8"
-                  )}
-                >
-                  <div className="flex items-center justify-between">
-                    <Skeleton className="h-6 w-40 rounded-full" />
-                    <Skeleton className="size-9 rounded-xl" />
-                  </div>
-                  <Skeleton className="mx-auto h-10 w-3/4 rounded-xl" />
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {[0, 1, 2, 3].map((index) => (
-                      <Skeleton key={index} className="h-14 rounded-xl" />
-                    ))}
-                  </div>
-                  <Skeleton className="h-12 rounded-xl" />
+              <section
+                aria-label="Personal decks"
+                className="overflow-hidden rounded-2xl border border-border bg-surface-elevated shadow-xs"
+              >
+                {/* Header Row */}
+                <div className="grid grid-cols-[minmax(0,1fr)_3.25rem_3.25rem_3.25rem_auto] items-center gap-2 border-b border-border px-4 py-3 text-xs font-bold text-foreground sm:px-6 sm:grid-cols-[minmax(0,1fr)_3.75rem_3.75rem_3.75rem_auto]">
+                  <span>Deck</span>
+                  <span className="text-right">New</span>
+                  <span className="text-right">Learn</span>
+                  <span className="text-right">Due</span>
+                  <span className="w-20 text-right sm:w-28">
+                    <span className="sr-only">Actions</span>
+                  </span>
                 </div>
-              ) : reviewLocked || reviewUnavailable ? (
-                <Empty
-                  className={cn(CARD_SURFACE_CLASS, "p-6 sm:p-10")}
+
+                {/* Hierarchical Rows */}
+                <div className="flex flex-col">
+                  {visibleRows.map(({ node, hasChildren, isExpanded }, idx) => {
+                    const isRoot = node.depth === 0
+                    const deck = node.deck
+                    const ready =
+                      node.newCount + node.learningCount + node.dueCount
+                    const studyLabel =
+                      deck && deck.totalCards > 0
+                        ? ready > 0
+                          ? `Study (${ready})`
+                          : "Study all"
+                        : null
+
+                    return (
+                      <Fragment key={node.path}>
+                        {idx > 0 && isRoot && <Separator className="opacity-65" />}
+                        <div
+                          className={cn(
+                            "group grid grid-cols-[minmax(0,1fr)_3.25rem_3.25rem_3.25rem_auto] items-center gap-2 pr-3 transition-colors hover:bg-muted/55 sm:pr-5 sm:grid-cols-[minmax(0,1fr)_3.75rem_3.75rem_3.75rem_auto]",
+                            isRoot ? "py-2.5" : "py-1.5"
+                          )}
+                          style={{
+                            paddingLeft: `${16 + Math.min(node.depth, 4) * 20}px`,
+                          }}
+                        >
+                          {/* Expand toggle + Deck title */}
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            {hasChildren ? (
+                              <button
+                                type="button"
+                                aria-label={
+                                  isExpanded
+                                    ? `Collapse ${node.label}`
+                                    : `Expand ${node.label}`
+                                }
+                                aria-expanded={isExpanded}
+                                onClick={() => toggleTreePath(node.path)}
+                                className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+                              >
+                                {isExpanded ? (
+                                  <Minus className="size-3" aria-hidden="true" />
+                                ) : (
+                                  <Plus className="size-3" aria-hidden="true" />
+                                )}
+                              </button>
+                            ) : (
+                              <span
+                                className="size-5 shrink-0"
+                                aria-hidden="true"
+                              />
+                            )}
+
+                            <h3 className="min-w-0 truncate">
+                              {deck ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openDeck(
+                                      deck.id,
+                                      deck.totalCards > 0,
+                                      deck.totalCards > 0 && ready === 0
+                                    )
+                                  }
+                                  className={cn(
+                                    "cursor-pointer truncate rounded text-left text-sm hover:text-primary focus-visible:outline-2 focus-visible:outline-ring",
+                                    isRoot
+                                      ? "font-bold text-foreground"
+                                      : "font-medium text-foreground/90"
+                                  )}
+                                >
+                                  {node.label}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleTreePath(node.path)}
+                                  className="cursor-pointer truncate text-left text-sm font-bold text-foreground hover:text-primary"
+                                >
+                                  {node.label}
+                                </button>
+                              )}
+                            </h3>
+                          </div>
+
+                          {/* New / Learn / Due Counts */}
+                          <span
+                            className={cn(
+                              "text-right text-xs font-semibold tabular-nums sm:text-[13px]",
+                              node.newCount > 0
+                                ? "text-primary"
+                                : "text-muted-foreground/55"
+                            )}
+                          >
+                            {node.newCount}
+                          </span>
+                          <span
+                            className={cn(
+                              "text-right text-xs font-semibold tabular-nums sm:text-[13px]",
+                              node.learningCount > 0
+                                ? "text-destructive-text"
+                                : "text-muted-foreground/55"
+                            )}
+                          >
+                            {node.learningCount}
+                          </span>
+                          <span
+                            className={cn(
+                              "text-right text-xs font-semibold tabular-nums sm:text-[13px]",
+                              node.dueCount > 0
+                                ? "text-success"
+                                : "text-muted-foreground/55"
+                            )}
+                          >
+                            {node.dueCount}
+                          </span>
+
+                          {/* Quiet Action Slot (Study pill + Gear dropdown) */}
+                          <div className="flex w-20 items-center justify-end gap-1 sm:w-28">
+                            {deck && studyLabel && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="xs"
+                                onClick={() =>
+                                  openDeck(deck.id, true, ready === 0)
+                                }
+                                className="hidden rounded-full px-2.5 text-xs font-semibold text-primary opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 sm:inline-flex"
+                              >
+                                {studyLabel}
+                              </Button>
+                            )}
+                            {deck ? (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={`${deck.name} options`}
+                                    className="rounded-full text-muted-foreground hover:text-foreground"
+                                  >
+                                    <Settings aria-hidden="true" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent
+                                  align="end"
+                                  className="w-48 rounded-xl p-1"
+                                >
+                                  <DropdownMenuGroup>
+                                    {deck.totalCards > 0 && (
+                                      <DropdownMenuItem
+                                        onClick={() =>
+                                          openDeck(deck.id, true, ready === 0)
+                                        }
+                                      >
+                                        <Play aria-hidden="true" />
+                                        Study now
+                                      </DropdownMenuItem>
+                                    )}
+                                    <DropdownMenuItem
+                                      onClick={() => openDeck(deck.id)}
+                                    >
+                                      <Layers aria-hidden="true" />
+                                      Manage cards
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        openCreateDeck(`${deck.name}::`)
+                                      }
+                                    >
+                                      <FolderPlus aria-hidden="true" />
+                                      Add sub-deck
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        setEditingDeck(deck)
+                                        setDeckDialogOpen(true)
+                                      }}
+                                    >
+                                      <Pencil aria-hidden="true" />
+                                      Edit deck
+                                    </DropdownMenuItem>
+                                  </DropdownMenuGroup>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuGroup>
+                                    <DropdownMenuItem
+                                      variant="destructive"
+                                      disabled={deleteDeckMutation.isPending}
+                                      onClick={() => {
+                                        if (
+                                          window.confirm(
+                                            `Delete "${deck.name}" and its cards?`
+                                          )
+                                        )
+                                          deleteDeckMutation.mutate(deck.id)
+                                      }}
+                                    >
+                                      <Trash2 aria-hidden="true" />
+                                      Delete
+                                    </DropdownMenuItem>
+                                  </DropdownMenuGroup>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label={`Add sub-deck under ${node.label}`}
+                                onClick={() => openCreateDeck(`${node.path}::`)}
+                                className="rounded-full text-muted-foreground hover:text-foreground"
+                              >
+                                <Plus aria-hidden="true" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      </Fragment>
+                    )
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Calm Daily Summary Line */}
+            <p className="text-center text-xs font-medium text-muted-foreground tabular-nums sm:text-[13px]">
+              {todayStats && todayStats.reviewedCount > 0
+                ? `Studied ${todayStats.reviewedCount} cards in ${(todayStats.studySec / 60).toFixed(2)} minutes today (${todayStats.avgSecPerCard}s/card)`
+                : "No cards reviewed yet today — click any deck to begin"}
+            </p>
+          </div>
+        ) : view === "add" ? (
+          <ZenAddCardView
+            decks={decks}
+            onClose={() => selectView("decks")}
+            onCreateDeck={() => openCreateDeck()}
+          />
+        ) : view === "browse" ? (
+          <ZenBrowseCardsView
+            decks={decks}
+            onOpenDeckStudy={(id) => openDeck(id, true, false)}
+          />
+        ) : view === "stats" ? (
+          <ZenStatsView />
+        ) : view === "wrong" ? (
+          <WrongUnansweredPanel />
+        ) : view === "saved" ? (
+          <FavoritesClient
+            embedded
+            onStartReview={() => startReview("FAVORITES")}
+          />
+        ) : (
+          /* ── REVIEW QUEUE (Zen v4 Study Front/Back matching 07b & 07c) ─── */
+          <div className="flex flex-1 flex-col gap-5">
+            <FilterToolbar
+              aria-label="Filter spaced review queue"
+              chips={reviewChips}
+              onResetAll={resetReviewFilters}
+            >
+              <FilterSegmentGroup
+                value={mode}
+                onValueChange={(next) => {
+                  setSubmitError("")
+                  setMode(next as ReviewDeckMode)
+                }}
+                options={reviewModeOptions}
+                ariaLabel="Review deck mode"
+              />
+              <div className="flex items-center gap-2">
+                {(subjects.length > 0 || categories.length > 0) && (
+                  <FilterPopover
+                    open={reviewFiltersOpen}
+                    onOpenChange={setReviewFiltersOpen}
+                    activeCount={activeReviewFacetCount}
+                    title="Review filters"
+                    onClear={resetReviewFilters}
+                    className="rounded-full"
+                  >
+                    {subjects.length > 0 && (
+                      <FilterField label="Subject">
+                        <Select value={subjectId} onValueChange={setSubjectId}>
+                          <SelectTrigger
+                            aria-label="Filter by subject"
+                            className="h-10 w-full rounded-xl"
+                          >
+                            <SelectValue placeholder="All subjects" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="ALL">All subjects</SelectItem>
+                              {subjects.map((subject) => (
+                                <SelectItem key={subject.id} value={subject.id}>
+                                  {subject.name}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </FilterField>
+                    )}
+                    {categories.length > 0 && (
+                      <FilterField label="Category">
+                        <Select
+                          value={selectedCode || "ALL"}
+                          onValueChange={setSelectedCode}
+                        >
+                          <SelectTrigger
+                            aria-label="Filter by category"
+                            className="h-10 w-full rounded-xl"
+                          >
+                            <SelectValue placeholder="All categories" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="ALL">All categories</SelectItem>
+                              {categories.map((category) => (
+                                <SelectItem
+                                  key={category.id}
+                                  value={category.code}
+                                >
+                                  {category.name}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </FilterField>
+                    )}
+                  </FilterPopover>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="How Spaced Review works"
+                  className="rounded-full"
+                  onClick={() => setSharedOpen(true)}
                 >
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <Lock aria-hidden="true" />
-                    </EmptyMedia>
-                    <EmptyTitle>
-                      {reviewLocked
-                        ? "Review Paused During Exam"
-                        : "Could not load cards"}
-                    </EmptyTitle>
-                    <EmptyDescription>
-                      {reviewsQuery.error instanceof ApiError
-                        ? reviewsQuery.error.message
-                        : "Try again."}
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  <EmptyContent>
-                    {reviewLocked ? (
-                      <Button asChild size="lg">
-                        <Link href="/exams">Go to Live Exams</Link>
-                      </Button>
-                    ) : (
+                  <HelpCircle aria-hidden="true" />
+                </Button>
+              </div>
+            </FilterToolbar>
+
+            {loadingReviews || switching ? (
+              <div
+                role="status"
+                aria-busy="true"
+                aria-label="Loading review deck"
+                className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-6 py-12"
+              >
+                <Skeleton className="h-10 w-3/4 rounded-xl" />
+                <div className="grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {[0, 1, 2, 3].map((index) => (
+                    <Skeleton key={index} className="h-12 rounded-xl" />
+                  ))}
+                </div>
+                <Skeleton className="h-10 w-44 rounded-full" />
+              </div>
+            ) : reviewLocked || reviewUnavailable ? (
+              <Empty className="mx-auto max-w-lg py-10">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <Lock aria-hidden="true" />
+                  </EmptyMedia>
+                  <EmptyTitle>
+                    {reviewLocked
+                      ? "Review Paused During Exam"
+                      : "Could not load cards"}
+                  </EmptyTitle>
+                  <EmptyDescription>
+                    {reviewsQuery.error instanceof ApiError
+                      ? reviewsQuery.error.message
+                      : "Try again."}
+                  </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  {reviewLocked ? (
+                    <Button asChild size="lg" className="rounded-full px-6">
+                      <Link href="/exams">Go to Live Exams</Link>
+                    </Button>
+                  ) : (
+                    <Button
+                      size="lg"
+                      className="rounded-full px-6"
+                      onClick={() => void reviewsQuery.refetch()}
+                    >
+                      Retry
+                    </Button>
+                  )}
+                </EmptyContent>
+              </Empty>
+            ) : !current ? (
+              <Empty className="mx-auto max-w-lg py-10">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <CheckCircle2 aria-hidden="true" />
+                  </EmptyMedia>
+                  <EmptyTitle>
+                    {session.reviewed > 0
+                      ? "All Due Cards Reviewed!"
+                      : activeTabMeta.emptyTitle}
+                  </EmptyTitle>
+                  <EmptyDescription>
+                    {session.reviewed > 0
+                      ? "Your progress is saved."
+                      : activeTabMeta.emptyHint}
+                  </EmptyDescription>
+                </EmptyHeader>
+                {session.reviewed > 0 && (
+                  <dl className="grid w-full max-w-sm grid-cols-3 gap-3 py-2 text-center">
+                    <div className="rounded-xl border border-border bg-muted/40 px-3 py-2.5">
+                      <dt className="text-xs font-semibold text-muted-foreground">
+                        Reviewed
+                      </dt>
+                      <dd className="mt-0.5 font-display text-xl font-extrabold tabular-nums">
+                        {session.completed}
+                      </dd>
+                    </div>
+                    <div className="rounded-xl border border-success/25 bg-success-subtle px-3 py-2.5">
+                      <dt className="text-xs font-semibold text-success">
+                        Recalled
+                      </dt>
+                      <dd className="mt-0.5 font-display text-xl font-extrabold text-success tabular-nums">
+                        {session.remembered}
+                      </dd>
+                    </div>
+                    <div className="rounded-xl border border-warning/25 bg-warning-subtle px-3 py-2.5">
+                      <dt className="text-xs font-semibold text-warning">
+                        Repeated
+                      </dt>
+                      <dd className="mt-0.5 font-display text-xl font-extrabold text-warning tabular-nums">
+                        {session.again}
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+                <EmptyContent>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button
+                      variant="outline"
+                      className="rounded-full px-5"
+                      onClick={() => selectView("decks")}
+                    >
+                      Decks
+                    </Button>
+                    {mode !== "NEW" && counts.new > 0 && (
                       <Button
-                        size="lg"
-                        onClick={() => void reviewsQuery.refetch()}
+                        variant="outline"
+                        className="rounded-full px-5"
+                        onClick={() => startReview("NEW")}
                       >
-                        Retry
+                        Study new
                       </Button>
                     )}
-                  </EmptyContent>
-                </Empty>
-              ) : !current ? (
-                <Empty
-                  className={cn(CARD_SURFACE_CLASS, "p-6 sm:p-10")}
-                >
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <CheckCircle2 aria-hidden="true" />
-                    </EmptyMedia>
-                    <EmptyTitle>
-                      {session.reviewed > 0
-                        ? "All Due Cards Reviewed!"
-                        : activeTabMeta.emptyTitle}
-                    </EmptyTitle>
-                    <EmptyDescription>
-                      {session.reviewed > 0
-                        ? "Your progress is saved."
-                        : activeTabMeta.emptyHint}
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  {session.reviewed > 0 && (
-                    <dl className="grid w-full max-w-lg grid-cols-3 gap-3 py-2 text-center">
-                      <div className="rounded-xl bg-muted/65 px-3 py-3">
-                        <dt className="text-xs font-bold text-muted-foreground">
-                          Reviewed
-                        </dt>
-                        <dd className="mt-1 font-display text-2xl font-extrabold tabular-nums">
-                          {session.completed}
-                        </dd>
-                      </div>
-                      <div className="rounded-xl bg-success-subtle px-3 py-3">
-                        <dt className="text-xs font-bold text-success">
-                          Recalled
-                        </dt>
-                        <dd className="mt-1 font-display text-2xl font-extrabold text-success tabular-nums">
-                          {session.remembered}
-                        </dd>
-                      </div>
-                      <div className="rounded-xl bg-warning-subtle px-3 py-3">
-                        <dt className="text-xs font-bold text-warning">
-                          Repeated
-                        </dt>
-                        <dd className="mt-1 font-display text-2xl font-extrabold text-warning tabular-nums">
-                          {session.again}
-                        </dd>
-                      </div>
-                    </dl>
-                  )}
-                  <EmptyContent>
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <Button size="default" onClick={() => selectView("decks")}>
-                        My decks
+                    {session.reviewed > 0 && (
+                      <Button
+                        variant="ghost"
+                        className="rounded-full px-5"
+                        onClick={() => void reviewsQuery.refetch()}
+                      >
+                        <RotateCcw
+                          data-icon="inline-start"
+                          aria-hidden="true"
+                        />
+                        Load more
                       </Button>
-                      {mode !== "NEW" && counts.new > 0 && (
-                        <Button
-                          size="default"
-                          variant="outline"
-                          onClick={() => startReview("NEW")}
-                        >
-                          Study new cards
-                        </Button>
-                      )}
-                      {activeCategory && session.reviewed === 0 && (
-                        <Button
-                          variant="outline"
-                          size="default"
-                          onClick={() => setSelectedCode("ALL")}
-                        >
-                          All categories
-                        </Button>
-                      )}
-                      <Button asChild variant="outline" size="default">
-                        <Link href="/dashboard">Dashboard</Link>
-                      </Button>
-                      {session.reviewed > 0 && (
-                        <Button
-                          variant="ghost"
-                          size="default"
-                          onClick={() => void reviewsQuery.refetch()}
-                        >
-                          <RotateCcw
-                            data-icon="inline-start"
-                            aria-hidden="true"
-                          />
-                          Load more
-                        </Button>
-                      )}
-                    </div>
-                  </EmptyContent>
-                </Empty>
-              ) : (
-                (() => {
-                  const correct = current.question.options.find(
-                    (o) => o.isCorrect
-                  )
-                  const cardStateKey: ReviewCardState =
-                    current.cardState ?? "DUE"
-                  const cardStateMeta = CARD_STATE_META[cardStateKey]
-                  const isPickedCorrect =
-                    session.selectedKey !== null &&
-                    correct?.optionKey === session.selectedKey
-                  const hasExplanation =
-                    current.question.explanation.trim().length > 0
-                  const saved = isCardSaved(current)
-                  const contextTag =
-                    current.question.subjectName ||
-                    current.question.examSourceNames[0]
+                    )}
+                  </div>
+                </EmptyContent>
+              </Empty>
+            ) : (
+              (() => {
+                const correct = current.question.options.find(
+                  (o) => o.isCorrect
+                )
+                const isPickedCorrect =
+                  session.selectedKey !== null &&
+                  correct?.optionKey === session.selectedKey
+                const hasExplanation =
+                  current.question.explanation.trim().length > 0
+                const saved = isCardSaved(current)
+                const remainingNew = session.queue.filter(
+                  (c) => c.cardState === "NEW"
+                ).length
+                const remainingLearn = session.queue.filter(
+                  (c) => c.cardState === "RELEARN"
+                ).length
+                const remainingDue =
+                  session.queue.length - remainingNew - remainingLearn
 
-                  return (
+                return (
+                  <div className="flex flex-1 flex-col justify-between gap-8">
                     <article
                       aria-busy={submitting}
                       key={`${current.question.id}-${session.reviewed}`}
-                      className={cn(
-                        CARD_SURFACE_CLASS,
-                        "flex flex-col gap-6 p-6 sm:p-8"
-                      )}
+                      className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center gap-6 pt-3 pb-4 text-center"
                     >
-                      {/* Flashcard Top Row: Counter + Topic Pills | Add + Bookmark + Session Progress */}
-                      <div className="flex w-full flex-col gap-3">
-                        <div className="flex w-full flex-wrap items-center justify-between gap-3">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Badge variant="accent" className="tabular-nums">
-                              {`Card ${session.completed + 1} of ${totalInSession}`}
-                            </Badge>
-                            {contextTag && (
-                              <Badge variant="outline" className="max-w-56">
-                                <span className="truncate">{contextTag}</span>
-                              </Badge>
-                            )}
-                            <Badge className={cardStateMeta.className}>
-                              {cardStateMeta.label}
-                            </Badge>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <AddToDeckButton
-                              questionId={current.question.id}
-                              className="size-9 rounded-xl"
-                            />
-                            <FavoriteQuestionButton
-                              saved={saved}
-                              disabled={submitting}
-                              className="size-9 rounded-xl"
-                              onToggle={() => handleToggleFavorite(current)}
-                            />
-                          </div>
-                        </div>
-
-                        <Progress
-                          value={progressPercent}
-                          label="Session progress"
-                          className="h-1.5"
-                        />
-                      </div>
-
-                      {/* Centered Bold Prompt */}
-                      <div className="flex flex-col items-center gap-2 pt-2 text-center">
-                        {current.question.topicName && (
-                          <p className="text-xs font-semibold text-muted-foreground">
-                            {current.question.topicName}
-                          </p>
+                      <h2
+                        className={cn(
+                          "max-w-3xl font-display leading-snug tracking-tight text-pretty wrap-anywhere text-foreground",
+                          session.revealed
+                            ? "text-lg font-medium sm:text-xl"
+                            : "text-xl font-semibold sm:text-2xl"
                         )}
-                        <h2 className="max-w-2xl font-display text-2xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-[28px]">
-                          {current.question.statement}
-                        </h2>
-                      </div>
+                      >
+                        {current.question.statement}
+                      </h2>
 
-                      {/* Options Grid */}
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div className="grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-2">
                         {current.question.options.map((opt) => {
                           const isSelected =
                             session.selectedKey === opt.optionKey
@@ -1618,28 +1576,25 @@ export function FsrsDeckClient({
                               aria-pressed={isSelected}
                               onClick={() => handleSelectOption(opt.optionKey)}
                               className={cn(
-                                "group flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-[15px]",
+                                "group flex min-h-12 w-full items-center gap-3 rounded-xl border px-4 py-2.5 text-left text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                                 !session.revealed &&
-                                  "cursor-pointer border-border bg-surface-elevated font-semibold text-foreground hover:border-primary/45 hover:bg-muted/45",
+                                  "cursor-pointer border-border bg-surface-elevated font-medium text-foreground hover:border-primary/45 hover:bg-muted/40",
                                 showCorrect &&
                                   "border-success/45 bg-success-subtle font-bold text-success",
                                 showWrong &&
                                   "border-destructive/45 bg-destructive-subtle font-bold text-destructive-text",
                                 showDimmed &&
-                                  "border-border/60 bg-muted/30 text-muted-foreground"
+                                  "border-border/60 text-muted-foreground"
                               )}
                             >
                               <span
                                 className={cn(
-                                  "flex size-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold transition-colors",
-                                  !session.revealed &&
-                                    "bg-muted text-foreground group-hover:bg-primary group-hover:text-primary-foreground",
-                                  showCorrect &&
-                                    "bg-success text-success-subtle",
-                                  showWrong &&
-                                    "bg-destructive text-destructive-foreground",
-                                  showDimmed &&
-                                    "bg-muted text-muted-foreground"
+                                  "flex size-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold",
+                                  showCorrect
+                                    ? "bg-success text-success-subtle"
+                                    : showWrong
+                                      ? "bg-destructive text-destructive-foreground"
+                                      : "bg-muted text-muted-foreground"
                                 )}
                               >
                                 {opt.optionKey}
@@ -1664,181 +1619,313 @@ export function FsrsDeckClient({
                         })}
                       </div>
 
-                      {!session.revealed ? (
-                        <Button
-                          type="button"
-                          size="lg"
-                          onClick={handleReveal}
-                          aria-label="Reveal Answer & Explanation"
-                          className="h-12 w-full rounded-xl font-extrabold"
+                      {session.revealed && (
+                        <section
+                          aria-label="Answer"
+                          aria-live="polite"
+                          className="flex w-full max-w-3xl flex-col items-center gap-4"
                         >
-                          <Eye data-icon="inline-start" aria-hidden="true" />
-                          <span>Reveal Answer</span>
-                          <Badge className="hidden bg-primary-foreground/20 text-[11px] font-bold text-primary-foreground sm:inline-flex">
-                            Space
-                          </Badge>
-                        </Button>
-                      ) : (
-                        <div className="flex flex-col gap-5">
-                          {/* Soft Accent Answer Reveal Panel */}
-                          <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-2 rounded-2xl border border-primary/20 bg-accent/55 px-5 py-4 text-center">
-                            <div className="flex flex-wrap items-center justify-center gap-2">
-                              <span className="font-display text-base font-extrabold text-accent-text sm:text-lg">
-                                {correct?.optionKey}: {correct?.label}
-                              </span>
-                              {session.selectedKey !== null && (
-                                <Badge
-                                  variant={
-                                    isPickedCorrect ? "success" : "destructive"
-                                  }
-                                >
-                                  {isPickedCorrect ? "Correct" : "Missed"}
-                                </Badge>
-                              )}
-                            </div>
-                            {hasExplanation && (
-                              <SafeRichText
-                                as="p"
-                                className="text-xs leading-relaxed font-semibold text-pretty wrap-anywhere text-foreground/85 sm:text-sm"
-                                content={current.question.explanation}
-                              />
-                            )}
-                            {current.question.examSourceNames.length > 0 && (
-                              <p className="text-[11px] font-semibold text-muted-foreground">
-                                Asked in{" "}
-                                {current.question.examSourceNames.join(", ")}
-                              </p>
-                            )}
-                          </div>
-
+                          <Separator className="my-1" />
+                          <p className="font-display text-2xl leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground sm:text-[26px]">
+                            {correct?.optionKey}: {correct?.label}
+                          </p>
+                          {hasExplanation && (
+                            <SafeRichText
+                              as="p"
+                              className="max-w-2xl text-sm leading-relaxed font-medium text-pretty wrap-anywhere text-foreground/85 sm:text-base"
+                              content={current.question.explanation}
+                            />
+                          )}
                           {submitError && (
-                            <Alert variant="destructive" role="alert">
+                            <Alert
+                              variant="destructive"
+                              role="alert"
+                              className="max-w-xl"
+                            >
                               <AlertDescription className="text-sm font-bold">
                                 {submitError}
                               </AlertDescription>
                             </Alert>
                           )}
+                        </section>
+                      )}
+                    </article>
 
-                          {/* 4 Soft Color-Coded FSRS Rating Buttons */}
-                          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {/* Bottom 3-Zone Anki Dock */}
+                    <footer className="flex flex-wrap items-end justify-between gap-3 pt-2">
+                      <div className="flex items-center gap-2">
+                        <AddToDeckButton
+                          questionId={current.question.id}
+                          className="size-9 rounded-full"
+                        />
+                        <FavoriteQuestionButton
+                          saved={saved}
+                          disabled={submitting}
+                          className="size-9 rounded-full"
+                          onToggle={() => handleToggleFavorite(current)}
+                        />
+                      </div>
+
+                      <div className="flex flex-col items-center gap-2">
+                        {!session.revealed ? (
+                          <>
+                            <div className="flex items-center gap-1.5 text-xs font-bold tabular-nums">
+                              <span className="text-primary">
+                                {remainingNew}
+                              </span>
+                              <span className="text-muted-foreground/60">+</span>
+                              <span className="text-destructive-text">
+                                {remainingLearn}
+                              </span>
+                              <span className="text-muted-foreground/60">+</span>
+                              <span className="text-success">
+                                {remainingDue}
+                              </span>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={handleReveal}
+                              aria-label="Reveal Answer & Explanation"
+                              className="rounded-full border-border px-7 font-bold shadow-xs"
+                            >
+                              Show Answer
+                            </Button>
+                          </>
+                        ) : (
+                          <div className="flex flex-wrap items-end justify-center gap-2.5">
                             {RATING_OPTIONS.map((btn) => {
                               const interval =
-                                btn.rating === 1
-                                  ? "This session"
-                                  : current.intervalPreviews[btn.rating]
+                                current.intervalPreviews[btn.rating]
                               const isSuggested =
                                 (session.selectedKey !== null &&
                                   !isPickedCorrect &&
                                   btn.rating === 1) ||
-                                (isPickedCorrect && btn.rating === 3)
+                                (isPickedCorrect && btn.rating === 3) ||
+                                (session.selectedKey === null &&
+                                  btn.rating === 3)
                               return (
-                                <button
+                                <div
                                   key={btn.rating}
-                                  type="button"
-                                  disabled={submitting}
-                                  aria-label={`[${btn.rating}] ${btn.label} (${interval})`}
-                                  onClick={() => rateCard(btn.rating)}
-                                  className={cn(
-                                    "flex min-h-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-3 py-3 text-sm font-extrabold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
-                                    btn.className,
-                                    isSuggested &&
-                                      "ring-2 ring-ring ring-offset-2 ring-offset-background"
-                                  )}
+                                  className="flex flex-col items-center gap-1"
                                 >
-                                  <span>{btn.label}</span>
-                                  <span className="text-[11px] font-bold tabular-nums opacity-85">
+                                  <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
                                     {interval}
                                   </span>
-                                </button>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={submitting}
+                                    aria-label={`[${btn.rating}] ${btn.label} (${interval})`}
+                                    onClick={() => rateCard(btn.rating)}
+                                    className={cn(
+                                      "min-w-21 rounded-full px-5 font-semibold shadow-xs",
+                                      isSuggested &&
+                                        "border-primary bg-accent font-bold text-accent-text hover:bg-accent/90"
+                                    )}
+                                  >
+                                    {btn.label}
+                                  </Button>
+                                </div>
                               )
                             })}
                           </div>
+                        )}
+                      </div>
 
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border/60 bg-muted/50 px-3.5 py-2 text-xs font-medium text-muted-foreground">
-                            <Keyboard
-                              className="size-3.5 shrink-0"
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="rounded-full px-4 font-semibold"
+                          >
+                            More
+                            <ChevronDown
+                              data-icon="inline-end"
                               aria-hidden="true"
                             />
-                            <span>Shortcuts:</span>
-                            <span>Space reveal answer</span>
-                            <span>1 to 4 rate card</span>
-                            <span>F bookmark</span>
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                          align="end"
+                          className="w-52 rounded-xl p-1"
+                        >
+                          <DropdownMenuGroup>
+                            <DropdownMenuItem
+                              onClick={() => selectView("decks")}
+                            >
+                              <Layers aria-hidden="true" />
+                              Back to decks
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => selectView("wrong")}
+                            >
+                              <Target aria-hidden="true" />
+                              Wrong bank
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => openCreateDeck()}
+                            >
+                              <Plus aria-hidden="true" />
+                              Create deck
+                            </DropdownMenuItem>
+                          </DropdownMenuGroup>
+                          <DropdownMenuSeparator />
+                          <div className="px-2 py-1.5 text-[11px] font-medium text-muted-foreground">
+                            Space reveal, 1–4 rate, F save
                           </div>
-                        </div>
-                      )}
-                    </article>
-                  )
-                })()
-              )}
-            </div>
-
-            {/* Right Queue Summary Card */}
-            <aside
-              aria-label="Queue summary"
-              className={cn(
-                CARD_SURFACE_CLASS,
-                "flex flex-col gap-3.5 p-5 sm:p-6"
-              )}
-            >
-              <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
-                Queue Summary
-              </h2>
-
-              <div className="flex flex-col gap-2.5">
-                <div className="flex items-center justify-between rounded-xl bg-warning-subtle px-4 py-3 text-warning">
-                  <span className="text-sm font-bold">Due Today</span>
-                  <span className="font-display text-lg font-extrabold tabular-nums">
-                    {counts.due}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-xl bg-accent px-4 py-3 text-accent-text">
-                  <span className="text-sm font-bold">Mistakes</span>
-                  <span className="font-display text-lg font-extrabold tabular-nums">
-                    {counts.mistakes}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-xl bg-success-subtle px-4 py-3 text-success">
-                  <span className="text-sm font-bold">
-                    {session.completed > 0 ? "Completed" : "New Cards"}
-                  </span>
-                  <span className="font-display text-lg font-extrabold tabular-nums">
-                    {session.completed > 0 ? session.completed : counts.new}
-                  </span>
-                </div>
-              </div>
-
-              <div className="mt-auto flex flex-col gap-3 pt-2">
-                {!reviewLocked && totalInSession > 0 && (
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground tabular-nums">
-                      <span>Today&apos;s progress</span>
-                      <span className="font-bold text-foreground">
-                        {session.completed} / {totalInSession}
-                      </span>
-                    </div>
-                    <Progress
-                      value={progressPercent}
-                      label="Review progress"
-                      className="h-1.5"
-                    />
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </footer>
                   </div>
-                )}
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="default"
-                  className="w-full border-border/70 bg-muted/70 text-foreground hover:bg-muted"
-                  onClick={() => openCreateDeck()}
-                >
-                  <Plus data-icon="inline-start" aria-hidden="true" />
-                  Create New Deck
-                </Button>
-              </div>
-            </aside>
+                )
+              })()
+            )}
           </div>
+        )}
+      </div>
+
+      {/* Bottom Centered Pill Action Bar on Decks Home (exact Figma v4 match) */}
+      {view === "decks" && (
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="rounded-full px-5 font-semibold shadow-xs"
+            onClick={() => setSharedOpen(true)}
+          >
+            <Globe data-icon="inline-start" aria-hidden="true" />
+            Get Shared
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="rounded-full px-5 font-semibold shadow-xs"
+            onClick={() => openCreateDeck()}
+          >
+            <FolderPlus data-icon="inline-start" aria-hidden="true" />
+            Create Deck
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="rounded-full px-5 font-semibold shadow-xs"
+            onClick={openImportMcqs}
+          >
+            <Upload data-icon="inline-start" aria-hidden="true" />
+            Import File
+          </Button>
         </div>
       )}
+
+      {/* Smart Queues / Shared Dialog */}
+      <Dialog open={sharedOpen} onOpenChange={setSharedOpen}>
+        <DialogContent className="rounded-2xl p-6 sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display text-lg font-extrabold">
+              Smart Queues &amp; Shared Sets
+            </DialogTitle>
+            <DialogDescription className="text-sm">
+              Jump directly into auto-built memory queues or starter nested
+              decks.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-2.5">
+            {(
+              [
+                {
+                  mode: "DUE" as const,
+                  label: "Due today",
+                  count: counts.due,
+                  icon: CalendarCheck,
+                },
+                {
+                  mode: "MISTAKES" as const,
+                  label: "Mistakes",
+                  count: counts.mistakes,
+                  icon: Target,
+                },
+                {
+                  mode: "FAVORITES" as const,
+                  label: "Saved",
+                  count: counts.favorites,
+                  icon: Star,
+                },
+                {
+                  mode: "NEW" as const,
+                  label: "New cards",
+                  count: counts.new,
+                  icon: Layers,
+                },
+              ]
+            ).map(({ mode: m, label, count, icon: Icon }) => (
+              <Button
+                key={m}
+                type="button"
+                variant="outline"
+                className="h-auto justify-between rounded-xl px-4 py-3"
+                onClick={() => {
+                  setSharedOpen(false)
+                  startReview(m)
+                }}
+              >
+                <span className="inline-flex items-center gap-2 font-semibold">
+                  <Icon className="size-4" aria-hidden="true" />
+                  {label}
+                </span>
+                <Badge variant="outline" className="tabular-nums">
+                  {count}
+                </Badge>
+              </Button>
+            ))}
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="w-full rounded-xl"
+            onClick={() => {
+              setSharedOpen(false)
+              selectView("wrong")
+            }}
+          >
+            Open full Wrong Bank
+          </Button>
+          {suggestedDeckPaths.length > 0 && (
+            <>
+              <Separator />
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-bold text-muted-foreground">
+                  From Curriculum Topics
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {suggestedDeckPaths.map((tpl) => (
+                    <Button
+                      key={tpl}
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      className="rounded-full"
+                      onClick={() => {
+                        setSharedOpen(false)
+                        openCreateDeck(tpl)
+                      }}
+                    >
+                      {tpl}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <DeckFormDialog
         open={deckDialogOpen}
@@ -1855,6 +1942,16 @@ export function FsrsDeckClient({
           if (!editingDeck) openDeck(deck.id)
         }}
       />
+
+      {importTargetDeckId && (
+        <ImportQuestionsDialog
+          open={Boolean(importTargetDeckId)}
+          onOpenChange={(open) => {
+            if (!open) setImportTargetDeckId(null)
+          }}
+          deckId={importTargetDeckId}
+        />
+      )}
     </div>
   )
 }
