@@ -102,10 +102,7 @@ import {
   ArrowRight,
   Bell,
   Check,
-  CheckCircle2,
-  Clock,
   Database,
-  FileText,
   FilterX,
   Lock,
   Maximize2,
@@ -115,10 +112,8 @@ import {
   RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
-  Target,
   Timer,
   Trophy,
-  Unlock,
   Users,
   X,
 } from "lucide-react"
@@ -884,11 +879,10 @@ export function ExamRoomClient({
     const remainingPct = Math.max(0, requiredPct - watchPct)
 
     return (
-      <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-3.5">
+      <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-3">
         <PageHeader
           title={videoGate.examTitle}
-          subtitle="ভিডিও ক্লাসটি মনোযোগ দিয়ে দেখুন ও শুনুন, তারপর MCQ পরীক্ষায় অংশগ্রহণ করুন।"
-          icon={<PlayCircle aria-hidden="true" />}
+          className="[&_h1]:whitespace-normal [&_h1]:text-2xl [&_h1]:leading-snug [&_h1]:font-extrabold sm:[&_h1]:text-3xl"
           badge={
             examCategory ? (
               <CategoryBadge brandColor={examCategory.brandColor}>
@@ -915,104 +909,21 @@ export function ExamRoomClient({
           }
         />
 
-        {/* 2-Step Watch → Exam Flow Indicator */}
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <div
-            className={cn(
-              "flex items-center gap-3 rounded-lg border px-3.5 py-2.5 shadow-2xs",
-              watchPct >= requiredPct
-                ? "border-success/35 bg-success-subtle/60"
-                : "border-primary/35 bg-accent/55"
-            )}
-          >
-            <span
-              className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-extrabold tabular-nums",
-                watchPct >= requiredPct
-                  ? "bg-success text-success-subtle"
-                  : "bg-primary text-primary-foreground"
-              )}
-            >
-              {watchPct >= requiredPct ? (
-                <Check className="size-4" aria-hidden="true" />
-              ) : (
-                "01"
-              )}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-extrabold text-foreground">
-                Step 1: Watch YouTube Lesson
-              </p>
-              <p className="truncate text-xs font-bold text-muted-foreground tabular-nums">
-                {watchPct >= requiredPct
-                  ? `Completed (${watchPct}%)`
-                  : isGated
-                    ? `${watchPct}% watched · Need ${requiredPct}% to unlock`
-                    : `${watchPct}% watched · Recommended before exam`}
-              </p>
-            </div>
-          </div>
-
-          <div
-            className={cn(
-              "flex items-center gap-3 rounded-lg border px-3.5 py-2.5 shadow-2xs",
-              canStart
-                ? "border-success/35 bg-surface-elevated"
-                : "border-border bg-muted/40"
-            )}
-          >
-            <span
-              className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-extrabold tabular-nums",
-                canStart
-                  ? "bg-success-subtle text-success"
-                  : "bg-muted text-muted-foreground"
-              )}
-            >
-              {canStart ? (
-                <Unlock className="size-4" aria-hidden="true" />
-              ) : (
-                <Lock className="size-4" aria-hidden="true" />
-              )}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-extrabold text-foreground">
-                Step 2: Take MCQ Exam
-              </p>
-              <p className="truncate text-xs font-bold text-muted-foreground">
-                {canStart
-                  ? "Unlocked — Ready whenever you are!"
-                  : `Locked until you watch ${requiredPct}% of the lesson`}
-              </p>
-            </div>
-          </div>
-        </div>
-
         {error && (
           <Alert variant="destructive" role="alert">
             <AlertDescription className="font-bold">{error}</AlertDescription>
           </Alert>
         )}
 
-        <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-12">
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-12">
           {/* Left: Interactive YouTube Video Classroom */}
           <div className="flex min-w-0 flex-col gap-3 lg:col-span-8">
-            <Card className={cn(CARD_SURFACE_CLASS, "py-3")} >
-              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-text">
-                    <PlayCircle className="size-4.5" aria-hidden="true" />
-                  </span>
-                  <CardTitle className="truncate font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
-                    <h2>{lesson.title}</h2>
-                  </CardTitle>
-                </div>
-                <Badge
-                  variant={isGated ? "warning" : "accent"}
-                  className="shrink-0 rounded-sm px-2 py-0.5 text-xs font-extrabold"
-                >
-                  {isGated ? `Watch ${requiredPct}% Required` : "Video Lesson"}
-                </Badge>
+            <Card className={cn(CARD_SURFACE_CLASS, "gap-3 py-3 shadow-none")} >
+              <CardHeader className="gap-1.5 px-3 sm:px-4">
+                <p className="text-sm font-bold text-primary">Step 1: Watch YouTube Lesson</p>
+                <CardTitle className="font-display text-lg leading-relaxed font-extrabold text-pretty text-foreground sm:text-xl">
+                  <h2>{lesson.title}</h2>
+                </CardTitle>
               </CardHeader>
               <CardContent className="px-3.5 sm:px-4">
                 <YouTubeLessonPlayer
@@ -1028,131 +939,72 @@ export function ExamRoomClient({
 
           {/* Right: Exam Brief & Unlock Action Card */}
           <Card
-            className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 py-3 lg:col-span-4")}
+            className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-3 py-3 shadow-none lg:col-span-4 lg:sticky lg:top-4")}
           >
             <CardHeader className="px-3.5 sm:px-4">
-              <CardTitle className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
-                <h2>Exam Readiness</h2>
+              <p className="mb-1 text-sm font-bold text-primary">Step 2: Take MCQ Exam</p>
+              <CardTitle className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                <h2>Exam details</h2>
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-3 px-3.5 sm:px-4">
-              <div className="grid grid-cols-2 gap-2 tabular-nums">
-                <div className="rounded-md border border-border bg-muted/35 p-2.5">
-                  <p className="text-xs font-bold text-muted-foreground">
-                    Questions
-                  </p>
-                  <p className="mt-0.5 flex items-center gap-1.5 text-lg font-extrabold text-foreground">
-                    <FileText
-                      className="size-4 text-accent-text"
-                      aria-hidden="true"
-                    />
-                    {videoGate.questionCount}
-                  </p>
+              <dl className="divide-y divide-border/50 text-sm">
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <dt className="font-semibold text-muted-foreground">Questions</dt>
+                  <dd className="text-xl font-extrabold text-foreground tabular-nums">{videoGate.questionCount}</dd>
                 </div>
-                <div className="rounded-md border border-border bg-muted/35 p-2.5">
-                  <p className="text-xs font-bold text-muted-foreground">
-                    Duration
-                  </p>
-                  <p className="mt-0.5 flex items-center gap-1.5 text-lg font-extrabold text-foreground">
-                    <Clock
-                      className="size-4 text-accent-text"
-                      aria-hidden="true"
-                    />
-                    {videoGate.durationMin}m
-                  </p>
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <dt className="font-semibold text-muted-foreground">Duration</dt>
+                  <dd className="text-xl font-extrabold text-foreground tabular-nums">{selectedExamMode === "OMR" ? videoGate.durationMin + (videoGate.omrExtraMin ?? 15) : videoGate.durationMin}<span className="ml-1 text-sm font-bold text-muted-foreground">min</span></dd>
                 </div>
-                <div className="rounded-md border border-border bg-muted/35 p-2.5">
-                  <p className="text-xs font-bold text-muted-foreground">
-                    Marking
-                  </p>
-                  <p className="mt-0.5 text-sm font-extrabold text-foreground">
-                    +{formatCentiMarks(videoGate.marksPerCorrectCenti)} / −
-                    {formatCentiMarks(videoGate.negativeMarkCenti)}
-                  </p>
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <dt className="font-semibold text-muted-foreground">Marking</dt>
+                  <dd className="text-base font-extrabold text-foreground tabular-nums">+{formatCentiMarks(videoGate.marksPerCorrectCenti)} / −{formatCentiMarks(videoGate.negativeMarkCenti)}</dd>
                 </div>
-                <div className="rounded-md border border-border bg-muted/35 p-2.5">
-                  <p className="text-xs font-bold text-muted-foreground">
-                    Watch Gate
-                  </p>
-                  <p className="mt-0.5 flex items-center gap-1 text-sm font-extrabold text-foreground">
-                    <Target
-                      className="size-3.5 text-accent-text"
-                      aria-hidden="true"
-                    />
-                    {isGated ? `${requiredPct}% required` : "Optional"}
-                  </p>
-                </div>
-              </div>
-
-              <div
-                className={cn(
-                  "rounded-md border px-3 py-2.5 text-xs leading-relaxed font-bold",
-                  canStart
-                    ? "border-success/30 bg-success-subtle/70 text-success"
-                    : "border-warning/30 bg-warning-subtle/70 text-warning"
-                )}
-              >
-                {canStart ? (
-                  <p className="flex items-start gap-2">
-                    <CheckCircle2
-                      className="mt-0.5 size-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>
-                      {watchPct >= requiredPct
-                        ? "অভিনন্দন! ভিডিও ক্লাস দেখা সম্পন্ন হয়েছে — এখনই MCQ পরীক্ষা শুরু করতে পারবেন।"
-                        : "আপনি আগে ভিডিও ক্লাসটি দেখে নিতে পারেন অথবা সরাসরি MCQ পরীক্ষা শুরু করতে পারেন।"}
-                    </span>
-                  </p>
-                ) : (
-                  <p className="flex items-start gap-2">
-                    <Lock
-                      className="mt-0.5 size-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>
-                      MCQ পরীক্ষা আনলক করতে ভিডিও ক্লাসটির আরও{" "}
-                      <strong className="tabular-nums">{remainingPct}%</strong>{" "}
-                      দেখুন ও শুনুন।
-                    </span>
-                  </p>
-                )}
-              </div>
+              </dl>
+              {isGated && !canStart && (
+                <p className="flex items-start gap-2 rounded-lg bg-warning-subtle/50 p-3 text-sm leading-relaxed font-semibold text-warning" role="status">
+                  <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  আরও {remainingPct}% ভিডিও দেখলে পরীক্ষা শুরু করতে পারবেন।
+                </p>
+              )}
 
               {/* In-App vs OMR Exam Mode Choice */}
               {videoGate.supportsOmr !== false && (
-                <div className="flex flex-col gap-1.5 rounded-md border border-border bg-muted/30 p-3">
-                  <span className="text-xs font-extrabold text-foreground">
-                    আপনি কীভাবে পরীক্ষা দিতে চান?
+                <div className="flex flex-col gap-2 border-t border-border/50 pt-3">
+                  <span className="text-sm font-bold text-foreground">
+                    Exam mode
                   </span>
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
                       onClick={() => setSelectedExamMode("IN_APP")}
+                      aria-pressed={selectedExamMode === "IN_APP"}
                       className={cn(
-                        "rounded-md border px-2.5 py-2 text-left text-xs font-bold transition-colors",
+                        "min-h-12 rounded-lg border px-3 py-2 text-left text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                         selectedExamMode === "IN_APP"
                           ? "border-primary bg-accent text-accent-text"
                           : "border-border bg-surface-elevated text-foreground hover:bg-muted/50"
                       )}
                     >
                       <div>In-App</div>
-                      <div className="text-[11px] font-semibold opacity-75">
+                      <div className="mt-0.5 text-xs font-semibold opacity-75">
                         {videoGate.durationMin}m
                       </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => setSelectedExamMode("OMR")}
+                      aria-pressed={selectedExamMode === "OMR"}
                       className={cn(
-                        "rounded-md border px-2.5 py-2 text-left text-xs font-bold transition-colors",
+                        "min-h-12 rounded-lg border px-3 py-2 text-left text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                         selectedExamMode === "OMR"
                           ? "border-primary bg-accent text-accent-text"
                           : "border-border bg-surface-elevated text-foreground hover:bg-muted/50"
                       )}
                     >
                       <div>OMR Mode</div>
-                      <div className="text-[11px] font-semibold opacity-75">
+                      <div className="mt-0.5 text-xs font-semibold opacity-75">
                         {videoGate.durationMin + (videoGate.omrExtraMin ?? 15)}m
                         (+{videoGate.omrExtraMin ?? 15}m)
                       </div>
@@ -1178,7 +1030,7 @@ export function ExamRoomClient({
                 size="default"
                 disabled={!canStart || startingFromGate}
                 onClick={() => void handleStartExamClick()}
-                className="h-10 w-full rounded-md text-sm font-extrabold"
+                className="h-12 w-full rounded-lg text-base font-extrabold"
               >
                 {startingFromGate ? (
                   <>

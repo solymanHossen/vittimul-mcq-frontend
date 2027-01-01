@@ -1,6 +1,5 @@
 "use client"
 
-import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import api from "@/lib/api"
@@ -11,17 +10,8 @@ import {
   getYouTubeWatchUrl,
 } from "@/lib/youtube"
 import type { UserVideoProgressSummary, VideoLesson } from "@/types/domain"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import {
-  CheckCircle2,
-  Clock,
-  ExternalLink,
-  PauseCircle,
-  PlayCircle,
-  Volume2,
-} from "lucide-react"
+import { ExternalLink } from "lucide-react"
 
 interface YouTubePlayerInstance {
   getCurrentTime?: () => number
@@ -388,100 +378,34 @@ export function YouTubeLessonPlayer({
         )}
       </div>
 
-      {/* Live Watch Progress & Playback Strip */}
-      <div className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-2 p-3")} >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            {isUnlocked && watchPercent >= effectiveRequired ? (
-              <Badge
-                variant="success"
-                className="gap-1 rounded-sm px-2 py-0.5 text-xs font-extrabold"
-              >
-                <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                Lesson Completed
-              </Badge>
-            ) : playerStatus === "playing" ? (
-              <Badge
-                variant="accent"
-                className="gap-1 rounded-sm px-2 py-0.5 text-xs font-extrabold"
-              >
-                <Volume2 className="size-3.5" aria-hidden="true" />
-                Watching Live
-              </Badge>
-            ) : playerStatus === "paused" ? (
-              <Badge
-                variant="warning"
-                className="gap-1 rounded-sm px-2 py-0.5 text-xs font-extrabold"
-              >
-                <PauseCircle className="size-3.5" aria-hidden="true" />
-                Paused
-              </Badge>
-            ) : (
-              <Badge
-                variant="outline"
-                className="gap-1 rounded-sm px-2 py-0.5 text-xs font-extrabold text-foreground"
-              >
-                <PlayCircle className="size-3.5 text-accent-text" aria-hidden="true" />
-                Play Video to Track Progress
-              </Badge>
-            )}
-
-            <span className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground tabular-nums">
-              <Clock className="size-3.5" aria-hidden="true" />
-              {formatVideoDuration(watchedSec)}
-              {durationSec > 0 ? ` / ${formatVideoDuration(durationSec)}` : ""}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                "text-xs font-extrabold tabular-nums sm:text-sm",
-                watchPercent >= effectiveRequired
-                  ? "text-success"
-                  : "text-foreground"
-              )}
-            >
-              {watchPercent}%
-              {requireWatch ? ` / ${effectiveRequired}% required` : " watched"}
-            </span>
-            <Button
-              asChild
-              variant="ghost"
-              size="xs"
-              className="h-7 px-2 text-xs font-bold text-muted-foreground hover:text-foreground"
-            >
-              <a
-                href={getYouTubeWatchUrl(video.youtubeVideoId)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                YouTube
-                <ExternalLink data-icon="inline-end" aria-hidden="true" />
-              </a>
-            </Button>
-          </div>
-        </div>
-
+      <div className="flex items-center gap-2.5 px-0.5 text-sm font-bold tabular-nums sm:gap-3">
+        <span className="shrink-0 whitespace-nowrap text-muted-foreground">
+          {formatVideoDuration(watchedSec)}
+          {durationSec > 0 ? ` / ${formatVideoDuration(durationSec)}` : ""}
+        </span>
         <Progress
           value={watchPercent}
           label={`${video.title} watch progress`}
-          className="h-2"
-          indicatorClassName={
-            watchPercent >= effectiveRequired ? "bg-success" : "bg-primary"
-          }
+          className="h-1.5 min-w-4 flex-1"
+          indicatorClassName={watchPercent >= effectiveRequired ? "bg-success" : "bg-primary"}
         />
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
-          <span>
-            {requireWatch && watchPercent < effectiveRequired
-              ? "Fast-forwarding does not count — watch & listen carefully to unlock the MCQ exam."
-              : "Your watch progress is saved automatically across devices."}
-          </span>
-          {syncing && (
-            <span className="font-bold text-accent-text">Saving…</span>
-          )}
-        </div>
+        <span className={cn("shrink-0 text-sm font-extrabold", isUnlocked && watchPercent >= effectiveRequired ? "text-success" : "text-foreground")}>
+          {watchPercent}%
+          {requireWatch && <span className="ml-1 text-xs font-bold text-muted-foreground">/ {effectiveRequired}%</span>}
+        </span>
+        <a
+          href={getYouTubeWatchUrl(video.youtubeVideoId)}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Open lesson on YouTube"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <ExternalLink className="size-3.5" aria-hidden="true" />
+        </a>
+        <span className="sr-only" role="status">
+          {syncing ? "Saving progress" : playerStatus === "paused" ? "Paused" : playerStatus === "playing" ? "Playing" : ""}
+          {requireWatch && watchPercent < effectiveRequired ? ". Watch the lesson to unlock the exam; seeking ahead does not count." : ""}
+        </span>
       </div>
     </div>
   )
