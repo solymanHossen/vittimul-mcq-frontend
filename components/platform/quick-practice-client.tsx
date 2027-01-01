@@ -54,7 +54,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -62,13 +61,20 @@ import {
   ArrowLeft,
   ChevronRight,
   Clock,
+  Flame,
+  Keyboard,
   Layers,
-  Plus,
+  Play,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Target,
   Zap,
 } from "lucide-react"
+
+interface ShellStreakSummary {
+  streakDays?: number
+}
 
 interface CurriculumPayload {
   subjects: Subject[]
@@ -97,6 +103,84 @@ const DIFFICULTY_OPTIONS: Array<{ value: SprintDifficulty; label: string }> = [
   { value: "3", label: "Medium" },
   { value: "4", label: "Hard" },
 ]
+
+const SPRINT_COUNT_META: Record<
+  (typeof SPRINT_COUNTS)[number],
+  { subtitle: string; badge?: string }
+> = {
+  5: { subtitle: "5 min warmup" },
+  10: { subtitle: "8 min sprint" },
+  20: { subtitle: "15 min focused", badge: "Best pace" },
+  30: { subtitle: "23 min deep" },
+}
+
+const SMART_PRESETS = [
+  {
+    key: "preset_warmup",
+    title: "Daily Warmup",
+    meta: "10 Qs  8 min  Mixed topics",
+    tag: "Quick",
+    badgeVariant: "accent" as const,
+    iconToneClass: "bg-accent text-accent-text",
+    icon: Sparkles,
+    mode: "CUSTOM_PRACTICE" as const,
+    count: 10,
+    durationMin: 8,
+    featured: false,
+  },
+  {
+    key: "preset_weak",
+    title: "Weak Topics Drill",
+    meta: "15 Qs  12 min  Adaptive focus",
+    tag: "Top Pick",
+    badgeVariant: "warning" as const,
+    iconToneClass: "bg-warning-subtle text-warning",
+    icon: Target,
+    mode: "FIX_IT_CUSTOM" as const,
+    count: 15,
+    durationMin: 12,
+    featured: true,
+  },
+  {
+    key: "preset_pace",
+    title: "Exam Pace Sprint",
+    meta: "25 Qs  19 min  -0.50 negative",
+    tag: "BCS Pace",
+    badgeVariant: "success" as const,
+    iconToneClass: "bg-success-subtle text-success",
+    icon: Clock,
+    mode: "CUSTOM_PRACTICE" as const,
+    count: 25,
+    durationMin: 19,
+    featured: false,
+  },
+] as const
+
+function getMasteryTone(score: number): {
+  textClass: string
+  barClass: string
+  iconToneClass: string
+} {
+  if (score >= 70) {
+    return {
+      textClass: "text-success",
+      barClass: "bg-success",
+      iconToneClass: "bg-success-subtle text-success",
+    }
+  }
+  if (score >= 60) {
+    return {
+      textClass: "text-warning",
+      barClass: "bg-warning",
+      iconToneClass: "bg-warning-subtle text-warning",
+    }
+  }
+  return {
+    textClass: "text-destructive-text",
+    barClass: "bg-destructive",
+    iconToneClass: "bg-destructive-subtle text-destructive-text",
+  }
+}
 
 function getSprintMinutes(count: number): number {
   return Math.max(5, Math.min(180, Math.round(count * 0.75)))
@@ -164,6 +248,19 @@ export function QuickPracticeClient({
       return res.data
     },
     placeholderData: keepPreviousData,
+  })
+
+  // Reuse the shell summary already cached by WorkspaceShell (no duplicate fetch).
+  const shellQuery = useQuery({
+    queryKey: queryKeys.workspaceSummary(true),
+    queryFn: async ({ signal }) => {
+      const res = await api.get<ShellStreakSummary>(
+        "/workspace/summary?shell=true",
+        { signal }
+      )
+      return res.data
+    },
+    staleTime: 60 * 1000,
   })
 
   const data = curriculumQuery.data ?? null
@@ -312,12 +409,44 @@ export function QuickPracticeClient({
 
   const sprintModeOptions: FilterSegmentOption[] = useMemo(
     () => [
-      { value: "TIMED", label: `Timed (${sprintMinutes} min)` },
-      { value: "UNTIMED", label: "Untimed Learning" },
-      { value: "WEAK", label: "Weak Topics Only" },
+      { value: "TIMED", label: "Timed" },
+      { value: "UNTIMED", label: "Untimed" },
+      { value: "WEAK", label: "Weak Topics" },
     ],
-    [sprintMinutes]
+    []
   )
+
+  const streakDays =
+    typeof shellQuery.data?.streakDays === "number"
+      ? shellQuery.data.streakDays
+      : 0
+
+  const weakTopicCount = useMemo(() => {
+    if (!data) return 0
+    return data.topicMastery.filter((m) => m.masteryScore < 65).length
+  }, [data])
+
+  const overallMastery = useMemo(() => {
+    if (!data || data.topicMastery.length === 0) return null
+    const sum = data.topicMastery.reduce((acc, m) => acc + m.masteryScore, 0)
+    return Math.round(sum / data.topicMastery.length)
+  }, [data])
+
+  const activeFocusMastery = sprintSubject
+    ? sprintSubject.avgMastery
+    : overallMastery
+
+  const targetPaceLabel =
+    sprintMode === "UNTIMED"
+      ? "Self-paced"
+      : `${Math.round((sprintMinutes * 60) / Math.max(1, activeSprint))}s / Q`
+
+  const handleResetBuilder = () => {
+    setSprintSubjectId("ALL")
+    setSprintDifficulty("ALL")
+    setActiveSprint(20)
+    setSprintMode("TIMED")
+  }
 
   const handleLaunchSprint = () => {
     const resolvedSubjectId =
@@ -585,240 +714,32 @@ export function QuickPracticeClient({
         <>
           <PageHeader
             title="Quick Practice"
-            subtitle="Build a focused MCQ sprint in seconds and launch right away."
+            subtitle="Pick a one-tap preset or build a focused MCQ sprint matched to your mastery."
             actions={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  openModal({
-                    title: "Customized Mock Test",
-                    showSelectors: true,
-                  })
-                }
-              >
-                <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
-                Custom Test
-              </Button>
-            }
-          />
-
-          {/* Main 2-column Sprint Configurator + Sticky Session Summary */}
-          <section
-            aria-label="Sprint configurator"
-            className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start"
-          >
-            <div
-              className={cn(
-                CARD_SURFACE_CLASS,
-                "flex min-w-0 flex-col gap-6 p-5 sm:p-6"
-              )}
-            >
-              {/* Step 1: Select subject */}
-              <div className="flex flex-col gap-2.5">
-                <p className="font-display text-sm font-extrabold text-foreground">
-                  1. Select subject
-                </p>
-                <ToggleGroup
-                  type="single"
-                  value={sprintSubjectId}
-                  onValueChange={(value) => {
-                    if (value) setSprintSubjectId(value)
-                  }}
-                  aria-label="Select subject"
-                  className="flex flex-wrap justify-start gap-2"
-                >
-                  <ToggleGroupItem
-                    value="ALL"
-                    className="h-9 rounded-full border border-border bg-surface-elevated px-3.5 text-xs font-bold text-foreground transition-colors hover:bg-muted/60 data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:font-extrabold data-[state=on]:text-accent-text"
+              <div className="flex flex-wrap items-center gap-2">
+                {streakDays > 0 && (
+                  <Badge
+                    variant="warning"
+                    className="h-8 gap-1.5 px-3 text-xs font-bold tabular-nums"
                   >
-                    All Mixed
-                  </ToggleGroupItem>
-                  {subjects.map((subject) => (
-                    <ToggleGroupItem
-                      key={subject.id}
-                      value={subject.id}
-                      className="h-9 rounded-full border border-border bg-surface-elevated px-3.5 text-xs font-bold text-foreground transition-colors hover:bg-muted/60 data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:font-extrabold data-[state=on]:text-accent-text"
-                    >
-                      {subject.name}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </div>
-
-              {/* Step 2: Difficulty Level */}
-              <div className="flex flex-col gap-2.5">
-                <p className="font-display text-sm font-extrabold text-foreground">
-                  2. Difficulty Level
-                </p>
-                <ToggleGroup
-                  type="single"
-                  value={sprintDifficulty}
-                  onValueChange={(value) => {
-                    if (value) setSprintDifficulty(value as SprintDifficulty)
-                  }}
-                  aria-label="Difficulty level"
-                  className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-4"
-                >
-                  {DIFFICULTY_OPTIONS.map((opt) => (
-                    <ToggleGroupItem
-                      key={opt.value}
-                      value={opt.value}
-                      className="h-11 rounded-xl border border-border bg-surface-elevated text-sm font-bold text-foreground transition-colors hover:bg-muted/50 data-[state=on]:border-primary data-[state=on]:bg-accent/60 data-[state=on]:font-extrabold data-[state=on]:text-accent-text"
-                    >
-                      {opt.label}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </div>
-
-              {/* Step 3: Question Count */}
-              <div className="flex flex-col gap-2.5">
-                <p className="font-display text-sm font-extrabold text-foreground">
-                  3. Question Count
-                </p>
-                <ToggleGroup
-                  type="single"
-                  value={String(activeSprint)}
-                  onValueChange={(value) => {
-                    if (value) setActiveSprint(Number(value))
-                  }}
-                  aria-label="Question count"
-                  className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-4"
-                >
-                  {SPRINT_COUNTS.map((count) => (
-                    <ToggleGroupItem
-                      key={count}
-                      value={String(count)}
-                      className="h-14 rounded-xl border border-border bg-surface-elevated font-display text-base font-extrabold text-foreground tabular-nums transition-colors hover:bg-muted/50 data-[state=on]:border-2 data-[state=on]:border-primary data-[state=on]:bg-accent/50 data-[state=on]:text-accent-text"
-                    >
-                      {count} Qs
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </div>
-
-              {/* Step 4: Mode */}
-              <div className="flex flex-col gap-2.5">
-                <p className="font-display text-sm font-extrabold text-foreground">
-                  4. Mode
-                </p>
-                <FilterSegmentGroup
-                  value={sprintMode}
-                  onValueChange={(value) => setSprintMode(value as SprintMode)}
-                  options={sprintModeOptions}
-                  ariaLabel="Practice mode"
-                />
-              </div>
-            </div>
-
-            {/* Sticky Session Summary Card */}
-            <aside
-              aria-label="Session summary"
-              className={cn(
-                CARD_SURFACE_CLASS,
-                "flex flex-col gap-5 p-5 sm:p-6 lg:sticky lg:top-6"
-              )}
-            >
-              <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
-                Session Summary
-              </h2>
-
-              <dl className="flex flex-col gap-3.5 text-sm">
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="font-medium text-muted-foreground">Subject</dt>
-                  <dd className="truncate font-extrabold text-foreground">
-                    {sprintSubject ? sprintSubject.name : "All Mixed"}
-                  </dd>
-                </div>
-                <Separator className="bg-border/60" />
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="font-medium text-muted-foreground">
-                    Difficulty
-                  </dt>
-                  <dd className="font-extrabold text-foreground">
-                    {sprintMode === "WEAK" ? "Adaptive" : sprintDifficultyLabel}
-                  </dd>
-                </div>
-                <Separator className="bg-border/60" />
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="font-medium text-muted-foreground">
-                    Questions
-                  </dt>
-                  <dd className="font-extrabold text-foreground tabular-nums">
-                    {activeSprint} MCQs
-                  </dd>
-                </div>
-                <Separator className="bg-border/60" />
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="font-medium text-muted-foreground">
-                    Time Limit
-                  </dt>
-                  <dd className="font-extrabold text-foreground tabular-nums">
-                    {sprintMode === "UNTIMED"
-                      ? "Untimed"
-                      : `${sprintMinutes} Minutes`}
-                  </dd>
-                </div>
-                <Separator className="bg-border/60" />
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="font-medium text-muted-foreground">
-                    Negative Marking
-                  </dt>
-                  <dd className="font-extrabold text-foreground tabular-nums">
-                    -0.50 per wrong
-                  </dd>
-                </div>
-              </dl>
-
-              <Button
-                type="button"
-                size="lg"
-                disabled={quickLaunchingId !== null}
-                onClick={handleLaunchSprint}
-                className="h-11 w-full rounded-xl text-sm font-extrabold"
-              >
-                {isSprintLaunching && <Spinner data-icon="inline-start" />}
-                {isSprintLaunching
-                  ? "Starting Sprint..."
-                  : "Start Practice Sprint"}
-              </Button>
-            </aside>
-          </section>
-
-          {/* Subject Browser & Chapter Drill-down */}
-          <section
-            aria-label="Browse by subject"
-            className="flex flex-col gap-4 pt-2"
-          >
-            <FilterToolbar
-              aria-label="Search subjects"
-              chips={rootChips}
-              onResetAll={() => setSearch("")}
-            >
-              <div className="flex flex-col gap-0.5">
-                <h2 className="font-display text-lg font-extrabold tracking-tight text-foreground">
-                  Browse by Subject
-                </h2>
-                <p className="text-xs font-semibold text-muted-foreground">
-                  Drill into chapters, check mastery progress, and start chapter tests.
-                </p>
-              </div>
-
-              <div className="flex flex-1 items-center gap-2.5 xl:max-w-md xl:justify-end">
-                <FilterSearchInput
-                  value={search}
-                  onChange={setSearch}
-                  placeholder="Search subjects or chapters in English or বাংলা..."
-                  ariaLabel="Search subjects or chapters"
-                  className="rounded-xl"
-                />
+                    <Flame className="size-3.5" aria-hidden="true" />
+                    {streakDays}d streak
+                  </Badge>
+                )}
+                {weakTopicCount > 0 && (
+                  <Badge
+                    variant="destructive"
+                    className="h-8 gap-1.5 px-3 text-xs font-bold tabular-nums"
+                  >
+                    <Target className="size-3.5" aria-hidden="true" />
+                    {weakTopicCount} Weak {weakTopicCount === 1 ? "topic" : "topics"}
+                  </Badge>
+                )}
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="shrink-0"
+                  className="h-9 rounded-xl"
                   onClick={() =>
                     openModal({
                       title: "Customized Mock Test",
@@ -826,9 +747,476 @@ export function QuickPracticeClient({
                     })
                   }
                 >
-                  <Plus data-icon="inline-start" aria-hidden="true" />
-                  Create Test
+                  <SlidersHorizontal
+                    data-icon="inline-start"
+                    aria-hidden="true"
+                  />
+                  Custom Test
                 </Button>
+              </div>
+            }
+          />
+
+          {/* Row 1: One-Tap Smart Presets */}
+          <section
+            aria-label="Ready practice presets"
+            className="grid grid-cols-1 gap-3.5 md:grid-cols-3"
+          >
+            {SMART_PRESETS.map((preset) => {
+              const PresetIcon = preset.icon
+              const isLaunching = quickLaunchingId === preset.key
+              return (
+                <div
+                  key={preset.key}
+                  className={cn(
+                    CARD_SURFACE_CLASS,
+                    "flex min-w-0 items-center gap-3 rounded-[18px] px-4 py-3.5",
+                    preset.featured &&
+                      "border-primary/40 bg-accent/25"
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                      preset.iconToneClass
+                    )}
+                  >
+                    <PresetIcon
+                      className="size-4.5"
+                      strokeWidth={1.9}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="truncate font-display text-sm font-extrabold text-foreground">
+                        {preset.title}
+                      </p>
+                      <Badge
+                        variant={preset.badgeVariant}
+                        className="shrink-0 px-2 py-0 text-[10.5px]"
+                      >
+                        {preset.tag}
+                      </Badge>
+                    </div>
+                    <p className="mt-0.5 truncate text-xs font-semibold text-muted-foreground">
+                      {preset.meta}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={preset.featured ? "default" : "outline"}
+                    disabled={quickLaunchingId !== null}
+                    onClick={() =>
+                      void handleInstantLaunch(preset.key, {
+                        mode: preset.mode,
+                        durationMin: preset.durationMin,
+                        maxQuestions: preset.count,
+                        title: `${preset.title} (${preset.count} Qs)`,
+                      })
+                    }
+                    className={cn(
+                      "h-8.5 shrink-0 rounded-[10px] px-3 text-xs font-bold",
+                      !preset.featured &&
+                        "border-border/70 bg-muted/75 text-foreground hover:bg-muted"
+                    )}
+                  >
+                    {isLaunching ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <Play data-icon="inline-start" aria-hidden="true" />
+                    )}
+                    Start
+                  </Button>
+                </div>
+              )
+            })}
+          </section>
+
+          {/* Row 2: Equal-height Sprint Builder + Live Session Preview */}
+          <section
+            aria-label="Sprint configurator"
+            className="grid grid-cols-1 gap-4.5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-stretch"
+          >
+            <div
+              className={cn(
+                CARD_SURFACE_CLASS,
+                "flex min-w-0 flex-col justify-between gap-5 p-5 sm:p-6"
+              )}
+            >
+              <div className="flex flex-col gap-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-[17px]">
+                      Build Your Sprint
+                    </h2>
+                    <Badge variant="secondary" className="font-semibold text-muted-foreground">
+                      3 fast steps
+                    </Badge>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleResetBuilder}
+                    className="text-xs font-bold text-accent-text transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    Reset
+                  </button>
+                </div>
+
+                {/* Step 1: Choose subject */}
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-extrabold text-accent-text">
+                      1
+                    </span>
+                    <p className="font-display text-[13.5px] font-extrabold text-foreground">
+                      Choose subject
+                    </p>
+                  </div>
+                  <ToggleGroup
+                    type="single"
+                    value={sprintSubjectId}
+                    onValueChange={(value) => {
+                      if (value) setSprintSubjectId(value)
+                    }}
+                    aria-label="Select subject"
+                    className="flex flex-wrap justify-start gap-2"
+                  >
+                    <ToggleGroupItem
+                      value="ALL"
+                      className="h-9 gap-1.5 rounded-full border border-border bg-surface-elevated px-3.5 text-xs font-bold text-foreground transition-colors hover:bg-muted/60 data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:font-extrabold data-[state=on]:text-accent-text"
+                    >
+                      <Layers className="size-3.5" aria-hidden="true" />
+                      <span>All Mixed</span>
+                    </ToggleGroupItem>
+                    {subjects.map((subject) => {
+                      const { icon: SubjectIcon } = getSubjectVisual(
+                        `${subject.slug} ${subject.name}`
+                      )
+                      const masteryTone = getMasteryTone(subject.avgMastery)
+                      const isActive = sprintSubjectId === subject.id
+                      return (
+                        <ToggleGroupItem
+                          key={subject.id}
+                          value={subject.id}
+                          className="h-9 gap-1.5 rounded-full border border-border bg-surface-elevated px-3.5 text-xs font-bold text-foreground transition-colors hover:bg-muted/60 data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:font-extrabold data-[state=on]:text-accent-text"
+                        >
+                          <SubjectIcon className="size-3.5" aria-hidden="true" />
+                          <span>{subject.name}</span>
+                          {subject.avgMastery > 0 && (
+                            <span
+                              className={cn(
+                                "text-[11px] font-extrabold tabular-nums",
+                                isActive
+                                  ? "text-accent-text"
+                                  : masteryTone.textClass
+                              )}
+                            >
+                              {subject.avgMastery}%
+                            </span>
+                          )}
+                        </ToggleGroupItem>
+                      )
+                    })}
+                  </ToggleGroup>
+                </div>
+
+                {/* Step 2: Difficulty & Session mode side-by-side */}
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
+                  <div className="flex flex-col gap-2">
+                    <div className="flex h-5 items-center gap-2">
+                      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-extrabold text-accent-text">
+                        2
+                      </span>
+                      <p className="font-display text-[13.5px] font-extrabold text-foreground">
+                        Difficulty
+                      </p>
+                    </div>
+                    <ToggleGroup
+                      type="single"
+                      value={sprintDifficulty}
+                      onValueChange={(value) => {
+                        if (value)
+                          setSprintDifficulty(value as SprintDifficulty)
+                      }}
+                      aria-label="Difficulty level"
+                      className="grid w-full grid-cols-4 gap-1.5"
+                    >
+                      {DIFFICULTY_OPTIONS.map((opt) => (
+                        <ToggleGroupItem
+                          key={opt.value}
+                          value={opt.value}
+                          className="h-10 rounded-[11px] border border-border bg-surface-elevated px-2 text-xs font-bold text-foreground transition-colors hover:bg-muted/50 data-[state=on]:border-primary data-[state=on]:bg-accent/70 data-[state=on]:font-extrabold data-[state=on]:text-accent-text"
+                        >
+                          {opt.label}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <div className="flex h-5 items-center">
+                      <p className="font-display text-[13.5px] font-extrabold text-foreground">
+                        Session mode
+                      </p>
+                    </div>
+                    <FilterSegmentGroup
+                      value={sprintMode}
+                      onValueChange={(value) =>
+                        setSprintMode(value as SprintMode)
+                      }
+                      options={sprintModeOptions}
+                      ariaLabel="Practice mode"
+                      className="w-full justify-between"
+                    />
+                  </div>
+                </div>
+
+                {/* Step 3: Question count & pace */}
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-extrabold text-accent-text">
+                      3
+                    </span>
+                    <p className="font-display text-[13.5px] font-extrabold text-foreground">
+                      Question count &amp; pace
+                    </p>
+                  </div>
+                  <ToggleGroup
+                    type="single"
+                    value={String(activeSprint)}
+                    onValueChange={(value) => {
+                      if (value) setActiveSprint(Number(value))
+                    }}
+                    aria-label="Question count"
+                    className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-4"
+                  >
+                    {SPRINT_COUNTS.map((count) => {
+                      const meta = SPRINT_COUNT_META[count]
+                      const isActive = activeSprint === count
+                      return (
+                        <ToggleGroupItem
+                          key={count}
+                          value={String(count)}
+                          className="flex h-auto min-h-16 flex-col items-center justify-center gap-0.5 rounded-[14px] border border-border bg-surface-elevated px-3 py-3 text-foreground transition-colors hover:bg-muted/50 data-[state=on]:border-2 data-[state=on]:border-primary data-[state=on]:bg-accent/45 data-[state=on]:text-accent-text"
+                        >
+                          <span className="flex flex-wrap items-center justify-center gap-1.5">
+                            <span className="font-display text-base leading-none font-extrabold tabular-nums">
+                              {count} Qs
+                            </span>
+                            {meta.badge && (
+                              <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] leading-none font-extrabold text-primary-foreground">
+                                {meta.badge}
+                              </span>
+                            )}
+                          </span>
+                          <span
+                            className={cn(
+                              "text-[11.5px] font-semibold",
+                              isActive
+                                ? "text-accent-text"
+                                : "text-muted-foreground"
+                            )}
+                          >
+                            {meta.subtitle}
+                          </span>
+                        </ToggleGroupItem>
+                      )
+                    })}
+                  </ToggleGroup>
+                </div>
+              </div>
+
+              {/* Calm Keyboard Hint Strip */}
+              <div className="flex items-center gap-2 rounded-[11px] bg-muted/65 px-3 py-2 text-xs font-semibold text-muted-foreground">
+                <Keyboard className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0">
+                  Shortcuts ready: press 1 to 4 to choose an option and Enter for next question.
+                </span>
+              </div>
+            </div>
+
+            {/* Right: Ready to Launch Live Preview Card */}
+            <aside
+              aria-label="Session summary"
+              className={cn(
+                CARD_SURFACE_CLASS,
+                "flex min-w-0 flex-col justify-between gap-4 border-primary/35 p-5 sm:p-6"
+              )}
+            >
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text"
+                    >
+                      <Zap className="size-4.5" strokeWidth={2} />
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="truncate font-display text-[15.5px] leading-tight font-extrabold text-foreground">
+                        Ready to Launch
+                      </h2>
+                      <p className="truncate text-[11.5px] font-semibold text-muted-foreground">
+                        Live session preview
+                      </p>
+                    </div>
+                  </div>
+                  <Badge variant="success">
+                    {sprintMode === "UNTIMED"
+                      ? "Untimed"
+                      : sprintMode === "WEAK"
+                        ? "Adaptive"
+                        : "Timed"}
+                  </Badge>
+                </div>
+
+                {/* 2x2 Scannable Metric Bento */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex flex-col gap-0.5 rounded-[13px] bg-muted/65 px-3.5 py-2.5">
+                    <span className="text-[11px] font-semibold text-muted-foreground">
+                      Questions
+                    </span>
+                    <span className="font-display text-[17px] leading-snug font-extrabold text-foreground tabular-nums">
+                      {activeSprint} MCQs
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 rounded-[13px] bg-muted/65 px-3.5 py-2.5">
+                    <span className="text-[11px] font-semibold text-muted-foreground">
+                      Time Limit
+                    </span>
+                    <span className="font-display text-[17px] leading-snug font-extrabold text-accent-text tabular-nums">
+                      {sprintMode === "UNTIMED"
+                        ? "Open"
+                        : `${sprintMinutes} min`}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 rounded-[13px] bg-muted/65 px-3.5 py-2.5">
+                    <span className="text-[11px] font-semibold text-muted-foreground">
+                      Negative Mark
+                    </span>
+                    <span className="font-display text-[17px] leading-snug font-extrabold text-destructive-text tabular-nums">
+                      -0.50
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 rounded-[13px] bg-muted/65 px-3.5 py-2.5">
+                    <span className="text-[11px] font-semibold text-muted-foreground">
+                      Target Pace
+                    </span>
+                    <span className="font-display text-[17px] leading-snug font-extrabold text-success tabular-nums">
+                      {targetPaceLabel}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Selected Focus Strip */}
+                <dl className="flex flex-col gap-2 rounded-[13px] border border-border/80 bg-surface-elevated px-3.5 py-3 text-xs">
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="font-semibold text-muted-foreground">
+                      Subject
+                    </dt>
+                    <dd className="truncate font-extrabold text-foreground">
+                      {sprintSubject ? sprintSubject.name : "All Mixed"}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="font-semibold text-muted-foreground">
+                      Difficulty
+                    </dt>
+                    <dd className="font-extrabold text-foreground">
+                      {sprintMode === "WEAK"
+                        ? "Adaptive"
+                        : sprintDifficultyLabel}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="font-semibold text-muted-foreground">
+                      Current Mastery
+                    </dt>
+                    <dd
+                      className={cn(
+                        "font-extrabold tabular-nums",
+                        activeFocusMastery !== null && activeFocusMastery > 0
+                          ? getMasteryTone(activeFocusMastery).textClass
+                          : "text-muted-foreground"
+                      )}
+                    >
+                      {activeFocusMastery !== null && activeFocusMastery > 0
+                        ? `${activeFocusMastery}% avg`
+                        : "Not started"}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={quickLaunchingId !== null}
+                  onClick={handleLaunchSprint}
+                  className="h-11 w-full rounded-xl text-sm font-extrabold"
+                >
+                  {isSprintLaunching ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <Play data-icon="inline-start" aria-hidden="true" />
+                  )}
+                  {isSprintLaunching
+                    ? "Starting Sprint..."
+                    : `Start ${activeSprint}Q Sprint`}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    openModal({
+                      title: sprintSubject
+                        ? `${sprintSubject.name} Custom Test`
+                        : "Customized Mock Test",
+                      subjectId: sprintSubject?.id,
+                      showSelectors: true,
+                    })
+                  }
+                  className="h-9.5 w-full rounded-[11px] border-border/70 bg-muted/70 text-xs font-bold text-foreground hover:bg-muted"
+                >
+                  <Layers data-icon="inline-start" aria-hidden="true" />
+                  Customize Chapters
+                </Button>
+              </div>
+            </aside>
+          </section>
+
+          {/* Row 3: Browse by Subject */}
+          <section
+            aria-label="Browse by subject"
+            className="flex flex-col gap-3 pt-1"
+          >
+            <FilterToolbar
+              aria-label="Search subjects"
+              chips={rootChips}
+              onResetAll={() => setSearch("")}
+            >
+              <div className="flex flex-col gap-0.5">
+                <h2 className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-[17px]">
+                  Browse by Subject
+                </h2>
+                <p className="text-xs font-semibold text-muted-foreground">
+                  Drill into chapters, check mastery progress, and launch chapter sprints.
+                </p>
+              </div>
+
+              <div className="flex flex-1 items-center gap-2.5 xl:max-w-xs xl:justify-end">
+                <FilterSearchInput
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Search subjects or chapters"
+                  ariaLabel="Search subjects or chapters"
+                  className="h-9.5 rounded-[11px]"
+                />
               </div>
             </FilterToolbar>
 
@@ -851,14 +1239,22 @@ export function QuickPracticeClient({
             ) : (
               <div
                 className={cn(
-                  "grid grid-cols-1 gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
+                  "grid grid-cols-1 gap-3.5 transition-opacity sm:grid-cols-2 lg:grid-cols-4",
                   fetching && "opacity-60"
                 )}
               >
                 {subjects.map((subject) => {
-                  const { icon: Icon, iconToneClass } = getSubjectVisual(
+                  const { icon: Icon } = getSubjectVisual(
                     `${subject.slug} ${subject.name}`
                   )
+                  const tone =
+                    subject.avgMastery > 0
+                      ? getMasteryTone(subject.avgMastery)
+                      : {
+                          textClass: "text-muted-foreground",
+                          barClass: "bg-primary",
+                          iconToneClass: "bg-accent text-accent-text",
+                        }
                   const chapterLabel =
                     subject.topics.length === 1
                       ? "1 Chapter"
@@ -872,60 +1268,52 @@ export function QuickPracticeClient({
                       className={cn(
                         CARD_SURFACE_CLASS,
                         CARD_INTERACTIVE_CLASS,
-                        "group flex min-w-0 cursor-pointer flex-col justify-between gap-4 p-5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        "group flex min-w-0 cursor-pointer flex-col gap-3 p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       )}
                     >
-                      <div className="flex flex-col gap-3.5">
-                        <div className="flex w-full items-center justify-between gap-3">
-                          <span
-                            className={cn(
-                              "flex size-10 shrink-0 items-center justify-center rounded-xl",
-                              iconToneClass
-                            )}
-                          >
-                            <Icon
-                              className="size-5"
-                              strokeWidth={2}
-                              aria-hidden="true"
-                            />
-                          </span>
-                          <ChevronRight
-                            className="size-4 shrink-0 text-muted-foreground transition-colors duration-150 group-hover:text-foreground"
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span
+                          className={cn(
+                            "flex size-9 shrink-0 items-center justify-center rounded-[11px]",
+                            tone.iconToneClass
+                          )}
+                        >
+                          <Icon
+                            className="size-4.5"
+                            strokeWidth={1.9}
                             aria-hidden="true"
                           />
-                        </div>
-
-                        <h3 className="line-clamp-2 font-display text-base leading-snug font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground">
-                          {subject.name}
-                        </h3>
+                        </span>
+                        <ChevronRight
+                          className="size-4 shrink-0 text-muted-foreground transition-colors duration-150 group-hover:text-foreground"
+                          aria-hidden="true"
+                        />
                       </div>
 
-                      <div className="flex flex-col gap-2.5 border-t border-border/60 pt-3.5">
-                        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                          <Layers
-                            className="size-3.5 shrink-0 text-accent-text"
-                            aria-hidden="true"
-                          />
-                          <span>{chapterLabel}</span>
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <h3 className="truncate font-display text-sm leading-snug font-extrabold tracking-tight text-foreground">
+                          {subject.name}
+                        </h3>
+                        <p className="text-xs font-semibold text-muted-foreground">
+                          {chapterLabel}
                         </p>
+                      </div>
 
-                        <div className="flex items-center gap-2.5">
-                          <Progress
-                            value={subject.avgMastery}
-                            label={`${subject.name} mastery`}
-                            className="flex-1"
-                          />
-                          <span
-                            className={cn(
-                              "shrink-0 text-xs font-extrabold tabular-nums",
-                              subject.avgMastery > 0
-                                ? "text-accent-text"
-                                : "text-muted-foreground"
-                            )}
-                          >
-                            {subject.avgMastery}%
-                          </span>
-                        </div>
+                      <div className="flex items-center gap-2.5">
+                        <Progress
+                          value={subject.avgMastery}
+                          label={`${subject.name} mastery`}
+                          className="h-1.5 flex-1"
+                          indicatorClassName={tone.barClass}
+                        />
+                        <span
+                          className={cn(
+                            "shrink-0 text-xs font-extrabold tabular-nums",
+                            tone.textClass
+                          )}
+                        >
+                          {subject.avgMastery}%
+                        </span>
                       </div>
                     </button>
                   )
