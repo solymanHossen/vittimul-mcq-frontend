@@ -107,14 +107,14 @@ export function DashboardActivityPanel({
   return (
     <section
       aria-label="Activity and rankings"
-      className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]"
+      className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]"
     >
       <div
-        className="flex min-w-0 flex-col rounded-3xl border border-border/70 bg-surface-elevated p-5 sm:p-6"
+        className="flex min-w-0 flex-col rounded-2xl border border-border/70 bg-surface-elevated p-4"
         aria-busy={loading}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold tracking-tight">Daily Output</h2>
+          <h2 className="text-lg font-bold tracking-tight">Daily Output</h2>
           <ToggleGroup
             type="single"
             value={metric}
@@ -126,28 +126,28 @@ export function DashboardActivityPanel({
           >
             <ToggleGroupItem
               value="questions"
-              className="h-11 min-w-12 rounded-lg px-3 text-sm font-semibold data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+              className="h-11 min-w-12 rounded-lg px-3 text-sm font-bold data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-xs"
             >
               Qs
             </ToggleGroupItem>
             <ToggleGroupItem
               value="minutes"
-              className="h-11 min-w-12 rounded-lg px-3 text-sm font-semibold data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+              className="h-11 min-w-12 rounded-lg px-3 text-sm font-bold data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-xs"
             >
               Min
             </ToggleGroupItem>
           </ToggleGroup>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[2.5rem] leading-none font-bold tracking-tight tabular-nums sm:text-5xl">
+            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[1.75rem] leading-none font-extrabold tracking-tight tabular-nums sm:text-[2rem]">
               {unavailable ? "—" : total.toLocaleString()}
-              <span className="text-sm font-normal tracking-normal text-muted-foreground">
+              <span className="text-sm font-bold tracking-normal text-muted-foreground">
                 {metric === "questions" ? "questions" : "minutes"}
               </span>
             </p>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-1 text-xs font-bold text-muted-foreground">
               {unavailable
                 ? "Activity unavailable"
                 : metric === "minutes"
@@ -170,7 +170,7 @@ export function DashboardActivityPanel({
               <ToggleGroupItem
                 key={days}
                 value={days}
-                className="h-11 min-w-11 rounded-lg px-3 text-sm font-medium text-muted-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-text"
+                className="h-11 min-w-11 rounded-lg px-3 text-sm font-bold text-muted-foreground data-[state=on]:bg-accent data-[state=on]:text-accent-text"
               >
                 {days}D
               </ToggleGroupItem>
@@ -179,7 +179,7 @@ export function DashboardActivityPanel({
         </div>
 
         {unavailable ? (
-          <div className="flex min-h-56 flex-1 items-center justify-center gap-3 text-muted-foreground">
+          <div className="flex min-h-28 flex-1 items-center justify-center gap-3 text-muted-foreground">
             <BarChart3 className="size-5" aria-hidden="true" />
             <p className="text-sm">Use Retry to refresh.</p>
           </div>
@@ -187,11 +187,11 @@ export function DashboardActivityPanel({
           <>
             <div
               className={cn(
-                "mt-6 min-w-0 transition-opacity motion-reduce:transition-none",
+                "mt-4 min-w-0 transition-opacity motion-reduce:transition-none",
                 loading && "opacity-50"
               )}
             >
-              <div className="mb-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+              <div className="mb-2 flex items-center justify-between gap-3 text-xs font-semibold text-muted-foreground">
                 <span>{chartScale}</span>
                 {metric === "questions" && (
                   <span className="flex items-center gap-1.5 text-success">
@@ -208,7 +208,7 @@ export function DashboardActivityPanel({
                 className="max-w-full overflow-x-auto overscroll-x-contain pb-1"
               >
                 <div
-                  className="relative flex h-44 items-end sm:h-48"
+                  className="relative flex h-32 items-end sm:h-36"
                   style={{ minWidth: `${dailyOutput.length * 44}px` }}
                   role="group"
                   aria-label={`Daily ${metric} chart for last ${outputDays} days`}
@@ -272,7 +272,7 @@ export function DashboardActivityPanel({
                             }}
                           >
                             {selected && value > 0 && (
-                              <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-xs font-semibold text-accent-text tabular-nums">
+                              <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-xs font-bold text-accent-text tabular-nums">
                                 {value}
                               </span>
                             )}
@@ -280,9 +280,9 @@ export function DashboardActivityPanel({
                         </span>
                         <span
                           className={cn(
-                            "flex h-8 shrink-0 items-end text-xs tabular-nums",
+                            "flex h-8 shrink-0 items-end text-xs font-semibold tabular-nums",
                             selected
-                              ? "font-semibold text-accent-text"
+                              ? "font-bold text-accent-text"
                               : "text-muted-foreground"
                           )}
                           aria-hidden="true"
@@ -297,7 +297,7 @@ export function DashboardActivityPanel({
             </div>
             {activePoint && (
               <div
-                className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4 text-sm"
+                className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 text-xs font-semibold"
                 aria-live="polite"
                 aria-atomic="true"
               >
@@ -305,7 +305,7 @@ export function DashboardActivityPanel({
                   {activePoint.dateIso}
                 </span>
                 <span className="flex items-center gap-3 tabular-nums">
-                  <span className="font-semibold">
+                  <span className="font-bold">
                     {activePoint.questionsSolved} Qs
                   </span>
                   <span className="text-muted-foreground">
@@ -317,7 +317,7 @@ export function DashboardActivityPanel({
             {!hasActivity && (
               <Link
                 href="/quick-practice"
-                className="mt-4 inline-flex min-h-11 items-center gap-2 self-start rounded-lg text-sm font-medium text-accent-text outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="mt-2 inline-flex min-h-11 items-center gap-2 self-start rounded-lg text-sm font-bold text-accent-text outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Start your first practice
                 <ArrowUpRight className="size-4" aria-hidden="true" />
@@ -332,9 +332,9 @@ export function DashboardActivityPanel({
         )}
       </div>
 
-      <div className="flex min-w-0 flex-col rounded-3xl border border-border/70 bg-surface-elevated p-5 sm:p-6">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold tracking-tight">Leaderboard</h2>
+      <div className="flex min-w-0 flex-col rounded-2xl border border-border/70 bg-surface-elevated p-4">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h2 className="text-lg font-bold tracking-tight">Leaderboard</h2>
           <Button
             asChild
             variant="ghost"
@@ -345,33 +345,33 @@ export function DashboardActivityPanel({
             </Link>
           </Button>
         </div>
-        <Tabs defaultValue="ranks" className="flex flex-1 flex-col gap-4">
+        <Tabs defaultValue="ranks" className="flex flex-1 flex-col gap-3">
           <TabsList className="grid min-h-13 w-full grid-cols-2 rounded-xl border-0 bg-muted/60 p-1">
             <TabsTrigger
               value="ranks"
-              className="h-11 rounded-lg text-sm font-medium"
+              className="h-11 rounded-lg text-sm font-bold"
             >
               Top 3
             </TabsTrigger>
             <TabsTrigger
               value="recent"
-              className="h-11 rounded-lg text-sm font-medium"
+              className="h-11 rounded-lg text-sm font-bold"
             >
               Recent
             </TabsTrigger>
           </TabsList>
-          <TabsContent value="ranks" className="flex flex-1 flex-col gap-4">
+          <TabsContent value="ranks" className="flex flex-1 flex-col gap-3">
             {unavailable ? (
-              <div className="flex min-h-40 flex-1 items-center justify-center text-sm text-muted-foreground">
+              <div className="flex min-h-28 flex-1 items-center justify-center text-sm text-muted-foreground">
                 Rankings unavailable
               </div>
             ) : topLeaderboard.length === 0 ? (
-              <div className="flex min-h-40 flex-1 flex-col items-center justify-center gap-3 text-center">
+              <div className="flex min-h-28 flex-1 flex-col items-center justify-center gap-3 text-center">
                 <Trophy
                   className="size-7 text-muted-foreground"
                   aria-hidden="true"
                 />
-                <p className="text-base font-medium">No rankings yet</p>
+                <p className="text-base font-bold">No rankings yet</p>
                 <Link
                   href="/exams"
                   className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm text-accent-text outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -385,20 +385,20 @@ export function DashboardActivityPanel({
                 {topLeaderboard.slice(0, 3).map((entry, index) => (
                   <li
                     key={entry.userId}
-                    className="flex min-w-0 items-center gap-3 py-4 first:pt-1"
+                    className="flex min-w-0 items-center gap-3 py-2.5 first:pt-1"
                   >
                     <span
                       className={cn(
-                        "w-3 shrink-0 text-sm font-semibold tabular-nums",
+                        "w-3 shrink-0 text-sm font-bold tabular-nums",
                         index === 0 ? "text-warning" : "text-muted-foreground"
                       )}
                     >
                       {index + 1}
                     </span>
-                    <Avatar className="size-10 shrink-0 rounded-full after:rounded-full">
+                    <Avatar className="size-9 shrink-0 rounded-full after:rounded-full">
                       <AvatarFallback
                         className={cn(
-                          "rounded-full text-sm font-semibold",
+                          "rounded-full text-sm font-bold",
                           index === 0
                             ? "bg-warning-subtle text-warning"
                             : "bg-muted text-muted-foreground"
@@ -408,16 +408,14 @@ export function DashboardActivityPanel({
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-base font-medium">
-                        {entry.name}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
+                      <p className="truncate text-sm font-bold">{entry.name}</p>
+                      <p className="mt-0.5 text-xs font-medium text-muted-foreground">
                         {entry.accuracy}% accuracy
                       </p>
                     </div>
-                    <span className="shrink-0 text-lg font-semibold tracking-tight tabular-nums">
+                    <span className="shrink-0 text-base font-extrabold tracking-tight tabular-nums">
                       {entry.points.toLocaleString()}
-                      <span className="ml-1 text-xs font-normal text-muted-foreground">
+                      <span className="ml-1 text-xs font-medium text-muted-foreground">
                         pts
                       </span>
                     </span>
@@ -426,14 +424,16 @@ export function DashboardActivityPanel({
               </ol>
             )}
             {!unavailable && currentUserEntry && (
-              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-accent/60 p-4">
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 rounded-xl bg-accent/60 p-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-xl font-bold tracking-tight text-accent-text tabular-nums">
+                  <span className="text-lg font-extrabold tracking-tight text-accent-text tabular-nums">
                     #{rank ?? "—"}
                   </span>
-                  <span className="text-sm text-muted-foreground">You</span>
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    You
+                  </span>
                 </div>
-                <span className="text-base font-semibold text-accent-text tabular-nums">
+                <span className="text-sm font-extrabold text-accent-text tabular-nums">
                   {currentUserEntry.points.toLocaleString()} pts
                 </span>
               </div>
@@ -441,12 +441,12 @@ export function DashboardActivityPanel({
           </TabsContent>
           <TabsContent value="recent" className="flex flex-1 flex-col">
             {recentFeed.length === 0 ? (
-              <div className="flex min-h-40 flex-1 flex-col items-center justify-center gap-3 text-center">
+              <div className="flex min-h-28 flex-1 flex-col items-center justify-center gap-3 text-center">
                 <History
                   className="size-7 text-muted-foreground"
                   aria-hidden="true"
                 />
-                <p className="text-base font-medium">No recent activity</p>
+                <p className="text-base font-bold">No recent activity</p>
               </div>
             ) : (
               <ul className="flex flex-col divide-y divide-border/60">
@@ -454,11 +454,11 @@ export function DashboardActivityPanel({
                   <li key={item.id}>
                     <Link
                       href={item.href}
-                      className="group flex min-h-18 items-center gap-3 rounded-xl py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="group flex min-h-14 items-center gap-3 rounded-xl py-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span
                         className={cn(
-                          "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                          "flex size-9 shrink-0 items-center justify-center rounded-xl",
                           item.type === "BATTLE"
                             ? "bg-warning-subtle text-warning"
                             : "bg-accent text-accent-text"
@@ -471,10 +471,10 @@ export function DashboardActivityPanel({
                         )}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-base font-medium transition-colors group-hover:text-accent-text">
+                        <span className="block truncate text-sm font-bold transition-colors group-hover:text-accent-text">
                           {item.title}
                         </span>
-                        <span className="mt-1 block truncate text-xs text-muted-foreground">
+                        <span className="mt-1 block truncate text-xs font-medium text-muted-foreground">
                           {item.detail}
                         </span>
                       </span>

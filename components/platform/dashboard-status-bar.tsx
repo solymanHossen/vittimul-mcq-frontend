@@ -198,7 +198,7 @@ export function DashboardStatusBar({
     : ""
 
   const controlClass =
-    "h-11 gap-2 rounded-xl border-border/75 bg-surface-elevated px-3 text-sm font-medium shadow-none transition-colors hover:border-primary/30 hover:bg-accent/50 data-[state=open]:border-primary/30 data-[state=open]:bg-accent/50"
+    "h-11 gap-2 rounded-xl border-border/75 bg-surface-elevated px-3 text-sm font-bold shadow-none transition-colors hover:border-primary/30 hover:bg-accent/50 data-[state=open]:border-primary/30 data-[state=open]:bg-accent/50"
   const popoverClass =
     "max-h-(--radix-popover-content-available-height) w-[min(22rem,calc(100vw-2rem))] gap-5 overflow-y-auto rounded-2xl p-5"
 
@@ -226,7 +226,7 @@ export function DashboardStatusBar({
         <PopoverContent align="end" className={popoverClass}>
           <div className="flex items-center justify-between gap-3">
             <PopoverHeader>
-              <PopoverTitle className="text-xl font-semibold tracking-tight">
+              <PopoverTitle className="text-lg font-extrabold tracking-tight">
                 Study Streak
               </PopoverTitle>
             </PopoverHeader>
@@ -389,7 +389,7 @@ export function DashboardStatusBar({
         </PopoverTrigger>
         <PopoverContent align="end" className={popoverClass}>
           <PopoverHeader>
-            <PopoverTitle className="text-xl font-semibold tracking-tight">
+            <PopoverTitle className="text-lg font-extrabold tracking-tight">
               Live exams
             </PopoverTitle>
             {effectiveTrack !== "ALL" && (
@@ -565,7 +565,7 @@ export function DashboardStatusBar({
         </PopoverTrigger>
         <PopoverContent align="end" className={popoverClass}>
           <PopoverHeader>
-            <PopoverTitle className="text-xl font-semibold tracking-tight">
+            <PopoverTitle className="text-lg font-extrabold tracking-tight">
               Daily Question Goal
             </PopoverTitle>
           </PopoverHeader>
@@ -627,7 +627,9 @@ export function DashboardStatusBar({
             <FieldGroup className="gap-2">
               <Field
                 className="gap-2"
-                data-invalid={Boolean(goalForm.formState.errors.goal) || undefined}
+                data-invalid={
+                  Boolean(goalForm.formState.errors.goal) || undefined
+                }
               >
                 <FieldLabel
                   htmlFor="custom-daily-goal"

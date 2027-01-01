@@ -405,19 +405,19 @@ export function DashboardHubClient() {
         role="status"
         aria-busy="true"
         aria-label="Loading dashboard"
-        className="flex flex-col gap-5"
+        className="flex flex-col gap-3"
       >
         <span className="sr-only">Loading dashboard…</span>
-        <Skeleton className="h-12 w-56 rounded-xl" />
+        <Skeleton className="h-9 w-48 rounded-lg" />
         <Skeleton className="h-11 w-72 max-w-full rounded-xl" />
-        <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-          <Skeleton className="h-72 rounded-3xl" />
-          <Skeleton className="h-72 rounded-3xl" />
+        <div className="grid gap-3 lg:grid-cols-[1.6fr_1fr]">
+          <Skeleton className="h-56 rounded-2xl" />
+          <Skeleton className="h-56 rounded-2xl" />
         </div>
-        <Skeleton className="h-28 rounded-2xl" />
-        <div className="grid gap-5 lg:grid-cols-2">
-          <Skeleton className="h-64 rounded-3xl" />
-          <Skeleton className="h-64 rounded-3xl" />
+        <Skeleton className="h-20 rounded-2xl" />
+        <div className="grid gap-3 lg:grid-cols-2">
+          <Skeleton className="h-52 rounded-2xl" />
+          <Skeleton className="h-52 rounded-2xl" />
         </div>
       </div>
     )
@@ -480,12 +480,12 @@ export function DashboardHubClient() {
   ]
 
   return (
-    <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
-      <header className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
+      <header className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h1
             aria-label="Your learning dashboard"
-            className="text-3xl font-bold tracking-tight sm:text-4xl"
+            className="text-2xl font-extrabold tracking-tight sm:text-3xl"
           >
             Dashboard
           </h1>
@@ -572,9 +572,7 @@ export function DashboardHubClient() {
                 size="xs"
                 className="h-8 rounded-lg px-2.5 text-xs font-extrabold"
               >
-                <Link href="/study-materials?view=knowledge">
-                  Dynamic Info
-                </Link>
+                <Link href="/study-materials?view=knowledge">Dynamic Info</Link>
               </Button>
             </div>
           </div>
@@ -605,11 +603,11 @@ export function DashboardHubClient() {
 
       <section
         aria-label="Today's practice"
-        className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
+        className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
       >
-        <Card className="gap-5 rounded-3xl border-primary/20 py-5 sm:py-6">
-          <CardHeader className="flex flex-row items-center justify-between px-5 sm:px-6">
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+        <Card className="gap-3 rounded-2xl border-primary/20 py-3 sm:py-4">
+          <CardHeader className="flex flex-row items-center justify-between px-4">
+            <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
               Practice
             </h2>
             <Button
@@ -631,7 +629,7 @@ export function DashboardHubClient() {
               <Settings2 aria-hidden="true" />
             </Button>
           </CardHeader>
-          <CardContent className="flex flex-1 flex-col gap-5 px-5 sm:px-6">
+          <CardContent className="flex flex-1 flex-col gap-3 px-4">
             <ToggleGroup
               type="single"
               value={effectiveFocus}
@@ -644,20 +642,20 @@ export function DashboardHubClient() {
             >
               <ToggleGroupItem
                 value="MIXED"
-                className="h-12 rounded-lg text-base data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+                className="h-11 rounded-lg text-sm font-bold data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-xs"
               >
                 All topics
               </ToggleGroupItem>
               <ToggleGroupItem
                 value="WEAKEST"
                 disabled={!activeWeakTopic}
-                className="h-12 rounded-lg text-base data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+                className="h-11 rounded-lg text-sm font-bold data-[state=on]:bg-surface-elevated data-[state=on]:text-foreground data-[state=on]:shadow-xs"
               >
                 Weak topics
               </ToggleGroupItem>
             </ToggleGroup>
             {practiceTopic && (
-              <p className="line-clamp-2 text-base font-medium text-accent-text">
+              <p className="line-clamp-2 text-sm font-bold text-accent-text">
                 {practiceTopic.topicName}
               </p>
             )}
@@ -669,17 +667,17 @@ export function DashboardHubClient() {
               }}
               disabled={launchingKey !== null}
               aria-label="Instant sprint question count"
-              className="grid w-full grid-cols-3 gap-3"
+              className="grid w-full grid-cols-3 gap-2"
             >
               {SPRINT_PRESETS.map((count) => (
                 <ToggleGroupItem
                   key={count}
                   value={String(count)}
                   aria-label={`${count}Q`}
-                  className="h-16 rounded-2xl border border-border text-2xl font-semibold tabular-nums data-[state=on]:border-primary/40 data-[state=on]:bg-accent data-[state=on]:text-accent-text sm:h-20 sm:text-3xl"
+                  className="h-12 rounded-xl border border-border text-xl font-extrabold tabular-nums data-[state=on]:border-primary/40 data-[state=on]:bg-accent data-[state=on]:text-accent-text sm:h-14 sm:text-2xl"
                 >
                   {count}
-                  <span className="text-sm font-normal">Q</span>
+                  <span className="text-xs font-semibold">Q</span>
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
@@ -696,7 +694,7 @@ export function DashboardHubClient() {
                     : `Instant ${sprintCount}-Question Sprint`,
                 })
               }
-              className="mt-auto h-14 w-full rounded-2xl sm:h-16"
+              className="mt-auto h-11 w-full rounded-xl text-sm font-bold"
             >
               {launchingKey === "instant_sprint" ? (
                 <Spinner data-icon="inline-start" />
@@ -715,20 +713,20 @@ export function DashboardHubClient() {
             )}
           </CardContent>
         </Card>
-        <Card className="gap-4 rounded-3xl py-5 sm:py-6">
-          <CardHeader className="px-5 sm:px-6">
-            <h2 className="text-xl font-semibold sm:text-2xl">
+        <Card className="gap-3 rounded-2xl py-3 sm:py-4">
+          <CardHeader className="px-4">
+            <h2 className="text-lg font-extrabold sm:text-xl">
               Today&apos;s goal
             </h2>
           </CardHeader>
-          <CardContent className="flex flex-1 flex-col items-center justify-center gap-5 px-5 sm:px-6">
+          <CardContent className="flex flex-1 items-center justify-center gap-4 px-4">
             {summaryUnavailable ? (
-              <p className="py-8 text-base text-muted-foreground">
+              <p className="py-4 text-sm font-semibold text-muted-foreground">
                 Progress unavailable
               </p>
             ) : (
               <div
-                className="relative size-40 shrink-0 sm:size-44"
+                className="relative size-28 shrink-0 sm:size-32"
                 role="progressbar"
                 aria-label="Daily question goal"
                 aria-valuemin={0}
@@ -767,10 +765,10 @@ export function DashboardHubClient() {
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-5xl font-bold tracking-tight tabular-nums">
+                  <span className="text-4xl font-extrabold tracking-tight tabular-nums">
                     {todaySolved}
                   </span>
-                  <span className="mt-1 text-base text-muted-foreground">
+                  <span className="mt-0.5 text-sm font-semibold text-muted-foreground">
                     / {dailyGoal}
                   </span>
                   {goalReached && (
@@ -782,17 +780,21 @@ export function DashboardHubClient() {
                 </div>
               </div>
             )}
-            <dl className="grid w-full grid-cols-2 gap-4 text-center">
+            <dl className="grid min-w-0 flex-1 grid-cols-1 gap-3 text-left">
               <div>
-                <dt className="text-sm text-muted-foreground">Study time</dt>
-                <dd className="mt-1 text-2xl font-semibold tabular-nums">
+                <dt className="text-sm font-semibold text-muted-foreground">
+                  Study time
+                </dt>
+                <dd className="mt-0.5 text-xl font-extrabold tabular-nums">
                   {summaryUnavailable ? "—" : todayMinutes}
-                  <span className="ml-1 text-sm font-normal">min</span>
+                  <span className="ml-1 text-xs font-semibold">min</span>
                 </dd>
               </div>
               <div>
-                <dt className="text-sm text-muted-foreground">Remaining</dt>
-                <dd className="mt-1 text-2xl font-semibold tabular-nums">
+                <dt className="text-sm font-semibold text-muted-foreground">
+                  Remaining
+                </dt>
+                <dd className="mt-0.5 text-xl font-extrabold tabular-nums">
                   {summaryUnavailable
                     ? "—"
                     : Math.max(0, dailyGoal - todaySolved)}
@@ -805,7 +807,7 @@ export function DashboardHubClient() {
 
       <section
         aria-label="Performance metrics"
-        className="grid grid-cols-2 gap-x-5 gap-y-6 rounded-2xl border border-border bg-surface-elevated p-5 sm:grid-cols-4 sm:p-6"
+        className="grid grid-cols-2 gap-x-4 gap-y-4 rounded-2xl border border-border bg-surface-elevated px-4 py-3 sm:grid-cols-4 sm:py-4"
       >
         {performanceMetrics.map((metric) => (
           <Link
@@ -814,8 +816,10 @@ export function DashboardHubClient() {
             className="group flex min-w-0 items-center justify-between gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <div className="min-w-0">
-              <h2 className="text-sm text-muted-foreground">{metric.label}</h2>
-              <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
+              <h2 className="text-sm font-semibold text-muted-foreground">
+                {metric.label}
+              </h2>
+              <p className="mt-1 text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">
                 {metric.value}
               </p>
             </div>
@@ -829,17 +833,17 @@ export function DashboardHubClient() {
 
       <section
         aria-label="Learning overview"
-        className="grid gap-5 lg:grid-cols-2"
+        className="grid gap-3 lg:grid-cols-2"
       >
-        <Card className="gap-4 rounded-3xl py-5 sm:py-6">
-          <CardHeader className="flex flex-row items-center justify-between px-5 sm:px-6">
-            <h2 className="text-xl font-semibold sm:text-2xl">Focus topics</h2>
+        <Card className="gap-3 rounded-2xl py-3 sm:py-4">
+          <CardHeader className="flex flex-row items-center justify-between px-4">
+            <h2 className="text-lg font-extrabold sm:text-xl">Focus topics</h2>
             <Target
               className="size-5 text-muted-foreground"
               aria-hidden="true"
             />
           </CardHeader>
-          <CardContent className="flex flex-1 flex-col gap-4 px-5 sm:px-6">
+          <CardContent className="flex flex-1 flex-col gap-3 px-4">
             {activeWeakTopic ? (
               <>
                 <ToggleGroup
@@ -851,14 +855,14 @@ export function DashboardHubClient() {
                   }}
                   disabled={launchingKey !== null}
                   aria-label="Weak topics to inspect"
-                  className="w-full gap-2"
+                  className="w-full gap-1"
                 >
                   {weakTopics.map((topic, index) => (
                     <ToggleGroupItem
                       key={topic.topicId}
                       value={topic.topicId}
                       aria-label={`#${index + 1} ${topic.masteryScore}% ${topic.topicName}`}
-                      className="h-auto min-h-16 w-full justify-start gap-3 rounded-xl border border-transparent p-3 text-left whitespace-normal data-[state=on]:border-primary/25 data-[state=on]:bg-accent/50"
+                      className="h-auto min-h-12 w-full justify-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left whitespace-normal data-[state=on]:border-primary/25 data-[state=on]:bg-accent/50"
                     >
                       <span
                         className={cn(
@@ -872,10 +876,10 @@ export function DashboardHubClient() {
                           <Check className="size-3" aria-hidden="true" />
                         )}
                       </span>
-                      <span className="min-w-0 flex-1 text-base font-medium">
+                      <span className="min-w-0 flex-1 text-sm font-bold">
                         {topic.topicName}
                       </span>
-                      <span className="text-xl font-semibold text-warning tabular-nums">
+                      <span className="text-lg font-extrabold text-warning tabular-nums">
                         {topic.masteryScore}%
                       </span>
                     </ToggleGroupItem>
@@ -884,7 +888,7 @@ export function DashboardHubClient() {
                 <Button
                   variant="outline"
                   size="lg"
-                  className="mt-auto h-12 w-full rounded-xl"
+                  className="mt-auto h-11 w-full rounded-xl text-sm font-bold"
                   disabled={launchingKey !== null}
                   aria-label={`Practice 10 questions on ${activeWeakTopic.topicName}`}
                   onClick={() =>
@@ -908,7 +912,7 @@ export function DashboardHubClient() {
                 </Button>
               </>
             ) : (
-              <Empty className="flex-1 border-0 p-4">
+              <Empty className="flex-1 border-0 p-2">
                 <EmptyHeader>
                   <EmptyTitle>
                     {curriculumQuery.isError
@@ -931,8 +935,8 @@ export function DashboardHubClient() {
             )}
           </CardContent>
         </Card>
-        <Card className="gap-0 rounded-3xl py-0">
-          <CardContent className="flex flex-1 flex-col px-5 sm:px-6">
+        <Card className="gap-0 rounded-2xl py-0">
+          <CardContent className="flex flex-1 flex-col px-4">
             <Link
               href={
                 unfinishedAttempt?.examId
@@ -942,14 +946,14 @@ export function DashboardHubClient() {
               aria-label={
                 unfinishedAttempt ? "Resume unfinished exam" : "Study materials"
               }
-              className="group flex min-h-32 flex-1 items-center gap-4 rounded-xl py-5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group flex min-h-24 flex-1 items-center gap-3 rounded-xl py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-text">
-                <BookOpen className="size-6" aria-hidden="true" />
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-text">
+                <BookOpen className="size-5" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
-                <h2 className="text-xl font-semibold">Continue Learning</h2>
-                <p className="mt-2 line-clamp-2 text-base text-muted-foreground">
+                <h2 className="text-lg font-extrabold">Continue Learning</h2>
+                <p className="mt-1 line-clamp-2 text-sm font-semibold text-muted-foreground">
                   {unfinishedAttempt?.examTitle ?? "Study materials"}
                 </p>
               </div>
@@ -966,14 +970,14 @@ export function DashboardHubClient() {
                   ? `Review ${dueCount} questions`
                   : "Open spaced review"
               }
-              className="group flex min-h-32 flex-1 items-center gap-4 rounded-xl py-5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group flex min-h-24 flex-1 items-center gap-3 rounded-xl py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-warning-subtle text-warning">
-                <Layers className="size-6" aria-hidden="true" />
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-subtle text-warning">
+                <Layers className="size-5" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
-                <h2 className="text-xl font-semibold">Spaced Review</h2>
-                <p className="mt-2 text-base text-muted-foreground">
+                <h2 className="text-lg font-extrabold">Spaced Review</h2>
+                <p className="mt-1 text-sm font-semibold text-muted-foreground">
                   {reviewsUnavailable
                     ? "Review status unavailable."
                     : dueCount > 0
@@ -981,7 +985,7 @@ export function DashboardHubClient() {
                       : "Caught up on reviews"}
                 </p>
               </div>
-              <span className="shrink-0 text-3xl font-bold tracking-tight tabular-nums">
+              <span className="shrink-0 text-2xl font-extrabold tracking-tight tabular-nums">
                 {reviewsUnavailable ? (
                   "—"
                 ) : dueCount > 0 ? (
