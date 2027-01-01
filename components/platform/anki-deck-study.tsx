@@ -8,6 +8,8 @@ import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { useQuestionBookmarks } from "@/hooks/use-question-bookmarks"
 import { ManualCardDialog } from "@/components/platform/anki-deck-dialogs"
+import { ZenTopNav, type ZenNavTab } from "@/components/platform/anki-zen-views"
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -35,7 +37,6 @@ import {
   ChevronDown,
   Lock,
   Pencil,
-  RefreshCw,
   RotateCcw,
   Star,
   XCircle,
@@ -102,7 +103,7 @@ export function AnkiDeckStudy({
   deckId: string
   initialStudyAll?: boolean
   onBack: () => void
-  onNavigateTab?: (tab: "decks" | "add" | "browse" | "stats") => void
+  onNavigateTab?: (tab: ZenNavTab) => void
 }) {
   const queryClient = useQueryClient()
   const { toggleBookmark } = useQuestionBookmarks({ enabled: false })
@@ -318,15 +319,18 @@ export function AnkiDeckStudy({
   if (query.isPending && !query.data) {
     return (
       <div
-        className="flex min-h-[calc(100dvh-10rem)] w-full min-w-0 flex-col items-center justify-between rounded-[20px] border border-border bg-surface-elevated p-6"
+        className="flex min-h-[calc(100dvh-9rem)] w-full min-w-0 flex-col items-center gap-6"
         role="status"
         aria-label="Loading deck study session"
         aria-busy="true"
       >
         <span className="sr-only">Loading study session…</span>
-        <Skeleton className="h-9 w-80 max-w-full rounded-full" />
-        <Skeleton className="h-10 w-2/3 max-w-xl rounded-xl" />
-        <Skeleton className="h-9 w-40 rounded-full" />
+        <Skeleton className="h-10 w-80 max-w-full rounded-full" />
+        <div className={cn(CARD_SURFACE_CLASS, "flex w-full max-w-4xl flex-1 flex-col items-center justify-between p-10")}>
+          <span />
+          <Skeleton className="h-10 w-2/3 max-w-xl rounded-xl" />
+          <Skeleton className="h-9 w-40 rounded-full" />
+        </div>
       </div>
     )
   }
@@ -336,7 +340,7 @@ export function AnkiDeckStudy({
       query.error instanceof ApiError &&
       query.error.code === "LIVE_EXAM_IN_PROGRESS"
     return (
-      <div className="flex min-h-[calc(100dvh-10rem)] w-full min-w-0 flex-col rounded-[20px] border border-border bg-surface-elevated p-6 sm:p-10">
+      <div className={cn(CARD_SURFACE_CLASS, "mx-auto flex min-h-[calc(100dvh-10rem)] w-full max-w-4xl flex-col p-6 sm:p-10")}>
         <Button
           type="button"
           variant="outline"
@@ -407,61 +411,30 @@ export function AnkiDeckStudy({
       : false
 
   return (
-    <div className="flex min-h-[calc(100dvh-10rem)] w-full min-w-0 flex-col justify-between gap-8 rounded-[20px] border border-border bg-surface-elevated px-4 py-5 sm:px-8 sm:py-6">
-      {/* Top Centered Floating Pill Bar (matches Figma v4 Zen Anki UX) */}
-      <div className="flex flex-col items-center gap-3">
-        <nav
-          aria-label="Study navigation"
-          className="inline-flex flex-wrap items-center justify-center gap-1 rounded-full border border-border bg-surface-elevated p-1 shadow-xs"
-        >
-          <button
-            type="button"
-            onClick={onBack}
-            className="cursor-pointer rounded-full bg-accent px-4 py-1.5 text-sm font-bold text-accent-text transition-colors"
-          >
-            Decks
-          </button>
-          <button
-            type="button"
-            onClick={() => (onNavigateTab ? onNavigateTab("add") : onBack())}
-            className="cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
-          >
-            Add
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              onNavigateTab ? onNavigateTab("browse") : onBack()
-            }
-            className="cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
-          >
-            Browse
-          </button>
-          <button
-            type="button"
-            onClick={() => (onNavigateTab ? onNavigateTab("stats") : onBack())}
-            className="cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
-          >
-            Stats
-          </button>
-          <button
-            type="button"
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-60"
-          >
-            <RefreshCw
-              className={cn("size-3.5", query.isFetching && "animate-spin")}
-              aria-hidden="true"
-            />
-            Sync
-          </button>
-        </nav>
+    <div className="flex min-h-[calc(100dvh-8.5rem)] w-full min-w-0 flex-col gap-5">
+      {/* Shared Top Floating Capsule Nav */}
+      <ZenTopNav
+        activeTab="decks"
+        syncing={query.isFetching}
+        onSelectTab={(tab) => {
+          if (tab === "decks") onBack()
+          else if (onNavigateTab) onNavigateTab(tab)
+          else onBack()
+        }}
+        onSync={() => void query.refetch()}
+      />
 
-        <div className="sr-only">
-          <span>{deck?.name ?? "Study deck"}</span>
-        </div>
+      <div className="sr-only">
+        <span>{deck?.name ?? "Study deck"}</span>
       </div>
+
+      {/* Single Calm Airy White Focus Sheet */}
+      <div
+        className={cn(
+          CARD_SURFACE_CLASS,
+          "mx-auto flex w-full max-w-4xl flex-1 flex-col justify-between gap-10 px-5 py-7 sm:px-10 sm:py-9"
+        )}
+      >
 
       {/* Main Zen White Canvas */}
       {!current ? (
@@ -659,10 +632,10 @@ export function AnkiDeckStudy({
         </article>
       )}
 
-      {/* Bottom 3-Zone Anki Dock (Left: Edit/Back | Center: Counts + Show Answer or Again/Hard/Good/Easy | Right: More) */}
+      {/* Bottom 3-Zone Anki Dock — mathematically dead-center middle column */}
       {current && (
-        <footer className="flex flex-wrap items-end justify-between gap-3 pt-2">
-          <div className="flex items-center gap-2">
+        <footer className="grid grid-cols-1 items-end gap-4 pt-2 sm:grid-cols-[1fr_auto_1fr]">
+          <div className="flex items-center justify-center gap-2 sm:justify-self-start">
             {current.kind === "CUSTOM" && (
               <Button
                 type="button"
@@ -689,7 +662,7 @@ export function AnkiDeckStudy({
             </Button>
           </div>
 
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-col items-center gap-2 sm:justify-self-center">
             {!session.revealed ? (
               <>
                 <div
@@ -732,13 +705,13 @@ export function AnkiDeckStudy({
                   variant="outline"
                   size="default"
                   onClick={handleReveal}
-                  className="rounded-full border-border px-7 font-bold shadow-xs"
+                  className="rounded-full border-border bg-surface-elevated px-8 font-bold shadow-xs"
                 >
                   Show Answer
                 </Button>
               </>
             ) : (
-              <div className="flex flex-wrap items-end justify-center gap-2.5">
+              <div className="flex flex-wrap items-end justify-center gap-2">
                 {RATINGS.map((button) => {
                   const interval = current.intervalPreviews[button.rating]
                   const suggested =
@@ -779,7 +752,7 @@ export function AnkiDeckStudy({
             )}
           </div>
 
-          <div className="flex items-center">
+          <div className="flex items-center justify-center sm:justify-self-end">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -842,6 +815,7 @@ export function AnkiDeckStudy({
           </div>
         </footer>
       )}
+      </div>
 
       {editingCard && (
         <ManualCardDialog

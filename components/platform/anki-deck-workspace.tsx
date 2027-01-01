@@ -19,6 +19,7 @@ import {
   ManualCardDialog,
 } from "@/components/platform/anki-deck-dialogs"
 import { AnkiDeckStudy } from "@/components/platform/anki-deck-study"
+import type { ZenNavTab } from "@/components/platform/anki-zen-views"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -101,7 +102,7 @@ export function AnkiDeckWorkspace({
   initialStudyAll?: boolean
   onBack: () => void
   onDeleted: () => void
-  onNavigateTab?: (tab: "decks" | "add" | "browse" | "stats") => void
+  onNavigateTab?: (tab: ZenNavTab) => void
 }) {
   const queryClient = useQueryClient()
   const [studying, setStudying] = useState(initialStudying)

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { ManualCardDialog } from "@/components/platform/anki-deck-dialogs"
+import { CARD_SURFACE_CLASS } from "@/components/ui/card-styles"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -33,7 +34,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import {
@@ -44,6 +44,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import type {
   BrowseDeckCardItem,
@@ -51,12 +52,74 @@ import type {
   DeckOverviewPayload,
   StudyDeckSummary,
 } from "@/types/study-deck"
-import {
-  Clock,
-  Layers,
-  Plus,
-  Sparkles,
-} from "lucide-react"
+import { Clock, Layers, Plus, RefreshCw, Sparkles } from "lucide-react"
+
+export type ZenNavTab = "decks" | "add" | "browse" | "stats" | "saved"
+
+/**
+ * Shared floating capsule top navigation for every Spaced Review v4 screen.
+ * Guarantees exact geometry, zero double borders, and zero jump when switching
+ * between Decks, Study Focus, Add, Browse, Stats, and Saved.
+ */
+export function ZenTopNav({
+  activeTab,
+  savedCount = 0,
+  syncing = false,
+  onSelectTab,
+  onSync,
+}: {
+  activeTab: ZenNavTab
+  savedCount?: number
+  syncing?: boolean
+  onSelectTab: (tab: ZenNavTab) => void
+  onSync: () => void
+}) {
+  const triggerClass =
+    "h-8 flex-none rounded-full border-0 px-3.5 text-[13px] font-semibold text-muted-foreground shadow-none after:hidden hover:text-foreground data-[state=active]:bg-accent data-[state=active]:font-bold data-[state=active]:text-accent-text data-[state=active]:shadow-none sm:px-4 sm:text-sm"
+
+  return (
+    <div className="flex w-full justify-center">
+      <div className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-surface-elevated p-1 shadow-xs">
+        <Tabs
+          value={activeTab}
+          onValueChange={(next) => onSelectTab(next as ZenNavTab)}
+          aria-label="Spaced Review views"
+        >
+          <TabsList className="min-h-0 gap-0.5 rounded-full border-0 bg-transparent p-0">
+            <TabsTrigger value="decks" className={triggerClass}>
+              Decks
+            </TabsTrigger>
+            <TabsTrigger value="add" className={triggerClass}>
+              Add
+            </TabsTrigger>
+            <TabsTrigger value="browse" className={triggerClass}>
+              Browse
+            </TabsTrigger>
+            <TabsTrigger value="stats" className={triggerClass}>
+              Stats
+            </TabsTrigger>
+            <TabsTrigger value="saved" className={triggerClass}>
+              {savedCount > 0 ? `Saved (${savedCount})` : "Saved"}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        <button
+          type="button"
+          disabled={syncing}
+          onClick={onSync}
+          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:opacity-60 sm:text-sm"
+        >
+          <RefreshCw
+            className={cn("size-3.5", syncing && "animate-spin")}
+            aria-hidden="true"
+          />
+          Sync
+        </button>
+      </div>
+    </div>
+  )
+}
 
 function formatDueLabel(nextReviewAtMs: number): string {
   const diffMs = nextReviewAtMs - Date.now()
@@ -67,7 +130,7 @@ function formatDueLabel(nextReviewAtMs: number): string {
 }
 
 function formatDeckDisplay(name: string): string {
-  return name.replaceAll("::", " :: ")
+  return name.replaceAll("::", " / ")
 }
 
 const STATE_LABEL: Record<
@@ -103,21 +166,18 @@ export function ZenAddCardView({
   const [note, setNote] = useState("")
   const [errorMsg, setErrorMsg] = useState("")
 
-  const resolvedDeckId =
-    decks.some((d) => d.id === deckId) ? deckId : (decks[0]?.id ?? "")
+  const resolvedDeckId = decks.some((d) => d.id === deckId)
+    ? deckId
+    : (decks[0]?.id ?? "")
 
   const addMutation = useMutation({
     mutationFn: async () => {
-      const res = await api.post(
-        `/decks/${encodeURIComponent(resolvedDeckId)}/cards`,
-        {
-          mode: "MANUAL",
-          front: front.trim(),
-          back: back.trim(),
-          note: note.trim(),
-        }
-      )
-      return res
+      return api.post(`/decks/${encodeURIComponent(resolvedDeckId)}/cards`, {
+        mode: "MANUAL",
+        front: front.trim(),
+        back: back.trim(),
+        note: note.trim(),
+      })
     },
     onMutate: () => setErrorMsg(""),
     onSuccess: () => {
@@ -136,7 +196,12 @@ export function ZenAddCardView({
 
   if (decks.length === 0) {
     return (
-      <Empty className="mx-auto w-full max-w-2xl rounded-2xl border border-dashed border-border bg-surface-elevated p-10">
+      <Empty
+        className={cn(
+          CARD_SURFACE_CLASS,
+          "mx-auto w-full max-w-2xl border-dashed p-10"
+        )}
+      >
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <Layers aria-hidden="true" />
@@ -147,7 +212,11 @@ export function ZenAddCardView({
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button type="button" onClick={onCreateDeck} className="rounded-full px-6">
+          <Button
+            type="button"
+            onClick={onCreateDeck}
+            className="rounded-full px-6"
+          >
             <Plus data-icon="inline-start" aria-hidden="true" />
             Create Deck
           </Button>
@@ -172,13 +241,16 @@ export function ZenAddCardView({
   return (
     <form
       onSubmit={handleSubmit}
-      className="mx-auto flex w-full max-w-3xl flex-col gap-6"
+      className="mx-auto flex w-full max-w-2xl flex-col gap-5"
     >
-      <div className="flex flex-col gap-5 rounded-2xl border border-border bg-surface-elevated p-6 shadow-xs">
+      <div className={cn(CARD_SURFACE_CLASS, "p-6 sm:p-7")}>
         <FieldGroup className="gap-5">
           <Field>
             <div className="flex items-center justify-between gap-2">
-              <FieldLabel htmlFor="zen-card-deck" className="text-xs font-bold text-muted-foreground">
+              <FieldLabel
+                htmlFor="zen-card-deck"
+                className="text-xs font-bold text-muted-foreground"
+              >
                 Deck
               </FieldLabel>
               <button
@@ -205,10 +277,11 @@ export function ZenAddCardView({
             </Select>
           </Field>
 
-          <Separator />
-
           <Field data-invalid={Boolean(errorMsg && !front.trim()) || undefined}>
-            <FieldLabel htmlFor="zen-card-front" className="text-xs font-bold text-muted-foreground">
+            <FieldLabel
+              htmlFor="zen-card-front"
+              className="text-xs font-bold text-muted-foreground"
+            >
               Front
             </FieldLabel>
             <Textarea
@@ -226,7 +299,10 @@ export function ZenAddCardView({
           </Field>
 
           <Field data-invalid={Boolean(errorMsg && !back.trim()) || undefined}>
-            <FieldLabel htmlFor="zen-card-back" className="text-xs font-bold text-muted-foreground">
+            <FieldLabel
+              htmlFor="zen-card-back"
+              className="text-xs font-bold text-muted-foreground"
+            >
               Back (Answer &amp; Mnemonic)
             </FieldLabel>
             <Textarea
@@ -244,7 +320,10 @@ export function ZenAddCardView({
           </Field>
 
           <Field>
-            <FieldLabel htmlFor="zen-card-note" className="text-xs font-bold text-muted-foreground">
+            <FieldLabel
+              htmlFor="zen-card-note"
+              className="text-xs font-bold text-muted-foreground"
+            >
               Extra Note (Optional)
             </FieldLabel>
             <Textarea
@@ -266,14 +345,14 @@ export function ZenAddCardView({
           type="button"
           variant="outline"
           onClick={onClose}
-          className="rounded-full px-6 font-semibold"
+          className="rounded-full bg-surface-elevated px-6 font-semibold shadow-xs"
         >
           Close
         </Button>
         <Button
           type="submit"
           disabled={addMutation.isPending}
-          className="rounded-full px-7 font-bold"
+          className="rounded-full px-7 font-bold shadow-xs"
         >
           {addMutation.isPending ? (
             <Spinner data-icon="inline-start" />
@@ -348,20 +427,25 @@ export function ZenBrowseCardsView({
 
   if (overviewQuery.isError) {
     return (
-      <QueryErrorAlert
-        title="Could not load card library"
-        description="Please try refreshing the browse view."
-        onRetry={() => void overviewQuery.refetch()}
-      />
+      <div className="mx-auto w-full max-w-5xl">
+        <QueryErrorAlert
+          title="Could not load card library"
+          description="Please try refreshing the browse view."
+          onRetry={() => void overviewQuery.refetch()}
+        />
+      </div>
     )
   }
 
   return (
-    <div className="grid w-full min-w-0 grid-cols-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-      {/* Left slim filter rail */}
+    <div className="mx-auto grid w-full max-w-5xl min-w-0 grid-cols-1 gap-4 lg:grid-cols-[224px_minmax(0,1fr)]">
+      {/* Left slim filter rail (horizontal scroll strip on mobile) */}
       <aside
         aria-label="Card filters"
-        className="flex h-fit flex-col gap-1 rounded-2xl border border-border bg-surface-elevated p-2.5"
+        className={cn(
+          CARD_SURFACE_CLASS,
+          "flex h-fit flex-row gap-1 overflow-x-auto p-2 lg:flex-col lg:overflow-visible lg:p-3"
+        )}
       >
         {(
           [
@@ -382,10 +466,10 @@ export function ZenBrowseCardsView({
                 setDeckFilter("ALL")
               }}
               className={cn(
-                "flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors",
+                "flex shrink-0 cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs whitespace-nowrap transition-colors lg:w-full",
                 active
                   ? "bg-accent font-bold text-accent-text"
-                  : "font-semibold text-foreground hover:bg-muted"
+                  : "font-semibold text-foreground hover:bg-muted/70"
               )}
             >
               <span className="inline-flex min-w-0 items-center gap-2">
@@ -400,12 +484,11 @@ export function ZenBrowseCardsView({
         })}
 
         {decks.length > 0 && (
-          <>
-            <Separator className="my-1.5" />
-            <div className="px-2.5 py-1 text-[11px] font-bold text-muted-foreground">
+          <div className="hidden flex-col gap-0.5 pt-2 lg:flex">
+            <div className="mb-1 border-t border-border/70 px-3 pt-2.5 text-[11px] font-bold text-muted-foreground">
               Decks
             </div>
-            <div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
+            <div className="flex max-h-60 flex-col gap-0.5 overflow-y-auto">
               {decks.map((d) => {
                 const active = deckFilter === d.id
                 return (
@@ -417,23 +500,27 @@ export function ZenBrowseCardsView({
                       setStateFilter("ALL")
                     }}
                     className={cn(
-                      "flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors",
+                      "flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left text-xs transition-colors",
                       active
                         ? "bg-accent font-bold text-accent-text"
-                        : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                        : "font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                     )}
                   >
-                    <span className="truncate">{formatDeckDisplay(d.name)}</span>
-                    <span className="shrink-0 tabular-nums">{d.totalCards}</span>
+                    <span className="truncate">
+                      {formatDeckDisplay(d.name)}
+                    </span>
+                    <span className="shrink-0 tabular-nums">
+                      {d.totalCards}
+                    </span>
                   </button>
                 )
               })}
             </div>
-          </>
+          </div>
         )}
       </aside>
 
-      {/* Right search + hairline table */}
+      {/* Right search + single hairline table card */}
       <div className="flex min-w-0 flex-col gap-3">
         <FilterSearchInput
           value={search}
@@ -444,13 +531,22 @@ export function ZenBrowseCardsView({
         />
 
         {overviewQuery.isPending ? (
-          <div className="flex flex-col gap-2" role="status" aria-label="Loading cards">
+          <div
+            className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-2 p-4")}
+            role="status"
+            aria-label="Loading cards"
+          >
             {[0, 1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-12 w-full rounded-xl" />
+              <Skeleton key={i} className="h-10 w-full rounded-lg" />
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <Empty className="rounded-2xl border border-dashed border-border bg-surface-elevated p-10">
+          <Empty
+            className={cn(
+              CARD_SURFACE_CLASS,
+              "border-dashed p-10"
+            )}
+          >
             <EmptyHeader>
               <EmptyTitle>No cards found</EmptyTitle>
               <EmptyDescription>
@@ -461,16 +557,16 @@ export function ZenBrowseCardsView({
             </EmptyHeader>
           </Empty>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-border bg-surface-elevated">
+          <div className={cn(CARD_SURFACE_CLASS, "overflow-hidden")}>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead>Front</TableHead>
+                    <TableHead className="pl-5">Front</TableHead>
                     <TableHead className="w-52">Deck</TableHead>
                     <TableHead className="w-24">Due</TableHead>
-                    <TableHead className="w-24">Interval</TableHead>
-                    <TableHead className="w-24 text-right">State</TableHead>
+                    <TableHead className="w-20">Interval</TableHead>
+                    <TableHead className="w-24 pr-5 text-right">State</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -479,25 +575,27 @@ export function ZenBrowseCardsView({
                     return (
                       <TableRow
                         key={card.id}
-                        className="cursor-pointer transition-colors hover:bg-muted/40"
+                        className="cursor-pointer transition-colors hover:bg-muted/45"
                         onClick={() => {
                           if (card.kind === "CUSTOM") setEditingCard(card)
                           else onOpenDeckStudy(card.deckId)
                         }}
                       >
-                        <TableCell className="max-w-sm truncate py-3 text-sm font-semibold text-foreground">
+                        <TableCell className="max-w-sm truncate py-3.5 pl-5 text-sm font-semibold text-foreground">
                           {card.front}
                         </TableCell>
-                        <TableCell className="max-w-52 truncate py-3 text-xs font-medium text-muted-foreground">
+                        <TableCell className="max-w-52 truncate py-3.5 text-xs font-medium text-muted-foreground">
                           {formatDeckDisplay(card.deckName)}
                         </TableCell>
-                        <TableCell className="py-3 text-xs font-semibold tabular-nums">
+                        <TableCell className="py-3.5 text-xs font-semibold tabular-nums">
                           {formatDueLabel(card.nextReviewAtMs)}
                         </TableCell>
-                        <TableCell className="py-3 text-xs font-medium text-muted-foreground tabular-nums">
-                          {card.intervalDays > 0 ? `${card.intervalDays}d` : "<1d"}
+                        <TableCell className="py-3.5 text-xs font-medium text-muted-foreground tabular-nums">
+                          {card.intervalDays > 0
+                            ? `${card.intervalDays}d`
+                            : "<1d"}
                         </TableCell>
-                        <TableCell className="py-3 text-right">
+                        <TableCell className="py-3.5 pr-5 text-right">
                           <span className={cn("text-xs font-bold", st.className)}>
                             {st.label}
                           </span>
@@ -513,7 +611,8 @@ export function ZenBrowseCardsView({
 
         <p className="text-center text-xs font-medium text-muted-foreground">
           Showing {filtered.length} of{" "}
-          {overviewQuery.data?.cardCounts.totalCards ?? allCards.length} cards — click any row to edit or study
+          {overviewQuery.data?.cardCounts.totalCards ?? allCards.length} cards —
+          click any row to edit or study
         </p>
       </div>
 
@@ -555,22 +654,24 @@ export function ZenStatsView() {
       >
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-24 rounded-2xl" />
+            <Skeleton key={i} className="h-24 rounded-[20px]" />
           ))}
         </div>
-        <Skeleton className="h-32 rounded-2xl" />
-        <Skeleton className="h-56 rounded-2xl" />
+        <Skeleton className="h-32 rounded-[20px]" />
+        <Skeleton className="h-60 rounded-[20px]" />
       </div>
     )
   }
 
   if (overviewQuery.isError || !overviewQuery.data) {
     return (
-      <QueryErrorAlert
-        title="Could not load review statistics"
-        description="Please try again."
-        onRetry={() => void overviewQuery.refetch()}
-      />
+      <div className="mx-auto w-full max-w-4xl">
+        <QueryErrorAlert
+          title="Could not load review statistics"
+          description="Please try again."
+          onRetry={() => void overviewQuery.refetch()}
+        />
+      </div>
     )
   }
 
@@ -585,7 +686,7 @@ export function ZenStatsView() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
       {/* Today 4-metric strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
         {[
           {
             label: "Reviewed Today",
@@ -609,17 +710,18 @@ export function ZenStatsView() {
             label: "Retention",
             value: retentionPct !== null ? `${retentionPct}%` : "—",
             sub: retentionPct !== null ? "last 30d" : "no ratings yet",
-            tone: retentionPct !== null ? "text-success" : "text-muted-foreground",
+            tone:
+              retentionPct !== null ? "text-success" : "text-muted-foreground",
           },
         ].map((metric) => (
           <div
             key={metric.label}
-            className="flex flex-col gap-1 rounded-2xl border border-border bg-surface-elevated px-4 py-4"
+            className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-1 px-5 py-4")}
           >
             <span className="text-xs font-semibold text-muted-foreground">
               {metric.label}
             </span>
-            <div className="flex items-baseline gap-1.5">
+            <div className="flex flex-wrap items-baseline gap-1.5">
               <span
                 className={cn(
                   "font-display text-2xl font-extrabold tracking-tight tabular-nums",
@@ -637,7 +739,7 @@ export function ZenStatsView() {
       </div>
 
       {/* Card Counts segmented bar */}
-      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-surface-elevated p-5 sm:p-6">
+      <section className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-4 p-5 sm:p-6")}>
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-sm font-extrabold tracking-tight text-foreground">
             Card Counts
@@ -647,31 +749,31 @@ export function ZenStatsView() {
           </Badge>
         </div>
 
-        <div className="flex h-4 w-full overflow-hidden rounded-lg bg-muted/60">
+        <div className="flex h-3.5 w-full gap-0.5 overflow-hidden rounded-full bg-muted/60">
           {cardCounts.newCount > 0 && (
             <div
-              className="h-full bg-primary"
+              className="h-full rounded-sm bg-primary"
               style={{ width: `${(cardCounts.newCount / total) * 100}%` }}
               title={`New: ${cardCounts.newCount}`}
             />
           )}
           {cardCounts.learningCount > 0 && (
             <div
-              className="h-full bg-destructive"
+              className="h-full rounded-sm bg-destructive"
               style={{ width: `${(cardCounts.learningCount / total) * 100}%` }}
               title={`Learning: ${cardCounts.learningCount}`}
             />
           )}
           {cardCounts.youngCount > 0 && (
             <div
-              className="h-full bg-warning"
+              className="h-full rounded-sm bg-warning"
               style={{ width: `${(cardCounts.youngCount / total) * 100}%` }}
               title={`Young: ${cardCounts.youngCount}`}
             />
           )}
           {cardCounts.matureCount > 0 && (
             <div
-              className="h-full bg-success"
+              className="h-full rounded-sm bg-success"
               style={{ width: `${(cardCounts.matureCount / total) * 100}%` }}
               title={`Mature: ${cardCounts.matureCount}`}
             />
@@ -681,21 +783,40 @@ export function ZenStatsView() {
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
           {[
             { label: "New", count: cardCounts.newCount, dot: "bg-primary" },
-            { label: "Learning", count: cardCounts.learningCount, dot: "bg-destructive" },
-            { label: "Young", count: cardCounts.youngCount, dot: "bg-warning" },
-            { label: "Mature", count: cardCounts.matureCount, dot: "bg-success" },
+            {
+              label: "Learning",
+              count: cardCounts.learningCount,
+              dot: "bg-destructive",
+            },
+            {
+              label: "Young",
+              count: cardCounts.youngCount,
+              dot: "bg-warning",
+            },
+            {
+              label: "Mature",
+              count: cardCounts.matureCount,
+              dot: "bg-success",
+            },
           ].map((item) => (
             <span key={item.label} className="inline-flex items-center gap-2">
-              <span className={cn("size-2.5 rounded-full", item.dot)} aria-hidden="true" />
-              <span className="font-medium text-muted-foreground">{item.label}</span>
-              <span className="font-bold text-foreground tabular-nums">{item.count}</span>
+              <span
+                className={cn("size-2.5 rounded-full", item.dot)}
+                aria-hidden="true"
+              />
+              <span className="font-medium text-muted-foreground">
+                {item.label}
+              </span>
+              <span className="font-bold text-foreground tabular-nums">
+                {item.count}
+              </span>
             </span>
           ))}
         </div>
       </section>
 
-      {/* Future Due 7-Day Bar Chart */}
-      <section className="flex flex-col gap-5 rounded-2xl border border-border bg-surface-elevated p-5 sm:p-6">
+      {/* Future Due 7-Day Bar Chart (fixed inner flex-1 plot so labels never clip!) */}
+      <section className={cn(CARD_SURFACE_CLASS, "flex flex-col gap-5 p-5 sm:p-6")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-sm font-extrabold tracking-tight text-foreground">
             Future Due (Next 7 Days)
@@ -705,13 +826,16 @@ export function ZenStatsView() {
           </span>
         </div>
 
-        <div className="grid h-48 grid-cols-7 items-end gap-2 pt-4 sm:gap-4">
+        <div className="grid grid-cols-7 gap-2 sm:gap-4">
           {futureDue.map((day) => {
-            const pct = day.count > 0 ? Math.max(10, Math.round((day.count / maxDue) * 100)) : 4
+            const pct =
+              day.count > 0
+                ? Math.max(10, Math.round((day.count / maxDue) * 100))
+                : 3
             return (
               <div
                 key={day.dayLabel}
-                className="flex h-full flex-col items-center justify-end gap-1.5"
+                className="flex h-44 flex-col items-center gap-2"
               >
                 <span
                   className={cn(
@@ -721,17 +845,19 @@ export function ZenStatsView() {
                 >
                   {day.count}
                 </span>
-                <div
-                  className={cn(
-                    "w-full max-w-12 rounded-t-lg transition-all",
-                    day.count === 0
-                      ? "bg-muted"
-                      : day.isToday
-                        ? "bg-success"
-                        : "bg-primary/75"
-                  )}
-                  style={{ height: `${pct}%` }}
-                />
+                <div className="flex w-full flex-1 items-end justify-center">
+                  <div
+                    className={cn(
+                      "w-full max-w-11 rounded-t-lg transition-all",
+                      day.count === 0
+                        ? "bg-muted"
+                        : day.isToday
+                          ? "bg-success"
+                          : "bg-primary/75"
+                    )}
+                    style={{ height: `${pct}%` }}
+                  />
+                </div>
                 <span className="text-[11px] font-semibold text-muted-foreground">
                   {day.dayLabel}
                 </span>
