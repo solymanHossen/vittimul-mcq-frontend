@@ -27,9 +27,7 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import {
-  FilterSearchInput,
-  FilterSegmentGroup,
-  FilterToolbar,
+  UnifiedFilterBar,
   type ActiveFilterChip,
   type FilterSegmentOption,
 } from "@/components/ui/filter-toolbar"
@@ -482,27 +480,23 @@ export function AnkiDeckWorkspace({
       </header>
 
       {((deck?.totalCards ?? 0) > 0 || debouncedSearch) && (
-        <FilterToolbar
+        <UnifiedFilterBar
           aria-label="Filter cards in this deck"
           chips={activeChips}
           onResetAll={resetCardFilters}
-        >
-          <FilterSegmentGroup
-            value={stateFilter}
-            onValueChange={(value) => setStateFilter(value as CardStateFilter)}
-            options={stateSegmentOptions}
-            ariaLabel="Filter cards by status"
-          />
-          <div className="flex min-w-0 flex-1 xl:max-w-md xl:justify-end">
-            <FilterSearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder="Search cards"
-              ariaLabel="Search cards in this deck"
-              className="rounded-xl"
-            />
-          </div>
-        </FilterToolbar>
+          segments={{
+            value: stateFilter,
+            onValueChange: (value) => setStateFilter(value as CardStateFilter),
+            options: stateSegmentOptions,
+            ariaLabel: "Filter cards by status",
+          }}
+          search={{
+            value: search,
+            onChange: setSearch,
+            placeholder: "Search cards",
+            ariaLabel: "Search cards in this deck",
+          }}
+        />
       )}
 
       {detailQuery.isPending && !detailQuery.data ? (

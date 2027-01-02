@@ -35,9 +35,7 @@ import {
 } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import {
-  FilterSearchInput,
-  FilterSegmentGroup,
-  FilterToolbar,
+  UnifiedFilterBar,
   type FilterSegmentOption,
 } from "@/components/ui/filter-toolbar"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -191,34 +189,34 @@ export function StudyResourcesPanel({
 
   return (
     <div className="flex flex-col gap-4" data-offline-tick={offlineTick}>
-      <FilterToolbar aria-label="Filter PDFs and syllabus">
-        <FilterSegmentGroup
-          value={kind}
-          onValueChange={(v) => setKind(v as StudyResourceKind | "ALL")}
-          options={kindOptions}
-          ariaLabel="Filter resource type"
-          className="[&_[data-slot=toggle-group-item]]:min-h-11"
-        />
-        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-          <FilterSearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder="PDF, সিলেবাস বা OMR খুঁজুন..."
-            ariaLabel="Search study resources"
-            className="h-12 rounded-xl"
-          />
+      <UnifiedFilterBar
+        aria-label="Filter PDFs and syllabus"
+        segments={{
+          value: kind,
+          onValueChange: (v) => setKind(v as StudyResourceKind | "ALL"),
+          options: kindOptions,
+          ariaLabel: "Filter resource type",
+        }}
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: "PDF, সিলেবাস বা OMR খুঁজুন...",
+          ariaLabel: "Search study resources",
+        }}
+        actions={
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setOmrOpen(true)}
-            className="h-11 rounded-xl font-bold"
+            aria-label="Print OMR"
+            className="size-10 shrink-0 rounded-full p-0 font-bold md:h-10 md:w-auto md:px-3.5"
           >
-            <Printer data-icon="inline-start" aria-hidden="true" />
-            Print OMR
+            <Printer aria-hidden="true" />
+            <span className="hidden md:inline">Print OMR</span>
           </Button>
-        </div>
-      </FilterToolbar>
+        }
+      />
 
       {query.isLoading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -532,22 +530,21 @@ export function KnowledgeHubPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <FilterToolbar aria-label="Filter knowledge updates">
-        <FilterSegmentGroup
-          value={kind}
-          onValueChange={(v) => setKind(v as KnowledgeEntryKind | "ALL")}
-          options={kindOptions}
-          ariaLabel="Filter knowledge category"
-          className="[&_[data-slot=toggle-group-item]]:min-h-11"
-        />
-        <FilterSearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="ডাইনামিক তথ্য, সাম্প্রতিক বা সংশোধনী খুঁজুন..."
-          ariaLabel="Search knowledge hub"
-          className="h-12 rounded-xl"
-        />
-      </FilterToolbar>
+      <UnifiedFilterBar
+        aria-label="Filter knowledge updates"
+        segments={{
+          value: kind,
+          onValueChange: (v) => setKind(v as KnowledgeEntryKind | "ALL"),
+          options: kindOptions,
+          ariaLabel: "Filter knowledge category",
+        }}
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: "ডাইনামিক তথ্য, সাম্প্রতিক বা সংশোধনী খুঁজুন...",
+          ariaLabel: "Search knowledge hub",
+        }}
+      />
 
       {query.isLoading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

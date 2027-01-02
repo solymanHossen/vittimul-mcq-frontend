@@ -33,9 +33,7 @@ import type { PaginationMeta } from "@/lib/pagination"
 import { PaginationBar } from "@/components/ui/pagination-bar"
 import {
   FilterField,
-  FilterPopover,
-  FilterSearchInput,
-  FilterToolbar,
+  UnifiedFilterBar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
 import { PageHeader } from "@/components/ui/page-header"
@@ -1159,29 +1157,25 @@ export function StudyMaterialsClient() {
       )}
 
       {isCurriculumView && (
-        <FilterToolbar
+        <UnifiedFilterBar
           aria-label="Filter study materials"
           chips={activeChips}
           onResetAll={resetAllFilters}
-          className={cn(CARD_SURFACE_CLASS, "p-4")}
-        >
-          <FilterSearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder={
-              view === "VIDEOS" ? "Search lessons…" : "Search subjects…"
-            }
-            ariaLabel="Search study materials"
-            className="h-12 rounded-xl"
-          />
-          <div className="flex min-w-0 items-center gap-2 xl:w-96">
+          search={{
+            value: search,
+            onChange: setSearch,
+            placeholder:
+              view === "VIDEOS" ? "Search lessons…" : "Search subjects…",
+            ariaLabel: "Search study materials",
+          }}
+          desktopExtra={
             <Select
               value={subjectFilter}
               onValueChange={handleSubjectFilterChange}
             >
               <SelectTrigger
                 aria-label="Filter by subject"
-                className="h-12 w-full min-w-0 flex-1 rounded-xl font-bold"
+                className="h-10 w-56 rounded-full border-border/80 bg-surface-elevated px-3.5 text-sm font-bold shadow-2xs"
               >
                 <SelectValue placeholder="All subjects" />
               </SelectTrigger>
@@ -1196,101 +1190,211 @@ export function StudyMaterialsClient() {
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <FilterPopover
-              open={filtersOpen}
-              onOpenChange={setFiltersOpen}
-              activeCount={activeFacetCount}
-              title="Filter Study Materials"
-              className="h-12 rounded-xl"
-              onClear={() => {
-                syncUrlParams({
-                  examId: "ALL",
-                  subjectId: "ALL",
-                  watch: "ALL",
-                  attempt: "ALL",
-                })
-              }}
-            >
-              {linkedExamsList.length > 0 && (
-                <FilterField label="Exam">
+          }
+          filters={{
+            open: filtersOpen,
+            onOpenChange: setFiltersOpen,
+            activeCount: activeFacetCount,
+            title: "Filter Study Materials",
+            mobileTitle: "Filter Study Materials",
+            mobileDescription:
+              "Filter lessons and study guides by subject, exam, or progress.",
+            onClear: () => {
+              syncUrlParams({
+                examId: "ALL",
+                subjectId: "ALL",
+                watch: "ALL",
+                attempt: "ALL",
+              })
+            },
+            content: (
+              <>
+                {linkedExamsList.length > 0 && (
+                  <FilterField label="Exam">
+                    <Select
+                      value={examFilter}
+                      onValueChange={handleExamFilterChange}
+                    >
+                      <SelectTrigger
+                        aria-label="Filter by exam"
+                        className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                      >
+                        <SelectValue placeholder="All Exams" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">All Exams</SelectItem>
+                          {linkedExamsList.map((ex) => (
+                            <SelectItem key={ex.id} value={ex.id}>
+                              {ex.title}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+                )}
+
+                {view === "VIDEOS" && (
+                  <>
+                    <FilterField label="Watch Status">
+                      <Select
+                        value={watchFilter}
+                        onValueChange={(val) =>
+                          handleWatchFilterChange(val as WatchStatusFilter)
+                        }
+                      >
+                        <SelectTrigger
+                          aria-label="Filter by watch status"
+                          className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Videos" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Videos</SelectItem>
+                            <SelectItem value="UNWATCHED">Unwatched</SelectItem>
+                            <SelectItem value="WATCHED">Watched</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </FilterField>
+
+                    <FilterField label="Exam Attempt Status">
+                      <Select
+                        value={attemptFilter}
+                        onValueChange={(val) =>
+                          handleAttemptFilterChange(val as AttemptStatusFilter)
+                        }
+                      >
+                        <SelectTrigger
+                          aria-label="Filter by exam attempt status"
+                          className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Items" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Items</SelectItem>
+                            <SelectItem value="ATTEMPTED">Exam Taken</SelectItem>
+                            <SelectItem value="UNATTEMPTED">
+                              Not Taken Yet
+                            </SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </FilterField>
+                  </>
+                )}
+              </>
+            ),
+            mobileContent: (
+              <>
+                <FilterField label="Subject">
                   <Select
-                    value={examFilter}
-                    onValueChange={handleExamFilterChange}
+                    value={subjectFilter}
+                    onValueChange={handleSubjectFilterChange}
                   >
                     <SelectTrigger
-                      aria-label="Filter by exam"
-                      className="h-11 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                      aria-label="Filter by subject"
+                      className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
                     >
-                      <SelectValue placeholder="All Exams" />
+                      <SelectValue placeholder="All subjects" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
-                        <SelectItem value="ALL">All Exams</SelectItem>
-                        {linkedExamsList.map((ex) => (
-                          <SelectItem key={ex.id} value={ex.id}>
-                            {ex.title}
+                        <SelectItem value="ALL">All subjects</SelectItem>
+                        {allSubjectsList.map((subject) => (
+                          <SelectItem key={subject.id} value={subject.id}>
+                            {subject.name}
                           </SelectItem>
                         ))}
                       </SelectGroup>
                     </SelectContent>
                   </Select>
                 </FilterField>
-              )}
 
-              {view === "VIDEOS" && (
-                <>
-                  <FilterField label="Watch Status">
+                {linkedExamsList.length > 0 && (
+                  <FilterField label="Exam">
                     <Select
-                      value={watchFilter}
-                      onValueChange={(val) =>
-                        handleWatchFilterChange(val as WatchStatusFilter)
-                      }
+                      value={examFilter}
+                      onValueChange={handleExamFilterChange}
                     >
                       <SelectTrigger
-                        aria-label="Filter by watch status"
-                        className="h-11 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        aria-label="Filter by exam"
+                        className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
                       >
-                        <SelectValue placeholder="All Videos" />
+                        <SelectValue placeholder="All Exams" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
-                          <SelectItem value="ALL">All Videos</SelectItem>
-                          <SelectItem value="UNWATCHED">Unwatched</SelectItem>
-                          <SelectItem value="WATCHED">Watched</SelectItem>
+                          <SelectItem value="ALL">All Exams</SelectItem>
+                          {linkedExamsList.map((ex) => (
+                            <SelectItem key={ex.id} value={ex.id}>
+                              {ex.title}
+                            </SelectItem>
+                          ))}
                         </SelectGroup>
                       </SelectContent>
                     </Select>
                   </FilterField>
+                )}
 
-                  <FilterField label="Exam Attempt Status">
-                    <Select
-                      value={attemptFilter}
-                      onValueChange={(val) =>
-                        handleAttemptFilterChange(val as AttemptStatusFilter)
-                      }
-                    >
-                      <SelectTrigger
-                        aria-label="Filter by exam attempt status"
-                        className="h-11 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                {view === "VIDEOS" && (
+                  <>
+                    <FilterField label="Watch Status">
+                      <Select
+                        value={watchFilter}
+                        onValueChange={(val) =>
+                          handleWatchFilterChange(val as WatchStatusFilter)
+                        }
                       >
-                        <SelectValue placeholder="All Items" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="ALL">All Items</SelectItem>
-                          <SelectItem value="ATTEMPTED">Exam Taken</SelectItem>
-                          <SelectItem value="UNATTEMPTED">
-                            Not Taken Yet
-                          </SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </FilterField>
-                </>
-              )}
-            </FilterPopover>
-          </div>
-        </FilterToolbar>
+                        <SelectTrigger
+                          aria-label="Filter by watch status"
+                          className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Videos" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Videos</SelectItem>
+                            <SelectItem value="UNWATCHED">Unwatched</SelectItem>
+                            <SelectItem value="WATCHED">Watched</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </FilterField>
+
+                    <FilterField label="Exam Attempt Status">
+                      <Select
+                        value={attemptFilter}
+                        onValueChange={(val) =>
+                          handleAttemptFilterChange(val as AttemptStatusFilter)
+                        }
+                      >
+                        <SelectTrigger
+                          aria-label="Filter by exam attempt status"
+                          className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                        >
+                          <SelectValue placeholder="All Items" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="ALL">All Items</SelectItem>
+                            <SelectItem value="ATTEMPTED">Exam Taken</SelectItem>
+                            <SelectItem value="UNATTEMPTED">
+                              Not Taken Yet
+                            </SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </FilterField>
+                  </>
+                )}
+              </>
+            ),
+          }}
+        />
       )}
 
       {/* Compact Study Progress & Exam Attempt Summary Strip */}

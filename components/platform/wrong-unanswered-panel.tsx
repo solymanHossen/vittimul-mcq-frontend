@@ -38,9 +38,9 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyState } from "@/components/ui/empty-state"
 import {
-  FilterSearchInput,
-  FilterSegmentGroup,
-  FilterToolbar,
+  FilterField,
+  UnifiedFilterBar,
+  type ActiveFilterChip,
   type FilterSegmentOption,
 } from "@/components/ui/filter-toolbar"
 import {
@@ -147,63 +147,110 @@ export function WrongUnansweredPanel() {
     }
   }
 
+  const activeFacetCount =
+    (subjectId !== "ALL" ? 1 : 0) + (scope !== "ALL" ? 1 : 0)
+  const activeChips: ActiveFilterChip[] = []
+  if (subjectId !== "ALL") {
+    const subj = subjects.find((s) => s.id === subjectId)
+    activeChips.push({
+      key: "subject",
+      label: subj ? subj.name : "Subject",
+      onClear: () => setSubjectId("ALL"),
+    })
+  }
+  if (scope !== "ALL") {
+    activeChips.push({
+      key: "scope",
+      label: "Live Exams Only",
+      onClear: () => setScope("ALL"),
+    })
+  }
+  const trimmedSearch = search.trim()
+  if (trimmedSearch) {
+    activeChips.push({
+      key: "search",
+      label: `Search: "${trimmedSearch}"`,
+      onClear: () => setSearch(""),
+    })
+  }
+
   return (
     <div className="flex flex-col gap-4">
-      <FilterToolbar aria-label="Filter wrong and unanswered questions">
-        <FilterSegmentGroup
-          value={outcome}
-          onValueChange={(v) => setOutcome(v as OutcomeTab)}
-          options={outcomeOptions}
-          ariaLabel="Filter by answer outcome"
-        />
+      <UnifiedFilterBar
+        aria-label="Filter wrong and unanswered questions"
+        chips={activeChips}
+        onResetAll={() => {
+          setSubjectId("ALL")
+          setScope("ALL")
+          setSearch("")
+        }}
+        segments={{
+          value: outcome,
+          onValueChange: (v) => setOutcome(v as OutcomeTab),
+          options: outcomeOptions,
+          ariaLabel: "Filter by answer outcome",
+        }}
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: "প্রশ্ন বা ব্যাখ্যা খুঁজুন...",
+          ariaLabel: "Search mistakes",
+        }}
+        filters={{
+          activeCount: activeFacetCount,
+          title: "Filter Questions",
+          mobileTitle: "Search & Filter",
+          mobileDescription: "Filter by subject, exam scope, or keywords.",
+          onClear: () => {
+            setSubjectId("ALL")
+            setScope("ALL")
+          },
+          content: (
+            <>
+              <FilterField label="Subject">
+                <Select value={subjectId} onValueChange={setSubjectId}>
+                  <SelectTrigger
+                    aria-label="Filter by subject"
+                    className="h-10 w-full rounded-xl text-sm font-bold"
+                  >
+                    <SelectValue placeholder="সকল বিষয়" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">সকল বিষয় (All Subjects)</SelectItem>
+                      {subjects.map((sub) => (
+                        <SelectItem key={sub.id} value={sub.id}>
+                          {sub.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
 
-        <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
-          <Select value={subjectId} onValueChange={setSubjectId}>
-            <SelectTrigger
-              aria-label="Filter by subject"
-              className="h-10 w-44 rounded-xl text-xs font-bold"
-            >
-              <SelectValue placeholder="সকল বিষয়" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="ALL">সকল বিষয় (All Subjects)</SelectItem>
-                {subjects.map((sub) => (
-                  <SelectItem key={sub.id} value={sub.id}>
-                    {sub.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={scope}
-            onValueChange={(v) => setScope(v as "ALL" | "LIVE")}
-          >
-            <SelectTrigger
-              aria-label="Filter exam scope"
-              className="h-10 w-36 rounded-xl text-xs font-bold"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="ALL">All Exams</SelectItem>
-                <SelectItem value="LIVE">Live Exams Only</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-
-          <FilterSearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder="প্রশ্ন বা ব্যাখ্যা খুঁজুন..."
-            ariaLabel="Search mistakes"
-            className="rounded-xl"
-          />
-        </div>
-      </FilterToolbar>
+              <FilterField label="Exam Scope">
+                <Select
+                  value={scope}
+                  onValueChange={(v) => setScope(v as "ALL" | "LIVE")}
+                >
+                  <SelectTrigger
+                    aria-label="Filter exam scope"
+                    className="h-10 w-full rounded-xl text-sm font-bold"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All Exams</SelectItem>
+                      <SelectItem value="LIVE">Live Exams Only</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+            </>
+          ),
+        }}
+      />
 
       {/* Action Control Strip: Show All Explanation + Audio Playlist + 1-Click Retest */}
       <div

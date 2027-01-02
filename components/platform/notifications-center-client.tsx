@@ -35,6 +35,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
+import { FilterSegmentGroup } from "@/components/ui/filter-toolbar"
 import { PageHeader } from "@/components/ui/page-header"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
@@ -207,43 +208,31 @@ export function NotificationsCenterClient() {
         subtitle="Stay updated on live exams, FSRS reviews, and battle invites."
         actions={
           <>
-            <div
-              role="group"
-              aria-label="Filter notifications"
-              className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-[14px] border border-border/70 bg-muted/75 p-1 sm:rounded-full"
-            >
-              {PRIMARY_FILTERS.map((opt) => {
-                const active = activeFilterKey === opt.key
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      setFilter(opt.filter)
-                      setCategory(opt.category)
-                    }}
-                    className={cn(
-                      "rounded-full px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors sm:text-[13px]",
-                      active
-                        ? "bg-surface-elevated font-extrabold text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {opt.label}
-                    {opt.key === "UNREAD" && unreadCount > 0
-                      ? ` (${unreadCount})`
-                      : ""}
-                  </button>
-                )
-              })}
-            </div>
+            <FilterSegmentGroup
+              value={activeFilterKey}
+              onValueChange={(key) => {
+                const match = PRIMARY_FILTERS.find((opt) => opt.key === key)
+                if (match) {
+                  setFilter(match.filter)
+                  setCategory(match.category)
+                }
+              }}
+              ariaLabel="Filter notifications"
+              options={PRIMARY_FILTERS.map((opt) => ({
+                value: opt.key,
+                label: opt.label,
+                count:
+                  opt.key === "UNREAD" && unreadCount > 0
+                    ? unreadCount
+                    : undefined,
+              }))}
+            />
 
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="rounded-xl border-border/70 bg-muted/70 font-bold hover:bg-muted"
+              className="h-10 rounded-full border-border/80 bg-surface-elevated px-3.5 font-bold shadow-2xs"
               disabled={markAllReadMutation.isPending || unreadCount === 0}
               onClick={() => markAllReadMutation.mutate()}
             >

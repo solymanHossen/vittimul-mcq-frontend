@@ -77,10 +77,8 @@ import {
 } from "@/components/ui/empty"
 import {
   FilterField,
-  FilterPopover,
   FilterSearchInput,
-  FilterSegmentGroup,
-  FilterToolbar,
+  UnifiedFilterBar,
   type ActiveFilterChip,
   type FilterSegmentOption,
 } from "@/components/ui/filter-toolbar"
@@ -1341,94 +1339,109 @@ export function FsrsDeckClient({
         ) : (
           /* ── REVIEW QUEUE (Zen v4 Study Front/Back matching 07b & 07c) ─── */
           <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4">
-            <FilterToolbar
+            <UnifiedFilterBar
               aria-label="Filter spaced review queue"
               chips={reviewChips}
               onResetAll={resetReviewFilters}
-            >
-              <FilterSegmentGroup
-                value={mode}
-                onValueChange={(next) => {
+              segments={{
+                value: mode,
+                onValueChange: (next) => {
                   setSubmitError("")
                   setMode(next as ReviewDeckMode)
-                }}
-                options={reviewModeOptions}
-                ariaLabel="Review deck mode"
-              />
-              <div className="flex items-center gap-2">
-                {(subjects.length > 0 || categories.length > 0) && (
-                  <FilterPopover
-                    open={reviewFiltersOpen}
-                    onOpenChange={setReviewFiltersOpen}
-                    activeCount={activeReviewFacetCount}
-                    title="Review filters"
-                    onClear={resetReviewFilters}
-                    className="rounded-full"
-                  >
-                    {subjects.length > 0 && (
-                      <FilterField label="Subject">
-                        <Select value={subjectId} onValueChange={setSubjectId}>
-                          <SelectTrigger
-                            aria-label="Filter by subject"
-                            className="h-10 w-full rounded-xl"
-                          >
-                            <SelectValue placeholder="All subjects" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              <SelectItem value="ALL">All subjects</SelectItem>
-                              {subjects.map((subject) => (
-                                <SelectItem key={subject.id} value={subject.id}>
-                                  {subject.name}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      </FilterField>
-                    )}
-                    {categories.length > 0 && (
-                      <FilterField label="Category">
-                        <Select
-                          value={selectedCode || "ALL"}
-                          onValueChange={setSelectedCode}
-                        >
-                          <SelectTrigger
-                            aria-label="Filter by category"
-                            className="h-10 w-full rounded-xl"
-                          >
-                            <SelectValue placeholder="All categories" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              <SelectItem value="ALL">All categories</SelectItem>
-                              {categories.map((category) => (
-                                <SelectItem
-                                  key={category.id}
-                                  value={category.code}
+                },
+                options: reviewModeOptions,
+                ariaLabel: "Review deck mode",
+              }}
+              filters={
+                subjects.length > 0 || categories.length > 0
+                  ? {
+                      open: reviewFiltersOpen,
+                      onOpenChange: setReviewFiltersOpen,
+                      activeCount: activeReviewFacetCount,
+                      title: "Review filters",
+                      mobileDescription:
+                        "Focus your review queue by subject or category.",
+                      onClear: resetReviewFilters,
+                      content: (
+                        <>
+                          {subjects.length > 0 && (
+                            <FilterField label="Subject">
+                              <Select
+                                value={subjectId}
+                                onValueChange={setSubjectId}
+                              >
+                                <SelectTrigger
+                                  aria-label="Filter by subject"
+                                  className="h-10 w-full rounded-xl"
                                 >
-                                  {category.name}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                      </FilterField>
-                    )}
-                  </FilterPopover>
-                )}
+                                  <SelectValue placeholder="All subjects" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectGroup>
+                                    <SelectItem value="ALL">
+                                      All subjects
+                                    </SelectItem>
+                                    {subjects.map((subject) => (
+                                      <SelectItem
+                                        key={subject.id}
+                                        value={subject.id}
+                                      >
+                                        {subject.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+                                </SelectContent>
+                              </Select>
+                            </FilterField>
+                          )}
+                          {categories.length > 0 && (
+                            <FilterField label="Category">
+                              <Select
+                                value={selectedCode || "ALL"}
+                                onValueChange={setSelectedCode}
+                              >
+                                <SelectTrigger
+                                  aria-label="Filter by category"
+                                  className="h-10 w-full rounded-xl"
+                                >
+                                  <SelectValue placeholder="All categories" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectGroup>
+                                    <SelectItem value="ALL">
+                                      All categories
+                                    </SelectItem>
+                                    {categories.map((category) => (
+                                      <SelectItem
+                                        key={category.id}
+                                        value={category.code}
+                                      >
+                                        {category.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+                                </SelectContent>
+                              </Select>
+                            </FilterField>
+                          )}
+                        </>
+                      ),
+                    }
+                  : undefined
+              }
+              actions={
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
                   aria-label="How Spaced Review works"
-                  className="rounded-full"
+                  className="size-10 rounded-full"
                   onClick={() => setSharedOpen(true)}
                 >
                   <HelpCircle aria-hidden="true" />
                 </Button>
-              </div>
-            </FilterToolbar>
+              }
+            />
 
             {loadingReviews || switching ? (
               <div

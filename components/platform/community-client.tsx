@@ -46,10 +46,7 @@ import {
 } from "@/components/ui/field"
 import {
   FilterField,
-  FilterPopover,
-  FilterSearchInput,
-  FilterSegmentGroup,
-  FilterToolbar,
+  UnifiedFilterBar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
 import { Input } from "@/components/ui/input"
@@ -519,112 +516,116 @@ export function CommunityClient({
             </form>
           </section>
 
-          {/* Feed Scope Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <FilterSegmentGroup
-              value={feedScope}
-              onValueChange={(v) => setFeedScope(v as FeedScope)}
-              ariaLabel="Community feed scope"
-              options={[
-                { value: "ALL", label: "All Posts", count: posts.length },
+          {/* Unified Single-Line Feed Scope, Search, Filters & Study Card Bar */}
+          <UnifiedFilterBar
+            aria-label="Filter community feed"
+            chips={activeChips}
+            onResetAll={resetAllFilters}
+            segments={{
+              value: feedScope,
+              onValueChange: (v) => setFeedScope(v as FeedScope),
+              ariaLabel: "Community feed scope",
+              options: [
+                {
+                  value: "ALL",
+                  label: "All Posts",
+                  shortLabel: "All",
+                  count: posts.length,
+                },
                 {
                   value: "FOLLOWING",
                   label: "Following",
+                  shortLabel: "Follow",
                   count: followingCount,
                 },
                 {
                   value: "SAVED",
                   label: "Bookmarked",
+                  shortLabel: "Saved",
                   count: savedCount,
                 },
-              ]}
-            />
-          </div>
-
-          {/* Search, Facet Filters & Study Card Action */}
-          <FilterToolbar
-            aria-label="Filter community feed"
-            chips={activeChips}
-            onResetAll={resetAllFilters}
-          >
-            <FilterSearchInput
-              value={searchQuery}
-              onChange={setSearchQuery}
-              placeholder="Search posts, authors, or #tags..."
-              ariaLabel="Search community posts"
-              className="rounded-full border-border/80"
-            />
-
-            <div className="flex items-center gap-2">
-              <FilterPopover
-                open={filtersOpen}
-                onOpenChange={setFiltersOpen}
-                activeCount={activeFacetCount}
-                title="Filter Community"
-                className="rounded-full border-border/80"
-                onClear={() => {
-                  setActiveTag("")
-                  setSortBy("latest")
-                }}
-              >
-                <FilterField label="Topic Tag">
-                  <Select
-                    value={activeTag || "ALL"}
-                    onValueChange={(v) => setActiveTag(v === "ALL" ? "" : v)}
-                  >
-                    <SelectTrigger
-                      aria-label="Filter by topic tag"
-                      className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+              ],
+            }}
+            search={{
+              value: searchQuery,
+              onChange: setSearchQuery,
+              placeholder: "Search posts, authors, or #tags...",
+              ariaLabel: "Search community posts",
+            }}
+            filters={{
+              open: filtersOpen,
+              onOpenChange: setFiltersOpen,
+              activeCount: activeFacetCount,
+              title: "Filter Community",
+              mobileTitle: "Search & Filter Community",
+              mobileDescription: "Search posts or filter by tag and sort order.",
+              onClear: () => {
+                setActiveTag("")
+                setSortBy("latest")
+              },
+              content: (
+                <>
+                  <FilterField label="Topic Tag">
+                    <Select
+                      value={activeTag || "ALL"}
+                      onValueChange={(v) => setActiveTag(v === "ALL" ? "" : v)}
                     >
-                      <SelectValue placeholder="All Tags" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="ALL">All Tags</SelectItem>
-                        {trendingTags.map((tag) => (
-                          <SelectItem key={tag} value={tag}>
-                            #{tag}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </FilterField>
+                      <SelectTrigger
+                        aria-label="Filter by topic tag"
+                        className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                      >
+                        <SelectValue placeholder="All Tags" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">All Tags</SelectItem>
+                          {trendingTags.map((tag) => (
+                            <SelectItem key={tag} value={tag}>
+                              #{tag}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
 
-                <FilterField label="Sort Posts">
-                  <Select
-                    value={sortBy}
-                    onValueChange={(v) => setSortBy(v as FeedSort)}
-                  >
-                    <SelectTrigger
-                      aria-label="Sort community posts"
-                      className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                  <FilterField label="Sort Posts">
+                    <Select
+                      value={sortBy}
+                      onValueChange={(v) => setSortBy(v as FeedSort)}
                     >
-                      <SelectValue placeholder="Latest" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="latest">Latest First</SelectItem>
-                        <SelectItem value="likes">Most Liked</SelectItem>
-                        <SelectItem value="comments">Most Discussed</SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </FilterField>
-              </FilterPopover>
-
+                      <SelectTrigger
+                        aria-label="Sort community posts"
+                        className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                      >
+                        <SelectValue placeholder="Latest" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="latest">Latest First</SelectItem>
+                          <SelectItem value="likes">Most Liked</SelectItem>
+                          <SelectItem value="comments">Most Discussed</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+                </>
+              ),
+            }}
+            actions={
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-10 shrink-0 rounded-full px-4 font-bold"
+                aria-label="Share Study Card"
+                className="size-10 shrink-0 rounded-full p-0 font-bold md:h-10 md:w-auto md:px-3.5"
                 onClick={() => setReelModalOpen(true)}
               >
-                <Plus data-icon="inline-start" aria-hidden="true" />
-                Share Study Card
+                <Plus aria-hidden="true" />
+                <span className="hidden md:inline">Share Study Card</span>
               </Button>
-            </div>
-          </FilterToolbar>
+            }
+          />
 
           {/* Quick Study Cards Strip */}
           {reels.length > 0 && (

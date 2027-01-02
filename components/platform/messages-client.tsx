@@ -29,9 +29,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import { toast } from "sonner"
 import {
-  FilterSearchInput,
-  FilterSegmentGroup,
-  FilterToolbar,
+  UnifiedFilterBar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
 import {
@@ -287,34 +285,34 @@ export function MessagesClient({
         />
       )}
 
-      {/* Unified Filter & Search Toolbar */}
-      <FilterToolbar
+      {/* Unified Global Filter & Search Bar */}
+      <UnifiedFilterBar
         aria-label="Filter conversations"
         chips={activeChips}
         onResetAll={resetAllFilters}
-      >
-        <FilterSegmentGroup
-          value={threadFilter}
-          onValueChange={(v) => setThreadFilter(v as ThreadFilter)}
-          ariaLabel="Conversation filter"
-          options={[
-            { value: "ALL", label: "All Chats", count: threads.length },
+        segments={{
+          value: threadFilter,
+          onValueChange: (v) => setThreadFilter(v as ThreadFilter),
+          ariaLabel: "Conversation filter",
+          options: [
+            {
+              value: "ALL",
+              label: "All Chats",
+              shortLabel: "All",
+              count: threads.length,
+            },
             { value: "UNREAD", label: "Unread", count: counts.unread },
             { value: "GROUPS", label: "Groups", count: counts.groups },
             { value: "ONLINE", label: "Online", count: counts.online },
-          ]}
-        />
-
-        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-sm xl:justify-end">
-          <FilterSearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder="Search conversations..."
-            ariaLabel="Search study contacts"
-            className="rounded-full border-border/80"
-          />
-        </div>
-      </FilterToolbar>
+          ],
+        }}
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: "Search conversations...",
+          ariaLabel: "Search study contacts",
+        }}
+      />
 
       {/* Clean 2-Column Split: Conversations & Chat Pane */}
       <section

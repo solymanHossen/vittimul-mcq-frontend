@@ -16,11 +16,9 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import {
-  FilterChipsRow,
   FilterField,
-  FilterPopover,
-  FilterSearchInput,
   FilterSegmentGroup,
+  UnifiedFilterBar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
 import { PageHeader } from "@/components/ui/page-header"
@@ -522,95 +520,97 @@ export function AnalyticsClient() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <FilterSegmentGroup
-              value={masteryTier}
-              onValueChange={(v) => setMasteryTier(v as MasteryTier)}
-              ariaLabel="Topic mastery filter"
-              options={[
+          <UnifiedFilterBar
+            aria-label="Filter topic analytics"
+            chips={activeChips}
+            onResetAll={resetAllFilters}
+            segments={{
+              value: masteryTier,
+              onValueChange: (v) => setMasteryTier(v as MasteryTier),
+              ariaLabel: "Topic mastery filter",
+              options: [
                 { value: "ALL", label: "All", count: mastery.length },
                 { value: "WEAK", label: "Weak", count: stats.weakCount },
                 {
                   value: "BUILDING",
                   label: "Building",
+                  shortLabel: "Build",
                   count: stats.buildingCount,
                 },
                 { value: "STRONG", label: "Strong", count: stats.strongCount },
-              ]}
-            />
-
-            <div className="flex flex-1 items-center gap-2 sm:max-w-xs">
-              <FilterSearchInput
-                value={searchQuery}
-                onChange={setSearchQuery}
-                placeholder="Search topics or exams..."
-                ariaLabel="Search analytics topics and attempts"
-                className="h-9 rounded-xl border-border/70 bg-muted/40 shadow-none"
-              />
-              <FilterPopover
-                open={filtersOpen}
-                onOpenChange={setFiltersOpen}
-                activeCount={activeFacetCount}
-                title="Analytics Options"
-                className="h-9 rounded-xl"
-                onClear={() => {
-                  setSubjectFilter("ALL")
-                  setOutputMetric("questions")
-                }}
-              >
-                <FilterField label="Subject">
-                  <Select
-                    value={subjectFilter}
-                    onValueChange={setSubjectFilter}
-                  >
-                    <SelectTrigger
-                      aria-label="Filter by subject"
-                      className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+              ],
+            }}
+            search={{
+              value: searchQuery,
+              onChange: setSearchQuery,
+              placeholder: "Search topics or exams...",
+              ariaLabel: "Search analytics topics and attempts",
+            }}
+            filters={{
+              open: filtersOpen,
+              onOpenChange: setFiltersOpen,
+              activeCount: activeFacetCount,
+              title: "Analytics Options",
+              mobileTitle: "Search & Analytics Options",
+              mobileDescription: "Filter by subject or switch chart metric.",
+              onClear: () => {
+                setSubjectFilter("ALL")
+                setOutputMetric("questions")
+              },
+              content: (
+                <>
+                  <FilterField label="Subject">
+                    <Select
+                      value={subjectFilter}
+                      onValueChange={setSubjectFilter}
                     >
-                      <SelectValue placeholder="All Subjects" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="ALL">All Subjects</SelectItem>
-                        {uniqueSubjects.map((subj) => (
-                          <SelectItem key={subj} value={subj}>
-                            {subj}
+                      <SelectTrigger
+                        aria-label="Filter by subject"
+                        className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                      >
+                        <SelectValue placeholder="All Subjects" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">All Subjects</SelectItem>
+                          {uniqueSubjects.map((subj) => (
+                            <SelectItem key={subj} value={subj}>
+                              {subj}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+
+                  <FilterField label="Daily Chart Metric">
+                    <Select
+                      value={outputMetric}
+                      onValueChange={(v) => setOutputMetric(v as OutputMetric)}
+                    >
+                      <SelectTrigger
+                        aria-label="Select daily output chart metric"
+                        className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                      >
+                        <SelectValue placeholder="Questions Solved" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="questions">
+                            Questions Solved
                           </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </FilterField>
-
-                <FilterField label="Daily Chart Metric">
-                  <Select
-                    value={outputMetric}
-                    onValueChange={(v) => setOutputMetric(v as OutputMetric)}
-                  >
-                    <SelectTrigger
-                      aria-label="Select daily output chart metric"
-                      className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
-                    >
-                      <SelectValue placeholder="Questions Solved" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value="questions">
-                          Questions Solved
-                        </SelectItem>
-                        <SelectItem value="minutes">Minutes Studied</SelectItem>
-                        <SelectItem value="accuracy">Accuracy %</SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </FilterField>
-              </FilterPopover>
-            </div>
-          </div>
-
-          {activeChips.length > 0 && (
-            <FilterChipsRow chips={activeChips} onResetAll={resetAllFilters} />
-          )}
+                          <SelectItem value="minutes">
+                            Minutes Studied
+                          </SelectItem>
+                          <SelectItem value="accuracy">Accuracy %</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+                </>
+              ),
+            }}
+          />
 
           {filteredTopics.length === 0 ? (
             <EmptyState

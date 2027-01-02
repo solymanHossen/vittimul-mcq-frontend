@@ -24,9 +24,7 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
 import {
   FilterField,
-  FilterPopover,
-  FilterSearchInput,
-  FilterToolbar,
+  UnifiedFilterBar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
 import {
@@ -163,95 +161,105 @@ export function FavoritesClient({
     <div className="flex w-full min-w-0 flex-col gap-5">
       {!embedded && <h1 className="sr-only">Favorites</h1>}
 
-      {/* Unified Search, Filter & Action Toolbar */}
-      <FilterToolbar
+      {/* Unified Search, Filter & Action Bar */}
+      <UnifiedFilterBar
         aria-label="Filter saved questions"
         chips={activeChips}
         onResetAll={resetAllFilters}
-      >
-        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-2xl">
-          <FilterSearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder="Search saved questions or topics..."
-            ariaLabel="Search favorite questions"
-            className="rounded-xl"
-          />
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: "Search saved questions or topics...",
+          mobilePlaceholder: "Search saved…",
+          ariaLabel: "Search favorite questions",
+        }}
+        filters={
+          categories.length > 0
+            ? {
+                open: filtersOpen,
+                onOpenChange: setFiltersOpen,
+                activeCount: activeFacetCount,
+                title: "Filter Saved Questions",
+                mobileDescription: "Narrow saved questions by category.",
+                onClear: () => setSelectedCode("ALL"),
+                content: (
+                  <FilterField label="Category">
+                    <Select
+                      value={selectedCode || "ALL"}
+                      onValueChange={setSelectedCode}
+                    >
+                      <SelectTrigger
+                        aria-label="Filter by category"
+                        className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                      >
+                        <SelectValue placeholder="All Categories" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="ALL">All Categories</SelectItem>
+                          {categories.map((cat) => (
+                            <SelectItem key={cat.id} value={cat.code}>
+                              {cat.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+                ),
+              }
+            : undefined
+        }
+        actions={
+          <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
+            {items.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleToggleRevealAll}
+                aria-label={revealAll ? "Hide Answers" : "Show Answers"}
+                className="size-10 rounded-full p-0 md:h-10 md:w-auto md:px-3.5"
+              >
+                {revealAll ? (
+                  <>
+                    <EyeOff aria-hidden="true" />
+                    <span className="hidden md:inline">Hide Answers</span>
+                  </>
+                ) : (
+                  <>
+                    <Eye aria-hidden="true" />
+                    <span className="hidden md:inline">Show Answers</span>
+                  </>
+                )}
+              </Button>
+            )}
 
-          {categories.length > 0 && (
-            <FilterPopover
-              open={filtersOpen}
-              onOpenChange={setFiltersOpen}
-              activeCount={activeFacetCount}
-              title="Filter Saved Questions"
-              onClear={() => setSelectedCode("ALL")}
-              className="rounded-xl"
-            >
-              <FilterField label="Category">
-                <Select
-                  value={selectedCode || "ALL"}
-                  onValueChange={setSelectedCode}
-                >
-                  <SelectTrigger
-                    aria-label="Filter by category"
-                    className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
-                  >
-                    <SelectValue placeholder="All Categories" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="ALL">All Categories</SelectItem>
-                      {categories.map((cat) => (
-                        <SelectItem key={cat.id} value={cat.code}>
-                          {cat.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </FilterField>
-            </FilterPopover>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {items.length > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleToggleRevealAll}
-            >
-              {revealAll ? (
-                <>
-                  <EyeOff data-icon="inline-start" aria-hidden="true" />
-                  Hide Answers
-                </>
-              ) : (
-                <>
-                  <Eye data-icon="inline-start" aria-hidden="true" />
-                  Show Answers
-                </>
-              )}
-            </Button>
-          )}
-
-          {embedded && onStartReview ? (
-            <Button
-              type="button"
-              size="sm"
-              disabled={items.length === 0}
-              onClick={onStartReview}
-            >
-              Review Saved ({totalCount})
-            </Button>
-          ) : (
-            <Button asChild size="sm">
-              <Link href="/practice?mode=FAVORITES">Study in Anki</Link>
-            </Button>
-          )}
-        </div>
-      </FilterToolbar>
+            {embedded && onStartReview ? (
+              <Button
+                type="button"
+                size="sm"
+                disabled={items.length === 0}
+                onClick={onStartReview}
+                className="h-10 rounded-full px-3 text-xs font-extrabold md:px-4 md:text-sm"
+              >
+                Review ({totalCount})
+              </Button>
+            ) : (
+              <Button
+                asChild
+                size="sm"
+                className="h-10 rounded-full px-3 text-xs font-extrabold md:px-4 md:text-sm"
+              >
+                <Link href="/practice?mode=FAVORITES">
+                  <span className="md:hidden">Anki</span>
+                  <span className="hidden md:inline">Study in Anki</span>
+                </Link>
+              </Button>
+            )}
+          </div>
+        }
+      />
 
       {/* States */}
       {loading ? (

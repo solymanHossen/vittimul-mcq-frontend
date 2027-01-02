@@ -13,11 +13,9 @@ import { Badge } from "@/components/ui/badge"
 import { EmptyState } from "@/components/ui/empty-state"
 import { QueryErrorAlert } from "@/components/ui/query-error-alert"
 import {
-  FilterChipsRow,
   FilterField,
-  FilterPopover,
-  FilterSearchInput,
   FilterSegmentGroup,
+  UnifiedFilterBar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
 import { PageHeader } from "@/components/ui/page-header"
@@ -437,78 +435,84 @@ export function LeaderboardClient() {
                 )}
               </div>
 
-              <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center lg:max-w-md lg:justify-end">
-                <FilterSearchInput
-                  value={searchQuery}
-                  onChange={setSearchQuery}
-                  placeholder="Search learner or track..."
-                  ariaLabel="Search leaderboard learners"
-                  className="h-9 rounded-xl border-border/70 bg-muted/40 shadow-none"
-                />
-                <FilterPopover
-                  open={filtersOpen}
-                  onOpenChange={setFiltersOpen}
-                  activeCount={activeFacetCount}
-                  title="Filter Rankings"
-                  className="h-9 rounded-xl"
-                  onClear={() => {
-                    setMinAccuracy("ALL")
-                    setSortBy("points")
+              <div className="w-full min-w-0 flex-1 lg:max-w-md">
+                <UnifiedFilterBar
+                  aria-label="Filter leaderboard rankings"
+                  chips={activeChips}
+                  onResetAll={resetAllFilters}
+                  search={{
+                    value: searchQuery,
+                    onChange: setSearchQuery,
+                    placeholder: "Search learner or track...",
+                    ariaLabel: "Search leaderboard learners",
                   }}
-                >
-                  <FilterField label="Minimum Accuracy">
-                    <Select value={minAccuracy} onValueChange={setMinAccuracy}>
-                      <SelectTrigger
-                        aria-label="Filter by minimum accuracy"
-                        className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
-                      >
-                        <SelectValue placeholder="Any Accuracy" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="ALL">Any Accuracy</SelectItem>
-                          <SelectItem value="50">50% and above</SelectItem>
-                          <SelectItem value="70">70% and above</SelectItem>
-                          <SelectItem value="85">85% and above</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </FilterField>
+                  filters={{
+                    open: filtersOpen,
+                    onOpenChange: setFiltersOpen,
+                    activeCount: activeFacetCount,
+                    title: "Filter Rankings",
+                    mobileDescription:
+                      "Filter by minimum accuracy or change ranking sort.",
+                    onClear: () => {
+                      setMinAccuracy("ALL")
+                      setSortBy("points")
+                    },
+                    content: (
+                      <>
+                        <FilterField label="Minimum Accuracy">
+                          <Select
+                            value={minAccuracy}
+                            onValueChange={setMinAccuracy}
+                          >
+                            <SelectTrigger
+                              aria-label="Filter by minimum accuracy"
+                              className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                            >
+                              <SelectValue placeholder="Any Accuracy" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectGroup>
+                                <SelectItem value="ALL">Any Accuracy</SelectItem>
+                                <SelectItem value="50">50% and above</SelectItem>
+                                <SelectItem value="70">70% and above</SelectItem>
+                                <SelectItem value="85">85% and above</SelectItem>
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                        </FilterField>
 
-                  <FilterField label="Sort Rankings">
-                    <Select
-                      value={sortBy}
-                      onValueChange={(v) => setSortBy(v as LeaderboardSort)}
-                    >
-                      <SelectTrigger
-                        aria-label="Sort rankings"
-                        className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
-                      >
-                        <SelectValue placeholder="Total Points" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="points">
-                            Total Points (Rank)
-                          </SelectItem>
-                          <SelectItem value="accuracy">
-                            Highest Accuracy
-                          </SelectItem>
-                          <SelectItem value="streak">Longest Streak</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  </FilterField>
-                </FilterPopover>
+                        <FilterField label="Sort Rankings">
+                          <Select
+                            value={sortBy}
+                            onValueChange={(v) => setSortBy(v as LeaderboardSort)}
+                          >
+                            <SelectTrigger
+                              aria-label="Sort rankings"
+                              className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                            >
+                              <SelectValue placeholder="Total Points" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectGroup>
+                                <SelectItem value="points">
+                                  Total Points (Rank)
+                                </SelectItem>
+                                <SelectItem value="accuracy">
+                                  Highest Accuracy
+                                </SelectItem>
+                                <SelectItem value="streak">
+                                  Longest Streak
+                                </SelectItem>
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                        </FilterField>
+                      </>
+                    ),
+                  }}
+                />
               </div>
             </div>
-
-            {activeChips.length > 0 && (
-              <FilterChipsRow
-                chips={activeChips}
-                onResetAll={resetAllFilters}
-              />
-            )}
 
             {filteredRankedEntries.length === 0 ? (
               <EmptyState

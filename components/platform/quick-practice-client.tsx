@@ -45,9 +45,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import {
-  FilterSearchInput,
-  FilterSegmentGroup,
-  FilterToolbar,
+  UnifiedFilterBar,
   type ActiveFilterChip,
   type FilterSegmentOption,
 } from "@/components/ui/filter-toolbar"
@@ -632,33 +630,27 @@ export function QuickPracticeClient({
             }
           />
 
-          <FilterToolbar
+          <UnifiedFilterBar
             aria-label="Filter chapters and sprint length"
             chips={chapterChips}
             onResetAll={() => setChapterSearch("")}
-          >
-            <FilterSegmentGroup
-              value={String(chapterSprintCount)}
-              onValueChange={(value) => setChapterSprintCount(Number(value))}
-              options={CHAPTER_SPRINT_COUNTS.map((count) => ({
+            segments={{
+              value: String(chapterSprintCount),
+              onValueChange: (value) => setChapterSprintCount(Number(value)),
+              options: CHAPTER_SPRINT_COUNTS.map((count) => ({
                 value: String(count),
                 label: `${count} Qs`,
                 icon: <Zap className="size-3.5" aria-hidden="true" />,
-              }))}
-              ariaLabel="Chapter sprint question count"
-              className="[&_[data-slot=toggle-group-item]]:min-h-11"
-            />
-
-            <div className="flex flex-1 xl:max-w-md xl:justify-end">
-              <FilterSearchInput
-                value={chapterSearch}
-                onChange={setChapterSearch}
-                placeholder="Search chapters in English or বাংলা..."
-                ariaLabel="Search chapters"
-                className="rounded-xl"
-              />
-            </div>
-          </FilterToolbar>
+              })),
+              ariaLabel: "Chapter sprint question count",
+            }}
+            search={{
+              value: chapterSearch,
+              onChange: setChapterSearch,
+              placeholder: "Search chapters in English or বাংলা...",
+              ariaLabel: "Search chapters",
+            }}
+          />
 
           {filteredChapters.length === 0 ? (
             <EmptyState
@@ -1102,27 +1094,22 @@ export function QuickPracticeClient({
             aria-label="Browse by subject"
             className="flex flex-col gap-3 pt-1"
           >
-            <FilterToolbar
+            <UnifiedFilterBar
               aria-label="Search subjects"
               chips={rootChips}
               onResetAll={() => setSearch("")}
-            >
-              <div className="flex flex-col gap-0.5">
-                <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+              leading={
+                <h2 className="hidden font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl md:block">
                   Browse by Subject
                 </h2>
-              </div>
-
-              <div className="flex flex-1 items-center gap-2.5 xl:max-w-xs xl:justify-end">
-                <FilterSearchInput
-                  value={search}
-                  onChange={setSearch}
-                  placeholder="Search subjects or chapters"
-                  ariaLabel="Search subjects or chapters"
-                  className="h-11 rounded-xl"
-                />
-              </div>
-            </FilterToolbar>
+              }
+              search={{
+                value: search,
+                onChange: setSearch,
+                placeholder: "Search subjects or chapters",
+                ariaLabel: "Search subjects or chapters",
+              }}
+            />
 
             {curriculumQuery.isError && !data ? null : subjects.length === 0 ? (
               <EmptyState

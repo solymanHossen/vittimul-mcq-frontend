@@ -56,8 +56,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { EmptyState } from "@/components/ui/empty-state"
 import {
   FilterSearchInput,
-  FilterSegmentGroup,
-  FilterToolbar,
+  UnifiedFilterBar,
   type ActiveFilterChip,
   type FilterSegmentOption,
 } from "@/components/ui/filter-toolbar"
@@ -1022,37 +1021,31 @@ export function QuestionBankClient({
           }
         />
 
-        <FilterToolbar
+        <UnifiedFilterBar
           aria-label="Filter items in folder"
           chips={folderChips}
           onResetAll={() => {
             setItemFilter("")
             setSectionFilter("ALL")
           }}
-        >
-          {hasBothSections ? (
-            <FilterSegmentGroup
-              value={sectionFilter}
-              onValueChange={(value) =>
-                setSectionFilter(value as FolderSectionFilter)
-              }
-              options={folderSegmentOptions}
-              ariaLabel="Filter folder contents"
-            />
-          ) : (
-            <div className="hidden xl:block" />
-          )}
-
-          <div className="flex flex-1 xl:max-w-md xl:justify-end">
-            <FilterSearchInput
-              value={itemFilter}
-              onChange={setItemFilter}
-              placeholder="Filter sets or folders..."
-              ariaLabel="Filter items"
-              className="rounded-xl"
-            />
-          </div>
-        </FilterToolbar>
+          segments={
+            hasBothSections
+              ? {
+                  value: sectionFilter,
+                  onValueChange: (value) =>
+                    setSectionFilter(value as FolderSectionFilter),
+                  options: folderSegmentOptions,
+                  ariaLabel: "Filter folder contents",
+                }
+              : undefined
+          }
+          search={{
+            value: itemFilter,
+            onChange: setItemFilter,
+            placeholder: "Filter sets or folders...",
+            ariaLabel: "Filter items",
+          }}
+        />
 
         {!showFolders && !showPapers ? (
           <EmptyState
@@ -1458,47 +1451,45 @@ export function QuestionBankClient({
       />
 
       {/* Lens Switcher + Search */}
-      <FilterToolbar
+      <UnifiedFilterBar
         aria-label="Filter question banks"
         chips={rootLens === "EXAMS" ? rootChips : []}
         onResetAll={resetRootFilters}
-      >
-        <FilterSegmentGroup
-          value={rootLens}
-          onValueChange={(v) => {
+        segments={{
+          value: rootLens,
+          onValueChange: (v) => {
             setRootLens(v as RootBankLens)
             setSelectedSubjectFilter("ALL")
-          }}
-          options={[
+          },
+          options: [
             {
               value: "EXAMS",
               label: "By Exam",
+              shortLabel: "Exam",
               icon: <Folder className="size-3.5" aria-hidden="true" />,
             },
             {
               value: "TOPICS",
               label: "By Topic",
+              shortLabel: "Topic",
               icon: <Layers className="size-3.5" aria-hidden="true" />,
             },
             {
               value: "AUTHORITIES",
               label: "By Authority",
+              shortLabel: "Authority",
               icon: <Building2 className="size-3.5" aria-hidden="true" />,
             },
-          ]}
-          ariaLabel="Switch question bank browsing lens"
-        />
-
-        <div className="flex flex-1 xl:max-w-md xl:justify-end">
-          <FilterSearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder="Search question banks, topics, or authorities..."
-            ariaLabel="Search question banks"
-            className="rounded-xl"
-          />
-        </div>
-      </FilterToolbar>
+          ],
+          ariaLabel: "Switch question bank browsing lens",
+        }}
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: "Search question banks, topics, or authorities...",
+          ariaLabel: "Search question banks",
+        }}
+      />
 
       {rootLens === "TOPICS" ? (
         lensesQuery.isLoading ? (

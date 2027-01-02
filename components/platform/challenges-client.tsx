@@ -51,10 +51,7 @@ import {
 } from "@/components/ui/field"
 import {
   FilterField,
-  FilterPopover,
-  FilterSearchInput,
-  FilterSegmentGroup,
-  FilterToolbar,
+  UnifiedFilterBar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
 import { Input } from "@/components/ui/input"
@@ -1104,89 +1101,102 @@ export function ChallengesClient({
         </section>
       )}
 
-      {/* Filter Bar for Arena History, Rooms & Mnemonics */}
-      <FilterToolbar
+      {/* Unified Global Filter Bar for Arena History, Rooms & Mnemonics */}
+      <UnifiedFilterBar
         aria-label="Filter battle arena"
         chips={activeChips}
         onResetAll={resetAllFilters}
-      >
-        <FilterSegmentGroup
-          value={section}
-          onValueChange={(v) => setSection(v as ArenaSection)}
-          ariaLabel="Arena sections"
-          options={[
+        segments={{
+          value: section,
+          onValueChange: (v) => setSection(v as ArenaSection),
+          ariaLabel: "Arena sections",
+          options: [
             { value: "ALL", label: "All" },
-            { value: "BATTLES", label: "1v1 Battles", count: matches.length },
-            { value: "ROOMS", label: "Friend Rooms", count: challenges.length },
-            { value: "MNEMONICS", label: "Mnemonics", count: mnemonics.length },
-          ]}
-        />
-
-        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center xl:max-w-lg xl:justify-end">
-          <FilterSearchInput
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="Search matches, rooms, or tips..."
-            ariaLabel="Search battle arena"
-            className="rounded-xl"
-          />
-
-          <FilterPopover
-            open={filtersOpen}
-            onOpenChange={setFiltersOpen}
-            activeCount={activeFacetCount}
-            title="Filter Arena"
-            className="rounded-xl"
-            onClear={() => {
-              setRoomStatusFilter("ALL")
-              setMatchOutcomeFilter("ALL")
-            }}
-          >
-            <FilterField label="Room Status">
-              <Select
-                value={roomStatusFilter}
-                onValueChange={setRoomStatusFilter}
-              >
-                <SelectTrigger
-                  aria-label="Filter by room status"
-                  className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+            {
+              value: "BATTLES",
+              label: "1v1 Battles",
+              shortLabel: "1v1",
+              count: matches.length,
+            },
+            {
+              value: "ROOMS",
+              label: "Friend Rooms",
+              shortLabel: "Rooms",
+              count: challenges.length,
+            },
+            {
+              value: "MNEMONICS",
+              label: "Mnemonics",
+              shortLabel: "Tips",
+              count: mnemonics.length,
+            },
+          ],
+        }}
+        search={{
+          value: searchQuery,
+          onChange: setSearchQuery,
+          placeholder: "Search matches, rooms, or tips...",
+          ariaLabel: "Search battle arena",
+        }}
+        filters={{
+          open: filtersOpen,
+          onOpenChange: setFiltersOpen,
+          activeCount: activeFacetCount,
+          title: "Filter Arena",
+          mobileTitle: "Search & Filter Arena",
+          mobileDescription: "Filter by room status, outcome, or keywords.",
+          onClear: () => {
+            setRoomStatusFilter("ALL")
+            setMatchOutcomeFilter("ALL")
+          },
+          content: (
+            <>
+              <FilterField label="Room Status">
+                <Select
+                  value={roomStatusFilter}
+                  onValueChange={setRoomStatusFilter}
                 >
-                  <SelectValue placeholder="All Rooms" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="ALL">All Rooms</SelectItem>
-                    <SelectItem value="OPEN">Open Rooms</SelectItem>
-                    <SelectItem value="CLOSED">Closed Rooms</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </FilterField>
+                  <SelectTrigger
+                    aria-label="Filter by room status"
+                    className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                  >
+                    <SelectValue placeholder="All Rooms" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All Rooms</SelectItem>
+                      <SelectItem value="OPEN">Open Rooms</SelectItem>
+                      <SelectItem value="CLOSED">Closed Rooms</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
 
-            <FilterField label="Battle Outcome">
-              <Select
-                value={matchOutcomeFilter}
-                onValueChange={setMatchOutcomeFilter}
-              >
-                <SelectTrigger
-                  aria-label="Filter by battle outcome"
-                  className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+              <FilterField label="Battle Outcome">
+                <Select
+                  value={matchOutcomeFilter}
+                  onValueChange={setMatchOutcomeFilter}
                 >
-                  <SelectValue placeholder="All Outcomes" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="ALL">All Outcomes</SelectItem>
-                    <SelectItem value="WIN">Wins</SelectItem>
-                    <SelectItem value="LOSS">Losses</SelectItem>
-                    <SelectItem value="DRAW">Draws</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </FilterField>
-          </FilterPopover>
-        </div>
-      </FilterToolbar>
+                  <SelectTrigger
+                    aria-label="Filter by battle outcome"
+                    className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-semibold text-foreground"
+                  >
+                    <SelectValue placeholder="All Outcomes" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="ALL">All Outcomes</SelectItem>
+                      <SelectItem value="WIN">Wins</SelectItem>
+                      <SelectItem value="LOSS">Losses</SelectItem>
+                      <SelectItem value="DRAW">Draws</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+            </>
+          ),
+        }}
+      />
 
       {/* Recent Matches Card */}
       {showBattles && (

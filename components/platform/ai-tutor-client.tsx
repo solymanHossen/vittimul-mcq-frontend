@@ -406,7 +406,7 @@ export function AiTutorClient() {
             onChange={setSearchQuery}
             placeholder="Search sessions..."
             ariaLabel="Search AI tutor sessions"
-            className="h-9 flex-none rounded-xl border-border/70 bg-muted/40 shadow-none"
+            className="h-9 flex-none bg-muted/40 shadow-none"
           />
 
           <FilterSegmentGroup

@@ -16,6 +16,7 @@ import { toast } from "sonner"
 import api, { ApiError } from "@/lib/api"
 import { queryKeys } from "@/lib/query-client"
 import { formatCentiMarks } from "@/lib/engine/scoring"
+import { ExamSectionSwitcher } from "@/components/platform/exam-section-switcher"
 import { PrintableOmrDialog } from "@/components/platform/question-tools"
 import { SaveToPreparationButton } from "@/components/platform/save-to-preparation-button"
 import { useWorkspaceCategory } from "@/components/platform/workspace-category-context"
@@ -42,9 +43,8 @@ import {
 } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import {
-  FilterPopover,
-  FilterSearchInput,
-  FilterToolbar,
+  FilterField,
+  UnifiedFilterBar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table"
@@ -247,9 +247,10 @@ export function ExamRoutinePanel() {
         </section>
       )}
 
-      {/* Routine Filter Toolbar: Go to Date + Multi-Category/Subject Filter */}
-      <FilterToolbar
+      {/* Unified Single-Line Routine Toolbar (Phone) + Full Toolbar (Desktop) */}
+      <UnifiedFilterBar
         aria-label="Filter exam routine"
+        foldSearchOnMobile
         chips={chips}
         onResetAll={() => {
           setDateFilter("")
@@ -257,40 +258,74 @@ export function ExamRoutinePanel() {
           setSelectedSubjects([])
           setSearch("")
         }}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Routine dates" className="inline-flex gap-1 rounded-lg bg-muted/60 p-1">
-            <Button size="sm" variant={!dateFilter ? "secondary" : "ghost"} aria-pressed={!dateFilter} onClick={() => setDateFilter("")} className="h-9 rounded-md px-3 text-sm font-bold">All dates</Button>
-            <Button size="sm" variant={dateFilter === agenda?.dateIso ? "secondary" : "ghost"} aria-pressed={dateFilter === agenda?.dateIso} disabled={!agenda} onClick={() => agenda && setDateFilter(agenda.dateIso)} className="h-9 rounded-md px-3 text-sm font-bold">Today</Button>
+        leading={
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 md:flex-none md:gap-2">
+            <ExamSectionSwitcher section="ROUTINE" className="md:hidden" />
+            <div
+              role="group"
+              aria-label="Routine dates"
+              className="inline-flex h-10 min-w-0 flex-1 items-center gap-0.5 rounded-full border border-border/70 bg-muted/70 p-0.5 md:flex-none md:gap-1 md:p-1"
+            >
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-pressed={!dateFilter}
+                onClick={() => setDateFilter("")}
+                className={cn(
+                  "h-full min-h-0! flex-1 rounded-full px-2.5 text-xs font-extrabold md:h-8 md:flex-none md:px-3.5 md:text-[13px]",
+                  !dateFilter
+                    ? "border border-primary/25 bg-surface-elevated text-accent-text shadow-xs md:border-transparent md:text-foreground"
+                    : "text-foreground/75 hover:bg-transparent hover:text-foreground"
+                )}
+              >
+                All dates
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-pressed={dateFilter === agenda?.dateIso}
+                disabled={!agenda}
+                onClick={() => agenda && setDateFilter(agenda.dateIso)}
+                className={cn(
+                  "h-full min-h-0! flex-1 rounded-full px-2.5 text-xs font-extrabold md:h-8 md:flex-none md:px-3.5 md:text-[13px]",
+                  dateFilter === agenda?.dateIso
+                    ? "border border-primary/25 bg-surface-elevated text-accent-text shadow-xs md:border-transparent md:text-foreground"
+                    : "text-foreground/75 hover:bg-transparent hover:text-foreground"
+                )}
+              >
+                Today
+              </Button>
+            </div>
           </div>
+        }
+        desktopExtra={
           <DatePicker
             value={dateFilter}
             onChange={setDateFilter}
             placeholder="Go to date"
             aria-label="Go to date"
-            className="h-10 w-auto min-w-0 flex-1 rounded-lg text-sm font-bold sm:w-44 sm:flex-none"
+            className="h-10 w-44 rounded-full text-sm font-bold"
           />
-        </div>
-
-        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-          <FilterSearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder="Search exams or syllabus…"
-            ariaLabel="Search routine"
-          />
-
-          <FilterPopover
-            open={filtersOpen}
-            onOpenChange={setFiltersOpen}
-            activeCount={activeFilterCount}
-            title="Filter exams"
-            onClear={() => {
-              setSelectedCategories([])
-              setSelectedSubjects([])
-              setDateFilter("")
-            }}
-          >
+        }
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: "Search exams or syllabus…",
+          ariaLabel: "Search routine",
+        }}
+        filters={{
+          open: filtersOpen,
+          onOpenChange: setFiltersOpen,
+          activeCount: activeFilterCount,
+          title: "Filter exams",
+          mobileTitle: "Search & Filter Routine",
+          mobileDescription: "Pick a date or filter by category and subject.",
+          onClear: () => {
+            setSelectedCategories([])
+            setSelectedSubjects([])
+            setDateFilter("")
+          },
+          content: (
             <Tabs defaultValue="categories" className="w-full">
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="categories" className="text-sm font-bold">
@@ -335,9 +370,66 @@ export function ExamRoutinePanel() {
                 ))}
               </TabsContent>
             </Tabs>
-          </FilterPopover>
-        </div>
-      </FilterToolbar>
+          ),
+          mobileContent: (
+            <>
+              <FilterField label="Date">
+                <DatePicker
+                  value={dateFilter}
+                  onChange={setDateFilter}
+                  placeholder="Go to date"
+                  aria-label="Go to date"
+                  className="h-10 rounded-full text-sm font-bold"
+                />
+              </FilterField>
+              <Tabs defaultValue="categories" className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="categories" className="text-sm font-bold">
+                    ক্যাটাগরি
+                  </TabsTrigger>
+                  <TabsTrigger value="subjects" className="text-sm font-bold">
+                    বিষয়
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent
+                  value="categories"
+                  className="mt-2.5 flex max-h-48 flex-col gap-2 overflow-y-auto pr-1"
+                >
+                  {categories.map((cat) => (
+                    <label
+                      key={cat.id}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-sm font-bold hover:bg-muted/50"
+                    >
+                      <Checkbox
+                        checked={selectedCategories.includes(cat.code)}
+                        onCheckedChange={() => toggleCat(cat.code)}
+                      />
+                      <span className="truncate">{cat.name}</span>
+                    </label>
+                  ))}
+                </TabsContent>
+                <TabsContent
+                  value="subjects"
+                  className="mt-2.5 flex max-h-48 flex-col gap-2 overflow-y-auto pr-1"
+                >
+                  {subjects.map((sub) => (
+                    <label
+                      key={sub.id}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-sm font-bold hover:bg-muted/50"
+                    >
+                      <Checkbox
+                        checked={selectedSubjects.includes(sub.id)}
+                        onCheckedChange={() => toggleSub(sub.id)}
+                      />
+                      <span className="truncate">{sub.name}</span>
+                    </label>
+                  ))}
+                </TabsContent>
+              </Tabs>
+            </>
+          ),
+        }}
+      />
 
       {/* Date-Grouped Routine Cards */}
       {routineQuery.isLoading ? (
@@ -619,14 +711,16 @@ export function CentralResultsPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <FilterToolbar aria-label="Search past results">
-        <FilterSearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="রেজাল্ট বা পরীক্ষার নাম খুঁজুন..."
-          ariaLabel="Search exam results"
-        />
-      </FilterToolbar>
+      <UnifiedFilterBar
+        aria-label="Search past results"
+        leading={<ExamSectionSwitcher section="RESULTS" className="md:hidden" />}
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: "রেজাল্ট বা পরীক্ষার নাম খুঁজুন...",
+          ariaLabel: "Search exam results",
+        }}
+      />
 
       {resultsQuery.isLoading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

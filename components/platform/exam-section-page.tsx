@@ -1,7 +1,6 @@
 import Link from "next/link"
 import { Suspense } from "react"
 import { EXAM_SECTIONS, type ExamSectionKey } from "@/lib/exam-sections"
-import { ExamSectionSwitcher } from "@/components/platform/exam-section-switcher"
 import { ExamsCatalogClient } from "@/components/platform/exams-catalog-client"
 import {
   CentralResultsPanel,
@@ -14,24 +13,13 @@ export { EXAM_SECTIONS }
 
 export function ExamSectionPage({ section }: { section: ExamSectionKey }) {
   const current = EXAM_SECTIONS.find((item) => item.key === section)!
-  const isCatalogSection =
-    section === "LIVE" || section === "UPCOMING" || section === "ALL"
 
   return (
     <div className="flex min-w-0 flex-col gap-2.5 md:gap-5">
-      <header
-        className={cn(
-          isCatalogSection
-            ? "sr-only md:not-sr-only md:flex md:flex-wrap md:items-center md:justify-between md:gap-4"
-            : "flex items-center justify-between gap-2 md:flex-wrap md:gap-4"
-        )}
-      >
-        <h1 className="sr-only font-display text-2xl font-extrabold tracking-tight md:not-sr-only md:text-3xl">
+      <header className="sr-only md:not-sr-only md:flex md:flex-wrap md:items-center md:justify-between md:gap-4">
+        <h1 className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">
           {current.title}
         </h1>
-        {!isCatalogSection && (
-          <ExamSectionSwitcher section={section} className="md:hidden" />
-        )}
         <nav
           aria-label="Exam pages"
           className="hidden w-fit flex-wrap items-center gap-1 rounded-xl bg-muted/70 p-1 md:flex"

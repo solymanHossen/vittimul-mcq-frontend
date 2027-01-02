@@ -71,9 +71,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import {
-  FilterSearchInput,
-  FilterSegmentGroup,
-  FilterToolbar,
+  UnifiedFilterBar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
 import { Input } from "@/components/ui/input"
@@ -687,49 +685,48 @@ export function AccountSettingsClient({
         </div>
       </section>
 
-      {/* Unified Segmented Navigation Toolbar */}
-      <FilterToolbar
+      {/* Unified Segmented Navigation Bar */}
+      <UnifiedFilterBar
         aria-label="Account settings navigation"
         chips={activeChips}
         onResetAll={() => setSessionSearch("")}
-      >
-        <FilterSegmentGroup
-          value={activeTab}
-          onValueChange={(v) => {
+        segments={{
+          value: activeTab,
+          onValueChange: (v) => {
             const nextTab = v as "profile" | "security"
             setFallbackTab(nextTab)
             router.replace(nextTab === "security" ? "/settings" : "/profile", {
               scroll: false,
             })
-          }}
-          ariaLabel="Account settings sections"
-          options={[
+          },
+          ariaLabel: "Account settings sections",
+          options: [
             {
               value: "profile",
               label: "Profile & Mobile",
-              icon: <User className="size-4" aria-hidden="true" />,
+              shortLabel: "Profile",
+              icon: <User className="size-3.5" aria-hidden="true" />,
             },
             {
               value: "security",
               label: "Security & Devices",
+              shortLabel: "Security",
               count: sessions.length > 0 ? sessions.length : undefined,
-              icon: <ShieldCheck className="size-4" aria-hidden="true" />,
+              icon: <ShieldCheck className="size-3.5" aria-hidden="true" />,
             },
-          ]}
-        />
-
-        {activeTab === "security" && (
-          <div className="flex flex-1 sm:max-w-sm xl:justify-end">
-            <FilterSearchInput
-              value={sessionSearch}
-              onChange={setSessionSearch}
-              placeholder="Search active devices..."
-              ariaLabel="Search active devices"
-              className="rounded-full border-border/80"
-            />
-          </div>
-        )}
-      </FilterToolbar>
+          ],
+        }}
+        search={
+          activeTab === "security"
+            ? {
+                value: sessionSearch,
+                onChange: setSessionSearch,
+                placeholder: "Search active devices...",
+                ariaLabel: "Search active devices",
+              }
+            : undefined
+        }
+      />
 
       {activeTab === "profile" ? (
         <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-2">

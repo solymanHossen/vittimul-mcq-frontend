@@ -662,7 +662,6 @@ export function AdminArchivePanel({
               onChange={setSearch}
               placeholder="Search exams, categories, or sessions..."
               ariaLabel="Search archive lifecycle exams"
-              className="rounded-xl"
             />
 
             <div className="flex flex-wrap items-center gap-2">

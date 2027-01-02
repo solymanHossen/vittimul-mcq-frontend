@@ -1200,9 +1200,9 @@ export function PreparationClient() {
           : "outline"
       }
       onClick={isMobile ? () => setFiltersOpen(true) : undefined}
-      className="relative size-11 shrink-0 rounded-full border-border/80 bg-surface-elevated p-0 font-extrabold shadow-2xs"
+      className="relative size-10 shrink-0 rounded-full border-border/80 bg-surface-elevated p-0 font-extrabold shadow-2xs"
     >
-      <SlidersHorizontal className="size-4.5" aria-hidden="true" />
+      <SlidersHorizontal className="size-4" aria-hidden="true" />
       <span className="sr-only">ফিল্টার</span>
       {(isMobile ? mobileActiveFilterCount : activeFacetCount) > 0 && (
         <span
@@ -1293,23 +1293,23 @@ export function PreparationClient() {
               >
                 <TabsList
                   aria-label="প্রস্তুতির অবস্থা"
-                  className="h-11 w-full gap-1 rounded-full border border-border/75 bg-muted/70 p-1 md:w-fit"
+                  className="h-10 w-full gap-0.5 rounded-full border border-border/70 bg-muted/70 p-0.5 md:w-fit md:gap-1 md:p-1"
                 >
                   <TabsTrigger
                     value="active"
-                    className="h-9 min-h-0 flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/30 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/30 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:flex-none md:px-4 md:text-[13px]"
+                    className="h-full min-h-0! flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-8 md:flex-none md:px-4 md:text-[13px]"
                   >
                     বাকি{counts ? ` ${remainingCount}` : ""}
                   </TabsTrigger>
                   <TabsTrigger
                     value="completed"
-                    className="h-9 min-h-0 flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/30 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/30 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:flex-none md:px-4 md:text-[13px]"
+                    className="h-full min-h-0! flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-8 md:flex-none md:px-4 md:text-[13px]"
                   >
                     সম্পন্ন{counts ? ` ${counts.completed}` : ""}
                   </TabsTrigger>
                   <TabsTrigger
                     value="all"
-                    className="h-9 min-h-0 flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/30 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/30 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:flex-none md:px-4 md:text-[13px]"
+                    className="h-full min-h-0! flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-8 md:flex-none md:px-4 md:text-[13px]"
                   >
                     সব{counts ? ` ${counts.all}` : ""}
                   </TabsTrigger>
@@ -1317,7 +1317,7 @@ export function PreparationClient() {
               </Tabs>
 
               {counts && counts.all > 0 && (
-                <div className="hidden h-11 items-center gap-2.5 rounded-full border border-border/75 bg-surface-elevated px-3.5 text-xs font-extrabold text-foreground shadow-2xs tabular-nums lg:inline-flex">
+                <div className="hidden h-10 items-center gap-2.5 rounded-full border border-border/75 bg-surface-elevated px-3.5 text-xs font-extrabold text-foreground shadow-2xs tabular-nums lg:inline-flex">
                   <Progress
                     value={completionPct}
                     label={`প্রস্তুতির অগ্রগতি ${completionPct}%`}
@@ -1334,11 +1334,11 @@ export function PreparationClient() {
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
               {/* Desktop inline expandable search (on mobile, search lives inside the Filter Sheet) */}
               <div className="hidden items-center md:flex">
                 {searchOpen || search ? (
-                  <InputGroup className="h-11 w-64 rounded-full border-border/80 bg-surface-elevated shadow-2xs">
+                  <InputGroup className="h-10 w-64 rounded-full border-border/80 bg-surface-elevated shadow-2xs">
                     <InputGroupAddon align="inline-start">
                       <Search aria-hidden="true" />
                     </InputGroupAddon>
@@ -1386,9 +1386,9 @@ export function PreparationClient() {
                             searchInputRef.current?.focus()
                           )
                         }}
-                        className="size-11 rounded-full border-border/80 bg-surface-elevated text-foreground/80 shadow-2xs hover:border-primary/35 hover:text-foreground"
+                        className="size-10 rounded-full border-border/80 bg-surface-elevated text-foreground/80 shadow-2xs hover:border-primary/35 hover:text-foreground"
                       >
-                        <Search className="size-4.5" aria-hidden="true" />
+                        <Search className="size-4" aria-hidden="true" />
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>খুঁজুন</TooltipContent>
@@ -1442,9 +1442,9 @@ export function PreparationClient() {
                     type="button"
                     onClick={() => openAddDialog()}
                     aria-label="নতুন প্রস্তুতি যোগ করুন"
-                    className="size-11 shrink-0 rounded-full p-0 shadow-sm"
+                    className="size-10 shrink-0 rounded-full p-0 shadow-sm"
                   >
-                    <Plus className="size-5 stroke-[2.5]" aria-hidden="true" />
+                    <Plus className="size-4.5 stroke-[2.5]" aria-hidden="true" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>নতুন প্রস্তুতি যোগ করুন</TooltipContent>

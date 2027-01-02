@@ -3047,7 +3047,6 @@ export function AdminStudioClient({
                   onChange={setTopicSearch}
                   placeholder="Search topics or subject..."
                   ariaLabel="Search curriculum topics"
-                  className="rounded-xl"
                 />
               )}
               {filteredTopics.length === 0 ? (
@@ -4100,7 +4099,6 @@ export function AdminStudioClient({
                   onChange={setAuditSearch}
                   ariaLabel="Search audit logs"
                   placeholder="Search action, actor email, or IP..."
-                  className="rounded-xl"
                 />
               </div>
             </FilterToolbar>

@@ -76,9 +76,9 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import {
-  FilterSearchInput,
   FilterSegmentGroup,
   FilterToolbar,
+  UnifiedFilterBar,
   type ActiveFilterChip,
 } from "@/components/ui/filter-toolbar"
 import { Input } from "@/components/ui/input"
@@ -1017,18 +1017,16 @@ function PlansExperience({
           </div>
 
           {orders.length > 0 && (
-            <FilterToolbar
+            <UnifiedFilterBar
               aria-label="Filter billing history"
               chips={orderFilterChips}
               onResetAll={resetOrderFilters}
-            >
-              <FilterSegmentGroup
-                value={orderStatusFilter}
-                onValueChange={(v) =>
-                  setOrderStatusFilter(v as OrderStatusFilter)
-                }
-                ariaLabel="Filter invoices by status"
-                options={[
+              segments={{
+                value: orderStatusFilter,
+                onValueChange: (v) =>
+                  setOrderStatusFilter(v as OrderStatusFilter),
+                ariaLabel: "Filter invoices by status",
+                options: [
                   { value: "ALL", label: "All", count: orders.length },
                   {
                     value: "PAID",
@@ -1045,18 +1043,15 @@ function PlansExperience({
                     label: "Rejected",
                     count: orderStatusCounts.rejected,
                   },
-                ]}
-              />
-              <div className="flex flex-1 sm:max-w-sm">
-                <FilterSearchInput
-                  value={orderSearch}
-                  onChange={setOrderSearch}
-                  placeholder="Search invoice, plan, or TrxID..."
-                  ariaLabel="Search billing history"
-                  className="rounded-full border-border/80"
-                />
-              </div>
-            </FilterToolbar>
+                ],
+              }}
+              search={{
+                value: orderSearch,
+                onChange: setOrderSearch,
+                placeholder: "Search invoice, plan, or TrxID...",
+                ariaLabel: "Search billing history",
+              }}
+            />
           )}
 
           {filteredOrders.length === 0 ? (

@@ -1812,7 +1812,6 @@ export function QuestGameClient() {
                 onChange={setSubjectSearch}
                 placeholder="Search subject..."
                 ariaLabel="Search subject"
-                className="rounded-xl"
               />
             </div>
           )}

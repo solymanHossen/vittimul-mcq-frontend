@@ -63,10 +63,7 @@ import {
 import { PageHeader } from "@/components/ui/page-header"
 import {
   FilterField,
-  FilterPopover,
-  FilterSearchInput,
-  FilterSegmentGroup,
-  FilterToolbar,
+  UnifiedFilterBar,
   type ActiveFilterChip,
   type FilterSegmentOption,
 } from "@/components/ui/filter-toolbar"
@@ -1575,102 +1572,103 @@ export function ExamRoomClient({
           </Card>
         )}
 
-        {/* Unified Filter Toolbar */}
-        <FilterToolbar
+        {/* Unified Global Filter Bar */}
+        <UnifiedFilterBar
           aria-label="Filter graded questions"
           chips={resultChips}
           onResetAll={resetResultFilters}
-        >
-          <FilterSegmentGroup
-            value={resultFilter}
-            onValueChange={(value) => setResultFilter(value as ResultFilter)}
-            options={resultSegments}
-            ariaLabel="Filter graded questions by outcome"
-          />
-
-          <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-end">
-            <FilterSearchInput
-              value={resultSearch}
-              onChange={setResultSearch}
-              placeholder="Search review..."
-              ariaLabel="Search graded questions"
-            />
-
-            <FilterPopover
-              open={resultPopoverOpen}
-              onOpenChange={setResultPopoverOpen}
-              activeCount={resultPopoverCount}
-              title="Review Filters"
-              onClear={() => {
-                setResultConfidence("ALL")
-                setResultSavedOnly(false)
-                setShowExplanations(true)
-              }}
-            >
-              <FilterField label="Confidence">
-                <Select
-                  value={resultConfidence}
-                  onValueChange={(val) =>
-                    setResultConfidence(val as "ALL" | "SURE" | "GUESSED")
-                  }
-                >
-                  <SelectTrigger
-                    aria-label="Filter by confidence"
-                    className="h-10 w-full rounded-md border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+          segments={{
+            value: resultFilter,
+            onValueChange: (value) => setResultFilter(value as ResultFilter),
+            options: resultSegments,
+            ariaLabel: "Filter graded questions by outcome",
+          }}
+          search={{
+            value: resultSearch,
+            onChange: setResultSearch,
+            placeholder: "Search review...",
+            ariaLabel: "Search graded questions",
+          }}
+          filters={{
+            open: resultPopoverOpen,
+            onOpenChange: setResultPopoverOpen,
+            activeCount: resultPopoverCount,
+            title: "Review Filters",
+            mobileTitle: "Search & Review Filters",
+            mobileDescription:
+              "Filter graded questions by confidence, bookmarks, or search.",
+            onClear: () => {
+              setResultConfidence("ALL")
+              setResultSavedOnly(false)
+              setShowExplanations(true)
+            },
+            content: (
+              <>
+                <FilterField label="Confidence">
+                  <Select
+                    value={resultConfidence}
+                    onValueChange={(val) =>
+                      setResultConfidence(val as "ALL" | "SURE" | "GUESSED")
+                    }
                   >
-                    <SelectValue placeholder="All" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="ALL">All Confidence</SelectItem>
-                      <SelectItem value="SURE">Sure Only</SelectItem>
-                      <SelectItem value="GUESSED">Guessed Only</SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </FilterField>
+                    <SelectTrigger
+                      aria-label="Filter by confidence"
+                      className="h-10 w-full rounded-xl border-border bg-surface-elevated px-3 text-sm font-bold text-foreground"
+                    >
+                      <SelectValue placeholder="All" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="ALL">All Confidence</SelectItem>
+                        <SelectItem value="SURE">Sure Only</SelectItem>
+                        <SelectItem value="GUESSED">Guessed Only</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </FilterField>
 
-              <FilterField label="Bookmarked">
-                <label className="flex h-10 cursor-pointer items-center justify-between gap-3 rounded-md border border-border bg-muted/35 px-3 text-sm font-bold text-foreground">
-                  <span>Saved questions only</span>
-                  <Switch
-                    checked={resultSavedOnly}
-                    onCheckedChange={setResultSavedOnly}
-                    aria-label="Saved questions only"
-                  />
-                </label>
-              </FilterField>
+                <FilterField label="Bookmarked">
+                  <label className="flex h-10 cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-muted/35 px-3 text-sm font-bold text-foreground">
+                    <span>Saved questions only</span>
+                    <Switch
+                      checked={resultSavedOnly}
+                      onCheckedChange={setResultSavedOnly}
+                      aria-label="Saved questions only"
+                    />
+                  </label>
+                </FilterField>
 
-              <FilterField label="Display">
-                <label className="flex h-10 cursor-pointer items-center justify-between gap-3 rounded-md border border-border bg-muted/35 px-3 text-sm font-bold text-foreground">
-                  <span>Show explanations</span>
-                  <Switch
-                    checked={showExplanations}
-                    onCheckedChange={setShowExplanations}
-                    aria-label="Show explanations"
-                  />
-                </label>
-              </FilterField>
+                <FilterField label="Display">
+                  <label className="flex h-10 cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-muted/35 px-3 text-sm font-bold text-foreground">
+                    <span>Show explanations</span>
+                    <Switch
+                      checked={showExplanations}
+                      onCheckedChange={setShowExplanations}
+                      aria-label="Show explanations"
+                    />
+                  </label>
+                </FilterField>
 
-              <Separator />
+                <Separator />
 
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="h-9 w-full justify-between rounded-md px-3 text-xs font-bold"
-              >
-                <Link href="/question-bank">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Database className="size-3.5" aria-hidden="true" />
-                    Question Bank
-                  </span>
-                  <ArrowRight className="size-3.5" aria-hidden="true" />
-                </Link>
-              </Button>
-            </FilterPopover>
-          </div>
-        </FilterToolbar>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="h-9 w-full justify-between rounded-xl px-3 text-xs font-bold"
+                >
+                  <Link href="/question-bank">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Database className="size-3.5" aria-hidden="true" />
+                      Question Bank
+                    </span>
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </>
+            ),
+          }}
+        />
 
         {videoGate?.videoLesson && (
           <Dialog open={rewatchDialogOpen} onOpenChange={setRewatchDialogOpen}>
