@@ -14,7 +14,6 @@ import {
   ArrowRight,
   BookOpen,
   Calendar,
-  Check,
   CheckCircle2,
   ClipboardCheck,
   ClipboardList,
@@ -131,7 +130,6 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Toggle } from "@/components/ui/toggle"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   Tooltip,
@@ -260,7 +258,10 @@ type LiveMetricInfo = {
   pulse?: boolean
 }
 
-function getLiveMetrics(item: PreparationItem, nowMs: number): LiveMetricInfo[] {
+function getLiveMetrics(
+  item: PreparationItem,
+  nowMs: number
+): LiveMetricInfo[] {
   const live = item.live
   if (!live) return []
   const metrics: LiveMetricInfo[] = []
@@ -298,7 +299,10 @@ function getLiveMetrics(item: PreparationItem, nowMs: number): LiveMetricInfo[] 
       tone: "success",
       icon: CheckCircle2,
     })
-  } else if (item.kind === "MISTAKES" && typeof live.mistakeCount === "number") {
+  } else if (
+    item.kind === "MISTAKES" &&
+    typeof live.mistakeCount === "number"
+  ) {
     metrics.push({
       text:
         live.mistakeCount > 0
@@ -554,7 +558,12 @@ export function PreparationClient() {
     count?: number
     icon: typeof ClipboardList
   }> = [
-    { value: "ALL", label: "All Types", count: counts?.all, icon: ClipboardList },
+    {
+      value: "ALL",
+      label: "All Types",
+      count: counts?.all,
+      icon: ClipboardList,
+    },
     { value: "STUDY", label: "Study", count: counts?.study, icon: BookOpen },
     {
       value: "EXAM",
@@ -591,8 +600,7 @@ export function PreparationClient() {
   const activeKindMeta =
     kind !== "ALL" ? PREPARATION_KINDS[kind as PreparationKind] : null
   const activeFacetCount = (kind !== "ALL" ? 1 : 0) + (pinnedOnly ? 1 : 0)
-  const mobileActiveFilterCount =
-    activeFacetCount + (debouncedSearch ? 1 : 0)
+  const mobileActiveFilterCount = activeFacetCount + (debouncedSearch ? 1 : 0)
 
   const resetFilters = () => {
     setKindState("ALL")
@@ -669,7 +677,7 @@ export function PreparationClient() {
       Boolean(live?.readyToComplete) && !item.completed && !unavailable
     const hasTelemetry =
       hasMastery || hasVideos || hasReviewTelemetry || liveMetrics.length > 0
-    const hasBodyContent = hasTelemetry || Boolean(item.note) || showReadyBanner
+    const hasBodyContent = hasTelemetry || Boolean(item.note)
 
     const hasResume = item.kind === "EXAM" && Boolean(live?.inProgressAttemptId)
     const primaryCtaLabel = hasResume
@@ -684,12 +692,9 @@ export function PreparationClient() {
       <Card
         key={item.id}
         className={cn(
-          "relative gap-2.5 rounded-[20px] border-border/75 bg-surface-elevated pt-3.5 shadow-sm transition-[border-color,box-shadow] duration-200",
-          !unavailable && "hover:border-primary/35 hover:shadow-md",
-          item.pinned &&
-            !item.completed &&
-            !unavailable &&
-            "border-primary/40",
+          "relative gap-3 rounded-2xl border-border/75 bg-surface-elevated pt-4 shadow-none transition-colors duration-150 motion-reduce:transition-none",
+          !unavailable && "hover:border-primary/35",
+          item.pinned && !item.completed && !unavailable && "border-primary/40",
           unavailable && "border-warning/35 bg-surface-elevated/80 shadow-none"
         )}
       >
@@ -700,17 +705,15 @@ export function PreparationClient() {
           />
         )}
 
-        <CardHeader className="gap-2.5 px-3.5">
+        <CardHeader className="gap-3 px-4">
           {/* Compact Icon + Contextual Status Row + Top-Right Circle Controls */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <div
                 aria-hidden="true"
                 className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-full border transition-colors",
-                  unavailable
-                    ? KIND_TONE_STYLES.warning.icon
-                    : toneStyle.icon
+                  "flex size-9 shrink-0 items-center justify-center rounded-xl border border-border/50 bg-muted/40 text-muted-foreground",
+                  unavailable ? KIND_TONE_STYLES.warning.icon : toneStyle.icon
                 )}
               >
                 <Icon className="size-4 stroke-[2.2]" />
@@ -734,16 +737,6 @@ export function PreparationClient() {
                   >
                     <Calendar aria-hidden="true" />
                     {dateMeta.text}
-                  </Badge>
-                )}
-
-                {item.completed && !unavailable && (
-                  <Badge
-                    variant="success"
-                    className="h-5 gap-1 rounded-full border-transparent px-2 py-0 text-[11px] font-extrabold"
-                  >
-                    <Check aria-hidden="true" />
-                    Done
                   </Badge>
                 )}
 
@@ -857,14 +850,14 @@ export function PreparationClient() {
           <div className="flex min-w-0 flex-col gap-1">
             <CardTitle
               className={cn(
-                "font-display text-[15px] leading-snug font-extrabold tracking-[-0.015em] text-pretty text-foreground wrap-anywhere",
+                "font-display text-lg leading-[1.5] font-extrabold tracking-tight text-pretty wrap-anywhere text-foreground",
                 unavailable && "text-muted-foreground"
               )}
             >
               {item.title}
             </CardTitle>
 
-            <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-snug font-bold text-foreground/70">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm leading-relaxed font-medium text-muted-foreground">
               <span className="shrink-0 text-foreground/85">
                 {details.label}
               </span>
@@ -874,7 +867,7 @@ export function PreparationClient() {
                     aria-hidden="true"
                     className="h-3 w-px shrink-0 bg-border"
                   />
-                  <span className="min-w-0 truncate">{subtitle}</span>
+                  <span className="min-w-0 wrap-anywhere">{subtitle}</span>
                 </>
               )}
             </div>
@@ -882,10 +875,10 @@ export function PreparationClient() {
         </CardHeader>
 
         {hasBodyContent && (
-          <CardContent className="flex flex-col gap-2 px-3.5">
+          <CardContent className="flex flex-col gap-2.5 px-4">
             {(hasMastery || hasVideos) && (
-              <div className="flex flex-col gap-2 rounded-xl border border-border/55 bg-muted/45 px-3 py-2.5 tabular-nums">
-                <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
+              <div className="flex flex-col gap-2 tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
                   {hasMastery ? (
                     <span
                       className={cn(
@@ -920,9 +913,7 @@ export function PreparationClient() {
                     <span
                       className={cn(
                         "inline-flex shrink-0 items-center gap-1",
-                        allVideosWatched
-                          ? "text-success"
-                          : "text-foreground/80"
+                        allVideosWatched ? "text-success" : "text-foreground/80"
                       )}
                     >
                       {allVideosWatched ? (
@@ -947,7 +938,7 @@ export function PreparationClient() {
                   <Progress
                     value={live!.masteryPercent!}
                     label={`Mastery ${live!.masteryPercent}%`}
-                    className="h-1.5 bg-border/65"
+                    className="h-1 bg-muted"
                     indicatorClassName={
                       live!.masteryPercent! >= 70 ? "bg-success" : "bg-primary"
                     }
@@ -957,7 +948,7 @@ export function PreparationClient() {
                     value={live!.videosWatched ?? 0}
                     max={live!.videosTotal}
                     label={`Videos ${live!.videosWatched ?? 0}/${live!.videosTotal}`}
-                    className="h-1.5 bg-border/65"
+                    className="h-1 bg-muted"
                     indicatorClassName={
                       allVideosWatched ? "bg-success" : "bg-primary"
                     }
@@ -967,8 +958,8 @@ export function PreparationClient() {
             )}
 
             {hasReviewTelemetry && (
-              <div className="flex flex-col gap-2 rounded-xl border border-border/55 bg-muted/45 px-3 py-2.5 tabular-nums">
-                <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
+              <div className="flex flex-col gap-2 tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
                   <span
                     className={cn(
                       "inline-flex min-w-0 items-center gap-1.5",
@@ -1005,7 +996,7 @@ export function PreparationClient() {
                     value={reviewDone}
                     max={reviewTotal}
                     label={`Review ${reviewDone}/${reviewTotal}`}
-                    className="h-1.5 bg-border/65"
+                    className="h-1 bg-muted"
                     indicatorClassName={
                       reviewAllDone ? "bg-success" : "bg-primary"
                     }
@@ -1015,7 +1006,7 @@ export function PreparationClient() {
             )}
 
             {liveMetrics.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border/55 bg-muted/45 px-3 py-2 text-xs font-extrabold tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-muted-foreground tabular-nums">
                 {liveMetrics.map((metric) => {
                   const MetricIcon = metric.icon
                   return (
@@ -1049,7 +1040,7 @@ export function PreparationClient() {
             )}
 
             {item.note && (
-              <div className="flex items-start gap-2 rounded-xl border border-border/50 bg-muted/35 px-3 py-2 text-xs leading-relaxed font-bold text-foreground/90">
+              <div className="flex items-start gap-2 border-l-2 border-border pl-2.5 text-sm leading-relaxed font-medium text-muted-foreground">
                 <StickyNote
                   className="mt-0.5 size-3.5 shrink-0 text-primary"
                   aria-hidden="true"
@@ -1057,85 +1048,41 @@ export function PreparationClient() {
                 <span className="line-clamp-2 wrap-anywhere">{item.note}</span>
               </div>
             )}
-
-            {showReadyBanner && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  update.mutate({
-                    id: item.id,
-                    patch: { completed: true },
-                  })
-                }
-                className="group/ready flex w-full items-center justify-between gap-2 rounded-xl border border-success/30 bg-success-subtle/55 px-3 py-2 text-left text-[11.5px] font-extrabold text-success transition-[background-color,border-color] duration-150 hover:border-success/50 hover:bg-success-subtle/85 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-success/15 text-success transition-colors group-hover/ready:bg-success group-hover/ready:text-primary-foreground">
-                    <Check className="size-3 stroke-[2.6]" aria-hidden="true" />
-                  </span>
-                  <span className="leading-snug">
-                    Ready — mark as completed
-                  </span>
-                </span>
-                <ArrowRight
-                  className="size-3.5 shrink-0 opacity-75 transition-transform duration-150 group-hover/ready:translate-x-0.5 group-hover/ready:opacity-100"
-                  aria-hidden="true"
-                />
-              </button>
-            )}
           </CardContent>
         )}
 
-        <CardFooter className="mt-auto justify-between gap-2 border-t-0 bg-transparent px-3.5 pt-0.5 pb-3.5">
-          {!unavailable && !item.completed ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Toggle
-                  variant="default"
-                  size="sm"
-                  pressed={item.pinned}
-                  disabled={busy}
-                  onPressedChange={(nextPinned) =>
-                    update.mutate({
-                      id: item.id,
-                      patch: { pinned: nextPinned },
-                    })
-                  }
-                  aria-label={
-                    item.pinned
-                      ? `Remove from Focus: ${item.title}`
-                      : `Pin to Today's Focus: ${item.title}`
-                  }
-                  className="size-8 rounded-full border border-border/70 bg-muted/40 p-0 text-foreground/75 hover:border-primary/30 hover:bg-accent/60 hover:text-accent-text aria-pressed:border-primary/35 aria-pressed:bg-accent aria-pressed:text-accent-text data-[state=on]:border-primary/35 data-[state=on]:bg-accent data-[state=on]:text-accent-text"
-                >
-                  <Pin className="size-3.5 stroke-[2.2]" aria-hidden="true" />
-                </Toggle>
-              </TooltipTrigger>
-              <TooltipContent>
-                {item.pinned ? "Remove from Focus" : "Pin to Today's Focus"}
-              </TooltipContent>
-            </Tooltip>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-foreground/85">
+        <CardFooter className="justify-between gap-2 border-t border-border/50 bg-transparent px-4 pt-3 pb-3">
+          {showReadyBanner ? (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              aria-label="Ready — mark as completed"
+              onClick={() =>
+                update.mutate({ id: item.id, patch: { completed: true } })
+              }
+              className="-ml-2 min-h-10 rounded-lg px-2 text-sm font-bold text-success hover:bg-success-subtle/50 hover:text-success"
+            >
+              <CheckCircle2 className="size-4" aria-hidden="true" />
+              Mark done
+            </Button>
+          ) : item.completed || unavailable ? (
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
               {unavailable ? (
-                <>
-                  <AlertCircle
-                    className="size-4 shrink-0 text-warning"
-                    aria-hidden="true"
-                  />
-                  No longer available
-                </>
+                <AlertCircle
+                  className="size-4 text-warning"
+                  aria-hidden="true"
+                />
               ) : (
-                <>
-                  <CheckCircle2
-                    className="size-4 shrink-0 text-success"
-                    aria-hidden="true"
-                  />
-                  Completed
-                </>
+                <CheckCircle2
+                  className="size-4 text-success"
+                  aria-hidden="true"
+                />
               )}
+              {unavailable ? "No longer available" : "Completed"}
             </span>
+          ) : (
+            <span aria-hidden="true" />
           )}
 
           {unavailable ? (
@@ -1145,7 +1092,7 @@ export function PreparationClient() {
               size="sm"
               disabled={busy}
               onClick={() => remove.mutate(item.id)}
-              className="h-8 min-h-8! rounded-full px-3 text-xs font-extrabold"
+              className="h-10 min-h-10! rounded-lg px-3 text-sm font-bold"
             >
               {remove.isPending && remove.variables === item.id ? (
                 <Spinner data-icon="inline-start" />
@@ -1160,7 +1107,7 @@ export function PreparationClient() {
               onClick={() => void launchDrill(item)}
               variant={item.completed ? "outline" : "default"}
               size="sm"
-              className="h-8 min-h-8! rounded-full px-3.5 text-xs font-extrabold shadow-2xs"
+              className="h-10 min-h-10! rounded-lg px-3.5 text-sm font-bold shadow-none"
             >
               {launchingId === item.id ? (
                 <Spinner data-icon="inline-start" />
@@ -1174,7 +1121,7 @@ export function PreparationClient() {
               asChild
               variant={hasResume || !item.completed ? "default" : "outline"}
               size="sm"
-              className="group/cta h-8 min-h-8! rounded-full px-3.5 text-xs font-extrabold shadow-2xs"
+              className="group/cta h-10 min-h-10! rounded-lg px-3.5 text-sm font-bold shadow-none"
             >
               <Link href={item.href}>
                 {primaryCtaLabel}
@@ -1297,7 +1244,7 @@ export function PreparationClient() {
                 >
                   <TabsTrigger
                     value="active"
-                    className="h-full min-h-0! flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-8 md:flex-none md:px-4 md:text-[13px]"
+                    className="h-full min-h-0! flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs md:h-8 md:flex-none md:px-4 md:text-[13px] data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text"
                   >
                     <span className="sm:hidden">Left</span>
                     <span className="hidden sm:inline">Remaining</span>
@@ -1305,7 +1252,7 @@ export function PreparationClient() {
                   </TabsTrigger>
                   <TabsTrigger
                     value="completed"
-                    className="h-full min-h-0! flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-8 md:flex-none md:px-4 md:text-[13px]"
+                    className="h-full min-h-0! flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs md:h-8 md:flex-none md:px-4 md:text-[13px] data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text"
                   >
                     <span className="sm:hidden">Done</span>
                     <span className="hidden sm:inline">Completed</span>
@@ -1313,7 +1260,7 @@ export function PreparationClient() {
                   </TabsTrigger>
                   <TabsTrigger
                     value="all"
-                    className="h-full min-h-0! flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text md:h-8 md:flex-none md:px-4 md:text-[13px]"
+                    className="h-full min-h-0! flex-1 rounded-full border border-transparent bg-transparent px-2.5 py-0 text-xs font-extrabold text-foreground/80 tabular-nums shadow-none transition-all hover:text-foreground data-[state=active]:border-primary/25 data-[state=active]:bg-surface-elevated data-[state=active]:font-extrabold data-[state=active]:text-accent-text data-[state=active]:shadow-xs md:h-8 md:flex-none md:px-4 md:text-[13px] data-active:border-primary/25 data-active:bg-surface-elevated data-active:font-extrabold data-active:text-accent-text"
                   >
                     All{counts ? ` ${counts.all}` : ""}
                   </TabsTrigger>
@@ -1321,7 +1268,7 @@ export function PreparationClient() {
               </Tabs>
 
               {counts && counts.all > 0 && (
-                <div className="hidden h-10 items-center gap-2.5 rounded-full border border-border/75 bg-surface-elevated px-3.5 text-xs font-extrabold text-foreground shadow-2xs tabular-nums lg:inline-flex">
+                <div className="hidden h-10 items-center gap-2.5 rounded-full border border-border/75 bg-surface-elevated px-3.5 text-xs font-extrabold text-foreground tabular-nums shadow-2xs lg:inline-flex">
                   <Progress
                     value={completionPct}
                     label={`Preparation progress ${completionPct}%`}
@@ -1448,7 +1395,10 @@ export function PreparationClient() {
                     aria-label="Add to Preparation"
                     className="size-10 shrink-0 rounded-full p-0 shadow-sm"
                   >
-                    <Plus className="size-4.5 stroke-[2.5]" aria-hidden="true" />
+                    <Plus
+                      className="size-4.5 stroke-[2.5]"
+                      aria-hidden="true"
+                    />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Add to Preparation</TooltipContent>
@@ -1459,7 +1409,10 @@ export function PreparationClient() {
           {hasChipFilters && (
             <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
               {kind !== "ALL" && activeKindMeta && (
-                <Badge variant="accent" className="h-7 gap-1 pr-1 pl-2.5 text-xs">
+                <Badge
+                  variant="accent"
+                  className="h-7 gap-1 pr-1 pl-2.5 text-xs"
+                >
                   Type: {activeKindMeta.label}
                   <Button
                     type="button"
@@ -1474,7 +1427,10 @@ export function PreparationClient() {
                 </Badge>
               )}
               {pinnedOnly && (
-                <Badge variant="accent" className="h-7 gap-1 pr-1 pl-2.5 text-xs">
+                <Badge
+                  variant="accent"
+                  className="h-7 gap-1 pr-1 pl-2.5 text-xs"
+                >
                   Today&apos;s Focus
                   <Button
                     type="button"
@@ -1489,7 +1445,10 @@ export function PreparationClient() {
                 </Badge>
               )}
               {debouncedSearch && (
-                <Badge variant="accent" className="h-7 gap-1 pr-1 pl-2.5 text-xs">
+                <Badge
+                  variant="accent"
+                  className="h-7 gap-1 pr-1 pl-2.5 text-xs"
+                >
                   Search: &ldquo;{debouncedSearch}&rdquo;
                   <Button
                     type="button"
@@ -1553,7 +1512,7 @@ export function PreparationClient() {
                   <Progress
                     value={completionPct}
                     label={`Preparation progress ${completionPct}%`}
-                    className="h-1.5 bg-border/65"
+                    className="h-1 bg-muted"
                     indicatorClassName={
                       remainingCount === 0 ? "bg-success" : "bg-primary"
                     }
@@ -1625,7 +1584,7 @@ export function PreparationClient() {
           <div
             role="status"
             aria-label="Loading preparation list"
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-3.5"
+            className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] items-start gap-3.5"
           >
             {[1, 2, 3, 4].map((id) => (
               <Card
@@ -1743,12 +1702,12 @@ export function PreparationClient() {
               list.isFetching && "opacity-60"
             )}
           >
-            <section aria-label="Today's Focus" className="flex flex-col gap-2.5 md:gap-3.5">
+            <section
+              aria-label="Today's Focus"
+              className="flex flex-col gap-2.5 md:gap-3.5"
+            >
               <div className="flex items-center gap-2">
-                <Pin
-                  className="size-4 text-accent-text"
-                  aria-hidden="true"
-                />
+                <Pin className="size-4 text-accent-text" aria-hidden="true" />
                 <h2 className="font-display text-sm font-extrabold tracking-tight text-foreground md:text-base">
                   Today&apos;s Focus
                 </h2>
@@ -1759,12 +1718,15 @@ export function PreparationClient() {
                   {pinnedItems.length}
                 </Badge>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-3.5">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] items-start gap-3.5">
                 {pinnedItems.map(renderCard)}
               </div>
             </section>
 
-            <section aria-label="Remaining Tasks" className="flex flex-col gap-2.5 md:gap-3.5">
+            <section
+              aria-label="Remaining Tasks"
+              className="flex flex-col gap-2.5 md:gap-3.5"
+            >
               <div className="flex items-center gap-2">
                 <h2 className="font-display text-sm font-extrabold tracking-tight text-foreground md:text-base">
                   Remaining Tasks
@@ -1776,7 +1738,7 @@ export function PreparationClient() {
                   {regularItems.length}
                 </Badge>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-3.5">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] items-start gap-3.5">
                 {regularItems.map(renderCard)}
               </div>
             </section>
@@ -1785,7 +1747,7 @@ export function PreparationClient() {
           <section
             aria-label="My Preparation list"
             className={cn(
-              "grid grid-cols-1 gap-3 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-3.5",
+              "grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] items-start gap-3.5 transition-opacity",
               list.isFetching && "opacity-60"
             )}
           >
