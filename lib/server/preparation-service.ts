@@ -114,7 +114,7 @@ export class PreparationNotFoundError extends Error {
 
 export class PreparationConflictError extends Error {
   constructor() {
-    super("এই কনফিগারেশনটি আগে থেকেই আপনার প্রস্তুতিতে আছে।")
+    super("This item is already in your preparation list.")
   }
 }
 
@@ -680,7 +680,6 @@ async function resolveRowsBatch(
               userId,
               entityType: "PAPER",
               entityId: { in: paperIds },
-              isChecked: true,
             },
             select: { entityId: true },
           })
@@ -922,8 +921,8 @@ async function resolveRowsBatch(
         : totalMistakeCount
       return formatPreparationItem(row, {
         title: subject
-          ? `${subject.name} — ভুল প্রশ্ন সংশোধন`
-          : "ভুল প্রশ্ন সংশোধন ড্রিল",
+          ? `${subject.name} — Mistakes Review`
+          : "Mistakes Review Drill",
         subtitle: `${row.questionCount ?? 15} questions · Mistakes drill`,
         href: "/practice?view=wrong",
         live: {
